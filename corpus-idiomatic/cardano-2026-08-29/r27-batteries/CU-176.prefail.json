@@ -2,7 +2,7 @@
  "unit": "CU-176-marlowe-example-cfd-with-oracle",
  "corpus_row": "CC-0176",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.pascard",
- "artifact_sha256": "e98dda7e7f1f25fff0d0d6339adfe1fdbf84374de70fa7baff2c29fdaad0f17a",
+ "artifact_sha256": "1689fc272d9c2e3762fc8f651f61f66f87d3849266784da404b4cdc29023323d",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
@@ -37,5 +37,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)",
+ "superseded_by": "r37-batteries/CU-176.json (Wave 3f (lane w3f): CU-176 re-expressed as the Marlowe semantics validator over the instance stage ABI - margins, bounded oracle choices, integer settlement with caps, refunds, chains, role payouts, continuation value and datum, single satisfaction, batches; FAITHFUL battery)"
 }

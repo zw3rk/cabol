@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'AccumulatorPairingVerifiesMembership'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "bare-accept artifact vs abort-on-empty-setup/pairing-failure source; located refusal, no artifact ships"
+ "reason": "bare-accept artifact vs abort-on-empty-setup/pairing-failure source; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-230.json (Wave 3f (lane w3f): CU-230 re-expressed on the unlocked surface - BLS12-381 builtins, exact Poly fold over 32-byte scalars, for-to loops; Poly resolves at the pinned commit; 32-row FAITHFUL battery)"
 }

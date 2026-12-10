@@ -60,46 +60,50 @@ Lane uncertainties for the reviewer: Byte layout (version byte before prefix) gr
 - Net acceptance: the checker refuses the module, so the artifact admits nothing on-chain; the source defines no endpoint of its own.
 
 ## pascard
-- Lane l88 r27 (batch C5, verified centrally):
-- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+- Datum stand-in: the source entry points read no datum, so accept rows carry the stand-in datum Constr 0[]; the datum encoding is a harness stand-in the artifact never decodes.
+- Lane w3f (FAITHFUL, 2026-12-09): the unit ships a compiling artifact. All six apply functions (apply_param, apply_prehashed_param, _2, _3; parameter-validation.ak:73-168) are rendered with the source constants param_header_28_bytes (:38) and postfix (:40), the version byte IntegerToByteString(True, 1, version) (:47) and Blake2b_224 (rows acc-apply-param, acc-apply-prehashed, acc-apply-param-2, acc-apply-prehashed-2, acc-apply-param-3, acc-apply-prehashed-3; the version bounds in rows rej-apply-param-version-256, rej-apply-param-version-negative). All six wrappers (wrapper, wrapper_2, wrapper_3, wrapper_no_redeemer, _2, _3; :179-298) are rendered as the blake2b_224-of-serialised-parameter equality against HashedParam0..2, each conjunct checked alone (rows rej-wrapper-wrong-parameter, rej-wrapper-2-first-wrong, rej-wrapper-2-second-wrong, rej-wrapper-3-third-wrong, rej-wrapper-no-redeemer-3-first-wrong).
+- Harness, disclosed: the spending shell, the Constr 0 [] unit datum, the redeemer-selected export and the redeemer-carried expected script hash of the apply functions are harness (the source is a library with no script, datum or redeemer of its own); the wrapper's caller-supplied parameter_serialiser is fixed to serialise_data of the Data parameter and validator_function to accept, so only the hash expect decides. Non-Spending purposes fail closed (row rej-non-spending-purpose). No source leg is dropped, weakened or widened.
+- Battery refs: r37-batteries/CU-086.json (42 rows: 16 accepts, 26 rejects; runner reports CLAIM-VERIFIED FAITHFUL at default and -O1); script parameters in r37-batteries/CU-086.params.json.
+- (retired form, superseded w3f) Lane l88 r27 (batch C5, verified centrally):
+- (retired form, superseded w3f) RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
   bare-accept shell was fail-OPEN at consumer level: it accepted spends
   carrying a mismatched parameter and spends with an undecodable redeemer,
   both rejected by a consumer built on wrapper (parameter-validation.ak:186
   and the typed parameter decode) — value-proven by r27 battery
   CU-086.prefail (reject rows mismatch at -O1: retired form accepted, consumer
   rejects).
-- Every leg is inexpressible [CAP:HASH-BLAKE] [CAP:CONCAT]: the wrapper needs blake2b_224 (PAS-13 names
+- (retired form, superseded w3f) Every leg is inexpressible [CAP:HASH-BLAKE] [CAP:CONCAT]: the wrapper needs blake2b_224 (PAS-13 names
   blake2b a gap; only Context.Redeemer.Sha256 is evidenced), ByteArray
   concat and integer_to_bytearray with no byte-builtins (PAS-15(11)), and
   higher-order serializer/validator callbacks with generic type parameters
   (PAS-15(7), PAS-04); the generic ParameterizedRedeemer/Parameter records
   are not declarable (PAS-04). The apply family (:73-177) is off-chain
   codegen and is not translated.
-- Honest guard: require(ParamBlake2bMatches(ctx.TxInfo, ctx.Redeemer))
+- (retired form, superseded w3f) Honest guard: require(ParamBlake2bMatches(ctx.TxInfo, ctx.Redeemer))
   spells the wrapper's gate — expect blake2b_224(parameter_serialiser
   (param)) == hashed_parameter (parameter-validation.ak:179-194).
   ParamBlake2bMatches has no surface predicate, so check/compile refuse
   located [PASC-EP-E008] naming it (the redeemer stands in as the shape
   placeholder for the generic parameter; no hash is fabricated, A7).
-- Net acceptance relation vs the source module: neither stronger nor weaker
+- (retired form, superseded w3f) Net acceptance relation vs the source module: neither stronger nor weaker
   (the module defines no acceptance relation of its own); strictly weaker
   against any consumer spending validator built on these helpers. The
   recorded cost is the authorization-hygiene check's liveness. Review sets
   the posture (PAS-19).
 
-- Whole policy off-surface: source is a lib/ module, not a validator; artifact is the PAS-17 shell-4 spending shell with bare accept — documented fail-open (PAS-19(c)); net relation: strictly weaker, accepts a strict superset of the source wrapper policy.
-- apply_param/_prehashed_param/_2/_3 (:73-168) untranslated: function declarations (PAS-15(7)), ByteArray concat and integer_to_bytearray (no byte-builtin evidence; PAS-15(11)), and blake2b_224 (PAS-13) have no locked-surface form. [CAP:CONCAT] [CAP:HASH-BLAKE]
-- ByteArray consts param_header_28_bytes (004c011e581c, :38) and postfix (0001, :40) preserved in header prose only — ByteArray literals stay off-surface.
-- wrapper/_2/_3 and wrapper_no_redeemer/_2/_3 (:179-299) untranslated: blake2b_224 commitment (PAS-13), higher-order parameter_serialiser/validator_function callbacks and generic type parameters (PAS-15(7), PAS-04); a Context.Redeemer.Sha256 stand-in was rejected as a commitment-scheme substitution, not a faithful spelling.
-- Generic records ParameterizedRedeemer{,2,3} / Parameter{,2,3} (:171-174, :190-194, :212-217, :239-241, :255-258, :276-280) not declared: generics unexpressible (PAS-04) and concrete field types would be fabricated.
-- validator_function delegated policy (:187, :209, :235, :252, :273, :298) is absent from the source file; not fabricated (A7).
-- Dependent minting-script half of the pattern (source doc :4-6) not translated; subject choice = spending-wrapper half, disclosed in header per PAS-20.
-- Off-chain dummy-instance prefix codegen use of apply_* (source doc :29-32) not translated, per W1-selection.md:61 row note "off-chain codegen not translated".
-- Parse gate not run by this lane (ask forbids parsers/builds/compilers); body is route-register shell 4 (CU-084 DO) and expected to parse — controller verifies (A5/A6).
+- (retired form, superseded w3f) Whole policy off-surface: source is a lib/ module, not a validator; artifact is the PAS-17 shell-4 spending shell with bare accept — documented fail-open (PAS-19(c)); net relation: strictly weaker, accepts a strict superset of the source wrapper policy.
+- (retired form, superseded w3f) apply_param/_prehashed_param/_2/_3 (:73-168) untranslated: function declarations (PAS-15(7)), ByteArray concat and integer_to_bytearray (no byte-builtin evidence; PAS-15(11)), and blake2b_224 (PAS-13) have no locked-surface form. [CAP:CONCAT] [CAP:HASH-BLAKE]
+- (retired form, superseded w3f) ByteArray consts param_header_28_bytes (004c011e581c, :38) and postfix (0001, :40) preserved in header prose only — ByteArray literals stay off-surface.
+- (retired form, superseded w3f) wrapper/_2/_3 and wrapper_no_redeemer/_2/_3 (:179-299) untranslated: blake2b_224 commitment (PAS-13), higher-order parameter_serialiser/validator_function callbacks and generic type parameters (PAS-15(7), PAS-04); a Context.Redeemer.Sha256 stand-in was rejected as a commitment-scheme substitution, not a faithful spelling.
+- (retired form, superseded w3f) Generic records ParameterizedRedeemer{,2,3} / Parameter{,2,3} (:171-174, :190-194, :212-217, :239-241, :255-258, :276-280) not declared: generics unexpressible (PAS-04) and concrete field types would be fabricated.
+- (retired form, superseded w3f) validator_function delegated policy (:187, :209, :235, :252, :273, :298) is absent from the source file; not fabricated (A7).
+- (retired form, superseded w3f) Dependent minting-script half of the pattern (source doc :4-6) not translated; subject choice = spending-wrapper half, disclosed in header per PAS-20.
+- (retired form, superseded w3f) Off-chain dummy-instance prefix codegen use of apply_* (source doc :29-32) not translated, per W1-selection.md:61 row note "off-chain codegen not translated".
+- (retired form, superseded w3f) Parse gate not run by this lane (ask forbids parsers/builds/compilers); body is route-register shell 4 (CU-084 DO) and expected to parse — controller verifies (A5/A6).
 
 Lane uncertainties for the reviewer: Purpose: the lib module declares no validator, so "the source's actual script purpose" has no literal answer; spending follows the wrapper family's documented use and the CU-084 twin precedent; a minting reading (dependent script, :4-6) is defensible — sibling-language lanes may disagree; controller reconciles. Parse gate NOT run: the ask forbids parsers/builds/compilers; the body uses only PAS-17 shell-4 route forms, diff-verified byte-identical to accepted CU-084 (:48-54) modulo program name, so it is expected to parse — controller verifies per A5/A6. Whole policy inexpressible, so per PAS-19 review sets the posture; the recorded net relation is fail-open (see limitations). Reviewer stays queued; no self-acceptance.
 
-- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-086-parameter-validation agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
+- (retired form, superseded w3f) Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-086-parameter-validation agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 

@@ -6,153 +6,534 @@
    source-path: cardano/validators/hololocker.ak
    source-sha256: b0189eed56c95664b8a3d73e78a7dc93076cc620fc71b560ba7dc64d6546b813
    license: MIT
-   purpose: spending
+   purpose: spending/minting (the hololocker spend validator and its receipt mint policy)
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-27
-   lane: w3-cu-0050-pascard
+   lane: w3f-cu-050-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Projected NFT Whirlpool hololocker (Paima Studios, Aiken) under the
-   locked PasCard surface, spending purpose, shell 2 of style-guide
-   PAS-17 (params before purpose, no era clause; the CU-041/CU-048
-   record-and-guards shape). The source is a multi-validator
-   (hololocker.ak:84-248): fn spend runs the lock/unlock state machine
-   ("`spend` is for unlocking and claiming", hololocker.ak:82-83) and
-   fn mint issues/burns the Receipt-owner tokens. This single-file
-   artifact keeps the spending leg and leaves the minting policy
-   unmapped - a minting purpose would be a second program, which no
-   fixture allows (CU-016 precedent).
+   Projected NFT whirlpool hololocker (hololocker.ak), re-expressed over the
+   compositional surface on the original wire shape (Wave 3f, lane w3f): the
+   r27 refusal form is retired. The source is one Aiken multi-validator with a
+   spend handler (:85-198) and a mint handler (:203-247); the artifact is the
+   multi-purpose dispatch `case ctx.ScriptInfo of Spending ... Minting ...`
+   and every other purpose rejects. The wire shapes follow Plutus V3 (the
+   source targets the V2 Aiken stdlib): OutputReference = Constr 0 [tx id,
+   index] and the datum through the spending ScriptInfo.
 
-   Expressed subset - both guards are conjuncts of the source's own
-   Unlocking + PKH-owner branch: the Owner PKH arm's signer check
-   `expect list.has(extra_signatories, signer)` (hololocker.ak:113-115)
-   maps to Context.Tx.SignedBy(Datum.owner), and the Unlocking arm's
-   claim fence `for_how_long <= lower` over the finite validity lower
-   bound (hololocker.ak:189-196) maps to
-   Context.Validity.StartsAtOrAfter(Datum.for_how_long) - the source's
-   <= is inclusive, so StartsAtOrAfter (PAS-10). for_how_long is an
-   absolute slot number that the locking transaction stored in the
-   datum. For_how_long (hololocker.ak:33-39,174); it is read here as
-   an opaque
-   Integer in slots, no unit conversion (POSIX times spell as Integer
-   milliseconds on this surface, PAS-15(10)).
+   Types (hololocker.ak:18-69): State = Constr 0 [owner, status]; Owner = PKH
+   (Constr 0 [hash]) | NFT (Constr 1 [policy, name]) | Receipt (Constr 2
+   [name]); Status = Locked (Constr 0) | Unlocking (Constr 1 [out_ref,
+   for_how_long]); Redeem = Constr 0 [partial_withdraw (Bool), nft_input_owner
+   (Option<OutputReference>), new_receipt_owner (Option<AssetName>)];
+   MintRedeemer = MintTokens {total} (Constr 0) | BurnTokens (Constr 1). All
+   decode strictly.
 
-   Dropped legs, every one below the surface: the Owner NFT arm - a
-   redeemer-indexed input scan plus quantity_of == 1
-   (hololocker.ak:119-132) - and the Owner Receipt arm - own
-   payment-credential inspection and mint-value reads of the burned -1
-   and minted +1 receipt (hololocker.ak:134-157) - have no input,
-   value, mint or credential access on this surface
-   (PAS-15(6)/(8)/(12), PAS-11); the entire Locked arm - the
-   finite-upper-bound expectation (no upper-bound Validity predicate is
-   evidenced anywhere on this surface, PAS-10), the Unlocking datum
-   construction `for_how_long: upper + minimum_lock_time` (arithmetic,
-   PAS-15(11)), the recursive find_outputs_offset inline-datum scan,
-   and the partial/full-withdraw output-shape, ADA-conservation and
-   address-equality checks (hololocker.ak:163-187, 252-358) - has no
-   if/else, no loops or recursion, and no Value operations
-   (PAS-15(5)/(6)/(7)/(12)); and the whole mint validator - the
-   MintTokens{total}/BurnTokens redeemers, the
-   cbor.serialise(output_reference) base, the
-   blake2b_256(bytearray.push(base, counter)) token names, and the
-   mint-to-output-datum receipt checks (hololocker.ak:203-247,
-   364-435) - has no blake2b or cbor form (PAS-13) and no loops
-   (PAS-15(6)/(7)). minimum_lock_time = 300000 (hololocker.ak:75).
-   Ada_policy ada_token_name (hololocker.ak:77-79), recorded here
-   empty, not instantiated: the dropped legs are their only uses
-   (CU-048 precedent).
+   Spend. The own input is found by out ref (:99-105). The current owner must
+   be valid and yields the next owner (:110-158): a key owner must have signed
+   (:113-116); an NFT owner needs the redeemer-named input to be in the
+   transaction and hold the NFT exactly once (:119-132); a receipt owner needs
+   a script credential at the own address (:137) and its receipt, the token
+   under the own script hash, burnt exactly once (:139-142), and in the Locked
+   status a new receipt named by the redeemer minted exactly once becomes the
+   next owner (:143-156). Locked (:163-187): the validity range's upper bound
+   must be finite (the bound value is read regardless of closure), the
+   unlocking datum State{next_owner, Unlocking{own ref, upper + 300000}}
+   (:169-176) must be carried inline by an output, found as the first such
+   output (find_outputs_offset, :252-264), and then a full withdraw requires
+   that output to keep at least the ada, exactly the other assets, and the
+   input address (:327-358), while a partial withdraw requires the NEXT output
+   to be a Locked remainder, ada covered by the two outputs, the non-ada
+   assets exactly split between them and both at the input address (:266-325;
+   the stdlib merge of the two non-ada values is the per-asset sum). Unlocking
+   (:189-196): for_how_long <= the finite lower bound.
 
-   Datum ABI. State with owner and status (hololocker.ak:18-24), flattens to
-   one record (variant payloads are PAS-15(3)); it keeps owner spelled as the
-   surface's PaymentKeyHash (the source PKH(ByteArray) key hash; no ByteArray
-   or sum field type, PAS-15(10) - the CU-041/CU-048 nominal coarsening) and
-   the Unlocking payload field for_how_long (hololocker.ak:33-39) to a
-   top-level Integer; - status has no form the artifact could branch on (no
-   if/else, PAS-15(5)) and out_ref is an OutputReference with no form. Against
-   the byte-exact source wire schema (variant constructors at both fields) no
-   datum decodes, so the acceptance relation is stated on the artifact's
-   re-spelled ABI (CU-048 wording).
+   Mint (:203-247). BurnTokens: every token of the policy in the mint is -1
+   (:219-226). MintTokens {total}: the base is the serialised reference of the
+   FIRST input (:228-231), the expected names are blake2b_256(counter : base)
+   for counters total down to 1 (:420-435); each token minted once must be an
+   expected name and have an output carrying State{Receipt(name), Locked}
+   inline at Script(policy) (:364-398), tokens of -1 are skipped (:400-411),
+   any other quantity is False (:412-414). The loop over the counters is the
+   statically bounded `for C := 1 to Total + 1`; counting the good counters
+   against the tokens minted once is the same condition as checking each token.
 
-   Source Redeem declares { partial_withdraw: Bool,
-   nft_input_owner: Option<OutputReference>, new_receipt_owner:
-   Option<AssetName> } (hololocker.ak:59-64); the redeemer is a record,
-   not an enum, so there is no constructor order to preserve (PAS-18
-   does not apply); its only
-   policy use - the partial/full-withdraw output-shape selection -
-   sits inside the dropped Locked arm and the Unlocking arm ignores
-   it, so the redeemer stays unconstrained with no case dispatch
-   (CU-041 precedent).
+   FAITHFUL (lane w3f, value-proven, r37-batteries/CU-050.json): every battery
+   row matches the source verdict at default and -O1. Locked full-withdraw
+   rows: acc-locked-full-key-owner, acc-locked-full-skips-earlier-outputs,
+   rej-locked-full-first-matching-binds, rej-locked-full-ada-short, rej-locked-
+   full-token-quantity-changed, rej-locked-full-for-how-long-wrong, rej-
+   locked-full-no-output, rej-locked-unbounded-upper. Partial rows: acc-
+   locked-partial, rej-locked-partial-tokens-lost, rej-locked-partial-
+   remainder-unlocking, rej-locked-partial-remainder-not-adjacent. Unlocking
+   rows: acc-unlocking-after-wait, rej-unlocking-too-early. Owner rows: acc-
+   nft-owner-unlocking, rej-nft-owner-input-without-nft, acc-receipt-owner-
+   locked-rolls, rej-receipt-owner-not-burnt. Mint rows: acc-burn-minus-one,
+   rej-burn-minus-two, acc-mint-two-receipts, rej-mint-unexpected-name, rej-
+   mint-output-at-other-script, rej-mint-quantity-two.
 
-   Net acceptance relation vs the source, on the artifact's
-   re-spelled ABI: on the Unlocking + PKH-owner reading the artifact
-   matches the source (signature plus inclusive time fence; the
-   source's `expect Finite(lower)` folds into the validity predicate's
-   bound reading and is not separately spelled); on the Locked reading
-   it is neither weaker nor stronger - strictly stronger on time (the
-   fence the Locked state does not carry) and strictly weaker on every
-   dropped output-shape and conservation conjunct; the NFT/Receipt
-   owner modes are unrepresentable at the datum level and their
-   evidence is neither demanded nor replaced (strictly weaker on that
-   evidence, strictly stronger in demanding a key signature); the mint
-   leg is unmapped entirely. The source states no payment-amount or
-   signer-set constraint beyond the owner checks; none is added.
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-050-projected-nft-whirlpool
-    (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27, battery group B4): the unit ships no
-    artifact. The r2 form above kept only the Unlocking+PKH conjuncts
-    (owner signature plus claim fence) with the status discrimination
-    dropped, which is fail-OPEN on the Locked reading: a Locked-state
-    spend carrying a signature and a satisfied fence but no Unlocking
-    outputs, no conservation evidence and no finite-upper expectation is
-    accepted by the artifact and rejected by the source (value-proven at
-    default and -O1: r27 battery CU-050.prefail.json rows
-    reject-locked-noshapes and reject-locked-openupper on the remapped
-    datum ABI, and row accept-source-shaped-unlocking proves the
-    fail-closed on true source wire data). The NFT/Receipt owner modes
-    are likewise
-    unrepresentable (their evidence is neither demanded nor replaced).
-    The guard cannot be restored on the locked surface (the Locked
-    output-shape and ADA/native-asset conservation checks --
-    find_outputs_offset, check_partial/full_withdraw_outputs -- have no
-    input/output/value form, and no upper-bound Validity predicate is
-    evidenced), so the unit refuses instead of shipping the fail-open:
-    the honest guard below spells the source Locked output-shape and
-    conservation check (hololocker.ak:163-187,252-358), but that check
-    has no surface predicate, so `pascard check` and `pascard compile`
-    (default and -O1) refuse with the located unknown-predicate
-    diagnostic and no artifact is written (the output operands are
-    unwritable -- no output scan exists -- so the datum fence value and
-    the redeemer stand in as shape placeholders; the refusal is the
-    unknown predicate itself, independent of the operands). The
-    Unlocking+PKH conjuncts stay as written behind the refusal.
+   Disclosed corners: the stdlib value helpers (to_dict, merge, without_lovelace,
+   from_minted_value) are read as their documented meaning over the ledger's
+   sorted, normalised Values (no zero entries), so the exact-split check is a
+   per-asset equality and the head entry of a value dictionary is the ada
+   entry; the own address and the raw validity bounds are decoded together at
+   entry (a malformed unread bound rejects); an output index of 256 or more
+   would abort in consByteString for both source and artifact; trace and error
+   strings are dropped (no message channel).
+
+   (retired form, superseded w3f) lane 88 r27 RECORDED GAP: the guards were
+   fixed-policy predicates with no spelling for the owner variants, the
+   output-offset search, the value-conservation checks or the receipt mint;
+   the unit refused and the mint handler was a dropped subject.
 *)
-program ProjectedNftWhirlpool;
+program ProjectedNftWhirlpoolHololocker;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  State = record
-    owner: PaymentKeyHash;
-    for_how_long: PosixTime;
+  TValue = map of Bytes to map of Bytes to Integer;
+
+  { OutputReference (V3): Constr 0 [TxId, Index]. }
+  TOutRef = record [constr 0]
+    TxId: Bytes;
+    Idx: Integer;
   end;
 
+  { Owner (hololocker.ak:44-53): a key, an NFT, or a receipt token. }
+  TOwner = (
+    PKH [constr 0] (Pk: Bytes),
+    NFT [constr 1] (Pol: Bytes; Tok: Bytes),
+    Receipt [constr 2] (Rtok: Bytes)
+  );
+
+  { Status (hololocker.ak:28-40). }
+  TStatus = (
+    Locked [constr 0],
+    Unlocking [constr 1] (Ref: TOutRef; ForHowLong: Integer)
+  );
+
+  { State (hololocker.ak:18-24). }
+  TState = record [constr 0]
+    Owner: TOwner;
+    Status: TStatus;
+  end;
+
+  { Option<OutputReference> and Option<AssetName>. }
+  TMaybeRef = (
+    JustRef [constr 0] (R: TOutRef),
+    NoRef [constr 1]
+  );
+  TMaybeBytes = (
+    JustBytes [constr 0] (B: Bytes),
+    NoBytes [constr 1]
+  );
+
+  { Redeem (hololocker.ak:59-64): Bool is Constr 0 [] (False) | Constr 1 [] (True). }
+  TRedeem = record [constr 0]
+    PartialWithdraw: Boolean;
+    NftInputOwner: TMaybeRef;
+    NewReceiptOwner: TMaybeBytes;
+  end;
+
+  { MintRedeemer (hololocker.ak:66-69). }
+  TMintRedeemer = (
+    MintTokens [constr 0] (Total: Integer),
+    BurnTokens [constr 1]
+  );
+
+  { Address = Constr 0 [Credential, Maybe StakingCredential] (the ledger shape). }
+  TCred = (
+    PkCred [constr 0] (H: Bytes),
+    ScCred [constr 1] (H2: Bytes)
+  );
+  TStake = (
+    StakeHash [constr 0] (Sc: TCred),
+    StakePtr [constr 1] (Slot: Integer; Tx: Integer; Cert: Integer)
+  );
+  TMaybeStake = (
+    JustStake [constr 0] (S: TStake),
+    NoStake [constr 1]
+  );
+  TAddress = record [constr 0]
+    Cred: TCred;
+    Stake: TMaybeStake;
+  end;
+
+  { The raw validity range: the source reads the bound value regardless of its
+    closure (hololocker.ak:160-196). }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+  { The head policy entry of a value dictionary: its key and its empty-name
+    quantity (to_dict |> to_list pattern [(policy, amounts), ..rest]). }
+  THead = record [constr 0]
+    Any: Boolean;
+    Key: Bytes;
+    HasAda: Boolean;
+    Ada: Integer;
+  end;
+
+const
+  MinimumLockTime = 300000;
+
+{ The first entry of the value dictionary; MapEntries visits the entries last
+  to first, so the last visit is the head. }
+function Head(const V: TValue): THead;
 var
-  SpendScript: PlutusV3.SpendingScript;
-  D: State;
+  E: Entry;
+  F: Entry;
+  K: Bytes;
+  Has: Boolean;
+  Ada: Integer;
+  Any: Boolean;
+begin
+  K := '';
+  Has := false;
+  Ada := 0;
+  Any := false;
+  for E in MapEntries(V) do
+  begin
+    Any := true;
+    K := E.Key;
+    Has := false;
+    Ada := 0;
+    for F in MapEntries(E.Value) do
+      if F.Key = '' then
+      begin
+        Has := true;
+        Ada := F.Value
+      end
+  end;
+  Head := THead(Any, K, Has, Ada)
+end;
+
+{ The non-ada entries of A and B are the same: the lists after the ada head
+  entry (hololocker.ak:355). }
+function RestSame(const A: TValue; const B: TValue): Boolean;
+var
+  Side: Integer;
+  X: TValue;
+  Y: TValue;
+  E: Entry;
+  F: Entry;
+  Ok: Boolean;
+begin
+  Ok := true;
+  X := A;
+  Y := B;
+  for Side := 0 to 2 do
+  begin
+    if Side = 0 then
+    begin
+      X := A;
+      Y := B
+    end
+    else
+    begin
+      X := B;
+      Y := A
+    end;
+    for E in MapEntries(X) do
+      if E.Key <> '' then
+        for F in MapEntries(E.Value) do
+          if ValueQtyOf(Y, E.Key, F.Key) <> F.Value then
+            Ok := false
+  end;
+  RestSame := Ok
+end;
+
+{ The non-ada entries of In are exactly split between Out and Rem
+  (hololocker.ak:313-322): per asset, in = out + rem, over every asset any of
+  the three values holds. }
+function RestSplit(const InV: TValue; const OutV: TValue; const RemV: TValue): Boolean;
+var
+  Side: Integer;
+  X: TValue;
+  E: Entry;
+  F: Entry;
+  Ok: Boolean;
+begin
+  Ok := true;
+  X := InV;
+  for Side := 0 to 3 do
+  begin
+    if Side = 0 then
+      X := InV
+    else if Side = 1 then
+      X := OutV
+    else
+      X := RemV;
+    for E in MapEntries(X) do
+      if E.Key <> '' then
+        for F in MapEntries(E.Value) do
+          if ValueQtyOf(InV, E.Key, F.Key)
+             <> ValueQtyOf(OutV, E.Key, F.Key) + ValueQtyOf(RemV, E.Key, F.Key) then
+            Ok := false
+  end;
+  RestSplit := Ok
+end;
+
+{ check_full_withdraw_outputs (hololocker.ak:327-358). }
+function FullOk(const U: TTxOut; const InAddr: Data; const InVal: TValue): Boolean;
+var
+  HI: THead;
+  HO: THead;
+begin
+  HI := Head(InVal);
+  HO := Head(U.ValueData);
+  FullOk := HI.Any and HO.Any and HI.HasAda and HO.HasAda
+    and (HI.Key = '') and (HO.Key = '') and (HI.Ada <= HO.Ada)
+    and RestSame(InVal, U.ValueData) and (U.Address = InAddr)
+end;
+
+{ check_partial_withdraw_outputs (hololocker.ak:266-325). }
+function PartialOk(const U: TTxOut; const R: TTxOut; const InAddr: Data; const InVal: TValue): Boolean;
+var
+  Rem: TState;
+  HI: THead;
+  HO: THead;
+  HR: THead;
+  Lk: Boolean;
+begin
+  require(R.HasInlineDatum);
+  Rem := R.InlineDatum as TState;
+  Lk := false;
+  case Rem.Status of
+    Locked:
+      Lk := true;
+    Unlocking(R2, F2):
+      Lk := false
+  end;
+  HI := Head(InVal);
+  HO := Head(U.ValueData);
+  HR := Head(R.ValueData);
+  PartialOk := Lk and HI.Any and HO.Any and HR.Any and HI.HasAda and HO.HasAda and HR.HasAda
+    and (HI.Ada <= HR.Ada + HO.Ada)
+    and (HI.Key = '') and (HO.Key = '') and (HR.Key = '')
+    and RestSplit(InVal, U.ValueData, R.ValueData)
+    and (U.Address = InAddr) and (R.Address = InAddr)
+end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  Mnt: PlutusV3.MintingScript;
+  D: TState;
+  Rd: TRedeem;
+  Mr: TMintRedeemer;
+  OwnRef: TOutRef;
+  InAddr: Data;
+  InVal: TValue;
+  InA: TAddress;
+  NextOwner: TOwner;
+  Want: TState;
+  Iv: TInterval;
+  In: Data;
+  In2: Data;
+  O: TTxOut;
+  Found: Boolean;
+  Found2: Boolean;
+  Idx: Integer;
+  K: Integer;
+  Base: Bytes;
+  Name: Bytes;
+  C: Integer;
+  Good: Integer;
+  N1: Integer;
+  E: Entry;
+  F: Entry;
+  Ex: Boolean;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-
-  D :=
-    SpendScript.Datum as State;
-
-  require(LockedOutputsValid(ctx.TxInfo, D.for_how_long, ctx.Redeemer));
-  require(SignedBy(ctx.TxInfo, D.owner));
-  require(StartsAtOrAfter(ctx.TxInfo.Validity, D.for_how_long));
-  accept
+  Found := false;
+  Found2 := false;
+  Idx := 0;
+  K := 0;
+  Base := '';
+  Name := '';
+  C := 0;
+  Good := 0;
+  N1 := 0;
+  Ex := false;
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        D := Spend.Datum as TState;
+        Rd := ctx.Redeemer as TRedeem;
+        OwnRef := Spend.TxOutRef as TOutRef;
+        Iv := ctx.TxInfo.Validity as TInterval;
+        { The own input (list.find on the out-ref, :99-105). }
+        Found := false;
+        InAddr := Spend.TxOutRef;
+        InVal := ctx.TxInfo.MintData;
+        for In in ctx.TxInfo.Inputs do
+          if In.OutRef = Spend.TxOutRef then
+          begin
+            Found := true;
+            InAddr := In.Output.Address;
+            InVal := In.ValueData
+          end;
+        require(Found);
+        { The current owner is valid and yields the next owner (:110-158). }
+        NextOwner := D.Owner;
+        Found2 := false;
+        InA := InAddr as TAddress;
+        case D.Owner of
+          PKH(Signer):
+            require(SignedBy(ctx.TxInfo, Signer));
+          NFT(Pol, Tok):
+            case Rd.NftInputOwner of
+              JustRef(Rf):
+                begin
+                  for In2 in ctx.TxInfo.Inputs do
+                    if In2.OutRef = Rf then
+                    begin
+                      Found2 := true;
+                      require(ValueQtyOf(In2.ValueData, Pol, Tok) = 1)
+                    end;
+                  require(Found2)
+                end;
+              NoRef:
+                reject
+            end;
+          Receipt(Tk):
+            begin
+              case InA.Cred of
+                PkCred(Hz):
+                  reject;
+                ScCred(Pol2):
+                  begin
+                    require(ValueQtyOf(ctx.TxInfo.MintData, Pol2, Tk) = -1);
+                    case D.Status of
+                      Locked:
+                        case Rd.NewReceiptOwner of
+                          JustBytes(Nx):
+                            begin
+                              require(ValueQtyOf(ctx.TxInfo.MintData, Pol2, Nx) = 1);
+                              NextOwner := Receipt(Nx)
+                            end;
+                          NoBytes:
+                            reject
+                        end;
+                      Unlocking(R0, Fh0):
+                        NextOwner := D.Owner
+                    end
+                  end
+              end
+            end
+        end;
+        Want := D;
+        Idx := 0;
+        K := 0;
+        case D.Status of
+          Locked:
+            case Iv.Hi.Ext of
+              NegInf:
+                reject;
+              PosInf:
+                reject;
+              Finite(Upper):
+                begin
+                  { The unlocking datum the output must carry (:169-176). }
+                  Want := TState(NextOwner, Unlocking(OwnRef, Upper + MinimumLockTime));
+                  { find_outputs_offset (:252-264): the first output with
+                    that inline datum; none aborts. }
+                  Found := false;
+                  for O in ctx.TxInfo.Outputs do
+                  begin
+                    if not Found then
+                      if O.HasInlineDatum then
+                        if O.InlineDatum = Want then
+                        begin
+                          Found := true;
+                          K := Idx
+                        end;
+                    Idx := Idx + 1
+                  end;
+                  require(Found);
+                  if Rd.PartialWithdraw then
+                    require(PartialOk(ListAt(ctx.TxInfo.Outputs, K), ListAt(ctx.TxInfo.Outputs, K + 1), InAddr, InVal))
+                  else
+                    require(FullOk(ListAt(ctx.TxInfo.Outputs, K), InAddr, InVal))
+                end
+            end;
+          Unlocking(R1, FHL):
+            case Iv.Lo.Ext of
+              NegInf:
+                reject;
+              PosInf:
+                reject;
+              Finite(Lower):
+                require(FHL <= Lower)
+            end
+        end;
+        accept
+      end;
+    Minting:
+      begin
+        Mnt := ctx.ScriptInfo as PlutusV3.MintingScript;
+        Mr := ctx.Redeemer as TMintRedeemer;
+        Want := TState(Receipt(''), Locked);
+        case Mr of
+          BurnTokens:
+            begin
+              { Every minted token of the policy is exactly -1 (:219-226). }
+              for E in MapEntries(ctx.TxInfo.MintData) do
+                if E.Key = Mnt.Policy then
+                  for F in MapEntries(E.Value) do
+                    if F.Value <> -1 then
+                      reject
+            end;
+          MintTokens(Total):
+            begin
+              { The base is the serialised first input reference (:228-231). }
+              Base := Serialise(ListAt(ctx.TxInfo.Inputs, 0).OutRef as TOutRef);
+              { Each token minted once must be an expected name with a Locked
+                Receipt state at the policy's own address; burns of -1 are
+                skipped; any other quantity fails (:364-416). Counting the
+                good counters against the tokens minted once is the same
+                condition. }
+              N1 := 0;
+              for E in MapEntries(ctx.TxInfo.MintData) do
+                if E.Key = Mnt.Policy then
+                  for F in MapEntries(E.Value) do
+                    if F.Value = 1 then
+                      N1 := N1 + 1
+                    else if F.Value <> -1 then
+                      reject;
+              Good := 0;
+              for C := 1 to Total + 1 do
+              begin
+                Name := Blake2b_256(Cons(C, Base));
+                if ValueQtyOf(ctx.TxInfo.MintData, Mnt.Policy, Name) = 1 then
+                begin
+                  Ex := false;
+                  Want := TState(Receipt(Name), Locked);
+                  for O in ctx.TxInfo.Outputs do
+                    if O.HasInlineDatum then
+                      if O.InlineDatum = Want then
+                        if O.ScriptHash = SomeScript(Mnt.Policy) then
+                          Ex := true;
+                  if Ex then
+                    Good := Good + 1
+                end
+              end;
+              require(N1 = Good)
+            end
+        end;
+        accept
+      end
+  end
 end.

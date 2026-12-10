@@ -1,0 +1,47 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-228.json
+unit: CU-228-scalus-merkle-tree  corpus-row: CC-0228
+oracle: {"repo": "scalus3/scalus", "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6", "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala", "fetched_blob_sha256": "8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5", "note": "w3f FAITHFUL: verdicts come from the pinned verifyMembership/merkleUp (MerkleTree.scala:30-55) cross-checked by an independent Python hashlib.blake2b-256 transcription; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: ScalusMerkleTree
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x138 (post-opt x7, pre-opt x131); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 27 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-depth-1-left                           expect=accept default=accept o1=accept OK
+  why: accept: leaf blake2b_256(element) (:31), proof length 33, 33 mod 33 = 0 (:33), level 0 direction 0 reads sibling and forms blake2b_256(hash ++ sibling) (:50-54), computed root equals expected root (:35)
+row acc-depth-1-right                          expect=accept default=accept o1=accept OK
+  why: accept: nonzero direction byte (7) forms blake2b_256(sibling ++ hash) (:52-54); cross-checks the else leg against the independent transcription
+row acc-depth-0-empty                          expect=accept default=accept o1=accept OK
+  why: accept: empty proof has depth 0; merkleUp base case offset == endOffset (:48) returns the leaf hash and the leaf equals the root (:35)
+row acc-depth-2-mixed                          expect=accept default=accept o1=accept OK
+  why: accept: two levels (direction 0 then 1) chain parent hashes leaf->p1->root (:42-55); the bounded for-to loop iterates exactly Depth = proofLen div 33 times
+row rej-malformed-length-34                    expect=reject default=reject o1=reject OK
+  why: reject: 34 mod 33 = 1, the malformed-proof fence aborts (:33)
+row rej-malformed-length-1                     expect=reject default=reject o1=reject OK
+  why: reject: 1 mod 33 = 1, the malformed-proof fence aborts (:33)
+row rej-wrong-root                             expect=reject default=reject o1=reject OK
+  why: reject: well-formed proof walks to the true root, which differs from the expected root; the root-equality require aborts (:35)
+row rej-wrong-element                          expect=reject default=reject o1=reject OK
+  why: reject: the leaf of the presented element walks to a non-root; the source aborts at the same require (:35)
+row rej-swapped-direction                      expect=reject default=reject o1=reject OK
+  why: reject: direction 0 must hash leaf-first (:53); the expected root was built sibling-first so the computed parent differs at level 0
+row rej-depth-0-mismatch                       expect=reject default=reject o1=reject OK
+  why: reject: empty proof with a non-leaf root; the :35 equality aborts
+row rej-malformed-redeemer                     expect=reject default=reject o1=reject OK
+  why: reject: the redeemer is not Constr 0 [Root, Element, Proof]; the strict triple decode fails closed, like the source typed unlift
+row rej-non-spending-purpose                   expect=reject default=reject o1=reject OK
+  why: reject: harness gate - the spending shell dispatches Spending only; a Minting twin carrying a valid triple fails closed at the dispatch tag (disclosed harness, not source policy)
+rows_tested=12 accepts_matched=4 rejects_matched=8
+
+RESULT: CLAIM-VERIFIED FAITHFUL

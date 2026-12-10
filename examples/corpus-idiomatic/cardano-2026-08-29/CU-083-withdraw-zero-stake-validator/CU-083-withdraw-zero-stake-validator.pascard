@@ -1,4 +1,69 @@
-(**
+(** Family CU-083 withdraw-zero stake validator: Anastasia-Labs Aiken design
+    pattern (aiken-design-patterns, lib/aiken-design-patterns/stake-validator.ak)
+    for the so-called "withdraw zero trick" (:1-10): a spending validator with
+    minimal per-UTxO logic delegates its real checks to a staking script that
+    runs once per transaction. The source is a library with three public
+    functions and no script; the staking script's own logic is the
+    caller-supplied withdraw_redeemer_validator callback.
+
+    Rendered under the open-world PasCard surface (lane w3f), with the
+    spending shell as harness. WithdrawScriptHash is the withdraw_script_hash
+    script parameter (sidecar r37-batteries/CU-083.params.json) and the harness
+    redeemer selects the export (ValidateWithdraw, ValidateWithdrawWithAmount,
+    ValidateWithdrawMinimal) and carries its positional indices.
+
+    validate_withdraw_minimal (:69-77) requires the withdrawals entry at
+    withdrawal_index to exist (expect Some, :74) and its credential to be
+    Script(withdraw_script_hash) (:76), regardless of amount or redeemer. It is
+    rendered exactly with the positional ListAt over the transaction
+    withdrawals. Rows acc-minimal-index-0, acc-minimal-index-1,
+    acc-minimal-ignores-amount and acc-minimal-ignores-redeemers accept; rows
+    rej-minimal-no-withdrawals, rej-minimal-index-out-of-range,
+    rej-minimal-index-negative, rej-minimal-wrong-script-hash,
+    rej-minimal-key-credential-same-hash, rej-minimal-script-at-other-index and
+    rej-minimal-malformed-index reject.
+
+    validate_withdraw_with_amount (:44-64) requires the redeemer pair at
+    withdraw_redeemer_index (:54) to be keyed Withdraw(Script(hash)) (:57),
+    the withdrawals pair at withdrawal_index (:59) to carry the same credential
+    (:61), and hands the redeemer and the amount to the callback (:63).
+    validate_withdraw (:27-39, with utils.ak:18-26) requires only the
+    redeemer pair and hands its redeemer to the callback. The harness fixes
+    the callback to accept. Rows acc-with-amount-indices-0-0,
+    acc-with-amount-separate-indices, acc-with-amount-nonzero-amount,
+    acc-withdraw-redeemer-at-index-0, acc-withdraw-redeemer-at-index-1 and
+    acc-withdraw-ignores-withdrawals accept; rows
+    rej-with-amount-no-withdrawal-entry,
+    rej-with-amount-withdrawal-index-out-of-range,
+    rej-with-amount-withdrawal-index-negative,
+    rej-with-amount-withdrawal-wrong-credential,
+    rej-with-amount-withdrawal-index-at-other-entry,
+    rej-with-amount-no-redeemers, rej-with-amount-redeemer-wrong-hash,
+    rej-with-amount-redeemer-key-credential,
+    rej-with-amount-redeemer-mint-purpose, rej-withdraw-no-redeemers,
+    rej-withdraw-wrong-hash, rej-withdraw-spend-purpose and
+    rej-withdraw-key-credential reject.
+
+    PARTIAL (lane w3f, value-proven, r37-batteries/CU-083.json): PasCard has
+    no positional view of the transaction redeemers map (the map is reachable
+    only through the keyed TxRedeemerOf), so the positional list.at over the
+    redeemers (:54, utils.ak:23) is rendered as the first-match lookup of the
+    purpose Withdraw(Script(hash)): the redeemer index is decoded and ignored.
+    Where the source rejects a wrong, negative or out-of-range redeemer index
+    although the Withdraw entry exists elsewhere, the artifact ACCEPTS
+    (accept-more); rows div-with-amount-redeemer-index-points-at-spend,
+    div-with-amount-redeemer-index-out-of-range,
+    div-with-amount-redeemer-index-negative, div-withdraw-index-points-at-spend
+    and div-withdraw-index-negative record exactly that. The withdrawals-side
+    index is honoured exactly. Every other battery row matches the source
+    verdict at the default level and at -O1.
+
+    Harness, disclosed: the spending shell, the Constr 0 [] unit datum (the
+    source declares none), the redeemer-selected export and the fixed
+    withdraw_redeemer_validator (accept) are harness. Non-Spending purposes
+    fail closed (row rej-non-spending-purpose); an unknown constructor fails
+    the strict decode (row rej-malformed-redeemer-unknown-constructor).
+
     unit-id: CU-083-withdraw-zero-stake-validator
     corpus-row: CC-0083
     source-repo: Anastasia-Labs/aiken-design-patterns
@@ -8,107 +73,88 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-30
-    lane: w7-cu-0083-pascard
+    date: 2026-12-09
+    lane: w3f-cu-0083-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
 
-Family CU-083 withdraw-zero stake validator: Anastasia-Labs Aiken design
-    pattern for the so-called "withdraw zero trick" (source doc :1-10) -
-    delegating computation to a given staking script so a validator that must
-    go over multiple inputs carries a minimal spending logic (executed for
-    each UTxO) while the arbitrary logic lives in the withdrawal endpoint
-    (executed only once per transaction). The source is a parameterized Aiken
-    library, not a validator: its three exports are spending-validator
-    helpers by the source's own docstrings ("Helper function for
-    implementing validation for spending UTxOs", :19-26) and the withdrawal
-    endpoint's actual logic is the caller-supplied callback parameter
-    (withdraw_redeemer_validator), whose body is not in this file. Purpose
-    therefore stays spending and is not swapped to rewarding - the
-    withdrawal is this module's delegation target, not its subject; the
-    CU-084 same-repo precedent preserves the spending purpose exactly where
-    all exports serve spending validators (CU-088 records the split case).
-
-    The three exports, whose policy decisions are preserved here in
-    narrative because no leg is expressible (below): validate_withdraw
-    (:27-39) fetches the redeemer pair at position withdraw_redeemer_index
-    (through the utils helper get_withdraw_scripts_redeemer_at,
-    utils.ak:18-26, which also requires the pair's purpose to be
-    Withdraw(Script(withdraw_script_hash))) and hands the redeemer to the
-    one-argument callback; validate_withdraw_with_amount (:44-64) in
-    addition builds the Script credential from withdraw_script_hash (:52),
-    requires the redeemer pair's purpose to be Withdraw of that credential
-    (:57), requires the withdrawals pair at withdrawal_index to carry that
-    same credential (:59-61), and calls the two-argument callback with the
-    redeemer and the lovelace amount (:63); validate_withdraw_minimal
-    (:69-77) requires only that the withdrawals entry at withdrawal_index
-    carries the Script credential (:74-76) - presence regardless of amount
-    or redeemer.
-
-    Every leg is below the locked surface's expressive subset: the
-    positional lookups redeemers |> list.at(withdraw_redeemer_index) and
-    withdrawals |> list.at(withdrawal_index) behind expect Some (PAS-15(8)
-    Option/Some partial lookups; (6) collection access); the ScriptPurpose
-    construction and equality Withdraw(Script(withdraw_script_hash)) ==
-    rdmr_pair.1st (the retired wording denied purpose-inspection,
-    constructor, and equality forms (retired form, superseded r32) —
-    `=` is evidenced per CU-022/CU-058 precedent, but the ScriptPurpose
-    and Credential operand types have no surface form, PAS-15(10));
-    the typed credential
-    let withdrawal_credential: Credential = Script(withdraw_script_hash)
-    and the credential equality withdrawal_pair.1st == withdrawal_credential
-    (address/credential internals no evidenced form reaches - the CU-088
-    same-repo precedent; Credential is a nominal ledger type outside the
-    evidenced field types, PAS-15(10)); the generic
-    Pairs<ScriptPurpose, Redeemer> and Pairs<Credential, Lovelace>
-    parameter types (no generic or pair type is declarable, PAS-15(9)
-    covers bounded lists only); and the higher-order callbacks
-    fn(Redeemer) -> Bool and fn(Redeemer, Lovelace) -> Bool (PAS-15(7)
-    functions). No evidenced accessor exposes the transaction's redeemer
-    map or withdrawals list, and invented accessors are barred (PAS-11).
-    The expressible subset is the spending program shell alone.
-    withdraw_script_hash is a parameter of every export, not a source
-    literal - none is fabricated (A7) - and PAS-21(3) datum relocation has
-    no landing place: the source declares no datum and no redeemer enum
-    (its "redeemers" are the callback parameters), so PAS-18 has no
-    constructor order to preserve.
-
-    Posture: bare accept, documented fail-open (PAS-19(c), the CU-084 and
-    CU-085 same-repo precedents) - a recorded deviation, not a silence; no
-    fail-closed spelling exists (no reject channel, PAS-15(4)) and no leg
-    has an expressible guard. Net acceptance relation: the source module
-    defines no acceptance relation of its own, so the artifact is neither
-    stronger nor weaker against the module itself, and strictly weaker
-    (accepts a strict superset) against any consumer spending validator
-    built on these helpers - transactions pass here with no
-    withdrawal-delegation, redeemer-endpoint, or withdrawal-amount check
-    at all. The source has no concrete signers, deadlines, amounts, or
-    hash literals; none is added (A7).
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2d.json CU-083-withdraw-zero-stake-validator
-    (pinned pluc, default and -O1).
-    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
-    withdrawal-delegation gate (validate_withdraw_minimal: the withdrawals
-    entry at withdrawal_index carries Script(withdraw_script_hash),
-    stake-validator.ak:69-77; the fuller helpers add the Withdraw-purpose
-    redeemer pair :44-64 and the callback :27-39). No accessor exposes the
-    transaction's redeemer map or withdrawals list, and invented accessors
-    are barred (PAS-11). parse stays exit 0, check/compile refuse located
-    PASC-EP-E008, no artifact ships; batteries CU-083.prefail (fail-open
-    proof, consumer-level) and CU-083 (refusal).
+    superseded: the r27 refusal program and its batteries are retired history
+    (superseded_by pointers in r27-batteries/); the live claim rests on
+    r37-batteries/CU-083.json.
 *)
 program WithdrawZeroStakeValidator;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext; WithdrawScriptHash: Bytes;
+
+type
+  { The harness redeemer: one constructor per library export, in source
+    order (stake-validator.ak:27-77), carrying the export's positional
+    indices. }
+  TWithdrawRed = (
+    ValidateWithdraw [constr 0] (WithdrawRedeemerIndex: Integer),
+    ValidateWithdrawWithAmount [constr 1] (WithdrawRedeemerIndex: Integer;
+      WithdrawalIndex: Integer),
+    ValidateWithdrawMinimal [constr 2] (WithdrawalIndex: Integer)
+  );
+  { Credential Script(withdraw_script_hash) (:52, :76): Constr 1 [hash]. }
+  TScriptCred = record [constr 1]
+    Hash: Bytes;
+  end;
+  { ScriptPurpose Withdraw(Script(withdraw_script_hash)) (:57, utils.ak:24):
+    Constr 2 [credential]. }
+  TWithdrawPurpose = record [constr 2]
+    Cred: TScriptCred;
+  end;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Spend : TSpendingScript;
+  R     : TWithdrawRed;
+  Cred  : TScriptCred;
+  P     : TWithdrawPurpose;
+
+{ The redeemer pair keyed Withdraw(Script(withdraw_script_hash)) (utils.ak:18-26, stake-validator.ak:54-57) is looked up by purpose: the positional
+  list.at over the redeemers map has no rendering, so the index is decoded
+  and not honoured (disclosed divergence). }
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  require(WithdrawDelegationPresent(ctx.TxInfo, ctx.Redeemer));
-  accept
+  case Ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := Ctx.ScriptInfo as TSpendingScript;
+        Cred := TScriptCred(WithdrawScriptHash);
+        P := TWithdrawPurpose(Cred);
+        R := Ctx.Redeemer as TWithdrawRed;
+        case R of
+          { validate_withdraw (:27-39): the withdraw-purpose redeemer is
+            handed to withdraw_redeemer_validator, fixed to accept. }
+          ValidateWithdraw(Ri):
+            begin
+              case TxRedeemerOf(Ctx.TxInfo, P) of
+                Some(Rdmr): require(true);
+                None: reject
+              end
+            end;
+          { validate_withdraw_with_amount (:44-64): the redeemer pair (:54-57)
+            and the withdrawals pair at withdrawal_index (:59) with the same
+            credential (:61); the callback receives the redeemer and the
+            amount and is fixed to accept. }
+          ValidateWithdrawWithAmount(Ri, Wi):
+            begin
+              case TxRedeemerOf(Ctx.TxInfo, P) of
+                Some(Rdmr): require(true);
+                None: reject
+              end;
+              require(ListAt(Ctx.TxInfo.Withdrawals, Wi).Key = Cred)
+            end;
+          { validate_withdraw_minimal (:69-77): only the credential of the
+            withdrawals pair at withdrawal_index, regardless of amount or
+            redeemer. }
+          ValidateWithdrawMinimal(Wi):
+            begin
+              require(ListAt(Ctx.TxInfo.Withdrawals, Wi).Key = Cred)
+            end
+        end;
+        accept
+      end
+  end
 end.

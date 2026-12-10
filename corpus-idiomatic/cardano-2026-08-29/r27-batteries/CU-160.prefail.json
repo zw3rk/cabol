@@ -2,7 +2,7 @@
  "unit": "CU-160-wsc-programmable-token-proof-of-concept",
  "corpus_row": "CC-0160",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.pascard",
- "artifact_sha256": "a2aae0c98ea16207ff054388667f7664c872bdd27c09234becf82cd5c86039be",
+ "artifact_sha256": "a4991bfe0053b1d0257bfd62b910319f65a6e6a2eab6e0c84035462d3424f5e2",
  "oracle": {
   "repo": "input-output-hk/wsc-poc",
   "commit": "2e815a1c034b33d7e06123fe2422e004d395fd28",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal",
+ "superseded_by": "r37-batteries/CU-160.json (Wave 3f (lane w3f): CU-160-wsc-programmable-token-proof-of-concept re-expressed on the unlocked surface)"
 }

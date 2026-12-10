@@ -350,11 +350,21 @@ let rec parse_stmt st : stmt =
   | L.K_ident _ when is_word t "for" ->
       advance st;
       let v = parse_ident st in
-      expect_word st "in";
-      let coll = parse_expr st in
-      expect st L.K_do |> ignore;
-      let body = parse_stmt st in
-      S_for (v, coll, body, t.L.span)
+      if (cur st).L.kind = L.K_assign then (
+        (* Bounded index loop: [for i := lo to hi do body]. *)
+        advance st;
+        let lo = parse_expr st in
+        expect_word st "to";
+        let hi = parse_expr st in
+        expect st L.K_do |> ignore;
+        let body = parse_stmt st in
+        S_for_range (v, lo, hi, body, t.L.span))
+      else (
+        expect_word st "in";
+        let coll = parse_expr st in
+        expect st L.K_do |> ignore;
+        let body = parse_stmt st in
+        S_for (v, coll, body, t.L.span))
   | L.K_require ->
       if (peek st 1).L.kind = L.K_minus then
         fail_at (peek st 1).L.span

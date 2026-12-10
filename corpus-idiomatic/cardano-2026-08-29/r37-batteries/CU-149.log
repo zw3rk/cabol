@@ -1,0 +1,149 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-149.json
+unit: CU-149-plutus-apps-use-case-sealed-bid-auction  corpus-row: CC-0149
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs", "fetched_blob_sha256": "db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319", "note": "w3f FAITHFUL: the sealed-bid auction state machine on the original wire shape (AuctionState Ongoing/AwaitingPayout/Finished = Constr 0/1/2, AuctionInput PlaceBid/RevealBid/Payout = Constr 0/1/2, SealedBid = Constr 0 [hash, Address], RevealedBid = Constr 0 [bid, Address], SealedBidAuction.hs:93-138); AuctionParams (:80-86) delivered as four --params entries; verdicts derived by hand from auctionTransition (:170-240) composed with the pinned SM.mkValidator (StateMachine/OnChain.hs:101-140) and checkScriptContext (Constraints/OnChain/V2.hs:43-125), and cross-checked by an independent Python transcription of those functions (model() in the spec) on every row; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsSealedBidAuction
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-149.params.json
+params sha256: cb78d2efa9f8b27bf6b516d9f438eda414b421203fddc8209e217d7bcf62e05d
+params body: {
+ "params": [
+  {
+   "name": "ApOwner",
+   "data": "d8799fd8799f581c0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0affd87a80ff"
+  },
+  {
+   "name": "ApAsset",
+   "data": "a1581cababababababababababababababababababababababababababababa143746f6b03"
+  },
+  {
+   "name": "ApEndTime",
+   "data": "1903e8"
+  },
+  {
+   "name": "ApPayoutTime",
+   "data": "1907d0"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x2122 (post-opt x137, pre-opt x1985); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 512 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-place-first-bid                        expect=accept default=accept o1=accept OK
+  why: (Ongoing [], PlaceBid bid): the bidder is new (:179), validity [-inf, 999) holds for upper bound 999 open (:180-181), the continuation pays the unchanged state value to the own address and some output carries Ongoing [bid] inline (:182-187, S5)
+row acc-place-second-bid                       expect=accept default=accept o1=accept OK
+  why: the new bid is consed at the head: Ongoing (bid:bids) (:184), a second bidder is fresh (:179)
+row acc-place-closed-upper-below               expect=accept default=accept o1=accept OK
+  why: a closed upper bound 998 is strictly below 999. toUpperBound (Just v) = UpperBound (Finite v) False (ValidityInterval.hs:104-105)
+row acc-place-extra-ada                        expect=accept default=accept o1=accept OK
+  why: the continuation may pay more than the state value: vl `leq` valuePaidTo (V2.hs:109-125)
+row acc-place-junk-datum-output                expect=accept default=accept o1=accept OK
+  why: unrelated outputs with other inline datums do not matter: SOME output carries the datum via checkOutput (V2.hs:109-125)
+row acc-place-halves-independent               expect=accept default=accept o1=accept OK
+  why: the valuePaidTo half and the checkOutput datum half are independent (V2.hs:109-125): the state value goes to the script address in one output, the datum rides a different output
+row rej-place-duplicate-bidder                 expect=reject default=reject o1=reject OK
+  why: the bidder already bid: sealedBidBidder bid `notElem` ... fails (:179), no transition, S6
+row rej-place-too-late-open                    expect=reject default=reject o1=reject OK
+  why: upper bound 1000 open exceeds endTime - 1 = 999 (:180, contains)
+row rej-place-too-late-closed                  expect=reject default=reject o1=reject OK
+  why: upper bound 999 closed is not strictly below 999. toUpperBound (Just v) = UpperBound (Finite v) False (ValidityInterval.hs:104-105)
+row rej-place-unbounded-upper                  expect=reject default=reject o1=reject OK
+  why: a +inf upper bound is not contained in [-inf, 999) (:180)
+row rej-place-appended-not-consed              expect=reject default=reject o1=reject OK
+  why: the new state is bid:bids, not bids ++ [bid] (:184): no output carries Ongoing [S1, S2]
+row rej-place-datum-hash                       expect=reject default=reject o1=reject OK
+  why: the continuation datum must be inline (S5, mustPayToTheScriptWithInlineDatum): a hashed datum carries no inline state
+row rej-place-ada-short                        expect=reject default=reject o1=reject OK
+  why: the continuation pays one lovelace less than the state value (S5, leq)
+row rej-place-asset-dropped                    expect=reject default=reject o1=reject OK
+  why: the auctioned asset is not paid back to the script address (S5, leq per asset)
+row rej-place-no-continuation                  expect=reject default=reject o1=reject OK
+  why: no output carries the new state (S5)
+row acc-reveal-first                           expect=accept default=accept o1=accept OK
+  why: (Ongoing bids, RevealBid bid): sealBid bid is stored (:191), the window [1000, 2000) holds for validity [1000, 1999] (:192), the new state AwaitingPayout bid (filter ...) (:196) is carried and the value grows by the revealed 100 lovelace (:197)
+row acc-reveal-later                           expect=accept default=accept o1=accept OK
+  why: a later start inside the window: lower bound 1500 >= endTime (:192)
+row acc-reveal-last-seal-empty-rest            expect=accept default=accept o1=accept OK
+  why: revealing the only stored seal leaves AwaitingPayout bid [] (:196)
+row acc-reveal-duplicate-seals-all-removed     expect=accept default=accept o1=accept OK
+  why: filter (/= sealBid bid) drops every equal entry, duplicates included (:196)
+row acc-reveal-overpaid                        expect=accept default=accept o1=accept OK
+  why: a continuation paying more than state value + bid satisfies leq via valuePaidTo (V2.hs:109-125)
+row rej-reveal-unknown-seal                    expect=reject default=reject o1=reject OK
+  why: no stored seal equals sealBid (150, a1): the guard fails, S6 (:191)
+row rej-reveal-wrong-bidder                    expect=reject default=reject o1=reject OK
+  why: the stored seal has the right hash but another bidder: Eq SealedBid compares both (:103-104, :191)
+row rej-reveal-too-early                       expect=reject default=reject o1=reject OK
+  why: lower bound 999 precedes endTime 1000 (:192)
+row rej-reveal-unbounded-lower                 expect=reject default=reject o1=reject OK
+  why: a -inf lower bound is not contained in [1000, 2000) (:192)
+row rej-reveal-too-late-open                   expect=reject default=reject o1=reject OK
+  why: upper bound 2001 open exceeds payoutTime 2000 (:192)
+row rej-reveal-too-late-closed                 expect=reject default=reject o1=reject OK
+  why: upper bound 2000 closed is not strictly below the exclusive end 2000 (:192). toUpperBound (Just v) = UpperBound (Finite v) False (ValidityInterval.hs:105)
+row rej-reveal-value-not-grown                 expect=reject default=reject o1=reject OK
+  why: the continuation pays only the old state value, not + the revealed 100 lovelace (:197, S5)
+row rej-reveal-seal-not-removed                expect=reject default=reject o1=reject OK
+  why: the new state must drop the revealed seal (:196): AwaitingPayout bid [S1] is not carried
+row acc-payout-nobody-revealed                 expect=accept default=accept o1=accept OK
+  why: (Ongoing _, Payout): validity from payoutTime (:203), the owner is paid the asset (:204); the final state needs no continuation (S3, S4)
+row acc-payout-asset-split                     expect=accept default=accept o1=accept OK
+  why: the asset sum over every output at the owner address counts (valuePaidTo = mconcat outputsAt, V2.hs:109-125): 2 + 1 of 3
+row rej-payout-early                           expect=reject default=reject o1=reject OK
+  why: lower bound 1999 precedes payoutTime 2000 (:203)
+row rej-payout-unbounded-lower                 expect=reject default=reject o1=reject OK
+  why: a -inf lower bound is not contained in [2000, +inf) (:203)
+row rej-payout-asset-elsewhere                 expect=reject default=reject o1=reject OK
+  why: the asset is paid to another address, not the owner (:204)
+row rej-payout-asset-short                     expect=reject default=reject o1=reject OK
+  why: only 2 of the 3 asset units reach the owner (:204)
+row acc-awaiting-higher-reveal                 expect=accept default=accept o1=accept OK
+  why: (AwaitingPayout highest sealed, RevealBid bid): 200 > 100 and its seal is stored (:215-216), validity below payoutTime + 1 (:217), the displaced bidder a1 is paid 100 lovelace (:219), the new state carries the new highest and the rest (:222) and the value moves by +100 (:223)
+row acc-awaiting-higher-reveal-closed-edge     expect=accept default=accept o1=accept OK
+  why: closed upper bound 2000 is strictly below payoutTime + 1 = 2001 (contains)
+row acc-awaiting-refund-sum                    expect=accept default=accept o1=accept OK
+  why: the displaced bidder is refunded by the sum over every output at their address (leq on valuePaidTo)
+row rej-awaiting-reveal-equal                  expect=reject default=reject o1=reject OK
+  why: an equal bid is not higher: revealedBid bid > revealedBid highestBid fails (:215)
+row rej-awaiting-reveal-lower                  expect=reject default=reject o1=reject OK
+  why: a lower bid (50 < 100) fails the higher-bid guard (:215)
+row rej-awaiting-reveal-unknown-seal           expect=reject default=reject o1=reject OK
+  why: a higher bid whose seal is not stored fails the second guard conjunct (:216)
+row rej-awaiting-reveal-too-late               expect=reject default=reject o1=reject OK
+  why: upper bound 2002 open exceeds payoutTime + 1 = 2001 (:217)
+row rej-awaiting-reveal-refund-missing         expect=reject default=reject o1=reject OK
+  why: the displaced bidder is not paid (:219)
+row rej-awaiting-reveal-refund-short           expect=reject default=reject o1=reject OK
+  why: the displaced bidder is paid 99, not the 100 lovelace of their bid (:219)
+row rej-awaiting-reveal-value-short            expect=reject default=reject o1=reject OK
+  why: the continuation moves the value by +99 instead of +100 (:223, S5)
+row rej-awaiting-place-bid                     expect=reject default=reject o1=reject OK
+  why: (AwaitingPayout, PlaceBid) has no transition (:240)
+row acc-awaiting-payout                        expect=accept default=accept o1=accept OK
+  why: (AwaitingPayout highest _, Payout): validity from payoutTime (:229), the owner is paid the winning 200 lovelace (:230), the winner a2 is paid the asset (:231), final state (:232-237)
+row rej-awaiting-payout-early                  expect=reject default=reject o1=reject OK
+  why: lower bound 1999 precedes payoutTime (:229)
+row rej-awaiting-payout-owner-short            expect=reject default=reject o1=reject OK
+  why: the owner is paid 199, not the winning 200 (:230)
+row rej-awaiting-payout-winner-unpaid          expect=reject default=reject o1=reject OK
+  why: the winner receives no asset (:231)
+row rej-finished-state                         expect=reject default=reject o1=reject OK
+  why: (Finished, _) has no transition (:240)
+row rej-own-input-missing                      expect=reject default=reject o1=reject OK
+  why: the spent reference is not among the inputs: findOwnInput is Nothing, S0
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: a minting context: findOwnInput finds no spent input, S0 (StateMachine/OnChain.hs:116-121)
+rows_tested=52 accepts_matched=17 rejects_matched=35
+
+RESULT: CLAIM-VERIFIED FAITHFUL

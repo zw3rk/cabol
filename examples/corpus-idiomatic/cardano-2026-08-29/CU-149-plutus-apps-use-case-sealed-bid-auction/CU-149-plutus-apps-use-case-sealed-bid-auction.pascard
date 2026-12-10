@@ -8,127 +8,488 @@
    license: Apache-2.0
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-149-pascard
+   date: 2026-12-09
+   lane: w3f-pascard-c1b
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Sealed-bid auction (plutus-apps use case, Plutus.Contract.StateMachine)
-   under the locked PasCard surface, spending purpose, shell 1 of
-   style-guide PAS-17 (CU-005/CU-135 sibling shape). The source seals
-   each bid as sha2_256 of the packed little-endian signed integer
-   (packInteger/hashInteger, SealedBidAuction.hs:142-154) and stores
-   [SealedBid] hash+bidder pairs in the state datum; the reveal compares
-   sha2_256 of the redeemer's public integer against that list. The
-   AuctionState sum (Ongoing [SealedBid] / AwaitingPayout RevealedBid
-   [SealedBid] / Finished, :117-121) and the AuctionParams validator
-   parameters (apOwner/apAsset/apEndTime/apPayoutTime, :80-86) flatten
-   into one Spending Just-datum [Constr 0 [owner, end_time, payout_time,
-   highest_bid, highest_bidder]]; the Finished arm produces no continuing
-   output, so the flattening is unobservable there. The redeemer enum
-   keeps the source constructor order PlaceBid=0/RevealBid=1/Payout=2
-   (:131-135, PAS-18). POSIXTime maps to Integer (PAS-15(10)); the
-   source Addresses map to PaymentKeyHash (recorded nominal coarsening,
-   CU-012 precedent); apOwner/apEndTime/apPayoutTime relocate from
-   validator parameters to the datum (PAS-21(3)), with a datum-provisioned
-   initial state highest_bid = 0 / highest_bidder = owner (CU-135
-   convention); apAsset drops with the inexpressible Value legs it gates.
+   Sealed-bid auction (plutus-apps use case, Plutus.Contract.StateMachine),
+   spending purpose, re-expressed over the compositional PasCard surface
+   (Wave 3f) on the ORIGINAL wire shape; the earlier recorded gap is
+   retired. The on-chain subject is the state machine transition
+   auctionTransition (SealedBidAuction.hs:170-240) compiled into the
+   spending validator through SM.mkStateMachine Nothing (:245) with
+   isFinal Finished (:247-248). The pinned machinery
+   (StateMachine/OnChain.hs:101-140) finds the own input (else S0), runs
+   the transition on the decoded state and input (no arm is S6), and for a
+   non-final new state demands S5: checkScriptContext of the transition's
+   constraints plus mustPayToTheScriptWithInlineDatum newData stateValue;
+   for a final new state it demands a zero state value (S3) and only the
+   transition's own constraints (S4), with no continuation. The constraint
+   checker (plutus-tx-constraints Ledger/Tx/Constraints/OnChain/V2.hs:43-125)
+   reads MustPayToAddress addr as `vl leq valuePaidTo addr` (the sum over
+   EVERY output at the WHOLE Address, per asset) and, for an inline datum,
+   as "SOME output carries a datum equal to it" (the value half and the
+   datum half are independent, rows acc-place-halves-independent,
+   acc-place-junk-datum-output); MustValidateInTimeRange as
+   `toPlutusInterval interval contains` the validity range
+   (ValidityInterval.hs:98-110: [a, b) with a closed lower and an open
+   upper bound).
 
-   PlaceBid keeps no leg (bare accept, CU-005 Bid posture): the
-   per-bidder uniqueness membership (:179), the bid-window upper fence
-   lessThan (apEndTime - 1) (:180; no upper-bound Validity predicate is
-   evidenced, PAS-10, and the +-1 arithmetic is unevidenced,
-   PAS-15(11)), and the state-list prepend are all inexpressible.
-   RevealBid keeps two legs: the reveal-window inclusive lower bound of
-   the Ongoing arm interval apEndTime apPayoutTime (:192) spelled
-   StartsAtOrAfter(end_time) (PAS-16 inclusive family), which
-   over-requires the AwaitingPayout re-reveal arm whose source range
-   lessThan (1 + apPayoutTime) (:217) is upper-bounded only - fail-closed
-   there; and the re-reveal payback mustPayToAddress (revealedBidBidder
-   highestBid) (valueOfBid highestBid) (:219) spelled ValuePaidToAtLeast
-   on the old-state datum fields - a weakening of the source's exact
-   payment (CU-135 Bid precedent), vacuous on a first reveal under the
-   0/owner sentinel (no if/else, PAS-15(5)). The sealed-hash membership
-   checks (:191,:216), the new > highest gate (:214-215; strict >
-   unevidenced, PAS-15(11), and the revealed integer has no redeemer
-   payload binding, PAS-13), the lovelace relocks (:197,:223), and the
-   re-reveal upper fence (:217) are recorded gaps, so the RevealBid
-   residual is fail-open. Payout keeps the two legs shared by both
-   source arms: the inclusive from apPayoutTime fence (:203,:229)
-   spelled StartsAtOrAfter(payout_time) and the owner payment
-   mustPayToAddress apOwner (valueOfBid highestBid) (:230) spelled
-   ValuePaidToAtLeast(owner, highest_bid) - vacuous on the no-reveal
-   payout under the 0 sentinel; the asset payout to the owner (:204)
-   and to the winning bidder (:231) are Value-operations gaps
-   (PAS-15(12)) and failed open (retired form). The source validator carries no
-   signature checks; authorization is the state-machine relock itself,
-   which is inexpressible here.
+   Wire shapes: SealedBid (:93-97, :101) = Constr 0 [hash, Address];
+   RevealedBid (:106-110, :114) = Constr 0 [bid, Address]; AuctionState
+   (:117-121, :124) = Ongoing [SealedBid] (0) | AwaitingPayout RevealedBid
+   [SealedBid] (1) | Finished (2); AuctionInput (:131-135, :138) = PlaceBid
+   SealedBid (0) | RevealBid RevealedBid (1) | Payout (2); Address = Constr 0
+   [Credential, Maybe StakingCredential]. The state and the input decode
+   strictly. AuctionParams (:80-86) rides as four sidecar deployment
+   parameters (r37-batteries/CU-149.params.json): ApOwner (the owner Address,
+   Data), ApAsset (the auctioned Value, a map), ApEndTime and ApPayoutTime
+   (Integers, POSIX milliseconds). The sealed bid is sha2_256 of the packed
+   bid (packInteger, :142-150: a sign byte, 0 for non-negative and 1 for
+   negative, then the big-endian modulo-256 digits; hashInteger, :152-154),
+   spelled Sha2_256 over Cons(sign, IntegerToByteString(big-endian, minimal
+   width, |bid|)).
 
-   The state machine's continuing-output datum/value relock
-   (mkValidator/auctionStateMachine :242-252, no thread token, :245)
-   is inexpressible on this surface, so the flat datum ABI is advisory:
-   no branch verifies a state transition against the recorded
-   sealed-bid list. The off-chain endpoint/SecretArgument scaffolding
-   (:66-77,:283-310) is out of scope - no host-language code (A7); the
-   source's brute-force/salt disclaimer (:53-64) is documentation, not
-   policy. Net acceptance relation against the source: strictly weaker
-   on every branch (dropped legs fail-open, payments weakened
-   exact-to-AtLeast, relock checks absent), except RevealBid's lower
-   fence, which alone over-requires the re-reveal arm (fail-closed
-   there) - see lane limitations.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
+   Transition (:175-240), keyed on (state, input); every other pair is
+   rejected (:240, S6; rows rej-finished-state, rej-awaiting-place-bid):
+   - (Ongoing bids, PlaceBid bid) when the bidder has no stored seal
+     (:178-187): validity inside [-inf, endTime - 1) (:180-181; rows
+     rej-place-too-late-open, rej-place-too-late-closed,
+     rej-place-unbounded-upper, acc-place-closed-upper-below), the new state
+     Ongoing (bid : bids) at the head (:184; rows acc-place-first-bid,
+     acc-place-second-bid, rej-place-appended-not-consed) with the state
+     value unchanged (rows rej-place-ada-short, rej-place-asset-dropped,
+     rej-place-no-continuation, rej-place-datum-hash,
+     acc-place-extra-ada); a bidder already present has no transition (row
+     rej-place-duplicate-bidder).
+   - (Ongoing bids, RevealBid bid) when sealBid bid is among the stored
+     seals (hash and bidder both, :103-104, :160-162, :191; rows
+     rej-reveal-unknown-seal, rej-reveal-wrong-bidder): validity inside
+     [endTime, payoutTime) (:192; rows acc-reveal-first, acc-reveal-later,
+     rej-reveal-too-early, rej-reveal-unbounded-lower,
+     rej-reveal-too-late-open, rej-reveal-too-late-closed), the new state
+     AwaitingPayout bid (filter (/= sealBid bid) bids) (:196; rows
+     acc-reveal-last-seal-empty-rest, acc-reveal-duplicate-seals-all-removed,
+     rej-reveal-seal-not-removed) and the state value grown by the revealed
+     lovelace (:197; rows rej-reveal-value-not-grown, acc-reveal-overpaid).
+   - (Ongoing _, Payout) (:201-210): validity from payoutTime (:203; rows
+     rej-payout-early, rej-payout-unbounded-lower) and the owner paid the
+     whole auctioned asset (:204; rows acc-payout-nobody-revealed,
+     acc-payout-asset-split, rej-payout-asset-elsewhere,
+     rej-payout-asset-short); the new state is final so no continuation.
+   - (AwaitingPayout highest sealed, RevealBid bid) when the bid is strictly
+     higher and its seal is stored (:214-216; rows rej-awaiting-reveal-equal,
+     rej-awaiting-reveal-lower, rej-awaiting-reveal-unknown-seal): validity
+     inside [-inf, payoutTime + 1) (:217; rows acc-awaiting-higher-reveal,
+     acc-awaiting-higher-reveal-closed-edge, rej-awaiting-reveal-too-late),
+     the displaced highest bidder paid their bid in lovelace (:219; rows
+     acc-awaiting-refund-sum, rej-awaiting-reveal-refund-missing,
+     rej-awaiting-reveal-refund-short), the new state carries the new
+     highest and the remaining seals and the value moves by bid - highest
+     (:222-223; row rej-awaiting-reveal-value-short).
+   - (AwaitingPayout highest _, Payout) (:227-237): validity from
+     payoutTime, the owner paid the winning bid in lovelace (:230) and the
+     winner paid the asset (:231); final (rows acc-awaiting-payout,
+     rej-awaiting-payout-early, rej-awaiting-payout-owner-short,
+     rej-awaiting-payout-winner-unpaid).
+   The own input is found by the spent reference (S0 when absent, row
+   rej-own-input-missing); a minting context reaches no own input (row
+   rej-minting-purpose).
+
+   The new state is compared as Data after re-encoding: the artifact builds
+   the canonical serialisation of the expected state from the decoded datum
+   and redeemer (Serialise of the typed pieces and the CBOR headers for the
+   fixed shapes and the two list encodings) and compares it with the
+   serialisation of each inline output datum, so unrelated outputs with
+   datums of any shape never abort the validator. Disclosed, not row-tested:
+   a spent datum or redeemer carrying EXTRA constructor fields (the
+   generated unsafeFromBuiltinData reads positionally; the typed decode here
+   demands the exact arity); malformed addresses inside stored seals; an
+   EMPTY validity range (ledger-unreachable); error trace strings are not
+   carried; a bid of magnitude beyond the integer-to-bytes limit fails
+   closed.
 *)
-(**
-   RECORDED GAP (lane 88 r27 batch E2): the PlaceBid arm is a bare accept: it admits duplicate-bidder and late bids that the source auctionTransition rejects (fresh-bidder guard and lessThan (endTime-1) fence, SealedBidAuction.hs:178-187), and the flattened datum drops the state discriminant (Ongoing/AwaitingPayout/Finished), the sealed-bid list with its hash commitments (sealBid, :160-162) and the bid-value accounting (:229). The honest guards spell the per-arm state transition plus commitment/value checks, which have no surface form (no hash-equality predicate, no list/state fields, no upper-bound fence).
-   Value-proven fail-open on the PlaceBid arm on source-shaped scenarios at default and -O1
-   (r27 battery CU-149.prefail vs the current compiling form, runner reports
-   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
-   unit refuses instead of shipping it: the honest guard below spells the source
-   check, but the operand is inexpressible on the locked surface, so `pascard check`
-   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
-   diagnostic and no artifact is written. `pascard parse` still exits 0.
-   Battery refs: r27 battery CU-149.prefail (gap proof, CLAIM-NOT-VERIFIED) and
-   CU-149.json (refusal, CLAIM-VERIFIED).
-*)
-program PlutusAppsUseCaseSealedBidAuction;
+program PlutusAppsSealedBidAuction;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; ApOwner: Data; ApAsset: Data; ApEndTime: Integer; ApPayoutTime: Integer;
 
 type
-  AuctionDatum = record
-    owner: PaymentKeyHash;
-    end_time: Integer;
-    payout_time: Integer;
-    highest_bid: Integer;
-    highest_bidder: PaymentKeyHash;
+  TValue = map of Bytes to map of Bytes to Integer;
+
+  { Address = Constr 0 [Credential, Maybe StakingCredential] (the V2 ledger shape). }
+  TCred = (
+    PkCred [constr 0] (H: Bytes),
+    ScCred [constr 1] (H2: Bytes)
+  );
+  TStake = (
+    StakeHash [constr 0] (Sc: TCred),
+    StakePtr [constr 1] (Slot: Integer; Tx: Integer; Cert: Integer)
+  );
+  TMaybeStake = (
+    JustStake [constr 0] (S: TStake),
+    NoStake [constr 1]
+  );
+  TAddress = record [constr 0]
+    Cred: TCred;
+    Stake: TMaybeStake;
   end;
+
+  { SealedBid (:93-97, unstableMakeIsData :101): hash and bidder. }
+  TSealed = record [constr 0]
+    Hash: Bytes;
+    Bidder: TAddress;
+  end;
+
+  { RevealedBid (:106-110, :114): the public bid and the bidder. }
+  TRevealed = record [constr 0]
+    Bid: Integer;
+    Bidder: TAddress;
+  end;
+
+  { AuctionState (:117-121, :124): Ongoing [SealedBid] | AwaitingPayout
+    RevealedBid [SealedBid] | Finished. }
+  TState = (
+    Ongoing [constr 0] (Bids: list of TSealed),
+    Awaiting [constr 1] (Hi: TRevealed; Sealed: list of TSealed),
+    Finished [constr 2]
+  );
+
+  { AuctionInput (:131-135, :138): PlaceBid | RevealBid | Payout. }
+  TInput = (
+    PlaceBid [constr 0] (PB: TSealed),
+    RevealBid [constr 1] (RB: TRevealed),
+    Payout [constr 2]
+  );
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+{ Quantity of one asset in a value (zero when absent). }
+function QtyOf(const V: TValue; const P: Bytes; const N: Bytes): Integer;
+var
+  E: Entry;
+  F: Entry;
+  Q: Integer;
+begin
+  Q := 0;
+  for E in MapEntries(V) do
+    if E.Key = P then
+      for F in MapEntries(E.Value) do
+        if F.Key = N then
+          Q := Q + F.Value;
+  QtyOf := Q
+end;
+
+{ valuePaidTo ptx addr = mconcat (outputsAt addr): the sum of one asset over
+  every output at the whole Address (Plutus.Script.Utils.V2.Contexts). }
+function PaidTo(const Addr: Data; const P: Bytes; const N: Bytes): Integer;
+var
+  O: TTxOut;
+  S: Integer;
+begin
+  S := 0;
+  for O in ctx.TxInfo.Outputs do
+    if O.Address = Addr then
+      S := S + QtyOf(O.ValueData, P, N);
+  PaidTo := S
+end;
+
+{ mustPayToAddress addr vl = vl `leq` valuePaidTo ptx addr (OnChain/V2.hs:124),
+  asset by asset over the entries of vl. }
+function PaysValue(const Addr: Data; const V: TValue): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Ok: Integer;
+begin
+  Ok := 1;
+  for E in MapEntries(V) do
+    for F in MapEntries(E.Value) do
+      if PaidTo(Addr, E.Key, F.Key) < F.Value then
+        Ok := 0;
+  PaysValue := Ok = 1
+end;
+
+{ mustPayToAddress addr (valueOfBid b) = lovelaceValueOf b `leq` paid. }
+function PaysLovelace(const Addr: Data; const L: Integer): Boolean;
+begin
+  PaysLovelace := PaidTo(Addr, '', '') >= L
+end;
+
+{ The checkOwnOutputConstraint value half (OnChain/V2.hs:69-74, 109-124): the
+  new state value, the spent value with AdaDelta lovelace added
+  (OnChain.hs:109-112), `leq` the sum paid to the whole address of the own
+  input, asset by asset. The ada entry is always checked (the sum of the
+  delta and an absent ada entry included). }
+function ValueKept(const Own: Data; const AdaDelta: Integer): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Addr: Data;
+  Ok: Integer;
+begin
+  Ok := 1;
+  Addr := Own.Output.Address;
+  if PaidTo(Addr, '', '') < QtyOf(Own.ValueData, '', '') + AdaDelta then
+    Ok := 0;
+  for E in MapEntries(Own.ValueData) do
+    for F in MapEntries(E.Value) do
+      if not ((E.Key = '') and (F.Key = '')) then
+        if PaidTo(Addr, E.Key, F.Key) < F.Value then
+          Ok := 0;
+  ValueKept := Ok = 1
+end;
+
+{ The datum half (OnChain/V2.hs:117-121 checkOutput (TxOutDatumInline dv)):
+  SOME output carries the inline datum equal to the new state. Data equality
+  is equality of the canonical serialisation. }
+function SomeOutputCarries(const Want: Bytes): Boolean;
+var
+  O: TTxOut;
+  Found: Integer;
+begin
+  Found := 0;
+  for O in ctx.TxInfo.Outputs do
+    if O.HasInlineDatum then
+      if Serialise(O.InlineDatum) = Want then
+        Found := 1;
+  SomeOutputCarries := Found = 1
+end;
+
+{ [-inf, T) contains the validity range (toPlutusInterval of lessThan T,
+  ValidityInterval.hs:78-82, :104-105; contains, OnChain/V2.hs:82-84): the
+  lower bounds always order, the range's upper bound must stay below T (a
+  closed bound strictly below, an open bound at most T; NegInf passes and
+  PosInf fails). }
+function BelowFence(const T: Integer): Boolean;
+var
+  Iv: TInterval;
+  Ok: Boolean;
+begin
+  Iv := ctx.TxInfo.Validity as TInterval;
+  Ok := false;
+  case Iv.Hi.Ext of
+    NegInf: Ok := true;
+    Finite(E):
+      if Iv.Hi.Closed then Ok := E < T
+      else Ok := E <= T;
+    PosInf: Ok := false
+  end;
+  BelowFence := Ok
+end;
+
+{ The lower half of [L, ...) (ValidityInterval.hs:72-76, :98-101): the range's
+  lower bound must be a finite time at or after L (closure ignored); NegInf
+  fails and PosInf passes. }
+function LowerFence(const L: Integer): Boolean;
+var
+  Iv: TInterval;
+  Ok: Boolean;
+begin
+  Iv := ctx.TxInfo.Validity as TInterval;
+  Ok := false;
+  case Iv.Lo.Ext of
+    NegInf: Ok := false;
+    Finite(T): Ok := T >= L;
+    PosInf: Ok := true
+  end;
+  LowerFence := Ok
+end;
+
+{ packInteger (:145-150): a sign byte then the big-endian magnitude digits
+  (go prepends each modulo-256 digit); hashInteger = sha2_256 . packInteger
+  (:152-154). }
+function HashInteger(const K: Integer): Bytes;
+begin
+  if K < 0 then
+    HashInteger := Sha2_256(Cons(1, IntegerToByteString(true, 0, 0 - K)))
+  else
+    HashInteger := Sha2_256(Cons(0, IntegerToByteString(true, 0, K)))
+end;
+
+{ sealBid bid `elem` bids (:160-162, :191): some stored SealedBid has the
+  same hash and the same bidder (Eq SealedBid, :103-104). }
+function HasSealed(const Bids: list of TSealed; const R: TRevealed): Boolean;
+var
+  B: TSealed;
+  H: Bytes;
+  Found: Integer;
+begin
+  H := HashInteger(R.Bid);
+  Found := 0;
+  for B in Bids do
+    if B.Hash = H then
+      if B.Bidder = R.Bidder then
+        Found := 1;
+  HasSealed := Found = 1
+end;
+
+{ sealedBidBidder bid `notElem` map sealedBidBidder bids (:179). }
+function BidderPresent(const Bids: list of TSealed; const Who: TAddress): Boolean;
+var
+  B: TSealed;
+  Found: Integer;
+begin
+  Found := 0;
+  for B in Bids do
+    if B.Bidder = Who then
+      Found := 1;
+  BidderPresent := Found = 1
+end;
+
+{ The serialised elements of the list in order. }
+function SerAll(const Bids: list of TSealed): Bytes;
+var
+  B: TSealed;
+  R: Bytes;
+begin
+  R := '';
+  for B in Bids do
+    R := Append(R, Serialise(B));
+  SerAll := R
+end;
+
+{ filter (/= sealBid bid) bids (:196, :222): every stored entry that is not
+  the revealed bid's seal, in order, serialised. }
+function SerRest(const Bids: list of TSealed; const R: TRevealed): Bytes;
+var
+  B: TSealed;
+  H: Bytes;
+  Out: Bytes;
+  Same: Integer;
+begin
+  H := HashInteger(R.Bid);
+  Out := '';
+  for B in Bids do
+  begin
+    Same := 0;
+    if B.Hash = H then
+      if B.Bidder = R.Bidder then
+        Same := 1;
+    if Same = 0 then
+      Out := Append(Out, Serialise(B))
+  end;
+  SerRest := Out
+end;
+
+{ The CBOR of a list from its serialised elements: empty is the definite
+  empty list, otherwise indefinite-length. }
+function ListEnc(const Elems: Bytes): Bytes;
+begin
+  if Length(Elems) = 0 then
+    ListEnc := Hex('80')
+  else
+    ListEnc := Append(Hex('9f'), Append(Elems, Hex('ff')))
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: AuctionDatum;
+  D: TState;
+  Act: TInput;
+  Own: Data;
+  In: Data;
+  Found: Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as AuctionDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(PlaceBidRegistersFreshSealedBid(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(RevealBidMatchesCommitmentAndLocksValue(ctx.TxInfo, D.highest_bid));
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.end_time));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.highest_bidder, D.highest_bid));
-      accept;
-    constr 2:
-      require(PayoutReleasesAssetToOwnerAndCloses(ctx.TxInfo, D.owner));
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.payout_time));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.highest_bid));
-      accept;
-  end;
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D := Spend.Datum as TState;
+  Act := ctx.Redeemer as TInput;
+  { findOwnInput (OnChain.hs:107): the input of the spent reference, else S0. }
+  Found := 0;
+  Own := Spend.TxOutRef;
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+      if Found = 0 then
+      begin
+        Found := 1;
+        Own := In
+      end;
+  require(Found = 1);
+  case D of
+    Ongoing(Bids):
+      case Act of
+        PlaceBid(PB):
+          begin
+            { (Ongoing bids, PlaceBid bid) | the bidder is new (:178-187). }
+            require(not BidderPresent(Bids, PB.Bidder));
+            require(BelowFence(ApEndTime - 1));
+            require(ValueKept(Own, 0));
+            require(SomeOutputCarries(
+              Append(Hex('d8799f9f'),
+              Append(Serialise(PB),
+              Append(SerAll(Bids),
+                     Hex('ffff'))))));
+            accept
+          end;
+        RevealBid(RB):
+          begin
+            { (Ongoing bids, RevealBid bid) | sealBid bid `elem` bids
+              (:190-199): the window is [endTime, payoutTime) and the state
+              value grows by the revealed lovelace. }
+            require(HasSealed(Bids, RB));
+            require(LowerFence(ApEndTime));
+            require(BelowFence(ApPayoutTime));
+            require(ValueKept(Own, RB.Bid));
+            require(SomeOutputCarries(
+              Append(Hex('d87a9f'),
+              Append(Serialise(RB),
+              Append(ListEnc(SerRest(Bids, RB)),
+                     Hex('ff'))))));
+            accept
+          end;
+        Payout:
+          begin
+            { (Ongoing _, Payout) (:201-210): nobody revealed; the owner
+              is paid the asset; the new state is final, so no
+              continuation is demanded (S3, S4). }
+            require(LowerFence(ApPayoutTime));
+            require(PaysValue(ApOwner, ApAsset as TValue));
+            accept
+          end
+      end;
+    Awaiting(Hi, Sealed):
+      case Act of
+        RevealBid(RB):
+          begin
+            { (AwaitingPayout highestBid sealedBids, RevealBid bid) | a
+              higher bid whose seal is stored (:214-225). }
+            require(RB.Bid > Hi.Bid);
+            require(HasSealed(Sealed, RB));
+            require(BelowFence(1 + ApPayoutTime));
+            require(PaysLovelace(Hi.Bidder, Hi.Bid));
+            require(ValueKept(Own, RB.Bid - Hi.Bid));
+            require(SomeOutputCarries(
+              Append(Hex('d87a9f'),
+              Append(Serialise(RB),
+              Append(ListEnc(SerRest(Sealed, RB)),
+                     Hex('ff'))))));
+            accept
+          end;
+        Payout:
+          begin
+            { (AwaitingPayout highestBid _, Payout) (:227-237): the owner
+              is paid the winning bid and the winner the asset. }
+            require(LowerFence(ApPayoutTime));
+            require(PaysLovelace(ApOwner, Hi.Bid));
+            require(PaysValue(Hi.Bidder, ApAsset as TValue));
+            accept
+          end;
+        PlaceBid(PB2):
+          reject
+      end;
+    Finished:
+      reject
+  end
 end.

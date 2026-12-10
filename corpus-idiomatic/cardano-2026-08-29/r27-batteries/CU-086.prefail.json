@@ -2,7 +2,7 @@
  "unit": "CU-086-parameter-validation",
  "corpus_row": "CC-0086",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.pascard",
- "artifact_sha256": "2c6eea76edb1eebe2a116c970aaeda4d27f0799712504ea55c24304ed70031a2",
+ "artifact_sha256": "babd1de88a0c777fe501275d70c13667251a88869df34bf5e27adb7fc9a88c2c",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-design-patterns",
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use"
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use",
+ "superseded_by": "r37-batteries/CU-086.json (Wave 3f (lane w3f): CU-086 re-expressed on the unlocked surface - Blake2b_224, Append, IntegerToByteString, Serialise, script parameters; all six apply_* and all six wrapper exports, 42-row FAITHFUL battery)"
 }

@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'PartyPostsTwentyAdaMarginDeposit'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (margin arms accept with no deposit, price values uncarried); deposit-equality/choice-value legs inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open (margin arms accept with no deposit, price values uncarried); deposit-equality/choice-value legs inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-176.json (Wave 3f (lane w3f): CU-176 re-expressed as the Marlowe semantics validator over the instance stage ABI - margins, bounded oracle choices, integer settlement with caps, refunds, chains, role payouts, continuation value and datum, single satisfaction, batches; FAITHFUL battery)"
 }

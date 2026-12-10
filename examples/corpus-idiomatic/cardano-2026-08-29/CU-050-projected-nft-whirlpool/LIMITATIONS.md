@@ -27,49 +27,53 @@ Lane uncertainties for the reviewer: Route conformance NOT verified: the ask for
 
 
 ## pascard
-- Lane l88 r27 CORRECTION (overturns the C4 partial above, verified centrally): the C4 battery used the unit's remapped datum, not source-shaped data. B4's source-shaped battery proves both mandatory gap clauses at default and -O1: fail-open on the remapped ABI (Locked-reading rows) and fail-closed on true source wire data (source-accepted PKH-Unlocking rejected via datum cast).
-- Lane l88 r27 (batch B4, verified centrally):
-- RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The r2
-  form kept only the Unlocking+PKH conjuncts (owner signature plus claim
-  fence) with the status discrimination dropped, which is fail-OPEN on
-  the Locked reading: a Locked-state spend with a signature and a
-  satisfied fence but no Unlocking outputs, no conservation evidence and
-  no finite-upper expectation is accepted by the artifact and rejected by
-  the source (value-proven on source-shaped data at default and -O1, r27
-  battery CU-050.prefail.json rows reject-locked-noshapes and
-  reject-locked-openupper). The Unlocking+PKH conjuncts match the source
-  (prefail rows accept-unlocking-pkh / reject-early / reject-nosig); the
-  NFT/Receipt owner modes are unrepresentable and their evidence is
-  neither demanded nor replaced.
-- Honest guard: require(LockedOutputsValid(ctx.TxInfo, D.for_how_long,
-  ctx.Redeemer)) after the datum cast spells the source Locked
-  output-shape and conservation check (find_outputs_offset plus
-  check_partial/full_withdraw_outputs, hololocker.ak:163-187,252-358).
-  LockedOutputsValid has no surface predicate, so check/compile refuse
-  located [PASC-EP-E008] naming it (line 152 col 11; the output operands
-  are unwritable — no output scan exists — so the datum fence value and
-  the redeemer stand in as shape placeholders; the refusal is the unknown
-  predicate itself, independent of the operands).
-- All other dropped legs stay dropped as recorded (Owner NFT/Receipt
-  arms, mint validator, minimum_lock_time and ada constants —
-  PAS-15(3)/(5)/(6)/(7)/(8)/(10)/(12), PAS-11, PAS-13); no key or quantity
-  literal is fabricated (PAS-21(3)).
+- Lane w3f (FAITHFUL, 2026-12-09): the r27 refusal form is retired and the unit ships an artifact on the original wire shape (Plutus V3: OutputReference = Constr 0 [tx id, index], datum through the spending ScriptInfo). State, Owner (PKH / NFT / Receipt), Status (Locked / Unlocking), Redeem and MintRedeemer decode strictly (hololocker.ak:18-69). Rendered in full: the owner check and next-owner rule (key signed, rows rej-locked-key-owner-unsigned, rej-locked-key-owner-signed-by-other; NFT input named and holding the NFT once, rows acc-nft-owner-unlocking, rej-nft-owner-no-input-named, rej-nft-owner-input-without-nft, rej-nft-owner-two-nfts; receipt burnt once and rolled in Locked, rows acc-receipt-owner-locked-rolls, rej-receipt-owner-not-burnt, rej-receipt-locked-no-new-receipt, rej-receipt-locked-output-keeps-old-receipt); Locked with the raw finite upper bound, the first output carrying State{next_owner, Unlocking{own ref, upper + 300000}} (rows rej-locked-full-for-how-long-wrong, rej-locked-full-out-ref-wrong, rej-locked-full-first-matching-binds, rej-locked-unbounded-upper), full withdraw (rows acc-locked-full-ada-grows, rej-locked-full-ada-short, rej-locked-full-token-quantity-changed, rej-locked-full-address-changed, rej-locked-full-value-not-ada-first) and partial withdraw (rows acc-locked-partial, acc-locked-partial-any-remainder-owner, rej-locked-partial-ada-short, rej-locked-partial-tokens-lost, rej-locked-partial-remainder-unlocking, rej-locked-partial-only-one-output, rej-locked-partial-remainder-not-adjacent); Unlocking with the raw finite lower bound (rows acc-unlocking-after-wait, rej-unlocking-too-early, rej-unlocking-unbounded-lower); and the receipt mint policy (BurnTokens rows acc-burn-minus-one, rej-burn-minus-two; MintTokens rows acc-mint-two-receipts, rej-mint-unexpected-name, rej-mint-total-too-small, rej-mint-output-at-other-script, rej-mint-output-datum-unlocking, rej-mint-quantity-two).
+- Battery refs: r37-batteries/CU-050.json ({N} rows: {A} accepts, {R} rejects; runner reports CLAIM-VERIFIED {CLS} at default and -O1 under the pinned pluc).
+- Disclosed corners: the stdlib value helpers (to_dict, merge, without_lovelace, from_minted_value) are read as their documented meaning over the ledger's sorted, normalised Values, so the exact-split check is a per-asset equality and the head entry of a value dictionary is the ada entry; the own address and the raw validity bounds are decoded together at entry; the receipt mint's per-token check is rendered as a count of good counters against the tokens minted once (the same condition for distinct names); the output index is a consByteString byte; the source targets the V2 stdlib while the wire is V3; trace and error strings are dropped (no message channel).
+- (retired form, superseded w3f) Lane l88 r27 CORRECTION (overturns the C4 partial above, verified centrally): the C4 battery used the unit's remapped datum, not source-shaped data. B4's source-shaped battery proves both mandatory gap clauses at default and -O1: fail-open on the remapped ABI (Locked-reading rows) and fail-closed on true source wire data (source-accepted PKH-Unlocking rejected via datum cast).
+- (retired form, superseded w3f) Lane l88 r27 (batch B4, verified centrally):
+- (retired form, superseded w3f) RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The r2
+- (retired form, superseded w3f)   form kept only the Unlocking+PKH conjuncts (owner signature plus claim
+- (retired form, superseded w3f)   fence) with the status discrimination dropped, which is fail-OPEN on
+- (retired form, superseded w3f)   the Locked reading: a Locked-state spend with a signature and a
+- (retired form, superseded w3f)   satisfied fence but no Unlocking outputs, no conservation evidence and
+- (retired form, superseded w3f)   no finite-upper expectation is accepted by the artifact and rejected by
+- (retired form, superseded w3f)   the source (value-proven on source-shaped data at default and -O1, r27
+- (retired form, superseded w3f)   battery CU-050.prefail.json rows reject-locked-noshapes and
+- (retired form, superseded w3f)   reject-locked-openupper). The Unlocking+PKH conjuncts match the source
+- (retired form, superseded w3f)   (prefail rows accept-unlocking-pkh / reject-early / reject-nosig); the
+- (retired form, superseded w3f)   NFT/Receipt owner modes are unrepresentable and their evidence is
+- (retired form, superseded w3f)   neither demanded nor replaced.
+- (retired form, superseded w3f) Honest guard: require(LockedOutputsValid(ctx.TxInfo, D.for_how_long,
+- (retired form, superseded w3f)   ctx.Redeemer)) after the datum cast spells the source Locked
+- (retired form, superseded w3f)   output-shape and conservation check (find_outputs_offset plus
+- check_partial_withdraw_outputs and check_full_withdraw_outputs (hololocker.ak:183-185,266-358) (retired form, superseded w3f).
+- (retired form, superseded w3f)   LockedOutputsValid has no surface predicate, so check/compile refuse
+- (retired form, superseded w3f)   located [PASC-EP-E008] naming it (line 152 col 11; the output operands
+- (retired form, superseded w3f)   are unwritable — no output scan exists — so the datum fence value and
+- (retired form, superseded w3f)   the redeemer stand in as shape placeholders; the refusal is the unknown
+- (retired form, superseded w3f)   predicate itself, independent of the operands).
+- (retired form, superseded w3f) All other dropped legs stay dropped as recorded (Owner NFT/Receipt
+- (retired form, superseded w3f)   arms, mint validator, minimum_lock_time and ada constants —
+- (retired form, superseded w3f)   PAS-15(3)/(5)/(6)/(7)/(8)/(10)/(12), PAS-11, PAS-13); no key or quantity
+- (retired form, superseded w3f)   literal is fabricated (PAS-21(3)).
 
-- Mint validator (hololocker.ak:203-247) unmapped: a minting purpose is a second program, which no fixture allows (CU-016 precedent); artifact keeps purpose spending. [CAP:MINT]
-- Owner NFT arm dropped (:119-132): redeemer-indexed input scan plus quantity_of == 1 has no input/value access (PAS-15(6)/(8)/(12)). [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
-- Owner Receipt arm dropped (:134-157): own payment-credential inspection and mint burn(-1)/mint(+1) reads have no credential/mint/value access (PAS-15(6)/(12), PAS-11). [CAP:MINT] [CAP:VALUE-SUM]
-- Locked arm dropped entirely (:163-187): finite-upper-bound expectation (EndsBefore upper-bound view ships per CU-136 precedent; uninstantiated on this dropped arm); Unlocking-datum construction `upper + minimum_lock_time` (arithmetic, PAS-15(11)), find_outputs_offset recursion (PAS-15(6)/(7)), partial/full-withdraw output-shape/ADA-conservation/address checks (:252-358, PAS-15(12)) [CAP:ARITH] [CAP:LOOPS] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
-- Datum State{owner,status} flattened to State{owner,for_how_long}: Status variants and out_ref unrepresentable (PAS-15(3)/(8)/(10)); no byte-exact source datum decodes; acceptance relation stated on the artifact's re-spelled ABI. [CAP:DATUM-NESTED]
-- owner field spelled PaymentKeyHash (source PKH(ByteArray)); ByteArray stays outside the evidenced field-type register (PAS-15(10)) - nominal coarsening per CU-041/CU-048.
-- Redeem record redeemer (:59-64) has no enum form on this surface; its only policy use (partial/full withdraw selection) sits inside the dropped Locked arm, so the redeemer is unconstrained with no case dispatch (CU-041 precedent); PAS-18 constructor-order preservation does not apply (record, not enum).
-- minimum_lock_time=300000 and empty ada_policy/ada_token_name consts (:75-79) recorded in the header, not instantiated (their only uses are dropped legs; CU-048 precedent).
-- Net acceptance relation vs source (on the re-spelled ABI): matches the source's Unlocking+PKH arm; on the Locked reading neither weaker nor stronger (strictly stronger on time, strictly weaker on every dropped output-shape/conservation conjunct); NFT/Receipt owner evidence neither demanded nor replaced; mint leg unmapped entirely.
-- Source-side note: the W3 row flags the repo Historical/superseded (manifest/contracts.jsonl CC-0050, "Evidence bucket") - that flag alone, not any compilation defect, is the reason the unit is treated as a model reference, not a deployment target.
-- Aiken test blocks and off-chain drivers out of scope (no host-language code, A7); no UPLC or expected-answer tables embedded (A7); parse gate not run per ask (controller verifies).
+- (retired form, superseded w3f) Mint validator (hololocker.ak:203-247) unmapped: a minting purpose is a second program, which no fixture allows (CU-016 precedent); artifact keeps purpose spending. [CAP:MINT]
+- (retired form, superseded w3f) Owner NFT arm dropped (:119-132): redeemer-indexed input scan plus quantity_of == 1 has no input/value access (PAS-15(6)/(8)/(12)). [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
+- (retired form, superseded w3f) Owner Receipt arm dropped (:134-157): own payment-credential inspection and mint burn(-1)/mint(+1) reads have no credential/mint/value access (PAS-15(6)/(12), PAS-11). [CAP:MINT] [CAP:VALUE-SUM]
+- (retired form, superseded w3f) Locked arm dropped entirely (:163-187): finite-upper-bound expectation (EndsBefore upper-bound view ships per CU-136 precedent; uninstantiated on this dropped arm); Unlocking-datum construction `upper + minimum_lock_time` (arithmetic, PAS-15(11)), find_outputs_offset recursion (PAS-15(6)/(7)), partial/full-withdraw output-shape/ADA-conservation/address checks (:252-358, PAS-15(12)) [CAP:ARITH] [CAP:LOOPS] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
+- (retired form, superseded w3f) Datum State{owner,status} flattened to State{owner,for_how_long}: Status variants and out_ref unrepresentable (PAS-15(3)/(8)/(10)); no byte-exact source datum decodes; acceptance relation stated on the artifact's re-spelled ABI. [CAP:DATUM-NESTED]
+- (retired form, superseded w3f) owner field spelled PaymentKeyHash (source PKH(ByteArray)); ByteArray stays outside the evidenced field-type register (PAS-15(10)) - nominal coarsening per CU-041/CU-048.
+- (retired form, superseded w3f) Redeem record redeemer (:59-64) has no enum form on this surface; its only policy use (partial/full withdraw selection) sits inside the dropped Locked arm, so the redeemer is unconstrained with no case dispatch (CU-041 precedent); PAS-18 constructor-order preservation does not apply (record, not enum).
+- (retired form, superseded w3f) minimum_lock_time=300000 and empty ada_policy/ada_token_name consts (:75-79) recorded in the header, not instantiated (their only uses are dropped legs; CU-048 precedent).
+- (retired form, superseded w3f) Net acceptance relation vs source (on the re-spelled ABI): matches the source's Unlocking+PKH arm; on the Locked reading neither weaker nor stronger (strictly stronger on time, strictly weaker on every dropped output-shape/conservation conjunct); NFT/Receipt owner evidence neither demanded nor replaced; mint leg unmapped entirely.
+- (retired form, superseded w3f) Source-side note: the W3 row flags the repo Historical/superseded (manifest/contracts.jsonl CC-0050, "Evidence bucket") - that flag alone, not any compilation defect, is the reason the unit is treated as a model reference, not a deployment target.
+- (retired form, superseded w3f) Aiken test blocks and off-chain drivers out of scope (no host-language code, A7); no UPLC or expected-answer tables embedded (A7); parse gate not run per ask (controller verifies).
 
-Lane uncertainties for the reviewer: 1) Receipt-arm `policy` is pattern-bound in the arm itself - `expect ScriptCredential(policy) = payc` (hololocker.ak:137), the same expect-binding mechanism as :88 `Spend(own_out_ref)`, :121 `Some(nft_input_owner)`, :166 `Finite(upper)`, :193 `Finite(lower)` - so its uses at :142/:150 are in scope and the pinned source has no unbound-`policy` defect (W3 r1 correction: an earlier revision of this record wrongly claimed the pinned source does not compile as-is). The W3 row flags the repo Historical/superseded (model reference); the arm is a dropped leg, so this has no bearing on the expressed subset. 2) Surface semantics of StartsAtOrAfter on a non-finite lower bound are not spelled in the style guide; the source separately expects Finite(lower) (:193) - folded into the predicate reading, disclosed in the header. The source compares against the raw `lower` bound value (hololocker.ak:191-195, `is_inclusive` unread); under the effective-bound reading of `StartsAtOrAfter` (open b -> b+1, PAS-16 convention) the artifact's fence is one tick weaker on open lower bounds and exact on closed bounds - aligning with this unit's cabol (LIMITATIONS.md:19) and cardalog (LIMITATIONS.md:84) records. 3) Parse gate NOT run: the ask forbids running parsers/compilers (controller verifies); the shell-2 record + unconstrained-redeemer shape follows the accepted CU-041/CU-048 artifact pattern exactly. 4) The flat ABI cannot encode Locked vs Unlocking, so the time fence over-requires the Locked reading - inherent to flattening, disclosed in the header.
+- (retired form, superseded w3f) Lane uncertainties for the reviewer: 1) Receipt-arm `policy` is pattern-bound in the arm itself - `expect ScriptCredential(policy) = payc` (hololocker.ak:137), the same expect-binding mechanism as :88 `Spend(own_out_ref)`, :121 `Some(nft_input_owner)`, :166 `Finite(upper)`, :193 `Finite(lower)` - so its uses at :142/:150 are in scope and the pinned source has no unbound-`policy` defect (W3 r1 correction: an earlier revision of this record wrongly claimed the pinned source does not compile as-is). The W3 row flags the repo Historical/superseded (model reference); the arm is a dropped leg, so this has no bearing on the expressed subset. 2) Surface semantics of StartsAtOrAfter on a non-finite lower bound are not spelled in the style guide; the source separately expects Finite(lower) (:193) - folded into the predicate reading, disclosed in the header. The source compares against the raw `lower` bound value (hololocker.ak:191-195, `is_inclusive` unread); under the effective-bound reading of `StartsAtOrAfter` (open b -> b+1, PAS-16 convention) the artifact's fence is one tick weaker on open lower bounds and exact on closed bounds - aligning with this unit's cabol (LIMITATIONS.md:19) and cardalog (LIMITATIONS.md:84) records. 3) Parse gate NOT run: the ask forbids running parsers/compilers (controller verifies); the shell-2 record + unconstrained-redeemer shape follows the accepted CU-041/CU-048 artifact pattern exactly. 4) The flat ABI cannot encode Locked vs Unlocking, so the time fence over-requires the Locked reading - inherent to flattening, disclosed in the header.
 
-- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.owner) + StartsAtOrAfter(datum.for_how_long). Verdict battery pairs-2.json CU-050-projected-nft-whirlpool agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts. Also: datum Integer fields are re-spelled PosixTime (locked datum records admit only PaymentKeyHash/PosixTime-typed fields, PASC-EP-E008; wire encoding is identically I(n); unread integer values stay unchecked).
+- (retired form, superseded w3f) Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.owner) + StartsAtOrAfter(datum.for_how_long). Verdict battery pairs-2.json CU-050-projected-nft-whirlpool agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts. Also: datum Integer fields are re-spelled PosixTime (locked datum records admit only PaymentKeyHash/PosixTime-typed fields, PASC-EP-E008; wire encoding is identically I(n); unread integer values stay unchecked).
+
 ## adabasic
 
 - RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-050-projected-nft-whirlpool.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-050-projected-nft-whirlpool.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').

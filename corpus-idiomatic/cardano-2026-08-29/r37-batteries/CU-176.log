@@ -1,0 +1,408 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-A2/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-176.json
+unit: CU-176-marlowe-example-cfd-with-oracle  corpus-row: CC-0176
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences-with-oracle.yaml", "fetched_blob_sha256": "b9d709ddef4d11ed03f0fed5e66951ec918f167cc66d2a321eb7d295776ce956", "note": "Wave 3f PasCard re-expression of the Marlowe contract for differences with oracle: the contract term is parsed from the pinned yaml Initialize source (contract-for-differences-with-oracle.yaml:36-211) and every row verdict is produced by an independent Python transcription (mlib.py) of the pinned Semantics.hs (fixInterval :447, evalValue :466, reduceContractStep :584, applyAction :683, applyAllInputs :758, computeTransaction :815) and of the Marlowe semantics validator mkMarloweValidator (marlowe-plutus d9c3093270e7, Script.hs:201-311, the repository of the precompiled blob marlowe/scripts/marlowe-semantics.plutus), never by the artifact; datum is the stage ABI of the reachable instance (V3 inline datums replace the V2 datum hashes)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-A2/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MarloweExampleCfdWithOracle
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-A2/examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-176.params.json
+params sha256: f20eb659da6df1bee68b29bdeeac4e38c9b86f3315c4cdae6ca0e6b413c0500a
+params body: {"params": [{"data": "581c7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a", "name": "PayoutHash"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 557 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-s0-party-deposit-after-let-reduction   expect=accept default=accept o1=accept OK
+  why: Semantics.hs:584-630 reduceContractStep reduces the three Let bindings (ADA asset, Party margin, Counterparty margin) first, then Semantics.hs:683-694 applyAction IDeposit matches the Party deposit of Use Party margin = 20000000; the continuation is the second When (Script.hs:279-294 checkContinuation)
+row acc-s0-empty-inputs-reduce-lets            expect=accept default=accept o1=accept OK
+  why: Semantics.hs:584-630 reduceContractStep: the Let steps reduce, so Semantics.hs:815-830 computeTransaction is not TEUselessTransaction; the continuation is the first When
+row rej-s0-empty-inputs-continuation-not-reduced expect=reject default=reject o1=reject OK
+  why: Semantics.hs:584-630 reduceContractStep: the Let steps reduce, so the continuation datum is the first When (Stage 1) and the unreduced Stage 0 datum does not match (Script.hs:289-294 checkContinuation)
+row acc-s0-lets-then-first-timeout-closes      expect=accept default=accept o1=accept OK
+  why: Semantics.hs:584-630 reduceContractStep: the Lets reduce, then the first When has timeout <= startTime and continues to Close (Semantics.hs:594-598 Close refundOne refunds the creator account)
+row rej-s1-empty-inputs-before-timeout         expect=reject default=reject o1=reject OK
+  why: Semantics.hs:815-830 computeTransaction: a contract with no input and nothing to reduce is TEUselessTransaction
+row acc-s1-honest                              expect=accept default=accept o1=accept OK
+  why: Semantics.hs:683-694 applyAction IDeposit matches the Party deposit of Use Party margin = 20000000 into the Party account (contract-for-differences-with-oracle.yaml:49-60); the validator checks the continuation (Script.hs:279-294 checkContinuation)
+row acc-s1-deposit-upper-bound-one-before-timeout expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When: endTime = timeout - 1 < timeout keeps the arm live
+row rej-s1-deposit-hi-equals-timeout           expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: endTime = timeout with startTime < timeout is an ambiguous interval
+row rej-s1-deposit-after-timeout               expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 When timeout <= startTime reduces to Close first, so the deposit input finds no When: Semantics.hs:720-738 applyCases ApplyNoMatchError
+row rej-s1-amount-one-short                    expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires amount == evalValue: 19999999 does not match, ApplyNoMatchError
+row rej-s1-amount-one-over                     expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires amount == evalValue: 20000001 does not match, ApplyNoMatchError
+row rej-s1-wrong-account                       expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires accId1 == accId2: another account does not match
+row rej-s1-wrong-party                         expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires party1 == party2: another role cannot take the arm
+row rej-s1-role-token-missing                  expect=reject default=reject o1=reject OK
+  why: Script.hs:448-453 validatePartyWitness (Role role): the wallet carries other roles' tokens only
+row rej-s1-role-token-of-other-currency        expect=reject default=reject o1=reject OK
+  why: Script.hs:448-453 validatePartyWitness (Role role) needs the token of rolesCurrency
+row rej-s1-non-ada-token                       expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires tok1 == tok2: another token does not match
+row rej-s1-choice-input                        expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-708 applyAction: IChoice never matches a Deposit case, ApplyNoMatchError
+row rej-s1-continuation-missing                expect=reject default=reject o1=reject OK
+  why: Script.hs:408-411 getContinuingOutput: no output at the own address is traceError o
+row rej-s1-continuation-duplicated             expect=reject default=reject o1=reject OK
+  why: Script.hs:408-411 getContinuingOutput: two outputs at the own address are traceError o
+row rej-s1-continuation-ada-short              expect=reject default=reject o1=reject OK
+  why: Script.hs:403-407 checkOwnOutputConstraint compares the continuation value with == finalBalance: 21999999 is not 22000000
+row rej-s1-continuation-ada-over               expect=reject default=reject o1=reject OK
+  why: Script.hs:403-407 checkOwnOutputConstraint compares the continuation value with == finalBalance: 22000001 is not 22000000
+row rej-s1-continuation-extra-token            expect=reject default=reject o1=reject OK
+  why: Script.hs:403-407 checkOwnOutputConstraint compares the whole Value with ==: an additional asset breaks equality
+row rej-s1-continuation-stage-not-advanced     expect=reject default=reject o1=reject OK
+  why: Script.hs:289-294 checkContinuation needs the datum of txOutContract: the datum of the old When is not the reduced contract
+row rej-s1-continuation-minTime-stale          expect=reject default=reject o1=reject OK
+  why: Semantics.hs:447-463 fixInterval stores newLow in the output state: the continuation datum with minTime 1 does not match
+row rej-s1-script-input-balance-mismatch       expect=reject default=reject o1=reject OK
+  why: Script.hs:243-244 preconditionsOk checkState: a script input holding more than the account total is not the account state
+row acc-s1-other-script-input-no-payouts       expect=accept default=accept o1=accept OK
+  why: Script.hs:305 z holds when there are no payouts: a deposit that pays nobody may spend another script input
+row rej-s1-second-input-of-own-script          expect=reject default=reject o1=reject OK
+  why: Script.hs:345-349 examineScripts: a second input of this validator is traceError w
+row acc-s2-honest                              expect=accept default=accept o1=accept OK
+  why: Semantics.hs:683-694 applyAction IDeposit matches the Counterparty deposit of Use Counterparty margin = 30000000 into the Counterparty account (yaml:61-72); the validator checks the continuation (Script.hs:279-294 checkContinuation)
+row acc-s2-deposit-upper-bound-one-before-timeout expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When: endTime = timeout - 1 < timeout keeps the arm live
+row rej-s2-deposit-hi-equals-timeout           expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: endTime = timeout with startTime < timeout is an ambiguous interval
+row rej-s2-deposit-after-timeout               expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 When timeout <= startTime reduces to Close first, so the deposit input finds no When: Semantics.hs:720-738 applyCases ApplyNoMatchError
+row rej-s2-amount-one-short                    expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires amount == evalValue: 29999999 does not match, ApplyNoMatchError
+row rej-s2-amount-one-over                     expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires amount == evalValue: 30000001 does not match, ApplyNoMatchError
+row rej-s2-wrong-account                       expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires accId1 == accId2: another account does not match
+row rej-s2-wrong-party                         expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires party1 == party2: another role cannot take the arm
+row rej-s2-role-token-missing                  expect=reject default=reject o1=reject OK
+  why: Script.hs:448-453 validatePartyWitness (Role role): the wallet carries other roles' tokens only
+row rej-s2-role-token-of-other-currency        expect=reject default=reject o1=reject OK
+  why: Script.hs:448-453 validatePartyWitness (Role role) needs the token of rolesCurrency
+row rej-s2-non-ada-token                       expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires tok1 == tok2: another token does not match
+row rej-s2-choice-input                        expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-708 applyAction: IChoice never matches a Deposit case, ApplyNoMatchError
+row rej-s2-continuation-missing                expect=reject default=reject o1=reject OK
+  why: Script.hs:408-411 getContinuingOutput: no output at the own address is traceError o
+row rej-s2-continuation-duplicated             expect=reject default=reject o1=reject OK
+  why: Script.hs:408-411 getContinuingOutput: two outputs at the own address are traceError o
+row rej-s2-continuation-ada-short              expect=reject default=reject o1=reject OK
+  why: Script.hs:403-407 checkOwnOutputConstraint compares the continuation value with == finalBalance: 51999999 is not 52000000
+row rej-s2-continuation-ada-over               expect=reject default=reject o1=reject OK
+  why: Script.hs:403-407 checkOwnOutputConstraint compares the continuation value with == finalBalance: 52000001 is not 52000000
+row rej-s2-continuation-extra-token            expect=reject default=reject o1=reject OK
+  why: Script.hs:403-407 checkOwnOutputConstraint compares the whole Value with ==: an additional asset breaks equality
+row rej-s2-continuation-stage-not-advanced     expect=reject default=reject o1=reject OK
+  why: Script.hs:289-294 checkContinuation needs the datum of txOutContract: the datum of the old When is not the reduced contract
+row rej-s2-continuation-minTime-stale          expect=reject default=reject o1=reject OK
+  why: Semantics.hs:447-463 fixInterval stores newLow in the output state: the continuation datum with minTime 1 does not match
+row rej-s2-script-input-balance-mismatch       expect=reject default=reject o1=reject OK
+  why: Script.hs:243-244 preconditionsOk checkState: a script input holding more than the account total is not the account state
+row acc-s2-other-script-input-no-payouts       expect=accept default=accept o1=accept OK
+  why: Script.hs:305 z holds when there are no payouts: a deposit that pays nobody may spend another script input
+row rej-s2-second-input-of-own-script          expect=reject default=reject o1=reject OK
+  why: Script.hs:345-349 examineScripts: a second input of this validator is traceError w
+row acc-s2-deposit-before-empty-when-timeout-keeps-empty-when expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When: endTime < timeout 1645590825000 leaves the empty When unreduced, so the continuation datum is Stage 3
+row rej-s2-continuation-skips-the-empty-when   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 When: endTime < timeout leaves the empty When unreduced, so a continuation datum of the later choice When (Stage 4) does not match
+row rej-s2-deposit-straddles-empty-when-timeout expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: after the deposit the empty When has start < timeout <= end (1645590825000), an ambiguous interval
+row acc-s2-deposit-at-empty-when-timeout-continues-to-choice expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When: timeout <= startTime (inclusive) continues the empty When to the first choice When in the same transaction
+row rej-s2-continuation-stops-at-the-empty-when expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 When: timeout <= startTime continues the empty When, so a Stage 3 continuation datum does not match the reduced contract
+row acc-s1-timeout-closes-and-refunds          expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When timeout <= startTime continues to Close and Semantics.hs:594-598 Close refundOne refunds the accounts (Script.hs:472-487 payoutConstraints)
+row acc-s1-timeout-lower-bound-exactly-timeout expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When: timeout <= startTime holds for startTime = timeout (inclusive)
+row rej-s1-timeout-straddles                   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: Lo = timeout - 1 and Hi = timeout + 100 straddle the timeout
+row rej-s1-timeout-leaves-script-output        expect=reject default=reject o1=reject OK
+  why: Script.hs:281 Close: traceIfFalse c hasNoOutputToOwnScript
+row rej-s1-timeout-with-other-script-input     expect=reject default=reject o1=reject OK
+  why: Script.hs:305 z: the refund payouts exist and another validator is spent
+row rej-s1-timeout-creator-refund-missing      expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints: the creator refund of 2000000 is missing
+row rej-s1-timeout-creator-refund-one-short    expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints needs 2000000: one lovelace less is short
+row acc-s2-timeout-closes-and-refunds          expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When timeout <= startTime continues to Close and Semantics.hs:594-598 Close refundOne refunds the accounts (Script.hs:472-487 payoutConstraints)
+row acc-s2-timeout-lower-bound-exactly-timeout expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When: timeout <= startTime holds for startTime = timeout (inclusive)
+row rej-s2-timeout-straddles                   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: Lo = timeout - 1 and Hi = timeout + 100 straddle the timeout
+row rej-s2-timeout-leaves-script-output        expect=reject default=reject o1=reject OK
+  why: Script.hs:281 Close: traceIfFalse c hasNoOutputToOwnScript
+row rej-s2-timeout-with-other-script-input     expect=reject default=reject o1=reject OK
+  why: Script.hs:305 z: the refund payouts exist and another validator is spent
+row rej-s2-timeout-creator-refund-missing      expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints: the creator refund of 2000000 is missing
+row rej-s2-timeout-creator-refund-one-short    expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints needs 2000000: one lovelace less is short
+row rej-s2-timeout-PartyRoleToken-refund-missing expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints: the PartyRoleToken refund of 20000000 is missing
+row rej-s2-timeout-PartyRoleToken-refund-one-short expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints needs 20000000: one lovelace less is short
+row acc-s3-empty-inputs-after-timeout-continue-to-choice expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When timeout <= startTime continues the empty When (timeout 1645590825000) to the first choice When; Semantics.hs:815-830 computeTransaction sees a reduction
+row rej-s3-empty-inputs-before-timeout         expect=reject default=reject o1=reject OK
+  why: Semantics.hs:815-830 computeTransaction: nothing reduced and no input is TEUselessTransaction
+row rej-s3-straddles-timeout                   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: the empty When has start < timeout <= end
+row rej-s3-input-before-timeout-no-case        expect=reject default=reject o1=reject OK
+  why: Semantics.hs:720-738 applyCases: the empty When has no case, ApplyNoMatchError
+row rej-s3-deposit-input-no-case               expect=reject default=reject o1=reject OK
+  why: Semantics.hs:720-738 applyCases: the first choice When holds only the ADA/USD choice, ApplyNoMatchError for a deposit
+row acc-s3-timeout-continues-then-choice-applies expect=accept default=accept o1=accept OK
+  why: Semantics.hs:758-800 applyAllInputs reduces the empty When first, then Semantics.hs:695-705 applyAction IChoice matches the choice; the continuation is the second empty When or its successor
+row rej-s3-continuation-stage-4-after-choice   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice stores the choice in the state: the continuation datum must carry C1 = 1200000 (Script.hs:262-272 marloweState)
+row acc-s4-oracle-chooses-ada-usd-1200000      expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches the choice id and inBounds (0 <= 1200000 <= 100000000000); Semantics.hs:466-475 evalValue ChoiceValue reads it later; the continuation datum carries it (Script.hs:289-294 checkContinuation)
+row acc-s4-oracle-chooses-ada-usd-0            expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches the choice id and inBounds (0 <= 0 <= 100000000000); Semantics.hs:466-475 evalValue ChoiceValue reads it later; the continuation datum carries it (Script.hs:289-294 checkContinuation)
+row acc-s4-oracle-chooses-ada-usd-100000000000 expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches the choice id and inBounds (0 <= 100000000000 <= 100000000000); Semantics.hs:466-475 evalValue ChoiceValue reads it later; the continuation datum carries it (Script.hs:289-294 checkContinuation)
+row rej-s4-choice-above-bound                  expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice requires inBounds: 100000000001 is above the upper bound 100000000000, ApplyNoMatchError
+row rej-s4-choice-negative                     expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice requires inBounds: -1 is below the lower bound 0, ApplyNoMatchError
+row rej-s4-choice-wrong-name                   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice requires choId1 == choId2: the name USD/ADA is not the open choice ADA/USD
+row rej-s4-choice-wrong-owner                  expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice requires choId1 == choId2: another owner role is not the Oracle
+row rej-s4-oracle-token-missing                expect=reject default=reject o1=reject OK
+  why: Script.hs:448-453 validatePartyWitness (Role role) for IChoice: the choice owner's token is absent
+row rej-s4-oracle-token-of-other-currency      expect=reject default=reject o1=reject OK
+  why: Script.hs:448-453 validatePartyWitness (Role role) needs the token of rolesCurrency
+row rej-s4-deposit-input-no-match              expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-708 applyAction: an IDeposit never matches a Choice case, ApplyNoMatchError
+row rej-s4-notify-input-no-match               expect=reject default=reject o1=reject OK
+  why: Semantics.hs:706-708 applyAction INotify only matches a Notify action, ApplyNoMatchError
+row rej-s4-continuation-first-choice-dropped   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice stores the choice in state.choices: a continuation datum with C1 = 0 is another state (Script.hs:262-272 marloweState)
+row rej-s4-continuation-first-choice-altered   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice stores the chosen number: C1 = 1200001 is not the chosen 1200000 (Script.hs:262-272 marloweState)
+row rej-s4-continuation-ada-short              expect=reject default=reject o1=reject OK
+  why: Script.hs:403-407 checkOwnOutputConstraint compares the continuation value with == finalBalance: 51999999 is not 52000000
+row rej-s4-continuation-ada-over               expect=reject default=reject o1=reject OK
+  why: Script.hs:403-407 checkOwnOutputConstraint compares the continuation value with == finalBalance: 52000001 is not 52000000
+row rej-s4-continuation-missing                expect=reject default=reject o1=reject OK
+  why: Script.hs:408-411 getContinuingOutput: no output at the own address is traceError o
+row acc-s4-choice-at-second-empty-when-timeout-edge expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When: the second empty When (timeout 1645590885000) is unreduced for endTime < timeout, so the continuation datum stays at the empty When
+row rej-s4-choice-straddles-second-empty-when-timeout expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: after the choice the second empty When has start < timeout <= end (1645590885000)
+row acc-s4-timeout-closes-and-refunds-all-accounts expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When timeout <= startTime continues to Close and Semantics.hs:594-598 Close refundOne refunds the creator account, the Party account and the Counterparty account
+row rej-s4-timeout-creator-refund-missing      expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints: the creator refund of 2000000 is missing
+row rej-s4-timeout-creator-refund-one-short    expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints needs 2000000: one lovelace less is short
+row rej-s4-timeout-PartyRoleToken-refund-missing expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints: the PartyRoleToken refund of 20000000 is missing
+row rej-s4-timeout-PartyRoleToken-refund-one-short expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints needs 20000000: one lovelace less is short
+row rej-s4-timeout-CounterpartyRoleToken-refund-missing expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints: the CounterpartyRoleToken refund of 30000000 is missing
+row rej-s4-timeout-CounterpartyRoleToken-refund-one-short expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints needs 30000000: one lovelace less is short
+row rej-s4-timeout-straddles                   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: Lo = timeout - 1 and Hi = timeout + 100 straddle the choice timeout
+row rej-s4-choice-hi-equals-timeout            expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: endTime = timeout with startTime < timeout is an ambiguous interval, even for a valid choice
+row rej-s4-choice-after-timeout                expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 When timeout <= startTime reduces to Close first, so the choice input finds no When: Semantics.hs:720-738 applyCases ApplyNoMatchError
+row rej-s4-timeout-leaves-script-output        expect=reject default=reject o1=reject OK
+  why: Script.hs:281 Close: traceIfFalse c hasNoOutputToOwnScript
+row rej-s4-timeout-with-other-script-input     expect=reject default=reject o1=reject OK
+  why: Script.hs:305 z: the refund payouts exist and another validator is spent
+row acc-s5-empty-inputs-after-timeout-continue-to-choice expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When timeout <= startTime continues the empty When (timeout 1645590885000) to the second choice When
+row rej-s5-empty-inputs-before-timeout         expect=reject default=reject o1=reject OK
+  why: Semantics.hs:815-830 computeTransaction: nothing reduced and no input is TEUselessTransaction
+row rej-s5-input-before-timeout-no-case        expect=reject default=reject o1=reject OK
+  why: Semantics.hs:720-738 applyCases: the empty When has no case, ApplyNoMatchError
+row rej-s5-straddles-timeout                   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: the empty When has start < timeout <= end
+row rej-s5-continuation-keeps-empty-when       expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 When: timeout <= startTime continues the empty When, so the Stage 5 datum does not match the reduced contract
+row rej-s5-continuation-drops-first-choice     expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice stored the first choice in state.choices: the continuation datum with C1 = 0 is another state (Script.hs:262-272 marloweState)
+row acc-s6-decrease-pays-party-16m             expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1200000, c2 = 700000); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-increase-pays-counterparty-20m-cap  expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1200000, c2 = 1200000); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-unchanged-price-refunds-margins     expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1000000, c2 = 1000000); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-decrease-exactly-counterparty-margin expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1000000, c2 = 700000); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-decrease-below-margin-by-10         expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1000000, c2 = 700001); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-decrease-above-margin-capped        expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1000000, c2 = 699999); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-increase-exactly-party-margin       expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1000000, c2 = 1200000); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-increase-below-margin-by-10         expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1000000, c2 = 1199999); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-increase-by-10-one-lovelace-step    expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1000000, c2 = 1000001); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-decrease-by-10-one-lovelace-step    expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1000000, c2 = 999999); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-zero-first-choice-decrease-capped   expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 0, c2 = 5); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-maximal-choices-increase-capped     expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 100000000000, c2 = 100000000000); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row acc-s6-rounding-floor-division             expect=accept default=accept o1=accept OK
+  why: Semantics.hs:695-705 applyAction IChoice matches USD/ADA; Semantics.hs:466-475 evalValue DivValue (quotientInteger) and the Cond / If settlement (c1 = 1000003, c2 = 999999); Semantics.hs:594-598 Close refundOne pays the margin accounts and the creator (Script.hs:472-487 payoutConstraints)
+row rej-s6-creator-refund-missing              expect=reject default=reject o1=reject OK
+  why: Semantics.hs:594-598 Close refundOne pays the creator account (Script.hs:472-487 Address payout) and none is made
+row rej-s6-creator-refund-one-short            expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints Address needs valuePaidToAddress >= 2000000: one lovelace less is short
+row rej-s6-payout-PartyRoleToken-missing       expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints Role: the PartyRoleToken payout of 36000000 is missing
+row rej-s6-payout-PartyRoleToken-one-short     expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints Role geqSingleton needs 36000000: one lovelace less is short
+row acc-s6-payout-PartyRoleToken-overdelivered expect=accept default=accept o1=accept OK
+  why: Script.hs:472-487 payoutConstraints pays at least the owed value (geqSingleton): one lovelace more is accepted
+row rej-s6-payout-PartyRoleToken-split-in-two-outputs expect=reject default=reject o1=reject OK
+  why: Script.hs:480-487 payoutConstraints Role needs a SINGLE output: a role payment cannot be split (SCP-5128)
+row rej-s6-payout-PartyRoleToken-wrong-datum   expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints Role checks the (rolesCurrency, role) datum: a payout datum of another role pays nobody
+row rej-s6-payout-CounterpartyRoleToken-missing expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints Role: the CounterpartyRoleToken payout of 14000000 is missing
+row rej-s6-payout-CounterpartyRoleToken-one-short expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints Role geqSingleton needs 14000000: one lovelace less is short
+row acc-s6-payout-CounterpartyRoleToken-overdelivered expect=accept default=accept o1=accept OK
+  why: Script.hs:472-487 payoutConstraints pays at least the owed value (geqSingleton): one lovelace more is accepted
+row rej-s6-payout-CounterpartyRoleToken-split-in-two-outputs expect=reject default=reject o1=reject OK
+  why: Script.hs:480-487 payoutConstraints Role needs a SINGLE output: a role payment cannot be split (SCP-5128)
+row rej-s6-payout-CounterpartyRoleToken-wrong-datum expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints Role checks the (rolesCurrency, role) datum: a payout datum of another role pays nobody
+row rej-s6-settlement-paid-to-wrong-side       expect=reject default=reject o1=reject OK
+  why: Semantics.hs:466-475 evalValue and the Cond / If: a price decrease pays the Party account, so the Party refund 36000000 is owed and the 34000000 variant of the increase case is not
+row rej-s6-close-leaves-script-output          expect=reject default=reject o1=reject OK
+  why: Script.hs:281 Close: traceIfFalse c hasNoOutputToOwnScript
+row rej-s6-close-script-input-balance-mismatch expect=reject default=reject o1=reject OK
+  why: Script.hs:243-244 preconditionsOk checkState: the input state must balance the script input value also when the transaction closes the contract
+row rej-s6-other-script-input-with-payouts     expect=reject default=reject o1=reject OK
+  why: Script.hs:305 z: payouts exist and another validator is spent
+row rej-s6-choice-above-bound                  expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice requires inBounds: 100000000001 is above the upper bound, ApplyNoMatchError
+row rej-s6-choice-negative                     expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice requires inBounds: -5 is below the lower bound, ApplyNoMatchError
+row rej-s6-choice-wrong-name                   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice requires choId1 == choId2: the name ADA/USD is not the open choice USD/ADA
+row rej-s6-oracle-token-missing                expect=reject default=reject o1=reject OK
+  why: Script.hs:448-453 validatePartyWitness (Role role) for IChoice: the choice owner's token is absent
+row rej-s6-deposit-input-no-match              expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-708 applyAction: an IDeposit never matches a Choice case, ApplyNoMatchError
+row acc-s6-timeout-closes-and-refunds-all-accounts expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When timeout <= startTime continues to Close and Semantics.hs:594-598 Close refundOne refunds the creator account, the Party account and the Counterparty account
+row rej-s6-timeout-party-refund-one-short      expect=reject default=reject o1=reject OK
+  why: Script.hs:472-487 payoutConstraints Role geqSingleton needs 20000000: 19999999 is short
+row rej-s6-choice-hi-equals-timeout            expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: endTime = timeout with startTime < timeout is an ambiguous interval, even for a valid choice
+row rej-s6-choice-after-timeout                expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 When timeout <= startTime reduces to Close first, so the choice input finds no When: Semantics.hs:720-738 applyCases ApplyNoMatchError
+row acc-s6-choice-upper-bound-one-before-timeout expect=accept default=accept o1=accept OK
+  why: Semantics.hs:620-630 When: endTime = timeout - 1 < timeout keeps the choice arm live
+row rej-s6-timeout-straddles                   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: Lo = timeout - 1 and Hi = timeout + 100 straddle the second choice timeout
+row rej-s6-empty-inputs-before-timeout         expect=reject default=reject o1=reject OK
+  why: Semantics.hs:815-830 computeTransaction: nothing reduced and no input is TEUselessTransaction
+row acc-s6-payout-carries-extra-asset          expect=accept default=accept o1=accept OK
+  why: Script.hs:482-495 payoutConstraints Role geqSingleton compares only the owed asset: a payout output that also carries another asset is accepted
+row rej-s1-five-inputs-no-such-path            expect=reject default=reject o1=reject OK
+  why: Semantics.hs:720-738 applyAction: the contract consumes at most four inputs (two deposits, two choices); a fifth input has no When, ApplyNoMatchError
+row acc-s1-second-own-input-after-other-script-short-circuits expect=accept default=accept o1=accept OK
+  why: Script.hs:342-343 examineScripts stops once this validator and another script were found: a second input of this validator listed after them is never examined (no error w), and without payouts no single satisfaction is demanded
+row acc-s1-other-script-between-own-inputs-short-circuits expect=accept default=accept o1=accept OK
+  why: Script.hs:342-343 examineScripts stops once this validator and another script were found: a second input of this validator after the other script is never examined (no error w)
+row rej-s1-second-own-input-before-other-script expect=reject default=reject o1=reject OK
+  why: Script.hs:345-349 examineScripts: a second input of this validator found before any other script is traceError w
+row rej-s6-short-circuit-with-payouts-single-satisfaction expect=reject default=reject o1=reject OK
+  why: Script.hs:305 z: payouts exist and another validator is spent, whatever the short-circuit of examineScripts skipped
+row acc-s1-batch-full-cycle-in-one-transaction expect=accept default=accept o1=accept OK
+  why: Semantics.hs:758-800 applyAllInputs applies both margin deposits, reduces the empty When, applies both oracle choices (the second empty When reduces between them) and the settlement closes the contract
+row acc-s2-batch-counterparty-deposit-and-both-choices expect=accept default=accept o1=accept OK
+  why: Semantics.hs:758-800 applyAllInputs applies the Counterparty deposit, the empty When (timeout 1645590825000) reduces, then the two oracle choices apply with the empty When between them reducing too, and the settlement closes the contract
+row rej-s2-batch-oracle-token-missing          expect=reject default=reject o1=reject OK
+  why: Script.hs:448-453 validatePartyWitness (Role role) for every input: the oracle choices need the Oracle token
+row rej-s2-batch-second-choice-before-empty-when-timeout expect=reject default=reject o1=reject OK
+  why: Semantics.hs:620-630 AmbiguousTimeIntervalReductionError: after the first choice the second empty When (timeout 1645590885000) has start < timeout <= end, an ambiguous interval for the transaction
+row acc-s4-batch-both-choices-close            expect=accept default=accept o1=accept OK
+  why: Semantics.hs:758-800 applyAllInputs applies the ADA/USD choice, reduces the empty When, applies the USD/ADA choice and settles
+row rej-s4-batch-second-choice-too-early       expect=reject default=reject o1=reject OK
+  why: Semantics.hs:720-738 applyCases: with endTime < timeout 1645590885000 the second empty When is not reduced, so the USD/ADA choice finds no case, ApplyNoMatchError
+row rej-s4-batch-same-choice-twice             expect=reject default=reject o1=reject OK
+  why: Semantics.hs:720-738 applyCases: after the first choice the open When holds only USD/ADA, a repeated ADA/USD choice has no case, ApplyNoMatchError
+row rej-s6-batch-two-choices                   expect=reject default=reject o1=reject OK
+  why: Semantics.hs:720-738 applyCases: after the USD/ADA choice the contract is Close and a second input has no When, ApplyNoMatchError
+row acc-s1-deposit-open-upper-bound            expect=accept default=accept o1=accept OK
+  why: Script.hs:190-196 closeInterval subtracts one for an open upper bound: h = timeout 1 open gives Hi = timeout - 1, Semantics.hs:620-630 When stays unreduced
+row acc-s1-minTime-advances-to-lower-bound     expect=accept default=accept o1=accept OK
+  why: Semantics.hs:447-463 fixInterval newLow = max low minTime stays in the state, so the continuation datum carries minTime = max(Lo, datum minTime)
+row acc-s1-minTime-keeps-larger-datum-minTime  expect=accept default=accept o1=accept OK
+  why: Semantics.hs:447-463 fixInterval newLow = max low curMinTime keeps the larger datum minTime
+row acc-s1-hi-equals-minTime                   expect=accept default=accept o1=accept OK
+  why: Semantics.hs:447-463 fixInterval: high < curMinTime is IntervalInPastError, high = minTime passes
+row rej-s1-hi-below-minTime                    expect=reject default=reject o1=reject OK
+  why: Semantics.hs:447-463 fixInterval high < curMinTime is an interval error. Script.hs:306-311 IntervalInPastError traceError k
+row rej-s1-invalid-interval-open-equal-bounds  expect=reject default=reject o1=reject OK
+  why: Semantics.hs:447-463 fixInterval high < low is InvalidInterval: closed lower t and open upper t close to (t, t - 1)
+row rej-s1-lower-bound-negative-infinity       expect=reject default=reject o1=reject OK
+  why: Script.hs:190-196 closeInterval returns Nothing unless both bounds are finite
+row rej-s1-upper-bound-positive-infinity       expect=reject default=reject o1=reject OK
+  why: Script.hs:190-196 closeInterval returns Nothing unless both bounds are finite
+row acc-s1-timeout-open-lower-bound-plus-one   expect=accept default=accept o1=accept OK
+  why: Script.hs:190-196 closeInterval adds one for an open lower bound: open t - 1 gives Lo = t, timeout <= startTime holds (Semantics.hs:620-630 When)
+row rej-s1-timeout-open-lower-bound-below-timeout expect=reject default=reject o1=reject OK
+  why: Script.hs:190-196 closeInterval adds one for an open lower bound: open t - 2 gives Lo = t - 1 < timeout <= Hi (Semantics.hs:620-630 AmbiguousTimeIntervalReductionError)
+row rej-s1-merkleized-input                    expect=reject default=reject o1=reject OK
+  why: Script.hs:428-435 marloweTxInputToInput (MerkleizedTxInput) needs the continuation datum (error h); the contract has only Case arms
+row rej-s1-notify-input                        expect=reject default=reject o1=reject OK
+  why: Semantics.hs:706-708 applyAction INotify only matches a Notify action, ApplyNoMatchError
+row rej-s1-address-party-deposit               expect=reject default=reject o1=reject OK
+  why: Semantics.hs:683-694 applyAction IDeposit requires party1 == party2: an Address party (Constr 0) never equals the Role party (Constr 1)
+row rej-s4-choice-address-owner                expect=reject default=reject o1=reject OK
+  why: Semantics.hs:695-705 applyAction IChoice requires choId1 == choId2: an Address owner never equals the Role owner of the oracle
+row rej-s1-continuation-at-staked-own-address  expect=reject default=reject o1=reject OK
+  why: Script.hs:408-411 getContinuingOutput compares the full address: the script with a stake part is another address, so no output remains (o)
+row rej-s1-continuation-roles-currency-changed expect=reject default=reject o1=reject OK
+  why: Script.hs:262-272 marloweParams is copied into the output datum: another rolesCurrency does not match
+row rej-s1-continuation-creator-changed        expect=reject default=reject o1=reject OK
+  why: Script.hs:262-272 marloweState is copied into the output datum: a changed creator account owner is another state
+row rej-s1-continuation-without-datum          expect=reject default=reject o1=reject OK
+  why: Script.hs:414-417 checkScriptOutput needs the datum hash of the expected MarloweData: an output without a datum fails
+row rej-s1-wrong-purpose-minting               expect=reject default=reject o1=reject OK
+  why: Script.hs:316-320 findOwnInput requires a Spending purpose; any other purpose is traceError x
+row rej-s1-spend-without-datum                 expect=reject default=reject o1=reject OK
+  why: Script.hs:514-517 the datum is read with unsafeFromBuiltinData; a spend without a datum has no MarloweData
+row rej-s1-datum-malformed                     expect=reject default=reject o1=reject OK
+  why: Script.hs:514-517 the datum is read with unsafeFromBuiltinData to MarloweData; a bare integer is no MarloweData
+row rej-s1-redeemer-not-a-list                 expect=reject default=reject o1=reject OK
+  why: Script.hs:514-517 the redeemer is read with unsafeFromBuiltinData to a MarloweInput list; a bare integer is no input list
+row rej-s1-redeemer-input-wrong-arity          expect=reject default=reject o1=reject OK
+  why: Script.hs:514-517 the redeemer is read with unsafeFromBuiltinData to MarloweTxInput; an IDeposit with three fields is no InputContent
+rows_tested=191 accepts_matched=51 rejects_matched=140
+
+RESULT: CLAIM-VERIFIED FAITHFUL

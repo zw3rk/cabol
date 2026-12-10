@@ -1026,6 +1026,59 @@ and elab_builtin ctx env (name : ident) args at : v =
       match el 0 with
       | Val o -> Ir (IR.ETxOutProj (IR.OutLovelace, o, sp at), IR.TInt)
       | _ -> fail (at_arg 0) (name.text ^ " needs a TxOut value (Out.Value)"))
+  | "valueqtyof" -> (
+      arity 3;
+      let v =
+        match el 0 with
+        | Val o -> IR.ETxOutProj (IR.OutValueData, o, sp at)
+        | Ir (e, t) when IR.equal_ty t value_map_ty -> e
+        | _ ->
+            fail (at_arg 0)
+              "ValueQtyOf needs a Value map (Out.ValueData, In.ValueData or Tx.MintData)"
+      in
+      let policy, _ = bytes 1 and token, _ = bytes 2 in
+      Ir (IR.EValueQty (v, policy, token, sp at), IR.TInt))
+  | "valuelovelaceof" -> (
+      arity 1;
+      let v =
+        match el 0 with
+        | Val o -> IR.ETxOutProj (IR.OutValueData, o, sp at)
+        | Ir (e, t) when IR.equal_ty t value_map_ty -> e
+        | _ ->
+            fail (at_arg 0)
+              "ValueLovelaceOf needs a Value map (Out.ValueData, In.ValueData or Tx.MintData)"
+      in
+      Ir (IR.EValueLovelace (v, sp at), IR.TInt))
+  | "listat" -> (
+      arity 2;
+      let idx = intv 1 in
+      let elt = fresh ctx "el" and ix = fresh ctx "ix" in
+      let evar x = IR.EVar (x, sp at) in
+      let find c wrap =
+        let ety = IR.collection_elem_ty c in
+        wrap
+          (IR.EFindUnique
+             ( {
+                 find_coll = c;
+                 find_elem = elt;
+                 find_index = ix;
+                 find_pred = binop at IR.Eq (evar ix) idx;
+                 find_ty = ety;
+                 find_body = evar elt;
+               },
+               sp at ))
+      in
+      match el 0 with
+      | Coll (c, Out_elem) -> find c (fun e -> Out e)
+      | Coll (c, _) -> find c (fun e -> Ir (e, IR.collection_elem_ty c))
+      | Ir (l, IR.TList t) when IR.equal_ty t IR.TOpaqueData ->
+          (* Data lists (UnListData / UnConstrFields results) fold as
+             Data: the element type is exact, so positional reads are
+             sound. Typed non-Data lists keep the 'for' loop. *)
+          find (IR.UserList l) (fun e -> Ir (e, IR.TOpaqueData))
+      | _ ->
+          fail (at_arg 0)
+            "ListAt needs a ledger collection (Tx.Inputs, Tx.Outputs, Tx.Mint, ...) or a Data list; loop over a typed list with 'for' instead")
   | "somekey" | "somescript" ->
       arity 1;
       let e, t = bytes 0 in

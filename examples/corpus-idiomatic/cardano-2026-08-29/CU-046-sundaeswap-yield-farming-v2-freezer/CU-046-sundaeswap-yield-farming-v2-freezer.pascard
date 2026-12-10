@@ -1,35 +1,33 @@
 (** Family CU-046 SundaeSwap yield farming v2 freezer
-   (contracts/freezer/validators/freezer.ak) under the locked PasCard
-   surface, spending purpose, shell 2 of style-guide PAS-17. The pinned
-   file holds exactly one validator, can_unlock(datum: StakeDatum, _r:
-   Void, ctx) (freezer.ak:21-33), whose whole policy is the delegation
-   multisig.satisfied(datum.owner, ctx.transaction.extra_signatories,
-   ctx.transaction.validity_range) (freezer.ak:27-31). Datum ABI: the
-   record keeps the consumed subset only (owner: PaymentKeyHash,
-   coarsened from the source's MultisigScript tree per the
-   CU-145/CU-157 nominal-coarsening precedent); note: the StakeDatum
-   Data above is an unused store type (freezer.ak:9-14). The data
-   field is never read on-chain. No redeemer dispatch: the source
-   redeemer is Void and never read. RECORDED GAP (lane 88 r27): the unit
-   ships no artifact. The r22 form requires SignedBy(Datum.owner) and
-   compiles, but it is VACUOUS on source-shaped data: the declared
-   record is 1-wide while the source is 2-wide. Source StakeDatum
-   declares owner and data (freezer.ak:9-12), so every source-shaped
-   datum rejects
-   at the B1 tag-and-arity boundary, including the source-accepted
-   Signature-leaf unlocks (owner Signature key present in
-   extra_signatories, freezer.ak:27-31 with the test scaffold's Spend
-   shape at :63-67 — value-proven on source-shaped data at default and
-   -O1, r27 battery CU-046.prefail). The guard cannot be restored on
-   the locked surface — the MultisigScript tree has no carrier, no
-   recursion or loops evaluate it, and the Before/After fence legs have
-   no carrier — so the unit refuses instead of shipping the vacuous
-   compile: the honest guard below spells the source's
-   multisig.satisfied call, but it has no surface predicate, so `pascard
-   check` and `pascard compile` (default and -O1) refuse with the located
-   unknown-predicate diagnostic and no artifact is written (the datum
-   owner stands in as a shape placeholder; the refusal is the unknown
-   predicate itself, independent of the operands).
+   (contracts/freezer/validators/freezer.ak) under the open-world PasCard
+   surface, spending purpose. The pinned file holds one validator,
+   can_unlock(datum: StakeDatum, _r: Void, ctx) (freezer.ak:21-33), whose
+   whole policy is the delegation multisig.satisfied(datum.owner,
+   ctx.transaction.extra_signatories, ctx.transaction.validity_range)
+   (freezer.ak:27-31). Wave 3f renders that delegation in full over the
+   datum-carried tree. StakeDatum is Constr 0 [owner, data] (freezer.ak:9-12);
+   the payload is never read. The redeemer is decoded as Void (freezer.ak:20-30).
+   The MultisigScript tree has the six constructors of the pinned blueprint
+   (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5); the walk
+   follows sundae/multisig.satisfied: Signature is key membership in the
+   signatories, AllOf and AnyOf stop at the first deciding child, AtLeast
+   counts satisfied children down to its threshold, Before compares the
+   closed or open upper bound (<= or <) and After the lower bound (>= or >),
+   both False on a non-finite bound. Rows acc-sig-signed, acc-allof-both,
+   acc-anyof-short-circuits, acc-atleast-2of3, acc-nested-allof-anyof and
+   acc-before-closed-equal accept; rows rej-sig-other-signer,
+   rej-allof-one-missing, rej-anyof-empty, rej-atleast-1of3,
+   rej-before-open-equal, rej-after-open-equal and rej-redeemer-not-void
+   reject (r37 battery CU-046).
+   PARTIAL, one disclosed divergence: the library walk is recursive, and
+   PasCard routines are acyclic with static termination bounds, so the walk
+   is unrolled to four levels (Sat0..Sat3). A tree nested deeper than four
+   levels rejects where the source accepts (row div-depth-five-levels-accepts,
+   SOURCE ACCEPTS, artifact rejects); rows acc-depth-four-levels and
+   rej-depth-four-levels-unsigned pin the supported depth. The pinned
+   sundae-yield-v2 snapshot ships no lib/, so the multisig semantics above
+   are read from the same library's aicone copy (its multisig module)
+   and the freezer's compiled blueprint, not from a pinned blob.
 
    unit-id: CU-046-sundaeswap-yield-farming-v2-freezer
    corpus-row: CC-0046
@@ -41,12 +39,8 @@
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-30
-   lane: w7-cu-0046-pascard
+   lane: w3f-pascard-C2
    reviewer: queued (a senior review is pending; you never self-accept)
-   r27 lane-88-b4 refusal: replaced the vacuous coarsened-owner body with
-   the honest multisig guard; parse stays exit 0, check/compile refuse
-   located PASC-EP-E008, no artifact ships; batteries CU-046.prefail
-   (vacuous proof) and CU-046 (refusal).
 *)
 program SundaeswapYieldFarmingV2Freezer;
 uses PlutusV3;
@@ -54,21 +48,277 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  StakeDatum = record
-    owner: PaymentKeyHash;
+  { StakeDatum (freezer.ak:9-12): the owner multisig tree and an opaque Data
+    payload that nothing on-chain reads. }
+  TStakeDatum = record [constr 0]
+    Owner: Data;
+    Payload: Data;
+  end;
+  { _r: Void (freezer.ak:24). }
+  TVoid = record [constr 0]
+  end;
+  { MultisigScript (sundae/multisig): six constructors in the pinned
+    blueprint order. The nested script lists stay Data and are decoded
+    node by node, the way the recursive walk visits them. }
+  TMulti = (
+    Signature [constr 0] (Key: Bytes),
+    AllOf     [constr 1] (Scripts: list of Data),
+    AnyOf     [constr 2] (Scripts: list of Data),
+    AtLeast   [constr 3] (Required: Integer; Scripts: list of Data),
+    Before    [constr 4] (Time: Integer),
+    After     [constr 5] (Time: Integer)
+  );
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
   end;
 
+{ Before(time) (multisig): the transaction's upper bound must be finite and
+  not past the time; a closed bound compares with <=, an open one with <. }
+function BeforeOk(const Tx: TTxInfo; const Time: Integer): Boolean;
 var
-  SpendScript: PlutusV3.SpendingScript;
-  D: StakeDatum;
+  Iv: TInterval;
+  R: Boolean;
+begin
+  Iv := Tx.Validity as TInterval;
+  R := false;
+  case Iv.Hi.Ext of
+    Finite(H):
+      if Iv.Hi.Closed then R := H <= Time else R := H < Time;
+    NegInf: R := false;
+    PosInf: R := false
+  end;
+  BeforeOk := R
+end;
+
+{ After(time): the lower bound must be finite and not before the time. }
+function AfterOk(const Tx: TTxInfo; const Time: Integer): Boolean;
+var
+  Iv: TInterval;
+  R: Boolean;
+begin
+  Iv := Tx.Validity as TInterval;
+  R := false;
+  case Iv.Lo.Ext of
+    Finite(L):
+      if Iv.Lo.Closed then R := Time <= L else R := Time < L;
+    NegInf: R := false;
+    PosInf: R := false
+  end;
+  AfterOk := R
+end;
+
+
+function Sat3(const N: Data; const Tx: TTxInfo): Boolean;
+var
+  M: TMulti;
+  X: Data;
+  Lst: list of Data;
+  Ok, AllMode, Dead, IsList: Boolean;
+  Rem: Integer;
+begin
+  M := N as TMulti;
+  Ok := false;
+  Rem := 0;
+  Dead := false;
+  AllMode := false;
+  Lst := UnConstrFields(N);
+  IsList := false;
+  case M of
+    Signature(K): Ok := SignedBy(Tx, K);
+    AllOf(Ss): Ok := false;
+    AnyOf(Ss): Ok := false;
+    AtLeast(R, Ss): Ok := false;
+    Before(T): Ok := BeforeOk(Tx, T);
+    After(T): Ok := AfterOk(Tx, T)
+  end;
+  Sat3 := Ok
+end;
+
+function Sat2(const N: Data; const Tx: TTxInfo): Boolean;
+var
+  M: TMulti;
+  X: Data;
+  Lst: list of Data;
+  Ok, AllMode, Dead, IsList: Boolean;
+  Rem: Integer;
+begin
+  M := N as TMulti;
+  Ok := false;
+  Rem := 0;
+  Dead := false;
+  AllMode := false;
+  Lst := UnConstrFields(N);
+  IsList := false;
+  case M of
+    Signature(K): Ok := SignedBy(Tx, K);
+    AllOf(Ss):
+      begin
+        IsList := true;
+        AllMode := true;
+        Lst := Ss
+      end;
+    AnyOf(Ss):
+      begin
+        IsList := true;
+        Rem := 1;
+        Lst := Ss
+      end;
+    AtLeast(R, Ss):
+      begin
+        IsList := true;
+        Rem := R;
+        Lst := Ss
+      end;
+    Before(T): Ok := BeforeOk(Tx, T);
+    After(T): Ok := AfterOk(Tx, T)
+  end;
+  { AllOf, AnyOf and AtLeast share one walk over the child list: a child
+    is decoded only while it can still change the verdict (list.all and
+    list.any stop early, the AtLeast fold stops counting at zero). }
+  if IsList then
+  begin
+    for X in Lst do
+      if (not Dead) and (AllMode or (Rem <> 0)) then
+        if Sat3(X, Tx) then
+        begin
+          if not AllMode then Rem := Rem - 1
+        end
+        else if AllMode then Dead := true;
+    Ok := (not Dead) and (Rem = 0)
+  end;
+  Sat2 := Ok
+end;
+function Sat1(const N: Data; const Tx: TTxInfo): Boolean;
+var
+  M: TMulti;
+  X: Data;
+  Lst: list of Data;
+  Ok, AllMode, Dead, IsList: Boolean;
+  Rem: Integer;
+begin
+  M := N as TMulti;
+  Ok := false;
+  Rem := 0;
+  Dead := false;
+  AllMode := false;
+  Lst := UnConstrFields(N);
+  IsList := false;
+  case M of
+    Signature(K): Ok := SignedBy(Tx, K);
+    AllOf(Ss):
+      begin
+        IsList := true;
+        AllMode := true;
+        Lst := Ss
+      end;
+    AnyOf(Ss):
+      begin
+        IsList := true;
+        Rem := 1;
+        Lst := Ss
+      end;
+    AtLeast(R, Ss):
+      begin
+        IsList := true;
+        Rem := R;
+        Lst := Ss
+      end;
+    Before(T): Ok := BeforeOk(Tx, T);
+    After(T): Ok := AfterOk(Tx, T)
+  end;
+  { AllOf, AnyOf and AtLeast share one walk over the child list: a child
+    is decoded only while it can still change the verdict (list.all and
+    list.any stop early, the AtLeast fold stops counting at zero). }
+  if IsList then
+  begin
+    for X in Lst do
+      if (not Dead) and (AllMode or (Rem <> 0)) then
+        if Sat2(X, Tx) then
+        begin
+          if not AllMode then Rem := Rem - 1
+        end
+        else if AllMode then Dead := true;
+    Ok := (not Dead) and (Rem = 0)
+  end;
+  Sat1 := Ok
+end;
+function Sat0(const N: Data; const Tx: TTxInfo): Boolean;
+var
+  M: TMulti;
+  X: Data;
+  Lst: list of Data;
+  Ok, AllMode, Dead, IsList: Boolean;
+  Rem: Integer;
+begin
+  M := N as TMulti;
+  Ok := false;
+  Rem := 0;
+  Dead := false;
+  AllMode := false;
+  Lst := UnConstrFields(N);
+  IsList := false;
+  case M of
+    Signature(K): Ok := SignedBy(Tx, K);
+    AllOf(Ss):
+      begin
+        IsList := true;
+        AllMode := true;
+        Lst := Ss
+      end;
+    AnyOf(Ss):
+      begin
+        IsList := true;
+        Rem := 1;
+        Lst := Ss
+      end;
+    AtLeast(R, Ss):
+      begin
+        IsList := true;
+        Rem := R;
+        Lst := Ss
+      end;
+    Before(T): Ok := BeforeOk(Tx, T);
+    After(T): Ok := AfterOk(Tx, T)
+  end;
+  { AllOf, AnyOf and AtLeast share one walk over the child list: a child
+    is decoded only while it can still change the verdict (list.all and
+    list.any stop early, the AtLeast fold stops counting at zero). }
+  if IsList then
+  begin
+    for X in Lst do
+      if (not Dead) and (AllMode or (Rem <> 0)) then
+        if Sat1(X, Tx) then
+        begin
+          if not AllMode then Rem := Rem - 1
+        end
+        else if AllMode then Dead := true;
+    Ok := (not Dead) and (Rem = 0)
+  end;
+  Sat0 := Ok
+end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: TStakeDatum;
+  R: TVoid;
 
 begin
-  SpendScript :=
+  Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
   D :=
-    SpendScript.Datum as StakeDatum;
-
-  require(MultisigSatisfied(ctx.TxInfo, D.owner));
+    Spend.Datum as TStakeDatum;
+  R :=
+    ctx.Redeemer as TVoid;
+  require(Sat0(D.Owner, ctx.TxInfo));
   accept
 end.

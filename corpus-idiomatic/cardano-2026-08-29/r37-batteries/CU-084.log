@@ -1,0 +1,72 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-084.json
+unit: CU-084-transaction-level-minting  corpus-row: CC-0084
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/tx-level-minter.ak", "fetched_blob_sha256": "b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2", "note": "w3f PARTIAL: verdicts come from the pinned validate_mint (tx-level-minter.ak:101-117, positional redeemers list.at :110, purpose equality :112) and validate_mint_minimal (:122-124) read directly; the harness fixes the caller-supplied mint_validator to accept; MintScriptHash is the mint_script_hash parameter; the redeemer index is decoded but not honoured (div- rows)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: TransactionLevelMinting
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-084.params.json
+params sha256: 65b6d68ce3d7df24b725944df787bc2c0480dc6558586843994d6ba181e7df90
+params body: {"params": [{"data": "581caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "name": "MintScriptHash"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x49 (post-opt x7, pre-opt x42); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 18 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-redeemer-at-index-0               expect=accept default=accept o1=accept OK
+  why: accept: redeemers[0] is the pair keyed Mint(mint_script_hash) (tx-level-minter.ak:33-35); mint_validator is the harness accept (:116)
+row acc-mint-redeemer-at-index-1               expect=accept default=accept o1=accept OK
+  why: accept: redeemers[1] carries the Mint purpose after a Spend entry at index 0 (:110-112)
+row acc-mint-empty-mint-field                  expect=accept default=accept o1=accept OK
+  why: accept: validate_mint reads the policy's tokens (:114) but only hands them to mint_validator (:116), so an empty mint field is not rejected by the library
+row rej-mint-no-redeemers                      expect=reject default=reject o1=reject OK
+  why: reject: list.at on the empty redeemers is None, expect Some fails (:110)
+row rej-mint-wrong-policy-purpose              expect=reject default=reject o1=reject OK
+  why: reject: redeemers[0] is Mint of another policy, rdmr_pair.1st == Mint(mint_script_hash) fails (:112)
+row rej-mint-spend-purpose-only                expect=reject default=reject o1=reject OK
+  why: reject: redeemers[0] is a Spend purpose, not Mint(mint_script_hash) (:112)
+row rej-mint-rewarding-purpose-of-same-hash    expect=reject default=reject o1=reject OK
+  why: reject: Withdraw(Script(mint_script_hash)) is not Mint(mint_script_hash) (:112)
+row div-mint-index-points-at-spend             expect=accept default=accept o1=accept OK
+  why: SOURCE REJECTS: redeemers[0] is the Spend entry, so the purpose equality fails (tx-level-minter.ak:33-35); the artifact looks the Mint purpose up by key and ACCEPTS because the Mint(mint_script_hash) entry exists at index 1
+row div-mint-index-out-of-range                expect=accept default=accept o1=accept OK
+  why: SOURCE REJECTS: list.at(redeemers, 1) over a one-entry list is None, expect Some fails (:110); the artifact ACCEPTS because the Mint(mint_script_hash) entry exists
+row div-mint-index-negative                    expect=accept default=accept o1=accept OK
+  why: SOURCE REJECTS: list.at with a negative index is None, expect Some fails (:110); the artifact ACCEPTS because the Mint(mint_script_hash) entry exists
+row div-mint-index-at-other-policy             expect=accept default=accept o1=accept OK
+  why: SOURCE REJECTS: redeemers[0] is Mint of another policy (:112) although the entry at index 1 is Mint(mint_script_hash); the artifact ACCEPTS the existing entry
+row rej-mint-malformed-index                   expect=reject default=reject o1=reject OK
+  why: reject: harness redeemer whose index is bytes fails the strict ValidateMint decode (validate_mint takes mint_redeemer_index: Int, :105)
+row acc-minimal-mint-one-token                 expect=accept default=accept o1=accept OK
+  why: accept: tokens(mint, policy) holds one token, !is_empty (tx-level-minter.ak:45-47)
+row acc-minimal-burn                           expect=accept default=accept o1=accept OK
+  why: accept: a burn (negative quantity) is a minting/burning action under the policy (:120-123)
+row acc-minimal-two-tokens                     expect=accept default=accept o1=accept OK
+  why: accept: several tokens under the policy keep the dictionary non-empty (:123)
+row acc-minimal-policy-among-others            expect=accept default=accept o1=accept OK
+  why: accept: the policy's tokens are found next to another policy's (:123)
+row acc-minimal-ignores-redeemers              expect=accept default=accept o1=accept OK
+  why: accept: validate_mint_minimal takes no redeemers, so an empty redeemers map does not matter (:122)
+row rej-minimal-empty-mint                     expect=reject default=reject o1=reject OK
+  why: reject: no tokens under the policy, dict.is_empty is True, the negation fails (:123)
+row rej-minimal-other-policy-only              expect=reject default=reject o1=reject OK
+  why: reject: only another policy is minted, tokens(mint, mint_script_hash) is empty (:123)
+row rej-minimal-near-policy                    expect=reject default=reject o1=reject OK
+  why: reject: a policy id differing in the last byte is a different policy (:123)
+row rej-minimal-redeemer-present-but-no-mint   expect=reject default=reject o1=reject OK
+  why: reject: a Mint redeemer entry does not stand in for minted tokens (:123)
+row rej-malformed-redeemer-unknown-constructor expect=reject default=reject o1=reject OK
+  why: reject: harness redeemer with an unknown constructor index fails the strict decode
+row rej-non-spending-purpose                   expect=reject default=reject o1=reject OK
+  why: reject: harness spending shell, any other purpose fails closed at the dispatch tag
+rows_tested=23 accepts_matched=8 rejects_matched=11
+
+RESULT: CLAIM-VERIFIED PARTIAL

@@ -17,11 +17,10 @@
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
-- mechanical state: parsed-clean (re-gated post w5-r1-revise 2026-09-30)
-- diagnostic: name: ScalusBilinearAccumulators | params: [Context] | body: [accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-230-scalus-bilinear-accumulators: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-230.prefail value-proves the pre-r27 form bare-accept artifact vs abort-on-empty-setup/pairing-failure source; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (85:11), no artifact. R27 battery CU-230.json: CLAIM-VERIFIED RECORDED-GAP.
+- mechanical state: parsed-clean
+- diagnostic: name: ScalusBilinearAccumulators | params: [Ctx] | body: [spending dispatch, redeemer decode, polynomial fold, pairing gates]
+- lane w3f (2026-12-09): FAITHFUL. `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with artifacts shipped. Value battery r37-batteries/CU-230.json: 32 rows (14 accepts, 18 rejects) match the pinned source verdicts at default and -O1 through the pinned pluc (rows acc-member-1-element, acc-member-2-element, acc-member-3-element, acc-member-5-element, acc-member-negative-and-huge-elements, acc-member-permuted-subset, acc-member-repeated-element, acc-member-empty-subset, acc-member-truncated-setup-map2, rej-member-wrong-proof, rej-member-wrong-subset-element, rej-member-superset-claimed, rej-member-wrong-accumulator, rej-member-empty-setup, rej-member-invalid-g1-point, rej-member-short-g1-point, rej-member-invalid-setup-point-used, rej-member-subset-entry-not-integer, acc-nonmember-element-1, acc-nonmember-element-2, acc-nonmember-element-3, acc-nonmember-negative-element, acc-nonmember-empty-disjoint-set, rej-nonmember-forged-g1-witness, rej-nonmember-forged-g2-witness, rej-nonmember-intersecting-set, rej-nonmember-wrong-generator, rej-nonmember-empty-setup, rej-nonmember-invalid-g2-witness, rej-unknown-redeemer-tag, rej-malformed-redeemer-missing-field, rej-non-spending-purpose); runner reports RESULT: CLAIM-VERIFIED FAITHFUL.
+- superseded: the r27 refusal record and the r27 prefail probe are retired history (superseded_by pointers in r27-batteries/); the live claim rests on r37-batteries/CU-230.json above.
 
 ## adabasic
 

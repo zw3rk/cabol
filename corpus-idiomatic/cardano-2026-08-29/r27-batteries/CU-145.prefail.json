@@ -2,7 +2,7 @@
  "unit": "CU-145-plutus-apps-use-case-multisig-state-mach",
  "corpus_row": "CC-0145",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/CU-145-plutus-apps-use-case-multisig-state-mach.pascard",
- "artifact_sha256": "6c298b46b92d346ac9a950eddb52b340f4e105f4f5bef0948c76a7814fa8b892",
+ "artifact_sha256": "4cdac27f28d6be0860c534a76667781cb13a7829a089abc110aadac15e457407",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
@@ -49,5 +49,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED"
+ "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED",
+ "superseded_by": "r37-batteries/CU-145.json (Wave 3f (lane w3f): CU-145 re-expressed on the open surface: variant MSState/Input decode, applied Params sidecar, signatory-count threshold, Value leq coverage, ValidityInterval fences, Finished-vs-Holding; full FAITHFUL battery)"
 }

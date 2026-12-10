@@ -1,0 +1,314 @@
+{
+ "unit": "CU-083-withdraw-zero-stake-validator",
+ "corpus_row": "CC-0083",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/stake-validator.ak",
+  "fetched_blob_sha256": "964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a",
+  "note": "w3f PARTIAL: verdicts come from the pinned validate_withdraw (stake-validator.ak:27-39 with utils.ak:142-150 get_withdraw_scripts_redeemer_at), validate_withdraw_with_amount (:44-64) and validate_withdraw_minimal (:69-77) read directly; the harness fixes the caller-supplied withdraw_redeemer_validator to accept; WithdrawScriptHash is the withdraw_script_hash parameter; the redeemers index is decoded but not honoured (div- rows); the withdrawals positional lookup is exact"
+ },
+ "claim": "PARTIAL",
+ "disclosure": "PARTIAL: validate_withdraw_minimal (:69-77) is exact (positional withdrawals read, Script credential equality); validate_withdraw (:27-39) and validate_withdraw_with_amount (:44-64) require a redeemer entry keyed Withdraw(Script(hash)) but the positional list.at(redeemers, withdraw_redeemer_index) (:54, utils.ak:147) is rendered as the first-match purpose lookup, so a wrong, out-of-range or negative redeemer index (source rejects) is accepted when the purpose exists elsewhere (div- rows); the withdrawals-side index is exact; callback fixed to accept; spending shell and unit datum harness; LIMITATIONS.md ## pascard; live battery r37-batteries/CU-083.json",
+ "reason": "w3f PARTIAL: every non-div row matches the source verdict at default and -O1; disclosed accept-more rows on the positional redeemer index",
+ "rows": [
+  {
+   "name": "acc-minimal-index-0",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: withdrawals[0] is keyed Script(withdraw_script_hash) (stake-validator.ak:74-76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-minimal-index-1",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: withdrawals[1] holds the credential after a verification-key entry at index 0 (:74-76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], I 5), (Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-minimal-ignores-amount",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: only the presence of the staking script matters, not the withdrawn amount (:66-68, :76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 7000000)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-minimal-ignores-redeemers",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: validate_withdraw_minimal takes no redeemers (:69-73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-no-withdrawals",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: list.at on the empty withdrawals is None, expect Some fails (:74)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-index-out-of-range",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: list.at(withdrawals, 1) over a one-entry list is None (:74)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-index-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: list.at with a negative index is None (:74)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I -1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-wrong-script-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: withdrawals[0] is Script of another hash, the credential equality fails (:76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-key-credential-same-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: VerificationKey(hash) is not Script(hash) (:76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-script-at-other-index",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the credential sits at index 1 but index 0 is read, withdrawals[0] is another credential (:74-76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], I 1), (Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-malformed-index",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: harness redeemer whose index is bytes fails the strict ValidateWithdrawMinimal decode (withdrawal_index: Int, :71)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #00], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-with-amount-indices-0-0",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: redeemers[0] is keyed Withdraw(Script(hash)) (:54-57), withdrawals[0] is keyed Script(hash) (:59-61); the callback is the harness accept (:63)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-with-amount-separate-indices",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: redeemers[1] and withdrawals[1] are the entries of the staking script after other entries (:54-61)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], I 3), (Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-with-amount-nonzero-amount",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the amount (:63 second callback argument) is not constrained by the library",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 123456789)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-with-amount-no-withdrawal-entry",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the redeemer is present but withdrawals is empty, expect Some(withdrawal_pair) fails (:59)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-with-amount-withdrawal-index-out-of-range",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: list.at(withdrawals, 1) over a one-entry list is None (:59)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-with-amount-withdrawal-index-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a negative withdrawal index is None (:59)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I -1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-with-amount-withdrawal-wrong-credential",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: withdrawals[0] is keyed another script, withdrawal_pair.1st == withdrawal_credential fails (:61)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-with-amount-withdrawal-index-at-other-entry",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: withdrawals[1] holds the credential but index 0 is read (:59-61)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], I 0), (Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-with-amount-no-redeemers",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: list.at on the empty redeemers is None, expect Some fails (:54)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-with-amount-redeemer-wrong-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: redeemers[0] is Withdraw of another script, the purpose equality fails (:57)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-with-amount-redeemer-key-credential",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: Withdraw(VerificationKey(hash)) is not Withdraw(Script(hash)) (:52, :57)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-with-amount-redeemer-mint-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: Mint(hash) is not Withdraw(Script(hash)) (:57)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-with-amount-redeemer-index-points-at-spend",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: redeemers[0] is the Spend entry, so the purpose equality fails (stake-validator.ak:54-57); the artifact looks the Withdraw(Script(hash)) purpose up by key and ACCEPTS because the entry exists at index 1 (the withdrawals leg is exact and holds)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-with-amount-redeemer-index-out-of-range",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: list.at(redeemers, 1) over a one-entry list is None (:54); the artifact ACCEPTS because the Withdraw(Script(hash)) entry exists",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-with-amount-redeemer-index-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: a negative redeemer index is None (:54); the artifact ACCEPTS because the Withdraw(Script(hash)) entry exists",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I -1, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-withdraw-redeemer-at-index-0",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: redeemers[0] is keyed Withdraw(Script(hash)) (utils.ak:18-26), the redeemer goes to the harness accept (:33-38)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-withdraw-redeemer-at-index-1",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: redeemers[1] is keyed Withdraw(Script(hash)) after a Spend entry (utils.ak:18-26)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-withdraw-ignores-withdrawals",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: validate_withdraw reads no withdrawals, an empty withdrawals map is accepted (:27-39)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-withdraw-no-redeemers",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: list.at on the empty redeemers is None (utils.ak:23)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-withdraw-wrong-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: Withdraw of another script, the purpose equality fails (utils.ak:24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-withdraw-spend-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a Spend purpose is not Withdraw(Script(hash)) (utils.ak:24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-withdraw-key-credential",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: Withdraw(VerificationKey(hash)) is not Withdraw(Script(hash)) (utils.ak:24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-withdraw-index-points-at-spend",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: redeemers[0] is the Spend entry (utils.ak:18-26); the artifact ACCEPTS because the Withdraw(Script(hash)) entry exists at index 1",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-withdraw-index-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: a negative redeemer index is None (utils.ak:23); the artifact ACCEPTS because the entry exists",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I -1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-malformed-redeemer-unknown-constructor",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: harness redeemer with an unknown constructor index fails the strict decode (the library has no such export)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-non-spending-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: harness spending shell, any other purpose fails closed at the dispatch tag",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0], Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc]]))"
+  }
+ ],
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-083.params.json"
+}

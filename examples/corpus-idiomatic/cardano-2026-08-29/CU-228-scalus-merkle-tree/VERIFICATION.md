@@ -17,11 +17,10 @@
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
-- mechanical state: parsed-clean (re-gated post w5-r1-revise 2026-09-30)
-- diagnostic: name: ScalusMerkleTree | params: [Context] | body: [accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-228-scalus-merkle-tree: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-228.prefail value-proves the pre-r27 form bare-accept artifact vs abort-on-malformed-proof/root-mismatch source; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (109:11), no artifact. R27 battery CU-228.json: CLAIM-VERIFIED RECORDED-GAP.
+- mechanical state: parsed-clean
+- diagnostic: name: ScalusMerkleTree | params: [Ctx] | body: [spending dispatch, redeemer triple, for-to walk]
+- lane w3f (2026-12-09): FAITHFUL. `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with artifacts shipped. Value battery r37-batteries/CU-228.json: 12 rows (4 accepts, 8 rejects) match the pinned source verdicts at default and -O1 through the pinned pluc (rows acc-depth-1-left, acc-depth-1-right, acc-depth-0-empty, acc-depth-2-mixed, rej-malformed-length-34, rej-malformed-length-1, rej-wrong-root, rej-wrong-element, rej-swapped-direction, rej-depth-0-mismatch, rej-malformed-redeemer, rej-non-spending-purpose); runner reports RESULT: CLAIM-VERIFIED FAITHFUL.
+- superseded: the r27 refusal record and the r27 prefail probe are retired history (superseded_by pointers in r27-batteries/); the live claim rests on r37-batteries/CU-228.json above.
 
 ## adabasic
 

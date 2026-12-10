@@ -1,0 +1,84 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-087.json
+unit: CU-087-utxo-indexer  corpus-row: CC-0087
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/multi-utxo-indexer.ak", "fetched_blob_sha256": "1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420", "note": "w3f PARTIAL: verdicts come from the pinned one_to_one_no_redeemer (multi-utxo-indexer.ak:18-56) read directly, with validation_logic fixed to accept and the indices carried as the bare spend redeemer; one_to_one_with_redeemer (:68-131) is not rendered because it folds over the transaction redeemers map, which has no view in the surface"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: UtxoIndexer
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-087.params.json
+params sha256: 277a673f13245c7ba5e43a2460aa2aeead8bec5a8bfe2fb2ff4ec8799beea6b8
+params body: {"params": [{"data": "581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "name": "SpendingScriptHash"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x324 (post-opt x15, pre-opt x309); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 86 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-single-script-input                    expect=accept default=accept o1=accept OK
+  why: accept: one script input at position 0, pair (0, 0), output 0 exists, no pair left (multi-utxo-indexer.ak:34-41, :54)
+row acc-two-script-inputs-ascending            expect=accept default=accept o1=accept OK
+  why: accept: two script inputs consume the pairs (0, 0) and (1, 1) in order, both index orders ascend (:38)
+row acc-wallet-inputs-interleaved              expect=accept default=accept o1=accept OK
+  why: accept: non-script inputs are skipped (:49-51); the script inputs sit at positions 1 and 3 and the pairs name them (:38)
+row acc-output-index-gap                       expect=accept default=accept o1=accept OK
+  why: accept: output indices only need to ascend, pair (0, 2) names the third of three outputs (:38-39)
+row acc-last-output                            expect=accept default=accept o1=accept OK
+  why: accept: pair (0, 1) names the last of two outputs (:39)
+row acc-no-script-inputs-no-pairs              expect=accept default=accept o1=accept OK
+  why: accept: no input of the script, the empty pairs list stays empty (:49-51, :54)
+row acc-script-input-with-stake-credential     expect=accept default=accept o1=accept OK
+  why: accept: only the payment credential is compared, a stake credential on the address does not matter (:34)
+row acc-output-count-exceeds-pairs             expect=accept default=accept o1=accept OK
+  why: accept: outputs beyond the named ones are never touched (:39)
+row acc-three-script-inputs                    expect=accept default=accept o1=accept OK
+  why: accept: three script inputs consume three pairs in list order, with an output gap (multi-utxo-indexer.ak:18-56)
+row rej-pairs-listed-in-reverse                expect=reject default=reject o1=reject OK
+  why: reject: the pairs must follow the input order, the first script input meets pair (1, 1) at position 0 and i == in1 fails (:38)
+row rej-duplicate-input-index-pairs            expect=reject default=reject o1=reject OK
+  why: reject: pairs (0, 0) and (0, 1) name input 0 twice; the second pair is never consumed, expect processed_indices == [] fails (:54)
+row rej-more-script-inputs-than-pairs          expect=reject default=reject o1=reject OK
+  why: reject: the second script input finds no pair left, fail @"More UTxOs of the script are spent than specified" (:36)
+row rej-script-input-without-any-pairs         expect=reject default=reject o1=reject OK
+  why: reject: a script input with empty pairs fails (:36)
+row rej-more-pairs-than-script-inputs          expect=reject default=reject o1=reject OK
+  why: reject: a pair is left over, expect processed_indices == [] fails (:54)
+row rej-pairs-without-script-inputs            expect=reject default=reject o1=reject OK
+  why: reject: wallet inputs only but pairs given, the pairs stay unprocessed (:50, :54)
+row rej-input-index-wrong-position             expect=reject default=reject o1=reject OK
+  why: reject: the script input is at position 1 but the pair names input 0, i == in1 fails (:38)
+row rej-first-script-input-skipped             expect=reject default=reject o1=reject OK
+  why: reject: the first script input (position 0) is checked against pair (1, 0), i == in1 fails (:38)
+row rej-input-index-negative                   expect=reject default=reject o1=reject OK
+  why: reject: pair (-1, 0) at position 0, i == in1 fails (:38)
+row rej-output-indices-descending              expect=reject default=reject o1=reject OK
+  why: reject: pair (1, 0) after (0, 1), out1 > out0 fails, fail @"Input and output indices must be in ascending orders" (:38, :46)
+row rej-output-index-duplicate                 expect=reject default=reject o1=reject OK
+  why: reject: pairs (0, 0) and (1, 0) name the same output twice, out1 > out0 fails (:38)
+row rej-output-index-out-of-range              expect=reject default=reject o1=reject OK
+  why: reject: output index 1 over a one-output list, list.at is None, expect Some fails (:39)
+row rej-output-index-negative                  expect=reject default=reject o1=reject OK
+  why: reject: pair (0, -1), out1 > out0 (-1 > -1) fails (:38)
+row rej-no-outputs                             expect=reject default=reject o1=reject OK
+  why: reject: output 0 does not exist over an empty outputs list (:39)
+row rej-other-script-credential                expect=reject default=reject o1=reject OK
+  why: reject: an input of another script is not counted (:34, :50), so the pair stays unprocessed (:54)
+row rej-key-credential-same-hash               expect=reject default=reject o1=reject OK
+  why: reject: VerificationKey(hash) is not Script(hash) (:34), the pair stays unprocessed (:54)
+row rej-one-of-two-script-inputs-foreign       expect=reject default=reject o1=reject OK
+  why: reject: the foreign-script input is skipped, the single pair is consumed by the first input, and the own script input at position 1 finds no pair (:36)
+row rej-malformed-indices-not-map              expect=reject default=reject o1=reject OK
+  why: reject: the harness redeemer is not a Pairs<Int, Int> value, the typed decode fails (:19)
+row rej-malformed-indices-non-int-pair         expect=reject default=reject o1=reject OK
+  why: reject: a pair with a bytes index fails the Pairs<Int, Int> decode (:19)
+row rej-non-spending-purpose                   expect=reject default=reject o1=reject OK
+  why: reject: harness spending shell, any other purpose fails closed at the dispatch tag
+rows_tested=29 accepts_matched=9 rejects_matched=20
+
+RESULT: CLAIM-VERIFIED PARTIAL

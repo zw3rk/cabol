@@ -2,7 +2,7 @@
  "unit": "CU-165-plinth-plutarch-comparison-sundaeswap-nf",
  "corpus_row": "CC-0165",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.pascard",
- "artifact_sha256": "9293f4a6e8abce06fbf0e36bb42ee693dc49e62ca557d56de5b29806178a3ce8",
+ "artifact_sha256": "944459d001e67515598606ae36c22c41de448d873388b2e37972bdfa1a864a6f",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal",
+ "superseded_by": "r37-batteries/CU-165.json (Wave 3f (lane w3f): CU-165-plinth-plutarch-comparison-sundaeswap-nf re-expressed on the unlocked surface)"
 }

@@ -2,7 +2,7 @@
  "unit": "CU-103-opshin-example-liquidity-pool",
  "corpus_row": "CC-0103",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.pascard",
- "artifact_sha256": "09f7f9bc9466782b6aca5756fefebc8a32d5b7de21f208152dbdffe7d8061d27",
+ "artifact_sha256": "db377484cbdc6dc469a396ec16af12065a581b747ec3575defaf07aba8a32c0f",
  "oracle": {
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
@@ -37,5 +37,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence the vacuous corpus form -- every well-formed redeemer rejected"
+ "reason": "PROBE: expecting mismatch to evidence the vacuous corpus form -- every well-formed redeemer rejected",
+ "superseded_by": "r37-batteries/CU-103.json (Wave 3f (lane w3f): CU-103 re-expressed on the open surface: PoolState/PoolAction decode, index-addressed input and output, license-expiry before_ext, floor/ceil fraction arithmetic, exact lp mint, per-asset value coverage and the new inline state; full FAITHFUL battery)"
 }

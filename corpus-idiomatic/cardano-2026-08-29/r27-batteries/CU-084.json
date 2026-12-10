@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'OwnPolicyMintPresent'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open bare accept (accepts spends with empty/foreign mint the consumer helpers reject); mint-coupling gate inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open bare accept (accepts spends with empty/foreign mint the consumer helpers reject); mint-coupling gate inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-084.json (Wave 3f (lane w3f): CU-084 re-expressed on the unlocked surface - flat mint scan, TxRedeemerOf, script parameter; PARTIAL with the positional redeemer index disclosed, 23-row battery)"
 }

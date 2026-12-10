@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MultisigSatisfied'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "vacuous on source-shaped data (B1 arity rejects 2-wide StakeDatum; multisig tree inexpressible); located refusal, no artifact ships"
+ "reason": "vacuous on source-shaped data (B1 arity rejects 2-wide StakeDatum; multisig tree inexpressible); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-046.json (Wave 3f (lane w3f): CU-046 re-expressed with the full MultisigScript tree walk (bounded unrolling), closure-exact Before/After and the Void redeemer; 40-row PARTIAL battery)"
 }

@@ -1,61 +1,57 @@
-(** Family CU-087 UTxO indexer: Anastasia-Labs Aiken multi-UTxO indexer
-    (multi-utxo-indexer.ak, "One-to-One"), a library module of two
-    spending-validation helpers, not a validator. one_to_one_no_redeemer
-    (:18-56) walks the transaction inputs in order; every input whose
-    payment credential equals Script(spending_script_hash) (:25,34)
-    consumes the next (input, output) index pair from the caller-supplied
-    indices list, requires the pair to sit exactly at the current input
-    position with both indices strictly ascending against the previously
-    processed pair (:38, i == in1 && in1 > in0 && out1 > out0), fetches
-    outputs[out1] (:39), and delegates the per-pair check to the
-    validation_logic callback (:23,40); a spent script UTxO without a
-    remaining pair aborts (:36 "More UTxOs of the script are spent than
-    specified") and leftover pairs abort (:54). one_to_one_with_redeemer
-    (:68-132) adds a withdraw-0 staking script as coupling element: the
-    transaction redeemers are filtered to Spend(_) purposes (:87), passed
-    through a caller coercer returning (redeemer, staking_credential)
-    (:75-76,88-90), kept only when the credential equals
-    Script(stake_script_hash) (:80,91), and the surviving redeemer
-    sequence is consumed one per index pair with the same ascending
-    discipline (:112), an expect of the spending credential on each spent
-    input (:115-116), and callback validation (:117); too many pairs
-    abort (:109) and leftover redeemers abort (:130). Purpose stays
-    spending and is not swapped: both helpers exist to validate spending
-    of multiple UTxOs of one script.
+(** Family CU-087 UTxO indexer: Anastasia-Labs Aiken design pattern
+    (aiken-design-patterns, lib/aiken-design-patterns/multi-utxo-indexer.ak)
+    for spending several inputs of one script in a single transaction, each
+    paired with an output, without scanning for them: the redeemer lists the
+    input and output indices, ascending, and the script walks the inputs once.
+    The source is a library with two public functions, no script and no datum.
 
-    Every policy leg is below the locked surface's expressive subset.
-    Subject choice for this library row: the module is rendered as one
-    entry program - this surface has no library/module form (PAS-15(1))
-    and no function declarations (PAS-15(7)), so the two helpers cannot
-    ship as separate callable entries and no alternative on-chain policy
-    leg exists to prefer or drop. The helpers are parameterized library
-    functions whose indices list (generic Pairs<Int, Int>), script-hash
-    parameters and higher-order validation_logic/coercer callbacks have
-    no declarable form (PAS-15(7) functions and higher-order values,
-    PAS-04 generics; no generic Pairs type is declarable, PAS-15(9)
-    covers sets/lists only); the per-input walk with positional list.at
-    lookups has no loop or collection access (PAS-15(6)) and no evidenced
-    accessor exposes the transaction's inputs, outputs or redeemers; the
-    payment-credential/Script-hash equality reads address internals beyond
-    the evidenced comparison (= and >=, CU-022/CU-058, with the shipped
-    SpendingScript cast); ScriptPurpose inspection with Spend(_) filtering
-    has no surface; expect Some(...) partial lookups are barred (PAS-15(8));
-    index arithmetic (+1) and ==/&& chains are outside the operator
-    surface (PAS-15(11)); the aiken/crypto, cardano/address and
-    cardano/transaction imports are library plumbing, not policy, and
-    are not translated. The source declares no datum record and no
-    redeemer enum, so the PAS-21(3) datum-relocation default has nothing
-    to relocate; no datum, redeemer, signer, deadline, amount, or hash
-    literal exists in the source and none is fabricated (A7). The
-    expressible subset is the spending program shell alone.
+    Rendered under the open-world PasCard surface (lane w3f), with the
+    spending shell as harness. SpendingScriptHash is the spending_script_hash
+    script parameter (sidecar r37-batteries/CU-087.params.json); the spend
+    redeemer is the bare indices value, Pairs<Int, Int> as a Data map (:19).
 
-    Posture: the retired form's bare accept failed OPEN (retired form) where both helpers reject on
-    unmet pairing, ordering, credential, or callback conditions. Against
-    the module itself (library functions, no validator) there is no
-    acceptance relation to compare; against any consumer spending
-    validator built on these helpers the retired form accepted a strict
-    superset - strictly weaker, no leg stronger. Recorded deviation, not
-    a silence.
+    one_to_one_no_redeemer (:18-56) is rendered exactly. A foldl4 over the
+    transaction inputs carries the remaining pairs, the previous input and
+    output indices (-1 at the start) and the input position. An input whose
+    payment credential is Script(spending_script_hash) (:34) must meet a
+    remaining pair (Pair(in1, out1)); with none left the script fails (:36);
+    the pair must satisfy i == in1 && in1 > in0 && out1 > out0 (:38), the
+    output out1 must exist (list.at, :39) and validation_logic (the harness
+    accept) must hold (:40-44); any other input leaves the state unchanged
+    (:49-51); at the end no pair may remain (:54). Rows acc-single-script-input,
+    acc-two-script-inputs-ascending, acc-three-script-inputs,
+    acc-wallet-inputs-interleaved, acc-output-index-gap, acc-last-output,
+    acc-no-script-inputs-no-pairs, acc-script-input-with-stake-credential and
+    acc-output-count-exceeds-pairs accept; rows
+    rej-more-script-inputs-than-pairs, rej-script-input-without-any-pairs,
+    rej-more-pairs-than-script-inputs, rej-pairs-without-script-inputs,
+    rej-duplicate-input-index-pairs, rej-input-index-wrong-position,
+    rej-first-script-input-skipped, rej-input-index-negative,
+    rej-pairs-listed-in-reverse, rej-output-indices-descending,
+    rej-output-index-duplicate, rej-output-index-out-of-range,
+    rej-output-index-negative, rej-no-outputs, rej-other-script-credential,
+    rej-key-credential-same-hash and rej-one-of-two-script-inputs-foreign
+    reject. The pairs are read through MapEntries, which lists a Data map in
+    reverse map order, so the K-th pair is read at position N - 1 - K; the
+    rows with two and three pairs prove the order. Output existence is
+    out1 < the number of outputs (out1 is never negative there because
+    out1 > out0 >= -1).
+
+    PARTIAL (lane w3f, value-proven, r37-batteries/CU-087.json):
+    one_to_one_with_redeemer (:68-131) is NOT rendered. It foldr-s over the
+    transaction redeemers map, keeping the redeemer of every Spend purpose
+    whose coerced stake credential matches (:81-100), and PasCard has no view
+    of that map beyond the keyed TxRedeemerOf. No battery row exercises it and
+    no accept or reject claim is made for it; the harness redeemer has no
+    constructor for it. Every battery row, all for one_to_one_no_redeemer,
+    matches the source verdict at the default level and at -O1.
+
+    Harness, disclosed: the spending shell, the Constr 0 [] unit datum (the
+    source declares none), the bare indices redeemer and the fixed
+    validation_logic (accept) are harness. A redeemer that is not an
+    Int-to-Int pairs map fails the strict decode (rows
+    rej-malformed-indices-not-map, rej-malformed-indices-non-int-pair);
+    non-Spending purposes fail closed (row rej-non-spending-purpose).
 
     unit-id: CU-087-utxo-indexer
     corpus-row: CC-0087
@@ -66,38 +62,93 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-28
-    lane: w4-cu-0087-pascard
+    date: 2026-12-09
+    lane: w3f-cu-0087-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-087-utxo-indexer
-    (pinned pluc, default and -O1).
-    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
-    index-pairing gate (one_to_one_no_redeemer: the credential match
-    :25,34, the ascending index discipline i == in1 && in1 > in0 &&
-    out1 > out0 :38, and the no-leftover abort :54; the with-redeemer
-    twin adds the Spend-purpose filter :87, the staking-credential match
-    :91, the same discipline :112, and the too-many/leftover aborts
-    :109, :130). No loop or collection access, no inputs/outputs/redeemer
-    accessor, no credential-inspection or arithmetic form exists on the
-    surface, and invented accessors are barred (PAS-11). parse stays exit
-    0, check/compile refuse located PASC-EP-E008, no artifact ships;
-    batteries CU-087.prefail (fail-open proof, consumer-level) and
-    CU-087 (refusal).
+
+    superseded: the r27 refusal program and its batteries are retired history
+    (superseded_by pointers in r27-batteries/); the live claim rests on
+    r37-batteries/CU-087.json.
 *)
 program UtxoIndexer;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext; SpendingScriptHash: Bytes;
+
+type
+  TIndices = map of Integer to Integer;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Spend : TSpendingScript;
+  Idx   : TIndices;
+  In    : Data;
+  O     : Data;
+  E     : Entry;
+  F     : Entry;
+  I, K, J, Found, In0, Out0, In1, Out1, NOut, NPairs : Integer;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  require(IndexPairsOrdered(ctx.TxInfo, ctx.Redeemer));
-  accept
+  case Ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := Ctx.ScriptInfo as TSpendingScript;
+        { The indices: Pairs<Int, Int> (multi-utxo-indexer.ak:19), Aiken
+          pairs are a Data map and keep their order and duplicates. }
+        Idx := Ctx.Redeemer as TIndices;
+        NPairs := 0;
+        for E in MapEntries(Idx) do
+          NPairs := NPairs + 1;
+        NOut := 0;
+        for O in Ctx.TxInfo.Outputs do
+          NOut := NOut + 1;
+        { one_to_one_no_redeemer (:18-56): foldl4 over the inputs with the
+          remaining pairs (K pairs consumed), the previous input and output
+          indices (-1 at the start) and the input position I. }
+        K := 0;
+        In0 := -1;
+        Out0 := -1;
+        I := 0;
+        for In in Ctx.TxInfo.Inputs do
+        begin
+          { input.output.address.payment_credential == Script(hash) (:34). }
+          if In.ScriptHash = SomeScript(SpendingScriptHash) then
+          begin
+            { when remaining_indices is [] -> fail (:36). MapEntries lists
+              the pairs in reverse map order, so the K-th pair of the
+              redeemer is at position NPairs - 1 - K. }
+            Found := 0;
+            In1 := 0;
+            Out1 := 0;
+            J := 0;
+            for F in MapEntries(Idx) do
+            begin
+              if J = NPairs - 1 - K then
+              begin
+                Found := 1;
+                In1 := F.Key;
+                Out1 := F.Value
+              end;
+              J := J + 1
+            end;
+            require(Found = 1);
+            { i == in1 && in1 > in0 && out1 > out0 (:38). }
+            require(I = In1);
+            require(In1 > In0);
+            require(Out1 > Out0);
+            { expect Some(out_utxo) = outputs |> list.at(out1) (:39): out1
+              is at least 0 here, so the lookup exists iff out1 < the
+              number of outputs. validation_logic (:40-44) is the harness
+              accept. }
+            require(Out1 < NOut);
+            K := K + 1;
+            In0 := In1;
+            Out0 := Out1
+          end;
+          I := I + 1
+        end;
+        { expect processed_indices == [] (:54). }
+        require(K = NPairs);
+        accept
+      end
+  end
 end.

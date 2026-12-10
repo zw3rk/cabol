@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'IndexPairsOrdered'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open bare accept (accepts spends with unpaired/misordered indices the consumer helpers reject); index-pairing gate inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open bare accept (accepts spends with unpaired/misordered indices the consumer helpers reject); index-pairing gate inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-087.json (Wave 3f (lane w3f): CU-087 re-expressed on the unlocked surface - MapEntries pairs, input fold, script parameter; PARTIAL, one_to_one_no_redeemer exact and one_to_one_with_redeemer unrendered, 29-row battery)"
 }

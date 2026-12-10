@@ -2,7 +2,7 @@
  "unit": "CU-228-scalus-merkle-tree",
  "corpus_row": "CC-0228",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.pascard",
- "artifact_sha256": "e5191f29526afbe5749e94c109878bbcffb4894a0e56c34aa577d30bb6d41da4",
+ "artifact_sha256": "5454a3f741fa3a7482909bd3fc4f7b93136ebe2783c10192c454e15c73d9820b",
  "oracle": {
   "repo": "scalus3/scalus",
   "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "superseded_by": "r37-batteries/CU-228.json (Wave 3f (lane w3f): CU-228 re-expressed on the unlocked surface - Blake2b_256, mod/div, Length/ByteAt/Slice/Append, for-to, Bytes/Integer equality; every guard restored, 12-row FAITHFUL battery)"
 }

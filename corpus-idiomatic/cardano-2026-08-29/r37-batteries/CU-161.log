@@ -1,0 +1,58 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-161.json
+unit: CU-161-plinth-plutarch-comparison-smart-tokens-  corpus-row: CC-0161
+oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/SmartTokens/Contracts/ProgrammableLogicBase.hs", "fetched_blob_sha256": "3720864b9d9365504baab5e9c40d5dadb6bd7d03df059811a951343f3a91d6a0", "note": "w3f FAITHFUL: the base validator mkProgrammableLogicBase (ProgrammableLogicBase.hs:1037-1058) on the V3 wire shape (withdrawals are a Map Credential Lovelace in the TxInfo, :1040-1042; Credential Script = Constr 1 [hash], VerificationKey = Constr 0 [hash]); the stake credential is the script parameter (:1037) delivered through the --params sidecar (script credential 5d*28); every verdict derived by hand from the pinned text (head of the withdrawal list :1044, hasCred first-or-tail scan :1045-1057, validateConditions :1058); the global validator is the disclosed dropped alternative"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlinthPlutarchProgrammableLogicBase
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-161.params.json
+params sha256: 39bdba0b748d07aaac1022a4ff1e89f8871fbcbff422bd81d0ce33382b955735
+params body: {
+ "params": [
+  {
+   "name": "StakeCred",
+   "data": "d87a9f581c5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5dff"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x16 (post-opt x2, pre-opt x14); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 8 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x30 (post-opt x14, pre-opt x16); rerun with --verbose for the full list
+row acc-first-withdrawal                       expect=accept default=accept o1=accept OK
+  why: the first entry's key equals the stake credential: firstWithdrawal == stakeCred (:1044-1046)
+row acc-second-withdrawal                      expect=accept default=accept o1=accept OK
+  why: the match is the second entry: the tail scan checks it (:1047-1050)
+row acc-third-of-three                         expect=accept default=accept o1=accept OK
+  why: the match is the third entry: the scan reaches it through the second-step check (:1051-1055)
+row acc-last-of-four                           expect=accept default=accept o1=accept OK
+  why: the match is the last of four entries: the recursion walks the tail (:1055)
+row acc-amount-ignored                         expect=accept default=accept o1=accept OK
+  why: only the entry's credential is compared (:1049-1050 pfstBuiltin): a non-zero amount is irrelevant
+row acc-redeemer-ignored                       expect=accept default=accept o1=accept OK
+  why: the redeemer is never read (:1037-1058): a byte-string redeemer behaves like unit
+row acc-purpose-agnostic                       expect=accept default=accept o1=accept OK
+  why: the ScriptInfo is never inspected (:1037-1058): a rewarding context behaves like a spending one
+row acc-minting-context                        expect=accept default=accept o1=accept OK
+  why: the ScriptInfo is never inspected (:1037-1058): a minting context behaves alike
+row rej-no-withdrawals                         expect=reject default=reject o1=reject OK
+  why: an empty withdrawal map: the head of the empty list errors (:1044)
+row rej-one-other-withdrawal                   expect=reject default=reject o1=reject OK
+  why: one withdrawal of another script: no match, the scan runs off the end of the tail (:1047-1057)
+row rej-three-other-withdrawals                expect=reject default=reject o1=reject OK
+  why: three withdrawals none of which is the stake credential: the scan finds no match (:1047-1057)
+row rej-key-credential-same-hash               expect=reject default=reject o1=reject OK
+  why: a key credential with the stake credential's hash is a different credential: the data equality fails (:1046, :1050)
+row rej-near-hash                              expect=reject default=reject o1=reject OK
+  why: a script credential whose hash differs in one byte is not equal (:1046)
+rows_tested=13 accepts_matched=8 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -18,11 +18,13 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: MerkleizedValidator | params: [Context] | body: [accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-085-merkleized-validator: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- diagnostic: name: MerkleizedValidator | params: [Ctx, StakingValidator] | body: [spending dispatch (delegated_compute / delegated_validation), rewarding dispatch (computation / validation wrappers)]
+- lane w3f (2026-12-09): `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with artifacts shipped; value battery r37-batteries/CU-085.json CLAIM-VERIFIED PARTIAL (36 rows: 9 original accepts, 27 original rejects, 5 disclosed div- rows (div-compute-index-points-at-spend, div-compute-index-out-of-range, div-compute-index-negative) where the source rejects a wrong redeemer index and the artifact accepts; rejects hold (rej-compute-index-points-at-spend, rej-validation-index-negative)) at default and -O1 through the pinned pluc; script parameter r37-batteries/CU-085.params.json.
+- superseded: the r27 refusal record and the r27 prefail probe are retired history (superseded_by pointers in r27-batteries/); the live claim rests on r37-batteries/CU-085.json.
+- (retired form, superseded w3f) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3f) verdict battery pairs-2.json CU-085-merkleized-validator: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-085.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: undelegated and key-credential-side spends accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (111:11), no artifact. R27 battery CU-085.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3f) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-085.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: undelegated and key-credential-side spends accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (111:11), no artifact. R27 battery CU-085.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

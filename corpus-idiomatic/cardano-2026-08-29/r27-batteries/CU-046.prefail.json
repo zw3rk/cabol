@@ -2,7 +2,7 @@
  "unit": "CU-046-sundaeswap-yield-farming-v2-freezer",
  "corpus_row": "CC-0046",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.pascard",
- "artifact_sha256": "ccc766bdfb7ebf3fe6e28ad537b14e4548d8304291e6b4ec3935ba6968873f5b",
+ "artifact_sha256": "29b8aad00a7f79a32dc42ba717ab7eed41990d1af681197259b33e91b5a6e121",
  "oracle": {
   "repo": "SundaeSwap-finance/sundae-yield-v2",
   "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4",
@@ -25,5 +25,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence vacuous-on-source-data (declared 1-wide record rejects the source's 2-wide StakeDatum at B1)"
+ "reason": "PROBE: expecting mismatch to evidence vacuous-on-source-data (declared 1-wide record rejects the source's 2-wide StakeDatum at B1)",
+ "superseded_by": "r37-batteries/CU-046.json (Wave 3f (lane w3f): CU-046 re-expressed with the full MultisigScript tree walk (bounded unrolling), closure-exact Before/After and the Void redeemer; 40-row PARTIAL battery)"
 }

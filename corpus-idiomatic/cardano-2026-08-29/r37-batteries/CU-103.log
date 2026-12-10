@@ -1,0 +1,157 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1a/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-103.json
+unit: CU-103-opshin-example-liquidity-pool  corpus-row: CC-0103
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/liquidity_pool.py", "fetched_blob_sha256": "5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9", "note": "Wave 3f rewrite; verdicts derived from the pinned liquidity_pool.py (validator :610-643, check_valid_license_present :333-346, check_change_liquidity :348-437, check_swap :440-525, check_upgrade :527-596, check_mint_exactly_n_with_name :35-43, check_mint_exactly_nothing :46-55, add_value :121-135, check_greater_or_equal_value :24-33, amount_of_token_in_value, the PoolState/ImmutablePoolParams/UpgradeablePoolParams/PoolAction dataclasses) with the opshin library semantics read from the pinned repo (opshin/std/fractions.py: Fraction CONSTR_ID 1, ceil_fraction = (num + den - sign(den)) // den with sign(0) = 1, floor_fraction = num // den; opshin/prelude.py: Nothing CONSTR_ID 6, Token CONSTR_ID 0; opshin/ledger/interval.py: compare_extended and the closure rule behind before_ext); the winning_tally_result is the file's dummy implementation. The V3 ScriptContext of opshin.ledger.api_v3 is the wire."}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1a/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleLiquidityPool
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1a/examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1013 (post-opt x91, pre-opt x922); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 311 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-add-valid                              expect=accept default=accept o1=accept OK
+  why: AddLiquidity (liquidity_pool.py:348-437): own input at index 0 equals the purpose ref (:620-624); a valid license (before_ext, :333-346); delta 100 > 0, expected_deposit_b = floor(100 * 2000 / 1000) + 1 = 201 and expected_minted = floor(100 * 100 / 1000) = 10 (:361-378); exactly 10 lp tokens minted (:35-43); new value covers previous + (100, 201) (:413-424); same address and the new inline PoolState with global 110 and spent_for = input ref (:427-436)
+row acc-add-value-surplus                      expect=accept default=accept o1=accept OK
+  why: check_greater_or_equal_value is non-strict upward: more than required is fine (:24-33)
+row acc-add-floors                             expect=accept default=accept o1=accept OK
+  why: delta 33: deposit_b = floor(33 * 2000 / 1000) + 1 = 67 and minted = floor(100 * 33 / 1000) = 3 (floor_fraction, :361-378)
+row acc-add-output-index-1                     expect=accept default=accept o1=accept OK
+  why: the pool output is the redeemer-named output index (:625)
+row acc-add-license-boundary-open              expect=accept default=accept o1=accept OK
+  why: before_ext: an OPEN upper bound equal to the expiry is before it (interval.py compare, closure rule): upper 100000 open
+row acc-add-license-neginf-upper               expect=accept default=accept o1=accept OK
+  why: a negative-infinite upper bound is before any finite expiry (compare_extended)
+row acc-add-other-assets-kept                  expect=accept default=accept o1=accept OK
+  why: assets other than a and b only need to be kept (:413-424): the NFT stays
+row rej-add-deposit-b-short                    expect=reject default=reject o1=reject OK
+  why: the new value holds 2200 b < 2000 + 201 (:413-424)
+row rej-add-deposit-a-short                    expect=reject default=reject o1=reject OK
+  why: the new value holds 1099 a < 1000 + 100 (:413-424)
+row rej-add-nft-dropped                        expect=reject default=reject o1=reject OK
+  why: the pool NFT leaves the output: new quantity 0 < previous 1 (:413-424)
+row rej-add-mint-too-few                       expect=reject default=reject o1=reject OK
+  why: exactly 10 must be minted: 9 (:35-43)
+row rej-add-mint-too-many                      expect=reject default=reject o1=reject OK
+  why: exactly 10 must be minted: 11 (:35-43)
+row rej-add-no-mint                            expect=reject default=reject o1=reject OK
+  why: `mint[policy][name]` is absent: the lookup aborts (:36)
+row rej-add-other-lp-token-minted              expect=reject default=reject o1=reject OK
+  why: len(mint[policy]) must be 1: a second token name under the lp policy (:38)
+row rej-add-datum-global-not-updated           expect=reject default=reject o1=reject OK
+  why: the new state must carry global 110 (:427-436): 100 unchanged
+row rej-add-datum-spent-for-missing            expect=reject default=reject o1=reject OK
+  why: the new state must carry spent_for = the input ref (:430-436)
+row rej-add-datum-spent-for-wrong              expect=reject default=reject o1=reject OK
+  why: spent_for names another reference (:430-436)
+row rej-add-datum-params-changed               expect=reject default=reject o1=reject OK
+  why: the pool parameters must be unchanged: fee 3/1000 became 4/1000 (:427-436)
+row rej-add-datum-not-inline                   expect=reject default=reject o1=reject OK
+  why: an output datum hash is not SomeOutputDatum(PoolState) (:427-436)
+row rej-add-address-changed                    expect=reject default=reject o1=reject OK
+  why: own_output.address == own_input.address (:427-429)
+row rej-add-delta-zero                         expect=reject default=reject o1=reject OK
+  why: `assert delta_token_a > 0` fails for 0 (:361-364)
+row rej-add-delta-negative                     expect=reject default=reject o1=reject OK
+  why: a negative delta is not positive (:364)
+row rej-add-pool-input-index-wrong             expect=reject default=reject o1=reject OK
+  why: `own_input_info.out_ref == purpose.tx_out_ref` fails: index 1 is the license input (:620-624)
+row rej-add-output-index-out-of-range          expect=reject default=reject o1=reject OK
+  why: outputs[5] does not exist (:625)
+row rej-add-license-expired-closed-upper       expect=reject default=reject o1=reject OK
+  why: before_ext: a CLOSED upper bound equal to the expiry is not before it: upper 100000 closed
+row rej-add-license-expired                    expect=reject default=reject o1=reject OK
+  why: upper bound 100001 is after the expiry 100000 (check_valid_license_present, :331-346: `License is expired`)
+row rej-add-license-unbounded-upper            expect=reject default=reject o1=reject OK
+  why: a positive-infinite upper bound is not before the expiry (compare_extended)
+row rej-add-license-policy-absent              expect=reject default=reject o1=reject OK
+  why: `license_input.value[license_policy_id]` aborts when the license policy is missing (:340)
+row rej-add-license-input-index-out-of-range   expect=reject default=reject o1=reject OK
+  why: inputs[7] does not exist (:340)
+row acc-add-license-first-name-decides         expect=accept default=accept o1=accept OK
+  why: the license name is the FIRST key of value[policy] (:340): the first name has expiry 100000, a later name is already expired
+row rej-add-license-first-name-expired         expect=reject default=reject o1=reject OK
+  why: the first key is the expired name (:340): a later valid name does not help
+row acc-remove-valid                           expect=accept default=accept o1=accept OK
+  why: RemoveLiquidity (:381-398): burn -10 < 0, alpha = -10/100, expected_deposit_a = ceil(-100) = -100 and b = -200 (ceil_fraction), minted = -10, new global 90; the new value covers 900 / 1800
+row acc-remove-value-surplus                   expect=accept default=accept o1=accept OK
+  why: more than required stays in the pool (:413-424)
+row acc-remove-ceil-nonexact                   expect=accept default=accept o1=accept OK
+  why: pool a = 1003: ceil(-7 * 1003 / 100) = (-7021 + 100 - 1) // 100 = -70, b = ceil(-140) = -140; the new value must cover 933 / 1860
+row rej-remove-ceil-nonexact-short             expect=reject default=reject o1=reject OK
+  why: a = 932 < 1003 - 70 = 933 (ceil rounds toward the pool)
+row rej-remove-withdraws-too-much-a            expect=reject default=reject o1=reject OK
+  why: 899 a < 1000 - 100 (:413-424)
+row rej-remove-withdraws-too-much-b            expect=reject default=reject o1=reject OK
+  why: 1799 b < 2000 - 200 (:413-424)
+row rej-remove-burn-positive                   expect=reject default=reject o1=reject OK
+  why: `assert delta_liquidity_token < 0` fails for +10 (:383)
+row rej-remove-burn-zero                       expect=reject default=reject o1=reject OK
+  why: 0 is not negative (:383)
+row rej-remove-mint-mismatch                   expect=reject default=reject o1=reject OK
+  why: exactly -10 must be minted (:35-43): -9
+row rej-remove-datum-global                    expect=reject default=reject o1=reject OK
+  why: the new global must be 90 (:427-436)
+row rej-remove-license-expired                 expect=reject default=reject o1=reject OK
+  why: the license is checked for RemoveLiquidity too (:626-632)
+row acc-swap-a                                 expect=accept default=accept o1=accept OK
+  why: SwapAsset of token_a (:440-525): amount 100 > 0; expected_change_a = 100 + ceil(3 * 100 / 1000) = 101, expected_change_b = -floor((2000 * 1100 - 1000 * 2000) / 1100) = -181; no lp token minted (:46-55); the new value covers 1101 / 1819; the state is unchanged except spent_for
+row acc-swap-a-surplus                         expect=accept default=accept o1=accept OK
+  why: more than required deposit stays (:413-424)
+row acc-swap-b                                 expect=accept default=accept o1=accept OK
+  why: SwapAsset of token_b: expected_change_b = 100 + 1 = 101, expected_change_a = -floor((1000 * (2000 + 100) - 1000 * 2000) / 2100) = -47 (:478-486)
+row acc-swap-other-token-treated-as-b          expect=accept default=accept o1=accept OK
+  why: a swap_token that is not token_a falls into the b branch (:460-483)
+row rej-swap-a-deposit-short                   expect=reject default=reject o1=reject OK
+  why: 1100 a < 1000 + 101 (:413-424)
+row rej-swap-a-takes-too-much                  expect=reject default=reject o1=reject OK
+  why: 1818 b < 2000 - 181 (the constant-product take, :484-495)
+row rej-swap-b-takes-too-much                  expect=reject default=reject o1=reject OK
+  why: 952 a < 1000 - 47
+row rej-swap-lp-minted                         expect=reject default=reject o1=reject OK
+  why: no liquidity token may be minted: check_mint_exactly_nothing finds the lp name (:46-55)
+row acc-swap-other-policy-minted               expect=accept default=accept o1=accept OK
+  why: a mint of another policy does not matter (:46-55)
+row rej-swap-amount-zero                       expect=reject default=reject o1=reject OK
+  why: `assert delta_token > 0` fails (:454)
+row rej-swap-datum-global-changed              expect=reject default=reject o1=reject OK
+  why: the state must not change except the output reference (:514-522): global 101
+row rej-swap-address-changed                   expect=reject default=reject o1=reject OK
+  why: address must not change (:514)
+row rej-swap-license-expired                   expect=reject default=reject o1=reject OK
+  why: the license is checked for swaps too (:633-639)
+row acc-upgrade-valid                          expect=accept default=accept o1=accept OK
+  why: PoolUpgrade (:527-596): no lp minted (:46-55); the dummy tally (:203-221) upgrades all pools keeping the parameters with proposal id 7 + 1; the output datum is State(im, up with last_applied 8, global, input ref); the value does not decrease (:593-596); no license is needed
+row acc-upgrade-value-grows                    expect=accept default=accept o1=accept OK
+  why: check_greater_or_equal_value(out, in) is upward-open (:593-596)
+row rej-upgrade-value-decreases                expect=reject default=reject o1=reject OK
+  why: the output holds 1999 b < 2000 (:593-596)
+row rej-upgrade-proposal-id-not-bumped         expect=reject default=reject o1=reject OK
+  why: last_applied_proposal_id must be the tally's proposal id 8 (:566-579)
+row rej-upgrade-global-changed                 expect=reject default=reject o1=reject OK
+  why: an upgrade keeps global_liquidity_tokens (:585-592)
+row rej-upgrade-lp-minted                      expect=reject default=reject o1=reject OK
+  why: no liquidity token may be minted (:46-55)
+row rej-upgrade-address-changed                expect=reject default=reject o1=reject OK
+  why: the output address must equal own_output.address, and the pool address itself (:585-592): another address with the same datum does not carry the state to the pool
+row rej-datum-absent                           expect=reject default=reject o1=reject OK
+  why: the datum is read from the own input (:618)
+row rej-datum-malformed                        expect=reject default=reject o1=reject OK
+  why: check_integrity(datum): I 3 is no PoolState (:617)
+row rej-redeemer-unknown-tag                   expect=reject default=reject o1=reject OK
+  why: `assert False, "Unknown redeemer"` / check_integrity (:617, 643)
+row rej-redeemer-malformed                     expect=reject default=reject o1=reject OK
+  why: the redeemer is not a PoolAction (:617)
+row rej-purpose-minting                        expect=reject default=reject o1=reject OK
+  why: get_spending_purpose asserts the purpose is Spending (:604-607)
+rows_tested=67 accepts_matched=18 rejects_matched=49
+
+RESULT: CLAIM-VERIFIED FAITHFUL

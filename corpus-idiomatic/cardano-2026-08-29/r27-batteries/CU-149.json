@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'PlaceBidRegistersFreshSealedBid'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (guard-free PlaceBid arm admits duplicate/late bids); sealed-bid hash + state + value gates inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open (guard-free PlaceBid arm admits duplicate/late bids); sealed-bid hash + state + value gates inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-149.json (Wave 3f (lane w3f): CU-149-plutus-apps-use-case-sealed-bid-auction re-expressed on the unlocked surface)"
 }

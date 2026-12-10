@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'InitMintsEightySixUnitsToRootAndNursery'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open init entry (no 86-unit mint shape, genesis-UTxO pin, or output-datum guards); located refusal, no artifact ships"
+ "reason": "fail-open init entry (no 86-unit mint shape, genesis-UTxO pin, or output-datum guards); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-213.json (Wave 3f (lane w3f): CU-213-cardano-masterpiece re-expressed on the unlocked surface)"
 }

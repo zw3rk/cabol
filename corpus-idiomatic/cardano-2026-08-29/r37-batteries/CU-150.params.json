@@ -1,0 +1,52 @@
+{
+ "params": [
+  {
+   "name": "OraclePk",
+   "data": "5820ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c"
+  },
+  {
+   "name": "FeeNum",
+   "data": "01"
+  },
+  {
+   "name": "FeeDen",
+   "data": "1832"
+  },
+  {
+   "name": "MinNum",
+   "data": "01"
+  },
+  {
+   "name": "MinDen",
+   "data": "01"
+  },
+  {
+   "name": "MaxNum",
+   "data": "03"
+  },
+  {
+   "name": "MaxDen",
+   "data": "01"
+  },
+  {
+   "name": "DefPrice",
+   "data": "0a"
+  },
+  {
+   "name": "BasePol",
+   "data": "581cbabababababababababababababababababababababababababababa"
+  },
+  {
+   "name": "BaseTok",
+   "data": "4442415345"
+  },
+  {
+   "name": "ScName",
+   "data": "425343"
+  },
+  {
+   "name": "RcName",
+   "data": "425243"
+  }
+ ]
+}

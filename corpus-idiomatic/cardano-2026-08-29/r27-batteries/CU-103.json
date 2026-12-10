@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'SwapPricedCorrectly'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "vacuous fail-closed (rejects every pool operation); license/math/tally legs inexpressible; located refusal, no artifact ships"
+ "reason": "vacuous fail-closed (rejects every pool operation); license/math/tally legs inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-103.json (Wave 3f (lane w3f): CU-103 re-expressed on the open surface: PoolState/PoolAction decode, index-addressed input and output, license-expiry before_ext, floor/ceil fraction arithmetic, exact lp mint, per-asset value coverage and the new inline state; full FAITHFUL battery)"
 }

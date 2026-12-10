@@ -1,0 +1,306 @@
+{
+ "unit": "CU-085-merkleized-validator",
+ "corpus_row": "CC-0085",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/merkelized-validator.ak",
+  "fetched_blob_sha256": "249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4",
+  "note": "w3f PARTIAL: verdicts come from the pinned delegated_compute (merkelized-validator.ak:53-77), delegated_validation (:81-99), computation_withdrawal_wrapper (:104-111) and validation_withdrawal_wrapper (:116-121) with get_withdraw_scripts_redeemer_at (utils.ak:142-150), read directly; the harness fixes both data coercers to the identity, the validation function to accept, and the computation function to the source's own summation example (:26-35); the redeemers index is decoded but not honoured (div- rows)"
+ },
+ "claim": "PARTIAL",
+ "disclosure": "PARTIAL: the spend-side delegated_compute/delegated_validation require a redeemer entry keyed Withdraw(Script(staking_validator)) whose ComputationRedeemer/ValidationRedeemer input_arg equals function_input (:73, :98), rendered exactly except the positional list.at(redeemers, redeemer_index) (utils.ak:147), which is the first-match purpose lookup so a wrong, out-of-range or negative index (source rejects) is accepted when the purpose exists elsewhere (div- rows); the withdrawal-side wrappers are rendered on the Rewarding purpose with the harness functions (summation, accept); spending shell and unit datum harness; LIMITATIONS.md ## pascard; live battery r37-batteries/CU-085.json",
+ "reason": "w3f PARTIAL: every non-div row matches the source verdict at default and -O1; disclosed accept-more rows on the positional redeemer index",
+ "rows": [
+  {
+   "name": "acc-compute-matching-input",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: redeemers[0] is Withdraw(Script(staking_validator)) with a ComputationRedeemer (utils.ak:18-26, merkelized-validator.ak:61-67), the coerced input_arg equals function_input (:73), the identity output coercer returns the result (:76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-compute-any-result",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: output_data_coercer is the harness identity, so the staking validator's result is returned unchecked (:76)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], B #cafe])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-compute-scalar-input",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: input_arg and function_input are equal Data (:73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [I 7, I 0])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 7, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-compute-redeemer-at-index-1",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: redeemers[1] is the staking validator's entry after a Spend entry (utils.ak:18-26)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-compute-input-differs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: input_arg differs from function_input, expect coerced_input == function_input fails (:73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2], I 3])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-compute-input-order",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: Data list equality is order sensitive (:73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 2, I 1], I 3])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-compute-no-redeemers",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: list.at on the empty redeemers is None (utils.ak:23)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-compute-other-staking-script",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the entry is Withdraw of another script, purpose equality fails (utils.ak:24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-compute-key-credential",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: Withdraw(VerificationKey(hash)) is not Withdraw(Script(hash)) (utils.ak:24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-compute-spend-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a Spend purpose is not Withdraw(Script(hash)) (utils.ak:24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-compute-redeemer-not-constr",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the redeemer is not a ComputationRedeemer record, the typed expect fails (:61-67)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], I 5)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-compute-redeemer-wrong-constructor",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: ComputationRedeemer is Constr 0, a Constr 1 value fails the expect (:61-67)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-compute-redeemer-one-field",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a one-field Constr 0 lacks result, the two-field expect fails (:61-67)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5]])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-compute-index-points-at-spend",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: redeemers[0] is the Spend entry (utils.ak:18-26); the artifact looks the Withdraw(Script(staking_validator)) purpose up by key and ACCEPTS because the entry exists at index 1",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-compute-index-out-of-range",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: list.at(redeemers, 1) over a one-entry list is None (utils.ak:23); the artifact ACCEPTS because the entry exists",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-compute-index-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: a negative index is None (utils.ak:23); the artifact ACCEPTS because the entry exists",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I -1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-validation-matching-input",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the ValidationRedeemer's input_arg equals function_input, the function returns True (:88-98)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5]])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-validation-redeemer-at-index-1",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: redeemers[1] is the staking validator's entry (utils.ak:18-26)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [I 3])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 3, I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-validation-input-differs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: coerced_input == function_input is False, the function returns False (:98)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [I 1])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-validation-no-redeemers",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: list.at on the empty redeemers is None (utils.ak:23)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-validation-other-staking-script",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the entry is Withdraw of another script (utils.ak:24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5]])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-validation-redeemer-not-constr",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the redeemer is not a ValidationRedeemer record, the typed expect fails (:88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], B #00)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-validation-redeemer-no-field",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a zero-field Constr 0 lacks input_arg, the expect fails (:88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-validation-index-points-at-spend",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: redeemers[0] is the Spend entry (utils.ak:18-26); the artifact ACCEPTS because the Withdraw entry exists at index 1",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5]])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-validation-index-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: a negative index is None (utils.ak:23); the artifact ACCEPTS because the entry exists",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5]])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I -1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-compute-wrapper-sum",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: result 15 equals the sum 1+2+3+4+5 of the input list, the source's own summation example (:26-35, :108-110)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15], Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]))"
+  },
+  {
+   "name": "acc-compute-wrapper-empty-list",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the sum of the empty list is 0 and the result is 0 (:110)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [], I 0], Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]))"
+  },
+  {
+   "name": "rej-compute-wrapper-wrong-result",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: result 14 differs from the computed 15 (:110)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 14], Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]))"
+  },
+  {
+   "name": "rej-compute-wrapper-input-not-list",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the input_arg is not a List<Int>, the typed redeemer expect fails (:104-108)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 3, I 3], Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]))"
+  },
+  {
+   "name": "rej-compute-wrapper-non-int-element",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: an element is not an Int, the typed redeemer expect fails (:104-108)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, B #00], I 1], Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]))"
+  },
+  {
+   "name": "rej-compute-wrapper-result-not-int",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the result is not an Int (:104-110)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], B #0f], Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]))"
+  },
+  {
+   "name": "acc-validation-wrapper-accepts",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: validation_withdrawal_wrapper hands input_arg to the validation, the harness validation accepts (:116-121)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5]], Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]))"
+  },
+  {
+   "name": "rej-wrapper-wrong-constructor",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: ComputationRedeemer and ValidationRedeemer are Constr 0, a Constr 1 redeemer decodes as neither (:37-47)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 15], Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]))"
+  },
+  {
+   "name": "rej-wrapper-not-constr",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a bare integer redeemer decodes as neither wrapper redeemer",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], I 15, Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]))"
+  },
+  {
+   "name": "rej-malformed-spend-redeemer-unknown-constructor",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: harness spend redeemer with an unknown constructor index fails the strict decode",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-non-spending-non-rewarding-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: harness shell, a Minting purpose fails closed at the dispatch tag",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]))"
+  }
+ ],
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-085.params.json"
+}

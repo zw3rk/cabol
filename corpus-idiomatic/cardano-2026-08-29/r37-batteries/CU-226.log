@@ -1,0 +1,53 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-226.json
+unit: CU-226-bifrost-bridge  corpus-row: CC-0226
+oracle: {"repo": "FluidTokens/ft-bifrost-bridge", "commit": "3a6f29eb7c3458a73b67df632d263d2be902760e", "path": "onchain/validators/bitcoin/peg-in.ak", "fetched_blob_sha256": "68a46ce29155f1074b12a138c65ece05b50e79533fa0c57264c82c273ee974c6", "note": "w3f FAITHFUL: the spend handler of peg_in_validator (peg-in.ak:499-519, the route-forcing delegation) on the Plutus V3 wire shape (Spending = Constr 1 [outref, Option datum], withdrawals Map Credential Lovelace, Credential Script = Constr 1 / VerificationKey = Constr 0); every verdict derived by hand from the pinned handler and the else(_) { False } arm (:521-523), not from the artifact; the mint and withdraw handlers are the disclosed dropped alternatives"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: BifrostPegInSpend
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x48 (post-opt x15, pre-opt x33); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 32 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-spend-valid-no-datum                   expect=accept default=accept o1=accept OK
+  why: own input found by output reference (:505-508), its payment credential is Script(S) (:509), a withdrawal keyed Script(S) exists (:510-514); the datum (_datumOpt, :500) is never read, so no datum is fine
+row acc-spend-valid-inline-datum               expect=accept default=accept o1=accept OK
+  why: the spend datum is never read (_datumOpt, :500): an arbitrary datum behaves like none
+row acc-spend-valid-redeemer-ignored           expect=accept default=accept o1=accept OK
+  why: the spend redeemer is never read (_redeemer: Data, :501)
+row acc-spend-valid-zero-amount                expect=accept default=accept o1=accept OK
+  why: the withdrawn amount is ignored (Pair(Script(script_hash), _amnt), :513-514): a zero withdrawal passes
+row acc-spend-valid-among-other-withdrawals    expect=accept default=accept o1=accept OK
+  why: list.any scans past a key-credential and another script's withdrawal (:511-516) to the own script's
+row acc-spend-valid-other-inputs               expect=accept default=accept o1=accept OK
+  why: list.find locates the own input among several by output reference (:505-508)
+row acc-spend-valid-stake-credential           expect=accept default=accept o1=accept OK
+  why: only the payment credential is read (:509): a stake credential on the own address is irrelevant
+row rej-no-withdrawals                         expect=reject default=reject o1=reject OK
+  why: list.any over an empty withdrawals map is False (:510)
+row rej-withdrawal-other-script                expect=reject default=reject o1=reject OK
+  why: the only withdrawal is keyed by another script: script_hash == own_script_hash fails (:513-514)
+row rej-withdrawal-key-credential-same-hash    expect=reject default=reject o1=reject OK
+  why: a key-credential withdrawal with the same hash does not match the Script(script_hash) pattern (_ -> False, :515-516)
+row rej-own-input-not-in-inputs                expect=reject default=reject o1=reject OK
+  why: no input carries the spent output reference: the expect Some(own_input) fails (:505-508)
+row rej-own-input-key-credential-key-withdrawal expect=reject default=reject o1=reject OK
+  why: the own input is held by a key credential: expect Script(own_script_hash) fails (:509) even though a withdrawal with the same hash exists
+row rej-own-input-key-credential-script-withdrawal expect=reject default=reject o1=reject OK
+  why: the own input is held by a key credential: expect Script(own_script_hash) fails (:509)
+row rej-certifying-purpose                     expect=reject default=reject o1=reject OK
+  why: only the mint, withdraw and spend handlers exist; every other purpose is else(_) { False } (:521-523)
+row rej-voting-purpose                         expect=reject default=reject o1=reject OK
+  why: a voting context reaches else(_) { False } (:521-523)
+rows_tested=15 accepts_matched=7 rejects_matched=8
+
+RESULT: CLAIM-VERIFIED FAITHFUL

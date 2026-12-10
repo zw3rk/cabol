@@ -1,0 +1,202 @@
+{
+ "unit": "CU-084-transaction-level-minting",
+ "corpus_row": "CC-0084",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/tx-level-minter.ak",
+  "fetched_blob_sha256": "b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2",
+  "note": "w3f PARTIAL: verdicts come from the pinned validate_mint (tx-level-minter.ak:101-117, positional redeemers list.at :110, purpose equality :112) and validate_mint_minimal (:122-124) read directly; the harness fixes the caller-supplied mint_validator to accept; MintScriptHash is the mint_script_hash parameter; the redeemer index is decoded but not honoured (div- rows)"
+ },
+ "claim": "PARTIAL",
+ "disclosure": "PARTIAL: validate_mint_minimal (:122-124) is exact (flat mint scan for the policy); validate_mint (:101-117) requires a redeemer entry keyed Mint(mint_script_hash) but the positional list.at(redeemers, mint_redeemer_index) (:110) is rendered as the first-match purpose lookup, so a wrong, out-of-range or negative index (source rejects, :110-112) is accepted when the purpose exists elsewhere in the redeemers (div- rows); mint_validator fixed to accept; spending shell and unit datum harness; LIMITATIONS.md ## pascard; live battery r37-batteries/CU-084.json",
+ "reason": "w3f PARTIAL: every non-div row matches the source verdict at default and -O1; 4 disclosed accept-more rows on the positional redeemer index",
+ "rows": [
+  {
+   "name": "acc-mint-redeemer-at-index-0",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: redeemers[0] is the pair keyed Mint(mint_script_hash) (tx-level-minter.ak:33-35); mint_validator is the harness accept (:116)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-mint-redeemer-at-index-1",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: redeemers[1] carries the Mint purpose after a Spend entry at index 0 (:110-112)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-mint-empty-mint-field",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: validate_mint reads the policy's tokens (:114) but only hands them to mint_validator (:116), so an empty mint field is not rejected by the library",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-mint-no-redeemers",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: list.at on the empty redeemers is None, expect Some fails (:110)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-mint-wrong-policy-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: redeemers[0] is Mint of another policy, rdmr_pair.1st == Mint(mint_script_hash) fails (:112)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-mint-spend-purpose-only",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: redeemers[0] is a Spend purpose, not Mint(mint_script_hash) (:112)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-mint-rewarding-purpose-of-same-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: Withdraw(Script(mint_script_hash)) is not Mint(mint_script_hash) (:112)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-mint-index-points-at-spend",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: redeemers[0] is the Spend entry, so the purpose equality fails (tx-level-minter.ak:33-35); the artifact looks the Mint purpose up by key and ACCEPTS because the Mint(mint_script_hash) entry exists at index 1",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-mint-index-out-of-range",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: list.at(redeemers, 1) over a one-entry list is None, expect Some fails (:110); the artifact ACCEPTS because the Mint(mint_script_hash) entry exists",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-mint-index-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: list.at with a negative index is None, expect Some fails (:110); the artifact ACCEPTS because the Mint(mint_script_hash) entry exists",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I -1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "div-mint-index-at-other-policy",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE REJECTS: redeemers[0] is Mint of another policy (:112) although the entry at index 1 is Mint(mint_script_hash); the artifact ACCEPTS the existing entry",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], I 1), (Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-mint-malformed-index",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: harness redeemer whose index is bytes fails the strict ValidateMint decode (validate_mint takes mint_redeemer_index: Int, :105)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #00], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-minimal-mint-one-token",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: tokens(mint, policy) holds one token, !is_empty (tx-level-minter.ak:45-47)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-minimal-burn",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: a burn (negative quantity) is a minting/burning action under the policy (:120-123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-minimal-two-tokens",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: several tokens under the policy keep the dictionary non-empty (:123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 1), (B #746f6b32, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-minimal-policy-among-others",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the policy's tokens are found next to another policy's (:123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [(B #746f6b, I 4)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-minimal-ignores-redeemers",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: validate_mint_minimal takes no redeemers, so an empty redeemers map does not matter (:122)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-empty-mint",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: no tokens under the policy, dict.is_empty is True, the negation fails (:123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-other-policy-only",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: only another policy is minted, tokens(mint, mint_script_hash) is empty (:123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-near-policy",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a policy id differing in the last byte is a different policy (:123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minimal-redeemer-present-but-no-mint",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a Mint redeemer entry does not stand in for minted tokens (:123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-malformed-redeemer-unknown-constructor",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: harness redeemer with an unknown constructor index fails the strict decode",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0)], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-non-spending-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: harness spending shell, any other purpose fails closed at the dispatch tag",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #746f6b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))"
+  }
+ ],
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-084.params.json"
+}

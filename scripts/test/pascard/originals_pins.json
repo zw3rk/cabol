@@ -165,5 +165,37 @@
       "path": "opshin/std/math.py",
       "why": "unit header/LIMITATIONS.md (lane w3d3): OpShin 0.20.0 library (pyproject pins ^0.20.0); the fetched snapshot holds only uada.py and util.py"
     }
+  },
+  "CU-175-marlowe-example-guaranteed-coupon-bond": {
+    "Script.hs": {
+      "repo": "input-output-hk/marlowe-plutus",
+      "commit": "d9c3093270e7af8b335ee2ddce9c0a18be2bd9a3",
+      "path": "marlowe-plutus/src/Language/Marlowe/Plutus/Script.hs",
+      "why": "Script.hs is the Marlowe semantics validator source mkMarloweValidator (marlowe-plutus Language.Marlowe.Plutus.Script), the repository the precompiled blob marlowe/scripts/marlowe-semantics.plutus of the pinned marlowe-cardano is built from; last changed 2023-12-22, before the pinned marlowe-cardano commit (2024-12-02) and before it embeds the blob (changelog 20240103); not byte-verified against the blob (lane w3f A2)"
+    }
+  },
+  "CU-176-marlowe-example-cfd-with-oracle": {
+    "Script.hs": {
+      "repo": "input-output-hk/marlowe-plutus",
+      "commit": "d9c3093270e7af8b335ee2ddce9c0a18be2bd9a3",
+      "path": "marlowe-plutus/src/Language/Marlowe/Plutus/Script.hs",
+      "why": "Script.hs is the Marlowe semantics validator source mkMarloweValidator (marlowe-plutus Language.Marlowe.Plutus.Script), the repository the precompiled blob marlowe/scripts/marlowe-semantics.plutus of the pinned marlowe-cardano is built from; last changed 2023-12-22, before the pinned marlowe-cardano commit (2024-12-02) and before it embeds the blob (changelog 20240103); not byte-verified against the blob (lane w3f A2)"
+    }
+  },
+  "CU-182-marlowe-example-financial-swap": {
+    "Script.hs": {
+      "repo": "input-output-hk/marlowe-plutus",
+      "commit": "d9c3093270e7af8b335ee2ddce9c0a18be2bd9a3",
+      "path": "marlowe-plutus/src/Language/Marlowe/Plutus/Script.hs",
+      "why": "Script.hs is the Marlowe semantics validator source mkMarloweValidator (marlowe-plutus Language.Marlowe.Plutus.Script), the repository the precompiled blob marlowe/scripts/marlowe-semantics.plutus of the pinned marlowe-cardano is built from; last changed 2023-12-22, before the pinned marlowe-cardano commit (2024-12-02) and before it embeds the blob (changelog 20240103); not byte-verified against the blob (lane w3f A2)"
+    }
+  },
+  "CU-183-marlowe-example-zero-coupon-bond-variant": {
+    "Script.hs": {
+      "repo": "input-output-hk/marlowe-plutus",
+      "commit": "d9c3093270e7af8b335ee2ddce9c0a18be2bd9a3",
+      "path": "marlowe-plutus/src/Language/Marlowe/Plutus/Script.hs",
+      "why": "Script.hs is the Marlowe semantics validator source mkMarloweValidator (marlowe-plutus Language.Marlowe.Plutus.Script), the repository the precompiled blob marlowe/scripts/marlowe-semantics.plutus of the pinned marlowe-cardano is built from; last changed 2023-12-22, before the pinned marlowe-cardano commit (2024-12-02) and before it embeds the blob (changelog 20240103); not byte-verified against the blob (lane w3f A2)"
+    }
   }
 }

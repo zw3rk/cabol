@@ -23,15 +23,20 @@ Lane uncertainties for the reviewer: The pinned file is a generic library, so ev
 
 
 ## pascard
-- Lane l88 r27 (batch C5, verified centrally):
-- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+- Lane w3f (PARTIAL, 2026-12-09): the unit ships a compiling artifact. The delegated_compute over redeemers (merkelized-validator.ak:53-77) and delegated_validation (:81-99) require a redeemer entry keyed Withdraw(Script(staking_validator)) through TxRedeemerOf (utils.ak:18-26), decode it as ComputationRedeemer / ValidationRedeemer (:61-67, :88; rows rej-compute-redeemer-not-constr, rej-compute-redeemer-wrong-constructor, rej-compute-redeemer-one-field, rej-validation-redeemer-no-field) and require input_arg = function_input (:73, :98; rows acc-compute-matching-input, acc-validation-matching-input, rej-compute-input-differs, rej-compute-input-order, rej-validation-input-differs). The staking half is rendered on the Rewarding purpose: computation_withdrawal_wrapper result = function(input_arg) with the source's own summation example (:26-35, :104-111; rows acc-compute-wrapper-sum, rej-compute-wrapper-wrong-result) and validation_withdrawal_wrapper (:116-121; row acc-validation-wrapper-accepts).
+- Datum stand-in: the source entry points read no datum (delegated_compute takes redeemers only, merkelized-validator.ak:53-77), so accept rows carry the stand-in datum Constr 0[]; the datum encoding is a harness stand-in the artifact never decodes.
+- Disclosed divergence (accept-more): the positional list.at(redeemers, redeemer_index) (utils.ak:23) has no PasCard rendering, because the transaction redeemers map is reachable only through the keyed TxRedeemerOf. redeemer_index is decoded and not honoured, so a wrong, negative or out-of-range index that the source rejects (utils.ak:18-26) is accepted when the Withdraw(Script(staking_validator)) entry exists elsewhere: rows div-compute-index-points-at-spend, div-compute-index-out-of-range, div-compute-index-negative, div-validation-index-points-at-spend, div-validation-index-negative (SOURCE REJECTS, artifact accepts). The missing construct is a positional (map-entries) view of the transaction redeemers map.
+- Harness, disclosed: the spending shell, the Constr 0 [] unit datum, the redeemer-selected export, the identity data coercers (:58-59, :86), the summation function of the compute wrapper (the source's documented example, :26-35) and the accepting validation function (:118) are harness; the Rewarding dispatch separates the two wrappers by the redeemer's field count.
+- Battery refs: r37-batteries/CU-085.json (36 rows, 9 original accepts, 27 original rejects of which 5 are div- rows; runner reports CLAIM-VERIFIED PARTIAL at default and -O1); script parameter in r37-batteries/CU-085.params.json.
+- (retired form, superseded w3f) Lane l88 r27 (batch C5, verified centrally):
+- (retired form, superseded w3f) RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
   bare-accept shell was fail-OPEN at consumer level: it accepted spends with
   no withdrawals entry and spends whose withdrawals entry carries a key
   credential, both rejected by a consumer built on the delegation helpers
   (merkelized-validator.ak:53-77, purpose match via utils.ak:24) —
   value-proven by r27 battery CU-085.prefail (reject rows mismatch at -O1:
   retired form accepted, consumer rejects).
-- Every leg is inexpressible: the positional redeemer-table lookup behind [CAP:LOOPS] [CAP:DATUM-NESTED]
+- (retired form, superseded w3f) Every leg is inexpressible: the positional redeemer-table lookup behind [CAP:LOOPS] [CAP:DATUM-NESTED]
   expect Some needs collection access and Option partial lookups
   (PAS-15(6)/(8)); the Withdraw(Script(..)) purpose match needs
   purpose-inspection, construction and equality (the '=' comparison form
@@ -40,7 +45,7 @@ Lane uncertainties for the reviewer: The pinned file is a generic library, so ev
   PAS-15(3)/(10)); callbacks and coercers are function declarations
   (PAS-15(7)); the input-identity and result checks need equality
   (PAS-15(11)).
-- Honest guard: require(DelegatedResultMatches(ctx.TxInfo, ctx.Redeemer))
+- (retired form, superseded w3f) Honest guard: require(DelegatedResultMatches(ctx.TxInfo, ctx.Redeemer))
   spells the withdrawal side's gate — the claimed result equals the
   computed result (computation_withdrawal_wrapper,
   merkelized-validator.ak:104-111; validation variant :116-121).
@@ -48,27 +53,27 @@ Lane uncertainties for the reviewer: The pinned file is a generic library, so ev
   located [PASC-EP-E008] naming it (the redeemer stands in as the shape
   placeholder for the generic ComputationRedeemer/ValidationRedeemer; no
   amount, hash literal, or mint logic is fabricated, A7).
-- Net acceptance relation vs the source module: neither stronger nor weaker
+- (retired form, superseded w3f) Net acceptance relation vs the source module: neither stronger nor weaker
   (the module defines no acceptance relation of its own); strictly weaker
   against any consumer validator built on these helpers. The recorded cost
   is the delegation check's liveness. Review sets the posture (PAS-19).
 
-- Source is a lib/ module with no validator: rendered as one bare-accept entry program skeleton (no module form, PAS-15(1)); exactly one file authored, so the pattern's spending+withdrawal two-script coupling is not rendered as two artifacts.
-- Purpose clause: source leaves purpose undeclared; the delegated-to script is withdrawal/rewarding, so the artifact carries the purpose in the header only (CU-085 device, PAS-15(13)); dropped alternative `purpose spending` (CU-084/086 reading, taken by the sibling AdaBasic lane) disclosed in header — controller reconciles (PAS-20).
-- Generic redeemer records ComputationRedeemer<a,b>/ValidationRedeemer<a> not declared — generics barred (PAS-04), concrete field types would be fabricated (PAS-15(3),(10)); no redeemer ABI carried (CU-086 precedent).
-- Positional redeemer-table lookup list.at(redeemer_index) under expect Some (utils.ak:23) inexpressible (PAS-15(6),(8)). [CAP:LOOPS]
-- ScriptPurpose construction/equality Withdraw(Script(withdraw_script_hash)) == rdmr_pair.1st (utils.ak:24) stays outside the evidenced forms; comparison over arithmetic operands evidences >= only (PAS-15(11)).
-- Pairs<ScriptPurpose, Redeemer> argument type not declarable (PAS-15(9)).
-- Caller-supplied coercer/computation/validation callbacks (fn(Data) -> a, fn(a) -> b) undeclarable (PAS-15(7)); the wrapped function/validation bodies are callback parameters not present in the source file.
-- Input-identity and result checks (source :73, :98, :110) need an equality operator — the '=' comparison form ships (CU-058 precedent); the input-identity side (tx-input resolution) stays unmapped [CAP:INPUT-ENUM] (PAS-15(11)).
-- Posture of the refused pre-conversion body: bare accept, documented fail-open (PAS-19(c), CU-084 precedent; evidenced by r27-batteries/CU-085.prefail.json rows accept-delegated-result, reject-no-delegation, reject-key-credential-side); no artifact ships; net relation: neither stronger nor weaker vs the module itself (it defines no acceptance relation), strictly weaker (accepts a strict superset) vs any consumer validator.
-- utils.ak dependency's fuzzers/off-chain test scaffolding lie outside the pinned source path and are not translated; its get_withdraw_scripts_redeemer_at lookup legs are covered in the header analysis.
-- Doc-comment summation example ([1,2,3,4,5] -> 15, source :26-36) is illustrative prose, not policy — not translated.
-- Parse gate not run (lane law bars parsers/compilers); route-register shell 1 expected to parse per the style guide — controller verifies.
-- Source carries zero signers, deadlines, amounts, hash literals, or mint logic; the artifact adds none (A7).
+- (retired form, superseded w3f) Source is a lib/ module with no validator: rendered as one bare-accept entry program skeleton (no module form, PAS-15(1)); exactly one file authored, so the pattern's spending+withdrawal two-script coupling is not rendered as two artifacts.
+- (retired form, superseded w3f) Purpose clause: source leaves purpose undeclared; the delegated-to script is withdrawal/rewarding, so the artifact carries the purpose in the header only (CU-085 device, PAS-15(13)); dropped alternative `purpose spending` (CU-084/086 reading, taken by the sibling AdaBasic lane) disclosed in header — controller reconciles (PAS-20).
+- (retired form, superseded w3f) Generic redeemer records ComputationRedeemer<a,b>/ValidationRedeemer<a> not declared — generics barred (PAS-04), concrete field types would be fabricated (PAS-15(3),(10)); no redeemer ABI carried (CU-086 precedent).
+- (retired form, superseded w3f) Positional redeemer-table lookup list.at(redeemer_index) under expect Some (utils.ak:23) inexpressible (PAS-15(6),(8)). [CAP:LOOPS]
+- (retired form, superseded w3f) ScriptPurpose construction/equality Withdraw(Script(withdraw_script_hash)) == rdmr_pair.1st (utils.ak:24) stays outside the evidenced forms; comparison over arithmetic operands evidences >= only (PAS-15(11)).
+- (retired form, superseded w3f) Pairs<ScriptPurpose, Redeemer> argument type not declarable (PAS-15(9)).
+- (retired form, superseded w3f) Caller-supplied coercer/computation/validation callbacks (fn(Data) -> a, fn(a) -> b) undeclarable (PAS-15(7)); the wrapped function/validation bodies are callback parameters not present in the source file.
+- (retired form, superseded w3f) Input-identity and result checks (source :73, :98, :110) need an equality operator — the '=' comparison form ships (CU-058 precedent); the input-identity side (tx-input resolution) stays unmapped [CAP:INPUT-ENUM] (PAS-15(11)).
+- (retired form, superseded w3f) Posture of the refused pre-conversion body: bare accept, documented fail-open (PAS-19(c), CU-084 precedent; evidenced by r27-batteries/CU-085.prefail.json rows accept-delegated-result, reject-no-delegation, reject-key-credential-side); no artifact ships; net relation: neither stronger nor weaker vs the module itself (it defines no acceptance relation), strictly weaker (accepts a strict superset) vs any consumer validator.
+- (retired form, superseded w3f) utils.ak dependency's fuzzers/off-chain test scaffolding lie outside the pinned source path and are not translated; its get_withdraw_scripts_redeemer_at lookup legs are covered in the header analysis.
+- (retired form, superseded w3f) Doc-comment summation example ([1,2,3,4,5] -> 15, source :26-36) is illustrative prose, not policy — not translated.
+- (retired form, superseded w3f) Parse gate not run (lane law bars parsers/compilers); route-register shell 1 expected to parse per the style guide — controller verifies.
+- (retired form, superseded w3f) Source carries zero signers, deadlines, amounts, hash literals, or mint logic; the artifact adds none (A7).
 
 Lane uncertainties for the reviewer: Purpose/subject judgment: the source declares no validator or purpose; I followed the CU-089 same-repo precedent (purpose none, clauseless shell) because exports split 2/2 between consumer-side helpers (characteristically spending validators) and withdrawal-side wrappers, and `rewarding` is unspellable (PAS-15(13)). The parallel AdaBasic lane's sibling artifact (CU-085-merkleized-validator.abas, written during this ask, not touched by me) chose `purpose spending` with the same no-policy body — both readings are precedented (CU-084/086 vs CU-089); per PAS-20 the controller reconciles subjects per unit, and my header records the dropped spending alternative with its reason. Parse gate not run (lane law: no parsers/compilers in this lane); shell-1 forms are route-register and expected to parse.
-- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-085-merkleized-validator agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
+- (retired form, superseded w3f) Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-085-merkleized-validator agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 ## adabasic
 
 - RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-085-merkleized-validator.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-085-merkleized-validator.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).

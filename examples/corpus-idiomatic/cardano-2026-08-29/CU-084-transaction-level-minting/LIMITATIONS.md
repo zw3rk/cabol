@@ -54,45 +54,50 @@ Lane uncertainties for the reviewer: purpose token: chose minting+spending (CU-0
 Lane uncertainties for the reviewer: Purpose token: chose spending because both exports are spending-validator helpers (source line 18) and the minting body is the mint_validator callback parameter (line 29) not in this file; the catalogue row's 'Minting' labels the pattern. Sibling lanes for this unit disagree (pascard/adabasic: spending; cardalog: minting+spending) - controller should reconcile at T-17. Whether an artifact with no combinator/export satisfies the campaign's parse-gate expectations is the controller's call: no sanctioned combinator exists for a library (that half still queued), while the minting entry has its combinator since KRD-27 (R3-MK lane, merged 2026-10-08) — the no-export posture stands as the register's own DO for this row (KRD-17 names CU-084 karda); fabricating a datum-less spendingValidator would invent structure the source lacks. 0<> as a vectorized not-equal mask generalizes the attested 0< fragment; if the reviewer reads 'comparisons' narrowly there is no attested negation fallback. Parse check not run per lane law L-4 (controller verifies).
 
 ## pascard
-- Lane l88 r27 (batch C5, verified centrally):
-- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+- Datum stand-in: the source entry point reads no datum (validate_mint_minimal takes the mint value only, tx-level-minter.ak:45-47), so accept rows carry the stand-in datum Constr 0[]; the datum encoding is a harness stand-in the artifact never decodes.
+- Lane w3f (PARTIAL, 2026-12-09): the unit ships a compiling artifact. validate_mint_minimal over the mint tokens (tx-level-minter.ak:45-47) is rendered as a scan of the flattened mint field for an entry of MintScriptHash (rows acc-minimal-mint-one-token, acc-minimal-burn, acc-minimal-two-tokens, acc-minimal-policy-among-others, rej-minimal-empty-mint, rej-minimal-other-policy-only, rej-minimal-near-policy). validate_mint (:24-40) requires a redeemer entry keyed Mint(mint_script_hash) through TxRedeemerOf (:33-35; rows acc-mint-redeemer-at-index-0, acc-mint-redeemer-at-index-1, rej-mint-wrong-policy-purpose, rej-mint-spend-purpose-only, rej-mint-rewarding-purpose-of-same-hash, rej-mint-no-redeemers).
+- Disclosed divergence (accept-more): the positional list.at(redeemers, mint_redeemer_index) (:110) has no PasCard rendering, because the transaction redeemers map is reachable only through the keyed TxRedeemerOf. The index is decoded and not honoured, so a wrong, negative or out-of-range index that the source rejects (:110-112) is accepted when the Mint(mint_script_hash) entry exists elsewhere: rows div-mint-index-points-at-spend, div-mint-index-out-of-range, div-mint-index-negative, div-mint-index-at-other-policy (SOURCE REJECTS, artifact accepts). The missing construct is a positional (map-entries) view of the transaction redeemers map.
+- Harness, disclosed: the spending shell, the Constr 0 [] unit datum, the redeemer-selected export, and the caller-supplied mint_validator fixed to accept (:106, :116) are harness; the tokens handed to the callback are therefore unused. Zero-quantity mint entries are not exercised (the ledger does not produce them).
+- Battery refs: r37-batteries/CU-084.json (23 rows, 8 original accepts, 15 original rejects of which 4 are div- rows; runner reports CLAIM-VERIFIED PARTIAL at default and -O1); script parameter in r37-batteries/CU-084.params.json.
+- (retired form, superseded w3f) Lane l88 r27 (batch C5, verified centrally):
+- (retired form, superseded w3f) RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
   bare-accept shell was fail-OPEN at consumer level: it accepted spends with
   an empty mint and spends minting under a foreign policy only, both rejected
   by a consumer built on validate_mint_minimal's mint-tokens gate
   (tx-level-minter.ak:45-47) — value-proven by r27 battery
   CU-084.prefail (reject rows mismatch at -O1:
   retired form accepted, consumer rejects).
-- Every leg is inexpressible: the mint-field token lookup and non-emptiness [CAP:MINT]
+- (retired form, superseded w3f) Every leg is inexpressible: the mint-field token lookup and non-emptiness [CAP:MINT]
   check need negation and Value operations (PAS-15(11)/(12); PAS-11 bars
   invented mint accessors); the positional redeemer lookup needs collection
   access and Option partial lookups (PAS-15(6)/(8)); ScriptPurpose
   construction/equality has no form (PAS-15(11)); the callback is a
   function over generic types (PAS-15(7)/(9)).
 - Honest guard: require(OwnPolicyMintPresent(ctx.TxInfo, ctx.Redeemer))
-  spells the minimal helper's gate — a non-zero amount of the policy's asset
-  is minted/burnt (tx-level-minter.ak:45-47). OwnPolicyMintPresent has no
+  spells the minimal helper's gate over the mint tokens (tx-level-minter.ak:45-47);
+  a non-zero amount minted/burnt (retired form, superseded w3f). OwnPolicyMintPresent has no
   surface predicate, so check/compile refuse located [PASC-EP-E008] naming
   it (mint_script_hash is a parameter, none fabricated, A7; the
   mint-adjacent MintsExactlyOne form would overconstrain the source and is
   not reused).
-- Net acceptance relation vs the source module: neither stronger nor weaker
+- (retired form, superseded w3f) Net acceptance relation vs the source module: neither stronger nor weaker
   (the module defines no acceptance relation of its own); strictly weaker
   against any consumer spending validator built on these helpers. The
   recorded cost is the mint-coupling check's liveness. Review sets the
   posture (PAS-19).
 
-- Bare-accept body failed OPEN (retired form) where the source spend validator rejects when the mint check fails — recorded deviation, not a silence.
-- Mint-field token lookup and non-emptiness check (validate_mint_minimal, !dict.is_empty) unexpressible: PAS-15(11) negation, (12) Value ops; PAS-11 forbids invented mint accessors like Context.Tx.Mint reads.
-- Positional redeemer lookup expect Some(rdmr_pair) = redeemers |> list.at(mint_redeemer_index) unexpressible: PAS-15(8) Option/Some partial lookups, (6) collection access.
-- ScriptPurpose construction and equality Mint(hash) / rdmr_pair.1st == mint_purpose: purpose inspection and equality spell through the purpose cast with = (purpose-cast and CU-022/CU-058 precedents); the Mint-purpose leg is not instantiated on this spending arm.
-- Callback mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool stays unrendered: function declarations are PAS-15(7), and Dict/generic-Pairs sit outside the PAS-15(9) type register (lists only).
-- No minting-purpose artifact written: the pattern's policy logic is a user callback whose body is not in the source file; writing one would fabricate it.
-- No policy id preserved: the source is fully parameterized (mint_script_hash); none fabricated.
-- FC04 mint forms (MintsExactlyOne, AuthoritySpent) not reused under spending: evidenced only under the minting purpose, and MintsExactlyOne would overconstrain (source allows any non-zero mint or burn; one endpoint execution is not one token).
-- Parse gate not run by this lane (ask forbids parsers/builds); expected to parse via route-register forms only — controller verifies.
+- (retired form, superseded w3f) Bare-accept body failed OPEN (retired form) where the source spend validator rejects when the mint check fails — recorded deviation, not a silence.
+- (retired form, superseded w3f) Mint-field token lookup and non-emptiness check (validate_mint_minimal, !dict.is_empty) unexpressible: PAS-15(11) negation, (12) Value ops; PAS-11 forbids invented mint accessors like Context.Tx.Mint reads.
+- (retired form, superseded w3f) Positional redeemer lookup expect Some(rdmr_pair) = redeemers |> list.at(mint_redeemer_index) unexpressible: PAS-15(8) Option/Some partial lookups, (6) collection access.
+- (retired form, superseded w3f) ScriptPurpose construction and equality Mint(hash) / rdmr_pair.1st == mint_purpose: purpose inspection and equality spell through the purpose cast with = (purpose-cast and CU-022/CU-058 precedents); the Mint-purpose leg is not instantiated on this spending arm.
+- (retired form, superseded w3f) Callback mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool stays unrendered: function declarations are PAS-15(7), and Dict/generic-Pairs sit outside the PAS-15(9) type register (lists only).
+- (retired form, superseded w3f) No minting-purpose artifact written: the pattern's policy logic is a user callback whose body is not in the source file; writing one would fabricate it.
+- (retired form, superseded w3f) No policy id preserved: the source is fully parameterized (mint_script_hash); none fabricated.
+- (retired form, superseded w3f) FC04 mint forms (MintsExactlyOne, AuthoritySpent) not reused under spending: evidenced only under the minting purpose, and MintsExactlyOne would overconstrain (source allows any non-zero mint or burn; one endpoint execution is not one token).
+- (retired form, superseded w3f) Parse gate not run by this lane (ask forbids parsers/builds); expected to parse via route-register forms only — controller verifies.
 
 Lane uncertainties for the reviewer: The source is a library, so its 'actual script purpose' is a judgment call: spending follows the exports' documented use; a minting reading would require inventing the callback body, which is not in the file. The artifact uses only route-register forms (FC00 shell; clause order copied from gate-evidenced sibling CU-041) and is expected to parse, but the parse gate (dune exec pascard -- parse) was NOT run by this lane — the ask forbids running parsers; the controller verifies. Reviewer is queued; no self-acceptance.
-- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-084-transaction-level-minting agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
+- (retired form, superseded w3f) Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-084-transaction-level-minting agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 
 - Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at

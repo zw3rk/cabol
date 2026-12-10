@@ -1,0 +1,110 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-B/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-086.json
+unit: CU-086-parameter-validation  corpus-row: CC-0086
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/parameter-validation.ak", "fetched_blob_sha256": "5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b", "note": "w3f FAITHFUL: verdicts come from the pinned apply_param family (:73-168) and the wrapper family (:179-298), transcribed independently in Python (hashlib.blake2b digest_size=28, hand-written Plutus Data CBOR for serialise_data); the harness binds the library's caller-supplied serialiser to serialise_data and validator_function to accept, and compares apply_* results with a redeemer-carried expected hash"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-B/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: ParameterValidation
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-B/examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-086.params.json
+params sha256: 6cbec84282ab983b4a1b55759d8fa71cbe906bd63734c28c2153db371ad9a251
+params body: {"params": [{"data": "581c3849ae31677cd2847c003281ce06f7d24487a0b44551922199a3c7a2", "name": "HashedParam0"}, {"data": "581cee2e52cf8f162b6440201e9216b4ab7825b904106503281452bb9f18", "name": "HashedParam1"}, {"data": "581caadc5feab853de76e9a1969c7fb09fdcfff1c4ebb83444ff49ba64ba", "name": "HashedParam2"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x227 (post-opt x22, pre-opt x205); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 160 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-apply-param                            expect=accept default=accept o1=accept OK
+  why: accept: expected equals blake2b_224(version ++ prefix ++ blake2b_224(param) ++ #0001) (parameter-validation.ak:42-50, :73-81)
+row acc-apply-param-version-3                  expect=accept default=accept o1=accept OK
+  why: accept: the version byte is integer_to_bytearray(True, 1, 3) (:47)
+row acc-apply-param-empty-prefix               expect=accept default=accept o1=accept OK
+  why: accept: the prefix length does not matter, it is plain concatenation (:48)
+row rej-apply-param-wrong-expected             expect=reject default=reject o1=reject OK
+  why: reject: one flipped bit in the expected hash differs from the computed script hash (:80-81)
+row rej-apply-param-wrong-version              expect=reject default=reject o1=reject OK
+  why: reject: version 2 yields a different script hash than the expected one for version 1 (:47)
+row rej-apply-param-version-256                expect=reject default=reject o1=reject OK
+  why: reject: integer_to_bytearray(True, 1, 256) fails, the byte does not fit (:47)
+row rej-apply-param-version-negative           expect=reject default=reject o1=reject OK
+  why: reject: integer_to_bytearray(True, 1, -1) fails (:47)
+row rej-apply-param-prehashed-expected         expect=reject default=reject o1=reject OK
+  why: reject: apply_param hashes the parameter (:49); an expected value computed as if prehashed (:89-97) differs
+row acc-apply-prehashed                        expect=accept default=accept o1=accept OK
+  why: accept: the parameter is concatenated as is, no blake2b_224 of it (:62-65, :89-97)
+row acc-apply-prehashed-long-param             expect=accept default=accept o1=accept OK
+  why: accept: the parameter may be of any length, the prefix covers it (:87-88)
+row rej-apply-prehashed-hashed-expected        expect=reject default=reject o1=reject OK
+  why: reject: apply_prehashed_param must not hash the parameter (:64); the apply_param value differs
+row rej-apply-prehashed-version-256            expect=reject default=reject o1=reject OK
+  why: reject: integer_to_bytearray(True, 1, 256) fails (:62)
+row acc-apply-param-2                          expect=accept default=accept o1=accept OK
+  why: accept: first parameter hashed, then param_header_28_bytes #004c011e581c, then the second parameter hashed (:100-111)
+row rej-apply-param-2-swapped                  expect=reject default=reject o1=reject OK
+  why: reject: the parameter order matters, swapped parameters hash differently (:106-108)
+row rej-apply-param-2-wrong-second             expect=reject default=reject o1=reject OK
+  why: reject: a different second parameter changes the script hash (:108)
+row acc-apply-prehashed-2                      expect=accept default=accept o1=accept OK
+  why: accept: first parameter as is, header #004c011e581c, second parameter as is (28 bytes) (:119-130)
+row rej-apply-prehashed-2-wrong-expected       expect=reject default=reject o1=reject OK
+  why: reject: flipped bit in the expected hash (:129-130)
+row rej-apply-prehashed-2-hashed-expected      expect=reject default=reject o1=reject OK
+  why: reject: apply_prehashed_param_2 does not hash param_1 (:127); the apply_param_2 value differs
+row acc-apply-param-3                          expect=accept default=accept o1=accept OK
+  why: accept: three parameters, two param_header_28_bytes separators, all hashed (:133-147)
+row rej-apply-param-3-wrong-third              expect=reject default=reject o1=reject OK
+  why: reject: the third parameter is part of the hash (:144)
+row rej-apply-param-3-one-header-missing       expect=reject default=reject o1=reject OK
+  why: reject: a script hash built with a single separator differs (:141, :143)
+row acc-apply-prehashed-3                      expect=accept default=accept o1=accept OK
+  why: accept: three parameters as is, the later two 28 bytes long (:154-168)
+row rej-apply-prehashed-3-wrong-expected       expect=reject default=reject o1=reject OK
+  why: reject: flipped bit in the expected hash (:167)
+row acc-wrapper-valid-parameter                expect=accept default=accept o1=accept OK
+  why: accept: blake2b_224(serialise_data(param)) equals hashed_parameter, validator_function accepts (:185-187)
+row acc-wrapper-any-inner-redeemer             expect=accept default=accept o1=accept OK
+  why: accept: the inner redeemer is passed to validator_function unread by the wrapper (:187)
+row rej-wrapper-wrong-parameter                expect=reject default=reject o1=reject OK
+  why: reject: a parameter whose serialised hash differs from hashed_parameter fails the expect (:186)
+row rej-wrapper-param-bytes-serialisation      expect=reject default=reject o1=reject OK
+  why: reject: the hash covers the serialised parameter, not its raw bytes (:186): blake2b_224 of the raw bytes is not the hashed parameter
+row acc-wrapper-2-valid                        expect=accept default=accept o1=accept OK
+  why: accept: both parameters hash to hashed_parameter_0 and hashed_parameter_1 (:205-208)
+row rej-wrapper-2-first-wrong                  expect=reject default=reject o1=reject OK
+  why: reject: the first conjunct fails (:206)
+row rej-wrapper-2-second-wrong                 expect=reject default=reject o1=reject OK
+  why: reject: the second conjunct fails (:207)
+row rej-wrapper-2-swapped                      expect=reject default=reject o1=reject OK
+  why: reject: parameters are bound to their own hashed parameter, swapping fails (:206-207)
+row acc-wrapper-3-valid                        expect=accept default=accept o1=accept OK
+  why: accept: three parameters hash to hashed_parameter_0, _1 and _2 (:230-233)
+row rej-wrapper-3-third-wrong                  expect=reject default=reject o1=reject OK
+  why: reject: the third conjunct fails (:233)
+row acc-wrapper-no-redeemer-valid              expect=accept default=accept o1=accept OK
+  why: accept: Parameter{param} hashes to hashed_parameter (:250-252)
+row rej-wrapper-no-redeemer-wrong              expect=reject default=reject o1=reject OK
+  why: reject: serialised parameter hash mismatch (:251)
+row acc-wrapper-no-redeemer-2-valid            expect=accept default=accept o1=accept OK
+  why: accept: Parameter2{param_0, param_1} both match (:268-272)
+row rej-wrapper-no-redeemer-2-second-wrong     expect=reject default=reject o1=reject OK
+  why: reject: the second conjunct fails (:271)
+row acc-wrapper-no-redeemer-3-valid            expect=accept default=accept o1=accept OK
+  why: accept: Parameter3 all three match (:292-296)
+row rej-wrapper-no-redeemer-3-first-wrong      expect=reject default=reject o1=reject OK
+  why: reject: the first conjunct fails (:294)
+row rej-malformed-redeemer-unknown-constructor expect=reject default=reject o1=reject OK
+  why: reject: harness redeemer with an unknown constructor index fails the strict decode (the library has no such export)
+row rej-malformed-redeemer-not-constr          expect=reject default=reject o1=reject OK
+  why: reject: a bare integer redeemer fails the strict decode
+row rej-non-spending-purpose                   expect=reject default=reject o1=reject OK
+  why: reject: harness spending shell, any other purpose fails closed at the dispatch tag
+rows_tested=42 accepts_matched=16 rejects_matched=26
+
+RESULT: CLAIM-VERIFIED FAITHFUL

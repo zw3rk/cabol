@@ -6,146 +6,741 @@
    source-path: aiken/validators/two_way_swap.ak
    source-sha256: f3e6965eb4817d44d2ba2055c4f5d5c4e7c5344f9fa22f5374b1edcbf553c9f8
    license: Apache-2.0
-   purpose: spending
+   purpose: spending/minting/rewarding/certifying (the swap validator and the beacon script's mint, withdraw and publish handlers)
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-28
-   lane: w4-cu-0056-pascard
+   date: 2026-09-27
+   lane: w3f-cu-056-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Cardano Swaps two-way swap (fallen-icarus, Aiken) under the locked
-   PasCard surface, spending purpose, shell 2 of style-guide PAS-17
-   (params before purpose, no era clause; the CU-050/CU-095 dispatch
-   arrangement). The pinned source file carries two validators: the
-   swap_script spend validator (two_way_swap.ak:18-198), a four-arm
-   redeemer state machine over datum SwapDatum
-   (lib/cardano_swaps/two_way_swap/types.ak:5-20), and the
-   dapp_hash-parameterized beacon_script (two_way_swap.ak:200-303)
-   with three script purposes: publish/certifying, register-only
-   (two_way_swap.ak:201-209), minting, beacon issuance
-   (two_way_swap.ak:212-253), and withdraw/rewarding, in-place beacon
-   updates (two_way_swap.ak:256-302). One program per file (PAS-01)
-   and one purpose clause (PAS-17) force a single-purpose artifact:
-   this artifact keeps the swap_script spending leg, the exchange
-   state machine and the row's DeFi subject, and leaves the whole
-   beacon_script unmapped as the disclosed dropped alternative
-   (CU-050/CU-113 wording); certifying and rewarding are additionally
-   unexercised purposes on this surface (PAS-15(13)).
+   Cardano Swaps two-way swap (two_way_swap.ak), re-expressed over the
+   compositional surface on the original wire shape (Wave 3f, lane w3f): the
+   r27 refusal form is retired. The file holds two Aiken validators:
+   swap_script (spend, :18-198) and beacon_script(dapp_hash) (publish :201-209,
+   mint :212-253, withdraw :256-302). The artifact is the multi-purpose
+   dispatch `case ctx.ScriptInfo of Spending ... Minting ... Rewarding ...
+   Certifying ...`; every other purpose rejects. dapp_hash is the deployment
+   parameter DappHash valued from the sidecar r37-batteries/CU-056.params.json.
+   The library files (lib/cardano_swaps/two_way_swap/utils.ak, common/utils.ak,
+   the two types.ak files) are read as the real files at the pinned commit.
 
-   Redeemer ABI: type SwapAction = (SpendWithMint, SpendWithStake,
-   TakeAsset1, TakeAsset2) preserves the source declaration order
-   (two_way_swap/types.ak:22-27) - SpendWithMint binds Constr 0, SpendWithStake
-   Constr 1, TakeAsset1 Constr 2, TakeAsset2 Constr 3 (PAS-18); the
-   exhaustive case mirrors the source's total `when redeemer is`
-   dispatch (two_way_swap.ak:20-196; no else arm, PAS-06).
+   Wire shapes: SwapDatum = Constr 0 [beacon_id, pair_beacon, asset1_id,
+   asset1_name, asset1_beacon, asset2_id, asset2_name, asset2_beacon,
+   asset1_price, asset2_price, prev_input (Option<OutputReference>),
+   expiration (Option<Int>)] (two_way_swap/types.ak:5-20), prices Rational =
+   Constr 0 [num, den]; SwapRedeemer = SpendWithMint (Constr 0) |
+   SpendWithStake (Constr 1) | TakeAsset1 (Constr 2) | TakeAsset2 (Constr 3)
+   (:22-27). The datum and redeemer decode strictly; the beacon script's
+   redeemers are ignored (two_way_swap/types.ak:29-31).
 
-   Recorded capability gaps, not silences: every arm's policy is
-   wholly below the expressive subset, so each branch is the dead
-   branch with bare accept (the CU-005/CU-095 pattern; PAS-19(c)
-   documented fail-open, posture set by senior review).
-   SpendWithMint demands the spent input address's staking-credential
-   approval (two_way_swap.ak:31-34) - the staking pubkey among
-   extra_signatories or the staking script among the withdrawals
-   (lib/cardano_swaps/common/utils.ak:36-59) - and the beacon
-   policy's execution as a minting policy, a non-empty token map
-   under the datum's beacon_id in the mint value (two_way_swap.ak:37-40,
-   common/utils.ak:71-76); SpendWithStake swaps the second leg for
-   the beacon script appearing as a withdrawal credential
-   (two_way_swap.ak:59-62, common/utils.ak:78-86). No address,
-   credential, withdrawal, or mint-value access exists on this
-   surface (PAS-15(10)/(12); PAS-11 forbids invented mint
-   accessors); the staking key hash is runtime-derived from the
-   input address, not a datum field or const, so SignedBy cannot
-   reach it; and MintsExactlyOne would fabricate a quantity
-   condition the source never states (CU-104 wording).
-   TakeAsset1/TakeAsset2 demand utils.valid_swap
-   (two_way_swap.ak:110-128/176-194): the corresponding-output
-   search, an output at the same address whose inline datum equals
-   the input's except prev_input == Some(input_ref)
-   (lib/cardano_swaps/two_way_swap/utils.ak:401-477; datum
-   construction via InlineDatum two_way_swap/utils.ak:500-514), the
-   per-UTxO beacon and extraneous-asset value scan
-   (two_way_swap/utils.ak:79-212), the rational price
-   inequality offer_taken * price.numerator <= ask_given *
-   price.denominator, the ask-not-taken and ada-only-deposited flux
-   checks (two_way_swap/utils.ak:563-591), and the expiration fence
-   invalid-hereafter <= expiration (two_way_swap/utils.ak:517-522). Output
-   iteration, recursion, Value operations, arithmetic, Option and
-   datum construction, address equality, and any upper-bound
-   validity predicate are all absent (PAS-15(5)/(6)/(7)/(8)/(11)/(12);
-   no upper-bound Validity predicate is evidenced anywhere on this
-   surface, PAS-10 - CU-050 wording); the Aiken trace strings are
-   dropped with the reject channel (PAS-07).
+   Spending. SpendWithMint (two_way_swap.ak:21-41): the staking credential of
+   the spent input's address approves (staking_credential_approves, common/utils.ak:36-59: no staking credential approves, a staking key must have
+   signed, a staking script must be among the withdrawals, a pointer never
+   approves) AND the beacon policy appears in the mint (common/utils.ak:
+   71-76). SpendWithStake (:43-63): the same approval AND Script(beacon_id)
+   among the withdrawals (common/utils.ak:78-86). TakeAsset1/TakeAsset2
+   (:67-195, valid_swap, two_way_swap/utils.ak:480-592): the expiration invalid_hereafter guard (two_way_swap/utils.ak:517-522). Get_upper_bound over the upper_bound (two_way_swap/utils.ak:43-48); the corresponding
+   output is the FIRST output carrying exactly the input datum with
+   prev_input = Some(input_ref) inline at the same whole address
+   (swap_output_value, two_way_swap/utils.ak:401-477, 500-514); the quantities of the
+   input and that output are read by extract_ask_and_offer_quantity (two_way_swap/utils.ak:
+   79-212: the beacon set must be exactly one of each of the three kinds, ada
+   is read from the empty policy, the offer and ask assets by policy and
+   name, anything else aborts); ada outside the pair may only grow (:569-577);
+   offer_taken * price.num <= ask_given * price.den (:582-585) and ask_given
+   >= 0 (:588-591), with the price of the asset taken.
 
-   Datum SwapDatum beacon_id pair_beacon asset1_id asset1_name
-   asset1_beacon asset2_id asset2_name asset2_beacon asset1_price
-   asset2_price prev_input expiration PolicyId AssetName Rational
-   Option OutputReference Int
-   (two_way_swap/types.ak:5-20, common/types.ak:11-14; All twelve
-   SwapDatum fields
-   are typed outside the evidenced {PaymentKeyHash, Integer} set.
-   PAS-15(10)) -
-   and none feeds an expressible guard (the prices' only
-   comparison-shaped use, the >0 checks, lives in the unmapped
-   beacon_destination_check path: trace_if_false asset1_price_
-   asset2_price_ denominator numerator, two_way_swap/utils.ak:291-313),
-   so no datum
-   record is declared and nothing is fabricated (PAS-21(3); CU-104/
-   CU-113 wording). The source's expect Some(SwapDatum) binding in
-   every arm (two_way_swap.ak:28/50/94-107/160-173) rejects missing
-   or malformed datums; that rejection is not carried. The
-   beacon_script's dapp_hash: ScriptHash parameter has no
-   script-parameter form and feeds only dropped legs - recorded
-   here, not instantiated (CU-047 precedent). The 1-minute
-   expiration-interval discipline (two_way_swap/utils.ak:256-262, expir % 60000
-   == 0) sits in the same unmapped path. The source pins no signer,
-   deadline, or amount literal; none is added.
+   beacon_script. mint and withdraw (:212-253, :256-302; for withdraw the
+   account must be Script(policy_id), else abort) run beacon_destination_check
+   (two_way_swap/utils.ak:322-396) over every output: an output with no beacon of the
+   policy is ignored, one with exactly three beacon kinds must sit at
+   Script(dapp_hash) with a staking credential (:379-382) and carry an inline
+   SwapDatum (parse_datum :28-36) whose beacon_id is the policy, whose assets
+   are strictly sorted by bytearray.compare (compare_asset_config, common/utils.ak:61-69, as a
+   lexicographic bytearray compare), whose pair and asset beacons are the
+   sha2_256 hashes (ada's empty id replaced by 00, :54-74), whose four price
+   components are positive, whose expiration (if any) is a one-minute multiple
+   not before the transaction's invalid-hereafter (:256-262), and whose value
+   passes extract_ask_and_offer_quantity (:239-250). publish (:201-209)
+   accepts only a registration certificate (Constr 0).
 
-   Net acceptance relation vs the source, on the artifact's redeemer
-   ABI: strictly weaker on the spending subject - every
-   source-accepted spending transaction is accepted (all four arms
-   add no constraint) and source-rejected transactions pass here:
-   swaps at any price, without a corresponding swap output, without
-   staking-credential approval, or without beacon-script execution,
-   and spends with a missing or malformed datum. Non-spending
-   invocations of swap_script never reach a purpose-spending
-   program; the beacon_script's three legs are neither accepted nor
-   rejected by this artifact. The source has no lower-bound validity
-   constraint and none is added.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-   RECORDED GAP (lane 88 r27, C4): all four swap arms accept unconditionally (fail-open on guarded paths: staking approval + beacon execution + valid_swap terms). The prior body is kept except that the
-   inexpressible guard is spelled honestly as require(SwapStakingMintApproved / SwapStakingStakeApproved / SwapTakeAsset1Valid / SwapTakeAsset2Valid) - an unknown predicate,
-   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
-   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
-   in CU-056.verification.md), `pascard parse` still exits 0, and no artifact ships.
-   Batteries: CU-056.json (refusal) + CU-056.prefail.json (conversion evidence).
+   FAITHFUL (lane w3f, value-proven, r37-batteries/CU-056.json): every battery
+   row matches the source verdict at default and -O1. Swap rows: acc-take1-
+   basic, rej-take1-underpaid, rej-take1-prev-input-missing, rej-take1-extra-
+   asset-in-output, rej-take1-first-matching-output-binds, acc-take1-ada-pair,
+   acc-take1-same-policy-assets, acc-take2-price-asset2, rej-take2-uses-
+   asset2-price-not-asset1, rej-take1-expired. Staking rows: acc-spend-with-
+   mint-key-signed, rej-spend-with-mint-pointer-stake, acc-spend-with-stake-
+   key-signed, rej-spend-with-stake-no-beacon-withdrawal. Beacon rows: acc-
+   mint-valid, rej-mint-beacons-without-staking, rej-mint-only-two-beacon-
+   kinds, rej-mint-assets-unsorted, acc-mint-prefix-name-order, rej-mint-
+   prefix-name-order, rej-mint-wrong-pair-beacon, rej-mint-asset1-price-
+   denominator-zero, rej-mint-expiration-not-minute, acc-withdraw-valid, rej-
+   withdraw-from-key, acc-publish-register, rej-publish-unregister.
+
+   Disclosed corners: the outputs' and inputs' values are summed per entry
+   where an Aiken Dict cannot hold duplicate keys (ledger values are
+   normalised); a Plutus-V3 certificate is a registration iff its constructor
+   index is 0 (its fields are not inspected); a SwapDatum's unread
+   sub-structure beyond the typed decode is as the strict generated decode
+   reads it; off-chain code and trace/error strings are not rendered (no
+   message channel); the one-way swap sibling (one_way_swap.ak) is a separate
+   unit and is not part of this file.
+
+   (retired form, superseded w3f) lane 88 r27 RECORDED GAP: the guards were
+   fixed-policy predicates (StakingApprovesAndBeaconExecuted, ValidSwap...)
+   with no spelling for the twelve-field datum, the value walk, the price
+   comparison or the beacon destination fold; the unit refused and the
+   beacon script was a dropped subject.
 *)
-program CardanoSwaps;
+program CardanoSwapsTwoWaySwap;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; DappHash: Bytes;
+
+type
+  TValue = map of Bytes to map of Bytes to Integer;
+
+  { OutputReference (V3): Constr 0 [TxId, Index]. }
+  TOutRef = record [constr 0]
+    TxId: Bytes;
+    Idx: Integer;
+  end;
+
+  { Address = Constr 0 [Credential, Maybe StakingCredential] (the ledger shape). }
+  TCred = (
+    PkCred [constr 0] (H: Bytes),
+    ScCred [constr 1] (H2: Bytes)
+  );
+  TStake = (
+    StakeHash [constr 0] (Sc: TCred),
+    StakePtr [constr 1] (Slot: Integer; Tx: Integer; Cert: Integer)
+  );
+  TMaybeStake = (
+    JustStake [constr 0] (S: TStake),
+    NoStake [constr 1]
+  );
+  TAddress = record [constr 0]
+    Cred: TCred;
+    Stake: TMaybeStake;
+  end;
+
+  { Rational (common/types.ak). }
+  TRational = record [constr 0]
+    Num: Integer;
+    Den: Integer;
+  end;
+
+  { Option<OutputReference> and Option<Int>: Some = Constr 0 [x], None = Constr 1 []. }
+  TMaybeRef = (
+    JustRef [constr 0] (R: TOutRef),
+    NoRef [constr 1]
+  );
+  TMaybeInt = (
+    JustInt [constr 0] (N: Integer),
+    NoInt [constr 1]
+  );
+
+  { SwapDatum (two_way_swap/types.ak:5-20), twelve fields in source order. }
+  TSwapDatum = record [constr 0]
+    BeaconId: Bytes;
+    PairBeacon: Bytes;
+    Asset1Id: Bytes;
+    Asset1Name: Bytes;
+    Asset1Beacon: Bytes;
+    Asset2Id: Bytes;
+    Asset2Name: Bytes;
+    Asset2Beacon: Bytes;
+    Asset1Price: TRational;
+    Asset2Price: TRational;
+    PrevInput: TMaybeRef;
+    Expiration: TMaybeInt;
+  end;
+
+  { SwapRedeemer (two_way_swap/types.ak:22-27). }
+  TSwapRedeemer = (
+    SpendWithMint [constr 0],
+    SpendWithStake [constr 1],
+    TakeAsset1 [constr 2],
+    TakeAsset2 [constr 3]
+  );
+
+  { The three quantities extract_ask_and_offer_quantity returns. }
+  TQty = record [constr 0]
+    Offer: Integer;
+    Ask: Integer;
+    Ada: Integer;
+  end;
+
+  { The raw validity range (the ledger Interval): get_upper_bound reads the
+    upper bound value regardless of its closure (two_way_swap/utils.ak:43-48). }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+{ bytearray.compare a b = Less, lexicographically: both sides are padded with
+  zero bytes to the longer length and read as big-endian integers; on a tie the
+  shorter (a prefix) is the lesser. }
+function BytesLess(const A: Bytes; const B: Bytes): Boolean;
+var
+  LA: Integer;
+  LB: Integer;
+  L: Integer;
+  PA: Integer;
+  PB: Integer;
+begin
+  LA := Length(A);
+  LB := Length(B);
+  if LA > LB then
+    L := LA
+  else
+    L := LB;
+  PA := ByteStringToInteger(true, Append(A, IntegerToByteString(true, L - LA, 0)));
+  PB := ByteStringToInteger(true, Append(B, IntegerToByteString(true, L - LB, 0)));
+  BytesLess := (PA < PB) or ((PA = PB) and (LA < LB))
+end;
+
+{ compare_asset_config asset1 asset2 = Less (common/utils.ak:61-69): by policy
+  id, then by asset name. }
+function AssetLess(const Id1: Bytes; const N1: Bytes; const Id2: Bytes; const N2: Bytes): Boolean;
+begin
+  AssetLess := BytesLess(Id1, Id2) or ((Id1 = Id2) and BytesLess(N1, N2))
+end;
+
+{ generate_pair_beacon (two_way_swap/utils.ak:54-66): an empty policy id is
+  replaced by 00. }
+function PairBeaconOf(const Id1: Bytes; const N1: Bytes; const Id2: Bytes; const N2: Bytes): Bytes;
+var
+  A: Bytes;
+  B: Bytes;
+begin
+  if Id1 = '' then
+    A := Hex('00')
+  else
+    A := Id1;
+  if Id2 = '' then
+    B := Hex('00')
+  else
+    B := Id2;
+  PairBeaconOf := Sha256(Append(Append(Append(A, N1), B), N2))
+end;
+
+{ generate_asset_beacon (two_way_swap/utils.ak:70-74). }
+function AssetBeaconOf(const Id: Bytes; const N: Bytes): Bytes;
+begin
+  AssetBeaconOf := Sha256(Append(Id, N))
+end;
+
+{ staking_credential_approves (common/common/utils.ak:36-59): no staking credential
+  approves; a staking key must have signed; a staking script must appear in
+  the withdrawals; a pointer never approves. }
+function StakingApproves(const A: Data): Boolean;
+var
+  Ad: TAddress;
+  Ok: Boolean;
+  W: Entry;
+begin
+  Ad := A as TAddress;
+  Ok := false;
+  case Ad.Stake of
+    NoStake:
+      Ok := true;
+    JustStake(S0):
+      case S0 of
+        StakeHash(C0):
+          case C0 of
+            PkCred(Hk):
+              Ok := SignedBy(ctx.TxInfo, Hk);
+            ScCred(Hs):
+              for W in ctx.TxInfo.Withdrawals do
+                if W.Key = ScCred(Hs) then
+                  Ok := true
+          end;
+        StakePtr(Sl, Tx0, Ce):
+          Ok := false
+      end
+  end;
+  StakingApproves := Ok
+end;
+
+{ has_beacon_script_minting_execution (common/utils.ak:71-76): the mint holds
+  some token of the beacon policy. }
+function HasBeaconMint(const Pol: Bytes): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Ok: Boolean;
+begin
+  Ok := false;
+  for E in MapEntries(ctx.TxInfo.MintData) do
+    if E.Key = Pol then
+      for F in MapEntries(E.Value) do
+        Ok := true;
+  HasBeaconMint := Ok
+end;
+
+{ has_beacon_script_staking_execution (common/utils.ak:78-86): the withdrawals
+  hold Script(beacon_id). }
+function HasBeaconStake(const Pol: Bytes): Boolean;
+var
+  W: Entry;
+  Ok: Boolean;
+begin
+  Ok := false;
+  for W in ctx.TxInfo.Withdrawals do
+    if W.Key = ScCred(Pol) then
+      Ok := true;
+  HasBeaconStake := Ok
+end;
+
+{ Number of tokens a value holds under the policy (assets.tokens |> to_pairs). }
+function TokenCount(const V: TValue; const Pol: Bytes): Integer;
+var
+  E: Entry;
+  F: Entry;
+  N: Integer;
+begin
+  N := 0;
+  for E in MapEntries(V) do
+    if E.Key = Pol then
+      for F in MapEntries(E.Value) do
+        N := N + 1;
+  TokenCount := N
+end;
+
+{ extract_ask_and_offer_quantity (two_way_swap/utils.ak:79-212): walks the
+  policy entries of a value and returns (offer, ask, ada); every malformed
+  shape aborts. }
+function Extract(const V: TValue; const BeaconId: Bytes; const PairBeacon: Bytes;
+                 const OfferId: Bytes; const OfferName: Bytes; const OfferBeacon: Bytes;
+                 const AskId: Bytes; const AskName: Bytes; const AskBeacon: Bytes): TQty;
+var
+  E: Entry;
+  F: Entry;
+  Offer: Integer;
+  Ask: Integer;
+  Ada: Integer;
+  Valid: Boolean;
+  PairOk: Boolean;
+  OfferOk: Boolean;
+  AskOk: Boolean;
+  Found: Boolean;
+  Cnt: Integer;
+  HitO: Integer;
+  HitA: Integer;
+  N: Integer;
+begin
+  Offer := 0;
+  Ask := 0;
+  Ada := 0;
+  Valid := false;
+  PairOk := false;
+  OfferOk := false;
+  AskOk := false;
+  Found := false;
+  Cnt := 0;
+  HitO := 0;
+  HitA := 0;
+  N := 0;
+  for E in MapEntries(V) do
+  begin
+    Cnt := 0;
+    for F in MapEntries(E.Value) do
+      Cnt := Cnt + 1;
+    if E.Key = BeaconId then
+    begin
+      { Check the beacons (:95-115). }
+      PairOk := false;
+      OfferOk := false;
+      AskOk := false;
+      for F in MapEntries(E.Value) do
+        if F.Key = PairBeacon then
+          PairOk := F.Value = 1
+        else if F.Key = OfferBeacon then
+          OfferOk := F.Value = 1
+        else if F.Key = AskBeacon then
+          AskOk := F.Value = 1
+        else
+          reject;
+      if PairOk and OfferOk and AskOk then
+        Valid := true
+    end
+    else if E.Key = '' then
+    begin
+      { Check ada (:118-129): the empty token name must be present. }
+      Found := false;
+      N := 0;
+      for F in MapEntries(E.Value) do
+        if F.Key = '' then
+        begin
+          Found := true;
+          N := F.Value
+        end;
+      require(Found);
+      if E.Key = OfferId then
+        Offer := Offer + N
+      else if E.Key = AskId then
+        Ask := Ask + N;
+      Ada := Ada + N
+    end
+    else if (E.Key = OfferId) or (E.Key = AskId) then
+    begin
+      { The offer and/or ask asset under this policy (:132-195): every token
+        is the offer or the ask name, each at most once, and the entry holds
+        at least one token. }
+      HitO := 0;
+      HitA := 0;
+      for F in MapEntries(E.Value) do
+        if (E.Key = OfferId) and (F.Key = OfferName) then
+        begin
+          Offer := Offer + F.Value;
+          HitO := HitO + 1
+        end
+        else if (E.Key = AskId) and (F.Key = AskName) then
+        begin
+          Ask := Ask + F.Value;
+          HitA := HitA + 1
+        end
+        else
+          reject;
+      require(Cnt >= 1);
+      require(HitO <= 1);
+      require(HitA <= 1)
+    end
+    else
+      reject
+  end;
+  require(Valid);
+  Extract := TQty(Offer, Ask, Ada)
+end;
+
+{ The datum of a swap output is parsed (inline SwapDatum, :28-36) and
+  every field of the beacon policy is checked (valid_swap_output, :215-317). }
+procedure ValidSwapOutput(const O: TTxOut; const Pol: Bytes; const HasUp: Boolean; const Up: Integer);
+var
+  Od: TSwapDatum;
+  Q: TQty;
+  Ok: Boolean;
+begin
+  require(O.HasInlineDatum);
+  Od := O.InlineDatum as TSwapDatum;
+  Q := Extract(O.ValueData, Od.BeaconId, Od.PairBeacon, Od.Asset1Id, Od.Asset1Name, Od.Asset1Beacon,
+               Od.Asset2Id, Od.Asset2Name, Od.Asset2Beacon);
+  Ok := true;
+  case Od.Expiration of
+    NoInt:
+      Ok := true;
+    JustInt(Ex):
+      begin
+        { (Some expir, Some hereafter): hereafter <= expir and a 1-minute
+          multiple (:258-260); (Some _, None) aborts (:261). }
+        require(HasUp);
+        require(Up <= Ex);
+        require(Ex mod 60000 = 0)
+      end
+  end;
+  require(Pol = Od.BeaconId);
+  require(AssetLess(Od.Asset1Id, Od.Asset1Name, Od.Asset2Id, Od.Asset2Name));
+  require(Od.PairBeacon = PairBeaconOf(Od.Asset1Id, Od.Asset1Name, Od.Asset2Id, Od.Asset2Name));
+  require(Od.Asset1Beacon = AssetBeaconOf(Od.Asset1Id, Od.Asset1Name));
+  require(Od.Asset2Beacon = AssetBeaconOf(Od.Asset2Id, Od.Asset2Name));
+  require(Od.Asset1Price.Den > 0);
+  require(Od.Asset1Price.Num > 0);
+  require(Od.Asset2Price.Den > 0);
+  require(Od.Asset2Price.Num > 0);
+  require(Q.Offer >= 0)
+end;
+
+{ beacon_destination_check (two_way_swap/utils.ak:322-396): every output that
+  holds beacons of the policy holds exactly three kinds, sits at the DApp
+  script with a staking credential and is a valid swap output. }
+function StakeIsSome(const A: Data): Boolean;
+var
+  Ad: TAddress;
+  Ok: Boolean;
+begin
+  Ad := A as TAddress;
+  Ok := false;
+  case Ad.Stake of
+    NoStake:
+      Ok := false;
+    JustStake(S1):
+      Ok := true
+  end;
+  StakeIsSome := Ok
+end;
+
+function HasUpper(): Boolean;
+var
+  Iv: TInterval;
+  Ok: Boolean;
+begin
+  Iv := ctx.TxInfo.Validity as TInterval;
+  Ok := false;
+  case Iv.Hi.Ext of
+    NegInf: Ok := false;
+    Finite(E1): Ok := true;
+    PosInf: Ok := false
+  end;
+  HasUpper := Ok
+end;
+
+function UpperValue(): Integer;
+var
+  Iv: TInterval;
+  V: Integer;
+begin
+  Iv := ctx.TxInfo.Validity as TInterval;
+  V := 0;
+  case Iv.Hi.Ext of
+    NegInf: V := 0;
+    Finite(E2): V := E2;
+    PosInf: V := 0
+  end;
+  UpperValue := V
+end;
+
+procedure BeaconDestination(const Pol: Bytes);
+var
+  O: TTxOut;
+  N: Integer;
+  HasUp: Boolean;
+  Up: Integer;
+begin
+  HasUp := HasUpper();
+  Up := UpperValue();
+  for O in ctx.TxInfo.Outputs do
+  begin
+    N := TokenCount(O.ValueData, Pol);
+    if N = 0 then
+      N := 0
+    else if N = 3 then
+    begin
+      require(O.ScriptHash = SomeScript(DappHash));
+      require(StakeIsSome(O.Address));
+      ValidSwapOutput(O, Pol, HasUp, Up)
+    end
+    else
+      reject
+  end
+end;
+
+{ valid_swap (two_way_swap/utils.ak:480-592): the swap input against the one
+  corresponding output. }
+procedure ValidSwap(const D: TSwapDatum; const R0: TOutRef; const InVal: TValue; const SwapAddr: Data; const Taking2: Boolean; const Active: Boolean);
+var
+  O: TTxOut;
+  Want: TSwapDatum;
+  HasUp: Boolean;
+  Up: Integer;
+  OfferId: Bytes;
+  OfferName: Bytes;
+  OfferBeacon: Bytes;
+  AskId: Bytes;
+  AskName: Bytes;
+  AskBeacon: Bytes;
+  PNum: Integer;
+  PDen: Integer;
+  Found: Boolean;
+  QI: TQty;
+  QO: TQty;
+  Q: TQty;
+  OV: TValue;
+  XV: TValue;
+  Pass: Integer;
+begin
+  HasUp := false;
+  Up := 0;
+  OfferId := '';
+  OfferName := '';
+  OfferBeacon := '';
+  AskId := '';
+  AskName := '';
+  AskBeacon := '';
+  PNum := 0;
+  PDen := 1;
+  Found := false;
+  OV := InVal;
+  XV := InVal;
+  QI := TQty(0, 0, 0);
+  QO := TQty(0, 0, 0);
+  Q := TQty(0, 0, 0);
+  Want := D;
+  if Active then
+  begin
+  HasUp := HasUpper();
+  Up := UpperValue();
+  { The swap must not be expired (:517-522). }
+  case D.Expiration of
+    NoInt:
+      HasUp := HasUp;
+    JustInt(Ex):
+      begin
+        require(HasUp);
+        require(Up <= Ex)
+      end
+  end;
+  { The datum the continuing output must carry (:500-514): the input's with
+    prev_input = Some(input_ref). }
+  Want := TSwapDatum(D.BeaconId, D.PairBeacon, D.Asset1Id, D.Asset1Name, D.Asset1Beacon,
+                     D.Asset2Id, D.Asset2Name, D.Asset2Beacon, D.Asset1Price, D.Asset2Price,
+                     JustRef(R0), D.Expiration);
+  { Which asset is ask/offer and which price applies (:525-530). }
+  if Taking2 then
+  begin
+    OfferId := D.Asset2Id;
+    OfferName := D.Asset2Name;
+    OfferBeacon := D.Asset2Beacon;
+    AskId := D.Asset1Id;
+    AskName := D.Asset1Name;
+    AskBeacon := D.Asset1Beacon;
+    PNum := D.Asset2Price.Num;
+    PDen := D.Asset2Price.Den
+  end
+  else
+  begin
+    OfferId := D.Asset1Id;
+    OfferName := D.Asset1Name;
+    OfferBeacon := D.Asset1Beacon;
+    AskId := D.Asset2Id;
+    AskName := D.Asset2Name;
+    AskBeacon := D.Asset2Beacon;
+    PNum := D.Asset1Price.Num;
+    PDen := D.Asset1Price.Den
+  end;
+  { swap_output_value (:401-477): the first output with exactly the required
+    datum at this swap address; none found aborts. }
+  for O in ctx.TxInfo.Outputs do
+    if not Found then
+      if O.HasInlineDatum then
+        if O.InlineDatum = Want then
+          if O.Address = SwapAddr then
+          begin
+            Found := true;
+            OV := O.ValueData
+          end;
+  require(Found);
+  { The quantities of the input (pass 0) and of that output (pass 1). }
+  for Pass := 0 to 2 do
+  begin
+    if Pass = 0 then
+      XV := InVal
+    else
+      XV := OV;
+    Q := Extract(XV, D.BeaconId, D.PairBeacon, OfferId, OfferName, OfferBeacon, AskId, AskName, AskBeacon);
+    if Pass = 0 then
+      QI := Q
+    else
+      QO := Q
+  end;
+  { Ada can always be deposited when it is not part of the pair (:569-577). }
+  if (OfferId <> '') and (AskId <> '') then
+    require(QO.Ada - QI.Ada >= 0);
+  { offer_taken * price <= ask_given, cross-multiplied (:582-585), and the ask
+    asset cannot be taken (:588-591). }
+  require((QI.Offer - QO.Offer) * PNum <= (QO.Ask - QI.Ask) * PDen);
+  require(QO.Ask - QI.Ask >= 0)
+  end
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
+  Mnt: PlutusV3.MintingScript;
+  Rwd: PlutusV3.RewardingScript;
+  Cert: PlutusV3.CertifyingScript;
+  D: TSwapDatum;
+  Rd: TSwapRedeemer;
+  OwnRef: TOutRef;
+  Cr: TCred;
+  In: Data;
+  InAddr: Data;
+  InVal: TValue;
+  Found: Boolean;
+  Taking2: Boolean;
+  Run: Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(SwapStakingMintApproved(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(SwapStakingStakeApproved(ctx.TxInfo));
-      accept;
-    constr 2:
-      require(SwapTakeAsset1Valid(ctx.TxInfo));
-      accept;
-    constr 3:
-      require(SwapTakeAsset2Valid(ctx.TxInfo));
-      accept;
-  end;
+  Run := 0;
+  Taking2 := false;
+  Found := false;
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        D := Spend.Datum as TSwapDatum;
+        Rd := ctx.Redeemer as TSwapRedeemer;
+        OwnRef := Spend.TxOutRef as TOutRef;
+        InAddr := IData(0);
+        InVal := ctx.TxInfo.MintData;
+        for In in ctx.TxInfo.Inputs do
+          if In.OutRef = Spend.TxOutRef then
+          begin
+            Found := true;
+            InAddr := In.Output.Address;
+            InVal := In.ValueData
+          end;
+        require(Found);
+        case Rd of
+          SpendWithMint:
+            begin
+              { The staking credential approves and the beacon script runs
+                as a minting policy (:21-41). }
+              require(StakingApproves(InAddr));
+              require(HasBeaconMint(D.BeaconId))
+            end;
+          SpendWithStake:
+            begin
+              { The staking credential approves and the beacon script runs
+                as a staking script (:43-63). }
+              require(StakingApproves(InAddr));
+              require(HasBeaconStake(D.BeaconId))
+            end;
+          TakeAsset1:
+            begin
+              Run := 1;
+              Taking2 := false
+            end;
+          TakeAsset2:
+            begin
+              Run := 1;
+              Taking2 := true
+            end
+        end;
+        ValidSwap(D, OwnRef, InVal, InAddr, Taking2, Run = 1);
+        accept
+      end;
+    Minting:
+      begin
+        Mnt := ctx.ScriptInfo as PlutusV3.MintingScript;
+        BeaconDestination(Mnt.Policy);
+        accept
+      end;
+    Rewarding:
+      begin
+        Rwd := ctx.ScriptInfo as PlutusV3.RewardingScript;
+        Cr := Rwd.Credential as TCred;
+        case Cr of
+          PkCred(Hx):
+            reject;
+          ScCred(Hy):
+            BeaconDestination(Hy)
+        end;
+        accept
+      end;
+    Certifying:
+      begin
+        Cert := ctx.ScriptInfo as PlutusV3.CertifyingScript;
+        require(UnConstrTag(Cert.Certificate) = 0);
+        accept
+      end
+  end
 end.

@@ -2,7 +2,7 @@
  "unit": "CU-213-cardano-masterpiece",
  "corpus_row": "CC-0213",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.pascard",
- "artifact_sha256": "d556b820d191ab4e460f15b7f38cdcffe4934c63efcc02ac90d2d3a610704622",
+ "artifact_sha256": "b1c0fbb13a399f03fc3a23a370044b614c9d5d747c38d69a06df609a2b00c5e7",
  "oracle": {
   "repo": "HarmonicLabs/the-cardano-masterpiece",
   "commit": "9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab",
@@ -25,5 +25,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "superseded_by": "r37-batteries/CU-213.json (Wave 3f (lane w3f): CU-213-cardano-masterpiece re-expressed on the unlocked surface)"
 }

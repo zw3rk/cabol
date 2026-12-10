@@ -1,0 +1,117 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-213.json
+unit: CU-213-cardano-masterpiece  corpus-row: CC-0213
+oracle: {"repo": "HarmonicLabs/the-cardano-masterpiece", "commit": "9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab", "path": "src/masterpiece.pebble", "fetched_blob_sha256": "c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c", "note": "w3f FAITHFUL: the mint entry init (masterpiece.pebble:103-161) of the Masterpiece contract; wire shape: redeemer Constr 0 [genesisUtxoIdx] (the single mint entry, :103-105), RootNft = Constr 0 [metadata, version, extra] (first state, :163-168; its comment mandates this CIP-68 shape), RootState = Constr 0 [leafsCids, rawCid] (:62-65), Nursery = Constr 2 [nextIdx] (third declared state, :342-343); genesisUtxo (TxOutRef Data) and bmpHeader delivered through the --params sidecar (:93-95); the CID helpers cidV1Raw/wholeImageCid/cidToIpfsUri come from src/lib/ipfs.pebble at the same pinned commit (outside the pinned path) and are re-derived here by an independent Python transcription (hashlib sha256, LEB128 varints, RFC 4648 base32); every verdict derived by hand from the pinned init text, not from the artifact. The spend states commit/edit/hatch are the disclosed dropped alternative"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoMasterpiece
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-213.params.json
+params sha256: e03deac568a43c6653d9450a3329cc72f918715195dea08d2c78da1f83d12a95
+params body: {
+ "params": [
+  {
+   "name": "GenesisUtxo",
+   "data": "d8799f5820606060606060606060606060606060606060606060606060606060606060606002ff"
+  },
+  {
+   "name": "BmpHeader",
+   "data": "583e404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x665 (post-opt x46, pre-opt x619); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 564 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-genesis-valid                          expect=accept default=accept o1=accept OK
+  why: the input at index 0 is the genesis UTxO (:108), the mint is exactly 84 markers + (100) + (222) (:113-117), the nursery output carries 84 markers at the own address with Nursery{nextIdx: 0} (:125-130), the reference output has the RootNft datum with 84 all-white CIDs, the recomputed whole-image CID, version 1 and the 3 metadata entries with the recomputed ipfs URI (:135-158)
+row acc-genesis-valid-idx-1                    expect=accept default=accept o1=accept OK
+  why: the genesis UTxO sits at input index 1 and the redeemer names index 1 (:108)
+row acc-genesis-extra-outputs                  expect=accept default=accept o1=accept OK
+  why: the user token goes wherever the deployer likes (:160) and unrelated script and key outputs are skipped by find (:125-126, :135-136)
+row rej-genesis-not-at-index                   expect=reject default=reject o1=reject OK
+  why: the genesis UTxO exists but not at the redeemer index: inputs[1] is another reference (:108)
+row rej-genesis-missing                        expect=reject default=reject o1=reject OK
+  why: no input spends the genesis UTxO (:108)
+row rej-genesis-index-out-of-range             expect=reject default=reject o1=reject OK
+  why: tx.inputs[5] on two inputs fails (:108)
+row rej-genesis-negative-index                 expect=reject default=reject o1=reject OK
+  why: tx.inputs[-1] fails (:108)
+row rej-redeemer-constr-1                      expect=reject default=reject o1=reject OK
+  why: the single mint entry init is constructor 0; a Constr 1 redeemer selects no entry (:103-105)
+row rej-mint-leaf-qty-83                       expect=reject default=reject o1=reject OK
+  why: leaf marker mint 83 differs from the expected exact mint (:114, :117)
+row rej-mint-leaf-qty-85                       expect=reject default=reject o1=reject OK
+  why: leaf marker mint 85 differs from the expected exact mint (:114, :117)
+row rej-mint-missing-user                      expect=reject default=reject o1=reject OK
+  why: the (222) user token is not minted (:116-117)
+row rej-mint-missing-ref                       expect=reject default=reject o1=reject OK
+  why: the (100) reference token is not minted (:115, :117)
+row rej-mint-user-qty-2                        expect=reject default=reject o1=reject OK
+  why: the (222) user token minted twice differs from the expected exact mint (:116-117)
+row rej-mint-extra-token                       expect=reject default=reject o1=reject OK
+  why: a fourth token under the own policy breaks the exact mint equality (:117)
+row rej-mint-extra-policy                      expect=reject default=reject o1=reject OK
+  why: a second policy in the mint breaks the exact mint equality (:117)
+row rej-no-nursery-output                      expect=reject default=reject o1=reject OK
+  why: no output holds exactly 84 leaf markers (split 83 + 1): find returns None (:125-126)
+row rej-nursery-key-address                    expect=reject default=reject o1=reject OK
+  why: the nursery output is at a key address, not the own script address (:127)
+row rej-nursery-other-script                   expect=reject default=reject o1=reject OK
+  why: the nursery output is at another script address (:127)
+row rej-nursery-stake-credential               expect=reject default=reject o1=reject OK
+  why: the nursery address carries a stake credential: address == Address{payment: Script, stake: undefined} compares the whole address (:119-122, :127)
+row rej-nursery-datum-hash                     expect=reject default=reject o1=reject OK
+  why: the nursery datum is a hash, not an inline datum (:128)
+row rej-nursery-no-datum                       expect=reject default=reject o1=reject OK
+  why: the nursery output has no datum (:128)
+row rej-nursery-next-idx-1                     expect=reject default=reject o1=reject OK
+  why: the nursery datum names nextIdx 1, not 0 (:129-130)
+row rej-nursery-wrong-constructor              expect=reject default=reject o1=reject OK
+  why: the nursery datum is constructor 0 (RootNft), not Nursery = constructor 2 (:129)
+row rej-no-root-output                         expect=reject default=reject o1=reject OK
+  why: no output holds the (100) reference token: find returns None (:135-136)
+row rej-root-key-address                       expect=reject default=reject o1=reject OK
+  why: the reference output is at a key address (:137)
+row rej-root-stake-credential                  expect=reject default=reject o1=reject OK
+  why: the reference address carries a stake credential (:137)
+row rej-root-no-datum                          expect=reject default=reject o1=reject OK
+  why: the reference output has no inline datum (:139)
+row rej-root-wrong-constructor                 expect=reject default=reject o1=reject OK
+  why: the reference datum is constructor 2, not RootNft = constructor 0 (:140)
+row rej-root-cids-83                           expect=reject default=reject o1=reject OK
+  why: 83 leaf CIDs: ext.leafsCids.length() != 84 (:148)
+row rej-root-cids-85                           expect=reject default=reject o1=reject OK
+  why: 85 leaf CIDs: ext.leafsCids.length() != 84 (:148)
+row rej-root-one-cid-wrong                     expect=reject default=reject o1=reject OK
+  why: one leaf CID is not the all-white chunk CID: every(c == initialCid) fails (:149)
+row rej-root-rawcid-wrong                      expect=reject default=reject o1=reject OK
+  why: rawCid is not the recomputed whole-image CID (:151-152)
+row rej-root-version-2                         expect=reject default=reject o1=reject OK
+  why: version is 2, not 1 (:154)
+row rej-root-md-two-keys                       expect=reject default=reject o1=reject OK
+  why: two metadata keys: md.length() != 3 (:155)
+row rej-root-md-four-keys                      expect=reject default=reject o1=reject OK
+  why: four metadata keys: md.length() != 3 (:155)
+row rej-root-md-name-wrong                     expect=reject default=reject o1=reject OK
+  why: display name differs from The Cardano Masterpiece (:156)
+row rej-root-md-image-wrong                    expect=reject default=reject o1=reject OK
+  why: the image URI is not cidToIpfsUri(rootCid) (:157)
+row rej-root-md-media-wrong                    expect=reject default=reject o1=reject OK
+  why: the media type is not image/bmp (:158)
+row rej-root-md-key-missing                    expect=reject default=reject o1=reject OK
+  why: three metadata entries but no mediaType key: lookup(...)! fails (:158)
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: the contract declares no withdraw entry: only the mint init and the spend states exist (:91-393)
+rows_tested=40 accepts_matched=3 rejects_matched=37
+
+RESULT: CLAIM-VERIFIED FAITHFUL

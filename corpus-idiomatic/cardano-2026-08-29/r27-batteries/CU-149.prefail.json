@@ -2,7 +2,7 @@
  "unit": "CU-149-plutus-apps-use-case-sealed-bid-auction",
  "corpus_row": "CC-0149",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.pascard",
- "artifact_sha256": "3b4f240c6b5b392f5323d6f9cf627ffae6c2bdc4dc14d40659de663f328a1ceb",
+ "artifact_sha256": "084f534fe5164d99479a91c9064a0975a9e39b34c10fbfa756d16d6f72750ad7",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
@@ -49,5 +49,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED"
+ "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED",
+ "superseded_by": "r37-batteries/CU-149.json (Wave 3f (lane w3f): CU-149-plutus-apps-use-case-sealed-bid-auction re-expressed on the unlocked surface)"
 }

@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'DelegatedResultMatches'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open bare accept (accepts spends with no delegation the consumer helpers reject); delegation-result gate inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open bare accept (accepts spends with no delegation the consumer helpers reject); delegation-result gate inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-085.json (Wave 3f (lane w3f): CU-085 re-expressed on the unlocked surface - TxRedeemerOf, typed redeemer decode, UnListData fold, script parameter; PARTIAL with the positional redeemer index disclosed, 36-row battery)"
 }

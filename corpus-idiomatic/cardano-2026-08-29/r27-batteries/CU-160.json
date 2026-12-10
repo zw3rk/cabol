@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'GlobalValidatorInvokedAtWitnessedIndex'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships"
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships",
+ "superseded_by": "r37-batteries/CU-160.json (Wave 3f (lane w3f): CU-160-wsc-programmable-token-proof-of-concept re-expressed on the unlocked surface)"
 }

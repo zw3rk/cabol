@@ -48,6 +48,8 @@ let rec assigned_stmt (s : stmt) : string list =
         | None -> [])
   | S_for (v, _, body, _) ->
       List.filter (fun n -> n <> key v.text) (assigned_stmt body)
+  | S_for_range (v, _, _, body, _) ->
+      List.filter (fun n -> n <> key v.text) (assigned_stmt body)
   | S_empty | S_call _ | S_require _ | S_accept _ | S_reject _ -> []
 
 let dedup xs =
@@ -63,6 +65,7 @@ let rec has_accept (s : stmt) : bool =
       List.exists (fun (a : case_arm) -> List.exists has_accept a.body) arms
       || (match def with Some ss -> List.exists has_accept ss | None -> false)
   | S_for (_, _, body, _) -> has_accept body
+  | S_for_range (_, _, _, body, _) -> has_accept body
   | _ -> false
 
 let rec names_of_expr (e : expr) : string list =
@@ -305,6 +308,8 @@ and lower_stmt ctx (m : mode) env (s : stmt) (cont : C.env -> IR.expr) :
                 C.sp at ))
   | S_case (scrut, arms, def, at) -> lower_case ctx m env scrut arms def at cont
   | S_for (v, coll, body, at) -> lower_for ctx env v coll body at cont
+  | S_for_range (v, lo, hi, body, at) ->
+      lower_for_range ctx env v lo hi body at cont
 
 (** Join mode: [build leaf jm] builds the control-flow expression whose
     branches end in [leaf] and are lowered in mode [jm]. *)
@@ -731,6 +736,86 @@ and lower_for ctx env (v : ident) coll body at cont : IR.expr =
         C.sp at )
   in
   wrap_lets lets (rebind ctx env0 mods at jty fold cont)
+
+(* ---------------------------- range-for ---------------------------- *)
+
+(** [for i := lo to hi do body]: bounded index loop. The index [i] is
+    read-only; the variables assigned in [body] form the accumulator.
+    Lowers to [IR.EForRange] with the static bound
+    [IR.max_for_range_bound] (an empty range yields the initial
+    accumulator; a wider range fails closed at run time). *)
+and lower_for_range ctx env (v : ident) lo hi body at cont : IR.expr =
+  let loopb = lookup env v in
+  (match loopb.C.sty with
+  | C.S_ir t when IR.is_int_like t -> ()
+  | _ ->
+      C.fail v.at
+        "the index of 'for ... := ... to ... do' must be an Integer variable");
+  let intlike e =
+    match C.elab ctx env e with
+    | C.Ir (x, t) when IR.is_int_like t -> x
+    | _ -> C.fail (span_of_expr e) "a 'for ... := ... to ... do' bound must be Integer"
+  in
+  let lov = intlike lo and hiv = intlike hi in
+  let mods = dedup (assigned_stmt body) in
+  if List.mem (key v.text) mods then
+    C.fail v.at "the loop variable cannot be assigned inside the loop";
+  check_mods env mods at;
+  let env0, lets = ensure_assigned ctx env mods at in
+  let jty, leaf = join_shape env0 mods at in
+  let acc = C.fresh ctx "acc" and ix = C.fresh ctx "ix" in
+  let loop_env =
+    SMap.add (key v.text)
+      { loopb with C.cur = Some (C.Ir (IR.EVar (ix, C.sp v.at), IR.TInt)) }
+      env0
+  in
+  let acc_env, acc_lets =
+    match mods with
+    | [] -> (loop_env, [])
+    | [ k ] ->
+        let b = SMap.find k loop_env in
+        ( SMap.add k
+            { b with C.cur = Some (value_of_sty b.C.sty (IR.EVar (acc, C.sp at))) }
+            loop_env,
+          [] )
+    | _ ->
+        List.fold_left
+          (fun (env', lets) (i, k) ->
+            let b = SMap.find k loop_env in
+            let t = C.ir_of_sty at b.C.sty in
+            let n = C.fresh ctx k in
+            ( SMap.add k
+                { b with C.cur = Some (value_of_sty b.C.sty (IR.EVar (n, C.sp at))) }
+                env',
+              lets
+              @ [ (n, t, IR.EProject (IR.EVar (acc, C.sp at), i, C.sp at), at) ] ))
+          (loop_env, [])
+          (List.mapi (fun i k -> (i, k)) mods)
+  in
+  let jm = { ty = jty; allow_accept = false } in
+  let body_e =
+    wrap_lets acc_lets (lower_stmt ctx jm acc_env body leaf)
+  in
+  let init =
+    match mods with
+    | [] -> IR.EUnit (C.sp at)
+    | _ -> leaf env0
+  in
+  let rng =
+    IR.EForRange
+      ( {
+          for_lo = lov;
+          for_hi = hiv;
+          for_bound = IR.max_for_range_bound;
+          for_acc_ty = jty;
+          for_acc_init = init;
+          for_acc = acc;
+          for_index = ix;
+          for_body = body_e;
+        },
+        C.sp at )
+  in
+  wrap_lets lets (rebind ctx env0 mods at jty rng cont)
 
 (* ------------------------------------------------------------------ *)
 (* Declarations                                                        *)

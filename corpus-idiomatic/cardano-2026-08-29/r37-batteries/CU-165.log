@@ -1,0 +1,75 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-165.json
+unit: CU-165-plinth-plutarch-comparison-sundaeswap-nf  corpus-row: CC-0165
+oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Settings/Contracts/Settings.hs", "fetched_blob_sha256": "b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34", "note": "w3f FAITHFUL: minting entry psettingsMintValidator (Settings.hs:382-402) over the V3 MintingScript wire shape (Constr 0 [policy]); bootUtxo delivered as the one Data script parameter in the --params sidecar (instance b0*32#3, Settings.hs:384, :408-410); every verdict derived by hand from pmintsExactlyOneToken (:329-358), spendsBootUtxo (:389-396), pfindSettingsOutput (:360-380) and mkSettingsValidator (:408-422), not from the artifact; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SundaeSettingsMint
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-165.params.json
+params sha256: b1fce15ff5058d1fe549d733245980d88a5120ecae7c21dc5f8326aae0f53aeb
+params body: {
+ "params": [
+  {
+   "name": "BootRef",
+   "data": "d8799f5820b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b003ff"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x106 (post-opt x27, pre-opt x79); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 40 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-valid                             expect=accept default=accept o1=accept OK
+  why: one own-policy entry with one token 'settings' at +1 (:335-348), the boot UTxO is among the inputs (:389-396), the output at the own script carries an inline datum (:368-373); redeemer unit (:419-421)
+row acc-redeemer-ignored                       expect=accept default=accept o1=accept OK
+  why: mkSettingsValidator never reads the mint redeemer (:419-421): a byte-string redeemer behaves like unit
+row acc-mint-extra-inputs                      expect=accept default=accept o1=accept OK
+  why: spendsBootUtxo is any-input membership (:390-396): the boot UTxO among several inputs
+row acc-mint-valid-after-foreign-outputs       expect=accept default=accept o1=accept OK
+  why: pfindSettingsOutput skips outputs at key credentials and at other scripts (:376-377) and decides on the own-script output (:368-373)
+row acc-mint-inline-first-then-datumless       expect=accept default=accept o1=accept OK
+  why: the first own-script output decides (:368-375): an inline-datum output first passes, a later datum-less own-script output is never scanned
+row rej-mint-qty-two                           expect=reject default=reject o1=reject OK
+  why: token quantity 2 fails quantity == 1 (:347-348)
+row rej-mint-burn                              expect=reject default=reject o1=reject OK
+  why: token quantity -1 fails quantity == 1 (:347-348)
+row rej-mint-wrong-name                        expect=reject default=reject o1=reject OK
+  why: token name 'other' fails name == settings (:345-346, :387)
+row rej-mint-two-tokens                        expect=reject default=reject o1=reject OK
+  why: two token names under the own policy: tkRest is non-empty so (\_ _ -> False) (:343-344)
+row rej-mint-extra-policy                      expect=reject default=reject o1=reject OK
+  why: a second currency-symbol entry: rest is non-empty so (\_ _ -> False) (:335-336)
+row rej-mint-empty-policy-entry                expect=reject default=reject o1=reject OK
+  why: a second currency-symbol entry with an empty token map still makes rest non-empty (:335-336)
+row rej-mint-empty                             expect=reject default=reject o1=reject OK
+  why: an empty mint: pelimList on no entries yields False (:357-358)
+row rej-mint-foreign-policy-only               expect=reject default=reject o1=reject OK
+  why: the single entry is under another policy: cs == expectedCs fails (:339-340)
+row rej-boot-missing-index                     expect=reject default=reject o1=reject OK
+  why: no input spends the boot reference: same txid with another index (:393-396)
+row rej-boot-missing-txid                      expect=reject default=reject o1=reject OK
+  why: no input spends the boot reference: same index with another txid (:393-396)
+row rej-no-settings-output                     expect=reject default=reject o1=reject OK
+  why: no output at the own script credential: the scan ends in False (:379-380); outputs at a key and at another script are skipped (:376-377)
+row rej-settings-output-datum-hash             expect=reject default=reject o1=reject OK
+  why: the own-script output carries a datum hash, not an inline datum: (_ -> False) (:374)
+row rej-settings-output-no-datum               expect=reject default=reject o1=reject OK
+  why: the own-script output carries no datum: (_ -> False) (:374)
+row rej-first-settings-output-datum-less       expect=reject default=reject o1=reject OK
+  why: the first own-script output decides (:368-375): a datum-less one first fails even though a later one has an inline datum
+row rej-spending-no-datum                      expect=reject default=reject o1=reject OK
+  why: a spending context without a datum: PSpendingScript with PDNothing is perror (:416-418)
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: only the spending and minting arms are handled; any other ScriptInfo is perror (:422)
+rows_tested=21 accepts_matched=5 rejects_matched=16
+
+RESULT: CLAIM-VERIFIED FAITHFUL

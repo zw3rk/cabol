@@ -20,10 +20,9 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean (controller re-gate 2026-09-30 post-revise)
-- diagnostic: name: MarloweExampleCfdWithOracle | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-176: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-176.prefail value-proves the pre-r27 form fail-open (margin arms accept with no deposit, price values uncarried); deposit-equality/choice-value legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (211:15), no artifact. R27 battery CU-176.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: MarloweExampleCfdWithOracle | params: [Ctx, PayoutHash] | body: [Marlowe semantics validator over the stage ABI]
+- lane w3f (2026-12-09): FAITHFUL. `pascard check` exit 0; `pascard compile` (default and -O1, with `--params r37-batteries/CU-176.params.json`) exit 0 with artifacts shipped. Value battery r37-batteries/CU-176.json: 191 rows (51 accepts, 140 rejects) match the independently derived Marlowe semantics verdicts at default and -O1 through the pinned pluc (accepts include acc-s1-honest, acc-s2-honest, acc-s6-decrease-pays-party-16m, acc-s6-increase-pays-counterparty-20m-cap, acc-s1-batch-full-cycle-in-one-transaction; rejects include rej-s1-amount-one-short, rej-s4-choice-above-bound, rej-s6-payout-PartyRoleToken-one-short, rej-s2-deposit-hi-equals-timeout, rej-s6-settlement-paid-to-wrong-side); runner reports RESULT: CLAIM-VERIFIED FAITHFUL.
+- superseded: the r27 refusal record and the r27 prefail probe are retired history (superseded_by pointers in r27-batteries/); the live claim rests on r37-batteries/CU-176.json.
 
 ## adabasic
 

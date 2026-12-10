@@ -2,7 +2,7 @@
  "unit": "CU-226-bifrost-bridge",
  "corpus_row": "CC-0226",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.pascard",
- "artifact_sha256": "036f1605b1f99f9d82f9f63751cfb5da82b296a0f465f96b704e60b5fb65e685",
+ "artifact_sha256": "02afc1574dbd279c733b9c6b91256166369ac24420fcbfebda8c64777134922a",
  "oracle": {
   "repo": "FluidTokens/ft-bifrost-bridge",
   "commit": "3a6f29eb7c3458a73b67df632d263d2be902760e",
@@ -25,5 +25,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "superseded_by": "r37-batteries/CU-226.json (Wave 3f (lane w3f): CU-226-bifrost-bridge re-expressed on the unlocked surface)"
 }

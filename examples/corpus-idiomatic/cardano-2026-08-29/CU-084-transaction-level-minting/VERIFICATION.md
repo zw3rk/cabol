@@ -39,11 +39,13 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: TransactionLevelMinting | params: [Context] | body: [accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-084-transaction-level-minting: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- diagnostic: name: TransactionLevelMinting | params: [Ctx, MintScriptHash] | body: [spending dispatch, redeemer-selected validate_mint / validate_mint_minimal]
+- lane w3f (2026-12-09): `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with artifacts shipped; value battery r37-batteries/CU-084.json CLAIM-VERIFIED PARTIAL (23 rows: 8 original accepts, 15 original rejects, 4 disclosed div- rows (div-mint-index-points-at-spend, div-mint-index-out-of-range) where the source rejects a wrong redeemer index and the artifact accepts; rejects hold (rej-minimal-empty-mint, rej-minimal-other-policy-only)) at default and -O1 through the pinned pluc; script parameter r37-batteries/CU-084.params.json.
+- superseded: the r27 refusal record and the r27 prefail probe are retired history (superseded_by pointers in r27-batteries/); the live claim rests on r37-batteries/CU-084.json.
+- (retired form, superseded w3f) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3f) verdict battery pairs-2.json CU-084-transaction-level-minting: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-084.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: empty-mint and foreign-policy-mint spends accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (74:11), no artifact. R27 battery CU-084.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3f) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-084.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: empty-mint and foreign-policy-mint spends accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (74:11), no artifact. R27 battery CU-084.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R1 K1 provenance
 

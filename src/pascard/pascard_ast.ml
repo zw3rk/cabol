@@ -99,6 +99,10 @@ type stmt =
   | S_if of expr * stmt * stmt option * span
   | S_case of expr * case_arm list * stmt list option * span
   | S_for of ident * expr * stmt * span
+  | S_for_range of ident * expr * expr * stmt * span
+      (** [for i := lo to hi do body]: bounded index loop over
+          [[lo], [hi]) with [i] read-only inside [body]. Lowers to
+          [Cardano_ir.EForRange]; statically terminating. *)
   | S_require of expr * span
   | S_accept of span
   | S_reject of string option * span

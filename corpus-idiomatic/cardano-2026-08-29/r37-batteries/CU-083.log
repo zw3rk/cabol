@@ -1,0 +1,100 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-083.json
+unit: CU-083-withdraw-zero-stake-validator  corpus-row: CC-0083
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/stake-validator.ak", "fetched_blob_sha256": "964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a", "note": "w3f PARTIAL: verdicts come from the pinned validate_withdraw (stake-validator.ak:27-39 with utils.ak:142-150 get_withdraw_scripts_redeemer_at), validate_withdraw_with_amount (:44-64) and validate_withdraw_minimal (:69-77) read directly; the harness fixes the caller-supplied withdraw_redeemer_validator to accept; WithdrawScriptHash is the withdraw_script_hash parameter; the redeemers index is decoded but not honoured (div- rows); the withdrawals positional lookup is exact"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: WithdrawZeroStakeValidator
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-083.params.json
+params sha256: 35049501ecd24d589ff665649ef11382255f31fa05f6479fcc6969d274b80078
+params body: {"params": [{"data": "581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "name": "WithdrawScriptHash"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x85 (post-opt x12, pre-opt x73); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 25 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-minimal-index-0                        expect=accept default=accept o1=accept OK
+  why: accept: withdrawals[0] is keyed Script(withdraw_script_hash) (stake-validator.ak:74-76)
+row acc-minimal-index-1                        expect=accept default=accept o1=accept OK
+  why: accept: withdrawals[1] holds the credential after a verification-key entry at index 0 (:74-76)
+row acc-minimal-ignores-amount                 expect=accept default=accept o1=accept OK
+  why: accept: only the presence of the staking script matters, not the withdrawn amount (:66-68, :76)
+row acc-minimal-ignores-redeemers              expect=accept default=accept o1=accept OK
+  why: accept: validate_withdraw_minimal takes no redeemers (:69-73)
+row rej-minimal-no-withdrawals                 expect=reject default=reject o1=reject OK
+  why: reject: list.at on the empty withdrawals is None, expect Some fails (:74)
+row rej-minimal-index-out-of-range             expect=reject default=reject o1=reject OK
+  why: reject: list.at(withdrawals, 1) over a one-entry list is None (:74)
+row rej-minimal-index-negative                 expect=reject default=reject o1=reject OK
+  why: reject: list.at with a negative index is None (:74)
+row rej-minimal-wrong-script-hash              expect=reject default=reject o1=reject OK
+  why: reject: withdrawals[0] is Script of another hash, the credential equality fails (:76)
+row rej-minimal-key-credential-same-hash       expect=reject default=reject o1=reject OK
+  why: reject: VerificationKey(hash) is not Script(hash) (:76)
+row rej-minimal-script-at-other-index          expect=reject default=reject o1=reject OK
+  why: reject: the credential sits at index 1 but index 0 is read, withdrawals[0] is another credential (:74-76)
+row rej-minimal-malformed-index                expect=reject default=reject o1=reject OK
+  why: reject: harness redeemer whose index is bytes fails the strict ValidateWithdrawMinimal decode (withdrawal_index: Int, :71)
+row acc-with-amount-indices-0-0                expect=accept default=accept o1=accept OK
+  why: accept: redeemers[0] is keyed Withdraw(Script(hash)) (:54-57), withdrawals[0] is keyed Script(hash) (:59-61); the callback is the harness accept (:63)
+row acc-with-amount-separate-indices           expect=accept default=accept o1=accept OK
+  why: accept: redeemers[1] and withdrawals[1] are the entries of the staking script after other entries (:54-61)
+row acc-with-amount-nonzero-amount             expect=accept default=accept o1=accept OK
+  why: accept: the amount (:63 second callback argument) is not constrained by the library
+row rej-with-amount-no-withdrawal-entry        expect=reject default=reject o1=reject OK
+  why: reject: the redeemer is present but withdrawals is empty, expect Some(withdrawal_pair) fails (:59)
+row rej-with-amount-withdrawal-index-out-of-range expect=reject default=reject o1=reject OK
+  why: reject: list.at(withdrawals, 1) over a one-entry list is None (:59)
+row rej-with-amount-withdrawal-index-negative  expect=reject default=reject o1=reject OK
+  why: reject: a negative withdrawal index is None (:59)
+row rej-with-amount-withdrawal-wrong-credential expect=reject default=reject o1=reject OK
+  why: reject: withdrawals[0] is keyed another script, withdrawal_pair.1st == withdrawal_credential fails (:61)
+row rej-with-amount-withdrawal-index-at-other-entry expect=reject default=reject o1=reject OK
+  why: reject: withdrawals[1] holds the credential but index 0 is read (:59-61)
+row rej-with-amount-no-redeemers               expect=reject default=reject o1=reject OK
+  why: reject: list.at on the empty redeemers is None, expect Some fails (:54)
+row rej-with-amount-redeemer-wrong-hash        expect=reject default=reject o1=reject OK
+  why: reject: redeemers[0] is Withdraw of another script, the purpose equality fails (:57)
+row rej-with-amount-redeemer-key-credential    expect=reject default=reject o1=reject OK
+  why: reject: Withdraw(VerificationKey(hash)) is not Withdraw(Script(hash)) (:52, :57)
+row rej-with-amount-redeemer-mint-purpose      expect=reject default=reject o1=reject OK
+  why: reject: Mint(hash) is not Withdraw(Script(hash)) (:57)
+row div-with-amount-redeemer-index-points-at-spend expect=accept default=accept o1=accept OK
+  why: SOURCE REJECTS: redeemers[0] is the Spend entry, so the purpose equality fails (stake-validator.ak:54-57); the artifact looks the Withdraw(Script(hash)) purpose up by key and ACCEPTS because the entry exists at index 1 (the withdrawals leg is exact and holds)
+row div-with-amount-redeemer-index-out-of-range expect=accept default=accept o1=accept OK
+  why: SOURCE REJECTS: list.at(redeemers, 1) over a one-entry list is None (:54); the artifact ACCEPTS because the Withdraw(Script(hash)) entry exists
+row div-with-amount-redeemer-index-negative    expect=accept default=accept o1=accept OK
+  why: SOURCE REJECTS: a negative redeemer index is None (:54); the artifact ACCEPTS because the Withdraw(Script(hash)) entry exists
+row acc-withdraw-redeemer-at-index-0           expect=accept default=accept o1=accept OK
+  why: accept: redeemers[0] is keyed Withdraw(Script(hash)) (utils.ak:18-26), the redeemer goes to the harness accept (:33-38)
+row acc-withdraw-redeemer-at-index-1           expect=accept default=accept o1=accept OK
+  why: accept: redeemers[1] is keyed Withdraw(Script(hash)) after a Spend entry (utils.ak:18-26)
+row acc-withdraw-ignores-withdrawals           expect=accept default=accept o1=accept OK
+  why: accept: validate_withdraw reads no withdrawals, an empty withdrawals map is accepted (:27-39)
+row rej-withdraw-no-redeemers                  expect=reject default=reject o1=reject OK
+  why: reject: list.at on the empty redeemers is None (utils.ak:23)
+row rej-withdraw-wrong-hash                    expect=reject default=reject o1=reject OK
+  why: reject: Withdraw of another script, the purpose equality fails (utils.ak:24)
+row rej-withdraw-spend-purpose                 expect=reject default=reject o1=reject OK
+  why: reject: a Spend purpose is not Withdraw(Script(hash)) (utils.ak:24)
+row rej-withdraw-key-credential                expect=reject default=reject o1=reject OK
+  why: reject: Withdraw(VerificationKey(hash)) is not Withdraw(Script(hash)) (utils.ak:24)
+row div-withdraw-index-points-at-spend         expect=accept default=accept o1=accept OK
+  why: SOURCE REJECTS: redeemers[0] is the Spend entry (utils.ak:18-26); the artifact ACCEPTS because the Withdraw(Script(hash)) entry exists at index 1
+row div-withdraw-index-negative                expect=accept default=accept o1=accept OK
+  why: SOURCE REJECTS: a negative redeemer index is None (utils.ak:23); the artifact ACCEPTS because the entry exists
+row rej-malformed-redeemer-unknown-constructor expect=reject default=reject o1=reject OK
+  why: reject: harness redeemer with an unknown constructor index fails the strict decode (the library has no such export)
+row rej-non-spending-purpose                   expect=reject default=reject o1=reject OK
+  why: reject: harness spending shell, any other purpose fails closed at the dispatch tag
+rows_tested=37 accepts_matched=10 rejects_matched=22
+
+RESULT: CLAIM-VERIFIED PARTIAL

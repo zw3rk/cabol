@@ -6,65 +6,433 @@
    source-path: plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs
    source-sha256: 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c
    license: Apache-2.0
-   purpose: spending/minting
+   purpose: spending (the forwarding minting policy over the machine is library machinery with no authored conjunct in this file; the dual purpose is disclosed below and never swapped)
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-28
-   lane: w4-cu-150-pascard
-   reviewer: queued
+   date: 2026-12-09
+   lane: w3f-pascard-c1b
+   reviewer: queued (a senior review is pending; you never self-accept)
 
-   Stablecoin bank (plutus-apps use case, Plutus.Contracts.Stablecoin) under
-   the locked PasCard surface, shell 2 of style-guide PAS-17 (params before
-   purpose, no era clause; the CU-117/CU-137 shape; the spending clause pins
-   the half of the source's dual purpose this artifact renders). The source
-   pairs two on-chain components: a spending state-machine validator
-   (typedValidator, Stablecoin.hs:367-372, wrapping SM.mkValidator over
-   stablecoinStateMachine :361-365) whose transition chain (transition
-   :278-282 -> step :309-314 -> applyInput :288-306) carries the entire
-   policy, and the forwarding minting policy over it (the state's
-   bsMintingPolicyScript = V2.forwardingMintingPolicyHash typedValidator,
-   :149,161) that adds no policy content of its own - the stablecoin's and
-   reservecoin's mint/burn is authorized exactly when the spending validator
-   approves the same tx. The transition policy is what this single-program
-   artifact renders (one (**
-   RECORDED GAP (lane 88 r27 batch E2): both arms are bare accepts: they admit oracle-less and undercollateralized mints that the source step rejects (verifySignedMessageConstraints on the oracle-signed conversion rate, mustMintCurrency legs and isValidState reserve checks, Stablecoin.hs:283-335). The honest guards spell the oracle-rate verification plus the peg/reserve math and mint constraints, which have no surface form (no signature-message check, no mint field, no arithmetic/Value ops).
-   Value-proven fail-open on both arms on source-shaped scenarios at default and -O1
-   (r27 battery CU-150.prefail vs the current compiling form, runner reports
-   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
-   unit refuses instead of shipping it: the honest guard below spells the source
-   check, but the operand is inexpressible on the locked surface, so `pascard check`
-   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
-   diagnostic and no artifact is written. `pascard parse` still exits 0.
-   Battery refs: r27 battery CU-150.prefail (gap proof, CLAIM-NOT-VERIFIED) and
-   CU-150.json (refusal, CLAIM-VERIFIED).
+   plutus-apps use case Stablecoin, spending purpose, re-expressed over the
+   compositional PasCard surface (Wave 3f) on the ORIGINAL wire shape; the
+   earlier recorded gap is retired. The on-chain subject is the state
+   machine transition `transition` (Stablecoin.hs:279-282) over `step`
+   (:309-314) and `applyInput` (:289-306), compiled into the spending
+   validator through SM.mkStateMachine Nothing (:362) with isFinal _ =
+   False (:365). The pinned machinery (StateMachine/OnChain.hs:101-140)
+   finds the own input (else S0), runs the transition on the decoded
+   state and input (no result is S6) and, the state never being final,
+   demands S5: checkScriptContext of the transition's constraints plus
+   mustPayToTheScriptWithInlineDatum newData stateValue, where the new
+   state value is bankReservesValue (:274-276, :281): the reserves in the
+   base-currency asset class. The constraint checker (plutus-tx-constraints
+   Ledger/Tx/Constraints/OnChain/V2.hs:43-125) reads MustPayToAddress as
+   `vl leq valuePaidTo addr` (the sum over every output at the WHOLE
+   address, per asset) and, for an inline datum, as "SOME output carries a
+   datum equal to it" (the two halves are independent, row
+   acc-continuation-halves-independent); MustMintValue as valueOf mint
+   mph tn == v; MustIncludeDatumInTxWithHash as findDatum hash == the
+   datum; MustValidateInTimeRange as `toPlutusInterval interval contains`
+   the validity range.
+
+   Wire shapes (all derived from the source): BankState (:144-150, :441) =
+   Constr 0 [BC reserves, SC stablecoins, RC reservecoins, mph]; the
+   newtypes SC, RC and BC (:116-141) carry PlutusTx.unstableMakeIsData
+   (:437-440), which encodes a newtype as Constr 0 [x] (the template
+   treats newtypes like single-constructor data types), so every amount
+   in the state and in the action is wrapped; SCAction (:246-249, :443) =
+   MintStablecoin (0) | MintReserveCoin (1); Input (:263-267, :444) =
+   Constr 0 [action, SignedMessage]; SignedMessage (Oracle.hs, fetched at
+   the same commit) = Constr 0 [signature, message hash, datum];
+   Observation = Constr 0 [rational, time]; Rational is the pair (n, d)
+   (PlutusTx.Ratio ToData; fromBuiltinData rejects a zero denominator and
+   unsafeRatio normalises the sign and the gcd). The Stablecoin
+   parameters (:193-203) ride as twelve typed sidecar parameters
+   (r37-batteries/CU-150.params.json): OraclePk, FeeNum/FeeDen,
+   MinNum/MinDen, MaxNum/MaxDen, DefPrice, BasePol/BaseTok (the
+   base-currency asset class), ScName and RcName.
+
+   Oracle (:290, Oracle.hs verifySignedMessageConstraints): the Ed25519
+   signature over the message hash must verify under the oracle key (rows
+   rej-bad-signature, rej-wrong-oracle-key, rej-signature-over-other-hash),
+   the datum must decode as an Observation (a zero denominator fails, row
+   rej-rate-zero-denominator; a negative or unreduced denominator is
+   normalised, rows acc-rate-negative-denominator, acc-rate-unnormalized),
+   the transaction must carry that datum under the hash (rows
+   rej-datum-not-carried, rej-datum-other-under-hash) and the validity
+   range must start at or after the observation time (:305; rows
+   acc-validity-late-start, rej-validity-before-observation,
+   rej-validity-unbounded-lower).
+
+   Transition (:289-306). MintStablecoin: the price is the rate when no
+   stablecoin circulates, else min rate liabilities with liabilities = min
+   reserves (rate * stablecoins) (:237-243, :171-179; rows acc-mint-sc-first,
+   acc-mint-sc-existing, acc-mint-sc-price-from-liabilities).
+   MintReserveCoin: the price is equity / reservecoins when reservecoins
+   circulate, else the default price (:227-232; rows acc-mint-rc-first,
+   acc-mint-rc-existing). The new reserves are reserves + round (fees +
+   value) with fees = price * fee * |amount| and value = price * amount
+   (:255-260, :291-304; rows acc-redeem-sc, acc-redeem-rc), round being
+   half to even (rows acc-round-tie-even-down, acc-round-tie-even-up),
+   computed on exact integer fractions. The minted quantity of the coin's
+   token name under the state's forwarding policy must equal the action
+   amount (:298, :304; rows rej-mint-qty-wrong, rej-mint-wrong-token,
+   rej-mint-other-policy, rej-mint-missing). The new state must be valid
+   at the observed rate (:329-349): no negative reservecoins, reserves,
+   stablecoins or liabilities (rows rej-negative-reservecoins,
+   rej-negative-reserves, rej-negative-stablecoins,
+   rej-negative-liabilities) and, when stablecoins circulate, reserves
+   inside [minRatio, maxRatio] times the rate-valued stablecoins (rows
+   rej-below-min-reserve, rej-above-max-reserve, acc-band-at-min-boundary,
+   acc-band-at-max-boundary). The continuation pays the new reserves in
+   the base currency to the own input's address and some output carries the
+   new state inline (S5; rows rej-continuation-reserves-off-by-one,
+   rej-continuation-stablecoins-wrong, rej-continuation-policy-changed,
+   rej-continuation-datum-hash, rej-continuation-no-datum,
+   rej-continuation-value-short, rej-continuation-value-elsewhere,
+   acc-continuation-overpaid, acc-extra-outputs). A redeemer outside the
+   Input shape rejects (rows rej-unknown-action, rej-redeemer-bare-integer);
+   a missing own input fails S0 (row rej-own-input-missing) and a minting
+   context reaches no own input (row rej-minting-purpose).
+
+   The forwarding minting policy that actually mints the coins is library
+   machinery: only its effect on the mint field is constrained here, the
+   file's purpose stays spending and no purpose is swapped. The new state
+   is compared as Data after re-encoding: the artifact builds the
+   canonical serialisation of the new BankState from the decoded values and
+   compares it with the serialisation of each inline output datum.
+   Disclosed, not row-tested: a spent datum or redeemer carrying EXTRA
+   constructor fields (the typed decode demands the exact arity); a
+   zero or negative Stablecoin fee, ratio or default price parameter
+   (sane positive instances only); an empty validity range
+   (ledger-unreachable); error trace strings are not carried.
 *)
-program PlutusAppsUseCaseStablecoin;
+program PlutusAppsStablecoin;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; OraclePk: Bytes; FeeNum: Integer; FeeDen: Integer; MinNum: Integer; MinDen: Integer; MaxNum: Integer; MaxDen: Integer; DefPrice: Integer; BasePol: Bytes; BaseTok: Bytes; ScName: Bytes; RcName: Bytes;
 
 type
-  BankState = record
-    reserves: Integer;
-    stablecoins: Integer;
-    reservecoins: Integer;
-    mintingPolicyScript: PaymentKeyHash;
+  TValue = map of Bytes to map of Bytes to Integer;
+
+  { The newtype wrappers SC, RC and BC (:116-141) carry unstableMakeIsData
+    (:437-440): each is Constr 0 [x]. }
+  TBc = record [constr 0]
+    V: Integer;
   end;
+  TSc = record [constr 0]
+    V: Integer;
+  end;
+  TRc = record [constr 0]
+    V: Integer;
+  end;
+
+  { BankState (:144-150, :441): reserves, stablecoins, reservecoins and the
+    forwarding minting policy hash. }
+  TBank = record [constr 0]
+    Res: TBc;
+    Sc: TSc;
+    Rc: TRc;
+    Mph: Bytes;
+  end;
+
+  { SCAction (:246-249, :443): MintStablecoin | MintReserveCoin. }
+  TAct = (
+    MintSc [constr 0] (A: TSc),
+    MintRc [constr 1] (B: TRc)
+  );
+
+  { Rational = (numerator, denominator) as a pair (PlutusTx.Ratio ToData),
+    Observation (Oracle.hs makeIsDataIndexed) = Constr 0 [value, time]. }
+  TRate = record [constr 0]
+    N: Integer;
+    D: Integer;
+  end;
+  TObs = record [constr 0]
+    Rate: TRate;
+    Time: Integer;
+  end;
+
+  { SignedMessage (Oracle.hs makeIsDataIndexed) = Constr 0 [signature,
+    message hash, datum]; Input (:263-267, :444) = Constr 0 [action, signed
+    conversion rate]. }
+  TSigned = record [constr 0]
+    Sig: Bytes;
+    Hash: Bytes;
+    Payload: Data;
+  end;
+  TInput = record [constr 0]
+    Act: TAct;
+    Signed: TSigned;
+  end;
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+{ valuePaidTo ptx addr = mconcat (outputsAt addr): the sum of one asset over
+  every output at the whole Address. }
+function PaidTo(const Addr: Data; const P: Bytes; const N: Bytes): Integer;
+var
+  O: TTxOut;
+  S: Integer;
+begin
+  S := 0;
+  for O in ctx.TxInfo.Outputs do
+    if O.Address = Addr then
+      S := S + ValueQtyOf(O.ValueData, P, N);
+  PaidTo := S
+end;
+
+{ The datum half of the continuation (OnChain/V2.hs:117-121): SOME output
+  carries the inline datum equal to the new state; Data equality is equality
+  of the canonical serialisation. }
+function SomeOutputCarries(const Want: Bytes): Boolean;
+var
+  O: TTxOut;
+  Found: Integer;
+begin
+  Found := 0;
+  for O in ctx.TxInfo.Outputs do
+    if O.HasInlineDatum then
+      if Serialise(O.InlineDatum) = Want then
+        Found := 1;
+  SomeOutputCarries := Found = 1
+end;
+
+{ The lower half of [L, ...) (ValidityInterval.hs:72-76, :98-101):
+  mustValidateInTimeRange (Interval.from obsTime) (:305). }
+function LowerFence(const L: Integer): Boolean;
+var
+  Iv: TInterval;
+  Ok: Boolean;
+begin
+  Iv := ctx.TxInfo.Validity as TInterval;
+  Ok := false;
+  case Iv.Lo.Ext of
+    NegInf: Ok := false;
+    Finite(T): Ok := T >= L;
+    PosInf: Ok := true
+  end;
+  LowerFence := Ok
+end;
+
+{ PlutusTx.Ratio.round (half to even) of N/D for D > 0. }
+function RoundHalfEven(const N: Integer; const D: Integer): Integer;
+var
+  P, Q, R, Twice, Res: Integer;
+begin
+  if N >= 0 then
+    P := N
+  else
+    P := 0 - N;
+  Q := P div D;
+  R := P - Q * D;
+  Twice := R * 2;
+  if Twice > D then
+    Res := Q + 1
+  else if Twice < D then
+    Res := Q
+  else if Q mod 2 = 0 then
+    Res := Q
+  else
+    Res := Q + 1;
+  if N >= 0 then
+    RoundHalfEven := Res
+  else
+    RoundHalfEven := 0 - Res
+end;
+
+{ A BankState as canonical Data serialisation: Constr 0 [Constr 0 [res],
+  Constr 0 [sc], Constr 0 [rc], mph]. }
+function SerWrapped(const X: Integer): Bytes;
+begin
+  SerWrapped := Append(Hex('d8799f'), Append(Serialise(IData(X)), Hex('ff')))
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: BankState;
+  Spend   : PlutusV3.SpendingScript;
+  D       : TBank;
+  Inp     : TInput;
+  Obs     : TObs;
+  Own     : Data;
+  In      : Data;
+  Found   : Integer;
+  RN, RD  : Integer;
+  Res0, Sc0, Rc0 : Integer;
+  Amt, AbsAmt    : Integer;
+  PN, PD, LN, LD, EqN : Integer;
+  Delta, NewRes, NewSc, NewRc : Integer;
+  MintTok : Bytes;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as BankState;
-  case ctx.Redeemer of
-    constr 0:
-      require(MintStablecoinKeepsPegWithOracleRate(ctx.TxInfo, D.reserves));
-      accept;
-    constr 1:
-      require(MintReserveCoinKeepsPegWithOracleRate(ctx.TxInfo, D.reserves));
-      accept;
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D := Spend.Datum as TBank;
+  Inp := ctx.Redeemer as TInput;
+
+  { findOwnInput (OnChain.hs:107): the input of the spent reference, else S0. }
+  Found := 0;
+  Own := Spend.TxOutRef;
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+      if Found = 0 then
+      begin
+        Found := 1;
+        Own := In
+      end;
+  require(Found = 1);
+
+  { verifySignedMessageConstraints (Stablecoin.hs:290, Oracle.hs:111-117,
+    159-167): the oracle signature over the message hash (checkSignature,
+    verifyEd25519Signature), then the datum decodes as an Observation
+    (checkHashConstraints; a zero denominator fails the Rational decode)
+    and the transaction carries that datum under the hash (Lc,
+    OnChain/V2.hs:112-114). }
+  require(VerifyEd25519(OraclePk, Inp.Signed.Hash, Inp.Signed.Sig));
+  Obs := Inp.Signed.Payload as TObs;
+  RN := Obs.Rate.N;
+  RD := Obs.Rate.D;
+  require(not (RD = 0));
+  if RD < 0 then
+  begin
+    RN := 0 - RN;
+    RD := 0 - RD
   end;
+  case TxDatumByHash(ctx.TxInfo, Inp.Signed.Hash) of
+    Some(DC): require(DC = Inp.Signed.Payload);
+    None: reject
+  end;
+
+  { dateConstraints (:305): the validity range starts at or after the
+    observation time. }
+  require(LowerFence(Obs.Time));
+
+  Res0 := D.Res.V;
+  Sc0 := D.Sc.V;
+  Rc0 := D.Rc.V;
+  Amt := 0;
+  AbsAmt := 0;
+  PN := 0;
+  PD := 1;
+  LN := 0;
+  LD := 1;
+  EqN := 0;
+  NewSc := Sc0;
+  NewRc := Rc0;
+  MintTok := '';
+  case Inp.Act of
+    MintSc(A):
+      begin
+        Amt := A.V;
+        MintTok := ScName;
+        NewSc := Sc0 + Amt;
+        { stablecoinNominalPrice (:237-243): the rate when no stablecoin
+          circulates, else min rate liabilities with liabilities =
+          min reserves (rate * stablecoins) (:171-179). }
+        if Sc0 = 0 then
+        begin
+          PN := RN;
+          PD := RD
+        end
+        else
+        begin
+          if Res0 * RD <= RN * Sc0 then
+          begin
+            LN := Res0;
+            LD := 1
+          end
+          else
+          begin
+            LN := RN * Sc0;
+            LD := RD
+          end;
+          if RN * LD <= LN * RD then
+          begin
+            PN := RN;
+            PD := RD
+          end
+          else
+          begin
+            PN := LN;
+            PD := LD
+          end
+        end
+      end;
+    MintRc(B):
+      begin
+        Amt := B.V;
+        MintTok := RcName;
+        NewRc := Rc0 + Amt;
+        { reservecoinNominalPrice (:227-232): equity / reservecoins when
+          reservecoins circulate, else the default price. }
+        if Rc0 = 0 then
+        begin
+          PN := DefPrice;
+          PD := 1
+        end
+        else
+        begin
+          if Res0 * RD <= RN * Sc0 then
+            EqN := 0
+          else
+            EqN := Res0 * RD - RN * Sc0;
+          PN := EqN;
+          PD := RD * Rc0;
+          if PD < 0 then
+          begin
+            PN := 0 - PN;
+            PD := 0 - PD
+          end
+        end
+      end
+  end;
+
+  { applyInput (:289-306): newReserves = reserves + round (fees + value)
+    with fees = price * fee * |amount| (calcFees :255-260) and value =
+    price * amount; the mint constraint is mustMintCurrency over the
+    state's forwarding policy and the coin's token name (:298, :304). }
+  if Amt < 0 then
+    AbsAmt := 0 - Amt
+  else
+    AbsAmt := Amt;
+  require(FeeDen > 0);
+  Delta := RoundHalfEven(PN * (FeeNum * AbsAmt + Amt * FeeDen), PD * FeeDen);
+  NewRes := Res0 + Delta;
+  require(MintQty(ctx.TxInfo, D.Mph, MintTok) = Amt);
+
+  { isValidState (:329-349) on the new state at the observed rate: no
+    negative reservecoins, reserves, stablecoins or liabilities, then the
+    reserve band when stablecoins circulate. Equity is never negative
+    (liabilities are at most the reserves). }
+  require(NewRc >= 0);
+  require(NewRes >= 0);
+  require(NewSc >= 0);
+  require(RN * NewSc >= 0);
+  if not (NewSc = 0) then
+  begin
+    require(NewRes * (MinDen * RD) >= (MinNum * RN) * NewSc);
+    require(NewRes * (MaxDen * RD) <= (MaxNum * RN) * NewSc)
+  end;
+
+  { S5: the new state is paid back to the own address with its reserves in
+    the base currency (bankReservesValue :274-276, toSmState :281) and some
+    output carries it as the inline datum. }
+  require(PaidTo(Own.Output.Address, BasePol, BaseTok) >= NewRes);
+  require(SomeOutputCarries(
+    Append(Hex('d8799f'),
+    Append(SerWrapped(NewRes),
+    Append(SerWrapped(NewSc),
+    Append(SerWrapped(NewRc),
+    Append(Serialise(BData(D.Mph)),
+           Hex('ff'))))))));
+  accept
 end.

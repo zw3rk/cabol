@@ -19,14 +19,16 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PlutusAppsUseCaseStablecoin | params: [Context] | body: [case]
-- controller r1 gate fix (2026-09-28): fresh fix lane repaired the grammar defect flagged by this gate
+- (retired form, superseded w3f) controller r1 gate fix (2026-09-28): fresh fix lane repaired the grammar defect flagged by this gate
   (CU-146: second enum removed — the grammar admits one action type; CU-150: invented bare
   `require Datum.x >= 0` requirements removed, legs recorded fail-open; CU-153: reserved-word
   constructor `Add` renamed `AddLiquidity`, wire tag unchanged). Controller re-gated: exit 0 parsed-clean.
   Recorded here and in the coverage row; senior reviewers re-review the final bytes.
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-150: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-150.prefail value-proves the pre-r27 form fail-open (bare accepts admit oracle-less/undercollateralized mints); oracle-sig + mint + reserve math inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (51:15), no artifact. R27 battery CU-150.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3f) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-150.prefail value-proves the pre-r27 form fail-open (bare accepts admit oracle-less/undercollateralized mints); oracle-sig + mint + reserve math inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (51:15), no artifact. R27 battery CU-150.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3f (2026-12-09): FAITHFUL. `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 (artifacts shipped, params sidecar r37-batteries/CU-150.params.json); value battery r37-batteries/CU-150.json CLAIM-VERIFIED FAITHFUL (46 rows: 17 accepts, 29 rejects; rows acc-mint-sc-first, acc-mint-sc-existing, acc-mint-sc-price-from-liabilities, acc-mint-rc-first, acc-mint-rc-existing, acc-redeem-sc, acc-redeem-rc, acc-round-tie-even-down, acc-round-tie-even-up, acc-band-at-min-boundary, acc-band-at-max-boundary, acc-rate-negative-denominator, acc-rate-unnormalized, acc-validity-late-start, acc-continuation-overpaid, acc-extra-outputs, acc-continuation-halves-independent, rej-bad-signature, rej-wrong-oracle-key, rej-signature-over-other-hash, rej-datum-not-carried, rej-datum-other-under-hash, rej-rate-zero-denominator, rej-validity-before-observation, rej-validity-unbounded-lower, rej-mint-qty-wrong, rej-mint-wrong-token, rej-mint-other-policy, rej-mint-missing, rej-below-min-reserve, rej-above-max-reserve, rej-negative-stablecoins, rej-negative-reservecoins, rej-negative-reserves, rej-negative-liabilities, rej-continuation-reserves-off-by-one, rej-continuation-stablecoins-wrong, rej-continuation-policy-changed, rej-continuation-datum-hash, rej-continuation-no-datum, rej-continuation-value-short, rej-continuation-value-elsewhere, rej-unknown-action, rej-redeemer-bare-integer, rej-own-input-missing, rej-minting-purpose) through the pinned pluc; runner reports RESULT: CLAIM-VERIFIED FAITHFUL.
+- superseded: the r27 refusal record and the r27 prefail probe are retired history (superseded_by pointers in r27-batteries/); the live claim rests on r37-batteries/CU-150.json above.
 
 ## adabasic
 

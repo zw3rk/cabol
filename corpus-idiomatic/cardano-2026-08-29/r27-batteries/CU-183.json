@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'LenderDepositsFiftyAdaLoanExactly'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (amounts pinned only by spent datum, relative-240 fence unenforceable); exact-amount/timeout legs inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open (amounts pinned only by spent datum, relative-240 fence unenforceable); exact-amount/timeout legs inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-183.json (Wave 3f (lane w3f): CU-183 re-expressed as the Marlowe semantics validator over the instance stage ABI - interval, reduction, exact deposits, role-token authorization, role payouts, continuation value and datum, single satisfaction; 97-row FAITHFUL battery)"
 }

@@ -1,123 +1,4 @@
 (**
-   OpShin example liquidity pool (examples/smart_contracts/liquidity_pool.py)
-   under the locked PasCard surface, spending purpose, shell 2 of
-   style-guide PAS-17 (params before purpose, no era clause; the
-   CU-106/CU-107 opshin sibling shape: const + action enum + case
-   dispatch). The source is a constant-product AMM pool spend validator
-   whose datum PoolState [im_pool_params, up_pool_params,
-   global_liquidity_tokens, spent_for] (liquidity_pool.py:181-187)
-   carries the immutable token quadruple, the upgradeable fee/auth/
-   license parameters, the LP supply, and the spent-for reference; the
-   redeemer PoolAction (:323) dispatches four state transitions:
-   SwapAsset, AddLiquidity, RemoveLiquidity, PoolUpgrade. The source's
-   own docstring pins it as an upgradeability demo, not production code
-   (:1-4, :613); that framing is preserved, not judged.
-
-   Purpose: get_spending_purpose asserts isinstance-Spending
-   (:604-607, called :615); the declared `purpose spending` clause is
-   this surface's structural form of that leg - a non-spending
-   invocation never reaches a purpose-spending program. The dead
-   get_minting_purpose helper (:598-601) is defined but never called;
-   the source's only reachable purpose is spending, and none is
-   swapped. The own-input/purpose match
-   (own_input_info.out_ref == purpose.tx_out_ref, :620-623) is the
-   spending boundary's own-input reading, structural on this surface
-   (the CU-112 own_spent_utxo reading); pool_output_index (:625)
-   selects the continuing output no evidenced accessor reaches.
-
-   Redeemer ABI: the source pins explicit CONSTR_IDs - SwapAsset = 1
-   (:289), AddLiquidity = 2 (:299), RemoveLiquidity = 3 (:308),
-   PoolUpgrade = 4 (:317) - and the source has no Constr 0 redeemer.
-   The enum keeps the source CONSTR_ID order,
-   (SwapAsset, AddLiquidity, RemoveLiquidity, PoolUpgrade), but this
-   surface binds the first declared constructor to Constr 0 (PAS-18),
-   so every constructor shifts down one wire position. Every
-   mismatched landing is fail-closed (below): a source
-   SwapAsset(1)/AddLiquidity(2)/RemoveLiquidity(3) redeemer lands on
-   the neighboring fail-closed branch and rejects, and a source
-   PoolUpgrade(4) matches no branch and rejects, mirroring the
-   source's own unknown-redeemer `assert False` (:642-643); the
-   shift therefore cannot loosen any class. The per-field redeemer
-   payloads (input/output indices, amounts, swap token) have no
-   constructor-payload form (PAS-15(3); PAS-13) and carry no operands
-   into the policy.
-
-   Datum ABI: PoolState is not declared. Its nested
-   ImmutablePoolParams/UpgradeablePoolParams records hold Token
-   quadruples, a Fraction fee, a PolicyId, and a Union[TxOutRef,
-   Nothing] (:163-178) - no declarable field types on this surface
-   (PAS-15(3)/(8)/(10)) - and its two Integer-typed fields
-   (global_liquidity_tokens; last_applied_proposal_id, nested) feed
-   only inexpressible legs, so no field is fabricated or relocated
-   (PAS-21(3); the CU-104/CU-113 no-landing-place wording). The
-   source's own_datum_unsafe + check_integrity datum resolution
-   (:618-619) rejects a missing or malformed datum; that rejection is
-   not carried (no datum binding is declared). check_integrity on the
-   redeemer (:617) is absorbed into the typed enum binding.
-
-   Recorded capability gaps, not silences - every policy leg of all
-   four branches is below the expressive subset. The license gate
-   check_valid_license_present (:333-345), applied to the three
-   liquidity/swap branches but not the upgrade branch (:626-641),
-   reads the expiry from the license token name's bytes 16:32 decoded
-   big-endian (license_validity_from_name, :326-330) out of an
-   index-addressed input and demands the validity range strictly
-   before it (before_ext, :264-269): no input-by-index access, no
-   byte slicing, no big-endian decode, and no upper-bound validity
-   predicate is evidenced on this surface (PAS-10). The x-y-k
-   liquidity math with its LP mint/burn quantities
-   (check_change_liquidity, :348-437), the fee-charged
-   constant-product swap pricing (check_swap, :440-511), and the
-   upgrade tally leg (check_upgrade, :527-592) need fractions and
-   arithmetic beyond the evidenced comparison (PAS-15(11): comparison
-   covers >= and =, CU-022/CU-058) and the multi-asset
-   Value algebra check_greater_or_equal_value/add_value with their
-   merge helpers (:24-32, :58-134) (PAS-15(12)). The mint-field
-   checks check_mint_exactly_n_with_name / check_mint_exactly_nothing
-   (:35-55) need mint-value lookup and quantity comparison - PAS-11
-   bars invented mint accessors, and the evidenced
-   MintsExactlyOne/AuthoritySpent guards are deliberately not reused:
-   they would fabricate quantity and reference conditions the source
-   never states (the CU-104/CU-113 wording). The upgrade leg's
-   continuing-datum reconstruction with Option dispatch over
-   old_pool_nft/new_pool_params/new_pool_address (:555-592) needs
-   datum construction and Option forms (PAS-15(3)/(8));
-   winning_tally_result (:203-221) is itself the source's documented
-   dummy ("replace with actual tally logic") returning the no-op
-   proposal, and its tally-input read and integrity check die with
-   the same gaps. The helper algebra (subtract_value/add_value,
-   fractions, interval comparisons, merge_without_duplicates,
-   EMPTY_* constants) is library plumbing whose every use sits in the
-   dropped legs (PAS-15(7)); the opshin imports (:6-9) are plumbing,
-   not policy. Assert message strings are dropped (a failed require
-   aborts; no reject channel, PAS-07/PAS-15(4)). Source quirk
-   recorded: at :593-595 the missing `assert` removes only the outer
-   message wrapper - the call is live, and
-   check_greater_or_equal_value's internal per-token asserts
-   (source :30-32) enforce output-value >= input-value on the
-   upgrade leg (had `assert` been present, the call's None result
-   would make the upgrade always fail). The check remains
-   inexpressible here (PAS-15(12)) and the branch still fails
-   closed, so the artifact is unchanged.
-
-   Posture: every branch is load-bearing - each authorizes pool-value
-   movement (swap, deposit, withdraw) or a governed parameter rewrite
-   - so documented fail-open (PAS-19(c)) is barred; each branch fails
-   closed per PAS-19(b) with the CU-106 mechanism: it requires the
-   signature of the 56-zero const nobody (PAS-21(3) instantiation
-   placeholder, not a source value), which no real key satisfies.
-   The source pins no signer, deadline, or literal; none is added
-   beyond the placeholder.
-
-   Net acceptance relation against the source: strictly stronger.
-   The artifact accepts nothing - every well-formed redeemer lands on
-   a fail-closed branch or matches no branch - while the source
-   accepts correctly licensed, correctly priced pool operations;
-   source-rejected transactions are rejected here too, so no class is
-   loosened. The disclosed cost is the pool's entire liveness: the
-   fee-charged swap, deposit, withdraw, and governed-upgrade paths
-   are all unreachable on this artifact.
-
    unit-id: CU-103-opshin-example-liquidity-pool
    corpus-row: CC-0103
    source-repo: OpShin/opshin
@@ -127,64 +8,414 @@
    license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-28
-   lane: w4-cu-0103-pascard
+   date: 2026-09-27
+   lane: w3f-cu-103-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-    r27 lane-88 C6 refusal: the corpus form is vacuous fail-closed
-    (SignedBy of the 56-zero key in all four arms rejects every pool
-    operation the source accepts) while every policy leg of all four
-    branches is below the surface (license gate, x-y-k math, fee pricing,
-    upgrade tally), so the unit refuses instead of shipping the vacuous
-    case: all four arms keep their corpus legs byte-identical and append an
-    honest gate per arm spelling that arm's inexpressible core leg --
-    require(SwapPricedCorrectly(ctx.TxInfo, ctx.Redeemer)) for SwapAsset
-    (check_swap, liquidity_pool.py:440-511),
-    require(LiquidityChangePriced(ctx.TxInfo, ctx.Redeemer)) for
-    Add/RemoveLiquidity (check_change_liquidity, :348-437), and
-    require(PoolUpgradeTallied(ctx.TxInfo, ctx.Redeemer)) for PoolUpgrade
-    (check_upgrade, :527-592); the redeemer stands in as a shape placeholder
-    and no key is fabricated (PAS-21(3)). `pascard parse` stays exit 0;
-    `pascard check` and `pascard compile` (default and -O1) refuse with the
-    located [PASC-EP-E008] unknown-predicate diagnostic (174:15, first of
-    the four arm gates) and no artifact is written. Batteries:
-    CU-103.prefail (fail-closed proof) and CU-103 (refusal).
+
+   OpShin upgradeable AMM pool (liquidity_pool.py), re-expressed over the
+   compositional surface on the original wire shape (Wave 3f, lane w3f): the
+   r27 refusal form is retired. The validator (:610-643) is a spending script
+   over a PoolState datum and a PoolAction redeemer; the wire is the V3
+   ScriptContext of opshin.ledger.api_v3 (the file's `opshin.prelude` import
+   resolves to api_v3 at the pinned commit). The library semantics are read
+   from the pinned repo, not from memory: Fraction is CONSTR_ID 1, ceil_fraction
+   is (num + den - sign(den)) // den with sign(0) = 1 and floor_fraction is
+   num // den (opshin/std/fractions.py), Nothing is CONSTR_ID 6 and Token
+   CONSTR_ID 0 (opshin/prelude.py), before_ext follows compare_extended and the
+   closure rule of opshin/ledger/interval.py; floor division is Plutus
+   divideInteger, rendered as the truncating quotient corrected by the remainder
+   sign (this backend's `div` is quotientInteger).
+
+   Wire shapes: PoolState = Constr 0 [ImmutablePoolParams, UpgradeablePoolParams,
+   global_liquidity_tokens, spent_for (a TxOutRef = Constr 0 [tx id, index] itself, as OpShin
+   encodes a union, or Nothing = Constr 6)]; ImmutablePoolParams = Constr 0 [token_a, token_b, pool_nft,
+   pool_lp_token] (Token = Constr 0 [policy, name]); UpgradeablePoolParams =
+   Constr 0 [fee (Fraction), auth_nft, license_policy_id, last_applied_proposal_id];
+   PoolAction = SwapAsset (Constr 1) | AddLiquidity (Constr 2) | RemoveLiquidity
+   (Constr 3) | PoolUpgrade (Constr 4), each carrying the license/pool/output
+   input indices. All decode strictly (check_integrity).
+
+   Validator flow: the own input is inputs[pool_input_index] and its ref must be
+   the purpose ref; the own output is outputs[pool_output_index]. A license
+   token must be present for add/remove liquidity and swaps: the FIRST token name
+   of the license policy in the license input, its bytes 16..32 read big-endian
+   as the expiry, and before_ext(validity range, expiry) (the upper bound is
+   before the expiry, or equal and open; a negative-infinite upper bound is
+   before, a positive-infinite one is not). AddLiquidity: delta_a > 0,
+   deposit_b = floor(delta_a * pool_b / pool_a) + 1, minted = floor(global *
+   delta_a / pool_a). RemoveLiquidity: burn < 0, deposit = ceil(burn * pool /
+   global) per token (negative), minted = burn. SwapAsset: amount > 0; the
+   swapped token equal to token_a deposits a plus ceil(fee * amount) and takes
+   -floor((pool_b - pool_a * pool_b / (pool_a + amount))) of b; any other token is
+   treated as b. Add/remove require exactly that many lp tokens and nothing
+   else minted under the lp policy; swaps and upgrades require none. Every
+   branch then requires the new value to cover, per asset, the previous
+   quantity plus the pool's two token deltas, the same address, and the output
+   to carry inline State(im, up, global', spent_for = the input ref). The
+   file's winning_tally_result is a dummy (:203-221): PoolUpgrade upgrades all
+   pools, keeps the parameters and bumps the proposal id to last + 1, with no
+   license check and a value that must not decrease.
+
+   FAITHFUL (lane w3f, value-proven, r37-batteries/CU-103.json): every battery
+   row matches the source verdict at default and -O1. Add rows: acc-add-valid,
+   acc-add-floors, rej-add-deposit-b-short, rej-add-mint-too-few, rej-add-
+   other-lp-token-minted, rej-add-datum-spent-for-missing, rej-add-license-
+   expired-closed-upper, acc-add-license-boundary-open, acc-add-license-first-
+   name-decides. Remove rows: acc-remove-valid, acc-remove-ceil-nonexact, rej-
+   remove-ceil-nonexact-short, rej-remove-burn-positive. Swap rows: acc-swap-a,
+   acc-swap-b, acc-swap-other-token-treated-as-b, rej-swap-a-takes-too-much,
+   rej-swap-lp-minted. Upgrade rows: acc-upgrade-valid, rej-upgrade-value-
+   decreases, rej-upgrade-proposal-id-not-bumped. Dispatch rows: rej-datum-
+   absent, rej-redeemer-unknown-tag, rej-purpose-minting.
+
+   Disclosed corners: when token_a and token_b share a policy id the source's
+   `{policy_a: {name_a: x}, policy_b: {name_b: y}}` dict literal collapses to one
+   entry in OpShin; the artifact applies both deltas, and no row uses a shared
+   policy; negative list indices are not exercised; the raw validity range is
+   decoded for every action (the upgrade does not read it in the source); trace
+   and assertion messages are dropped (no message channel).
+
+   (retired form, superseded w3f) lane 88 r27 RECORDED GAP: the guards were
+   fixed-policy predicates with no spelling for the pool state, the fraction
+   arithmetic, the value coverage or the license expiry; the unit refused.
 *)
 program OpshinExampleLiquidityPool;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+type
+  TValue = map of Bytes to map of Bytes to Integer;
+
+  { OutputReference (V3): Constr 0 [TxId, Index]. }
+  TOutRef = record [constr 0]
+    TxId: Bytes;
+    Idx: Integer;
+  end;
+
+  { Token (opshin.prelude): Constr 0 [policy_id, token_name]. }
+  TToken = record [constr 0]
+    Pol: Bytes;
+    Name: Bytes;
+  end;
+
+  { Fraction (opshin.std.fractions): CONSTR_ID 1. }
+  TFraction = record [constr 1]
+    Num: Integer;
+    Den: Integer;
+  end;
+
+  { ImmutablePoolParams (liquidity_pool.py:164-170). }
+  TImParams = record [constr 0]
+    TokenA: TToken;
+    TokenB: TToken;
+    PoolNft: TToken;
+    PoolLp: TToken;
+  end;
+
+  { UpgradeablePoolParams (:173-180). }
+  TUpParams = record [constr 0]
+    Fee: TFraction;
+    AuthNft: TToken;
+    License: Bytes;
+    LastApplied: Integer;
+  end;
+
+  { Union[TxOutRef, Nothing] (OpShin encodes a union as the member itself): a
+    TxOutRef is Constr 0 [tx id, index] and Nothing is CONSTR_ID 6
+    (opshin.prelude). }
+  TMaybeRef = (
+    SpentRef [constr 0] (Tx: Bytes; Ix: Integer),
+    SpentNone [constr 6]
+  );
+
+  { PoolState (:182-189). }
+  TPoolState = record [constr 0]
+    Im: TImParams;
+    Up: TUpParams;
+    Global: Integer;
+    SpentFor: TMaybeRef;
+  end;
+
+  { PoolAction (:288-322, the CONSTR_IDs 1, 2, 3, 4). }
+  TPoolAction = (
+    SwapAsset [constr 1] (SLi: Integer; SPi: Integer; SPo: Integer; SToken: TToken; SAmount: Integer),
+    AddLiquidity [constr 2] (ALi: Integer; API: Integer; APo: Integer; ADeposit: Integer),
+    RemoveLiquidity [constr 3] (RLi: Integer; RPi: Integer; RPo: Integer; RBurn: Integer),
+    PoolUpgrade [constr 4] (UPi: Integer; UPo: Integer; UTally: Integer)
+  );
+
+  { The raw validity range; before_ext reads the upper bound with its closure. }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+{ sign (opshin.std.math): -1 for a negative number, else 1 (also for 0). }
+function Sign(const A: Integer): Integer;
+begin
+  if A < 0 then
+    Sign := -1
+  else
+    Sign := 1
+end;
+
+{ x // y, the Python floor division (Plutus divideInteger): the truncating
+  quotient, one lower when the remainder is non-zero and its sign differs from
+  the divisor's. A zero divisor aborts, as ZeroDivisionError does. }
+function FloorDiv(const X: Integer; const Y: Integer): Integer;
+var
+  Q: Integer;
+  R: Integer;
+begin
+  Q := X div Y;
+  R := X mod Y;
+  if ((R < 0) and (Y > 0)) or ((R > 0) and (Y < 0)) then
+    Q := Q - 1;
+  FloorDiv := Q
+end;
+
+{ ceil_fraction (opshin.std.fractions): (num + den - sign(den)) // den. }
+function CeilDiv(const N: Integer; const D: Integer): Integer;
+begin
+  CeilDiv := FloorDiv(N + D - Sign(D), D)
+end;
+
+{ The quantity of the token in the value: value.get(policy, empty).get(name, 0). }
+function AmountOf(const T: TToken; const V: TValue): Integer;
+begin
+  AmountOf := ValueQtyOf(V, T.Pol, T.Name)
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
+  D: TPoolState;
+  Act: TPoolAction;
+  OwnRef: TOutRef;
+  Iv: TInterval;
+  Own: Data;
+  Lic: Data;
+  PrevV: TValue;
+  LicV: TValue;
+  NewV: TValue;
+  O: TTxOut;
+  E: Entry;
+  F: Entry;
+  Li: Integer;
+  Pi: Integer;
+  Po: Integer;
+  Upgrade: Boolean;
+  PoolA: Integer;
+  PoolB: Integer;
+  Delta: Integer;
+  DepA: Integer;
+  DepB: Integer;
+  MintKind: Integer;
+  MintN: Integer;
+  NewGlobal: Integer;
+  NewUp: TUpParams;
+  Want: TPoolState;
+  HasName: Boolean;
+  LName: Bytes;
+  Expiry: Integer;
+  Before: Boolean;
+  Cnt: Integer;
+  Hit: Boolean;
+  Need: Integer;
+  Ok: Boolean;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
-      require(SwapPricedCorrectly(ctx.TxInfo, ctx.Redeemer));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, nobody));
-      require(LiquidityChangePriced(ctx.TxInfo, ctx.Redeemer));
-      accept;
-    constr 2:
-      require(SignedBy(ctx.TxInfo, nobody));
-      require(LiquidityChangePriced(ctx.TxInfo, ctx.Redeemer));
-      accept;
-    constr 3:
-      require(SignedBy(ctx.TxInfo, nobody));
-      require(PoolUpgradeTallied(ctx.TxInfo, ctx.Redeemer));
-      accept;
-  end;
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        Act := ctx.Redeemer as TPoolAction;
+        D := Spend.Datum as TPoolState;
+        OwnRef := Spend.TxOutRef as TOutRef;
+        Own := Spend.TxOutRef;
+        Lic := Spend.TxOutRef;
+        LicV := ctx.TxInfo.MintData;
+        HasName := false;
+        LName := '';
+        Expiry := 0;
+        Before := false;
+        Iv := ctx.TxInfo.Validity as TInterval;
+        Upgrade := false;
+        Li := 0;
+        Pi := 0;
+        Po := 0;
+        DepA := 0;
+        DepB := 0;
+        MintKind := 1;
+        MintN := 0;
+        NewGlobal := D.Global;
+        NewUp := D.Up;
+        PoolA := 0;
+        PoolB := 0;
+        Delta := 0;
+        { Indices of the own input and output (:620-625). }
+        case Act of
+          SwapAsset(Sl, Sp, So, St, Sa):
+            begin
+              Li := Sl;
+              Pi := Sp;
+              Po := So
+            end;
+          AddLiquidity(Al, Ap, Ao, Ad):
+            begin
+              Li := Al;
+              Pi := Ap;
+              Po := Ao
+            end;
+          RemoveLiquidity(Rl, Rp, Ro, Rb):
+            begin
+              Li := Rl;
+              Pi := Rp;
+              Po := Ro
+            end;
+          PoolUpgrade(Up0, Uo0, Ut0):
+            begin
+              Upgrade := true;
+              Pi := Up0;
+              Po := Uo0
+            end
+        end;
+        { own_input_info.out_ref == purpose.tx_out_ref (:620-624). }
+        Own := ListAt(ctx.TxInfo.Inputs, Pi);
+        require(Own.OutRef = Spend.TxOutRef);
+        PrevV := Own.ValueData;
+        { The amounts of the pool's two tokens in the pool input. }
+        PoolA := AmountOf(D.Im.TokenA, PrevV);
+        PoolB := AmountOf(D.Im.TokenB, PrevV);
+        case Act of
+          SwapAsset(Sl1, Sp1, So1, St1, Sa1):
+            begin
+              { check_swap (:440-525): the amount is positive; a token equal
+                to token_a deposits a (plus the fee) and takes b, any other
+                token deposits b and takes a. }
+              require(Sa1 > 0);
+              if St1 = D.Im.TokenA then
+              begin
+                DepA := Sa1 + CeilDiv(D.Up.Fee.Num * Sa1, D.Up.Fee.Den);
+                DepB := -FloorDiv(PoolB * (PoolA + Sa1) - PoolA * PoolB, PoolA + Sa1)
+              end
+              else
+              begin
+                DepB := Sa1 + CeilDiv(D.Up.Fee.Num * Sa1, D.Up.Fee.Den);
+                DepA := -FloorDiv(PoolA * (PoolB + Sa1) - PoolA * PoolB, PoolB + Sa1)
+              end;
+              MintKind := 1
+            end;
+          AddLiquidity(Al1, Ap1, Ao1, Ad1):
+            begin
+              { Follows theorem 2 of the x-y-k paper (:361-378). }
+              require(Ad1 > 0);
+              DepA := Ad1;
+              DepB := FloorDiv(Ad1 * PoolB, PoolA) + 1;
+              MintN := FloorDiv(D.Global * Ad1, PoolA);
+              NewGlobal := D.Global + MintN;
+              MintKind := 0
+            end;
+          RemoveLiquidity(Rl1, Rp1, Ro1, Rb1):
+            begin
+              require(Rb1 < 0);
+              DepA := CeilDiv(Rb1 * PoolA, D.Global);
+              DepB := CeilDiv(Rb1 * PoolB, D.Global);
+              MintN := Rb1;
+              NewGlobal := D.Global + MintN;
+              MintKind := 0
+            end;
+          PoolUpgrade(Up1, Uo1, Ut1):
+            begin
+              { The tally is the dummy winning_tally_result (:203-221): upgrade
+                all pools, keep the parameters, proposal id last + 1. }
+              NewUp := TUpParams(D.Up.Fee, D.Up.AuthNft, D.Up.License, D.Up.LastApplied + 1);
+              MintKind := 1
+            end
+        end;
+        { check_valid_license_present (:333-346): not for the upgrade. }
+        if not Upgrade then
+        begin
+          Lic := ListAt(ctx.TxInfo.Inputs, Li);
+          LicV := Lic.ValueData;
+          for E in MapEntries(LicV) do
+            if E.Key = D.Up.License then
+              for F in MapEntries(E.Value) do
+              begin
+                HasName := true;
+                LName := F.Key
+              end;
+          require(HasName);
+          Expiry := ByteStringToInteger(true, Slice(16, 16, LName));
+          { before_ext: the upper bound is before the expiry, or equal and open. }
+          case Iv.Hi.Ext of
+            NegInf: Before := true;
+            Finite(X): Before := (X < Expiry) or ((X = Expiry) and not Iv.Hi.Closed);
+            PosInf: Before := false
+          end;
+          require(Before)
+        end;
+        { The pool output (:625). }
+        O := ListAt(ctx.TxInfo.Outputs, Po);
+        NewV := O.ValueData;
+        { The mint rule: exactly n of the lp token (add / remove liquidity,
+          check_mint_exactly_n_with_name :34-42) or none of it (swap and
+          upgrade, check_mint_exactly_nothing :45-56). }
+        Cnt := 0;
+        Hit := false;
+        for E in MapEntries(ctx.TxInfo.MintData) do
+          if E.Key = D.Im.PoolLp.Pol then
+            for F in MapEntries(E.Value) do
+            begin
+              Cnt := Cnt + 1;
+              if F.Key = D.Im.PoolLp.Name then
+                if MintKind = 0 then
+                  Hit := F.Value = MintN
+                else
+                  Hit := true
+            end;
+        if MintKind = 0 then
+        begin
+          require(Hit);
+          require(Cnt = 1)
+        end
+        else
+          require(not Hit);
+        { check_greater_or_equal_value(new, previous + deltas) (:413-424, 24-33):
+          per asset, the new value holds at least the previous quantity plus
+          the delta of the pool's two tokens. }
+        Ok := true;
+        for E in MapEntries(PrevV) do
+          for F in MapEntries(E.Value) do
+          begin
+            Need := F.Value;
+            if (E.Key = D.Im.TokenA.Pol) and (F.Key = D.Im.TokenA.Name) then
+              Need := Need + DepA;
+            if (E.Key = D.Im.TokenB.Pol) and (F.Key = D.Im.TokenB.Name) then
+              Need := Need + DepB;
+            if ValueQtyOf(NewV, E.Key, F.Key) < Need then
+              Ok := false
+          end;
+        if AmountOf(D.Im.TokenA, NewV) < PoolA + DepA then
+          Ok := false;
+        if AmountOf(D.Im.TokenB, NewV) < PoolB + DepB then
+          Ok := false;
+        require(Ok);
+        { The same address and the new pool state (:427-436). }
+        Want := TPoolState(D.Im, NewUp, NewGlobal, SpentRef(OwnRef.TxId, OwnRef.Idx));
+        require(O.Address = Own.Output.Address);
+        require(O.HasInlineDatum);
+        require(O.InlineDatum = Want);
+        accept
+      end
+  end
 end.

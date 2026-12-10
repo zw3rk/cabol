@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MerkleProofVerifiesAgainstRoot'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "bare-accept artifact vs abort-on-malformed-proof/root-mismatch source; located refusal, no artifact ships"
+ "reason": "bare-accept artifact vs abort-on-malformed-proof/root-mismatch source; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-228.json (Wave 3f (lane w3f): CU-228 re-expressed on the unlocked surface - Blake2b_256, mod/div, Length/ByteAt/Slice/Append, for-to, Bytes/Integer equality; every guard restored, 12-row FAITHFUL battery)"
 }

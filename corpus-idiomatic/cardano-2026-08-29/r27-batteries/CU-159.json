@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'FsVSpendAuthorisedByFsMp'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (bare accept admits unsigned/early/auth-less spends); Fs basket gates inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open (bare accept admits unsigned/early/auth-less spends); Fs basket gates inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-159.json (Wave 3f (lane w3f): CU-159-cardano-open-oracle-protocol re-expressed on the unlocked surface)"
 }

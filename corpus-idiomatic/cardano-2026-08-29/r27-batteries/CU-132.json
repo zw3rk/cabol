@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'ExecuteBurnsOptionTokensAndPaysPrice'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (execute/cancelEarly arms accept on lower-bound/signature alone); burn/payment legs inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open (execute/cancelEarly arms accept on lower-bound/signature alone); burn/payment legs inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-132.json (Wave 3f (lane w3f): CU-132 re-expressed on the open surface: nine-field OptionDatum and redeemer decode, raw validity bounds, burn quantities, deposit output scan, cross-multiplied price, floor-divided fee from the reference input, and the option_mint policy; full FAITHFUL battery)"
 }

@@ -1,0 +1,232 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1a/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-056.json
+unit: CU-056-cardano-swaps  corpus-row: CC-0056
+oracle: {"repo": "fallen-icarus/cardano-swaps", "commit": "5657d09c2f85dec74b28f57ec6e71cfd283620e9", "path": "aiken/validators/two_way_swap.ak", "fetched_blob_sha256": "f3e6965eb4817d44d2ba2055c4f5d5c4e7c5344f9fa22f5374b1edcbf553c9f8", "note": "Wave 3f rewrite; verdicts derived from the pinned two_way_swap.ak (swap_script spend :19-198; beacon_script publish/mint/withdraw :200-302) and its library files lib/cardano_swaps/two_way_swap/utils.ak (parse_datum :28-36, get_upper_bound :43-48, generate_pair_beacon :54-66, generate_asset_beacon :70-74, extract_ask_and_offer_quantity :79-212, valid_swap_output :215-317, beacon_destination_check :322-396, swap_output_value :401-477, valid_swap :480-592), two_way_swap/types.ak (SwapDatum :5-20, SwapRedeemer :22-27), common/utils.ak (staking_credential_approves :36-59, compare_asset_config :61-69, has_beacon_script_* :71-86) and common/types.ak (Rational), all read as the real files in the pinned snapshot; the beacon script's dapp_hash parameter is the applied sidecar value"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1a/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoSwapsTwoWaySwap
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1a/examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-056.params.json
+params sha256: a485cacddd4fe118d2d5a598c962af5cf7464ec366c5d13299e8b35482b9cbc4
+params body: {"params": [{"name": "DappHash", "data": "581c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 919 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-take1-basic                            expect=accept default=accept o1=accept OK
+  why: TakeAsset1 (two_way_swap.ak:67-129): the output at the swap address carries the input datum with prev_input = Some(input_ref) (utils.ak:500-514, 424-426), beacons intact (utils.ak:95-115), offer 100 -> 90 taken 10, ask 0 -> 20 given: 10 * 2 <= 20 * 1 (utils.ak:582-585) and ask_given >= 0 (utils.ak:588-591)
+row acc-take1-better-price                     expect=accept default=accept o1=accept OK
+  why: ask_given 25 > the required 20 (utils.ak:584)
+row acc-take1-nothing-taken                    expect=accept default=accept o1=accept OK
+  why: offer_taken 0 * 2 <= ask_given 0 * 1 and 0 >= 0: a no-op swap re-stamps the datum (utils.ak:584, 590)
+row acc-take1-ada-deposited                    expect=accept default=accept o1=accept OK
+  why: ada outside the pair may always be deposited: ada_o - ada_i = 1_000_000 >= 0 (utils.ak:569-577)
+row acc-take1-other-output-first               expect=accept default=accept o1=accept OK
+  why: swap_output_value skips outputs without the required datum (utils.ak:424, 459-474)
+row acc-take1-wrong-address-output-skipped     expect=accept default=accept o1=accept OK
+  why: an earlier output with the right datum at another address is skipped, the later one at the swap address is used (utils.ak:424-426, 441-456)
+row rej-take1-underpaid                        expect=reject default=reject o1=reject OK
+  why: ask_given 19: 10 * 2 > 19 * 1 (utils.ak:584)
+row rej-take1-ask-taken                        expect=reject default=reject o1=reject OK
+  why: the ask asset 5 -> 4 leaves: ask_given -1 < 0 (utils.ak:588-591)
+row rej-take1-ada-withdrawn                    expect=reject default=reject o1=reject OK
+  why: ada outside the pair may not decrease: ada_o - ada_i = -1 (utils.ak:569-577)
+row rej-take1-no-continuation                  expect=reject default=reject o1=reject OK
+  why: no corresponding output: `error @"Corresponding swap output not found"` (utils.ak:415)
+row rej-take1-prev-input-missing               expect=reject default=reject o1=reject OK
+  why: the output datum must carry prev_input = Some(input_ref) (utils.ak:512); None never matches
+row rej-take1-prev-input-wrong                 expect=reject default=reject o1=reject OK
+  why: prev_input names another UTxO (utils.ak:512)
+row rej-take1-datum-changed                    expect=reject default=reject o1=reject OK
+  why: the datum must be exactly the input's apart from prev_input: price 2/1 changed to 3/1 (utils.ak:420, 500-514)
+row rej-take1-datum-hash                       expect=reject default=reject o1=reject OK
+  why: a datum hash is not the required inline datum (utils.ak:424)
+row rej-take1-output-at-other-stake-address    expect=reject default=reject o1=reject OK
+  why: the swap address is compared whole (utils.ak:426): another staking credential is another address
+row rej-take1-extra-asset-in-output            expect=reject default=reject o1=reject OK
+  why: an extraneous asset in the swap UTxO aborts (utils.ak:196-198)
+row rej-take1-beacon-missing                   expect=reject default=reject o1=reject OK
+  why: the output lost its beacons: no valid beacon set (utils.ak:207-211)
+row rej-take1-beacon-quantity-two              expect=reject default=reject o1=reject OK
+  why: a beacon with quantity 2 is not valid: n == 1 fails (utils.ak:101-105, 111-114, 207-211)
+row rej-take1-wrong-beacon-name                expect=reject default=reject o1=reject OK
+  why: a beacon name outside pair/offer/ask beacons aborts (utils.ak:106-108)
+row rej-take1-beacon-from-other-policy         expect=reject default=reject o1=reject OK
+  why: beacons of another policy are extraneous assets (utils.ak:196-198)
+row rej-take1-first-matching-output-binds      expect=reject default=reject o1=reject OK
+  why: only the FIRST output with the datum at the swap address is used (utils.ak:424-438): its price check fails although a later output is fine
+row rej-take1-wrong-asset-taken                expect=reject default=reject o1=reject OK
+  why: asset2 leaves where asset1 is the offer: ask_given < 0 (utils.ak:588-591)
+row acc-take1-expiration-not-passed            expect=accept default=accept o1=accept OK
+  why: (Some expir, Some hereafter): hereafter <= expir (utils.ak:517-520): invalid-hereafter 100000 <= 120000
+row acc-take1-expiration-boundary              expect=accept default=accept o1=accept OK
+  why: hereafter == expir is allowed (utils.ak:519)
+row rej-take1-expired                          expect=reject default=reject o1=reject OK
+  why: invalid-hereafter 120001 > expir 120000: error_if_false (utils.ak:519-520)
+row rej-take1-expiration-no-upper-bound        expect=reject default=reject o1=reject OK
+  why: (Some _, None): `error "invalid-hereafter required but not set"` (utils.ak:521)
+row acc-take1-no-expiration-unbounded          expect=accept default=accept o1=accept OK
+  why: (None, _) needs no upper bound (utils.ak:518)
+row acc-take2-basic                            expect=accept default=accept o1=accept OK
+  why: TakeAsset2 (two_way_swap.ak:133-195): offer asset2 100 -> 90 taken 10, ask asset1 0 -> 5 given: 10 * 1 <= 5 * 2 (utils.ak:526-527, 584)
+row rej-take2-underpaid                        expect=reject default=reject o1=reject OK
+  why: ask_given 4: 10 * 1 > 4 * 2 (utils.ak:584)
+row rej-take2-uses-asset2-price-not-asset1     expect=reject default=reject o1=reject OK
+  why: the price is asset2_price 1/2 (utils.ak:526-527): 10 * 1 > 4 * 2 rejects although asset1_price 1/10 alone would allow it
+row acc-take2-price-asset2                     expect=accept default=accept o1=accept OK
+  why: the asset2 price 1/10 is applied, not asset1's 100/1 (utils.ak:526-527): 10 * 1 <= 1 * 10
+row rej-take2-ask-taken                        expect=reject default=reject o1=reject OK
+  why: asset1 5 -> 4 leaves while asset2 is offered: ask_given -1 (utils.ak:588-591)
+row rej-take2-no-continuation                  expect=reject default=reject o1=reject OK
+  why: no corresponding output (utils.ak:415)
+row acc-take1-ada-pair                         expect=accept default=accept o1=accept OK
+  why: asset1 is ADA (utils.ak:122-125): the offer is ada, 10_000_000 -> 7_000_000 taken 3_000_000, and 3 asset2 given at price 1/1_000_000: 3_000_000 * 1 <= 3 * 1_000_000 (utils.ak:584)
+row rej-take1-ada-pair-underpaid               expect=reject default=reject o1=reject OK
+  why: ada pair at price 1/1_000_000: taking 3_000_000 lovelace needs 3 asset2; 2 is given (utils.ak:584)
+row acc-take1-same-policy-assets               expect=accept default=accept o1=accept OK
+  why: offer and ask share a policy id (utils.ak:132-166): two names in one entry, offer 100 -> 90, ask 0 -> 20
+row rej-take1-same-policy-extra-name           expect=reject default=reject o1=reject OK
+  why: a third name under the shared policy aborts (utils.ak:164)
+row acc-spend-with-mint-key-signed             expect=accept default=accept o1=accept OK
+  why: SpendWithMint (two_way_swap.ak:21-41): the staking pubkey signed (common/utils.ak:50) and the beacon policy is minted (common/utils.ak:75)
+row acc-spend-with-mint-no-staking-credential  expect=accept default=accept o1=accept OK
+  why: no staking credential approves (common/utils.ak:45)
+row acc-spend-with-mint-burn-counts            expect=accept default=accept o1=accept OK
+  why: assets.tokens of the beacon policy is non-empty for a burn too (common/utils.ak:75)
+row acc-spend-with-mint-script-stake-withdrawn expect=accept default=accept o1=accept OK
+  why: a staking script credential must appear in the withdrawals (common/utils.ak:53)
+row rej-spend-with-mint-key-unsigned           expect=reject default=reject o1=reject OK
+  why: the staking pubkey did not sign (common/utils.ak:50)
+row rej-spend-with-mint-signed-by-other        expect=reject default=reject o1=reject OK
+  why: only another key signed (common/utils.ak:50)
+row rej-spend-with-mint-no-beacon-mint         expect=reject default=reject o1=reject OK
+  why: the beacon policy is not minted (two_way_swap.ak:37-40, common/utils.ak:75)
+row rej-spend-with-mint-nothing-minted         expect=reject default=reject o1=reject OK
+  why: empty mint: no beacon tokens (common/utils.ak:75)
+row rej-spend-with-mint-script-stake-not-withdrawn expect=reject default=reject o1=reject OK
+  why: the staking script was not executed: not in the withdrawals (common/utils.ak:53)
+row rej-spend-with-mint-pointer-stake          expect=reject default=reject o1=reject OK
+  why: a pointer staking credential never approves (common/utils.ak:57)
+row acc-spend-with-stake-key-signed            expect=accept default=accept o1=accept OK
+  why: SpendWithStake (two_way_swap.ak:43-63): staking pubkey signed and the beacon policy withdraws as a script (common/utils.ak:82-85)
+row acc-spend-with-stake-no-staking-credential expect=accept default=accept o1=accept OK
+  why: no staking credential approves (common/utils.ak:45)
+row rej-spend-with-stake-no-beacon-withdrawal  expect=reject default=reject o1=reject OK
+  why: Script(beacon_id) is not among the withdrawals (common/utils.ak:82-85)
+row rej-spend-with-stake-key-withdrawal-is-not-script expect=reject default=reject o1=reject OK
+  why: a key credential with the beacon hash is not Script(beacon_id) (common/utils.ak:84)
+row rej-spend-with-stake-unsigned              expect=reject default=reject o1=reject OK
+  why: the staking pubkey did not sign (common/utils.ak:50)
+row rej-spend-with-stake-mint-is-not-withdrawal expect=reject default=reject o1=reject OK
+  why: a beacon mint does not satisfy the staking execution check (common/utils.ak:78-86)
+row rej-spend-datum-absent                     expect=reject default=reject o1=reject OK
+  why: `expect Some(SwapDatum{..}) = datum` fails on an absent datum (two_way_swap.ak:28, 50, 94)
+row rej-spend-datum-not-swap-datum             expect=reject default=reject o1=reject OK
+  why: the datum is not a SwapDatum (types.ak:5-20)
+row rej-spend-unknown-redeemer-tag             expect=reject default=reject o1=reject OK
+  why: SwapRedeemer has four constructors (types.ak:22-27)
+row rej-spend-redeemer-not-constr              expect=reject default=reject o1=reject OK
+  why: the redeemer is not a SwapRedeemer
+row acc-mint-valid                             expect=accept default=accept o1=accept OK
+  why: beacon_script mint (two_way_swap.ak:212-253): the output with beacons is at Script(dapp_hash) with a staking credential (utils.ak:379-382), its inline SwapDatum names beacon_id, a sorted pair, the right beacon names and positive prices (utils.ak:264-313), and its value holds exactly one of each beacon (utils.ak:95-115)
+row acc-mint-redeemer-ignored                  expect=accept default=accept o1=accept OK
+  why: the beacon redeemer is not read (types.ak:29-31)
+row acc-mint-no-beacon-outputs                 expect=accept default=accept o1=accept OK
+  why: outputs without beacons are ignored (utils.ak:370)
+row acc-mint-no-outputs                        expect=accept default=accept o1=accept OK
+  why: an empty output list folds to True (utils.ak:395)
+row acc-mint-two-valid-outputs                 expect=accept default=accept o1=accept OK
+  why: every beacon output is checked independently (utils.ak:356-395)
+row acc-mint-ada-pair                          expect=accept default=accept o1=accept OK
+  why: an ada pair uses 00 for the empty policy id in the pair beacon (utils.ak:58-59, 276)
+row acc-mint-same-policy-pair                  expect=accept default=accept o1=accept OK
+  why: offer and ask names under one policy (utils.ak:132-166)
+row acc-mint-expiration-valid                  expect=accept default=accept o1=accept OK
+  why: (Some expir, Some hereafter): hereafter <= expir and expir % 60000 == 0 (utils.ak:258-260): 120000
+row acc-mint-no-expiration-no-upper            expect=accept default=accept o1=accept OK
+  why: (None, _): no upper bound needed (utils.ak:257)
+row rej-mint-expiration-passed                 expect=reject default=reject o1=reject OK
+  why: hereafter 120001 > expir 120000 (utils.ak:259)
+row rej-mint-expiration-not-minute             expect=reject default=reject o1=reject OK
+  why: expir 120001 % 60000 != 0: `Must use 1-min expiration intervals` (utils.ak:260)
+row rej-mint-expiration-no-upper               expect=reject default=reject o1=reject OK
+  why: (Some _, None) aborts (utils.ak:261)
+row rej-mint-beacons-at-other-script           expect=reject default=reject o1=reject OK
+  why: the beacon output must be at Script(dapp_hash) (utils.ak:381)
+row rej-mint-beacons-at-pubkey-address         expect=reject default=reject o1=reject OK
+  why: a key address is not the DApp script (utils.ak:381)
+row rej-mint-beacons-without-staking           expect=reject default=reject o1=reject OK
+  why: the output must use a staking credential: is_some(stake) (utils.ak:381)
+row rej-mint-only-two-beacon-kinds             expect=reject default=reject o1=reject OK
+  why: exactly three kinds of beacon are required: `Two-way swaps must have exactly three kinds of beacons` (utils.ak:390)
+row rej-mint-four-beacon-kinds                 expect=reject default=reject o1=reject OK
+  why: four kinds of beacon (utils.ak:390)
+row rej-mint-beacon-quantity-two               expect=reject default=reject o1=reject OK
+  why: each beacon must be exactly 1 (utils.ak:101-105, 207-211)
+row rej-mint-datum-missing                     expect=reject default=reject o1=reject OK
+  why: `All swap datums must be inline datums` (utils.ak:34)
+row rej-mint-datum-hash                        expect=reject default=reject o1=reject OK
+  why: a datum hash is not inline (utils.ak:34)
+row rej-mint-datum-not-swap-datum              expect=reject default=reject o1=reject OK
+  why: `expect swap_datum: SwapDatum = d` fails (utils.ak:31)
+row rej-mint-wrong-beacon-id                   expect=reject default=reject o1=reject OK
+  why: the datum beacon_id must be this policy (utils.ak:265)
+row rej-mint-assets-unsorted                   expect=reject default=reject o1=reject OK
+  why: asset1 must be less than asset2 (utils.ak:268-271): policy bb < aa fails
+row rej-mint-assets-equal                      expect=reject default=reject o1=reject OK
+  why: equal assets are not Less (utils.ak:270)
+row acc-mint-sorted-by-name                    expect=accept default=accept o1=accept OK
+  why: equal policy ids compare by name: 41 < 42 (common/utils.ak:64-67)
+row rej-mint-unsorted-by-name                  expect=reject default=reject o1=reject OK
+  why: equal policy ids, names 42 > 41 compare Greater (common/utils.ak:64-67)
+row rej-mint-prefix-name-order                 expect=reject default=reject o1=reject OK
+  why: bytearray.compare: a longer name with the shorter as prefix is Greater, so (4141 < 41) fails (common/utils.ak:67)
+row acc-mint-prefix-name-order                 expect=accept default=accept o1=accept OK
+  why: bytearray.compare: the prefix 41 is Less than 4141 (common/utils.ak:67)
+row rej-mint-wrong-pair-beacon                 expect=reject default=reject o1=reject OK
+  why: pair_beacon must be sha2_256 of the sorted pair (utils.ak:276)
+row rej-mint-wrong-asset1-beacon               expect=reject default=reject o1=reject OK
+  why: asset1_beacon must be sha2_256(id ++ name) (utils.ak:282)
+row rej-mint-wrong-asset2-beacon               expect=reject default=reject o1=reject OK
+  why: asset2_beacon must be sha2_256(id ++ name) (utils.ak:289)
+row rej-mint-beacon-names-do-not-match-datum   expect=reject default=reject o1=reject OK
+  why: the value carries beacons other than the datum's: `UTxO has wrong beacons` (utils.ak:106-108)
+row rej-mint-asset1-price-denominator-zero     expect=reject default=reject o1=reject OK
+  why: asset1_price denominator must be > 0 (utils.ak:292-295)
+row rej-mint-asset1-price-numerator-zero       expect=reject default=reject o1=reject OK
+  why: asset1_price numerator must be > 0 (utils.ak:298-301)
+row rej-mint-asset2-price-denominator-zero     expect=reject default=reject o1=reject OK
+  why: asset2_price denominator must be > 0 (utils.ak:304-307)
+row rej-mint-asset2-price-numerator-negative   expect=reject default=reject o1=reject OK
+  why: asset2_price numerator must be > 0 (utils.ak:310-313)
+row rej-mint-extra-asset                       expect=reject default=reject o1=reject OK
+  why: no extraneous assets in the swap UTxO (utils.ak:196-198)
+row rej-mint-one-bad-of-two-outputs            expect=reject default=reject o1=reject OK
+  why: every output with beacons must be valid: the second lacks staking (utils.ak:375-385)
+row rej-mint-purpose-voting                    expect=reject default=reject o1=reject OK
+  why: beacon_script has no voting handler
+row acc-withdraw-valid                         expect=accept default=accept o1=accept OK
+  why: beacon_script withdraw (two_way_swap.ak:256-302): the account is Script(policy_id) (:291-294) and beacon_destination_check runs for it
+row rej-withdraw-from-key                      expect=reject default=reject o1=reject OK
+  why: `error @"Withdraw must be from a script"` for a key credential (two_way_swap.ak:293)
+row rej-withdraw-bad-output                    expect=reject default=reject o1=reject OK
+  why: the beacon output is not at the DApp script (utils.ak:381)
+row acc-withdraw-no-beacon-outputs             expect=accept default=accept o1=accept OK
+  why: no beacon output, the check folds to True (utils.ak:395)
+row acc-publish-register                       expect=accept default=accept o1=accept OK
+  why: beacon_script publish (two_way_swap.ak:201-209): RegisterCredential is accepted
+row rej-publish-unregister                     expect=reject default=reject o1=reject OK
+  why: `error "Publish can only be used to register the beacon script"` for a deregistration (two_way_swap.ak:207)
+row rej-publish-delegate                       expect=reject default=reject o1=reject OK
+  why: a delegation certificate is not a registration (two_way_swap.ak:207)
+rows_tested=103 accepts_matched=33 rejects_matched=70
+
+RESULT: CLAIM-VERIFIED FAITHFUL

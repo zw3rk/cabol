@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'ProposePaymentPreservesValue'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open Cancel arm (time-fence-only admits wrong-state cancels); threshold/value/state gates inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open Cancel arm (time-fence-only admits wrong-state cancels); threshold/value/state gates inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-145.json (Wave 3f (lane w3f): CU-145 re-expressed on the open surface: variant MSState/Input decode, applied Params sidecar, signatory-count threshold, Value leq coverage, ValidityInterval fences, Finished-vs-Holding; full FAITHFUL battery)"
 }

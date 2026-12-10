@@ -1,40 +1,66 @@
-(** Family CU-086 parameter validation: Anastasia-Labs Aiken design pattern for
-    authorization hygiene of parameterized script instances. The source is a
-    lib/ module, not a validator: it ships two helper families. The apply_param
-    family (apply_param, apply_prehashed_param, _2/_3 variants, source lines
-    73-168) derives the ScriptHash of an instance by byte-building
-    integer_to_bytearray(True, 1, version) ++ prefix ++ blake2b_224(param)
-    (inserting the 28-byte CBOR header constant #"004c011e581c" before each
-    further parameter) ++ #"0001", then blake2b_224 of the whole; the wrapper
-    family (wrapper, wrapper_2, wrapper_3, wrapper_no_redeemer/_2/_3, lines
-    179-299) is the on-chain half: expect blake2b_224(serialiser(param)) ==
-    hashed_parameter, then delegate to the validator_function callback. Purpose
-    is recorded spending and is not swapped: the wrapper family wraps
-    parameterized spending validators ("instances of a specific spending
-    script, e.g. parameterized by users' wallets", source lines 5-6), while the
-    apply family serves the dependent minting script named in the source doc
-    (lines 4-6) - the CU-084 twin precedent from this same library. Every
-    policy leg is below the locked surface's expressive subset: the apply
-    family needs function declarations (PAS-15(7)), ByteArray concat and
-    integer_to_bytearray (no byte-builtins evidenced; PAS-15(11) bars the
-    operator surface), and the blake2b_224 family (PAS-13: only
-    Context.Redeemer.Sha256 is evidenced); the wrapper family additionally
-    needs higher-order serializer/validator callbacks and generic type
-    parameters (PAS-15(7), PAS-04), and its generic
-    ParameterizedRedeemer/Parameter records are not declarable (PAS-04) with
-    field types that would be fabricated. The expressible subset is therefore
-    the spending program shell alone; its bare accept failed OPEN (retired
-    form) where the source wrapper accepts only transactions whose
-    redeemer-carried resolved parameter serialises and blake2b_224-hashes
-    to the wrapper's baked-in parameter hash and whose validator_function
-    passes - the retired artifact was strictly weaker (accepted a strict
-    superset), a recorded deviation, not a silence. The current unit
-    ships no artifact (r27 lane-88-c5 refusal below). The source has no concrete signers, deadlines, datum, or hash
-    literals beyond the two ByteArray consts (recorded here verbatim:
-    param_header_28_bytes = 004c011e581c, postfix = 0001); nothing is
-    fabricated (A7). The off-chain dummy-instance codegen use of apply_* for
-    obtaining prefix values (source lines 29-32) is off-chain codegen and is
-    not translated (W1-selection row note).
+(** Family CU-086 parameter validation: Anastasia-Labs Aiken design pattern
+    (aiken-design-patterns, lib/aiken-design-patterns/parameter-validation.ak)
+    that lets a dependent script recognise instances of a parameterized script
+    by recomputing the instance's script hash from a CBOR prefix and the
+    hashed parameters (:1-32). The source is a library with twelve public
+    functions and no script of its own.
+
+    Rendered under the open-world PasCard surface (lane w3f). The six apply
+    functions build the script hash as blake2b_224(version byte ++ prefix ++
+    first parameter ++ [param_header_28_bytes ++ later parameter]* ++ postfix),
+    where the version byte is integer_to_bytearray(True, 1, version) (:47),
+    the constants are param_header_28_bytes = #004c011e581c (:38) and postfix
+    = #0001 (:40), and the parameter is blake2b_224-hashed by apply_param,
+    apply_param_2 and apply_param_3 (:49, :54) but taken as is by the
+    apply_prehashed_* family (:64, :127, :165). Rows acc-apply-param,
+    acc-apply-param-version-3, acc-apply-param-empty-prefix, acc-apply-prehashed,
+    acc-apply-prehashed-long-param, acc-apply-param-2, acc-apply-prehashed-2,
+    acc-apply-param-3 and acc-apply-prehashed-3 accept exactly the matching
+    script hash; rows rej-apply-param-wrong-expected, rej-apply-param-wrong-version,
+    rej-apply-param-prehashed-expected, rej-apply-prehashed-hashed-expected,
+    rej-apply-param-2-swapped, rej-apply-param-2-wrong-second,
+    rej-apply-prehashed-2-hashed-expected, rej-apply-param-3-wrong-third and
+    rej-apply-param-3-one-header-missing reject every other hash (parameter
+    order, hashed-versus-prehashed treatment, separator count and version
+    byte all matter). The version byte fails closed outside 0..255 as
+    integer_to_bytearray does (rows rej-apply-param-version-256,
+    rej-apply-param-version-negative, rej-apply-prehashed-version-256).
+
+    The six wrappers (:179-298) recompute blake2b_224 of the serialised
+    parameter and require equality with the hashed parameter before running
+    the validator function: HashedParam0, HashedParam1 and HashedParam2 are
+    the script parameters (sidecar r37-batteries/CU-086.params.json), and the
+    outer redeemers ParameterizedRedeemer*, Parameter* are constructors 6 to
+    11 of the harness redeemer. Rows acc-wrapper-valid-parameter,
+    acc-wrapper-any-inner-redeemer, acc-wrapper-2-valid, acc-wrapper-3-valid,
+    acc-wrapper-no-redeemer-valid, acc-wrapper-no-redeemer-2-valid and
+    acc-wrapper-no-redeemer-3-valid accept; rows rej-wrapper-wrong-parameter,
+    rej-wrapper-param-bytes-serialisation, rej-wrapper-2-first-wrong,
+    rej-wrapper-2-second-wrong, rej-wrapper-2-swapped, rej-wrapper-3-third-wrong,
+    rej-wrapper-no-redeemer-wrong, rej-wrapper-no-redeemer-2-second-wrong and
+    rej-wrapper-no-redeemer-3-first-wrong reject (each conjunct of the
+    expect, :186, :205-208, :230-233, :251, :269-272, :293-297, is checked
+    alone).
+
+    Subject choice for a library row (PAS-20) and harness disclosure: the
+    source declares no script purpose, no datum and no redeemer; the
+    executable shell is a spending validator, and the shell is harness, not
+    source policy. Its redeemer selects the export. The apply functions return
+    a script hash, so the harness consumer compares the result with an
+    expected hash carried in the redeemer. The wrappers take two caller
+    functions: parameter_serialiser is fixed to serialise_data of the Data
+    parameter (the pattern's own use, :181), and validator_function is
+    fixed to accept (:187, :209, :235), so only the hash expect decides.
+    Non-Spending purposes fail closed at the dispatch tag (row
+    rej-non-spending-purpose); an unknown constructor or a non-Constr
+    redeemer fails the strict decode (rows
+    rej-malformed-redeemer-unknown-constructor,
+    rej-malformed-redeemer-not-constr). Every battery row carries the unit
+    datum Constr 0 [] because the source declares no datum.
+
+    FAITHFUL (lane w3f, value-proven, r37-batteries/CU-086.json): every
+    battery row matches the verdict derived from the pinned source at the
+    default level and at -O1.
 
     unit-id: CU-086-parameter-validation
     corpus-row: CC-0086
@@ -45,35 +71,205 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-086-pascard
-    reviewer: queued
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-086-parameter-validation
-    (pinned pluc, default and -O1).
-    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
-    parameter-hash gate (wrapper: expect blake2b_224(parameter_serialiser
-    (param)) == hashed_parameter, parameter-validation.ak:179-194; the
-    apply family :73-177 is off-chain codegen). No blake2b form exists on
-    the surface (PAS-13 names blake2b a gap; only Context.Redeemer.Sha256
-    is evidenced) and no byte-builtins serve integer_to_bytearray or
-    concat (PAS-15(11)). parse stays exit 0, check/compile refuse located
-    PASC-EP-E008, no artifact ships; batteries CU-086.prefail (fail-open
-    proof, consumer-level) and CU-086 (refusal).
+    date: 2026-12-09
+    lane: w3f-cu-0086-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+    superseded: the r27 refusal program and its batteries are retired history
+    (superseded_by pointers in r27-batteries/); the live claim rests on
+    r37-batteries/CU-086.json.
 *)
 program ParameterValidation;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext; HashedParam0: Bytes; HashedParam1: Bytes; HashedParam2: Bytes;
+
+type
+  { The harness redeemer: one constructor per library export, in source
+    order. Each carries the export's own arguments (parameter-validation.ak:
+    73-299), plus, for the apply family, the script hash the consumer
+    expects the export to produce. The wrapper constructors carry the outer
+    redeemer the source declares (ParameterizedRedeemer*, Parameter*:
+    :171-174, :190-194, :212-217, :239-241, :255-258, :276-280). }
+  TParamRed = (
+    ApplyParam [constr 0] (Version: Integer; Prefix: Bytes; Param: Bytes;
+      Expected: Bytes),
+    ApplyPrehashed [constr 1] (Version: Integer; Prefix: Bytes; Param: Bytes;
+      Expected: Bytes),
+    ApplyParam2 [constr 2] (Version: Integer; Prefix: Bytes; Param0: Bytes;
+      Param1: Bytes; Expected: Bytes),
+    ApplyPrehashed2 [constr 3] (Version: Integer; Prefix: Bytes; Param0: Bytes;
+      Param1: Bytes; Expected: Bytes),
+    ApplyParam3 [constr 4] (Version: Integer; Prefix: Bytes; Param0: Bytes;
+      Param1: Bytes; Param2: Bytes; Expected: Bytes),
+    ApplyPrehashed3 [constr 5] (Version: Integer; Prefix: Bytes;
+      Param0: Bytes; Param1: Bytes; Param2: Bytes; Expected: Bytes),
+    Wrap1 [constr 6] (Param: Data; Redeemer: Data),
+    Wrap2 [constr 7] (Param0: Data; Param1: Data; Redeemer: Data),
+    Wrap3 [constr 8] (Param0: Data; Param1: Data; Param2: Data;
+      Redeemer: Data),
+    WrapNoRedeemer1 [constr 9] (Param: Data),
+    WrapNoRedeemer2 [constr 10] (Param0: Data; Param1: Data),
+    WrapNoRedeemer3 [constr 11] (Param0: Data; Param1: Data; Param2: Data)
+  );
+
+const
+  { param_header_28_bytes (:38) and postfix (:40). }
+  ParamHeader28: Bytes = Hex('004c011e581c');
+  Postfix: Bytes = Hex('0001');
+
+{ append_first_param_to_prefix (:42-50): the version byte, the prefix and the
+  blake2b_224 hash of the parameter. integer_to_bytearray(True, 1, version)
+  fails for a version outside 0..255, as IntegerToByteString does. }
+function FirstParam(const Version: Integer; const Prefix, Param: Bytes): Bytes;
+begin
+  FirstParam :=
+    Append(Append(IntegerToByteString(True, 1, Version), Prefix),
+           Blake2b_224(Param))
+end;
+
+{ append_first_prehashed_param_to_prefix (:57-65): the parameter is taken as
+  is. }
+function FirstPrehashed(const Version: Integer; const Prefix, Param: Bytes): Bytes;
+begin
+  FirstPrehashed :=
+    Append(Append(IntegerToByteString(True, 1, Version), Prefix), Param)
+end;
+
+{ append_param (:52-55): a later parameter is hashed with blake2b_224. }
+function LaterParam(const Acc, Param: Bytes): Bytes;
+begin
+  LaterParam := Append(Acc, Blake2b_224(Param))
+end;
+
+{ apply_param (:73-81). }
+function ApplyParamHash(const Version: Integer; const Prefix, Param: Bytes): Bytes;
+begin
+  ApplyParamHash :=
+    Blake2b_224(Append(FirstParam(Version, Prefix, Param), Postfix))
+end;
+
+{ apply_prehashed_param (:89-97). }
+function ApplyPrehashedHash(const Version: Integer; const Prefix, Param: Bytes): Bytes;
+begin
+  ApplyPrehashedHash :=
+    Blake2b_224(Append(FirstPrehashed(Version, Prefix, Param), Postfix))
+end;
+
+{ apply_param_2 (:100-111). }
+function ApplyParam2Hash(const Version: Integer; const Prefix, Param0, Param1: Bytes): Bytes;
+begin
+  ApplyParam2Hash :=
+    Blake2b_224(Append(
+      LaterParam(Append(FirstParam(Version, Prefix, Param0), ParamHeader28),
+                 Param1),
+      Postfix))
+end;
+
+{ apply_prehashed_param_2 (:119-130). }
+function ApplyPrehashed2Hash(const Version: Integer; const Prefix, Param0, Param1: Bytes): Bytes;
+begin
+  ApplyPrehashed2Hash :=
+    Blake2b_224(Append(
+      Append(Append(FirstPrehashed(Version, Prefix, Param0), ParamHeader28),
+             Param1),
+      Postfix))
+end;
+
+{ apply_param_3 (:133-147). }
+function ApplyParam3Hash(const Version: Integer; const Prefix, Param0, Param1, Param2: Bytes): Bytes;
+begin
+  ApplyParam3Hash :=
+    Blake2b_224(Append(
+      LaterParam(
+        Append(
+          LaterParam(Append(FirstParam(Version, Prefix, Param0), ParamHeader28),
+                     Param1),
+          ParamHeader28),
+        Param2),
+      Postfix))
+end;
+
+{ apply_prehashed_param_3 (:154-168). }
+function ApplyPrehashed3Hash(const Version: Integer; const Prefix, Param0, Param1, Param2: Bytes): Bytes;
+begin
+  ApplyPrehashed3Hash :=
+    Blake2b_224(Append(
+      Append(
+        Append(
+          Append(
+            Append(FirstPrehashed(Version, Prefix, Param0), ParamHeader28),
+            Param1),
+          ParamHeader28),
+        Param2),
+      Postfix))
+end;
+
+{ The wrapper serialiser: parameter_serialiser is a caller-supplied function
+  (:181, :197-198, :221-225, :245, :261-262, :283-287); the harness fixes it to
+  the on-chain serialise_data of the Data parameter, the pattern's own
+  intended instantiation (the redeemer carries the parameter as Data). }
+function Hashed(const P: Data): Bytes;
+begin
+  Hashed := Blake2b_224(Serialise(P))
+end;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Spend : TSpendingScript;
+  R     : TParamRed;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  require(ParamBlake2bMatches(ctx.TxInfo, ctx.Redeemer));
-  accept
+  case Ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := Ctx.ScriptInfo as TSpendingScript;
+        R := Ctx.Redeemer as TParamRed;
+        case R of
+          ApplyParam(V, Pfx, P, Want):
+            require(ApplyParamHash(V, Pfx, P) = Want);
+          ApplyPrehashed(V, Pfx, P, Want):
+            require(ApplyPrehashedHash(V, Pfx, P) = Want);
+          ApplyParam2(V, Pfx, P0, P1, Want):
+            require(ApplyParam2Hash(V, Pfx, P0, P1) = Want);
+          ApplyPrehashed2(V, Pfx, P0, P1, Want):
+            require(ApplyPrehashed2Hash(V, Pfx, P0, P1) = Want);
+          ApplyParam3(V, Pfx, P0, P1, P2, Want):
+            require(ApplyParam3Hash(V, Pfx, P0, P1, P2) = Want);
+          ApplyPrehashed3(V, Pfx, P0, P1, P2, Want):
+            require(ApplyPrehashed3Hash(V, Pfx, P0, P1, P2) = Want);
+          { wrapper (:179-188): the hash of the serialised parameter must
+            equal the hashed parameter; validator_function is the harness
+            accept (:187). }
+          Wrap1(P, Rd):
+            require(Hashed(P) = HashedParam0);
+          { wrapper_2 (:196-210) and wrapper_3 (:219-236). }
+          Wrap2(P0, P1, Rd):
+            begin
+              require(Hashed(P0) = HashedParam0);
+              require(Hashed(P1) = HashedParam1)
+            end;
+          Wrap3(P0, P1, P2, Rd):
+            begin
+              require(Hashed(P0) = HashedParam0);
+              require(Hashed(P1) = HashedParam1);
+              require(Hashed(P2) = HashedParam2)
+            end;
+          { wrapper_no_redeemer, _2, _3 (:244-298). }
+          WrapNoRedeemer1(P):
+            require(Hashed(P) = HashedParam0);
+          WrapNoRedeemer2(P0, P1):
+            begin
+              require(Hashed(P0) = HashedParam0);
+              require(Hashed(P1) = HashedParam1)
+            end;
+          WrapNoRedeemer3(P0, P1, P2):
+            begin
+              require(Hashed(P0) = HashedParam0);
+              require(Hashed(P1) = HashedParam1);
+              require(Hashed(P2) = HashedParam2)
+            end
+        end;
+        accept
+      end
+  end
 end.

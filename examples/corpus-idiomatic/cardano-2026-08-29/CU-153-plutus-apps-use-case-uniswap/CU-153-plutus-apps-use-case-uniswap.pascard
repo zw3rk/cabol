@@ -6,59 +6,777 @@
    source-path: plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs
    source-sha256: 4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2
    license: Apache-2.0
-   purpose: spending/minting
+   purpose: spending/minting (the file's two on-chain entries, the state validator mkUniswapValidator :291-303 and the pool-state minting policy validateLiquidityMinting :305-318, rendered as one program that dispatches on the ScriptInfo; the dual purpose is disclosed below)
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-28
-   lane: w4-cu-153-pascard
-   reviewer: queued
+   date: 2026-12-09
+   lane: w3f-pascard-c1b
+   reviewer: queued (a senior review is pending; you never self-accept)
 
- CU-153 plutus-apps Uniswap AMM (Plutus.Contracts.Uniswap.OnChain) under
-    the locked PasCard surface, shell 2 of style-guide PAS-17 (params before
-    purpose, no era clause; the CU-110/CU-150 shape). The source file defines
-    two on-chain entries: the spending validator mkUniswapValidator
-    (OnChain.hs:290-303) - the state-machine policy carrier, dispatching the
-    datum UniswapDatum x redeemer UniswapAction to six policy legs
-    (validateCreate :98-136, validateSwap :45-84, validateCloseFactory
-    :138-172, validateClosePool :174-185, validateRemove :187-231,
-    validateAdd :233-280) - and a second entry, the pool-state-token minting
-    policy validateLiquidityMinting (:305-318). This single-(**
-   RECORDED GAP (lane 88 r27 batch E2): all five arms are bare accepts over a truncated ABI (five constr arms vs the six source (datum, action) pairs plus the catch-all False, OnChain.hs:297-303): they admit invalid swaps, pool-draining removes and factory-less closes that the source validateSwap/validateCreate/validateCloseFactory/validateClosePool/validateRemove/validateAdd legs reject (:42-263), and the pool-state-token minting policy validateLiquidityMinting (:305+) is unrendered. The honest guards spell the per-arm constant-product/liquidity math plus continuing-datum checks, which have no surface form (no Value math, no output scan, no input-count gate).
-   Value-proven fail-open on every arm on source-shaped scenarios at default and -O1
-   (r27 battery CU-153.prefail vs the current compiling form, runner reports
-   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
-   unit refuses instead of shipping it: the honest guard below spells the source
-   check, but the operand is inexpressible on the locked surface, so `pascard check`
-   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
-   diagnostic and no artifact is written. `pascard parse` still exits 0.
-   Battery refs: r27 battery CU-153.prefail (gap proof, CLAIM-NOT-VERIFIED) and
-   CU-153.json (refusal, CLAIM-VERIFIED).
+   plutus-apps Uniswap AMM (Plutus.Contracts.Uniswap.OnChain), Wave 3f
+   re-expression over the compositional PasCard surface on the ORIGINAL
+   wire shape; the earlier recorded gap is retired. Both on-chain entries
+   of the file are rendered: the spending validator with all six arms and
+   the liquidity minting policy. In the source they are two scripts (two
+   script hashes) sharing a module; here one program serves both purposes,
+   spending dispatching to the six arms and minting to the policy, so the
+   pool-state coin's currency symbol (the minting policy's own hash) is a
+   deployment parameter. The Pool.hs arithmetic the arms call
+   (calculateInitialLiquidity, calculateAdditionalLiquidity,
+   calculateRemoval, checkSwap, lpTicker) and the PlutusTx.Sqrt semantics
+   (rsqrt: Imaginary for a negative ratio, otherwise the floor square root)
+   are rendered on integers; the constraint checker checkScriptContext (plutus-tx-constraints
+   Ledger/Tx/Constraints/OnChain/V2.hs:43-125) reads
+   mustPayToTheScriptWithDatumInTx as `vl leq valuePaidTo ownAddr` (the sum
+   over EVERY output at the WHOLE address, per asset) plus "SOME output
+   carries a datum hash whose transaction datum equals the wanted datum".
+
+   Wire shapes: UniswapDatum (Types.hs:136-143) = Factory [LiquidityPool]
+   (0) | Pool LiquidityPool (Amount Liquidity) (1); UniswapAction
+   (:126-133) = Create LiquidityPool (0) | Close (1) | Swap (2) | Remove
+   (3) | Add (4) (the fifth constructor is spelled AddLiq because add is a
+   reserved word; the wire position is the declaration order); LiquidityPool
+   (:112-117) = Constr 0 [Coin A, Coin B]; Coin (:68-72) = Constr 0
+   [AssetClass]; AssetClass is the (currency symbol, token name) pair;
+   Amount (:76-81) = Constr 0 [Integer]. The validator parameters
+   (mkUniswapValidator us c, validateLiquidityMinting us tn) ride as five
+   sidecar parameters (r37-batteries/CU-153.params.json): UsPol/UsTok (the
+   Uniswap coin), CPol/CTok (the pool-state coin) and LpTn (the pool-state
+   token name of the minting policy).
+
+   Spending arms (:297-303; every other pair is False, rows rej-factory-swap,
+   rej-pool-create, rej-factory-remove):
+   - (Factory lps, Create lp) = validateCreate (:98-136): the own input holds
+     the Uniswap coin (:105; row rej-create-uniswap-coin-missing); the
+     Factory (lp : lps) datum rides in the transaction under a hash and one
+     Uniswap coin is paid back (:106-110; rows rej-create-factory-datum-wrong,
+     rej-create-factory-datum-inline, rej-create-factory-datum-not-in-tx,
+     rej-create-uniswap-coin-not-paid-back); the coins differ (:111; row
+     rej-create-same-coins); the pool is new, under the symmetric Eq (:112,
+     :137-141; rows rej-create-duplicate-pool,
+     rej-create-duplicate-pool-reversed); the pool-state coin is minted once
+     (:113; row rej-create-state-coin-not-minted); exactly one continuing
+     output holds it (:124-126; rows rej-create-no-pool-output,
+     rej-create-two-pool-outputs); the liquidity minted is ceil sqrt (outA *
+     outB) (:114, Pool.hs:23-28; rows acc-create-first-pool,
+     acc-create-approximate-sqrt, acc-create-second-pool,
+     acc-create-reversed-coins-same-ticker, rej-create-liquidity-too-high,
+     rej-create-liquidity-too-low) under the lpTicker token name (Pool.hs:
+     96-108); both amounts are positive (:115-116; row
+     rej-create-zero-amount); the Pool lp liquidity datum and the pool's
+     assets ride to the script (:117-121; rows
+     rej-create-pool-datum-wrong-liquidity, rej-create-pool-datum-not-in-tx).
+   - (Pool lp _, Swap) = validateSwap (:45-84): checkSwap on the own input and
+     the single continuing output that repeats the own input's datum (:58-64;
+     rows acc-swap-valid, acc-swap-reverse-direction, acc-swap-hash-datum,
+     rej-swap-product-decreases, rej-swap-zero-new-amount,
+     rej-swap-datum-changed, rej-swap-two-continuing-outputs,
+     rej-swap-no-continuing-output), the pool-state coin in the input and the
+     output (:48-49; rows rej-swap-state-coin-missing-in-output,
+     rej-swap-state-coin-missing-in-input) and no mint under the pool-state
+     coin's policy (:50, :78-84; rows acc-swap-other-mint,
+     rej-swap-pool-state-minted, rej-swap-pool-state-burn-entry).
+   - (Factory lps, Close) = validateCloseFactory (:141-172): the own input
+     holds the Uniswap coin (:142; row rej-close-factory-uniswap-coin-missing);
+     exactly one input holds the pool-state coin with a Pool datum, inline or
+     hash-resolved (:155-169, :282-288; rows acc-close-factory,
+     acc-close-factory-pool-datum-hash, rej-close-factory-no-pool-input,
+     rej-close-factory-two-pool-inputs, rej-close-factory-pool-input-no-datum,
+     rej-close-factory-pool-datum-not-in-tx,
+     rej-close-factory-pool-datum-is-factory); the mint equals exactly
+     -(1 pool-state coin + the pool's liquidity) (:143; rows
+     rej-close-factory-mint-wrong-liquidity,
+     rej-close-factory-state-coin-not-burned, rej-close-factory-extra-mint);
+     the Factory without the closed pool, filtered under the symmetric Eq, is
+     carried and one Uniswap coin is paid back (:144-150; rows
+     acc-close-factory-reversed-stored-pool, rej-close-factory-pool-not-removed,
+     rej-close-factory-uniswap-coin-not-paid-back).
+   - (Pool _ _, Close) = validateClosePool (:176-185): the spent values hold
+     exactly one Uniswap coin (rows acc-close-pool, rej-close-pool-no-factory,
+     rej-close-pool-two-uniswap-coins).
+   - (Pool lp liquidity, Remove) = validateRemove (:189-231): the unique
+     continuing output's Pool datum names the same pool (:194, :207-221; rows
+     rej-remove-two-continuing-outputs, rej-remove-output-no-datum,
+     rej-remove-output-datum-factory, rej-remove-other-pool-datum), the
+     removed liquidity is positive and below the total (:191-192; rows
+     rej-remove-zero-diff, rej-remove-all-liquidity), the pool-state coin is
+     in the input and the output (:193, :195; rows
+     rej-remove-state-coin-missing-in-input,
+     rej-remove-state-coin-missing-in-output), exactly that liquidity is
+     burned (:196; rows rej-remove-liquidity-not-burned,
+     rej-remove-burn-wrong-amount, rej-remove-extra-mint) and the output
+     holds x - floor (x * diff / liquidity) of each coin (:197-198,
+     Pool.hs:52-62; rows acc-remove-liquidity, acc-remove-floor-division,
+     rej-remove-ceil-amounts, rej-remove-wrong-a-amount,
+     rej-remove-wrong-b-amount).
+   - (Pool lp liquidity, Add) = validateAdd (:235-280): the unique continuing
+     output holding the pool-state coin carries a Pool datum of the same pool
+     (:238, :250-264; rows acc-add-reversed-datum-pool,
+     rej-add-no-pool-output, rej-add-other-pool-datum,
+     rej-add-output-datum-factory), nothing is removed (:239; row
+     rej-add-removes-tokens), the liquidity does not shrink (:240; row
+     rej-add-negative-liquidity), the pool-state coin is in the input (:237;
+     row rej-add-state-coin-missing-in-input), the new liquidity is the floor
+     square root of liquidity^2 * newProd / oldProd minus the liquidity (:241,
+     Pool.hs:32-48; rows acc-add-liquidity, acc-add-floor-sqrt, acc-add-nothing,
+     rej-add-wrong-datum-liquidity, rej-add-zero-old-product) and exactly that
+     liquidity is minted (:242; rows rej-add-wrong-liquidity-mint,
+     rej-add-extra-mint).
+   Minting policy (:305-318): one or two inputs hold the Uniswap coin or the
+   pool-state coin of the parameter token name (rows
+   acc-mint-one-uniswap-input, acc-mint-uniswap-and-pool-input,
+   acc-mint-one-input-with-both-coins, rej-mint-no-uniswap-input,
+   rej-mint-three-matching-inputs, rej-mint-two-of-a-coin-in-one-input);
+   another purpose reaches neither entry (row rej-rewarding-purpose).
+
+   Disclosed, not row-tested: whole-mint equalities are checked as exact
+   quantities of the (at most two) expected assets with every other entry at
+   zero, the same relation as Eq Value on ledger-normalised values; the datum
+   in the transaction is matched by value rather than by the first-hash
+   search of findDatumHash (identical for ledger-consistent datum maps);
+   values whose pool coins coincide with the Uniswap or pool-state coin;
+   amounts beyond 2^300 (the floor square root fails closed); a spent datum or
+   redeemer carrying EXTRA constructor fields; token names longer than 32
+   bytes in the lpTicker ordering; error trace strings are not carried.
 *)
-program PlutusAppsUseCaseUniswap;
+program PlutusAppsUniswap;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; UsPol: Bytes; UsTok: Bytes; CPol: Bytes; CTok: Bytes; LpTn: Bytes;
+
+type
+  TValue = map of Bytes to map of Bytes to Integer;
+
+  { AssetClass = (currency symbol, token name) as a pair; Coin (Types.hs:68-72)
+    and Amount (:76-81) are makeIsDataIndexed newtypes: Constr 0 [x]. }
+  TAc = record [constr 0]
+    Cs: Bytes;
+    Tn: Bytes;
+  end;
+  TCoin = record [constr 0]
+    Ac: TAc;
+  end;
+  TAmount = record [constr 0]
+    V: Integer;
+  end;
+
+  { LiquidityPool (:112-117) = Constr 0 [coinA, coinB]. }
+  TLp = record [constr 0]
+    A: TCoin;
+    B: TCoin;
+  end;
+
+  { UniswapDatum (:136-143) = Factory [LiquidityPool] (0) | Pool LiquidityPool
+    (Amount Liquidity) (1); UniswapAction (:126-133) = Create LiquidityPool
+    (0) | Close (1) | Swap (2) | Remove (3) | Add (4). }
+  TDatum = (
+    Factory [constr 0] (Lps: list of TLp),
+    Pool [constr 1] (Lp: TLp; Liq: TAmount)
+  );
+  TAction = (
+    Create [constr 0] (NewLp: TLp),
+    Close [constr 1],
+    Swap [constr 2],
+    Remove [constr 3],
+    AddLiq [constr 4]
+  );
+
+  { The ledger TxOut and TxInInfo (OutputDatum = NoOutputDatum (0) |
+    OutputDatumHash (1) | OutputDatum (2)). }
+  TDat = (
+    NoDat [constr 0],
+    HashDat [constr 1] (H: Bytes),
+    InlDat [constr 2] (D: Data)
+  );
+  TRawOut = record [constr 0]
+    Addr: Data;
+    Val: TValue;
+    Dat: TDat;
+    Ref: Data;
+  end;
+  TRawIn = record [constr 0]
+    Ref: Data;
+    Out: TRawOut;
+  end;
+
+{ ------------------------------------------------------------------ }
+{ Value and coin helpers (Types.hs:84-100).                           }
+{ ------------------------------------------------------------------ }
+
+{ amountOf v coin (:96-98): the quantity of the coin's asset class. }
+function AmountOf(const V: TValue; const C: TCoin): Integer;
+begin
+  AmountOf := ValueQtyOf(V, C.Ac.Cs, C.Ac.Tn)
+end;
+
+{ valuePaidTo ptx addr: the sum of one asset over every output at the whole
+  Address. }
+function PaidTo(const Addr: Data; const P: Bytes; const N: Bytes): Integer;
+var
+  E: Data;
+  S: Integer;
+begin
+  S := 0;
+  for E in ctx.TxInfo.Outputs do
+    if (E as TRawOut).Addr = Addr then
+      S := S + ValueQtyOf((E as TRawOut).Val, P, N);
+  PaidTo := S
+end;
+
+{ V2.valueSpent info (:185): the sum of one asset over every input. }
+function SpentQty(const P: Bytes; const N: Bytes): Integer;
+var
+  E: Data;
+  S: Integer;
+begin
+  S := 0;
+  for E in ctx.TxInfo.Inputs do
+    S := S + ValueQtyOf((E as TRawIn).Out.Val, P, N);
+  SpentQty := S
+end;
+
+{ Eq LiquidityPool (:137-141): the same coins, or the same coins swapped. }
+function LpEq(const X: TLp; const Y: TLp): Boolean;
+begin
+  LpEq := ((X.A = Y.A) and (X.B = Y.B))
+          or ((X.A.Ac = Y.B.Ac) and (X.B.Ac = Y.A.Ac))
+end;
+
+{ ------------------------------------------------------------------ }
+{ Pool.hs arithmetic.                                                 }
+{ ------------------------------------------------------------------ }
+
+{ Floor of the square root of N / D for D > 0 and N >= 0 (rsqrt,
+  PlutusTx.Sqrt): a bounded binary search. }
+function FloorSqrt(const N: Integer; const D: Integer): Integer;
+var
+  Lo, Hi, Mid, I: Integer;
+begin
+  Lo := 0;
+  Hi := N div D + 1;
+  for I := 0 to 320 do
+    if Hi - Lo > 1 then
+    begin
+      Mid := (Lo + Hi) div 2;
+      if Mid * Mid * D <= N then
+        Lo := Mid
+      else
+        Hi := Mid
+    end;
+  require(Hi - Lo <= 1);
+  FloorSqrt := Lo
+end;
+
+{ calculateInitialLiquidity (Pool.hs:23-48): the ceiling of sqrt (x * y),
+  an error unless positive. }
+function InitialLiquidity(const X: Integer; const Y: Integer): Integer;
+var
+  N, L: Integer;
+begin
+  N := X * Y;
+  require(N > 0);
+  L := FloorSqrt(N, 1);
+  require(L > 0);
+  if L * L = N then
+    InitialLiquidity := L
+  else
+    InitialLiquidity := L + 1
+end;
+
+{ ByteString order for lpTicker's `cA < cB` (Pool.hs:102): the bytes padded
+  with zeros to 33 compare as big-endian integers, ties broken by length. }
+function BLess(const A: Bytes; const B: Bytes): Boolean;
+var
+  Z: Bytes;
+  Ia, Ib: Integer;
+begin
+  Z := Hex('000000000000000000000000000000000000000000000000000000000000000000');
+  Ia := ByteStringToInteger(true, Slice(0, 33, Append(A, Z)));
+  Ib := ByteStringToInteger(true, Slice(0, 33, Append(B, Z)));
+  if Ia = Ib then
+    BLess := Length(A) < Length(B)
+  else
+    BLess := Ia < Ib
+end;
+
+{ lpTicker (Pool.hs:96-108): sha2_256 of the four hashes of the ordered
+  pair's token names and currency symbols. }
+function LpTicker(const L: TLp): Bytes;
+var
+  Lt: Boolean;
+  X1, Y1, X2, Y2: Bytes;
+begin
+  if BLess(L.A.Ac.Cs, L.B.Ac.Cs) then
+    Lt := true
+  else if L.A.Ac.Cs = L.B.Ac.Cs then
+    Lt := BLess(L.A.Ac.Tn, L.B.Ac.Tn)
+  else
+    Lt := false;
+  if Lt then
+  begin
+    X1 := L.A.Ac.Cs; Y1 := L.A.Ac.Tn;
+    X2 := L.B.Ac.Cs; Y2 := L.B.Ac.Tn
+  end
+  else
+  begin
+    X1 := L.B.Ac.Cs; Y1 := L.B.Ac.Tn;
+    X2 := L.A.Ac.Cs; Y2 := L.A.Ac.Tn
+  end;
+  LpTicker :=
+    Sha2_256(Append(Append(Append(Sha2_256(Y1), Sha2_256(Y2)), Sha2_256(X1)), Sha2_256(X2)))
+end;
+
+{ checkSwap (Pool.hs:67-90). }
+function CheckSwap(const OldA: Integer; const OldB: Integer; const NewA: Integer; const NewB: Integer): Boolean;
+var
+  InA, InB: Integer;
+begin
+  InA := 0;
+  if NewA > OldA then
+    InA := NewA - OldA;
+  InB := 0;
+  if NewB > OldB then
+    InB := NewB - OldB;
+  CheckSwap := (OldA > 0) and (OldB > 0) and (NewA > 0) and (NewB > 0)
+    and (((NewA * 1000 - InA * 3) * (NewB * 1000 - InB * 3)) >= (1000 * 1000 * OldA * OldB))
+end;
+
+{ ------------------------------------------------------------------ }
+{ Datum and mint helpers.                                             }
+{ ------------------------------------------------------------------ }
+
+{ The datum of an input or output as Data (OnChain.hs:164-169, 216-221,
+  259-264, 282-288): none errors, a hash is looked up in the transaction
+  datums (missing errors), an inline datum is itself. }
+function DatumData(const D: TDat): Data;
+var
+  R: Data;
+begin
+  R := IData(0);
+  case D of
+    NoDat: reject;
+    HashDat(H):
+      case TxDatumByHash(ctx.TxInfo, H) of
+        Some(X): R := X;
+        None: reject
+      end;
+    InlDat(Dd): R := Dd
+  end;
+  DatumData := R
+end;
+
+{ The serialised elements of the list in order. }
+function SerAll(const Lps: list of TLp): Bytes;
+var
+  X: TLp;
+  R: Bytes;
+begin
+  R := '';
+  for X in Lps do
+    R := Append(R, Serialise(X));
+  SerAll := R
+end;
+
+{ filter (/= lp) lps, serialised (:147). }
+function SerWithout(const Lps: list of TLp; const L: TLp): Bytes;
+var
+  X: TLp;
+  R: Bytes;
+begin
+  R := '';
+  for X in Lps do
+    if not LpEq(X, L) then
+      R := Append(R, Serialise(X));
+  SerWithout := R
+end;
+
+{ The CBOR of a list from its serialised elements. }
+function ListEnc(const Elems: Bytes): Bytes;
+begin
+  if Length(Elems) = 0 then
+    ListEnc := Hex('80')
+  else
+    ListEnc := Append(Hex('9f'), Append(Elems, Hex('ff')))
+end;
+
+{ Pool lp liquidity as serialised Data. }
+function SerPool(const L: TLp; const Liq: Integer): Bytes;
+begin
+  SerPool :=
+    Append(Hex('d87a9f'),
+    Append(Serialise(L),
+    Append(Hex('d8799f'),
+    Append(Serialise(IData(Liq)),
+           Hex('ffff')))))
+end;
+
+{ checkOwnOutputConstraint's datum half for a datum carried in the
+  transaction (OnChain/V2.hs:112-121, checkOutput (TxOutDatumInTx dv)): SOME
+  output carries a datum hash under which the transaction holds a datum equal
+  to the wanted one. }
+function DatumInTxCarried(const Want: Bytes): Boolean;
+var
+  E: Data;
+  Found: Integer;
+begin
+  Found := 0;
+  for E in ctx.TxInfo.Outputs do
+  begin
+    case (E as TRawOut).Dat of
+      HashDat(H):
+        case TxDatumByHash(ctx.TxInfo, H) of
+          Some(X):
+            if Serialise(X) = Want then
+              Found := 1;
+          None:
+            Found := Found
+        end;
+      NoDat: Found := Found;
+      InlDat(Dd): Found := Found
+    end
+  end;
+  DatumInTxCarried := Found = 1
+end;
+
+{ txInfoMint == v for a value of up to two assets (Eq Value pads with
+  zeros): the mint holds exactly these quantities and nothing else. }
+function MintIs(const P1: Bytes; const T1: Bytes; const Q1: Integer; const P2: Bytes; const T2: Bytes; const Q2: Integer): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Ok: Integer;
+begin
+  Ok := 1;
+  if ValueQtyOf(ctx.TxInfo.MintData, P1, T1) <> Q1 then
+    Ok := 0;
+  if ValueQtyOf(ctx.TxInfo.MintData, P2, T2) <> Q2 then
+    Ok := 0;
+  for E in MapEntries(ctx.TxInfo.MintData) do
+    for F in MapEntries(E.Value) do
+      if not (((E.Key = P1) and (F.Key = T1)) or ((E.Key = P2) and (F.Key = T2))) then
+        if not (F.Value = 0) then
+          Ok := 0;
+  MintIs := Ok = 1
+end;
+
+{ ------------------------------------------------------------------ }
+{ The six spending arms (OnChain.hs:291-303).                         }
+{ ------------------------------------------------------------------ }
+
+{ validateSwap (OnChain.hs:45-84): checkSwap on the own input and the single
+  continuing output that repeats the own input's datum, the pool-state coin
+  present in both, and no mint under the pool-state coin's policy. }
+function ValidateSwap(const Lp: TLp; const Own: TRawIn): Boolean;
+var
+  E: Data;
+  K: Bytes;
+  N: Integer;
+  OutVal: TValue;
+begin
+  { ownHashes (V2): the own input must sit at a script address. }
+  require(UnConstrTag(ListAt(UnConstrFields(Own.Out.Addr), 0)) = 1);
+  N := 0;
+  OutVal := Own.Out.Val;
+  for E in ctx.TxInfo.Outputs do
+    if (E as TRawOut).Addr = Own.Out.Addr then
+      if (E as TRawOut).Dat = Own.Out.Dat then
+      begin
+        N := N + 1;
+        OutVal := (E as TRawOut).Val
+      end;
+  require(N = 1);
+  require(CheckSwap(AmountOf(Own.Out.Val, Lp.A), AmountOf(Own.Out.Val, Lp.B),
+                    AmountOf(OutVal, Lp.A), AmountOf(OutVal, Lp.B)));
+  require(ValueQtyOf(Own.Out.Val, CPol, CTok) = 1);
+  require(ValueQtyOf(OutVal, CPol, CTok) = 1);
+  for K in MapKeys(ctx.TxInfo.MintData) do
+    require(not (K = CPol));
+  ValidateSwap := true
+end;
+
+{ validateCreate (OnChain.hs:98-136). }
+function ValidateCreate(const Lps: list of TLp; const L: TLp; const Own: TRawIn): Boolean;
+var
+  E: Data;
+  X: TLp;
+  N: Integer;
+  OutVal: TValue;
+  OutA, OutB, Liq: Integer;
+  Tick: Bytes;
+begin
+  require(ValueQtyOf(Own.Out.Val, UsPol, UsTok) = 1);
+  { the Factory (lp : lps) datum rides in the transaction and one Uniswap
+    coin is paid back to the own address (:105-110). }
+  require(DatumInTxCarried(
+    Append(Hex('d8799f9f'),
+    Append(Serialise(L),
+    Append(SerAll(Lps),
+           Hex('ffff'))))));
+  require(PaidTo(Own.Out.Addr, UsPol, UsTok) >= 1);
+  require(not (L.A.Ac = L.B.Ac));
+  for X in Lps do
+    require(not LpEq(X, L));
+  require(ValueQtyOf(ctx.TxInfo.MintData, CPol, CTok) = 1);
+  { poolOutput: the unique continuing output holding the pool-state coin. }
+  N := 0;
+  OutVal := Own.Out.Val;
+  for E in ctx.TxInfo.Outputs do
+    if (E as TRawOut).Addr = Own.Out.Addr then
+      if ValueQtyOf((E as TRawOut).Val, CPol, CTok) = 1 then
+      begin
+        N := N + 1;
+        OutVal := (E as TRawOut).Val
+      end;
+  require(N = 1);
+  OutA := AmountOf(OutVal, L.A);
+  OutB := AmountOf(OutVal, L.B);
+  Liq := InitialLiquidity(OutA, OutB);
+  Tick := LpTicker(L);
+  require(ValueQtyOf(ctx.TxInfo.MintData, CPol, Tick) = Liq);
+  require(OutA > 0);
+  require(OutB > 0);
+  { the Pool lp liquidity datum rides in the transaction and the pool's
+    assets and one pool-state coin are paid to the own address (:117-121). }
+  require(DatumInTxCarried(SerPool(L, Liq)));
+  require(PaidTo(Own.Out.Addr, L.A.Ac.Cs, L.A.Ac.Tn) >= OutA);
+  require(PaidTo(Own.Out.Addr, L.B.Ac.Cs, L.B.Ac.Tn) >= OutB);
+  require(PaidTo(Own.Out.Addr, CPol, CTok) >= 1);
+  ValidateCreate := true
+end;
+
+{ validateCloseFactory (OnChain.hs:140-172). }
+function ValidateCloseFactory(const Lps: list of TLp; const Own: TRawIn): Boolean;
+var
+  E: Data;
+  N: Integer;
+  PoolDat: Data;
+  Tick: Bytes;
+begin
+  require(ValueQtyOf(Own.Out.Val, UsPol, UsTok) = 1);
+  { poolInput: exactly one input holds the pool-state coin; its datum is
+    the Pool being closed (:155-169). }
+  N := 0;
+  PoolDat := IData(0);
+  for E in ctx.TxInfo.Inputs do
+    if ValueQtyOf((E as TRawIn).Out.Val, CPol, CTok) = 1 then
+    begin
+      N := N + 1;
+      PoolDat := DatumData((E as TRawIn).Out.Dat)
+    end;
+  require(N = 1);
+  case (PoolDat as TDatum) of
+    Pool(PLp, PLiq):
+      begin
+        Tick := LpTicker(PLp);
+        { txInfoMint == negate (unitValue c <> valueOf lC liquidity) (:143). }
+        require(MintIs(CPol, CTok, 0 - 1, CPol, Tick, 0 - PLiq.V));
+        { the Factory without the closed pool is carried and one Uniswap
+          coin is paid back (:144-150). }
+        require(DatumInTxCarried(
+          Append(Hex('d8799f'),
+          Append(ListEnc(SerWithout(Lps, PLp)),
+                 Hex('ff')))));
+        require(PaidTo(Own.Out.Addr, UsPol, UsTok) >= 1)
+      end;
+    Factory(Q):
+      reject
+  end;
+  ValidateCloseFactory := true
+end;
+
+{ validateClosePool (OnChain.hs:176-185): the spent value holds one Uniswap
+  coin. }
+function ValidateClosePool: Boolean;
+begin
+  require(SpentQty(UsPol, UsTok) = 1);
+  ValidateClosePool := true
+end;
+
+{ validateRemove (OnChain.hs:189-231). }
+function ValidateRemove(const Lp: TLp; const Liq: TAmount; const Own: TRawIn): Boolean;
+var
+  E: Data;
+  N: Integer;
+  OutVal: TValue;
+  OutDat: TDat;
+  Diff, InA, InB, OutA, OutB: Integer;
+  Tick: Bytes;
+begin
+  { output: the unique continuing output (:206-209). }
+  N := 0;
+  OutVal := Own.Out.Val;
+  OutDat := Own.Out.Dat;
+  for E in ctx.TxInfo.Outputs do
+    if (E as TRawOut).Addr = Own.Out.Addr then
+    begin
+      N := N + 1;
+      OutVal := (E as TRawOut).Val;
+      OutDat := (E as TRawOut).Dat
+    end;
+  require(N = 1);
+  case (DatumData(OutDat) as TDatum) of
+    Pool(OLp, OLiq):
+      begin
+        Diff := Liq.V - OLiq.V;
+        require(Diff > 0);
+        require(Diff < Liq.V);
+        require(ValueQtyOf(Own.Out.Val, CPol, CTok) = 1);
+        require(LpEq(OLp, Lp));
+        require(ValueQtyOf(OutVal, CPol, CTok) = 1);
+        Tick := LpTicker(Lp);
+        require(MintIs(CPol, Tick, 0 - Diff, CPol, Tick, 0 - Diff));
+        { calculateRemoval (Pool.hs:52-62): g x = x - divide (x * diff)
+          liquidity. }
+        InA := AmountOf(Own.Out.Val, Lp.A);
+        InB := AmountOf(Own.Out.Val, Lp.B);
+        OutA := InA - (InA * Diff) div Liq.V;
+        OutB := InB - (InB * Diff) div Liq.V;
+        require((OutA > 0) and (OutB > 0));
+        require(AmountOf(OutVal, Lp.A) = OutA);
+        require(AmountOf(OutVal, Lp.B) = OutB)
+      end;
+    Factory(Q):
+      reject
+  end;
+  ValidateRemove := true
+end;
+
+{ validateAdd (OnChain.hs:235-280). }
+function ValidateAdd(const Lp: TLp; const Liq: TAmount; const Own: TRawIn): Boolean;
+var
+  E: Data;
+  N: Integer;
+  OutVal: TValue;
+  OutDat: TDat;
+  OldA, OldB, DelA, DelB, DelL, NewProd, OldProd, Num, Den, Root: Integer;
+  Tick: Bytes;
+begin
+  { ownOutput: the unique continuing output holding the pool-state coin
+    (:250-256). }
+  N := 0;
+  OutVal := Own.Out.Val;
+  OutDat := Own.Out.Dat;
+  for E in ctx.TxInfo.Outputs do
+    if (E as TRawOut).Addr = Own.Out.Addr then
+      if ValueQtyOf((E as TRawOut).Val, CPol, CTok) = 1 then
+      begin
+        N := N + 1;
+        OutVal := (E as TRawOut).Val;
+        OutDat := (E as TRawOut).Dat
+      end;
+  require(N = 1);
+  case (DatumData(OutDat) as TDatum) of
+    Pool(OLp, OLiq):
+      begin
+        require(ValueQtyOf(Own.Out.Val, CPol, CTok) = 1);
+        require(LpEq(Lp, OLp));
+        OldA := AmountOf(Own.Out.Val, Lp.A);
+        OldB := AmountOf(Own.Out.Val, Lp.B);
+        DelA := AmountOf(OutVal, Lp.A) - OldA;
+        DelB := AmountOf(OutVal, Lp.B) - OldB;
+        DelL := OLiq.V - Liq.V;
+        require((DelA >= 0) and (DelB >= 0));
+        require(DelL >= 0);
+        { calculateAdditionalLiquidity (Pool.hs:32-48): rsqrt of the ratio
+          liquidity^2 * newProd / oldProd, minus the liquidity. }
+        NewProd := (OldA + DelA) * (OldB + DelB);
+        OldProd := OldA * OldB;
+        Num := Liq.V * Liq.V * NewProd;
+        Den := OldProd;
+        require(not (Den = 0));
+        if Den < 0 then
+        begin
+          Num := 0 - Num;
+          Den := 0 - Den
+        end;
+        require(Num >= 0);
+        Root := FloorSqrt(Num, Den);
+        require(DelL = Root - Liq.V);
+        Tick := LpTicker(Lp);
+        require(MintIs(CPol, Tick, DelL, CPol, Tick, DelL))
+      end;
+    Factory(Q):
+      reject
+  end;
+  ValidateAdd := true
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
+  Spend : TSpendingScript;
+  Mnt   : TMintingScript;
+  D     : TDatum;
+  Act   : TAction;
+  OwnD  : Data;
+  OwnIn : TRawIn;
+  In    : Data;
+  Found : Integer;
+  Count : Integer;
+  Ok    : Boolean;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(CreateInitialisesPoolWithFactoryDatum(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(SwapPreservesConstantProduct(ctx.TxInfo));
-      accept;
-    constr 2:
-      require(CloseFactoryReturnsAllLiquidity(ctx.TxInfo));
-      accept;
-    constr 3:
-      require(ClosePoolBurnsLiquidityTokens(ctx.TxInfo));
-      accept;
-    constr 4:
-      require(RemoveOrAddUpdatesLiquidityExactly(ctx.TxInfo));
-      accept;
-  end;
+  Ok := false;
+  Found := 0;
+  Count := 0;
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as TSpendingScript;
+        D := Spend.Datum as TDatum;
+        Act := ctx.Redeemer as TAction;
+        { findOwnInput' (OnChain.hs:35-36): the input of the spent
+          reference, else an error. }
+        OwnD := Spend.TxOutRef;
+        for In in ctx.TxInfo.Inputs do
+          if (In as TRawIn).Ref = Spend.TxOutRef then
+            if Found = 0 then
+            begin
+              Found := 1;
+              OwnD := In
+            end;
+        require(Found = 1);
+        OwnIn := OwnD as TRawIn;
+        case D of
+          Factory(Lps):
+            case Act of
+              Create(NL):
+                Ok := ValidateCreate(Lps, NL, OwnIn);
+              Close:
+                Ok := ValidateCloseFactory(Lps, OwnIn);
+              Swap:
+                reject;
+              Remove:
+                reject;
+              AddLiq:
+                reject
+            end;
+          Pool(PLp, PLiq):
+            case Act of
+              Swap:
+                Ok := ValidateSwap(PLp, OwnIn);
+              Close:
+                Ok := ValidateClosePool;
+              Remove:
+                Ok := ValidateRemove(PLp, PLiq, OwnIn);
+              AddLiq:
+                Ok := ValidateAdd(PLp, PLiq, OwnIn);
+              Create(NL2):
+                reject
+            end
+        end;
+        require(Ok);
+        accept
+      end;
+    Minting:
+      begin
+        Mnt := ctx.ScriptInfo as TMintingScript;
+        { validateLiquidityMinting (OnChain.hs:305-318): one or two inputs
+          hold the Uniswap coin or the pool-state coin of the redeemer's
+          token name, anything else errors. }
+        for In in ctx.TxInfo.Inputs do
+          if (ValueQtyOf((In as TRawIn).Out.Val, UsPol, UsTok) = 1)
+             or (ValueQtyOf((In as TRawIn).Out.Val, Mnt.Policy, LpTn) = 1) then
+            Count := Count + 1;
+        require((Count = 1) or (Count = 2));
+        accept
+      end
+  end
 end.

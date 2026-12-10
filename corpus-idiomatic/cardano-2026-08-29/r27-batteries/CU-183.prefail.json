@@ -2,7 +2,7 @@
  "unit": "CU-183-marlowe-example-zero-coupon-bond-variant",
  "corpus_row": "CC-0183",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.pascard",
- "artifact_sha256": "292c5b895e9ff001fac57d3c21368bbdb1357e7103f1c4f7aa53ec18bd306dd8",
+ "artifact_sha256": "2de7d2e7a759dfa05c6f1ad22e2a8a79fe954c02814f50017a221d8c23d6301b",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
@@ -37,5 +37,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)",
+ "superseded_by": "r37-batteries/CU-183.json (Wave 3f (lane w3f): CU-183 re-expressed as the Marlowe semantics validator over the instance stage ABI - interval, reduction, exact deposits, role-token authorization, role payouts, continuation value and datum, single satisfaction; 97-row FAITHFUL battery)"
 }

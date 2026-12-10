@@ -1,0 +1,229 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-153.json
+unit: CU-153-plutus-apps-use-case-uniswap  corpus-row: CC-0153
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs", "fetched_blob_sha256": "4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2", "note": "w3f FAITHFUL: the Uniswap on-chain entries mkUniswapValidator (OnChain.hs:291-303, six arms) and validateLiquidityMinting (:305-318) on the original wire shape (UniswapDatum Factory/Pool = Constr 0/1, UniswapAction Create/Close/Swap/Remove/Add = Constr 0..4, LiquidityPool = Constr 0 [coin, coin], Coin = Constr 0 [AssetClass pair], Amount = Constr 0 [integer], Types.hs:68-143; AssetClass is the (currency symbol, token name) pair); the Pool.hs arithmetic (initial/additional liquidity with PlutusTx.Sqrt floor-sqrt semantics, removal, swap fee check, lpTicker) and the pinned constraint checker (Constraints/OnChain/V2.hs) read from the same commit; verdicts derived by an independent Python transcription of OnChain.hs/Pool.hs (math.isqrt, hashlib) on every row (model() in the spec); the validator parameters usCoin, the pool-state coin and the liquidity token name are delivered as five --params entries; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUniswap
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-153.params.json
+params sha256: 52c14f9cc1055ecf13280d468c86c58993803de17d9374edca1f329b2cba48fa
+params body: {
+ "params": [
+  {
+   "name": "UsPol",
+   "data": "581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+  },
+  {
+   "name": "UsTok",
+   "data": "425553"
+  },
+  {
+   "name": "CPol",
+   "data": "581cc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+  },
+  {
+   "name": "CTok",
+   "data": "425053"
+  },
+  {
+   "name": "LpTn",
+   "data": "424c50"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x3049 (post-opt x80, pre-opt x2969); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 769 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-create-first-pool                      expect=accept default=accept o1=accept OK
+  why: validateCreate (:98-121): the own input holds the Uniswap coin (:105), the Factory [lp] datum rides in the transaction and one Uniswap coin is paid back (:106-110), the coins differ (:111), the pool is new (:112), the pool-state coin is minted once (:113), the liquidity minted is ceil sqrt (400*100) = 200 (:114, Pool.hs:23-48), both amounts are positive (:115-116) and the Pool lp 200 datum rides in the transaction with the assets and the pool-state coin paid to the script (:117-121)
+row acc-create-approximate-sqrt                expect=accept default=accept o1=accept OK
+  why: a non-square product: ceil sqrt (3*2) = 3 (Approximately 2 -> 3, Pool.hs:23-48)
+row acc-create-second-pool                     expect=accept default=accept o1=accept OK
+  why: a second pool: the Factory datum is lp : lps with the old pool kept (:108, :112)
+row acc-create-reversed-coins-same-ticker      expect=accept default=accept o1=accept OK
+  why: the reversed pool names the same liquidity token: lpTicker TokenName (Pool.hs:96-108)
+row rej-create-uniswap-coin-missing            expect=reject default=reject o1=reject OK
+  why: the own input holds no Uniswap coin (:105)
+row rej-create-factory-datum-wrong             expect=reject default=reject o1=reject OK
+  why: the carried Factory datum is not lp : lps (:107-108)
+row rej-create-factory-datum-inline            expect=reject default=reject o1=reject OK
+  why: the Factory datum must ride as a transaction datum under a hash (mustPayToTheScriptWithDatumInTx, V2.hs:109-125): an inline datum does not satisfy it
+row rej-create-factory-datum-not-in-tx         expect=reject default=reject o1=reject OK
+  why: the hashed Factory datum: TxOutDatumHash checkOutput (V2.hs:109-125)
+row rej-create-uniswap-coin-not-paid-back      expect=reject default=reject o1=reject OK
+  why: no Uniswap coin is paid back to the script (:109)
+row rej-create-same-coins                      expect=reject default=reject o1=reject OK
+  why: the pool exchanges a coin for itself (:111)
+row rej-create-duplicate-pool                  expect=reject default=reject o1=reject OK
+  why: the pool already exists in the factory (:112)
+row rej-create-duplicate-pool-reversed         expect=reject default=reject o1=reject OK
+  why: the pool exists in reversed coin order: Eq LiquidityPool is symmetric (:137-141, :112)
+row rej-create-state-coin-not-minted           expect=reject default=reject o1=reject OK
+  why: the pool-state coin is not minted (:113)
+row rej-create-liquidity-too-high              expect=reject default=reject o1=reject OK
+  why: 201 liquidity tokens minted instead of ceil sqrt = 200 (:114)
+row rej-create-liquidity-too-low               expect=reject default=reject o1=reject OK
+  why: 199 liquidity tokens minted instead of 200 (:114)
+row rej-create-no-pool-output                  expect=reject default=reject o1=reject OK
+  why: no continuing output holds the pool-state coin (:124-126)
+row rej-create-two-pool-outputs                expect=reject default=reject o1=reject OK
+  why: two continuing outputs hold the pool-state coin (:124-126)
+row rej-create-zero-amount                     expect=reject default=reject o1=reject OK
+  why: a zero asset amount: the product is 0, insufficient liquidity (Pool.hs:23-28, :115)
+row rej-create-pool-datum-wrong-liquidity      expect=reject default=reject o1=reject OK
+  why: the carried Pool datum names liquidity 201, not 200 (:119)
+row rej-create-pool-datum-not-in-tx            expect=reject default=reject o1=reject OK
+  why: the hashed Pool datum: TxOutDatumHash checkOutput (V2.hs:109-125)
+row acc-swap-valid                             expect=accept default=accept o1=accept OK
+  why: validateSwap (:45-84): 100 A in, 90 B out keeps the product with the 0.3% fee (checkSwap, Pool.hs:67-90): (1100*1000 - 100*3) * (910*1000) >= 1000^2 * 1000 * 1000; the pool-state coin is in the input and the output (:48-49), the output repeats the datum (:58-64), no pool-state mint (:50, :78-84)
+row acc-swap-reverse-direction                 expect=accept default=accept o1=accept OK
+  why: B in, A out: (newA=910, newB=1100) satisfies the fee product test
+row acc-swap-hash-datum                        expect=accept default=accept o1=accept OK
+  why: a hash datum on the own input is repeated by the continuing output (txOutDatum o == snd ownHashes, :61)
+row acc-swap-other-mint                        expect=accept default=accept o1=accept OK
+  why: a mint under another policy is not Uniswap minting (:78-84)
+row rej-swap-product-decreases                 expect=reject default=reject o1=reject OK
+  why: newB = 909 breaks the fee-adjusted product test (Pool.hs:73-75)
+row rej-swap-zero-new-amount                   expect=reject default=reject o1=reject OK
+  why: a zero new amount fails 'expected positive newB' (Pool.hs:72)
+row rej-swap-state-coin-missing-in-output      expect=reject default=reject o1=reject OK
+  why: the continuing output does not hold the pool-state coin (:49)
+row rej-swap-state-coin-missing-in-input       expect=reject default=reject o1=reject OK
+  why: the own input lacks the pool-state coin (:48)
+row rej-swap-datum-changed                     expect=reject default=reject o1=reject OK
+  why: the continuing output carries another datum: no output repeats the own datum (:61-64)
+row rej-swap-two-continuing-outputs            expect=reject default=reject o1=reject OK
+  why: two continuing outputs repeat the datum: not exactly one (:63-64)
+row rej-swap-no-continuing-output              expect=reject default=reject o1=reject OK
+  why: no output at the pool address (:63-64)
+row rej-swap-pool-state-minted                 expect=reject default=reject o1=reject OK
+  why: the pool-state coin's policy appears in the mint (noUniswapMinting, :78-84)
+row rej-swap-pool-state-burn-entry             expect=reject default=reject o1=reject OK
+  why: a burn under the pool-state policy is also minting (symbols minted, :84)
+row acc-close-factory                          expect=accept default=accept o1=accept OK
+  why: validateCloseFactory (:141-172): the own input holds the Uniswap coin (:142), exactly one input holds the pool-state coin with the Pool datum (:155-169), the mint is exactly -(1 pool-state coin + 200 liquidity) (:143), the Factory without the closed pool is carried and the Uniswap coin paid back (:144-150)
+row acc-close-factory-pool-datum-hash          expect=accept default=accept o1=accept OK
+  why: the pool input's datum is a hash resolved in the transaction datums (findPoolDatum, :166, :282-288)
+row rej-close-factory-uniswap-coin-missing     expect=reject default=reject o1=reject OK
+  why: the own input holds no Uniswap coin (:142)
+row rej-close-factory-mint-wrong-liquidity     expect=reject default=reject o1=reject OK
+  why: the liquidity burned (199) differs from the pool's 200 (:143)
+row rej-close-factory-state-coin-not-burned    expect=reject default=reject o1=reject OK
+  why: the pool-state coin is not burned (:143)
+row rej-close-factory-extra-mint               expect=reject default=reject o1=reject OK
+  why: an unrelated mint entry breaks the whole-value equality (:143)
+row rej-close-factory-pool-not-removed         expect=reject default=reject o1=reject OK
+  why: the carried Factory still lists the closed pool (:147)
+row acc-close-factory-reversed-stored-pool     expect=accept default=accept o1=accept OK
+  why: the filter (/= fst lpLiquidity) uses the symmetric Eq (:147, :137-141): the stored reversed copy of the closed pool is removed too
+row rej-close-factory-uniswap-coin-not-paid-back expect=reject default=reject o1=reject OK
+  why: no Uniswap coin is paid back (:148)
+row rej-close-factory-no-pool-input            expect=reject default=reject o1=reject OK
+  why: no input holds the pool-state coin (:156-161)
+row rej-close-factory-two-pool-inputs          expect=reject default=reject o1=reject OK
+  why: two inputs hold the pool-state coin (:156-161)
+row rej-close-factory-pool-input-no-datum      expect=reject default=reject o1=reject OK
+  why: the pool input carries no datum: 'pool input witness missing' (:165)
+row rej-close-factory-pool-datum-not-in-tx     expect=reject default=reject o1=reject OK
+  why: the pool input's hashed datum is missing from the transaction datums (findPoolDatum, :288)
+row rej-close-factory-pool-datum-is-factory    expect=reject default=reject o1=reject OK
+  why: the pool input's datum decodes as a Factory: 'error decoding data' (:169)
+row acc-close-pool                             expect=accept default=accept o1=accept OK
+  why: validateClosePool (:176-185): the spent value holds one Uniswap coin (the factory input is spent alongside)
+row rej-close-pool-no-factory                  expect=reject default=reject o1=reject OK
+  why: no Uniswap coin among the spent values (:185)
+row rej-close-pool-two-uniswap-coins           expect=reject default=reject o1=reject OK
+  why: two Uniswap coins spent: isUnity needs exactly one (:185)
+row acc-remove-liquidity                       expect=accept default=accept o1=accept OK
+  why: validateRemove (:190-231): diff = 200 - 150 = 50 > 0 and < 200 (:191-192), the pool-state coin in and out (:193, :195), the datum names the same pool (:194), exactly 50 liquidity burned (:196), amounts 400 - floor(400*50/200) = 300 and 100 - 25 = 75 (calculateRemoval, Pool.hs:52-62) are positive and equal the output's (:197-198)
+row acc-remove-floor-division                  expect=accept default=accept o1=accept OK
+  why: divide floors: 401 - floor(401*50/200) = 301 and 103 - floor(103*50/200) = 78 (Pool.hs:62)
+row rej-remove-ceil-amounts                    expect=reject default=reject o1=reject OK
+  why: rounding the removal up instead of down (B = 77) breaks the equality (:198)
+row rej-remove-zero-diff                       expect=reject default=reject o1=reject OK
+  why: the output datum keeps liquidity 200: diff = 0 is a zero removal (:191)
+row rej-remove-all-liquidity                   expect=reject default=reject o1=reject OK
+  why: the output datum names liquidity 0: diff = 200 is not < liquidity (:192)
+row rej-remove-wrong-a-amount                  expect=reject default=reject o1=reject OK
+  why: the output holds 301 of A instead of 300 (:198)
+row rej-remove-wrong-b-amount                  expect=reject default=reject o1=reject OK
+  why: the output holds 74 of B instead of 75 (:198)
+row rej-remove-state-coin-missing-in-output    expect=reject default=reject o1=reject OK
+  why: the output does not hold the pool-state coin (:195)
+row rej-remove-state-coin-missing-in-input     expect=reject default=reject o1=reject OK
+  why: the own input lacks the pool-state coin (:193)
+row rej-remove-liquidity-not-burned            expect=reject default=reject o1=reject OK
+  why: the liquidity tokens are not burned (:196)
+row rej-remove-burn-wrong-amount               expect=reject default=reject o1=reject OK
+  why: 49 liquidity tokens burned instead of 50 (:196)
+row rej-remove-extra-mint                      expect=reject default=reject o1=reject OK
+  why: an unrelated mint entry breaks txInfoMint == negate (valueOf lC diff) (:196)
+row rej-remove-other-pool-datum                expect=reject default=reject o1=reject OK
+  why: the output datum names another pool (:194)
+row rej-remove-output-datum-factory            expect=reject default=reject o1=reject OK
+  why: the output datum decodes as a Factory: 'error decoding data' (:221)
+row rej-remove-output-no-datum                 expect=reject default=reject o1=reject OK
+  why: the output carries no datum: 'pool output witness missing' (:217)
+row rej-remove-two-continuing-outputs          expect=reject default=reject o1=reject OK
+  why: two outputs at the pool address: 'expected exactly one Uniswap output' (:207-209)
+row acc-add-liquidity                          expect=accept default=accept o1=accept OK
+  why: validateAdd (:235-280): delA = 400, delB = 100 >= 0 (:239), delL = 400 - 200 = 200 >= 0 (:240), delL == floor sqrt (200^2 * (800*200) / (400*100)) - 200 = 400 - 200 (calculateAdditionalLiquidity, Pool.hs:32-48; :241) and exactly 200 liquidity minted (:242)
+row acc-add-floor-sqrt                         expect=accept default=accept o1=accept OK
+  why: a non-square ratio: delA = 100, delB = 0: floor sqrt (200^2 * 500*100 / 40000) = floor sqrt 50000 = 223, delL = 23 (Approximately 223, Pool.hs:35-36)
+row acc-add-nothing                            expect=accept default=accept o1=accept OK
+  why: adding nothing: delA = delB = 0, delL = 0 and an empty mint (:239-242)
+row acc-add-reversed-datum-pool                expect=accept default=accept o1=accept OK
+  why: the output datum may name the same pool with the coins swapped: lp == fst outDatum is the symmetric Eq (:238, :137-141)
+row rej-add-wrong-liquidity-mint               expect=reject default=reject o1=reject OK
+  why: 22 liquidity minted instead of 23 (:242)
+row rej-add-wrong-datum-liquidity              expect=reject default=reject o1=reject OK
+  why: the datum names liquidity 401, not the computed 400 (:241)
+row rej-add-removes-tokens                     expect=reject default=reject o1=reject OK
+  why: delA = -50 removes tokens (:239)
+row rej-add-negative-liquidity                 expect=reject default=reject o1=reject OK
+  why: the datum liquidity drops below the old one: delL < 0 (:240)
+row rej-add-state-coin-missing-in-input        expect=reject default=reject o1=reject OK
+  why: the own input lacks the pool-state coin (:237)
+row rej-add-no-pool-output                     expect=reject default=reject o1=reject OK
+  why: no continuing output holds the pool-state coin: 'expected exactly on pool output' (:251-256)
+row rej-add-other-pool-datum                   expect=reject default=reject o1=reject OK
+  why: the output datum names another pool (:238)
+row rej-add-extra-mint                         expect=reject default=reject o1=reject OK
+  why: an unrelated mint entry breaks txInfoMint == valueOf lC delL (:242)
+row rej-add-output-datum-factory               expect=reject default=reject o1=reject OK
+  why: the output datum decodes as a Factory: 'error decoding data' (:264)
+row rej-add-zero-old-product                   expect=reject default=reject o1=reject OK
+  why: unsafeRatio unAmount oldProd (Pool.hs:38)
+row rej-factory-swap                           expect=reject default=reject o1=reject OK
+  why: (Factory, Swap) has no arm: the catch-all is False (:303)
+row rej-pool-create                            expect=reject default=reject o1=reject OK
+  why: (Pool, Create) has no arm (:303)
+row rej-factory-remove                         expect=reject default=reject o1=reject OK
+  why: (Factory, Remove) has no arm (:303)
+row acc-mint-one-uniswap-input                 expect=accept default=accept o1=accept OK
+  why: validateLiquidityMinting: one input holds the Uniswap coin (:308-313)
+row acc-mint-uniswap-and-pool-input            expect=accept default=accept o1=accept OK
+  why: two inputs, the Uniswap input and a pool-state input of the redeemer token name (:308-314)
+row acc-mint-one-input-with-both-coins         expect=accept default=accept o1=accept OK
+  why: an input holding both coins counts once (the filter is a disjunction, :311)
+row rej-mint-no-uniswap-input                  expect=reject default=reject o1=reject OK
+  why: no input holds either coin: 'pool state minting without Uniswap input' (:315)
+row rej-mint-three-matching-inputs             expect=reject default=reject o1=reject OK
+  why: three matching inputs: only one or two are allowed (:313-315)
+row rej-mint-two-of-a-coin-in-one-input        expect=reject default=reject o1=reject OK
+  why: an input with two Uniswap coins is not unity (:311)
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: neither entry exists for another purpose: findOwnInput' and ownCurrencySymbol error
+rows_tested=90 accepts_matched=21 rejects_matched=69
+
+RESULT: CLAIM-VERIFIED FAITHFUL

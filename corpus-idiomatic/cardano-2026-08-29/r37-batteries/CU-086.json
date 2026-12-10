@@ -1,0 +1,354 @@
+{
+ "unit": "CU-086-parameter-validation",
+ "corpus_row": "CC-0086",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/parameter-validation.ak",
+  "fetched_blob_sha256": "5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b",
+  "note": "w3f FAITHFUL: verdicts come from the pinned apply_param family (:73-168) and the wrapper family (:179-298), transcribed independently in Python (hashlib.blake2b digest_size=28, hand-written Plutus Data CBOR for serialise_data); the harness binds the library's caller-supplied serialiser to serialise_data and validator_function to accept, and compares apply_* results with a redeemer-carried expected hash"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: all six apply_* hash builders (:73-168) and all six wrappers (:179-298) rendered; the harness consumer compares each apply_* result with a redeemer-carried expected script hash, fixes parameter_serialiser to serialise_data and validator_function to accept; the spending shell and the unit datum Constr 0 [] are harness; live battery r37-batteries/CU-086.json",
+ "reason": "w3f FAITHFUL: every row matches the source-derived verdict at default and -O1",
+ "rows": [
+  {
+   "name": "acc-apply-param",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: expected equals blake2b_224(version ++ prefix ++ blake2b_224(param) ++ #0001) (parameter-validation.ak:42-50, :73-81)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #692cac9c83f90c6564a620f554863fe755bac905d39643326f908645], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-apply-param-version-3",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the version byte is integer_to_bytearray(True, 1, 3) (:47)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 3, B #59016a0100003232, B #706172616d2d7a65726f, B #be1042a3abdc01c7ba28518d55ac602ea8fe94863bc9419903d393e9], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-apply-param-empty-prefix",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the prefix length does not matter, it is plain concatenation (:48)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2, B #, B #706172616d2d7a65726f, B #f2dd5851123a8c7d607eb13814f8afc6116de9ae76e04de3764739ee], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-param-wrong-expected",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: one flipped bit in the expected hash differs from the computed script hash (:80-81)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #682cac9c83f90c6564a620f554863fe755bac905d39643326f908645], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-param-wrong-version",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: version 2 yields a different script hash than the expected one for version 1 (:47)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2, B #59016a0100003232, B #706172616d2d7a65726f, B #692cac9c83f90c6564a620f554863fe755bac905d39643326f908645], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-param-version-256",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: integer_to_bytearray(True, 1, 256) fails, the byte does not fit (:47)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 256, B #59016a0100003232, B #706172616d2d7a65726f, B #692cac9c83f90c6564a620f554863fe755bac905d39643326f908645], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-param-version-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: integer_to_bytearray(True, 1, -1) fails (:47)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I -1, B #59016a0100003232, B #706172616d2d7a65726f, B #692cac9c83f90c6564a620f554863fe755bac905d39643326f908645], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-param-prehashed-expected",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: apply_param hashes the parameter (:49); an expected value computed as if prehashed (:89-97) differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, B #59016a0100003232, B #01010101010101010101010101010101010101010101010101010101, B #86fb6c7e569d70cb0ed91c834adba9590c161bb6b18313f278173097], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-apply-prehashed",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the parameter is concatenated as is, no blake2b_224 of it (:62-65, :89-97)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, B #59016a0100003232, B #01010101010101010101010101010101010101010101010101010101, B #86fb6c7e569d70cb0ed91c834adba9590c161bb6b18313f278173097], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-apply-prehashed-long-param",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the parameter may be of any length, the prefix covers it (:87-88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 3, B #59016a0100003232, B #78787878787878787878787878787878787878787878787878787878787878787878787878787878, B #d404e774b8318ba18be9d9f3d274b17d9f9c7f1fbaf5d67d81fe1f7f], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-prehashed-hashed-expected",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: apply_prehashed_param must not hash the parameter (:64); the apply_param value differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, B #59016a0100003232, B #01010101010101010101010101010101010101010101010101010101, B #a215e1061e5eb517bdc0e4976ba145ecf47dc978fb16dad5188f42a7], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-prehashed-version-256",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: integer_to_bytearray(True, 1, 256) fails (:62)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 256, B #59016a0100003232, B #01010101010101010101010101010101010101010101010101010101, B #86fb6c7e569d70cb0ed91c834adba9590c161bb6b18313f278173097], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-apply-param-2",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: first parameter hashed, then param_header_28_bytes #004c011e581c, then the second parameter hashed (:100-111)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #01010101010101010101010101010101010101010101010101010101, B #cb0d2ea9fe0770c70d6e8bd4950576f42847368bcaf5d5ef1f2cc061], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-param-2-swapped",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the parameter order matters, swapped parameters hash differently (:106-108)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1, B #59016a0100003232, B #01010101010101010101010101010101010101010101010101010101, B #706172616d2d7a65726f, B #cb0d2ea9fe0770c70d6e8bd4950576f42847368bcaf5d5ef1f2cc061], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-param-2-wrong-second",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a different second parameter changes the script hash (:108)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #02020202020202020202020202020202020202020202020202020202, B #cb0d2ea9fe0770c70d6e8bd4950576f42847368bcaf5d5ef1f2cc061], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-apply-prehashed-2",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: first parameter as is, header #004c011e581c, second parameter as is (28 bytes) (:119-130)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #01010101010101010101010101010101010101010101010101010101, B #350ec602a45d664c2785f594737fa735c935abc4df4e02b99efc3652], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-prehashed-2-wrong-expected",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: flipped bit in the expected hash (:129-130)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #01010101010101010101010101010101010101010101010101010101, B #340ec602a45d664c2785f594737fa735c935abc4df4e02b99efc3652], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-prehashed-2-hashed-expected",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: apply_prehashed_param_2 does not hash param_1 (:127); the apply_param_2 value differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 1, B #59016a0100003232, B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202, B #ef0581fb2525f584bd3d918ac3c6d79ee81e49500f067dc74a01eec3], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-apply-param-3",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: three parameters, two param_header_28_bytes separators, all hashed (:133-147)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202, B #bfe40034cada3f6b1d83d70029e60429f5bd2ad562c3a7c762ba5a41], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-param-3-wrong-third",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the third parameter is part of the hash (:144)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #01010101010101010101010101010101010101010101010101010101, B #706172616d2d7a65726f, B #bfe40034cada3f6b1d83d70029e60429f5bd2ad562c3a7c762ba5a41], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-param-3-one-header-missing",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a script hash built with a single separator differs (:141, :143)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202, B #58d21c3117bd7b27e711faa7066575b3bea297d63c44d88a1775ebe3], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-apply-prehashed-3",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: three parameters as is, the later two 28 bytes long (:154-168)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202, B #85440883a84d07785c4b255f6611f6d1efadd2a96c18090690fa2b9a], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-apply-prehashed-3-wrong-expected",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: flipped bit in the expected hash (:167)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #01010101010101010101010101010101010101010101010101010101, B #02020202020202020202020202020202020202020202020202020202, B #84440883a84d07785c4b255f6611f6d1efadd2a96c18090690fa2b9a], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-wrapper-valid-parameter",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: blake2b_224(serialise_data(param)) equals hashed_parameter, validator_function accepts (:185-187)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 6 [B #11223344, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-wrapper-any-inner-redeemer",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the inner redeemer is passed to validator_function unread by the wrapper (:187)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 6 [B #11223344, B #deadbeef], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrapper-wrong-parameter",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a parameter whose serialised hash differs from hashed_parameter fails the expect (:186)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 6 [I 42, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrapper-param-bytes-serialisation",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the hash covers the serialised parameter, not its raw bytes (:186): blake2b_224 of the raw bytes is not the hashed parameter",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 6 [B #c39e9ef7cd397db4f3e96ca04ac5beca53bfa8355244b62cb02fdc00, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-wrapper-2-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: both parameters hash to hashed_parameter_0 and hashed_parameter_1 (:205-208)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 7 [B #11223344, I 42, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrapper-2-first-wrong",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the first conjunct fails (:206)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 7 [I 42, I 42, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrapper-2-second-wrong",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the second conjunct fails (:207)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 7 [B #11223344, B #11223344, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrapper-2-swapped",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: parameters are bound to their own hashed parameter, swapping fails (:206-207)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 7 [I 42, B #11223344, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-wrapper-3-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: three parameters hash to hashed_parameter_0, _1 and _2 (:230-233)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 8 [B #11223344, I 42, Constr 1 [B #616263646566, I 7], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrapper-3-third-wrong",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the third conjunct fails (:233)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 8 [B #11223344, I 42, I 42, I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-wrapper-no-redeemer-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: Parameter{param} hashes to hashed_parameter (:250-252)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [B #11223344], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrapper-no-redeemer-wrong",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: serialised parameter hash mismatch (:251)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [Constr 1 [B #616263646566, I 7]], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-wrapper-no-redeemer-2-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: Parameter2{param_0, param_1} both match (:268-272)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 10 [B #11223344, I 42], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrapper-no-redeemer-2-second-wrong",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the second conjunct fails (:271)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 10 [B #11223344, Constr 1 [B #616263646566, I 7]], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-wrapper-no-redeemer-3-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: Parameter3 all three match (:292-296)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 11 [B #11223344, I 42, Constr 1 [B #616263646566, I 7]], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrapper-no-redeemer-3-first-wrong",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the first conjunct fails (:294)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 11 [Constr 1 [B #616263646566, I 7], I 42, Constr 1 [B #616263646566, I 7]], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-malformed-redeemer-unknown-constructor",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: harness redeemer with an unknown constructor index fails the strict decode (the library has no such export)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 12 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-malformed-redeemer-not-constr",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a bare integer redeemer fails the strict decode",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], I 7, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-non-spending-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: harness spending shell, any other purpose fails closed at the dispatch tag",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 6 [I 1, B #59016a0100003232, B #706172616d2d7a65726f, B #692cac9c83f90c6564a620f554863fe755bac905d39643326f908645], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))"
+  }
+ ],
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-086.params.json"
+}

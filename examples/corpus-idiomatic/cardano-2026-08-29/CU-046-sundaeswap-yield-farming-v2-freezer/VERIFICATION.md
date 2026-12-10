@@ -27,7 +27,8 @@
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-046-sundaeswap-yield-farming-v2-freezer: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-046.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted signature unlock; the multisig tree is inexpressible); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (70:11), no artifact. R27 battery CU-046.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3f) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-046.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted signature unlock; the multisig tree is inexpressible); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (70:11), no artifact. R27 battery CU-046.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3f (2026-12-09): PARTIAL. `pascard check` exit 0; `pascard compile` exit 0 at default and -O1; value battery r37-batteries/CU-046.json CLAIM-VERIFIED PARTIAL (40 rows: 18 accepts, 22 rejects) (rows acc-sig-signed, acc-anyof-short-circuits, acc-before-closed-equal, acc-after-open-above, rej-atleast-1of3, rej-before-open-equal, rej-redeemer-not-void and the disclosed div-depth-five-levels-accepts); runner reports RESULT: CLAIM-VERIFIED PARTIAL.
 
 ## adabasic
 

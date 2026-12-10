@@ -2,7 +2,7 @@
  "unit": "CU-087-utxo-indexer",
  "corpus_row": "CC-0087",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.pascard",
- "artifact_sha256": "6606b1452fcdbaced062c16e338d7bd207e86f9f81a086f15ee2435a70d4eaac",
+ "artifact_sha256": "cc77772f1623d7c821e1d7d87ec0420120c06d0551f44342504008b07fede48e",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-design-patterns",
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use"
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use",
+ "superseded_by": "r37-batteries/CU-087.json (Wave 3f (lane w3f): CU-087 re-expressed on the unlocked surface - MapEntries pairs, input fold, script parameter; PARTIAL, one_to_one_no_redeemer exact and one_to_one_with_redeemer unrendered, 29-row battery)"
 }

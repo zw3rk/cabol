@@ -37,5 +37,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence fail-open arms (source rejects rows the artifact accepts)"
+ "reason": "PROBE: expecting mismatch to evidence fail-open arms (source rejects rows the artifact accepts)",
+ "superseded_by": "r37-batteries/CU-056.json (Wave 3f (lane w3f): CU-056 re-expressed on the open surface: twelve-field SwapDatum decode, valid_swap with extract_ask_and_offer_quantity, staking approval, and the beacon script mint/withdraw/publish handlers; full FAITHFUL battery)"
 }

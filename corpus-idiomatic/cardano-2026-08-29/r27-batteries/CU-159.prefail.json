@@ -2,7 +2,7 @@
  "unit": "CU-159-cardano-open-oracle-protocol",
  "corpus_row": "CC-0159",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/CU-159-cardano-open-oracle-protocol.pascard",
- "artifact_sha256": "0dc4cd29a33be519a21ea4464ca4be056ca3fc49b0f6dfcc929b66114625ba1c",
+ "artifact_sha256": "697d15a6507068a727663373cef6e20f39d0cf6e551c2dde95f22a45b3c9f133",
  "oracle": {
   "repo": "mlabs-haskell/cardano-open-oracle-protocol",
   "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf",
@@ -49,5 +49,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED"
+ "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED",
+ "superseded_by": "r37-batteries/CU-159.json (Wave 3f (lane w3f): CU-159-cardano-open-oracle-protocol re-expressed on the unlocked surface)"
 }

@@ -17,17 +17,19 @@
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
-- mechanical state: parsed-clean (controller re-gate 2026-09-30)
-- diagnostic: name: WithdrawZeroStakeValidator | params: [Context] | body: [accept]
+- mechanical state: parsed-clean
+- diagnostic: name: WithdrawZeroStakeValidator | params: [Ctx, WithdrawScriptHash] | body: [spending dispatch, redeemer-selected validate_withdraw / _with_amount / _minimal]
+- lane w3f (2026-12-09): `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with artifacts shipped; value battery r37-batteries/CU-083.json CLAIM-VERIFIED PARTIAL (37 rows: 10 original accepts, 27 original rejects, 5 disclosed div- rows (div-with-amount-redeemer-index-points-at-spend, div-with-amount-redeemer-index-out-of-range, div-with-amount-redeemer-index-negative) where the source rejects a wrong redeemer index and the artifact accepts; rejects hold (rej-minimal-index-out-of-range, rej-minimal-index-negative, rej-minimal-wrong-script-hash)) at default and -O1 through the pinned pluc; script parameter r37-batteries/CU-083.params.json.
+- superseded: the r27 refusal record and the r27 prefail probe are retired history (superseded_by pointers in r27-batteries/); the live claim rests on r37-batteries/CU-083.json.
 
-- controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
+- (retired form, superseded w3f) controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
   leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
   canonical order and the comment terminator relocated to the prose end — comment-position edit only,
   values verified against units.jsonl (coverage controller_fix).
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2d.json CU-083-withdraw-zero-stake-validator: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2d-20261113.txt).
+- (retired form, superseded w3f) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3f) verdict battery pairs-2d.json CU-083-withdraw-zero-stake-validator: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2d-20261113.txt).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-083.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: spends with no or key-credential withdrawals accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (109:11), no artifact. R27 battery CU-083.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3f) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-083.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: spends with no or key-credential withdrawals accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (109:11), no artifact. R27 battery CU-083.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

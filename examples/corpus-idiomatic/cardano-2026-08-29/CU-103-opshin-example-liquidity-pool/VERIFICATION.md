@@ -18,11 +18,12 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean (re-gated post w4-r1-revise 2026-09-28)
-- diagnostic: name: OpshinExampleLiquidityPool | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-103: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
+- diagnostic: name: OpshinExampleLiquidityPool | uses: [PlutusV3] | types: 12 | routines: 4 | statements: 1
+- (retired form, superseded w3f) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3f) verdict battery pairs-3.json CU-103: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-103.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted swap and upgrade pool operations; pricing/tally legs inexpressible); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (174:15), no artifact. R27 battery CU-103.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3f) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-103.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted swap and upgrade pool operations; pricing/tally legs inexpressible); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (174:15), no artifact. R27 battery CU-103.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3f (2026-12-09): `pascard check` exit 0; compile exit 0 at default and -O1; value battery r37-batteries/CU-103.json CLAIM-VERIFIED FAITHFUL (67 rows: 18 accepts, 49 rejects) against the pinned source verdicts at default and -O1 through the pinned pluc (rows acc-add-valid, acc-add-floors, acc-remove-ceil-nonexact, acc-swap-a, acc-swap-b, acc-upgrade-valid, rej-add-deposit-b-short, rej-add-license-expired-closed-upper, rej-remove-ceil-nonexact-short, rej-swap-lp-minted, rej-upgrade-value-decreases, rej-purpose-minting among them). The r27 refusal record and prefail probe are retired history (superseded_by pointers in r27-batteries/).
 
 ## adabasic
 

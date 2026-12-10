@@ -1,68 +1,6 @@
 (** Family CU-213 Cardano Masterpiece: the collaborative on-chain bitmap
-    canvas (HarmonicLabs Pebble contract). Code constants N_LEAFS=84,
-    ROWS_PER_LEAF=12, LINE_LENGTH=1008 give a 1008x1008 8-bit canvas in 84
-    leaf chunks of 12096 bytes. const N_LEAFS 84 LINE_LENGTH 1008
-    ROWS_PER_LEAF 12 CHUNK_SIZE bytes leaf (masterpiece.pebble:43-46);
-    the file's own
-    header comments still describe a superseded 1024x1024 / 128-leaf /
-    8192-byte layout - this artifact follows the code constants. One
-    script carries four entries: mint init (one-shot genesis), spend
-    commit on the RootNft CIP-68 reference NFT (Constr 0 [metadata,
-    version, extra], deliberately the first-declared state), spend edit
-    on a LeafNode chunk, and spend hatch on the Nursery. The rendered
-    entry is the minting genesis - the source's only access-control
-    decision this surface can express - declared `purpose minting`; the
-    purpose is never swapped. Because the program carries the minting
-    purpose, every spending invocation of this script rejects
-    structurally, so the three untranslated spending entries are
-    fail-closed here where the source accepts their valid transactions
-    (net relation below).
-
-    Rendered subset, init (masterpiece.pebble:99-161): the source pins
-    the genesis spend with assert tx.inputs[genesisUtxoIdx].ref ==
-    this.genesisUtxo against the deployer parameter genesisUtxo: TxOutRef
-    (:108). The evidenced pinned-input form on this surface is
-    Context.Tx.AuthoritySpent(txid, index) (FC04 port; CU-201
-    precedent), so the parameter relocates to the disclosed 64-zero-TxId
-    / index-0 placeholder literal - an instantiation placeholder, not a
-    source value (PAS-21(3); a minting endpoint carries no datum to
-    relocate to) - and deployment must substitute the real genesis
-    reference. The exact mint (84 unnamed leaf markers + (100)masterpiece
-    + (222)masterpiece under the own policy, :113-117) has no form: Value
-    construction and comparison are PAS-15(12) and PAS-11 forbids an
-    expected-mint comparison; MintsExactlyOne() is deliberately NOT
-    reused because the source mints 86 units, so the guard would reject
-    the genesis transaction the source accepts (CU-104 precedent). The
-    genesis output checks (nursery datum Nursery{nextIdx:0} holding all
-    84 markers; root output with the CIP-68 RootNft datum: 3-key metadata
-    name/image/mediaType, version 1, leafsCids = 84 x all-white-chunk
-    CID, rawCid = whole-image CID) are below the subset: no output scan
-    (PAS-12), no Option/map lookup (PAS-15(8)), no byte hashing or
-    concat (cidV1Raw, cidToIpfsUri, wholeImageCid, replicateByte -
-    PAS-15(6),(7),(12); helper modules outside the pinned path). The
-    redeemer field genesisUtxoIdx has no binding form; the redeemer
-    stays unconstrained.
-
-    Untranslated entries (capability gaps, not silences): commit
-    (:176-249) permissionlessly syncs referenced leaf CIDs through a
-    reference-input cursor walk, recomputes the whole-image CID and pins
-    the CIP-68 image URI - no reference-input, list, or loop forms;
-    edit (:264-336) requires each named rect's Stewardship NFT (policy =
-    parameter stewardshipContractHash) to sit in a reference input whose
-    pub-key holder signed, then checks that every row's bytes outside the
-    owned half-open rects are unchanged - no ref-input, credential,
-    signer-membership, byte-slice, list, or loop forms (PAS-15(6),(8),
-    (11)); the parameter is unconsumed and nothing is fabricated;
-    hatch (:345-391) enforces index-ordered one-leaf-per-tx marker
-    conservation - no output-scan or list forms. Token-name byte
-    literals (CIP-67 labeled (100)/(222) names, the empty leaf name,
-    metadata keys) have no const form on this surface. Net acceptance
-    relation vs the source: neither weaker nor stronger - the minting
-    leg is weaker (a genesis-reference-spending tx with wrong mint shape
-    or datums is accepted here), the spending legs are stronger (every
-    commit/edit/hatch invocation rejects; the source accepts its valid
-    ones). No host-language code, expected-answer tables, or embedded
-    UPLC.
+    canvas (HarmonicLabs Pebble contract) rendered as its genesis mint
+    entry over the compositional PasCard surface.
 
     unit-id: CU-213-cardano-masterpiece
     corpus-row: CC-0213
@@ -71,31 +9,325 @@
     source-path: src/masterpiece.pebble
     source-sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c
     license: unknown
-    purpose: minting
+    purpose: minting (the one Pebble contract Masterpiece, masterpiece.pebble:91-393, carries the one-shot mint entry init :103-161 rendered here and the spend states RootNft.commit :176-249, LeafNode.edit :264-336 and Nursery.hatch :345-391, the disclosed dropped alternative; never swapped)
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-27
-    lane: w3-cu-0213-pascard
+    date: 2026-12-09
+    lane: w3f-pascard-c1b
     reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-5.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E5): the init entry accepts without the 86-unit genesis mint shape, the locking genesis-UTxO spend pin, and the nursery/root output datums (masterpiece.pebble:99-161); value-proven fail-open at default and -O1 (r27 battery CU-213.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-213.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-213.json (refusal, CLAIM-VERIFIED).
 
+    Wave 3f re-expression (lane w3f). The whole mint entry init
+    (masterpiece.pebble:103-161) is rendered; the earlier recorded gap is
+    retired. The file's own header comments describe a superseded
+    1024x1024 / 128-leaf layout; this artifact follows the code constants
+    N_LEAFS = 84, LINE_LENGTH = 1008, ROWS_PER_LEAF = 12 and
+    CHUNK_SIZE = 12096 (:43-46).
+
+    Parameters. genesisUtxo: TxOutRef (:94) rides as the typed Data script
+    parameter GenesisUtxo and bmpHeader: bytes (:95) as BmpHeader, both
+    valued per instance from the deployment sidecar
+    r37-batteries/CU-213.params.json (the battery instance uses a short
+    62-byte stand-in header, a fixture and not a source value).
+    stewardshipContractHash (:93) is read only by the dropped edit state
+    and is not declared.
+
+    Rules. (1) The input at the redeemer index is the genesis UTxO (:108;
+    rows acc-genesis-valid, acc-genesis-valid-idx-1, rej-genesis-not-at-index,
+    rej-genesis-missing, rej-genesis-index-out-of-range,
+    rej-genesis-negative-index). The redeemer is Constr 0 [genesisUtxoIdx]
+    (the single mint entry, :103-105; row rej-redeemer-constr-1). (2) The
+    mint is exactly {own policy: {"" -> 84, (100)masterpiece -> 1,
+    (222)masterpiece -> 1}} (:113-117; rows rej-mint-leaf-qty-83,
+    rej-mint-leaf-qty-85, rej-mint-missing-user, rej-mint-missing-ref,
+    rej-mint-user-qty-2, rej-mint-extra-token, rej-mint-extra-policy);
+    ledger-ordered mint maps make the data equality order-independent.
+    (3) The first output holding exactly 84 leaf markers is the nursery:
+    at the own script address with no stake part (the whole Address
+    equals Address{payment: Script{policy}, stake: undefined}, :119-122,
+    :127), with an inline Nursery{nextIdx} datum, nextIdx = 0 (:125-130;
+    rows rej-no-nursery-output, rej-nursery-key-address,
+    rej-nursery-other-script, rej-nursery-stake-credential,
+    rej-nursery-datum-hash, rej-nursery-no-datum, rej-nursery-next-idx-1,
+    rej-nursery-wrong-constructor). (4) The first output holding one
+    (100) reference token is the CIP-68 root: same address rule, inline
+    RootNft{metadata, version, extra} datum (:135-140; rows
+    rej-no-root-output, rej-root-key-address, rej-root-stake-credential,
+    rej-root-no-datum, rej-root-wrong-constructor) whose 84 leaf CIDs all
+    equal the CIDv1 raw of the 12096-byte 0xff chunk (:146-149; rows
+    rej-root-cids-83, rej-root-cids-85, rej-root-one-cid-wrong), whose
+    rawCid equals the recomputed whole-image dag-pb CID (:151-152; row
+    rej-root-rawcid-wrong), with version 1, exactly three metadata
+    entries, the display name, the ipfs:// base32 image URI of the
+    recomputed CID and the image/bmp media type (:154-158; rows
+    rej-root-version-2, rej-root-md-two-keys, rej-root-md-four-keys,
+    rej-root-md-name-wrong, rej-root-md-image-wrong,
+    rej-root-md-media-wrong, rej-root-md-key-missing). The CID helpers
+    (cidV1Raw, wholeImageCid, cidToIpfsUri, replicateByte) live in
+    src/lib/ipfs.pebble at the same pinned commit, outside the pinned
+    path; the artifact re-implements them on chain: the chunk is built by
+    13 doublings and a slice, the leaf CID is 01551220 ++ sha2_256, the
+    root node is the dag-pb header link, 84 leaf links and the UnixFS file
+    data with LEB128 varints, the whole CID is 01701220 ++ sha2_256, and
+    the URI is "ipfs://" ++ "b" ++ RFC 4648 base32 of the CID. A genesis
+    with every rule met is accepted (rows acc-genesis-valid,
+    acc-genesis-extra-outputs). The user token may go anywhere (:160).
+    Any purpose other than minting fails the MintingScript cast (row
+    rej-rewarding-purpose); the spend states are the dropped alternative.
+
+    Source error strings are dropped: a failed require aborts silently.
+    Datum decoding is strict where the Pebble source reads fields lazily,
+    so a malformed unread field rejects here.
 *)
 program CardanoMasterpiece;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext; GenesisUtxo: Data; BmpHeader: Bytes;
+
+type
+  { RootNft = Constr 0 [metadata, version, extra] (CIP-68, first state,
+    masterpiece.pebble:163-168), RootState = Constr 0 [leafsCids, rawCid]
+    (:62-65), Nursery = Constr 2 [nextIdx] (third state, :342-343). }
+  TRootState = record [constr 0]
+    Cids : list of Bytes;
+    Raw  : Bytes;
+  end;
+  TRootNft = record [constr 0]
+    Md      : map of Bytes to Bytes;
+    Ver     : Integer;
+    Extra   : TRootState;
+  end;
+  TNursery = record [constr 2]
+    NextIdx : Integer;
+  end;
+  { mint init(genesisUtxoIdx: int), masterpiece.pebble:103-105. }
+  TInit = record [constr 0]
+    GenesisIdx : Integer;
+  end;
+
+const
+  NLeafs    : Integer = 84;
+  ChunkSize : Integer = 12096;
+  { CIP-67 labelled names, body "masterpiece" (:51-52). }
+  RootRefName  : Bytes = Hex('000643b06d61737465727069656365');
+  RootUserName : Bytes = Hex('000de1406d61737465727069656365');
+  { CIP-68 metadata keys and values (:55-59). }
+  KeyName   : Bytes = Hex('6e616d65');
+  KeyImage  : Bytes = Hex('696d616765');
+  KeyMedia  : Bytes = Hex('6d6564696154797065');
+  DisplayName : Bytes = Hex('5468652043617264616e6f204d61737465727069656365');
+  MediaBmp  : Bytes = Hex('696d6167652f626d70');
+  Alphabet  : Bytes = Hex('6162636465666768696a6b6c6d6e6f707172737475767778797a323334353637');
+
+{ ipfs.pebble rb: one byte. }
+function Rb(const V: Integer): Bytes;
+begin
+  Rb := Cons(V, '')
+end;
+
+{ ipfs.pebble uvarint: LEB128, values below 2^35. }
+function Uvarint(const N: Integer): Bytes;
+var
+  B0, R0, B1, R1, B2, R2, B3, R3, B4 : Integer;
+begin
+  B0 := N mod 128; R0 := N div 128;
+  B1 := R0 mod 128; R1 := R0 div 128;
+  B2 := R1 mod 128; R2 := R1 div 128;
+  B3 := R2 mod 128; R3 := R2 div 128;
+  B4 := R3 mod 128;
+  if R0 = 0 then
+    Uvarint := Rb(B0)
+  else if R1 = 0 then
+    Uvarint := Append(Rb(B0 + 128), Rb(B1))
+  else if R2 = 0 then
+    Uvarint := Append(Rb(B0 + 128), Append(Rb(B1 + 128), Rb(B2)))
+  else if R3 = 0 then
+    Uvarint := Append(Rb(B0 + 128), Append(Rb(B1 + 128),
+                 Append(Rb(B2 + 128), Rb(B3))))
+  else
+    Uvarint := Append(Rb(B0 + 128), Append(Rb(B1 + 128),
+                 Append(Rb(B2 + 128), Append(Rb(B3 + 128), Rb(B4)))))
+end;
+
+{ ipfs.pebble pbLink: 12 len | 0a 24 cid | 12 00 | 18 varint tsize. }
+function PbLink(const Cid: Bytes; const Tsize: Integer): Bytes;
+var
+  Body : Bytes;
+begin
+  Body := Append(Append(Append(Hex('0a24'), Cid), Hex('120018')), Uvarint(Tsize));
+  PbLink := Append(Append(Hex('12'), Uvarint(Length(Body))), Body)
+end;
+
+{ ipfs.pebble b32group: five bytes at Off to eight base32 characters. }
+function B32Char(const Idx: Integer): Bytes;
+begin
+  B32Char := Slice(Idx, 1, Alphabet)
+end;
+
+function B32Group(const D: Bytes; const Off: Integer): Bytes;
+var
+  B0, B1, B2, B3, B4 : Integer;
+begin
+  B0 := ByteAt(D, Off);
+  B1 := ByteAt(D, Off + 1);
+  B2 := ByteAt(D, Off + 2);
+  B3 := ByteAt(D, Off + 3);
+  B4 := ByteAt(D, Off + 4);
+  B32Group :=
+    Append(
+      Append(
+        Append(B32Char(B0 div 8), B32Char((B0 mod 8) * 4 + B1 div 64)),
+        Append(B32Char((B1 div 2) mod 32), B32Char((B1 mod 2) * 16 + B2 div 16))),
+      Append(
+        Append(B32Char((B2 mod 16) * 2 + B3 div 128), B32Char((B3 div 4) mod 32)),
+        Append(B32Char((B3 mod 4) * 8 + B4 div 32), B32Char(B4 mod 32))))
+end;
+
+{ ipfs.pebble cidToIpfsUri: "ipfs://" ++ 'b' ++ base32 of the 36-byte CID. }
+function CidToIpfsUri(const Cid: Bytes): Bytes;
+var
+  Out : Bytes;
+  G, B : Integer;
+begin
+  Out := Hex('62');
+  for G := 0 to 7 do
+    Out := Append(Out, B32Group(Cid, G * 5));
+  B := ByteAt(Cid, 35);
+  CidToIpfsUri :=
+    Append(Hex('697066733a2f2f'),
+      Append(Out, Append(B32Char(B div 8), B32Char((B mod 8) * 4))))
+end;
+
+{ The genesis nursery datum (:129-130). }
+function NurseryOk(const Nur: TNursery): Boolean;
+begin
+  require(Nur.NextIdx = 0);
+  NurseryOk := true
+end;
+
+{ The genesis root datum checks (:139-158). }
+function RootOk(const Root: TRootNft): Boolean;
+var
+  C : Bytes;
+  NCids, HeaderLen, Filesize : Integer;
+  Links, Dat, RootNode, RootCid, Uri, InitCid, Chunk, Acc : Bytes;
+  I : Integer;
+begin
+  { The all-white genesis chunk (:67-72): 12096 bytes of 0xff, and its
+    CIDv1 raw (ipfs.pebble cidV1Raw: 01551220 ++ sha2_256). }
+  Acc := Hex('ff');
+  for I := 0 to 13 do
+    Acc := Append(Acc, Acc);
+  Chunk := Append(Acc, Slice(0, ChunkSize - 8192, Acc));
+  InitCid := Append(Hex('01551220'), Sha2_256(Chunk));
+  { Genesis honesty (:146-149): 84 leaf CIDs, every one the
+    all-white chunk's CID. }
+  NCids := 0;
+  for C in Root.Extra.Cids do
+  begin
+    NCids := NCids + 1;
+    require(C = InitCid)
+  end;
+  require(NCids = NLeafs);
+
+  { wholeImageCidOf (:76-89): header link first, then the 84 leaf
+    links; the UnixFS data lists the header and leaf block sizes. }
+  HeaderLen := Length(BmpHeader);
+  Filesize := HeaderLen + NLeafs * ChunkSize;
+  Links := PbLink(Append(Hex('01551220'), Sha2_256(BmpHeader)), HeaderLen);
+  Dat := Append(Hex('0802'), Append(Hex('18'), Uvarint(Filesize)));
+  Dat := Append(Dat, Append(Hex('20'), Uvarint(HeaderLen)));
+  for C in Root.Extra.Cids do
+  begin
+    Links := Append(Links, PbLink(C, ChunkSize));
+    Dat := Append(Dat, Append(Hex('20'), Uvarint(ChunkSize)))
+  end;
+  RootNode := Append(Links, Append(Hex('0a'), Append(Uvarint(Length(Dat)), Dat)));
+  RootCid := Append(Hex('01701220'), Sha2_256(RootNode));
+  require(Root.Extra.Raw = RootCid);
+
+  { CIP-68 metadata (:154-158). }
+  require(Root.Ver = 1);
+  require(Length(MapKeys(Root.Md)) = 3);
+  Uri := CidToIpfsUri(RootCid);
+  case Lookup(Root.Md, KeyName) of
+    Some(V1): require(V1 = DisplayName);
+    None: reject
+  end;
+  case Lookup(Root.Md, KeyImage) of
+    Some(V2): require(V2 = Uri);
+    None: reject
+  end;
+  case Lookup(Root.Md, KeyMedia) of
+    Some(V3): require(V3 = MediaBmp);
+    None: reject
+  end;
+  RootOk := true
+end;
 
 var
-  Mint: PlutusV3.MintingScript;
+  Mnt      : TMintingScript;
+  R        : TInit;
+  GenIn    : Data;
+  Chunk, Acc, InitCid : Bytes;
+  Entries, I : Integer;
+  Pols     : Integer;
+  M        : Data;
+  O        : TTxOut;
+  Decided  : Boolean;
+  C        : Bytes;
+  NCids    : Integer;
+  Links, Dat, RootNode, RootCid, Uri : Bytes;
+  Filesize : Integer;
+  HeaderLen : Integer;
 
 begin
-  Mint :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
-  require(InitMintsEightySixUnitsToRootAndNursery(ctx.TxInfo));
-  accept;
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  R := Ctx.Redeemer as TInit;
+
+  { One-shot genesis: the input at the redeemer index is the genesis
+    UTxO (:108). }
+  GenIn := ListAt(Ctx.TxInfo.Inputs, R.GenesisIdx);
+  require(GenIn.OutRef = GenesisUtxo);
+
+  { Exact mint (:113-117): one policy entry, exactly the three tokens. }
+  require(Length(MapKeys(Ctx.TxInfo.MintData)) = 1);
+  Entries := 0;
+  for M in Ctx.TxInfo.Mint do
+    Entries := Entries + 1;
+  require(Entries = 3);
+  require(ValueQtyOf(Ctx.TxInfo.MintData, Mnt.Policy, '') = NLeafs);
+  require(ValueQtyOf(Ctx.TxInfo.MintData, Mnt.Policy, RootRefName) = 1);
+  require(ValueQtyOf(Ctx.TxInfo.MintData, Mnt.Policy, RootUserName) = 1);
+
+  { The nursery output (:125-130): the first output holding all the leaf
+    markers, at the own script address without a stake part, with the
+    Nursery datum at index zero. }
+  Decided := false;
+  for O in Ctx.TxInfo.Outputs do
+    if not Decided then
+      if ValueQtyOf(O.ValueData, Mnt.Policy, '') = NLeafs then
+      begin
+        Decided := true;
+        require(O.ScriptHash = SomeScript(Mnt.Policy));
+        require(UnConstrTag(ListAt(UnConstrFields(O.Address), 1)) = 1);
+        require(O.HasInlineDatum);
+        require(NurseryOk(O.InlineDatum as TNursery))
+      end;
+  require(Decided);
+
+  { The CIP-68 reference-NFT output (:135-158): the first output holding
+    the reference token, at the own script address, with the RootNft
+    datum. }
+  Decided := false;
+  for O in Ctx.TxInfo.Outputs do
+    if not Decided then
+      if ValueQtyOf(O.ValueData, Mnt.Policy, RootRefName) = 1 then
+      begin
+        Decided := true;
+        require(O.ScriptHash = SomeScript(Mnt.Policy));
+        require(UnConstrTag(ListAt(UnConstrFields(O.Address), 1)) = 1);
+        require(O.HasInlineDatum);
+        require(RootOk(O.InlineDatum as TRootNft))
+      end;
+  require(Decided);
+  accept
 end.

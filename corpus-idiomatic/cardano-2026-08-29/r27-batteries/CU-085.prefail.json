@@ -2,7 +2,7 @@
  "unit": "CU-085-merkleized-validator",
  "corpus_row": "CC-0085",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.pascard",
- "artifact_sha256": "0bcffaa9a141c3aac893a037ec0fa4820c443cbe4a9774accf674b36dd01297b",
+ "artifact_sha256": "55f825d3e133a05b5b638808144c531706214bd6abdaeb57c940f3d039d6b52f",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-design-patterns",
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use"
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use",
+ "superseded_by": "r37-batteries/CU-085.json (Wave 3f (lane w3f): CU-085 re-expressed on the unlocked surface - TxRedeemerOf, typed redeemer decode, UnListData fold, script parameter; PARTIAL with the positional redeemer index disclosed, 36-row battery)"
 }

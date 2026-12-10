@@ -1,0 +1,232 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1a/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-132.json
+unit: CU-132-cardano-options-catalyst-milestone  corpus-row: CC-132
+oracle: {"repo": "geniusyield/cardano-options-catalyst-m2", "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5", "path": "aiken/options/validators/option.ak", "fetched_blob_sha256": "fd2a8709ea08b739f701849fb6f2481b5747d279778ec2f82d596f98688db25b", "note": "Wave 3f rewrite; verdicts derived from the pinned option.ak (option_spend :131-333: Execute :168-264, Retrieve :269-296, CancelEarly :301-326; option_mint :351-429; helpers :45-119, :336-338) and the wire shapes of lib/geniusyield/options/types.ak (OptionDatum :31-52, OptionRedeemer :58-65, OptionFeeConfigDatum :72-82, Rational :12-15, AssetClass :21-24), read as the original's own type definitions (a sibling library file of the unit, outside the pinned blob); the Aiken `/` is floor division (divide_integer); validator parameters nft_policy_id, fee_config_nft (spend) and spend_hash (mint) are the applied sidecar values; the fee-enabled configuration is the battery's deployment (the ADA sentinel `fee_ok = True` branch :225-229 is not exercised by a row)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1a/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoOptionsCatalystMilestone
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1a/examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-132.params.json
+params sha256: 2daf6456f615166338c2acfd4172af767988a216d019aaa2d8c1b319abdf1b93
+params body: {"params": [{"name": "NftPolicyId", "data": "581cabababababababababababababababababababababababababababab"}, {"name": "FeeConfigNft", "data": "d8799f581cfefefefefefefefefefefefefefefefefefefefefefefefefefefefe43666565ff"}, {"name": "SpendHash", "data": "581c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1014 (post-opt x133, pre-opt x881); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 249 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-execute-basic                          expect=accept default=accept o1=accept OK
+  why: Execute 10: window inside [1000, 5000] (:173-177, :55-68), 10 option tokens burnt (:181), the NFT stays in the single deposit output (:184), datum unchanged (:187-194), deposit taken 10 <= 10 and payment 20_000_000 * 1 >= 2_000_000 * 10 (:197-222), fee 200_000 = 20_000_000 * 1 / 100 paid to the fee address (:233-250)
+row acc-execute-fee-overpaid                   expect=accept default=accept o1=accept OK
+  why: fee_paid >= fee_due (:250): 300_000 >= 200_000
+row acc-execute-fee-two-outputs                expect=accept default=accept o1=accept OK
+  why: fee_paid sums the outputs at the fee address (:239-249): 100_000 + 100_000 >= 200_000
+row acc-execute-zero-fee-config                expect=accept default=accept o1=accept OK
+  why: a fee config with numerator <= 0 means no fee (:233-234): no fee output needed
+row acc-execute-first-fee-config-wins          expect=accept default=accept o1=accept OK
+  why: find_fee_config takes the FIRST reference input holding the fee NFT (:83-97): the first carries a zero fee, the second a 1% fee
+row acc-execute-skips-non-fee-reference-input  expect=accept default=accept o1=accept OK
+  why: a reference input without the fee NFT is skipped (:95): the second carries the fee config
+row acc-execute-fee-floor-division             expect=accept default=accept o1=accept OK
+  why: fee_due = actual * num / den with Aiken floor division (:236-237): 20_000_000 * 1 / 30000000 = 0, so no fee is owed
+row acc-execute-window-edges                   expect=accept default=accept o1=accept OK
+  why: valid_from_at_least lb >= start and valid_until_at_most ub <= end are non-strict (:57, :65): 1000 and 5000 pass
+row acc-execute-raw-open-bounds                expect=accept default=accept o1=accept OK
+  why: the bound VALUE is read regardless of closure (:56-59, :64-67): an open lower bound 1000 and an open upper bound 5000 pass
+row acc-execute-exact-price                    expect=accept default=accept o1=accept OK
+  why: payment_sufficient is non-strict (:222): exactly 20_000_000 ADA arrives
+row acc-execute-price-overpaid                 expect=accept default=accept o1=accept OK
+  why: more than the price arrives (:222): actual payment 25_000_000, so the fee due is 25_000_000 * 1 / 100 = 250_000 (:236-237) and 250_000 is paid
+row rej-execute-price-overpaid-fee-on-price-only expect=reject default=reject o1=reject OK
+  why: the fee is computed on the ACTUAL payment 25_000_000 (:217, :236-237): 200_000 (the fee on the price alone) is below 250_000
+row acc-execute-deposit-taken-below-amount     expect=accept default=accept o1=accept OK
+  why: deposit_taken 9 <= amount 10 (:211-212)
+row acc-execute-extra-unrelated-output         expect=accept default=accept o1=accept OK
+  why: outputs elsewhere do not matter (:169-170)
+row acc-execute-negative-amount                expect=accept default=accept o1=accept OK
+  why: amount -5: -amount = 5 option tokens minted (:181), deposit_taken -5 <= -5 (:212), payment 0 * 1 >= 2_000_000 * -5 (:222), fee_due 0 (:237)
+row rej-execute-before-start                   expect=reject default=reject o1=reject OK
+  why: lower bound 999 < start 1000 (:57, :174)
+row rej-execute-after-end                      expect=reject default=reject o1=reject OK
+  why: upper bound 5001 > end 5000 (:65, :174-177)
+row rej-execute-unbounded-lower                expect=reject default=reject o1=reject OK
+  why: a non-finite lower bound is False (:58)
+row rej-execute-unbounded-upper                expect=reject default=reject o1=reject OK
+  why: a non-finite upper bound is False (:66)
+row rej-execute-burn-short                     expect=reject default=reject o1=reject OK
+  why: only 9 tokens burnt where amount 10 requires -10 (:181)
+row rej-execute-burn-excess                    expect=reject default=reject o1=reject OK
+  why: 11 tokens burnt where amount 10 requires exactly -10 (:181)
+row rej-execute-no-burn                        expect=reject default=reject o1=reject OK
+  why: nothing burnt (:181)
+row rej-execute-burn-wrong-token               expect=reject default=reject o1=reject OK
+  why: another token burnt, not opd_token (:181)
+row rej-execute-nft-missing-from-deposit       expect=reject default=reject o1=reject OK
+  why: the NFT is not in the continuing deposit output: qty 0 != 1 (:184)
+row rej-execute-nft-twice                      expect=reject default=reject o1=reject OK
+  why: qty(deposit_value, nft_ac) must be exactly 1 (:184)
+row rej-execute-datum-changed                  expect=reject default=reject o1=reject OK
+  why: the continuing datum differs (start 1001): same_datum false (:187-194)
+row rej-execute-datum-missing                  expect=reject default=reject o1=reject OK
+  why: no inline datum on the deposit output: same_datum False (:193)
+row rej-execute-datum-hash                     expect=reject default=reject o1=reject OK
+  why: a datum hash is not InlineDatum (:193)
+row rej-execute-datum-not-option-datum         expect=reject default=reject o1=reject OK
+  why: the inline datum is not an OptionDatum: `expect od: OptionDatum = raw` fails (:190)
+row rej-execute-underpaid-by-one               expect=reject default=reject o1=reject OK
+  why: payment 19_999_999 * 1 < 2_000_000 * 10 (:222)
+row rej-execute-deposit-over-taken             expect=reject default=reject o1=reject OK
+  why: deposit_taken 11 > amount 10 (:211-212)
+row rej-execute-no-deposit-output              expect=reject default=reject o1=reject OK
+  why: find_deposit finds no output at the own address and fails (:72-75)
+row rej-execute-two-deposit-outputs            expect=reject default=reject o1=reject OK
+  why: find_deposit requires exactly one output at the own address (:72-75)
+row rej-execute-deposit-at-staked-address      expect=reject default=reject o1=reject OK
+  why: the whole address is compared (:72): the same script credential with a staking part is another address
+row rej-execute-fee-underpaid                  expect=reject default=reject o1=reject OK
+  why: fee_paid 199_999 < fee_due 200_000 (:250)
+row rej-execute-fee-unpaid                     expect=reject default=reject o1=reject OK
+  why: no output at the fee address: fee_paid 0 < 200_000 (:239-250)
+row rej-execute-fee-to-wrong-address           expect=reject default=reject o1=reject OK
+  why: the fee goes to another address (:243)
+row rej-execute-no-fee-config-reference        expect=reject default=reject o1=reject OK
+  why: no reference input holds the fee NFT: `fail @"fee config not in reference inputs"` (:231)
+row rej-execute-fee-nft-quantity-two           expect=reject default=reject o1=reject OK
+  why: find_fee_config needs quantity exactly 1 (:86-90): a reference input with 2 fee NFTs is not the config
+row rej-execute-fee-config-datum-hash          expect=reject default=reject o1=reject OK
+  why: the config reference input must carry an inline datum: `expect InlineDatum(raw)` fails (:91)
+row rej-execute-fee-config-bad-datum           expect=reject default=reject o1=reject OK
+  why: the config datum is not an OptionFeeConfigDatum: `expect cfg` fails (:92)
+row rej-execute-first-fee-config-binds         expect=reject default=reject o1=reject OK
+  why: the first reference input holding the fee NFT decides (:85-97): its 1% fee is unpaid even though a later config has no fee
+row acc-execute-token-pair-ada-kept            expect=accept default=accept o1=accept OK
+  why: payment asset is a token (D2): ada_taken 0 <= 0 (:212); payment 30 * 1 >= 3 * 10 and the fee 0 owed (:222)
+row rej-execute-token-pair-ada-taken           expect=reject default=reject o1=reject OK
+  why: neither side is ADA, so ada_taken 1 > 0 fails (:201-212)
+row acc-execute-token-pair-ada-deposited       expect=accept default=accept o1=accept OK
+  why: ada_taken -1 <= 0: ada may always be deposited (:212)
+row acc-retrieve                               expect=accept default=accept o1=accept OK
+  why: Retrieve: NFT burnt (:270-271), seller signed (:273), range starts at or after end 5000 (:276), an output at the seller's key address (:279-288)
+row acc-retrieve-later                         expect=accept default=accept o1=accept OK
+  why: valid_from_at_least end is non-strict and later is fine (:57, :276)
+row acc-retrieve-raw-open-lower                expect=accept default=accept o1=accept OK
+  why: the lower bound value is read regardless of closure (:56-57): an open bound 5000 passes
+row acc-retrieve-seller-address-staked         expect=accept default=accept o1=accept OK
+  why: only the payment credential matters (:283-284): a seller key address with a staking part
+row acc-retrieve-extra-signers-and-outputs     expect=accept default=accept o1=accept OK
+  why: list.has / list.any over signatories and outputs (:273, :280)
+row rej-retrieve-before-end                    expect=reject default=reject o1=reject OK
+  why: lower bound 4999 < end 5000 (:276)
+row rej-retrieve-unbounded-lower               expect=reject default=reject o1=reject OK
+  why: a non-finite lower bound is False (:58)
+row rej-retrieve-unsigned                      expect=reject default=reject o1=reject OK
+  why: the seller did not sign (:273)
+row rej-retrieve-signed-by-other               expect=reject default=reject o1=reject OK
+  why: only another key signed (:273)
+row rej-retrieve-nft-not-burnt                 expect=reject default=reject o1=reject OK
+  why: the NFT is not burnt: mint quantity 0 != -1 (:270-271)
+row rej-retrieve-nft-burnt-twice               expect=reject default=reject o1=reject OK
+  why: quantity -2 != -1 (:271)
+row rej-retrieve-wrong-nft-burnt               expect=reject default=reject o1=reject OK
+  why: another asset burnt, not the derived NFT (:270-271)
+row rej-retrieve-no-seller-output              expect=reject default=reject o1=reject OK
+  why: no output pays the seller's key address (:279-288)
+row rej-retrieve-seller-key-as-script          expect=reject default=reject o1=reject OK
+  why: only a VerificationKey payment credential counts (:283-285): the seller hash as a script credential does not
+row acc-cancel-early                           expect=accept default=accept o1=accept OK
+  why: CancelEarly: seller signed (:302), upper bound <= cutoff - 1 = 2999 (:305), the remaining 100 deposit tokens burnt as option tokens (:308-316), NFT burnt (:317-318)
+row acc-cancel-early-earlier                   expect=accept default=accept o1=accept OK
+  why: an earlier upper bound passes (:65)
+row acc-cancel-early-raw-open-upper            expect=accept default=accept o1=accept OK
+  why: the upper bound value is read regardless of closure (:64-65): an open bound 2999 passes
+row rej-cancel-early-at-cutoff                 expect=reject default=reject o1=reject OK
+  why: upper bound 3000 > cutoff - 1 (:305)
+row rej-cancel-early-unbounded-upper           expect=reject default=reject o1=reject OK
+  why: a non-finite upper bound is False (:66)
+row rej-cancel-early-unsigned                  expect=reject default=reject o1=reject OK
+  why: the seller did not sign (:302)
+row rej-cancel-early-signed-by-other           expect=reject default=reject o1=reject OK
+  why: only another key signed (:302)
+row rej-cancel-early-partial-burn              expect=reject default=reject o1=reject OK
+  why: 99 of the 100 remaining tokens burnt (:314-315)
+row rej-cancel-early-overburn                  expect=reject default=reject o1=reject OK
+  why: 101 tokens burnt where exactly the remaining 100 are required (:315)
+row rej-cancel-early-nft-not-burnt             expect=reject default=reject o1=reject OK
+  why: the NFT is not burnt (:317-318)
+row rej-cancel-early-no-token-burn             expect=reject default=reject o1=reject OK
+  why: only the NFT is burnt (:315)
+row acc-cancel-early-ada-deposit               expect=accept default=accept o1=accept OK
+  why: ADA deposit (D3): remaining = lovelace_of(own_value) - 3_000_000 = 10_000_000 (:309-311)
+row rej-cancel-early-ada-deposit-ignores-min-ada expect=reject default=reject o1=reject OK
+  why: burning all 13_000_000 lovelace ignores the min-ADA subtraction (:310)
+row rej-spend-datum-absent                     expect=reject default=reject o1=reject OK
+  why: `expect Some(d) = datum_opt` fails on an absent datum (:138)
+row rej-spend-datum-not-option-datum           expect=reject default=reject o1=reject OK
+  why: datum I 3 is not an OptionDatum (:138-150, types.ak:31-52)
+row rej-spend-unknown-redeemer-tag             expect=reject default=reject o1=reject OK
+  why: OptionRedeemer has three constructors (types.ak:58-65); tag 3 does not decode
+row rej-spend-redeemer-not-constr              expect=reject default=reject o1=reject OK
+  why: the redeemer is not an OptionRedeemer
+row rej-purpose-rewarding                      expect=reject default=reject o1=reject OK
+  why: `else(_) { fail }` rejects every other purpose (:330-332)
+row acc-mint-valid                             expect=accept default=accept o1=accept OK
+  why: option_mint with 100 minted: the redeemer UTxO is consumed (:381-382), exactly one output at the spend script (:385), its datum names the redeemer UTxO and the option token (:389-396), it holds the NFT (:405) and 100 deposit tokens >= 100 (:407-411)
+row acc-mint-deposit-exact                     expect=accept default=accept o1=accept OK
+  why: qty(without_min_ada, od.deposit) >= minted_amount is non-strict (:410): 100 >= 100
+row acc-mint-deposit-surplus                   expect=accept default=accept o1=accept OK
+  why: deposit above the minted amount (:410)
+row acc-mint-ada-deposit                       expect=accept default=accept o1=accept OK
+  why: ADA deposit: qty(without_min_ada, ADA) = lovelace - 3_000_000 = 100 >= 100 (:399-403, :410)
+row acc-burn-only                              expect=accept default=accept o1=accept OK
+  why: a non-positive mint of the option token is always allowed (:360-362)
+row acc-mint-nothing                           expect=accept default=accept o1=accept OK
+  why: minted_amount 0 <= 0 (:361): no mint of the derived name
+row acc-mint-other-token-only                  expect=accept default=accept o1=accept OK
+  why: only another token name is minted: quantity of the derived name is 0 (:357-361)
+row acc-mint-extra-outputs-and-inputs          expect=accept default=accept o1=accept OK
+  why: other outputs and inputs do not matter (:381-385)
+row rej-mint-input-not-consumed                expect=reject default=reject o1=reject OK
+  why: the UTxO named by the redeemer is not an input: input_consumed false (:381-382)
+row rej-mint-no-deposit-output                 expect=reject default=reject o1=reject OK
+  why: find_deposit finds no output at the spend script and fails (:72-75, :385)
+row rej-mint-two-deposit-outputs               expect=reject default=reject o1=reject OK
+  why: find_deposit requires exactly one output (:72-75)
+row rej-mint-deposit-at-staked-address         expect=reject default=reject o1=reject OK
+  why: the validator address has no staking credential (:365-369): a staked address is another address
+row rej-mint-deposit-at-other-script           expect=reject default=reject o1=reject OK
+  why: the deposit is at another script address (:365-369)
+row rej-mint-datum-wrong-ref                   expect=reject default=reject o1=reject OK
+  why: od.ref must equal the redeemer (:393): a different creation UTxO
+row rej-mint-datum-wrong-token-name            expect=reject default=reject o1=reject OK
+  why: od.token must be (own policy, derived name) (:393): another name
+row rej-mint-datum-wrong-token-policy          expect=reject default=reject o1=reject OK
+  why: od.token's policy must be the own policy (:377-378, :393)
+row rej-mint-datum-missing                     expect=reject default=reject o1=reject OK
+  why: no inline datum: check_deposit_datum False (:395)
+row rej-mint-datum-hash                        expect=reject default=reject o1=reject OK
+  why: a datum hash is not InlineDatum (:395)
+row rej-mint-datum-not-option-datum            expect=reject default=reject o1=reject OK
+  why: the inline datum is not an OptionDatum: `expect od` fails (:392)
+row rej-mint-nft-missing                       expect=reject default=reject o1=reject OK
+  why: the deposit holds no NFT: has_nft false (:405)
+row rej-mint-nft-twice                         expect=reject default=reject o1=reject OK
+  why: qty of the NFT must be exactly 1 (:405)
+row rej-mint-nft-wrong-name                    expect=reject default=reject o1=reject OK
+  why: the NFT name must be the derived token name (:371-375, :405): another name
+row rej-mint-deposit-insufficient              expect=reject default=reject o1=reject OK
+  why: 99 deposit tokens < 100 minted (:410)
+row rej-mint-deposit-absent                    expect=reject default=reject o1=reject OK
+  why: no deposit tokens at all (:410)
+row rej-mint-ada-deposit-min-ada-not-excluded  expect=reject default=reject o1=reject OK
+  why: the 3_000_000 min-ADA is subtracted from the ADA deposit (:399-403): 3_000_099 - 3_000_000 = 99 < 100
+row rej-mint-redeemer-malformed                expect=reject default=reject o1=reject OK
+  why: the redeemer must be an OutputReference (:352)
+rows_tested=103 accepts_matched=33 rejects_matched=70
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'TransferActInvokesRewardingScript'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships"
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships",
+ "superseded_by": "r37-batteries/CU-161.json (Wave 3f (lane w3f): CU-161-plinth-plutarch-comparison-smart-tokens- re-expressed on the unlocked surface)"
 }

@@ -2,7 +2,7 @@
  "unit": "CU-230-scalus-bilinear-accumulators",
  "corpus_row": "CC-0230",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard",
- "artifact_sha256": "aa907174ab1110001c898370e4685fdcf561b07929aac471832c665be2353256",
+ "artifact_sha256": "80cc6a103c27e7acd20e6187877be54d8ab1c3b80db738d5e08bca4427678b5a",
  "oracle": {
   "repo": "scalus3/scalus",
   "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "superseded_by": "r37-batteries/CU-230.json (Wave 3f (lane w3f): CU-230 re-expressed on the unlocked surface - BLS12-381 builtins, exact Poly fold over 32-byte scalars, for-to loops; Poly resolves at the pinned commit; 32-row FAITHFUL battery)"
 }

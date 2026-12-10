@@ -6,46 +6,92 @@
    source-path: coop-plutus/src/Coop/Plutus.hs
    source-sha256: 48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344
    license: Apache-2.0
-   purpose: spending
+   purpose: spending (the pinned file carries six entries; this artifact renders the spending validator fsV, Plutus.hs:39-43, whose whole body is pmustBurnOwnSingletonValue, Aux.hs:415-453; certV :396-400 is the same body at a different address; the minting policies mkFsMp :46-53, mkCertMp :403-410, mkAuthMp :507-514 and the consumer exampleConsumer :608-682 are the disclosed dropped alternatives; never swapped)
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-29
-   lane: w5-cu-0159-pascard
+   date: 2026-12-09
+   lane: w3f-pascard-c1b
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Cardano Open Oracle Protocol (mlabs-haskell, Plutarch) under the
-   locked PasCard surface, spending purpose, shell 2 of style-guide
-   PAS-17 (params before purpose, no era clause; the CU-117/CU-050
-   oracle shape). The pinned file carries six on-chain entries: the
-   spending validators. fsV (Plutus.hs:39-43, @FsV) and certV (@CertV,
-   :396-400), the minting policies mkFsMp (:46-53), mkCertMp
-   (:403-410) and mkAuthMp (:507-514), each dispatched on a
-   Burn/Mint redeemer spelling PFsMpBurn/PFsMpMint, PCertMpBurn/PCertMpMint
-   and PAuthMpBurn/PAuthMpMint (Coop/Plutus/Types.hs:64-66, 179-181, 149-151),
-   and the trusted-oracle-parameterized exampleConsumer (:608-682).
-   One (**
-   RECORDED GAP (lane 88 r27 batch E2): the body is a bare accept: it admits unsigned, early and auth-less spends that the source FsMp/CertV gates reject (mustBeSignedBy submitter, time validation, mint currency, auth-input validation, Coop/Plutus.hs:60-138 and certV gates :396-530; FsV delegates spending validation to FsMp, :64). The honest guard spells the Fs basket authorization, which has no surface form (no sig/time/mint/auth-input legs jointly).
-   Value-proven fail-open (whole body) on source-shaped scenarios at default and -O1
-   (r27 battery CU-159.prefail vs the current compiling form, runner reports
-   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
-   unit refuses instead of shipping it: the honest guard below spells the source
-   check, but the operand is inexpressible on the locked surface, so `pascard check`
-   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
-   diagnostic and no artifact is written. `pascard parse` still exits 0.
-   Battery refs: r27 battery CU-159.prefail (gap proof, CLAIM-NOT-VERIFIED) and
-   CU-159.json (refusal, CLAIM-VERIFIED).
+   Cardano Open Oracle Protocol (mlabs-haskell, Plutarch), Wave 3f
+   re-expression of the spending validator fsV over the compositional
+   PasCard surface; the earlier recorded gap is retired. fsV (@FsV,
+   Plutus.hs:39-43) is the script the $FS Fact Statement tokens are locked
+   at: it ignores its datum and redeemer and demands only that the spent
+   $FS token is burned in the same transaction; the minting policy mkFsMp
+   (which FsV delegates the rest of the checks to, :31-36) enforces the
+   submitter signature, the time fence and the authentication. The
+   validator body is pmustBurnOwnSingletonValue (Aux.hs:415-453).
+
+   Rules. The own input is found by the spent output reference (pfindOwnInput,
+   Aux.hs:132-154; a missing input or a non-spending purpose errors, rows
+   rej-own-input-missing, rej-minting-purpose). Its value without the ada
+   policy must be a single CurrencySymbol holding a single TokenName
+   (pnoAdaValue then the nested PCons checks, Aux.hs:424-448; an ada-only
+   input, a second policy or a second token name error, rows
+   rej-ada-only-input, rej-two-policies, rej-two-token-names), and the
+   transaction mint must hold exactly the negated quantity of that token
+   (pnegate q == pvalueOf mint cs tn, Aux.hs:445-452; rows
+   acc-burn-singleton, acc-burn-quantity-5, rej-burn-too-little,
+   rej-burn-too-much, rej-no-burn, rej-mint-positive-instead,
+   rej-burn-other-token). Other mint entries are not constrained here
+   (row acc-burn-with-other-mint) and other inputs do not matter (row
+   acc-own-among-other-inputs); the datum and the redeemer are never read
+   (rows acc-no-datum, acc-inline-datum-ignored). Source trace messages are
+   dropped: a failed require aborts silently.
 *)
-program CardanoOpenOracleProtocol;
+program CoopFsV;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Spend   : TSpendingScript;
+  In      : Data;
+  E       : Entry;
+  F       : Entry;
+  Decided : Boolean;
+  Pols    : Integer;
+  Toks    : Integer;
+  Cs      : Bytes;
+  Tn      : Bytes;
+  Q       : Integer;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Spend := Ctx.ScriptInfo as TSpendingScript;
 
-  require(FsVSpendAuthorisedByFsMp(ctx.TxInfo));
+  { pfindOwnInput (Aux.hs:132-146): the first input of the spent
+    reference; the non-ada part of its value is read as the singleton
+    (policy, token name, quantity) of pmustBurnOwnSingletonValue
+    (Aux.hs:424-448). }
+  Decided := false;
+  Pols := 0;
+  Toks := 0;
+  Cs := '';
+  Tn := '';
+  Q := 0;
+  for In in Ctx.TxInfo.Inputs do
+    if not Decided then
+      if In.OutRef = Spend.TxOutRef then
+      begin
+        Decided := true;
+        for E in MapEntries(In.ValueData) do
+          if not (E.Key = '') then
+          begin
+            Pols := Pols + 1;
+            for F in MapEntries(E.Value) do
+            begin
+              Toks := Toks + 1;
+              Cs := E.Key;
+              Tn := F.Key;
+              Q := F.Value
+            end
+          end
+      end;
+  require(Decided);
+  require(Pols = 1);
+  require(Toks = 1);
+
+  { pnegate q == pvalueOf mint cs tn (Aux.hs:445-452). }
+  require(ValueQtyOf(Ctx.TxInfo.MintData, Cs, Tn) = 0 - Q);
   accept
 end.

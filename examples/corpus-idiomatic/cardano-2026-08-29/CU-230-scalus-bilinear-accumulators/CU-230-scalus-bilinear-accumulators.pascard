@@ -1,58 +1,88 @@
 (** Family CU-230 Scalus bilinear accumulators: on-chain bilinear
-    accumulator library with the accumulator value on G1 (scalus3/scalus,
-    @Compile object G1Accumulator) under the locked PasCard surface. The
-    source ships two public Boolean functions and no script of its own.
-    verifyMembership(setup, acc, subset, proof) (:36-48) reads g2 as
-    setup !! 0 (:41) - aborting on an empty setup - and checks the pairing
-    equation e(acc, g2) == e(proof, getG2Commitment(setup, subset)) via two
-    bls12_381_millerLoop calls (:42-43) joined by bls12_381_finalVerify
-    (:44). verifyNonMembership(setup, g1, acc, disjointSet, proof)
-    (:66-78) checks e(acc, proof._1) * e(proof._2,
-    getG2Commitment(setup, disjointSet)) == e(g1, g2) via three
-    millerLoop calls (:69-70, :73), one bls12_381_mulMlResult (:71), and
-    finalVerify (:74), projecting the (G2Element, G1Element) proof pair
+    accumulator with the accumulator value on G1 (scalus3/scalus,
+    @Compile object G1Accumulator, G1Accumulator.scala:17-78), ; object Poly polynomial (Poly.scala:15-72, same pinned
+    commit). The source ships two public Boolean functions and no script
+    of its own. verifyMembership(setup, acc, subset, proof) (:35-45) reads
+    g2 as setup !! 0 (:41) - aborting on an empty setup - and checks the
+    pairing equation e(acc, g2) == e(proof, getG2Commitment(setup,
+    subset)) (:22) via two bls12_381_millerLoop calls (:42-43) joined by
+    bls12_381_finalVerify (:44). verifyNonMembership(setup, g1, acc,
+    disjointSet, proof) (:65-78) checks e(acc, proof._1) * e(proof._2,
+    getG2Commitment(setup, disjointSet)) == e(g1, g2) (:49-50) via three
+    millerLoop calls (:73-74, :76), one bls12_381_mulMlResult (:75) and
+    finalVerify (:77), projecting the (G2Element, G1Element) proof pair
     (:73-74).
 
-    Subject choice for a library row (PAS-20): the source is a compiled
-    library object, not a validator - it declares no script purpose, no
-    datum, and no redeemer, and both exports are purpose-agnostic (usable
-    from a spending validator, a minting policy, or any other script), so
-    no purpose clause is written: clauseless shell 1, the CU-085/CU-089
-    cross-repo (Anastasia-Labs/aiken-design-patterns) disposition for
-    purpose-less library rows. The artifact is the one entry-program
-    skeleton alone. The alternative reading - instantiating a spending
-    validator with setup/acc/subset/proof relocated to datum and redeemer
-    (PAS-21(3)) - was dropped: relocation is for parameters whose policy
-    survives the move, and here every leg of both pairing equations is
-    below the expressive subset regardless of where the operands live, so
-    the instantiation would fabricate an acceptance relation the subset
-    cannot enforce. Sibling-language lanes pick their own subject; the
-    controller reconciles per unit.
+    Poly (Poly.scala) resolves at the pinned commit: getFinalPoly (:26-31)
+    folds prod (x + a_i) from [1] by summing the shifted polynomial and
+    the term-scaled one with List.map2, and getG2Commitment (:62-71)
+    pairs the coefficients with the setup by List.map2 - which truncates
+    to the shorter list - scales each point with
+    bls12_381_G2_scalarMul and adds from G2.zero. The earlier lane's
+    premise that Poly is absent from the pinned tree, and its three-element
+    cap with Newton identities, are retired.
 
-    Every policy leg is below the locked surface's expressive subset: the
-    BLS12-381 builtins bls12_381_millerLoop, bls12_381_mulMlResult, and
-    bls12_381_finalVerify have no surface spelling (the locked surface
-    knows no pairing or curve builtins; only the Sha256/Sha256Of hash
-    family is evidenced); the G1Element/G2Element curve-element parameter
-    types (:36-40, :66-71) are inexpressible (PAS-15(10): evidenced field
-    types are PaymentKeyHash and Integer only); the (G2Element, G1Element)
-    non-membership proof pair with ._1/._2 projection (:73-74) needs tuple
-    types and projection (no tuple form on the surface); setup !! 0 list
-    indexing (:41, :68) and the getG2Commitment fold over setup/subset
-    have no list-index or fold spelling (PAS-15(7)); and the BigInt
-    subset/disjointSet elements have no bignum form beyond Integer. No leg
-    survives, so the whole policy is inexpressible; per PAS-19 this record
-    says so and review sets the posture: bare accept, documented fail-open
-    (PAS-19(c)) - a recorded deviation, not a silence. Net acceptance
-    relation: the source module defines no acceptance relation of its own
-    (it is a function library, never a transaction gate), so the artifact
-    is neither stronger nor weaker against the module itself, and strictly
-    weaker (accepts a strict superset) against any validator that would
-    call verifyMembership/verifyNonMembership as a gate, whose failing
-    transactions pass here with no check at all. The source has no
-    signers, deadlines, amounts, hash literals, or mint logic - setup, acc,
-    subset, and proof are function parameters with no literal values in
-    the source, recorded here and not instantiated (A7).
+    Subject choice for a library row (PAS-20): the source declares no
+    script purpose, no datum and no redeemer; both exports are
+    purpose-agnostic. The executable harness is a spending validator
+    whose redeemer carries the call arguments: Constr 0 decodes as TAccM
+    (Setup, Acc, Subset, Proof) and runs verifyMembership; Constr 1
+    decodes as TAccN (Setup, Gen, Acc, Disjoint, ProofS, ProofT) and runs
+    verifyNonMembership; the script accepts exactly when the returned
+    Boolean is true (rows acc-member-leaf, rej-member-bad-root); (a false result and an abort both reject); any other
+    tag fails closed at the dispatch. The spending shell is harness, not
+    source policy: the source has no purpose gate, so non-Spending
+    purposes fail closed at the dispatch tag as harness behavior,
+    disclosed here (row rej-non-spending-purpose), and every battery row
+    carries the unit datum Constr 0 [] because the library takes no
+    datum. Sibling-language lanes pick their own subject; the controller
+    reconciles per unit.
+
+    FAITHFUL (lane w3f, value-proven, r37-batteries/CU-230.json): every
+    battery row matches the source verdict; each accumulator and witness
+    is generated from a known tau and pairing-checked with the py_ecc
+    BLS12-381 library before the artifact sees it. The polynomial is
+    rendered exactly and for any subset size: FinalPoly keeps the
+    coefficients as consecutive 32-byte scalars modulo the group order r
+    (the scalar field of BLS12-381; scalarMul reduces its integer modulo
+    r, so the commitment is unchanged - rows
+    acc-member-negative-and-huge-elements, with the elements -3 and
+    r + 5), multiplying by (x + a) once per subset element in a bounded
+    for-to loop (widths beyond 4096 coefficients fail closed). The
+    commitment sums coefficient_k * setup_k over the first
+    min(coefficients, setup length) points from G2.zero, so a short setup
+    truncates exactly like map2 (row acc-member-truncated-setup-map2).
+    Membership accepts for 1, 2, 3 and 5 elements, a permuted subset, a
+    repeated element and the empty subset (rows acc-member-1-element,
+    acc-member-2-element, acc-member-3-element, acc-member-5-element,
+    acc-member-permuted-subset, acc-member-repeated-element,
+    acc-member-empty-subset) and rejects a wrong proof, a subset element
+    that is not accumulated, a claimed superset, a wrong accumulator, an
+    empty setup (setup !! 0 aborts), invalid or short curve points, an
+    invalid setup point that the commitment reads and a non-integer
+    subset entry (rows rej-member-wrong-proof,
+    rej-member-wrong-subset-element, rej-member-superset-claimed,
+    rej-member-wrong-accumulator, rej-member-empty-setup,
+    rej-member-invalid-g1-point, rej-member-short-g1-point,
+    rej-member-invalid-setup-point-used,
+    rej-member-subset-entry-not-integer). Non-membership accepts the
+    Bezout witnesses (A, B) with A * Z_S + B * Z_D = 1 for 1, 2 and 3
+    disjoint elements, a negative element and the empty disjoint set
+    (rows acc-nonmember-element-1, acc-nonmember-element-2,
+    acc-nonmember-element-3, acc-nonmember-negative-element,
+    acc-nonmember-empty-disjoint-set) and rejects a forged G1 or G2
+    witness, an intersecting set, a wrong generator, an empty setup and
+    an invalid G2 witness (rows rej-nonmember-forged-g1-witness,
+    rej-nonmember-forged-g2-witness, rej-nonmember-intersecting-set,
+    rej-nonmember-wrong-generator, rej-nonmember-empty-setup,
+    rej-nonmember-invalid-g2-witness). Curve points ride compressed and
+    decode through BlsG1Uncompress / BlsG2Uncompress; only the points the
+    computation reads are decoded (setup entries past the commitment
+    length are not inspected, the disclosed unread-data decoding rule).
+    The harness rows: an unknown redeemer tag, a Constr 0 redeemer with a
+    missing field and a non-Spending purpose reject (rows
+    rej-unknown-redeemer-tag, rej-malformed-redeemer-missing-field,
+    rej-non-spending-purpose).
 
     unit-id: CU-230-scalus-bilinear-accumulators
     corpus-row: CC-0230
@@ -61,27 +91,144 @@
     source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
     source-sha256: ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8
     license: Apache-2.0
-    purpose: none (library module - no validator or script purpose declared in source; both exports verifyMembership/verifyNonMembership are purpose-agnostic, so no purpose clause is written)
+    purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-29
-    lane: wave-cu-0230-pascard
-    reviewer: queued
-    r27 batch E5 proposal (lane 88): the body is the locked-surface
-    spending shell (uses PlutusV3, params ctx: PlutusV3.ScriptContext,
-    checked as-casts).
-    RECORDED GAP (lane 88 r27 batch E5): the artifact bare-accepts every well-formed spending context while the source aborts on an empty setup (setup !! 0, G1Accumulator.scala:41) and returns false on pairing-equation failure (:44, :74); value-proven fail-open at default and -O1 (r27 battery CU-230.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but its predicate is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-230.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-230.json (refusal, CLAIM-VERIFIED).
+    lane: w3f-cu-0230-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+    superseded: the r27 shell-1 program and its two r27 batteries are
+    retired history (superseded_by pointers in r27-batteries/); the live
+    claim rests on r37-batteries/CU-230.json.
 *)
 program ScalusBilinearAccumulators;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
+type
+  TAccM = record [constr 0]
+    Setup  : Data;
+    Acc    : Bytes;
+    Subset : Data;
+    Proof  : Bytes;
+  end;
+
+  TAccN = record [constr 1]
+    Setup  : Data;
+    Gen    : Bytes;
+    Acc    : Bytes;
+    Disj   : Data;
+    ProofS : Bytes;
+    ProofT : Bytes;
+  end;
+
+const
+  { The BLS12-381 scalar field order r. bls12_381_G2_scalarMul reduces its
+    scalar modulo r, so coefficients live in 0 .. r-1 without changing the
+    commitment. }
+  ScalarOrder: Integer = 52435875175126190479447740508185965837690552500527637822603658699938581184513;
+  { The compressed G2 identity (G2.zero), the foldLeft seed of
+    Poly.getG2Commitment (Poly.scala:69). }
+  G2Zero: Bytes =
+    Hex('c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000');
+
+{ Poly.getFinalPoly (Poly.scala:26-31): the coefficients, ascending, of
+  prod (x + a_i) over the elements, as consecutive 32-byte big-endian
+  scalars modulo r. Each element multiplies the polynomial by (x + a):
+  new c_k = c_(k-1) + a * c_k (the source's shifted + scaled lists summed
+  by map2, :28-30). }
+function FinalPoly(const Subset: Data): Bytes;
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Q : Data;
+  Poly, Next : Bytes;
+  A, M, K, Prev, Cur : Integer;
+begin
+  Poly := IntegerToByteString(True, 32, 1);
+  for Q in UnListData(Subset) do
+  begin
+    A := (UnIData(Q) mod ScalarOrder + ScalarOrder) mod ScalarOrder;
+    M := Length(Poly) div 32;
+    Next := '';
+    for K := 0 to M + 1 do
+    begin
+      if K = 0 then
+        Prev := 0
+      else
+        Prev := ByteStringToInteger(True, Slice((K - 1) * 32, 32, Poly));
+      if K = M then
+        Cur := 0
+      else
+        Cur := ByteStringToInteger(True, Slice(K * 32, 32, Poly));
+      Next := Append(Next, IntegerToByteString(True, 32, (Prev + A * Cur) mod ScalarOrder))
+    end;
+    Poly := Next
+  end;
+  FinalPoly := Poly
+end;
+
+{ Poly.getG2Commitment (Poly.scala:62-71): map2 pairs the polynomial with
+  the setup (truncating to the shorter list), scales each setup point by
+  its coefficient and adds from G2.zero. }
+function G2Commitment(const Setup: Data; const Subset: Data): BlsG2;
+var
+  Poly : Bytes;
+  Commit : BlsG2;
+  SL, M, Lim, K : Integer;
+begin
+  Poly := FinalPoly(Subset);
+  M := Length(Poly) div 32;
+  SL := Length(UnListData(Setup));
+  Lim := M;
+  if SL < M then
+    Lim := SL;
+  Commit := BlsG2Uncompress(G2Zero);
+  for K := 0 to Lim do
+    Commit := BlsG2Add(Commit, BlsG2ScalarMul(ByteStringToInteger(True, Slice(K * 32, 32, Poly)), BlsG2Uncompress(UnBData(ListAt(UnListData(Setup), K)))));
+  G2Commitment := Commit
+end;
+
+var
+  Spend : TSpendingScript;
+  MS    : TAccM;
+  MN    : TAccN;
+  RD    : Data;
+  G2P   : BlsG2;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  require(AccumulatorPairingVerifiesMembership(ctx.TxInfo));
-  accept;
+  case Ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend :=
+          Ctx.ScriptInfo as TSpendingScript;
+        RD :=
+          Ctx.Redeemer as Data;
+        case UnConstrTag(RD) of
+          0:
+            begin
+              { verifyMembership (:35-45): g2 = setup !! 0 (:41), then
+                e(acc, g2) == e(proof, getG2Commitment(setup, subset))
+                via two millerLoops and finalVerify (:42-44). }
+              MS :=
+                Ctx.Redeemer as TAccM;
+              G2P := BlsG2Uncompress(UnBData(ListAt(UnListData(MS.Setup), 0)));
+              require(BlsFinalVerify(BlsMillerLoop(BlsG1Uncompress(MS.Acc), G2P), BlsMillerLoop(BlsG1Uncompress(MS.Proof), G2Commitment(MS.Setup, MS.Subset))));
+              accept
+            end;
+          1:
+            begin
+              { verifyNonMembership (:65-78): e(acc, proof._1) *
+                e(proof._2, getG2Commitment(setup, disjointSet)) ==
+                e(g1, g2) (:73-77). }
+              MN :=
+                Ctx.Redeemer as TAccN;
+              G2P := BlsG2Uncompress(UnBData(ListAt(UnListData(MN.Setup), 0)));
+              require(BlsFinalVerify(BlsMulMlResult(BlsMillerLoop(BlsG1Uncompress(MN.Acc), BlsG2Uncompress(MN.ProofS)), BlsMillerLoop(BlsG1Uncompress(MN.ProofT), G2Commitment(MN.Setup, MN.Disj))), BlsMillerLoop(BlsG1Uncompress(MN.Gen), G2P)));
+              accept
+            end
+        else
+          reject
+        end
+      end
+  end
 end.

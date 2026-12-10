@@ -1,0 +1,57 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-159.json
+unit: CU-159-cardano-open-oracle-protocol  corpus-row: CC-0159
+oracle: {"repo": "mlabs-haskell/cardano-open-oracle-protocol", "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf", "path": "coop-plutus/src/Coop/Plutus.hs", "fetched_blob_sha256": "48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344", "note": "w3f FAITHFUL: the spending validator fsV (Plutus.hs:39-43) whose body is pmustBurnOwnSingletonValue (Coop/Plutus/Aux.hs:415-453, with pfindOwnInput :132-154, in the same pinned repo and commit) on the V3 spending wire shape; fsV ignores datum and redeemer; every verdict derived by hand from those functions, not from the artifact; the minting policies mkFsMp/mkCertMp/mkAuthMp and exampleConsumer are the disclosed dropped alternatives"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CoopFsV
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/CU-159-cardano-open-oracle-protocol.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x370 (post-opt x18, pre-opt x352); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 75 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-burn-singleton                         expect=accept default=accept o1=accept OK
+  why: the ownInValue holds exactly one FS token of one name (Aux.hs:424-440) and the mint is exactly -1 of it (:445-452)
+row acc-burn-quantity-5                        expect=accept default=accept o1=accept OK
+  why: the whole spent quantity 5 is burned: pnegate 5 == pvalueOf mint (:445-452)
+row acc-burn-with-other-mint                   expect=accept default=accept o1=accept OK
+  why: only pvalueOf mint cs tn is compared (:452): unrelated mint entries are not constrained here
+row acc-own-among-other-inputs                 expect=accept default=accept o1=accept OK
+  why: pfindOwnInput finds the own input by reference among several (Aux.hs:146-154); other inputs do not matter
+row acc-no-datum                               expect=accept default=accept o1=accept OK
+  why: fsV ignores its datum and redeemer (Plutus.hs:39-43): a spend with no datum passes
+row acc-inline-datum-ignored                   expect=accept default=accept o1=accept OK
+  why: an inline datum on the spent output is never read (Plutus.hs:41)
+row rej-burn-too-little                        expect=reject default=reject o1=reject OK
+  why: two FS tokens are spent but only one is burned: pnegate 2 /= -1 (Aux.hs:445-450)
+row rej-burn-too-much                          expect=reject default=reject o1=reject OK
+  why: one FS token is spent but two are burned: ptraceError (Aux.hs:445-450)
+row rej-no-burn                                expect=reject default=reject o1=reject OK
+  why: nothing is burned: pvalueOf mint is 0, not -1, ptraceError (Aux.hs:445-450)
+row rej-mint-positive-instead                  expect=reject default=reject o1=reject OK
+  why: a positive mint of the token instead of a burn: ptraceError (Aux.hs:445-450)
+row rej-burn-other-token                       expect=reject default=reject o1=reject OK
+  why: a different token name is burned: pvalueOf mint cs tn is 0, ptraceError (Aux.hs:445-450)
+row rej-burn-other-policy                      expect=reject default=reject o1=reject OK
+  why: the burn is under another policy: pvalueOf mint cs tn is 0, ptraceError (Aux.hs:445-450)
+row rej-ada-only-input                         expect=reject default=reject o1=reject OK
+  why: the own input holds only ada: pnoAdaValue is empty, 'Must spend at least 1 non-ADA token' (Aux.hs:426-428)
+row rej-two-policies                           expect=reject default=reject o1=reject OK
+  why: two non-ada policies in csTokens: 'Must spent a single CurrencySymbol' (Aux.hs:424-453)
+row rej-two-token-names                        expect=reject default=reject o1=reject OK
+  why: two token names under the policy: 'Must spend a single TokenName' via pfstBuiltin (Aux.hs:440-451)
+row rej-own-input-missing                      expect=reject default=reject o1=reject OK
+  why: the spent reference is not among the inputs: pfindOwnInput errors (Aux.hs:140-142)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: a minting context: pfindOwnInput errors 'Script purpose is not Spending' (Aux.hs:143-144)
+rows_tested=17 accepts_matched=6 rejects_matched=11
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'WithdrawDelegationPresent'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open bare accept (accepts spends with no withdrawal delegation the consumer helpers reject); delegation gate inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open bare accept (accepts spends with no withdrawal delegation the consumer helpers reject); delegation gate inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-083.json (Wave 3f (lane w3f): CU-083 re-expressed on the unlocked surface - positional ListAt over Tx.Withdrawals, TxRedeemerOf, script parameter; PARTIAL with the positional redeemer index disclosed, 37-row battery)"
 }

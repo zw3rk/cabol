@@ -9,174 +9,489 @@
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-30
-   lane: wave-cu-0183-pascard
-   reviewer: queued
+   lane: w3f-cu-0183-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
 
-   Marlowe example zero-coupon bond variant (delayed timeout) under the
-   locked PasCard surface, shell 2 of style-guide PAS-17 (params before
-   purpose, no era clause; the CU-112 datum-record arrangement, the
-   CU-139/CU-017 redeemer dispatch). Subject choice (PAS-20): the pinned
-   file is a marlowe-cli CLI test driver (zero-coupon-bond-delayed-timeout
-   .yaml:1-204, CreateWallet/Mint/Initialize/Prepare/AutoRun/
-   CheckBalance/Withdraw/ShouldFail/Sleep operations); its only on-chain
-   content is the Marlowe contract embedded in the Initialize source
-   (yaml:35-87), which is what this artifact translates - the lender
-   deposits a 50000000-lovelace loan (yaml:38-45), which is paid onward
-   to the borrower role (yaml:47-55); the borrower deposits 53000000,
-   the source's folded add(50000000, 3000000) principal-plus-interest
-   literal (yaml:62-63,71-72), which is paid to the lender role
-   (yaml:70-80). The driver's distinctive steps exercise the timeout
-   path, not the repayment: a close attempt must fail while the fence
-   holds (ShouldFail empty-input Prepare, yaml:162-170), Sleep 240
-   (yaml:175), then the empty-input close succeeds and returns the
-   lender's 2 ADA (yaml:177-186); those driver steps are harness
-   effects (PAS-15(14)) and are not translated.
+   Marlowe zero-coupon bond with delayed timeout as a Marlowe semantics
+   validator under PasCard. The pinned file is a marlowe-cli CLI test
+   driver; its on-chain content is the contract in the Initialize source
+   (zero-coupon-bond-delayed-timeout.yaml lines 31-87): the lender deposits
+   50000000 into the lender account, which is paid onward to the borrower
+   (yaml:37-56); the borrower then deposits add(50000000, 3000000) =
+   53000000 into the borrower account, which is paid onward to the lender,
+   and the contract closes (yaml:57-81); both When arms time out to close
+   at "relative: 240" (yaml:82-87). The driver, the wallet funding, the
+   balance checks, the ShouldFail and Sleep steps (yaml:89-203) are
+   off-chain harness. The contract runs under the Marlowe semantics
+   validator (Scripts.hs, a precompiled blob), so the verdict of record
+   is that validator's verdict on this instance: Semantics.hs computes the
+   transaction and the validator (mkMarloweValidator, marlowe-plutus
+   Language.Marlowe.Plutus.Script, the source of the blob) checks the
+   ledger side. This artifact renders both for the instance as one
+   spending validator.
 
-   Input ABI: the two deposit arms become the redeemer enum,
-   LenderDeposit = Constr 0 and BorrowerRepay = Constr 1, preserving
-   the when-tree arm order (PAS-18); the contract declares no other
-   input constructor (no IChoice/INotify arms exist to protect). The
-   driver's empty-input close is Marlowe's no-input reduction when the
-   timeout is past (timeout <= startTime reduces, endTime < timeout
-   stays NotReduced, a straddling interval errors, Semantics.hs:620-630),
-   not an input constructor,
-   and has no surface form here - the fence is unenforceable (recorded
-   below), so the artifact has no arm matching that path.
+   Instance and ABI. The Marlowe state of the instance is fully determined
+   by the stage it has reached, so the datum is a stage ABI of the
+   reachable instance, Constr 0 [RolesCurrency, Stage, MinTime, Creator,
+   T1, T2]: Stage 1 is the first When and Stage 2 the second (the
+   remaining contract), MinTime is state.minTime (initially 1), Creator is
+   the ledger Address of the Initialize submitter, who owns the single
+   min-ADA account of the initial state (Initialize minLovelace 2000000,
+   yaml:31-34; accounts = singleton (submitterAddress, ADA) minAda), and
+   T1, T2 are the two relative-240 timeouts resolved to absolute times at
+   Initialize (each is resolved separately, so the datum carries both). The
+   account balances per stage are the instance constants: the creator
+   account holds 2000000 at both stages (the lender deposit is paid out in
+   the same transaction), so a script UTxO holds exactly 2000000 ADA. The
+   redeemer is the real Marlowe redeemer, a list of MarloweTxInput (Input
+   InputContent = Constr 0 [content], IDeposit = Constr 0 [account, party,
+   token, amount], a Role party = Constr 1 [name]); a merkleized input
+   (Constr 1), a choice, a notify or an Address party never matches a
+   Deposit case and rejects (rows rej-s1-merkleized-input,
+   rej-s1-choice-input, rej-s1-notify-input, rej-s1-address-party-deposit).
+   The role currency, the payout validator hash and the role names are
+   Marlowe parameters: the role currency is MarloweParams.rolesCurrency in
+   the datum, the payout validator hash is the script parameter PayoutHash
+   (the source applies rolePayoutValidatorHash to the validator), and the
+   role names LenderRoleToken and BorrowerRoleToken are the contract's
+   literals (yaml:39, :55). The datum is the ABI of the reachable states
+   only: the pinned validator is defined for any MarloweData at the script address (the
+   Initialize transaction is unchecked), a domain the stage ABI does not
+   model.
 
-   Roles: the role-token parties (LenderRoleToken, BorrowerRoleToken;
-   tokens minted and distributed by the driver, yaml:21-27) relocate
-   to datum PaymentKeyHash fields lender/borrower (PAS-21(3)):
-   authorization changes from role-token presentation to the tx
-   signature of the datum-named party - a disclosed trust-model
-   substitution; no key literals are invented (the source fixes no
-   keys; the wallets are created at test time, yaml:9-17). The ada
-   token pin (currency_symbol '' / token_name '', yaml:41-43 and
-   throughout) has no token-identity carrier on this surface and
-   stays implicit.
+   Transaction semantics rendered (Semantics.hs, rows per rule). Interval
+   (Semantics.hs:447-463 fixInterval, rows acc-s1-minTime-advances-to-lower-bound,
+   rej-s1-hi-below-minTime, rej-s1-invalid-interval-open-equal-bounds): both
+   validity bounds must be finite and an open bound is moved by one
+   (Script.hs:190-196 closeInterval, rows rej-s1-lower-bound-negative-infinity,
+   rej-s1-upper-bound-positive-infinity, acc-s1-deposit-open-upper-bound);
+   Hi < Lo is InvalidInterval, Hi < minTime is IntervalInPastError, and
+   the continuation carries minTime = max(Lo, datum minTime). Reduction
+   (Semantics.hs:620-630 When): a When whose timeout is after Hi stays
+   unreduced, timeout <= Lo continues to Close (the creator's min-ADA
+   account is refunded, Semantics.hs:594-598 Close refundOne), and Lo <
+   timeout <= Hi is ambiguous and rejects (rows acc-s1-deposit-upper-bound-one-before-timeout,
+   rej-s1-deposit-hi-equals-timeout, rej-s1-deposit-straddles-timeout,
+   acc-s1-timeout-lower-bound-exactly-timeout, rej-s1-timeout-straddles,
+   rej-s2-hi-equals-timeout). Apply (Semantics.hs:683-694 applyAction
+   IDeposit): the input must equal the Case's account, party, token and
+   amount exactly (rows rej-s1-amount-one-short, rej-s1-amount-one-over,
+   rej-s1-wrong-account, rej-s1-wrong-party-borrower-deposits,
+   rej-s2-amount-loan-only); the reduction repeats after each input, so a
+   batch of both deposits in one transaction closes the contract (rows
+   acc-s1-batch-both-deposits-then-close, acc-b-s1-deposit-then-second-timeout-closes-same-tx,
+   rej-b-s1-batch-second-when-ambiguous) and a third input has no When
+   (row rej-s1-two-deposits-third-input-no-match). A transaction that
+   neither reduces nor applies an input is TEUselessTransaction (rows
+   rej-s1-empty-inputs-before-timeout, rej-s2-empty-inputs-before-timeout).
 
-   Source-semantics grounding (same-repo sibling reads, in-session,
-   outside the row-pinned hash): marlowe
-   src/Language/Marlowe/Core/V1/Semantics.hs:684-697 - a Deposit case
-   matches only an IDeposit with an EQUAL amount (exact, not
-   at-least); a When arm is appliable only while the interval endTime
-   is strictly before timeout (Semantics.hs:620-630), and the timeout
-   continuation takes over once timeout <= interval start;
-   Semantics.hs:600-612 - the pay leg transfers exactly the stated
-   amount capped by the account balance (paidAmount = min balance
-   amountToPay, ReducePartialPay);
-   src/Language/Marlowe/Analysis/Safety/Transaction.hs:167-175 - a
-   role-party input carries one token (rolesCurrency, roleName) among
-   the tx inputs. Role payments settle at the payout address. The
-   payoutHash hashScript payoutValidator and openRolesValidator hash
-   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221-1222). The
-   roles fmap over findRole inputs with rolesCurrency singleton
-   (src/Language/Marlowe/Analysis/Safety/Transaction.hs:171); the payout
-   carries the (rolesCurrency, role) datum.
+   Ledger rules rendered (Script.hs, input-output-hk/marlowe-plutus
+   d9c3093270e7, Plutus/Script.hs). Authorization (Script.hs:448-453
+   validatePartyWitness Role): each Role deposit needs the (rolesCurrency,
+   role) token in the spent inputs (rows rej-s1-lender-token-missing,
+   rej-s1-role-token-of-other-currency, rej-s2-borrower-token-missing).
+   Payouts (Script.hs:472-487 payoutConstraints, over payoutByParty): the
+   payments of one party are merged; a Role payment must be one output at
+   the role-payout script address (no staking part) whose inline datum is
+   (rolesCurrency, role) and whose value is at least the amount (rows
+   acc-s1-deposit-payout-overdelivered, rej-s1-payout-missing,
+   rej-s1-payout-one-short, rej-s1-payout-split-in-two-outputs,
+   rej-s1-payout-wrong-role-datum, rej-s1-payout-wrong-currency-datum,
+   rej-s1-payout-to-pubkey-not-script, rej-s1-payout-wrong-script-hash,
+   rej-s1-payout-address-has-stake-part, rej-s1-payout-without-datum); an
+   Address payment (the creator refund) is the sum over all outputs at that
+   address, at least the amount (rows acc-s1-timeout-refund-split-over-two-outputs,
+   rej-s1-timeout-refund-one-short, rej-s2-creator-refund-missing).
+   Continuation (Script.hs:289-294 checkOwnOutputConstraint, :403-417): when the
+   contract is not closed there must be exactly one output at the own full
+   address (rows rej-s1-continuation-missing, rej-s1-continuation-duplicated,
+   rej-s1-continuation-at-staked-own-address) whose value equals the old
+   script value plus deposits minus payouts exactly, with no other asset,
+   and whose inline datum is the ABI of the next stage with the new minTime
+   (rows rej-s1-continuation-ada-short, rej-s1-continuation-ada-over,
+   rej-s1-continuation-extra-token, rej-s1-continuation-stage-not-advanced,
+   rej-s1-continuation-minTime-stale, rej-s1-continuation-roles-currency-changed,
+   rej-s1-continuation-timeout-changed, rej-s1-continuation-without-datum);
+   the script input must hold exactly the account total of its stage, also when the transaction closes the contract (Script.hs:243-244 preconditionsOk checkState, rows rej-s1-script-input-balance-mismatch, rej-s1-close-script-input-balance-mismatch); a closing transaction must leave
+   no output at the script (rows rej-s2-close-leaves-script-output,
+   rej-s1-timeout-close-with-continuation-output).
+   Single satisfaction (Script.hs:305, :345-353): with payouts, no other
+   script input may be spent, and a second input of this validator is
+   rejected (rows rej-s1-other-script-input-with-payout,
+   rej-s1-second-input-of-own-script, rej-s2-other-script-input-with-payouts).
+   Other purposes, a datum-less spend, a malformed datum and a malformed
+   redeemer reject (rows rej-s1-wrong-purpose-minting, rej-s1-spend-without-datum,
+   rej-s1-datum-malformed, rej-s1-redeemer-not-a-list,
+   rej-s1-redeemer-input-wrong-arity).
 
-   Mapping. The pay legs become Context.Tx.ValuePaidToAtLeast on the
-   counterparty (the CU-139/CU-017 idiom); the at-least direction is
-   kept per PAS-12 even though the source's deposit match and pay
-   transfer are exact and balance-capped - a recorded widening, never
-   a silent tighten. The add(loan, interest) computation is folded to
-   the repaymentDue literal 53000000 (no arithmetic operators,
-   PAS-15(11)); interestAmount is carried for datum fidelity and, as
-   in the source's on-chain policy, never read (the CU-139 paying
-   precedent).
+   Platform transposition (disclosed, not row-distinguishing). The source
+   validator is Plutus V2 and passes datums by hash (OutputDatumHash,
+   findDatumHash'); this V3 artifact reads inline datums: the continuation
+   and the payout outputs must carry their datum inline. The role-payout
+   and the own-address checks use the full Address Data. The deployed
+   blob is byte-opaque at the pin: the validator source was read from
+   marlowe-plutus (the repository the blob is built from) and is not
+   byte-verified against the blob; the artifact assumes the repository's default
+   build flags (check-preconditions, check-positive-balances and the
+   check-duplicate flags all True in marlowe-plutus.cabal), under which the
+   input state is checked on every path.
 
-   Recorded capability gaps (never silences): both timeout fences are
-   upper-bound requirements (interval end strictly before the
-   deadline) and no upper-bound Validity predicate is evidenced on
-   this surface (the CU-139 notLapsed precedent) - StartsAtOrAfter
-   and StartsAfter would both INVERT the fence direction, so no time
-   guard is rendered. The variant's specific blocker: the fences are
-   relative - timeout relative: 240 at both fences (inner yaml:82-84,
-   outer yaml:85-87, the same 240 s for both arms) - and a relative
-   fence has no source-fixed deadline at all: the marlowe-cli driver
-   resolves RelativeTimeout via someTimeoutToMilliseconds against the
-   wall clock at creation time
-   (marlowe-cli/src/Language/Marlowe/CLI/Types.hs:672-679), and this
-   surface has neither a clock
-   nor arithmetic to express or re-derive a relative fence (PAS-10,
-   PAS-15(11)). No deadline value exists in the source to carry, so -
-   unlike sibling CU-169, which carried its absolute fence deadlines
-   as datum fields - no deadline fields are declared (the CU-142
-   GameParam precedent: no zero-consumption fields) and the stand-in
-   datum is Constr 0 [lender, borrower, loanAmount, interestAmount,
-   repaymentDue]. The arms are fail-open in time and the
-   timeout_continuation close consequences are unenforceable -
-   including exactly the behavior this variant row tests, the
-   fail-closed close before the fence (yaml:162-170) and the
-   lender's 2 ADA refund close after it (yaml:177-186). The Marlowe
-   state machinery - the datum-carried contract/state hash, account
-   bookkeeping, role-payout outputs, merkleization - is the Marlowe
-   compiler's machinery, not translated; this datum record is a
-   campaign stand-in ABI, not the Marlowe datum (deadline fields
-   are Integer in any case (times are Integers on this surface, PAS-15(10)).
+   Claim: FAITHFUL on the 96-row original-shaped battery
+   (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-183.json, default
+   and -O1 under the pinned pluc; 19 accepts and 77 rejects, every row
+   matches the verdict produced by an independent transcription of the
+   Semantics.hs transaction computation and of the validator, zero
+   disclosed differences). The contract term is parsed from the pinned
+   yaml when the battery is built.
 
-   Net acceptance relation vs the source (PAS-19): neither weaker nor
-   stronger. On each arm the artifact is strictly weaker in time (the
-   source applies the deposit/repay legs only with the interval end
-   strictly before the fence and takes the close continuation at or
-   after it; the retired form accepted at any time (retired form) - here that dropped
-   fence is the row's tested behavior), incommensurable on
-   authorization (a party key signature is required where the source
-   demands role-token presentation: a token-bearing tx without the
-   party key's signature is rejected here and accepted there, a
-   signed tx without the token is accepted here and rejected there),
-   and incommensurable on settlement (a direct at-least payment to
-   the counterparty key is required where the source pays the role
-   payout exactly and balance-capped).
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
-
-    RECORDED GAP (lane 88 r27 batch E4): amounts are pinned only by the spent datum and the relative-240 fence is unenforceable; Value-proven by r27
-    battery CU-183.prefail (CLAIM-NOT-VERIFIED: 2
-    accept-of-reject at default and -O1). The guard cannot be restored
-    on the locked surface, so the unit refuses instead of shipping it:
-    the honest guard(s) below spell the source check, but the operand
-    is inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery
-    refs: r27 battery CU-183.prefail (gap proof vs the current
-    form, CLAIM-NOT-VERIFIED) and CU-183.json (refusal, rows [],
-    CLAIM-VERIFIED).
- *)
+   Superseded: the r27 refusal battery, its prefail probe and the retired
+   stateless per-arm form are history (superseded_by pointers in
+   r27-batteries/); the live claim rests on r37-batteries/CU-183.json.
+*)
 program MarloweExampleZeroCouponBondVariant;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: PlutusV3.ScriptContext; PayoutHash: Bytes;
+
+{ Marlowe zero-coupon bond with delayed timeout (CU-183): the Marlowe semantics
+  validator for the stage ABI of the instance; see the unit header. }
 
 type
-  ZeroCouponBondDatum = record
-    lender: PaymentKeyHash;
-    borrower: PaymentKeyHash;
-    loanAmount: Integer;
-    interestAmount: Integer;
-    repaymentDue: Integer;
+  TValue = map of Bytes to map of Bytes to Integer;
+
+  { Ledger Address = Constr 0 [credential, Maybe staking]. }
+  TAddr = record [constr 0]
+    Cred: Data;
+    Stake: Data;
   end;
+  TCred = (
+    PkCred [constr 0] (H: Bytes),
+    ScCred [constr 1] (H: Bytes)
+  );
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+  { Stage ABI of the reachable instance: Stage 1 / 2 are the two When arms;
+    Creator is the Address owning the 2000000 min-ADA account; T1 / T2 are the
+    relative-240 timeouts resolved at Initialize. }
+  TDatum = record [constr 0]
+    Rc: Bytes;
+    Stage: Integer;
+    MinTime: Integer;
+    Creator: Data;
+    T1: Integer;
+    T2: Integer;
+  end;
+
+  { MarloweTxInput = Input InputContent [constr 0]; a merkleized input
+    (Constr 1) fails this decode and rejects. }
+  TTxInput = record [constr 0]
+    Content: Data;
+  end;
+  TRole = record [constr 1]
+    Name: Bytes;
+  end;
+  TToken = record [constr 0]
+    Cs: Bytes;
+    Tn: Bytes;
+  end;
+  TDeposit = record [constr 0]
+    Acc: TRole;
+    Party: TRole;
+    Tok: TToken;
+    Amt: Integer;
+  end;
+
+{ CBOR byte-string header + payload, as serialiseData writes a Data B. }
+function CborBytes(const B: Bytes): Bytes;
+begin
+  if Length(B) < 24 then
+    CborBytes := Append(Cons(64 + Length(B), Hex('')), B)
+  else
+    CborBytes := Append(Hex('58'), Append(Cons(Length(B), Hex('')), B))
+end;
+
+{ Value equality with a pure ADA value: every other quantity is zero. }
+function ExactAda(const V: TValue; const N: Integer): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Ada: Integer;
+  Bad: Integer;
+begin
+  Ada := 0;
+  Bad := 0;
+  for E in MapEntries(V) do
+    for F in MapEntries(E.Value) do
+      if (E.Key = Hex('')) and (F.Key = Hex('')) then
+        Ada := Ada + F.Value
+      else if F.Value <> 0 then
+        Bad := Bad + 1;
+  ExactAda := (Bad = 0) and (Ada = N)
+end;
+
+{ Val.singleton rolesCurrency role 1 `leq` valueSpent (Script.hs:448-453). }
+function RoleSpent(const Tx: TTxInfo; const Rc: Bytes; const Role: Bytes): Integer;
+var
+  In: Data;
+  N: Integer;
+begin
+  N := 0;
+  for In in Tx.Inputs do
+    N := N + ValueQtyOf(In.ValueData, Rc, Role);
+  RoleSpent := N
+end;
+
+{ A Role payout (Script.hs:483-487): some output at the payout script address
+  (no staking part) with the (rolesCurrency, role) datum and at least Amt. }
+function RolePaid(const Tx: TTxInfo; const Rc: Bytes; const Role: Bytes;
+                  const Amt: Integer): Boolean;
+var
+  O: TxOut;
+  Ok: Integer;
+begin
+  Ok := 0;
+  for O in Tx.Outputs do
+    if O.HasInlineDatum then
+      if Serialise(O.Address) = Append(Hex('d8799fd87a9f581c'), Append(PayoutHash, Hex('ffd87a80ff'))) then
+        if Serialise(O.InlineDatum) = Append(Hex('d8799f'), Append(CborBytes(Rc), Append(CborBytes(Role), Hex('ff')))) then
+          if ValueLovelaceOf(O.ValueData) >= Amt then
+            Ok := 1;
+  RolePaid := Ok = 1
+end;
+
+{ An Address payout (Script.hs:482): the sum over all outputs at the address. }
+function AddrPaid(const Tx: TTxInfo; const A: Data; const Amt: Integer): Boolean;
+var
+  O: TxOut;
+  Tot: Integer;
+begin
+  Tot := 0;
+  for O in Tx.Outputs do
+    if O.Address = A then
+      Tot := Tot + ValueLovelaceOf(O.ValueData);
+  AddrPaid := Tot >= Amt
+end;
+
+{ checkOwnOutputConstraint: the single continuation output carries exactly the
+  expected ADA value and the expected next datum. }
+{ checkOwnOutputConstraint (Script.hs:403-407): value == finalBalance and the
+  datum of the next stage with the new minTime. }
+function ContinuationOk(const ContD: Data; const D: TDatum; const NextStage: Integer;
+                        const NewLo: Integer; const Fin: Integer): Boolean;
+var
+  ContOut: TTxOut;
+  ND: TDatum;
+  OD: TDatum;
+begin
+  ContOut := ContD as TTxOut;
+  require(ExactAda(ContOut.ValueData, Fin));
+  require(ContOut.HasInlineDatum);
+  ND := D;
+  ND.Stage := NextStage;
+  ND.MinTime := NewLo;
+  OD := ContOut.InlineDatum as TDatum;
+  ContinuationOk := OD = ND
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: ZeroCouponBondDatum;
+  D: TDatum;
+  Iv: TInterval;
+  RedD: Data;
+  Inputs: list of Data;
+  X: TTxInput;
+  Dep: TDeposit;
+  In: Data;
+  O: TxOut;
+  Ad: TAddr;
+  Cr: TCred;
+  ContD: Data;
+  OwnAddr: Data;
+  OwnHash: Bytes;
+  Lo, Hi, NewLo, I, NIn, Tmo, Fin: Integer;
+  Stage, Changed, Income, PayL, PayB, PayC: Integer;
+  OwnFound, Self, NoOthers, Stop, Bal, ContCount, OwnAda: Integer;
+  OwnExact: Boolean;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as ZeroCouponBondDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(LenderDepositsFiftyAdaLoanExactly(ctx.TxInfo));
-      require(SignedBy(ctx.TxInfo, D.lender));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.borrower, D.loanAmount));
-      accept;
-    constr 1:
-      require(BorrowerRepaysFiftyThreeAdaExactly(ctx.TxInfo));
-      require(SignedBy(ctx.TxInfo, D.borrower));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.lender, D.repaymentDue));
-      accept;
+  Spend := Ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D := Spend.Datum as TDatum;
+  Iv := Ctx.TxInfo.Validity as TInterval;
+
+  { closeInterval (Script.hs:190-196): both bounds finite, an open bound is
+    adjusted by one. }
+  Lo := 0;
+  Hi := 0;
+  case Iv.Lo.Ext of
+    Finite(L):
+      if Iv.Lo.Closed then Lo := L else Lo := L + 1;
+    NegInf: reject;
+    PosInf: reject
   end;
+  case Iv.Hi.Ext of
+    Finite(H):
+      if Iv.Hi.Closed then Hi := H else Hi := H - 1;
+    NegInf: reject;
+    PosInf: reject
+  end;
+  { fixInterval (Semantics.hs:447-463). }
+  require(Hi >= Lo);
+  require(Hi >= D.MinTime);
+  if Lo >= D.MinTime then NewLo := Lo else NewLo := D.MinTime;
+
+  { The own input is the spent out-ref (findOwnInput, Script.hs:316-320); the
+    Marlowe input is the first input of that script hash and the scan stops
+    once it was found and another script was seen (examineScripts,
+    Script.hs:325-355). }
+  OwnFound := 0;
+  OwnHash := Hex('');
+  for In in Ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      OwnFound := OwnFound + 1;
+      Ad := In.Output.Address as TAddr;
+      Cr := Ad.Cred as TCred;
+      case Cr of
+        ScCred(H): OwnHash := H;
+        PkCred(H): reject
+      end
+    end;
+  require(OwnFound >= 1);
+  Bal := 0;
+  Bal := 2000000;
+  Self := 0;
+  NoOthers := 1;
+  Stop := 0;
+  OwnAddr := IData(0);
+  OwnAda := 0;
+  OwnExact := false;
+  for In in Ctx.TxInfo.Inputs do
+    if Stop = 0 then
+      if (Self = 1) and (NoOthers = 0) then Stop := 1
+      else
+      begin
+        Ad := In.Output.Address as TAddr;
+        Cr := Ad.Cred as TCred;
+        case Cr of
+          ScCred(H):
+            if H = OwnHash then
+            begin
+              require(Self = 0);
+              Self := 1;
+              OwnAddr := In.Output.Address;
+              OwnAda := ValueLovelaceOf(In.ValueData);
+              OwnExact := ExactAda(In.ValueData, Bal)
+            end
+            else NoOthers := 0;
+          PkCred(H): Self := Self
+        end
+      end;
+  require(Self = 1);
+
+  RedD := Ctx.Redeemer as Data;
+  Inputs := UnListData(RedD);
+  NIn := Length(Inputs);
+  require(NIn <= 2);
+  Stage := D.Stage;
+  Changed := 0;
+  Income := 0;
+  PayL := 0;
+  PayB := 0;
+  PayC := 0;
+  for I := 0 to NIn + 1 do
+  begin
+    { reduceContractUntilQuiescent (Semantics.hs:620-630): a When whose timeout
+      has passed continues to Close and the creator's account is refunded;
+      an interval straddling the timeout is ambiguous. }
+    Tmo := 0;
+    if Stage = 1 then Tmo := D.T1;
+    if Stage = 2 then Tmo := D.T2;
+    if Stage < 3 then
+      if Hi >= Tmo then
+      begin
+        require(Tmo <= NewLo);
+        PayC := PayC + 2000000;
+        Stage := 3;
+        Changed := 1
+      end;
+    if I < NIn then
+    begin
+      X := ListAt(Inputs, I) as TTxInput;
+      Dep := X.Content as TDeposit;
+      require(Dep.Tok.Cs = Hex(''));
+      require(Dep.Tok.Tn = Hex(''));
+      if Stage = 1 then
+      begin
+        require(Dep.Acc.Name = 'LenderRoleToken');
+        require(Dep.Party.Name = 'LenderRoleToken');
+        require(Dep.Amt = 50000000);
+        require(RoleSpent(Ctx.TxInfo, D.Rc, 'LenderRoleToken') >= 1);
+        Income := Income + 50000000;
+        PayB := PayB + 50000000;
+        Stage := 2
+      end
+      else if Stage = 2 then
+      begin
+        require(Dep.Acc.Name = 'BorrowerRoleToken');
+        require(Dep.Party.Name = 'BorrowerRoleToken');
+        require(Dep.Amt = 53000000);
+        require(RoleSpent(Ctx.TxInfo, D.Rc, 'BorrowerRoleToken') >= 1);
+        Income := Income + 53000000;
+        PayL := PayL + 53000000;
+        PayC := PayC + 2000000;
+        Stage := 3
+      end
+      else reject;
+      Changed := 1
+    end
+  end;
+  { preconditionsOk (Script.hs:243-244 checkState i): the script input holds exactly
+    the account total of the input stage, also when the contract closes. }
+  require(OwnExact);
+  { TEUselessTransaction (Semantics.hs:815-830). }
+  require((NIn > 0) or (Changed = 1));
+
+  { payoutConstraints (Script.hs:472-487). }
+  if PayL > 0 then
+    require(RolePaid(Ctx.TxInfo, D.Rc, 'LenderRoleToken', PayL));
+  if PayB > 0 then
+    require(RolePaid(Ctx.TxInfo, D.Rc, 'BorrowerRoleToken', PayB));
+  if PayC > 0 then
+    require(AddrPaid(Ctx.TxInfo, D.Creator, PayC));
+  { Single satisfaction (Script.hs:305). }
+  if (PayL > 0) or (PayB > 0) or (PayC > 0) then
+    require(NoOthers = 1);
+
+  { checkContinuation (Script.hs:279-294): Close leaves no script output;
+    otherwise one output carries the exact value and the next datum. }
+  ContCount := 0;
+  ContD := IData(0);
+  for O in Ctx.TxInfo.Outputs do
+    if O.Address = OwnAddr then
+    begin
+      ContCount := ContCount + 1;
+      ContD := O as Data
+    end;
+  Fin := OwnAda + Income - PayL - PayB - PayC;
+  if Stage = 3 then
+    require(ContCount = 0)
+  else
+  begin
+    require(ContCount = 1);
+    require(ContinuationOk(ContD, D, Stage, NewLo, Fin))
+  end;
+  accept
 end.

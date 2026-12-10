@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'ParamBlake2bMatches'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open bare accept (accepts spends with mismatched/undecodable parameters the wrapper rejects); blake2b parameter-hash gate inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open bare accept (accepts spends with mismatched/undecodable parameters the wrapper rejects); blake2b parameter-hash gate inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-086.json (Wave 3f (lane w3f): CU-086 re-expressed on the unlocked surface - Blake2b_224, Append, IntegerToByteString, Serialise, script parameters; all six apply_* and all six wrapper exports, 42-row FAITHFUL battery)"
 }

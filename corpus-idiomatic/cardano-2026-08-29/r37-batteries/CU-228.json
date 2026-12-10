@@ -1,0 +1,113 @@
+{
+ "unit": "CU-228-scalus-merkle-tree",
+ "corpus_row": "CC-0228",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.pascard",
+ "oracle": {
+  "repo": "scalus3/scalus",
+  "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+  "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala",
+  "fetched_blob_sha256": "8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5",
+  "note": "w3f FAITHFUL: verdicts come from the pinned verifyMembership/merkleUp (MerkleTree.scala:30-55) cross-checked by an independent Python hashlib.blake2b-256 transcription; SOURCE.md sha256 verified"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the redeemer-carried (root, element, proof) triple is decided exactly by verifyMembership (leaf hash, mod-33 fence, interleaved depth walk, root equality); the spending shell is harness, disclosed in the unit header; live battery r37-batteries/CU-228.json",
+ "reason": "all 12 rows match the pinned source verdicts at default and -O1",
+ "rows": [
+  {
+   "name": "acc-depth-1-left",
+   "expect": "accept",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "why": "accept: leaf blake2b_256(element) (:31), proof length 33, 33 mod 33 = 0 (:33), level 0 direction 0 reads sibling and forms blake2b_256(hash ++ sibling) (:50-54), computed root equals expected root (:35)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #294f708ecd0e8974b83d7b3993a72f9aa2816aa9061571e821a3516d1e1a1368 B #6c6566742d6c6561662d656c656d656e742d3031 B #007369626c696e672d6c6576656c302d7878787878787878787878787878787878] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-depth-1-right",
+   "expect": "accept",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "why": "accept: nonzero direction byte (7) forms blake2b_256(sibling ++ hash) (:52-54); cross-checks the else leg against the independent transcription",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #9c91414dd39820fbc1fe3767aa95e6adefe0f0804c7e07d437656ef690d0e4c2 B #6c6566742d6c6561662d656c656d656e742d3031 B #077369626c696e672d6c6576656c302d7878787878787878787878787878787878] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-depth-0-empty",
+   "expect": "accept",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "why": "accept: empty proof has depth 0; merkleUp base case offset == endOffset (:48) returns the leaf hash and the leaf equals the root (:35)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #5b77b092551b46eb3f1a078f5f6fc4a06e4e1eb5270344ce23eae588027d76f2 B #6c6566742d6c6561662d656c656d656e742d3031 B #] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-depth-2-mixed",
+   "expect": "accept",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "why": "accept: two levels (direction 0 then 1) chain parent hashes leaf->p1->root (:42-55); the bounded for-to loop iterates exactly Depth = proofLen div 33 times",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #ec9902a4e0e17c32a84aac9bfa86472bf8cf32df7be71c4aeca095864e6c75eb B #6c6566742d6c6561662d656c656d656e742d3031 B #007369626c696e672d6465707468322d6c6576656c302d78787878787878787878017369626c696e672d6465707468322d6c6576656c312d78787878787878787878] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-malformed-length-34",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: 34 mod 33 = 1, the malformed-proof fence aborts (:33)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #294f708ecd0e8974b83d7b3993a72f9aa2816aa9061571e821a3516d1e1a1368 B #6c6566742d6c6561662d656c656d656e742d3031 B #007369626c696e672d6c6576656c302d787878787878787878787878787878787858] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-malformed-length-1",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: 1 mod 33 = 1, the malformed-proof fence aborts (:33)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #294f708ecd0e8974b83d7b3993a72f9aa2816aa9061571e821a3516d1e1a1368 B #6c6566742d6c6561662d656c656d656e742d3031 B #00] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrong-root",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: well-formed proof walks to the true root, which differs from the expected root; the root-equality require aborts (:35)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 B #6c6566742d6c6561662d656c656d656e742d3031 B #007369626c696e672d6c6576656c302d7878787878787878787878787878787878] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrong-element",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: the leaf of the presented element walks to a non-root; the source aborts at the same require (:35)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #294f708ecd0e8974b83d7b3993a72f9aa2816aa9061571e821a3516d1e1a1368 B #72696768742d6c6561662d656c656d656e742d30322121 B #007369626c696e672d6c6576656c302d7878787878787878787878787878787878] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-swapped-direction",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: direction 0 must hash leaf-first (:53); the expected root was built sibling-first so the computed parent differs at level 0",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #9c91414dd39820fbc1fe3767aa95e6adefe0f0804c7e07d437656ef690d0e4c2 B #6c6566742d6c6561662d656c656d656e742d3031 B #007369626c696e672d6c6576656c302d7878787878787878787878787878787878] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-depth-0-mismatch",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: empty proof with a non-leaf root; the :35 equality aborts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 B #6c6566742d6c6561662d656c656d656e742d3031 B #] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-malformed-redeemer",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: the redeemer is not Constr 0 [Root, Element, Proof]; the strict triple decode fails closed, like the source typed unlift",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 1 [] Constr 1 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-non-spending-purpose",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: harness gate - the spending shell dispatches Spending only; a Minting twin carrying a valid triple fails closed at the dispatch tag (disclosed harness, not source policy)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000 I 0] Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000] Constr 1 []] Map [(B #, Map [(B #, I 0)])] Constr 0 [] Constr 1 []]]] List [] List [] I 0 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #0000000000000000000000000000000000000000000000000000000000000000 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #294f708ecd0e8974b83d7b3993a72f9aa2816aa9061571e821a3516d1e1a1368 B #6c6566742d6c6561662d656c656d656e742d3031 B #007369626c696e672d6c6576656c302d7878787878787878787878787878787878] Constr 0 [B #00000000000000000000000000000000000000000000000000000000]]))"
+  }
+ ]
+}

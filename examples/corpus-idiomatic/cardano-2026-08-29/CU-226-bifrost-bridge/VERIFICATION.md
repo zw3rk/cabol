@@ -26,7 +26,9 @@
   values verified against units.jsonl (coverage controller_fix).
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-226: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-226.prefail value-proves the pre-r27 form fail-open Close arm (never-swept timeout, PIR burn, no-bridged-mint unread); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (168:15), no artifact. R27 battery CU-226.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3f) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-226.prefail value-proves the pre-r27 form fail-open Close arm (never-swept timeout, PIR burn, no-bridged-mint unread); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (168:15), no artifact. R27 battery CU-226.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3f (2026-12-09): FAITHFUL. `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 (artifacts shipped); value battery r37-batteries/CU-226.json CLAIM-VERIFIED FAITHFUL (15 rows: 7 accepts, 8 rejects; rows acc-spend-valid-no-datum, acc-spend-valid-inline-datum, acc-spend-valid-redeemer-ignored, acc-spend-valid-zero-amount, acc-spend-valid-among-other-withdrawals, acc-spend-valid-other-inputs, acc-spend-valid-stake-credential, rej-no-withdrawals, rej-withdrawal-other-script, rej-withdrawal-key-credential-same-hash, rej-own-input-not-in-inputs, rej-own-input-key-credential-key-withdrawal, rej-own-input-key-credential-script-withdrawal, rej-certifying-purpose, rej-voting-purpose) through the pinned pluc; runner reports RESULT: CLAIM-VERIFIED FAITHFUL.
+- superseded: the r27 refusal record and the r27 prefail probe are retired history (superseded_by pointers in r27-batteries/); the live claim rests on r37-batteries/CU-226.json above.
 
 ## adabasic
 

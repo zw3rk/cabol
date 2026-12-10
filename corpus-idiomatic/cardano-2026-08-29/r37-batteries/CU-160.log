@@ -1,0 +1,81 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-160.json
+unit: CU-160-wsc-programmable-token-proof-of-concept  corpus-row: CC-0160
+oracle: {"repo": "input-output-hk/wsc-poc", "commit": "2e815a1c034b33d7e06123fe2422e004d395fd28", "path": "src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs", "fetched_blob_sha256": "99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e", "note": "w3f FAITHFUL: the base spend validator mkProgrammableLogicBase (ProgrammableLogicBase.hs:793-821) on the V3 wire shape (BaseSpendRedeemer = Constr 0/1 [Integer], :786-791; withdrawals are field 6 of the TxInfo Constr, a Map Credential Lovelace, :810); the two credentials are the global/seize script parameters (:793) delivered through the --params sidecar (script credentials aa*28 and bb*28); every verdict derived by hand from the pinned text (redeemer read raw :802-804, integer Case :818, dropList/head :819, equality :820-821), dropList(n<=0) = identity confirmed on the pinned pluc; the global and seize stake validators are the disclosed dropped alternatives"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: WscProgrammableLogicBase
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C1b/examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-160.params.json
+params sha256: 2059523d1878569bedb4b47c2a8558c6f90ee87121191c5c1821b0a060dfc47a
+params body: {
+ "params": [
+  {
+   "name": "GlobalCred",
+   "data": "d87a9f581caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaff"
+  },
+  {
+   "name": "SeizeCred",
+   "data": "d87a9f581cbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbff"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x22 (post-opt x1, pre-opt x21); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 18 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-global-at-index-0                      expect=accept default=accept o1=accept OK
+  why: tag 0 claims the global credential (:818), index 0 witnesses the first withdrawal, which is the global credential (:819-821)
+row acc-global-at-index-1                      expect=accept default=accept o1=accept OK
+  why: index 1 skips the other script's entry and witnesses the global credential (:819); dropList 1 then head
+row acc-seize-at-index-1                       expect=accept default=accept o1=accept OK
+  why: tag 1 claims the seize credential (:818), index 1 witnesses it (:819-821)
+row acc-seize-at-index-0                       expect=accept default=accept o1=accept OK
+  why: tag 1 with the seize credential first (:818-821)
+row acc-negative-index-is-first                expect=accept default=accept o1=accept OK
+  why: dropList of a negative n returns the list unchanged, so index -1 witnesses entry 0, the global credential (:819; builtin semantics, confirmed on the pinned pluc)
+row acc-redeemer-extra-field                   expect=accept default=accept o1=accept OK
+  why: only the first redeemer field is read (:804, :819): a second field is ignored
+row acc-withdrawal-amount-ignored              expect=accept default=accept o1=accept OK
+  why: only the entry's credential is compared (:819 fst of the pair): a non-zero amount does not matter
+row acc-purpose-agnostic                       expect=accept default=accept o1=accept OK
+  why: the validator never inspects the ScriptInfo (:793-821): a rewarding context behaves like a spending one
+row acc-no-datum                               expect=accept default=accept o1=accept OK
+  why: the datum is never read (:793-802): a spend without a datum passes
+row rej-global-claim-seize-witnessed           expect=reject default=reject o1=reject OK
+  why: tag 0 claims the global credential but the witnessed entry is the seize credential (:818-821)
+row rej-seize-claim-global-witnessed           expect=reject default=reject o1=reject OK
+  why: tag 1 claims the seize credential but the witnessed entry is the global credential (:818-821)
+row rej-wrong-index-points-elsewhere           expect=reject default=reject o1=reject OK
+  why: index 0 witnesses the other script's entry, not the global credential at index 1 (:819-821)
+row rej-index-out-of-range                     expect=reject default=reject o1=reject OK
+  why: index 1 on a one-entry map: head of the empty dropped list errors (:819)
+row rej-index-huge                             expect=reject default=reject o1=reject OK
+  why: a huge index drops the whole list and the head errors (:819)
+row rej-no-withdrawals                         expect=reject default=reject o1=reject OK
+  why: an empty withdrawal map has no entry to witness (:819)
+row rej-witnessed-key-credential-same-hash     expect=reject default=reject o1=reject OK
+  why: a key credential with the global hash is a different credential: the data comparison fails (:820-821)
+row rej-unrelated-credential-only              expect=reject default=reject o1=reject OK
+  why: the only withdrawal is an unrelated script (:820-821)
+row rej-redeemer-tag-2                         expect=reject default=reject o1=reject OK
+  why: constructor 2 is outside the two-armed integer Case: it errors (:818)
+row rej-redeemer-tag-large                     expect=reject default=reject o1=reject OK
+  why: constructor 7 is outside the two-armed integer Case (:818)
+row rej-redeemer-bare-integer                  expect=reject default=reject o1=reject OK
+  why: a bare integer redeemer is not a constructor: pasConstr errors (:802-804)
+row rej-redeemer-no-fields                     expect=reject default=reject o1=reject OK
+  why: a field-less constructor has no index field: phead of the empty field list errors (:804)
+row rej-redeemer-bytes-index                   expect=reject default=reject o1=reject OK
+  why: the first field is a byte string, not an integer: pasInt errors (:819)
+rows_tested=22 accepts_matched=9 rejects_matched=13
+
+RESULT: CLAIM-VERIFIED FAITHFUL

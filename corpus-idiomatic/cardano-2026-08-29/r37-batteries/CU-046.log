@@ -1,0 +1,103 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C2/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-046.json
+unit: CU-046-sundaeswap-yield-farming-v2-freezer  corpus-row: CC-0046
+oracle: {"repo": "SundaeSwap-finance/sundae-yield-v2", "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4", "path": "contracts/freezer/validators/freezer.ak", "fetched_blob_sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d", "note": "w3f: verdicts derived from freezer.ak can_unlock (:21-33, whole policy = multisig.satisfied(datum.owner, extra_signatories, validity_range) :27-31; StakeDatum :9-12; _r: Void :24). The pinned snapshot carries no lib/, so the sundae/multisig walk (Signature = list.has, AllOf = all, AnyOf = any, AtLeast = counted threshold, Before/After = closure-aware bound compares, non-finite bound False) is read from the same library's aicone copy lib/sundae/multisig.ak:21-63 and the freezer's own compiled blueprint (six constructors); semantics only, off the pinned blob (disclosed)."}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C2/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SundaeswapYieldFarmingV2Freezer
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C2/examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x496 (post-opt x117, pre-opt x379); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 290 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-sig-signed                             expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (Signature leaf: key in extra_signatories)
+row acc-sig-among-many                         expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (list.has finds the key among several signatories)
+row rej-sig-other-signer                       expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (the datum key does not sign)
+row rej-sig-no-signers                         expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (empty extra_signatories)
+row acc-allof-both                             expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AllOf: every child satisfied)
+row rej-allof-one-missing                      expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (AllOf: one child unsatisfied)
+row acc-allof-empty                            expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AllOf of no scripts is vacuously satisfied)
+row acc-anyof-second                           expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AnyOf: one child satisfied)
+row rej-anyof-none                             expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (AnyOf: no child satisfied)
+row rej-anyof-empty                            expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (AnyOf of no scripts is unsatisfied)
+row acc-atleast-2of3                           expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AtLeast 2: two of three children satisfied)
+row acc-atleast-all-three                      expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AtLeast 2: more than the threshold is enough)
+row rej-atleast-1of3                           expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (AtLeast 2: only one child satisfied)
+row acc-atleast-zero                           expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AtLeast 0 needs nothing)
+row rej-atleast-exceeds-list                   expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (AtLeast 3 over two children cannot be met)
+row acc-nested-allof-anyof                     expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AllOf[Signature, AnyOf[Signature, Signature]])
+row rej-nested-inner-anyof-fails               expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (the nested AnyOf has no satisfied child)
+row acc-nested-anyof-allof                     expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AnyOf[AllOf, Signature]: the AllOf branch carries)
+row acc-anyof-short-circuits                   expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AnyOf stops at the first satisfied child; later children are not decoded)
+row acc-depth-four-levels                      expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AllOf nested three deep, Signature leaf at level four)
+row rej-depth-four-levels-unsigned             expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (the same four-level tree without the signature)
+row div-depth-five-levels-accepts              expect=reject default=reject o1=reject OK
+  why: SOURCE ACCEPTS freezer.ak:27-31 (recursive walk has no depth limit); artifact rejects trees deeper than four levels (static unrolling bound)
+row acc-before-closed-equal                    expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (Before 100, closed upper 100: 100 <= 100)
+row rej-before-closed-late                     expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (Before 99, closed upper 100: 100 <= 99 false)
+row rej-before-open-equal                      expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (Before 100, open upper 100: 100 < 100 false)
+row acc-before-open-below                      expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (Before 101, open upper 100: 100 < 101)
+row rej-before-unbounded-upper                 expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (Before with a non-finite upper bound is False)
+row acc-after-closed-equal                     expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (After 50, closed lower 50: 50 >= 50)
+row rej-after-closed-early                     expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (After 51, closed lower 50: 50 >= 51 false)
+row rej-after-open-equal                       expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (After 50, open lower 50: 50 > 50 false)
+row acc-after-open-above                       expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (After 49, open lower 50: 50 > 49)
+row rej-after-unbounded-lower                  expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (After with a non-finite lower bound is False)
+row acc-signature-and-after                    expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AllOf[Signature, After]: both legs hold)
+row rej-signature-and-after-too-early          expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (AllOf[Signature, After 30]: lower bound 20 is early)
+row rej-redeemer-not-void                      expect=reject default=reject o1=reject OK
+  why: freezer.ak:24 (_r: Void, constructor 1 is not Void)
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: freezer.ak:24 (_r: Void, an integer redeemer is not Void)
+row rej-datum-one-field                        expect=reject default=reject o1=reject OK
+  why: freezer.ak:9-12 (StakeDatum has owner and data; a one-field datum is malformed)
+row rej-datum-bad-tree-tag                     expect=reject default=reject o1=reject OK
+  why: freezer.ak:27-31 (MultisigScript has six constructors; tag 6 is no script)
+row rej-no-datum                               expect=reject default=reject o1=reject OK
+  why: freezer.ak:21-23 (the spend has no datum to decode)
+row rej-purpose-minting                        expect=reject default=reject o1=reject OK
+  why: freezer.ak:21-33 (a spending validator never serves the minting purpose)
+rows_tested=40 accepts_matched=17 rejects_matched=22
+
+RESULT: CLAIM-VERIFIED PARTIAL

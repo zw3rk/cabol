@@ -2,7 +2,7 @@
  "unit": "CU-161-plinth-plutarch-comparison-smart-tokens-",
  "corpus_row": "CC-0161",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.pascard",
- "artifact_sha256": "04f83f45fc1199a64bf453c9103e9bc02c3dabed98a16152d955f313e34cf6d3",
+ "artifact_sha256": "e824f9e94f37b53c7d19dda296853f5b8e6827b67bcee7a04efe7a1fe5edd428",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal",
+ "superseded_by": "r37-batteries/CU-161.json (Wave 3f (lane w3f): CU-161-plinth-plutarch-comparison-smart-tokens- re-expressed on the unlocked surface)"
 }

@@ -2,7 +2,7 @@
  "unit": "CU-084-transaction-level-minting",
  "corpus_row": "CC-0084",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard",
- "artifact_sha256": "97cffce4e0e3e2fcd42e369f9967553613c392643c66d059faa9fa0ff8db66bf",
+ "artifact_sha256": "252259916b9f249203809e89170925d8832ee779d996640ccd58140df3ea57b5",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-design-patterns",
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use"
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use",
+ "superseded_by": "r37-batteries/CU-084.json (Wave 3f (lane w3f): CU-084 re-expressed on the unlocked surface - flat mint scan, TxRedeemerOf, script parameter; PARTIAL with the positional redeemer index disclosed, 23-row battery)"
 }

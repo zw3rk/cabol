@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'CreateInitialisesPoolWithFactoryDatum'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (bare accepts admit invalid swaps/removes/closes); AMM math + minting gate inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open (bare accepts admit invalid swaps/removes/closes); AMM math + minting gate inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-153.json (Wave 3f (lane w3f): CU-153-plutus-apps-use-case-uniswap re-expressed on the unlocked surface)"
 }

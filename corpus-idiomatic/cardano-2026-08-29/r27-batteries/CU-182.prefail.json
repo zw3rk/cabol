@@ -2,7 +2,7 @@
  "unit": "CU-182-marlowe-example-financial-swap",
  "corpus_row": "CC-0182",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.pascard",
- "artifact_sha256": "4c948afa6eaa2383573cadf06a85bf3ad0e0e363cadc3e5c3e70fa3992e0376d",
+ "artifact_sha256": "79e151d46b0df57d092a1411367d1dd6f1d530dea0df86e8966905be729f5dfb",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
@@ -37,5 +37,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)",
+ "superseded_by": "r37-batteries/CU-182.json (Wave 3f (lane w3f): CU-182 re-expressed as the Marlowe semantics validator over the instance stage ABI - interval, reduction with refunds, exact deposits, role-token authorization, role payouts, continuation value and datum, single satisfaction; 92-row FAITHFUL battery)"
 }

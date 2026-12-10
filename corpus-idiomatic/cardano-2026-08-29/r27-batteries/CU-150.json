@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MintStablecoinKeepsPegWithOracleRate'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (bare accepts admit oracle-less/undercollateralized mints); oracle-sig + mint + reserve math inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open (bare accepts admit oracle-less/undercollateralized mints); oracle-sig + mint + reserve math inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-150.json (Wave 3f (lane w3f): CU-150-plutus-apps-use-case-stablecoin re-expressed on the unlocked surface)"
 }

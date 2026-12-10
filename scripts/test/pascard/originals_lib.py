@@ -1288,6 +1288,9 @@ def _aiken_types(text):
             # The opening brace must sit on the type's own line: a `=`
             # alias (no brace) must not swallow the next definition.
             text, r"(?:pub\s+)?type\s+(\w+)[^\n{]*\{"):
+        # Doc comments carry commas/brackets/`<=` that would split or
+        # depth-shift the body (CU-132 OptionDatum counted 4 of 9).
+        body = re.sub(r"//[^\n]*", "", body)
         cons = []
         for seg in _split_top(body):
             seg = seg.strip()

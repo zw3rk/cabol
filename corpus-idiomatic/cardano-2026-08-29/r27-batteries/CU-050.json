@@ -12,5 +12,6 @@
  "rows": [],
  "claim": "RECORDED-GAP",
  "reason": "fail-open on the Locked reading (signature plus fence accepted without output-shape or conservation evidence); Locked output checks inexpressible; located refusal, no artifact ships",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.pascard"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.pascard",
+ "superseded_by": "r37-batteries/CU-050.json (Wave 3f (lane w3f): CU-050 re-expressed on the open surface: State/Status/Owner/Redeem decode, owner variants, raw validity bounds, output-offset search, full and partial value-conservation checks, and the receipt mint policy; full FAITHFUL battery)"
 }

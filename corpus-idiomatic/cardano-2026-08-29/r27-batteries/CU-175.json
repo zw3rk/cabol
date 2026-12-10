@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'GuarantorPostsSixtyTwoAdaEscrowDeposit'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (guarantor arm accepts with no 62M escrow, every arm drops its fence); exact-amount legs inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open (guarantor arm accepts with no 62M escrow, every arm drops its fence); exact-amount legs inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-175.json (Wave 3f (lane w3f): CU-175 re-expressed as the Marlowe semantics validator over the instance stage ABI - Let reduction, interval, reduction with refunds, exact deposits, role-token authorization, role payouts, continuation value and datum, single satisfaction, batches; FAITHFUL battery)"
 }

@@ -2,7 +2,7 @@
  "unit": "CU-050-projected-nft-whirlpool",
  "corpus_row": "CC-0050",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.pascard",
- "artifact_sha256": "e0dbfda6328611be9f855fe8705e6938361313e921989e35cb9e1ba6f92f8176",
+ "artifact_sha256": "6795aeecba4aef6d07df925a639a25796bf5039d89c36fea1dd45620126d3b0e",
  "oracle": {
   "repo": "PaimaStudios/projected-nft-whirlpool",
   "commit": "53f8840c25350cbe7509e02e935e801d31ff762e",
@@ -55,5 +55,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence fail-open (Locked reading accepts without output evidence) and the re-spelled-ABI fail-closed leg"
+ "reason": "PROBE: expecting mismatch to evidence fail-open (Locked reading accepts without output evidence) and the re-spelled-ABI fail-closed leg",
+ "superseded_by": "r37-batteries/CU-050.json (Wave 3f (lane w3f): CU-050 re-expressed on the open surface: State/Status/Owner/Redeem decode, owner variants, raw validity bounds, output-offset search, full and partial value-conservation checks, and the receipt mint policy; full FAITHFUL battery)"
 }

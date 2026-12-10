@@ -1,0 +1,169 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-150.json
+unit: CU-150-plutus-apps-use-case-stablecoin  corpus-row: CC-0150
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs", "fetched_blob_sha256": "3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c", "note": "w3f FAITHFUL: the stablecoin state machine on the original wire shape (BankState = Constr 0 [BC, SC, RC, mph] with the SC/RC/BC newtypes as Constr 0 [x] by unstableMakeIsData, Stablecoin.hs:144-150, :431-444; SCAction MintStablecoin/MintReserveCoin = Constr 0/1, :246-249, :443; Input = Constr 0 [action, SignedMessage], :263-267; SignedMessage = Constr 0 [signature, hash, datum] and Observation = Constr 0 [rational, time], Oracle.hs (fetched at the same commit, outside the pinned path); Rational = (n, d) pair, PlutusTx.Ratio ToData/FromData); the Stablecoin parameters (:193-203) delivered as twelve --params entries; verdicts derived by an independent exact-Fraction Python transcription of applyInput/step/checkValidState (:289-349) and the pinned SM.mkValidator/checkScriptContext (model() in the spec), with a real Ed25519 oracle signature and a real blake2b-256 datum hash on every row; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsStablecoin
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-150-plutus-apps-use-case-stablecoin/CU-150-plutus-apps-use-case-stablecoin.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-150.params.json
+params sha256: cabb4a52c54a0ce4d900d3edbd4f114ed28081758d4c395107fa46517c995723
+params body: {
+ "params": [
+  {
+   "name": "OraclePk",
+   "data": "5820ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c"
+  },
+  {
+   "name": "FeeNum",
+   "data": "01"
+  },
+  {
+   "name": "FeeDen",
+   "data": "1832"
+  },
+  {
+   "name": "MinNum",
+   "data": "01"
+  },
+  {
+   "name": "MinDen",
+   "data": "01"
+  },
+  {
+   "name": "MaxNum",
+   "data": "03"
+  },
+  {
+   "name": "MaxDen",
+   "data": "01"
+  },
+  {
+   "name": "DefPrice",
+   "data": "0a"
+  },
+  {
+   "name": "BasePol",
+   "data": "581cbabababababababababababababababababababababababababababa"
+  },
+  {
+   "name": "BaseTok",
+   "data": "4442415345"
+  },
+  {
+   "name": "ScName",
+   "data": "425343"
+  },
+  {
+   "name": "RcName",
+   "data": "425243"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x410 (post-opt x27, pre-opt x383); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 195 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-sc-first                          expect=accept default=accept o1=accept OK
+  why: MintStablecoin 100 with no stablecoins: price = rate 2 (:237-239), fees 2*1/50*100 = 4, value 200, round 204 (:291-297), new state (204, 100, 0), mint exactly 100 SC (:298), reserve band 200 <= 204 <= 600 (:346-348), continuation pays 204 base and carries the state (S5)
+row acc-mint-sc-existing                       expect=accept default=accept o1=accept OK
+  why: MintStablecoin 50 with stablecoins: price = min rate liabilities = min 2 (min 204 200) = 2 (:240), 2*1/50*50 + 100 = 102 (:297), new state (306, 150, 0), band 300 <= 306 <= 900
+row acc-mint-sc-price-from-liabilities         expect=accept default=accept o1=accept OK
+  why: a redemption against an under-reserved bank: reserves 1 < rate 3 so liabilities = min 1 (3*1) = 1 and price = min 3 1 = 1 (:240-243, :171-179); 1*1/50*1 - 1 = -0.98 rounds to -1; new state (0, 0, 0)
+row acc-mint-rc-first                          expect=accept default=accept o1=accept OK
+  why: MintReserveCoin 3 with no reservecoins: the default price 10 (:232), 10*1/50*3 + 30 = 30.6 rounds to 31 (:299-304), new state (235, 100, 3), band 200 <= 235 <= 600
+row acc-mint-rc-existing                       expect=accept default=accept o1=accept OK
+  why: MintReserveCoin 5 with reservecoins: price = equity / rc = (300 - min 300 200) / 10 = 10 (:229-231, :181-190), 10*1/50*5 + 50 = 51, new state (351, 100, 15)
+row acc-redeem-sc                              expect=accept default=accept o1=accept OK
+  why: a negative amount redeems: -50 stablecoins at price 2: 2*1/50*50 - 100 = -98 (:257-258, :297), new state (208, 100, 0), band 200 <= 208, mint exactly -50 (:298)
+row acc-redeem-rc                              expect=accept default=accept o1=accept OK
+  why: redeeming 4 reservecoins at price 10: 10*1/50*4 - 40 = -39.2 rounds to -39, new state (261, 100, 6)
+row acc-round-tie-even-down                    expect=accept default=accept o1=accept OK
+  why: price 5/2, amount 30: 76.5 is a tie and round takes the even 76 (round, half to even); new state (76, 30, 0), band 75 <= 76
+row acc-round-tie-even-up                      expect=accept default=accept o1=accept OK
+  why: price 5/2, amount 10: 25.5 is a tie and round takes the even 26; new state (26, 10, 0), band 25 <= 26
+row acc-band-at-min-boundary                   expect=accept default=accept o1=accept OK
+  why: reserves exactly at the minimum ratio after the mint: 220 >= 1*2*110 (:347)
+row acc-band-at-max-boundary                   expect=accept default=accept o1=accept OK
+  why: reserves exactly at the maximum ratio after the mint: 606 <= 3*2*101 (:348)
+row acc-rate-negative-denominator              expect=accept default=accept o1=accept OK
+  why: the observed rate -2/-1 decodes through unsafeRatio as 2/1 (PlutusTx.Ratio fromBuiltinData): same as acc-mint-sc-first
+row acc-rate-unnormalized                      expect=accept default=accept o1=accept OK
+  why: the observed rate 4/2 decodes as 2/1 (unsafeRatio normalises)
+row acc-validity-late-start                    expect=accept default=accept o1=accept OK
+  why: the validity range may start after the observation time (from obsTime, :305)
+row acc-continuation-overpaid                  expect=accept default=accept o1=accept OK
+  why: the continuation may pay more base currency than the reserves (vl leq valuePaidTo, V2.hs:109-125)
+row acc-extra-outputs                          expect=accept default=accept o1=accept OK
+  why: unrelated outputs do not matter
+row acc-continuation-halves-independent        expect=accept default=accept o1=accept OK
+  why: the valuePaidTo half and the checkOutput datum half of the continuation are independent (V2.hs:109-125): the reserves go to the script address in one output, the state datum rides another output
+row rej-bad-signature                          expect=reject default=reject o1=reject OK
+  why: a flipped signature byte fails verifyEd25519Signature (Oracle.hs:111-117)
+row rej-wrong-oracle-key                       expect=reject default=reject o1=reject OK
+  why: the message is signed by another key (Oracle.hs:111-117)
+row rej-signature-over-other-hash              expect=reject default=reject o1=reject OK
+  why: the signature covers another hash than the carried message hash (Oracle.hs:111-117)
+row rej-datum-not-carried                      expect=reject default=reject o1=reject OK
+  why: the transaction does not carry the observation under its hash: Lc fails via checkOutput TxOutDatumHash (OnChain/V2.hs:109-125, Oracle.hs:129-138)
+row rej-datum-other-under-hash                 expect=reject default=reject o1=reject OK
+  why: the datum under the hash differs from the signed payload (Lc)
+row rej-rate-zero-denominator                  expect=reject default=reject o1=reject OK
+  why: a zero denominator fails the Rational decode: DecodingError (Oracle.hs:129-138, PlutusTx.Ratio fromBuiltinData)
+row rej-validity-before-observation            expect=reject default=reject o1=reject OK
+  why: lower bound 999 precedes the observation time 1000 (:305)
+row rej-validity-unbounded-lower               expect=reject default=reject o1=reject OK
+  why: a -inf lower bound is not contained in [obsTime, +inf) (:305)
+row rej-mint-qty-wrong                         expect=reject default=reject o1=reject OK
+  why: the mint is 101 stablecoins, not the action amount 100 (:298)
+row rej-mint-wrong-token                       expect=reject default=reject o1=reject OK
+  why: the reservecoin name is minted for a stablecoin action (:298 uses scStablecoinTokenName)
+row rej-mint-other-policy                      expect=reject default=reject o1=reject OK
+  why: the amount is minted under another policy: valueOf mint mph tn stays 0 (:298, V2.hs:105-107)
+row rej-mint-missing                           expect=reject default=reject o1=reject OK
+  why: nothing is minted (:298)
+row rej-below-min-reserve                      expect=reject default=reject o1=reject OK
+  why: reserves 210 after the mint are below the minimum ratio 1*2*110 = 220 (:347)
+row rej-above-max-reserve                      expect=reject default=reject o1=reject OK
+  why: reserves 702 after the mint exceed the maximum ratio 3*2*101 = 606 (:348)
+row rej-negative-stablecoins                   expect=reject default=reject o1=reject OK
+  why: 101 stablecoins redeemed from 100 leave -1 (:338)
+row rej-negative-reservecoins                  expect=reject default=reject o1=reject OK
+  why: 11 reservecoins redeemed from 10 leave -1 (:336)
+row rej-negative-reserves                      expect=reject default=reject o1=reject OK
+  why: the redemption pays out more than the reserves: new reserves -1 (:337)
+row rej-negative-liabilities                   expect=reject default=reject o1=reject OK
+  why: a negative rate makes the liabilities negative: min 98 (-2*1) < 0 (:339)
+row rej-continuation-reserves-off-by-one       expect=reject default=reject o1=reject OK
+  why: the carried state has reserves 205 instead of 204 (S5, datum half)
+row rej-continuation-stablecoins-wrong         expect=reject default=reject o1=reject OK
+  why: the carried state has 99 stablecoins instead of 100 (S5)
+row rej-continuation-policy-changed            expect=reject default=reject o1=reject OK
+  why: the carried state changes the forwarding policy hash (S5)
+row rej-continuation-datum-hash                expect=reject default=reject o1=reject OK
+  why: the continuation datum is hashed, not inline (S5)
+row rej-continuation-no-datum                  expect=reject default=reject o1=reject OK
+  why: the continuation carries no datum (S5)
+row rej-continuation-value-short               expect=reject default=reject o1=reject OK
+  why: the continuation pays 203 base units, one short of the reserves 204 (S5, leq)
+row rej-continuation-value-elsewhere           expect=reject default=reject o1=reject OK
+  why: the reserves are paid to a key address, not the own address (S5)
+row rej-unknown-action                         expect=reject default=reject o1=reject OK
+  why: a constructor outside SCAction (:243-250) fails the redeemer decode
+row rej-redeemer-bare-integer                  expect=reject default=reject o1=reject OK
+  why: a bare integer is not an Input (:263-267)
+row rej-own-input-missing                      expect=reject default=reject o1=reject OK
+  why: the spent reference is not among the inputs: findOwnInput is Nothing, S0 (StateMachine/OnChain.hs:116-121)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: a minting context reaches no own input: findOwnInput S0 (StateMachine/OnChain.hs:116-121)
+rows_tested=46 accepts_matched=17 rejects_matched=29
+
+RESULT: CLAIM-VERIFIED FAITHFUL

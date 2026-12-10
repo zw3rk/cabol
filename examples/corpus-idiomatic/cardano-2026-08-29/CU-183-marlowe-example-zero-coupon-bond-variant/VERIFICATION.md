@@ -18,10 +18,9 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: MarloweExampleZeroCouponBondVariant | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-4.json CU-183: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-183.prefail value-proves the pre-r27 form fail-open (amounts pinned only by spent datum, relative-240 fence unenforceable); exact-amount/timeout legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (166:15), no artifact. R27 battery CU-183.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: MarloweExampleZeroCouponBondVariant | params: [Ctx, PayoutHash] | body: [Marlowe semantics validator over the stage ABI]
+- lane w3f (2026-12-09): FAITHFUL. `pascard check` exit 0; `pascard compile` (default and -O1, with `--params r37-batteries/CU-183.params.json`) exit 0 with artifacts shipped. Value battery r37-batteries/CU-183.json: 96 rows (19 accepts, 77 rejects) match the independently derived Marlowe semantics verdicts at default and -O1 through the pinned pluc (accepts include acc-s1-lender-deposit-pays-borrower, acc-s2-borrower-repays-lender-and-closes, acc-s1-batch-both-deposits-then-close, acc-s1-timeout-close-refunds-creator; rejects include rej-s1-amount-one-short, rej-s1-payout-split-in-two-outputs, rej-s1-continuation-ada-short, rej-s1-deposit-hi-equals-timeout, rej-s2-lender-payout-missing); runner reports RESULT: CLAIM-VERIFIED FAITHFUL.
+- superseded: the r27 refusal record and the r27 prefail probe are retired history (superseded_by pointers in r27-batteries/); the live claim rests on r37-batteries/CU-183.json.
 
 ## adabasic
 

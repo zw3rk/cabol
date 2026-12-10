@@ -20,10 +20,9 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: MarloweExampleGuaranteedCouponBond | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-6.json CU-175: BASE-vs-HEAD agree (pinned pluc, default and -O1, 32 contexts with 12 documented partial-twin flips (see pairs file allow_flip)).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-175.prefail value-proves the pre-r27 form fail-open (guarantor arm accepts with no 62M escrow, every arm drops its fence); exact-amount legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (224:15), no artifact. R27 battery CU-175.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: MarloweExampleGuaranteedCouponBond | params: [Ctx, PayoutHash] | body: [Marlowe semantics validator over the stage ABI]
+- lane w3f (2026-12-09): FAITHFUL. `pascard check` exit 0; `pascard compile` (default and -O1, with `--params r37-batteries/CU-175.params.json`) exit 0 with artifacts shipped. Value battery r37-batteries/CU-175.json: 219 rows (44 accepts, 175 rejects) match the independently derived Marlowe semantics verdicts at default and -O1 through the pinned pluc (accepts include acc-s1-honest, acc-s2-honest, acc-s5-honest, acc-s1-batch-full-cycle-in-one-transaction, acc-s2-timeout-closes-and-refunds; rejects include rej-s1-amount-one-short, rej-s3-payout-GuarantorRoleToken-split-in-two-outputs, rej-s2-continuation-ada-short, rej-s3-deposit-hi-equals-timeout, rej-s5-creator-refund-missing); runner reports RESULT: CLAIM-VERIFIED FAITHFUL.
+- superseded: the r27 refusal record and the r27 prefail probe are retired history (superseded_by pointers in r27-batteries/); the live claim rests on r37-batteries/CU-175.json.
 
 ## adabasic
 

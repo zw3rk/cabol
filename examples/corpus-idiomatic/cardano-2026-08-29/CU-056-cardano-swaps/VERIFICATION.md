@@ -18,11 +18,12 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoSwaps | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-056: BASE-vs-HEAD agree (pinned pluc, default and -O1, 13 contexts).
+- diagnostic: name: CardanoSwapsTwoWaySwap | uses: [PlutusV3] | types: 15 | routines: 15 | statements: 4
+- (retired form, superseded w3f) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3f) verdict battery pairs-3.json CU-056: BASE-vs-HEAD agree (pinned pluc, default and -O1, 13 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-056.prefail value-proves the r22 form wrong at default and -O1 (3 accept-of-reject rows: evidence-less SpendWithMint and asset takes accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (132:15), no artifact. R27 battery CU-056.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3f) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-056.prefail value-proves the r22 form wrong at default and -O1 (3 accept-of-reject rows: evidence-less SpendWithMint and asset takes accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (132:15), no artifact. R27 battery CU-056.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3f (2026-12-09): `pascard check` exit 0; compile exit 0 at default and -O1 (params sidecar r37-batteries/CU-056.params.json); value battery r37-batteries/CU-056.json CLAIM-VERIFIED FAITHFUL (103 rows: 33 accepts, 70 rejects) against the pinned source verdicts at default and -O1 through the pinned pluc (rows acc-take1-basic, acc-take2-price-asset2, acc-spend-with-mint-key-signed, acc-mint-valid, acc-withdraw-valid, acc-publish-register, rej-take1-underpaid, rej-take1-first-matching-output-binds, rej-spend-with-mint-pointer-stake, rej-mint-assets-unsorted, rej-mint-wrong-pair-beacon, rej-publish-unregister among them). The r27 refusal record and prefail probe are retired history (superseded_by pointers in r27-batteries/).
 
 ## adabasic
 
