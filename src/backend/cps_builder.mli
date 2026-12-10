@@ -75,6 +75,12 @@ val prim :
   Cps_ast.term
 (** Primitive with explicit result continuation ([TPrimApp]). *)
 
+val constr : span -> int -> Cps_ast.term list -> Cps_ast.term
+(** CIP-85 constructor ([TConstr]): tag >= 0, strict fields. *)
+
+val case_ : span -> Cps_ast.term -> Cps_ast.term list -> Cps_ast.term
+(** PV11 case ([TCase]): scrutinee plus branches. *)
+
 (** {1 Programs} *)
 
 val program :

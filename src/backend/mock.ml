@@ -62,6 +62,8 @@ let collect_tselect_fields (p : Cps_ast.program) : string list =
     | TLet (_, e1, e2) | TLetCont (_, _, e1, e2) -> go (go acc e1) e2
     | TApp (f, args) -> List.fold_left go (go acc f) args
     | TContApp (_, args) | TPrimApp (_, args, _) -> List.fold_left go acc args
+    | TConstr (_, fields) -> List.fold_left go acc fields
+    | TCase (s, branches) -> List.fold_left go (go acc s) branches
     | TIf (c, th, el) -> go (go (go acc c) th) el
   in
   List.rev (go [] p.body)

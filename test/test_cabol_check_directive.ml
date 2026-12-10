@@ -94,6 +94,10 @@ let rec error_messages = function
   | Cabol_cps.Cps_ast.TIf (cond, yes, no) ->
       error_messages cond @ error_messages yes @ error_messages no
   | Cabol_cps.Cps_ast.TSelect (term, _) -> error_messages term
+  | Cabol_cps.Cps_ast.TConstr (_, fields) ->
+      List.concat_map error_messages fields
+  | Cabol_cps.Cps_ast.TCase (s, branches) ->
+      error_messages s @ List.concat_map error_messages branches
   | Cabol_cps.Cps_ast.THalt term -> error_messages term
 
 let messages cli source =

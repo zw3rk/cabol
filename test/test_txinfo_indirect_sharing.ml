@@ -36,7 +36,7 @@ open OUnit2
 module U = Cabol_uplc.Uplc_ast
 
 let i n = U.I (Z.of_int n)
-let constr tag fields = U.Constr (Z.of_int tag, fields)
+let constr tag fields = (U.Constr (Z.of_int tag, fields) : U.data)
 
 (* Closure booleans are Data constrs: True = Constr 1, False = Constr 0. *)
 let finite time = constr 1 [ i time ]

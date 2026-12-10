@@ -259,6 +259,13 @@ let factor_flat_bits term =
     | Constant c -> factor_const_bits c
     | Builtin _ -> 11
     | Error -> 4
+    | Constr (tag, fields) ->
+        (* 4-bit tag 8 + nat tag + Elist (1 bit per field + terminator). *)
+        let nat_bits =
+          if tag < 0 then 8 else 8 * factor_nat_groups (Z.of_int tag)
+        in
+        let fields_bits = List.fold_left (fun acc f -> acc + 1 + go env f) 0 fields in
+        4 + nat_bits + fields_bits + 1
     | Case (scrutinee, branches) ->
         let branch_bits =
           List.fold_left (fun acc b -> acc + go env b) 0 branches

@@ -30,6 +30,8 @@ let rec erase_locations = function
   | U.Apply (f, x) -> U.Apply (erase_locations f, erase_locations x)
   | U.Force term -> U.Force (erase_locations term)
   | U.Case (c, bs) -> U.Case (erase_locations c, List.map erase_locations bs)
+    | U.Constr (tag, fields) ->
+        U.Constr (tag, List.map erase_locations fields)
   | (U.Var _ | U.Constant _ | U.Error | U.Builtin _) as term -> term
 
 let variable_origins term =
@@ -42,6 +44,7 @@ let variable_origins term =
     | U.Apply (f, x) -> walk inherited (walk inherited acc f) x
     | U.Case (c, bs) ->
         List.fold_left (walk inherited) (walk inherited acc c) bs
+    | U.Constr (_, fs) -> List.fold_left (walk inherited) acc fs
   in
   List.rev (walk None [] term)
 

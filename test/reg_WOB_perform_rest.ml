@@ -196,6 +196,9 @@ let contains_vint n term =
     | TApp (fn, args) -> List.fold_left (fold f) (fold f acc fn) args
     | TContApp (_, args) | TPrimApp (_, args, _) ->
         List.fold_left (fold f) acc args
+    | TConstr (_, fields) -> List.fold_left (fold f) acc fields
+    | TCase (s, branches) ->
+        List.fold_left (fold f) (fold f acc s) branches
     | TValue _ | TVar _ | TError _ -> acc
   in
   ignore (fold walk () term);
@@ -220,6 +223,9 @@ let contains_unresolved_marker term =
     | TApp (fn, args) -> List.fold_left (fold f) (fold f acc fn) args
     | TContApp (_, args) | TPrimApp (_, args, _) ->
         List.fold_left (fold f) acc args
+    | TConstr (_, fields) -> List.fold_left (fold f) acc fields
+    | TCase (s, branches) ->
+        List.fold_left (fold f) (fold f acc s) branches
     | TValue _ | TVar _ | TError _ -> acc
   in
   ignore (fold walk () term);

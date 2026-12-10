@@ -47,6 +47,7 @@ let rec occurs_free (name : U.name) (term : U.term) : bool =
   | U.Force t -> occurs_free name t
   | U.Case (scrutinee, branches) ->
       occurs_free name scrutinee || List.exists (occurs_free name) branches
+  | U.Constr (_, fields) -> List.exists (occurs_free name) fields
   | U.Constant _ -> false
   | U.Builtin _ -> false
   | U.Error -> false
@@ -66,7 +67,7 @@ let rec occurs_free (name : U.name) (term : U.term) : bool =
 let z i = Z.of_int i
 
 let review_txinfo : U.data =
-  U.Constr
+  (U.Constr
     ( z 0,
       [
         U.DataList [];
@@ -79,21 +80,21 @@ let review_txinfo : U.data =
         U.Constr
           ( z 0,
             [
-              U.Constr (z 0, [ U.Constr (z 1, [ U.I (z 0) ]); U.Constr (z 1, []) ]);
-              U.Constr (z 0, [ U.Constr (z 2, []); U.Constr (z 1, []) ]);
+              (U.Constr (z 0, [ U.Constr (z 1, [ U.I (z 0) ]); U.Constr (z 1, []) ]) : U.data);
+              (U.Constr (z 0, [ U.Constr (z 2, []); U.Constr (z 1, []) ]) : U.data);
             ] );
         U.DataList [];
         U.Map [];
         U.Map [];
-        U.Constr (z 0, [ U.B (Bytes.make 1 '\x00') ]);
+        (U.Constr (z 0, [ U.B (Bytes.make 1 '\x00') ]) : U.data);
         U.Map [];
         U.DataList [];
-        U.Constr (z 1, []);
+        (U.Constr (z 1, []) : U.data);
         U.I (z 0);
-      ] )
+      ] ) : U.data)
 
 let script_context_of_info (info : U.data) : U.constant =
-  U.Data (U.Constr (z 0, [ review_txinfo; U.Constr (z 0, []); info ]))
+  U.Data ((U.Constr (z 0, [ review_txinfo; (U.Constr (z 0, []) : U.data); info ]) : U.data))
 
 (** Ten representative well-formed V3 contexts: spending with an
     inline datum and with no datum, minting, rewarding, certifying,
@@ -114,10 +115,10 @@ let script_context_of_info (info : U.data) : U.constant =
 let hostile_signer : bytes = Bytes.make 28 '\xaa'
 let hostile_policy : bytes = Bytes.make 28 '\xbb'
 
-let txinfo_with ?(lower = U.Constr (z 1, [ U.I (z 0) ])) ?(mint = U.Map [])
+let txinfo_with ?(lower = (U.Constr (z 1, [ U.I (z 0) ]) : U.data)) ?(mint = U.Map [])
     ?(sigs = []) ?(inputs = []) ?(outputs = []) ?(refinputs = [])
     ?(withdrawals = []) () : U.data =
-  U.Constr
+  (U.Constr
     ( z 0,
       [
         U.DataList inputs;
@@ -130,18 +131,18 @@ let txinfo_with ?(lower = U.Constr (z 1, [ U.I (z 0) ])) ?(mint = U.Map [])
         U.Constr
           ( z 0,
             [
-              U.Constr (z 0, [ lower; U.Constr (z 1, []) ]);
-              U.Constr (z 0, [ U.Constr (z 2, []); U.Constr (z 1, []) ]);
+              (U.Constr (z 0, [ lower; U.Constr (z 1, []) ]) : U.data);
+              (U.Constr (z 0, [ U.Constr (z 2, []); U.Constr (z 1, []) ]) : U.data);
             ] );
         U.DataList (List.map (fun s -> U.B s) sigs);
         U.Map [];
         U.Map [];
-        U.Constr (z 0, [ U.B (Bytes.make 1 '\x00') ]);
+        (U.Constr (z 0, [ U.B (Bytes.make 1 '\x00') ]) : U.data);
         U.Map [];
         U.DataList [];
-        U.Constr (z 1, []);
+        (U.Constr (z 1, []) : U.data);
         U.I (z 0);
-      ] )
+      ] ) : U.data)
 
 (** A well-formed [TxOut] carrying [lovelace] ADA (empty policy/name
     key, the ledger's lovelace entry): address is a plain payment-key
@@ -151,63 +152,63 @@ let txinfo_with ?(lower = U.Constr (z 1, [ U.I (z 0) ])) ?(mint = U.Map [])
     tame context accepts these. *)
 let txout_of_lovelace (lovelace : U.data) : U.data =
   let addr =
-    U.Constr
+    (U.Constr
       ( z 0,
         [
-          U.Constr (z 0, [ U.B (Bytes.make 28 '\x00') ]);
-          U.Constr (z 1, []);
-        ] )
+          (U.Constr (z 0, [ U.B (Bytes.make 28 '\x00') ]) : U.data);
+          (U.Constr (z 1, []) : U.data);
+        ] ) : U.data)
   in
   let value =
     U.Map [ (U.B Bytes.empty, U.Map [ (U.B Bytes.empty, lovelace) ]) ]
   in
-  U.Constr (z 0, [ addr; value; U.Constr (z 0, []); U.Constr (z 1, []) ])
+  (U.Constr (z 0, [ addr; value; (U.Constr (z 0, []) : U.data); (U.Constr (z 1, []) : U.data) ]) : U.data)
 
 (** A well-formed [TxInInfo] wrapper: outref [i] resolving to a
     [TxOut] carrying [lovelace] ADA. *)
 let txin_of_lovelace (i : int) (lovelace : U.data) : U.data =
   let outref =
-    U.Constr
-      (z 0, [ U.B (Bytes.make 1 '\x00'); U.I (Z.of_int i) ])
+    (U.Constr
+      (z 0, [ U.B (Bytes.make 1 '\x00'); U.I (Z.of_int i) ]) : U.data)
   in
-  U.Constr (z 0, [ outref; txout_of_lovelace lovelace ])
+  (U.Constr (z 0, [ outref; txout_of_lovelace lovelace ]) : U.data)
 
 let representative_contexts : U.constant list =
-  let outref = U.Constr (z 0, [ U.B (Bytes.make 1 '\x00'); U.I (z 0) ]) in
+  let outref = (U.Constr (z 0, [ U.B (Bytes.make 1 '\x00'); U.I (z 0) ]) : U.data) in
   let spend_datum =
-    U.Constr (z 1, [ outref; U.Constr (z 0, [ U.Constr (z 0, [ U.I (z 42) ]) ]) ])
+    (U.Constr (z 1, [ outref; (U.Constr (z 0, [ U.Constr (z 0, [ U.I (z 42) ]) ]) : U.data) ]) : U.data)
   in
-  let spend_nodatum = U.Constr (z 1, [ outref; U.Constr (z 1, []) ]) in
+  let spend_nodatum = (U.Constr (z 1, [ outref; (U.Constr (z 1, []) : U.data) ]) : U.data) in
   [
     script_context_of_info spend_datum;
     script_context_of_info spend_nodatum;
-    script_context_of_info (U.Constr (z 0, [ U.B (Bytes.make 1 '\xaa') ]));
+    script_context_of_info ((U.Constr (z 0, [ U.B (Bytes.make 1 '\xaa') ]) : U.data));
     script_context_of_info
-      (U.Constr (z 2, [ U.Constr (z 0, [ U.B (Bytes.make 1 '\xbb') ]) ]));
-    script_context_of_info (U.Constr (z 3, []));
-    script_context_of_info (U.Constr (z 4, []));
-    script_context_of_info (U.Constr (z 5, []));
+      ((U.Constr (z 2, [ (U.Constr (z 0, [ U.B (Bytes.make 1 '\xbb') ]) : U.data) ]) : U.data));
+    script_context_of_info ((U.Constr (z 3, []) : U.data));
+    script_context_of_info ((U.Constr (z 4, []) : U.data));
+    script_context_of_info ((U.Constr (z 5, []) : U.data));
     (* Hostile: late validity rejects deadline guards. *)
     U.Data
-      (U.Constr
+      ((U.Constr
          ( z 0,
            [
-             txinfo_with ~lower:(U.Constr (z 1, [ U.I (z 2000000) ])) ();
-             U.Constr (z 0, []);
+             txinfo_with ~lower:((U.Constr (z 1, [ U.I (z 2000000) ]) : U.data)) ();
+             (U.Constr (z 0, []) : U.data);
              spend_datum;
-           ] ));
+           ] ) : U.data));
     (* Hostile: present signer rejects signer blacklists. *)
     U.Data
-      (U.Constr
+      ((U.Constr
          ( z 0,
            [
              txinfo_with ~sigs:[ hostile_signer ] ();
-             U.Constr (z 0, []);
+             (U.Constr (z 0, []) : U.data);
              spend_datum;
-           ] ));
+           ] ) : U.data));
     (* Hostile: non-empty mint rejects no-mint guards. *)
     U.Data
-      (U.Constr
+      ((U.Constr
          ( z 0,
            [
              txinfo_with
@@ -218,9 +219,9 @@ let representative_contexts : U.constant list =
                         U.Map [ (U.B (Bytes.make 1 '\x01'), U.I (z 1)) ] );
                     ])
                ();
-             U.Constr (z 0, []);
-             U.Constr (z 0, [ U.B hostile_policy ]);
-           ] ));
+             (U.Constr (z 0, []) : U.data);
+             (U.Constr (z 0, [ U.B hostile_policy ]) : U.data);
+           ] ) : U.data));
   ]
 
 (** Lane 86 r35 (review r34 B4'): harvest every integer and
@@ -239,14 +240,16 @@ let harvest_constants (term : U.term) : Z.t list * bytes list =
   let add_bs b =
     if Bytes.length b = 28 && not (List.mem b !bss) then bss := b :: !bss
   in
-  let rec walk_data = function
+  let rec walk_data (d : U.data) =
+    match d with
     | U.Constr (_, fs) -> List.iter walk_data fs
     | U.Map kvs -> List.iter (fun (k, v) -> walk_data k; walk_data v) kvs
     | U.DataList ds -> List.iter walk_data ds
     | U.I n -> add_int n
     | U.B b -> add_bs b
   in
-  let rec walk_const = function
+  let rec walk_const (c : U.constant) =
+    match c with
     | U.Integer n -> add_int n
     | U.ByteString b -> add_bs b
     | U.Data d -> walk_data d
@@ -262,6 +265,7 @@ let harvest_constants (term : U.term) : Z.t list * bytes list =
     | U.Delay t -> walk t
     | U.Force t -> walk t
     | U.Case (s, bs) -> walk s; List.iter walk bs
+    | U.Constr (_, fs) -> List.iter walk fs
     | U.Constant c -> walk_const c
   in
   walk term;
@@ -303,9 +307,9 @@ let synthesized_contexts (term : U.term) : U.constant list =
   let counts_variant n = List.init (min n variant_cap) (fun i -> i) in
   let lov n = U.I (Z.of_int (max 0 n)) in
   let spend_info =
-    let outref = U.Constr (z 0, [ U.B (Bytes.make 1 '\x00'); U.I (z 0) ]) in
-    U.Constr
-      (z 1, [ outref; U.Constr (z 0, [ U.Constr (z 0, [ U.I (z 42) ]) ]) ])
+    let outref = (U.Constr (z 0, [ U.B (Bytes.make 1 '\x00'); U.I (z 0) ]) : U.data) in
+    (U.Constr
+      (z 1, [ outref; (U.Constr (z 0, [ U.Constr (z 0, [ U.I (z 42) ]) ]) : U.data) ]) : U.data)
   in
   let spend_of_with count ~n ~lower =
     let ins = List.map (fun i -> txin_of_lovelace i (lov n)) (count n) in
@@ -313,20 +317,20 @@ let synthesized_contexts (term : U.term) : U.constant list =
     let cred i =
       let b = Bytes.make 28 '\x00' in
       Bytes.set b 27 (Char.chr (i mod 256));
-      U.Constr (z 0, [ U.B b ])
+      (U.Constr (z 0, [ U.B b ]) : U.data)
     in
     let wdrl =
       List.map (fun i -> (cred i, U.I (Z.of_int (max 0 n)))) (counts (min n 16))
     in
     U.Data
-      (U.Constr
+      ((U.Constr
          ( z 0,
            [
              txinfo_with ~lower ~inputs:ins ~outputs:outs ~refinputs:ins
                ~withdrawals:wdrl ();
-             U.Constr (z 0, []);
+             (U.Constr (z 0, []) : U.data);
              spend_info;
-           ] ))
+           ] ) : U.data))
   in
   let variant_values =
     List.concat_map
@@ -344,7 +348,7 @@ let synthesized_contexts (term : U.term) : U.constant list =
     List.map
       (fun v ->
         spend_of_with counts_variant ~n:v
-          ~lower:(U.Constr (z 1, [ U.I (Z.of_int v) ])))
+          ~lower:((U.Constr (z 1, [ U.I (Z.of_int v) ]) : U.data)))
       (List.sort_uniq compare variant_values)
   in
   let max_c =
@@ -354,11 +358,11 @@ let synthesized_contexts (term : U.term) : U.constant list =
   let extreme =
     spend_of
       ~n:count_cap
-      ~lower:(U.Constr (z 1, [ U.I (Z.add max_c Z.one) ]))
+      ~lower:((U.Constr (z 1, [ U.I (Z.add max_c Z.one) ]) : U.data))
   in
   let far_future =
     spend_of ~n:0
-      ~lower:(U.Constr (z 1, [ U.I (Z.of_string "1098079244576") ]))
+      ~lower:((U.Constr (z 1, [ U.I (Z.of_string "1098079244576") ]) : U.data))
   in
   let signers =
     match bss with
@@ -366,29 +370,29 @@ let synthesized_contexts (term : U.term) : U.constant list =
     | _ ->
         [
           U.Data
-            (U.Constr
+            ((U.Constr
                ( z 0,
                  [
                    txinfo_with ~sigs:bss ();
-                   U.Constr (z 0, []);
+                   (U.Constr (z 0, []) : U.data);
                    spend_info;
-                 ] ));
+                 ] ) : U.data));
         ]
   in
   let mints =
     List.map
       (fun pol ->
         U.Data
-          (U.Constr
+          ((U.Constr
              ( z 0,
                [
                  txinfo_with
                    ~mint:
                      (U.Map [ (U.B pol, U.Map [ (U.B (Bytes.make 1 '\x01'), U.I (z 1)) ]) ])
                    ();
-                 U.Constr (z 0, []);
-                 U.Constr (z 0, [ U.B pol ]);
-               ] )))
+                 (U.Constr (z 0, []) : U.data);
+                 (U.Constr (z 0, [ U.B pol ]) : U.data);
+               ] ) : U.data)))
       bss
   in
   variants @ [ extreme; far_future ] @ signers @ mints

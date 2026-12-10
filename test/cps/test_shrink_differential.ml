@@ -442,6 +442,14 @@ let rec free_conts_of_term bound = function
       CSet.union (free_conts_of_term bound c)
         (CSet.union (free_conts_of_term bound t) (free_conts_of_term bound e))
   | TSelect (r, _) -> free_conts_of_term bound r
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc t -> CSet.union acc (free_conts_of_term bound t))
+        CSet.empty fields
+  | TCase (s, branches) ->
+      List.fold_left
+        (fun acc t -> CSet.union acc (free_conts_of_term bound t))
+        (free_conts_of_term bound s) branches
   | THalt t -> free_conts_of_term bound t
 
 (* Does [arg] carry a free continuation name — i.e. would the name
@@ -482,6 +490,10 @@ let arg_cont_captured_here param arg cont_body =
           walk under shadowed c || walk under shadowed tt
           || walk under shadowed e
       | TSelect (record, _) -> walk under shadowed record
+      | TConstr (_, fields) -> List.exists (walk under shadowed) fields
+      | TCase (s, branches) ->
+          walk under shadowed s
+          || List.exists (walk under shadowed) branches
       | THalt tt -> walk under shadowed tt
     in
     walk false false cont_body
@@ -519,6 +531,9 @@ let rec may_fail_here = function
       may_fail_here t1 || may_fail_here t2
   | TIf (c, t, e) ->
       may_fail_here c || may_fail_here t || may_fail_here e
+  | TConstr (_, fields) -> List.exists may_fail_here fields
+  | TCase (s, branches) ->
+      may_fail_here s || List.exists may_fail_here branches
   | TValue _ | TVar _ -> false
 
 (* Test-only mirror of the rule-2B totality exception
@@ -607,6 +622,8 @@ let survey_body body =
         walk e
     | TSelect (r, _) -> walk r
     | THalt t -> walk t
+    | TConstr (_, fields) -> List.iter walk fields
+    | TCase (s, branches) -> walk s; List.iter walk branches
     | TValue _ | TVar _ | TError _ -> ()
   in
   walk body;

@@ -103,6 +103,10 @@ let collect_tselect_fields (prog : Cps_ast.program) =
         walk primary (walk primary (walk primary acc condition) yes) no
     | Cps_ast.TSelect (inner, field) ->
         walk primary ((field, primary) :: acc) inner
+    | Cps_ast.TConstr (_, fields) ->
+        List.fold_left (walk primary) acc fields
+    | Cps_ast.TCase (s, branches) ->
+        List.fold_left (walk primary) (walk primary acc s) branches
     | Cps_ast.THalt term -> walk primary acc term
   in
   List.rev (walk None [] prog.body)
@@ -299,6 +303,7 @@ let qualified_map_term input term =
     | Apply (fn, arg) -> Apply (walk fn, walk arg)
     | Delay body -> Delay (walk body)
     | Force body -> Force (walk body)
+    | Constr (tag, fs) -> Constr (tag, List.map walk fs)
     | Case (c, bs) -> Case (walk c, List.map walk bs)
     | (Var _ | Constant _ | Builtin _ | Error) as term -> term
   in

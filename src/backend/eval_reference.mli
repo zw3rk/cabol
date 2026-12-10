@@ -12,6 +12,9 @@ type value =
   | VClosure of env * Uplc_ast.name * Uplc_ast.term
   | VBuiltin of Uplc_ast.default_fun * value list * int
   | VDelay of env * Uplc_ast.term
+  | VConstr of int * value list
+      (** CIP-85 constructor value: tag and strict field values,
+          evaluated left-to-right. *)
 
 and env
 
@@ -36,6 +39,7 @@ type step_kind =
   | KBuiltin
   | KCase
   | KError
+  | KConstr
 
 (** Default-off observer. [None] in [eval] preserves legacy behavior. *)
 type observer = {

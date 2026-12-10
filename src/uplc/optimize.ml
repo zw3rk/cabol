@@ -89,6 +89,8 @@ let rec optimize_identity_applications = function
       Case
         ( optimize_identity_applications scrutinee,
           List.map optimize_identity_applications branches )
+  | Constr (tag, fields) ->
+      Constr (tag, List.map optimize_identity_applications fields)
   | term -> term
 
 (** Check if a name is used (free) in a UPLC term. *)
@@ -106,6 +108,7 @@ let rec is_name_used name term =
   | Case (scrutinee, branches) ->
       is_name_used name scrutinee
       || List.exists (is_name_used name) branches
+  | Constr (_, fields) -> List.exists (is_name_used name) fields
   | _ -> false  (* Constant, Error, Builtin — no variable references *)
 
 (** Substitution for UPLC terms: replace all free occurrences of variable
@@ -126,6 +129,8 @@ let rec uplc_subst n replacement = function
       Case
         ( uplc_subst n replacement scrutinee,
           List.map (uplc_subst n replacement) branches )
+  | Constr (tag, fields) ->
+      Constr (tag, List.map (uplc_subst n replacement) fields)
   | t -> t  (* Constant, Error, Builtin — no variables *)
 
 (** Exact-unique substitution used by optimizer passes. The public
@@ -151,6 +156,8 @@ let rec uplc_subst_name target replacement = function
       Case
         ( uplc_subst_name target replacement scrutinee,
           List.map (uplc_subst_name target replacement) branches )
+  | Constr (tag, fields) ->
+      Constr (tag, List.map (uplc_subst_name target replacement) fields)
   | term -> term
 
 (** Count name occurrences in a term (needed for safe beta reduction). *)
@@ -166,6 +173,10 @@ let rec count_name_uses name = function
       + List.fold_left
           (fun acc branch -> acc + count_name_uses name branch)
           0 branches
+  | Constr (_, fields) ->
+      List.fold_left
+        (fun acc field -> acc + count_name_uses name field)
+        0 fields
   | _ -> 0
 
 module SSet = Set.Make (String)
@@ -190,6 +201,7 @@ let count_name_uses_capped cap name term =
     | Force t -> go acc t
     | Case (scrutinee, branches) ->
         List.fold_left go (go acc scrutinee) branches
+    | Constr (_, fields) -> List.fold_left go acc fields
     | _ -> acc
   in
   go 0 term
@@ -217,6 +229,7 @@ type subst_step =
   | SForce
   | SCaseS
   | SCaseB of int
+  | SConstrF of int
   | SLoc
 
 (** Correctness note: unlike [count_name_uses], this traversal does not
@@ -237,6 +250,7 @@ let build_use_map cap term =
     | Force t -> go acc t
     | Case (scrutinee, branches) ->
         List.fold_left go (go acc scrutinee) branches
+    | Constr (_, fields) -> List.fold_left go acc fields
     | _ -> acc
   in
   go NameUseMap.empty term
@@ -261,6 +275,7 @@ let term_weight_capped cap term =
     | Force t -> go (acc + 1) t
     | Case (scrutinee, branches) ->
         List.fold_left go (go (acc + 1) scrutinee) branches
+    | Constr (_, fields) -> List.fold_left go (acc + 1) fields
   in
   go 0 term
 
@@ -281,6 +296,8 @@ let rec node_count = function
   | Case (scrutinee, branches) ->
       1 + node_count scrutinee
       + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches
+  | Constr (_, fields) ->
+      1 + List.fold_left (fun acc field -> acc + node_count field) 0 fields
   | Var _ | Constant _ | Error | Builtin _ -> 1
 
 
@@ -294,6 +311,10 @@ let rec free_name_set = function
       List.fold_left
         (fun acc branch -> ExactNameSet.union acc (free_name_set branch))
         (free_name_set scrutinee) branches
+  | Constr (_, fields) ->
+      List.fold_left
+        (fun acc field -> ExactNameSet.union acc (free_name_set field))
+        ExactNameSet.empty fields
   | Constant _ | Error | Builtin _ -> ExactNameSet.empty
 
 (** Free (term) variable names of a UPLC term, by string. Substitution
@@ -312,6 +333,10 @@ let rec free_var_names = function
       List.fold_left
         (fun acc branch -> SSet.union acc (free_var_names branch))
         (free_var_names scrutinee) branches
+  | Constr (_, fields) ->
+      List.fold_left
+        (fun acc field -> SSet.union acc (free_var_names field))
+        SSet.empty fields
   | Constant _ | Error | Builtin _ -> SSet.empty
 
 (** Would substituting [replacement] for [name] in [term] capture a free
@@ -338,6 +363,7 @@ let uplc_would_capture name replacement term =
       | Case (scrutinee, branches) ->
           walk under_fv scrutinee
           || List.exists (walk under_fv) branches
+      | Constr (_, fields) -> List.exists (walk under_fv) fields
       | Constant _ | Error | Builtin _ -> false
     in
     walk false term
@@ -364,6 +390,7 @@ let uplc_would_capture_name target replacement term =
       | Case (scrutinee, branches) ->
           walk under_free_binder scrutinee
           || List.exists (walk under_free_binder) branches
+      | Constr (_, fields) -> List.exists (walk under_free_binder) fields
       | Constant _ | Error | Builtin _ -> false
     in
     walk false term
@@ -395,6 +422,8 @@ let rec occurs_strict name = function
   (* PV11: a case scrutinee is always evaluated; branches are
      conditional like Delay bodies, so uses inside them are not strict. *)
   | Case (scrutinee, _) -> occurs_strict name scrutinee
+  (* CIP-85: Constr fields are strict (evaluated left-to-right). *)
+  | Constr (_, fields) -> List.exists (occurs_strict name) fields
   | Delay _ | Lambda _ | Var (DeBruijn _) | Constant _ | Error | Builtin _ -> false
 
 let rec occurs_strict_name target = function
@@ -404,6 +433,7 @@ let rec occurs_strict_name target = function
   | Force term -> occurs_strict_name target term
   (* PV11: see [occurs_strict] — only the scrutinee is strict. *)
   | Case (scrutinee, _) -> occurs_strict_name target scrutinee
+  | Constr (_, fields) -> List.exists (occurs_strict_name target) fields
   | Delay _ | Lambda _ | Constant _ | Error | Builtin _ -> false
 
 (** Compute the weight (node count) of a UPLC term.
@@ -419,6 +449,8 @@ let rec term_weight = function
   | Case (scrutinee, branches) ->
       1 + term_weight scrutinee
       + List.fold_left (fun acc branch -> acc + term_weight branch) 0 branches
+  | Constr (_, fields) ->
+      1 + List.fold_left (fun acc field -> acc + term_weight field) 0 fields
 
 (** Check whether inlining an argument of the given weight at the given
     number of use sites is profitable for code size.
@@ -461,6 +493,8 @@ let rec alpha_freshen_binders term =
       Case
         ( alpha_freshen_binders scrutinee,
           List.map alpha_freshen_binders branches )
+  | Constr (tag, fields) ->
+      Constr (tag, List.map alpha_freshen_binders fields)
   | other -> other
 
 (* M13: multi-use inlining splices arg' once per use site; each site gets
@@ -485,6 +519,9 @@ let rec uplc_subst_name_fresh_copies target arg = function
       Case
         ( uplc_subst_name_fresh_copies target arg scrutinee,
           List.map (uplc_subst_name_fresh_copies target arg) branches )
+  | Constr (tag, fields) ->
+      Constr
+        (tag, List.map (uplc_subst_name_fresh_copies target arg) fields)
   | term -> term
 
 (** Lane 86 r32 (review r30 B4): beta reduction with linear-time gates.
@@ -581,6 +618,10 @@ let rec beta_reduce_mapped uses_map dirty = function
       if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
       then orig
       else Case (scrutinee', branches')
+  | Constr (tag, fields) as orig ->
+      let fields' = List.map (beta_reduce_mapped uses_map dirty) fields in
+      if List.for_all2 ( == ) fields' fields then orig
+      else Constr (tag, fields')
   | term -> term
 
 (** Entry point: build the use-count map once, then run the mapped pass.
@@ -607,6 +648,7 @@ let rec contains_error = function
   | Case (scrutinee, branches) ->
       contains_error scrutinee
       || List.exists contains_error branches
+  | Constr (_, fields) -> List.exists contains_error fields
   | Var _ | Constant _ | Builtin _ -> false
 
 (** Lane 86 r32 (review r30 B4): dead binding elimination consulting
@@ -658,6 +700,10 @@ let rec eliminate_dead_bindings_mapped uses_map = function
       if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
       then orig
       else Case (scrutinee', branches')
+  | Constr (tag, fields) as orig ->
+      let fields' = List.map (eliminate_dead_bindings_mapped uses_map) fields in
+      if List.for_all2 ( == ) fields' fields then orig
+      else Constr (tag, fields')
   | term -> term
 
 let eliminate_dead_bindings term =
@@ -708,6 +754,10 @@ let rec eliminate_force_delay = function
       if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
       then orig
       else Case (scrutinee', branches')
+  | Constr (tag, fields) as orig ->
+      let fields' = List.map eliminate_force_delay fields in
+      if List.for_all2 ( == ) fields' fields then orig
+      else Constr (tag, fields')
   | term -> term
 
 (** Run Force/Delay cancellation to fixpoint *)
@@ -831,6 +881,10 @@ and constant_fold_children term =
       if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
       then term
       else Case (scrutinee', branches')
+  | Constr (tag, fields) ->
+      let fields' = List.map constant_fold fields in
+      if List.for_all2 ( == ) fields' fields then term
+      else Constr (tag, fields')
   | _ -> term
 
 (** Free variables in a UPLC term — needed for eta reduction safety check. *)
@@ -846,7 +900,10 @@ let rec is_value = function
   | TLocated (_, term) -> is_value term
   | Var _ | Lambda _ | Constant _ | Builtin _ | Delay _ -> true
   (* PV11: a case evaluates its scrutinee — it is not a value. *)
-  | Apply _ | Force _ | Error | Case _ -> false
+  (* CIP-85: a Constr allocates after evaluating all fields strictly;
+     treating it as a non-value keeps [beta_reduce] from duplicating
+     the allocation across multiple uses. *)
+  | Apply _ | Force _ | Error | Case _ | Constr _ -> false
 
 (** Eta reduction: Lambda(x, Apply(f, Var x)) → f when x ∉ FV(f) and
     f is a value. The value check is critical for strict UPLC: without it,
@@ -863,6 +920,7 @@ let rec eta_reduce = function
   | Force t -> Force (eta_reduce t)
   | Case (scrutinee, branches) ->
       Case (eta_reduce scrutinee, List.map eta_reduce branches)
+  | Constr (tag, fields) -> Constr (tag, List.map eta_reduce fields)
   | term -> term
 
 (** Run eta reduction to fixpoint *)
@@ -920,6 +978,10 @@ let rec count_z_combinators = function
       + List.fold_left
           (fun acc branch -> acc + count_z_combinators branch)
           0 branches
+  | Constr (_, fields) ->
+      List.fold_left
+        (fun acc field -> acc + count_z_combinators field)
+        0 fields
   | Var _ | Constant _ | Error | Builtin _ -> 0
 
 (** Replace Z combinator occurrences with a variable reference *)
@@ -935,6 +997,8 @@ let rec replace_z_combinator z_name = function
       Case
         ( replace_z_combinator z_name scrutinee,
           List.map (replace_z_combinator z_name) branches )
+  | Constr (tag, fields) ->
+      Constr (tag, List.map (replace_z_combinator z_name) fields)
   | t -> t
 
 (** Share the Z combinator: if used more than once, bind it once at
@@ -1028,6 +1092,7 @@ let rec float_lets_inward = function
   | Force t -> Force (float_lets_inward t)
   | Case (scrutinee, branches) ->
       Case (float_lets_inward scrutinee, List.map float_lets_inward branches)
+  | Constr (tag, fields) -> Constr (tag, List.map float_lets_inward fields)
   | term -> term
 
 (** Run let-floating to fixpoint *)
@@ -1071,6 +1136,7 @@ let collect_forced_builtins term =
     | Case (scrutinee, branches) ->
         walk scrutinee;
         List.iter walk branches
+    | Constr (_, fields) -> List.iter walk fields
     | Var _ | Constant _ | Error | Builtin _ -> ()
   in
   walk term;
@@ -1096,6 +1162,8 @@ let rec replace_forced_builtins name_map = function
       Case
         ( replace_forced_builtins name_map scrutinee,
           List.map (replace_forced_builtins name_map) branches )
+  | Constr (tag, fields) ->
+      Constr (tag, List.map (replace_forced_builtins name_map) fields)
   | t -> t
 
 (** Build the forced builtin prelude: wrap the body in let-bindings for
@@ -1208,6 +1276,9 @@ let map_opt_children f term =
       (* [List.map] always allocates: compare element-wise. *)
       if c' == c && List.for_all2 ( == ) bs' bs then term
       else Case (c', bs')
+  | Constr (tag, fs) ->
+      let fs' = List.map f fs in
+      if List.for_all2 ( == ) fs' fs then term else Constr (tag, fs')
   | (Var _ | Constant _ | Error | Builtin _) as leaf -> leaf
 
 (** Number of explicitly instantiated type variables of a builtin:
@@ -1299,6 +1370,7 @@ type static_ty =
   | SData
   | SPair of static_ty * static_ty
   | SList of static_ty option
+  | SConstr of int
 
 let rec sty_of_ty = function
   | TyInteger -> SInt
@@ -1466,6 +1538,7 @@ let rec typeof_env env term =
               | None -> None)
           | _ -> saturated_builtin_result env head [ arg ])
       | head, args -> saturated_builtin_result env head args)
+  | _, Constr (tag, _) -> Some (SConstr tag)
   | _, Case (_, branches) -> (
       match List.map (typeof_env env) branches with
       | [] -> None
@@ -1560,6 +1633,9 @@ let rec map_with_env env try_node term =
         let bs' = List.map (map_case_branch env c' try_node) bs in
         if c' == c && List.for_all2 ( == ) bs' bs then term
         else Case (c', bs')
+    | Constr (tag, fs) ->
+        let fs' = List.map (map_with_env env try_node) fs in
+        if List.for_all2 ( == ) fs' fs then term else Constr (tag, fs')
     | (Var _ | Constant _ | Error | Builtin _) as leaf -> leaf
   in
   match try_node env rebuilt with Some r -> r | None -> rebuilt
@@ -1947,6 +2023,9 @@ and choosedata_descend_at ~head_pos term =
       let c' = choosedata_rewrite_at ~head_pos:false c in
       let bs' = List.map (choosedata_rewrite_at ~head_pos:false) bs in
       if c' == c && List.for_all2 ( == ) bs' bs then term else Case (c', bs')
+  | Constr (tag, fs) ->
+      let fs' = List.map (choosedata_rewrite_at ~head_pos:false) fs in
+      if List.for_all2 ( == ) fs' fs then term else Constr (tag, fs')
   | (Var _ | Constant _ | Error | Builtin _) as leaf -> leaf
 
 (** O3-only entry point (see the block comment above). *)
@@ -2044,6 +2123,11 @@ let rec count_uncond_projs target shadowed guaranteed term =
       + List.fold_left
           (fun acc b -> acc + count_uncond_projs target shadowed false b)
           0 bs
+  | _, Constr (_, fs) ->
+      (* Fields are strict: guaranteed position is preserved. *)
+      List.fold_left
+        (fun acc f -> acc + count_uncond_projs target shadowed guaranteed f)
+        0 fs
   | _ -> 0
 
 (** Count every [fstPair]/[sndPair] projection of the unshadowed
@@ -2064,6 +2148,10 @@ let rec count_all_projs target shadowed term =
       + List.fold_left
             (fun acc b -> acc + count_all_projs target shadowed b)
             0 bs
+  | _, Constr (_, fs) ->
+      List.fold_left
+        (fun acc f -> acc + count_all_projs target shadowed f)
+        0 fs
   | _ -> 0
 
 (** Reads and projections that substitution must leave alone: a
@@ -2097,6 +2185,7 @@ let unused_binder_read_args is_read body =
     | _, Case (c, bs) ->
         walk c;
         List.iter walk bs
+    | _, Constr (_, fs) -> List.iter walk fs
     | _ -> ()
   in
   walk body;
@@ -2271,6 +2360,15 @@ and first_read_arg_loc_children target excluded term =
                 | None -> loop rest)
           in
           loop bs)
+  | _, Constr (_, fs) ->
+      let rec loop = function
+        | [] -> None
+        | f :: rest -> (
+            match first_read_arg_loc target excluded f with
+            | Some _ as found -> found
+            | None -> loop rest)
+      in
+      loop fs
   | _ -> None
 
 (** Try the nullList-test rewrite at one node: a [Bool] case on
@@ -2508,6 +2606,7 @@ type factor_key =
   | FKDelay of factor_key
   | FKForce of factor_key
   | FKCase of factor_key * factor_key list
+  | FKConstr of int * factor_key list
 
 (** Structural comparison for grouping keys, mirroring
     [Cse.compare_term]'s constructor order (the order itself is
@@ -2552,6 +2651,10 @@ let rec compare_factor_key a b =
   | FKCase (c1, bs1), FKCase (c2, bs2) ->
       let c = compare_factor_key c1 c2 in
       if c <> 0 then c else compare_factor_key_list bs1 bs2
+  | FKCase _, _ -> -1 | _, FKCase _ -> 1
+  | FKConstr (t1, fs1), FKConstr (t2, fs2) ->
+      let c = Int.compare t1 t2 in
+      if c <> 0 then c else compare_factor_key_list fs1 fs2
 
 and compare_factor_key_list a b =
   match (a, b) with
@@ -2629,6 +2732,9 @@ let factor_shape prelude_names term =
         let scrutinee' = go bound_env scrutinee in
         let branches' = List.map (go bound_env) branches in
         FKCase (scrutinee', branches')
+    | Constr (tag, fields) ->
+        let fields' = List.map (go bound_env) fields in
+        FKConstr (tag, fields')
     | Constant c -> FKConst c
     | Builtin b -> FKBuiltin b
     | Error -> FKError
@@ -2669,6 +2775,7 @@ let factor_occurrence_slots prelude_names term =
     | Case (scrutinee, branches) ->
         go bound scrutinee;
         List.iter (go bound) branches
+    | Constr (_, fields) -> List.iter (go bound) fields
     | Constant _ | Builtin _ | Error -> ()
   in
   go [] term;
@@ -2699,6 +2806,7 @@ let factor_binders term =
     | Case (scrutinee, branches) ->
         walk scrutinee;
         List.iter walk branches
+    | Constr (_, fields) -> List.iter walk fields
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
   walk term;
@@ -2720,6 +2828,7 @@ let rec factor_self_call name = function
   | Force t -> factor_self_call name t
   | Case (s, bs) ->
       factor_self_call name s || List.exists (factor_self_call name) bs
+  | Constr (_, fs) -> List.exists (factor_self_call name) fs
   | Var _ | Constant _ | Builtin _ | Error -> false
 
 (** Best profitable factoring candidate in [core]: the normalized key,
@@ -2905,6 +3014,7 @@ let factor_collect_binders core =
     | Case (scrutinee, branches) ->
         walk `Other scrutinee;
         List.iter (walk `Safe) branches
+    | Constr (_, fields) -> List.iter (walk `Other) fields
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
   (* Second pass: uses. Binder atoms are skipped (the [name] in [lam]
@@ -2928,6 +3038,7 @@ let factor_collect_binders core =
     | Case (scrutinee, branches) ->
         uses scrutinee;
         List.iter uses branches
+    | Constr (_, fields) -> List.iter uses fields
     | Var n -> bump n (fun facts -> { facts with others = facts.others + 1 })
     | Constant _ | Builtin _ | Error -> ()
   in
@@ -2947,6 +3058,7 @@ let factor_collect_binders core =
     | Delay t -> mentions n t
     | Force t -> mentions n t
     | Case (s, bs) -> mentions n s || List.exists (mentions n) bs
+    | Constr (_, fs) -> List.exists (mentions n) fs
     | Var m -> m = n
     | Constant _ | Builtin _ | Error -> false
   in
@@ -2966,6 +3078,7 @@ let factor_collect_binders core =
     | Case (scrutinee, branches) ->
         selfs_in_value n scrutinee;
         List.iter (selfs_in_value n) branches
+    | Constr (_, fields) -> List.iter (selfs_in_value n) fields
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
   walk `Safe core;
@@ -3002,6 +3115,7 @@ let factor_value_has_lambda value =
       | Case (scrutinee, branches) ->
           walk scrutinee;
           List.iter walk branches
+      | Constr (_, fields) -> List.iter walk fields
       | Var _ | Constant _ | Builtin _ | Error -> ()
       | TLocated _ -> ()
   in
@@ -3157,6 +3271,8 @@ let rec factor_resolve_flow facts fuel subst visited term =
     | Force t -> factor_force_flow facts (fuel - 1) subst visited t
     | Case (_, branches) ->
         factor_resolve_flows facts (fuel - 1) subst visited branches
+    | Constr (_, fields) ->
+        factor_resolve_flows facts (fuel - 1) subst visited fields
     | Apply _ as app -> (
         match factor_ite_branches app with
         | Some (_, t, e) ->
@@ -3399,6 +3515,7 @@ let rec factor_contains_lazy = function
   | Apply (f, x) -> factor_contains_lazy f || factor_contains_lazy x
   | Force t -> factor_contains_lazy t
   | Case (s, brs) -> factor_contains_lazy s || List.exists factor_contains_lazy brs
+  | Constr (_, fs) -> List.exists factor_contains_lazy fs
   | Var _ | Constant _ | Builtin _ | Error -> false
 
 (** A resolvable callee (F1b): a let-bound name with a single lambda
@@ -3482,6 +3599,12 @@ let rec factor_param_inv callees rec_set bound_of fuel visited p body =
           List.iter
             (fun b -> total := add_opt !total (walk mult `Plain b))
             brs;
+          !total
+      | Constr (_, fs) ->
+          let total = ref (Some 0) in
+          List.iter
+            (fun f -> total := add_opt !total (walk mult `Plain f))
+            fs;
           !total
       | Constant _ | Builtin _ | Error -> Some 0
       | TLocated _ -> Some 0
@@ -3594,6 +3717,7 @@ let factor_literal_params core =
     | Case (s, brs) ->
         walk false s;
         List.iter (walk in_arg) brs
+    | Constr (_, fs) -> List.iter (walk false) fs
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
   walk false core;
@@ -3608,6 +3732,7 @@ let rec factor_arg_literals acc = function
   | Delay t -> factor_arg_literals acc t
   | Force t -> factor_arg_literals acc t
   | Case (_, brs) -> List.fold_left factor_arg_literals acc brs
+  | Constr (_, fs) -> List.fold_left factor_arg_literals acc fs
   | _ -> acc
 
 (** Every application full spine in the term: the head with all
@@ -3628,6 +3753,7 @@ let factor_call_sites core =
     | Case (s, brs) ->
         walk s;
         List.iter walk brs
+    | Constr (_, fs) -> List.iter walk fs
     | Var _ | Constant _ | Builtin _ | Error -> ()
   and walk_head = function
     | TLocated (_, t) -> walk_head t
@@ -3713,6 +3839,7 @@ let factor_uses_in_rec rec_set core =
     | Case (scrutinee, branches) ->
         walk in_rec scrutinee;
         List.iter (walk in_rec) branches
+    | Constr (_, fields) -> List.iter (walk in_rec) fields
     | Var _ | Constant _ | Builtin _ | Error -> ()
     | TLocated _ -> ())
   in
@@ -3737,6 +3864,7 @@ let factor_broad_recursive core =
     | Case (scrutinee, branches) ->
         walk scrutinee;
         List.iter walk branches
+    | Constr (_, fields) -> List.iter walk fields
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
   walk core;
@@ -4006,6 +4134,11 @@ let factor_z_helper_uses h b ~strict ~in_branch ~shadow ~is_site =
                (s :: brs))
         in
         (List.fold_left ( + ) 0 ks, List.exists Fun.id bads)
+    | Constr (_, fs) ->
+        let ks, bads =
+          List.split (List.map (fun f -> go strict false shadow f) fs)
+        in
+        (List.fold_left ( + ) 0 ks, List.exists Fun.id bads)
     | Apply _ as app -> (
         let head, args = factor_app_spine app in
         match view head with
@@ -4127,6 +4260,11 @@ let rec factor_z_check ~ctors ~own ~arity ~outers ~strict ~in_branch
             (Some factor_z_zero) brs
         in
         factor_z_add_count scrut branches
+    | Constr (_, fs) ->
+        List.fold_left
+          (fun acc f ->
+            factor_z_max_count acc (check strict false shadow f))
+          (Some factor_z_zero) fs
     | Apply _ as app -> (
         let head, args = factor_app_spine app in
         let is_site =
@@ -4334,6 +4472,7 @@ let factor_z_collect_sites ctors core =
     | Case (s, brs) ->
         collect outers s;
         List.iter (collect outers) brs
+    | Constr (_, fs) -> List.iter (collect outers) fs
     | _ -> ()
   in
   collect [] core;
@@ -4465,6 +4604,7 @@ let factor_all_entries ?(zvalid = ExactNameSet.empty) rec_set trackable
     | Case (scrutinee, branches) ->
         walk binders estack false scrutinee;
         List.iter (walk binders estack in_arg) branches
+    | Constr (_, fs) -> List.iter (walk binders estack false) fs
     | Var n -> if not (List.mem n binders) then add n estack
     | Constant _ | Builtin _ | Error -> ()
     | TLocated _ -> ()
@@ -5147,6 +5287,8 @@ let best_factor_candidate
     | Case (scrutinee, branches) ->
         walk in_rec mult FlowInherit scrutinee;
         List.iter (walk in_rec mult flow) branches
+    | Constr (_, fields) ->
+        List.iter (walk in_rec mult FlowInherit) fields
     | Var _ | Constant _ | Builtin _ | Error -> ()
     (* Unreachable: [view] strips every [TLocated]; the arm is only
        here for exhaustiveness. *)
@@ -5300,6 +5442,10 @@ let rec share_stats_sketch depth term =
         "case(" ^ share_stats_sketch (depth - 1) s ^ "|"
         ^ String.concat ";" (List.map (share_stats_sketch (depth - 1)) bs)
         ^ ")"
+    | Constr (tag, fs) ->
+        "constr" ^ string_of_int tag ^ "("
+        ^ String.concat ";" (List.map (share_stats_sketch (depth - 1)) fs)
+        ^ ")"
 
 (** Occurrence paths of every repeated group key: child steps from
     the core root (F function child, X argument, B lambda body,
@@ -5339,6 +5485,10 @@ let share_stats_locate prelude_names core =
         List.iteri
           (fun i b -> walk ((Printf.sprintf "R%d" i) :: path) b)
           bs
+    | Constr (_, fs) ->
+        List.iteri
+          (fun i f -> walk ((Printf.sprintf "C%d" i) :: path) f)
+          fs
   in
   walk [] core;
   !table
@@ -5470,6 +5620,7 @@ let occurrence_var_locs params term =
     | Case (scrutinee, branches) ->
         go shadowed scrutinee;
         List.iter (go shadowed) branches
+    | Constr (_, fields) -> List.iter (go shadowed) fields
     | Constant _ | Builtin _ | Error -> ()
   in
   go [] term;
@@ -5555,6 +5706,10 @@ let replace_factor_occurrences ~param_free prelude_names key f loc_params
           if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
           then term
           else Case (scrutinee', branches')
+      | Constr (tag, fields) ->
+          let fields' = List.map go fields in
+          if List.for_all2 ( == ) fields' fields then term
+          else Constr (tag, fields')
       | Var _ | Constant _ | Builtin _ | Error -> term
   in
   go term
@@ -5576,6 +5731,7 @@ let factor_all_names term =
     | Case (scrutinee, branches) ->
         walk scrutinee;
         List.iter walk branches
+    | Constr (_, fields) -> List.iter walk fields
     | Var (Name _ as name) -> found := ExactNameSet.add name !found
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
@@ -5694,6 +5850,7 @@ let rec factor_core_has_debruijn = function
   | Case (scrutinee, branches) ->
       factor_core_has_debruijn scrutinee
       || List.exists factor_core_has_debruijn branches
+  | Constr (_, fields) -> List.exists factor_core_has_debruijn fields
   | Var _ | Constant _ | Builtin _ | Error -> false
 
 (** O3-only code factoring: abstract repeated alpha-equivalent subtrees
@@ -5792,6 +5949,7 @@ let rec keeper_target_confined target = function
   | Case (scrutinee, branches) ->
       keeper_target_confined target scrutinee
       && List.for_all (keeper_target_confined target) branches
+  | Constr (_, fields) -> List.for_all (keeper_target_confined target) fields
   | Constant _ | Error | Builtin _ -> true
 
 (** Mirror of [beta_reduce]'s redex case: whether the inherited gates
@@ -5924,6 +6082,15 @@ let rec keeper_rename_pass term =
           branches ([], [])
       in
       (Case (scrutinee', branches'), reqs_s @ reqs_bs)
+  | Constr (tag, fields) ->
+      let fields', reqs =
+        List.fold_right
+          (fun field (acc, reqs) ->
+            let field', reqs_f = keeper_rename_pass field in
+            (field' :: acc, reqs_f @ reqs))
+          fields ([], [])
+      in
+      (Constr (tag, fields'), reqs)
   | Var _ | Constant _ | Error | Builtin _ -> (term, [])
 
 (** Beta2, O3-only ([CABOL_DEBUG_UPLC_DISABLE] name ["beta2"]): one
@@ -6005,6 +6172,7 @@ let optimize_o3_term ~factor term =
     | Force t -> use_counts acc t
     | Case (scrutinee, branches) ->
         List.fold_left use_counts (use_counts acc scrutinee) branches
+    | Constr (_, fields) -> List.fold_left use_counts acc fields
     | _ -> acc
   in
   let build_use_map_exact term = use_counts NameUseMap.empty term in
@@ -6065,6 +6233,17 @@ let optimize_o3_term ~factor term =
         in
         if s' == s && List.for_all2 ( == ) bs' bs then (body, [])
         else (Case (s', bs'), prefix SCaseS ps @ pbs)
+    | Constr (tag, fs) ->
+        let (fs', pfs) =
+          List.fold_right
+            (fun (i, f) (acc, paths) ->
+              let (f', p) = subst_shared_paths target arg f in
+              (f' :: acc, prefix (SConstrF i) p @ paths))
+            (List.mapi (fun i f -> (i, f)) fs)
+            ([], [])
+        in
+        if List.for_all2 ( == ) fs' fs then (body, [])
+        else (Constr (tag, fs'), pfs)
     | term -> (term, [])
   in
   (* Path-tracking multi-use substitution: each use site gets its own
@@ -6104,6 +6283,17 @@ let optimize_o3_term ~factor term =
         in
         if s' == s && List.for_all2 ( == ) bs' bs then (body, [])
         else (Case (s', bs'), prefix SCaseS ps @ pbs)
+    | Constr (tag, fs) ->
+        let (fs', pfs) =
+          List.fold_right
+            (fun (i, f) (acc, paths) ->
+              let (f', p) = subst_fresh_paths target arg f in
+              (f' :: acc, prefix (SConstrF i) p @ paths))
+            (List.mapi (fun i f -> (i, f)) fs)
+            ([], [])
+        in
+        if List.for_all2 ( == ) fs' fs then (body, [])
+        else (Constr (tag, fs'), pfs)
     | term -> (term, [])
   in
   (* Collect locally-bound names in a freshened copy so the fused
@@ -6116,6 +6306,7 @@ let optimize_o3_term ~factor term =
     | Delay t | Force t -> fresh_binders acc t
     | Case (s, bs) ->
         List.fold_left fresh_binders (fresh_binders acc s) bs
+    | Constr (_, fs) -> List.fold_left fresh_binders acc fs
     | _ -> acc
   in
   let child_at t step =
@@ -6129,6 +6320,8 @@ let optimize_o3_term ~factor term =
     | (Case (s, _), SCaseS) -> Some s
     | (Case (_, bs), SCaseB i) -> (
         try Some (List.nth bs i) with _ -> None)
+    | (Constr (_, fs), SConstrF i) -> (
+        try Some (List.nth fs i) with _ -> None)
     | _ -> None
   in
   let rebuild_child t step c c' =
@@ -6144,6 +6337,8 @@ let optimize_o3_term ~factor term =
       | (Case (_, bs), SCaseS) -> Case (c', bs)
       | (Case (s, bs), SCaseB i) ->
           Case (s, List.mapi (fun j b -> if j = i then c' else b) bs)
+      | (Constr (tag, fs), SConstrF i) ->
+          Constr (tag, List.mapi (fun j f -> if j = i then c' else f) fs)
       | _ -> t
   in
   let beta_constfold_fixpoint_inner budget term =
@@ -6239,6 +6434,33 @@ let optimize_o3_term ~factor term =
               (note_dropped mapref then_branch;
                Force else_branch)
           | _ -> term)
+      | Case (scrutinee, branches) as term -> (
+          (* CIP-85 SOP beta-fold: [Case (Constr (i, args), branches)]
+             with total args steps to branch [i] applied to [args].
+             Totality of every field keeps the strict left-to-right
+             field evaluation (and any reordering against the branch
+             evaluation) unobservable. Non-trivial args are let-bound
+             once, in order, so no allocation is duplicated; trivial
+             (value) args apply directly. *)
+          match view scrutinee with
+          | Constr (i, args)
+            when i >= 0 && i < List.length branches
+                 && List.for_all is_total args ->
+              List.iteri
+                (fun j b -> if j <> i then note_dropped mapref b)
+                branches;
+              let branch = List.nth branches i in
+              if List.for_all is_value args then
+                List.fold_left (fun f a -> Apply (f, a)) branch args
+              else
+                let vars = List.map (fun _ -> fresh_name "sop_arg") args in
+                let applied =
+                  List.fold_left (fun f v -> Apply (f, Var v)) branch vars
+                in
+                List.fold_right
+                  (fun (v, a) acc -> Apply (Lambda (v, acc), a))
+                  (List.combine vars args) applied
+          | _ -> term)
       | term -> term
     and fd_step = function
       | Force (Delay t) -> t
@@ -6330,6 +6552,10 @@ let optimize_o3_term ~factor term =
               if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
               then orig
               else Case (scrutinee', branches')
+          | Constr (tag, fields) as orig ->
+              let fields' = List.map (go ctx) fields in
+              if List.for_all2 ( == ) fields' fields then orig
+              else Constr (tag, fields')
           | term -> term
         in
         loop ctx t
@@ -6537,7 +6763,10 @@ let constant_depth = function
    load, 1023 fail). The metric therefore counts every Apply and Case
    node with constants contributing, matching the encoder exactly;
    var/builtin/error leaves are transparent; depth 1024 loads, 1025
-   refuses. *)
+   refuses. CIP-85 [Constr] counts one level over the max field,
+   calibrated 2026-12-11 against pinned pluc: 1022 nested
+   [(constr 0 …)] around an integer constant load, 1023 fail
+   "Term nesting too deep" — the same boundary as Lambda/Case. *)
 let rec term_nesting_depth = function
   | TLocated (_, t) -> term_nesting_depth t
   | Var _ | Error | Builtin _ -> 0
@@ -6550,6 +6779,11 @@ let rec term_nesting_depth = function
           (fun m b -> max m (term_nesting_depth b))
           (term_nesting_depth scrutinee)
           branches
+  | Constr (_, fields) ->
+      1
+      + List.fold_left
+          (fun m f -> max m (term_nesting_depth f))
+          0 fields
 
 let program_nesting_depth term = 1 + term_nesting_depth term
 

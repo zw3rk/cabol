@@ -81,6 +81,10 @@ let rec pterm = function
       "(case " ^ pterm s
       ^ String.concat "" (List.map (fun b -> " " ^ pterm b) bs)
       ^ ")"
+  | Constr (tag, []) -> "(constr " ^ string_of_int tag ^ ")"
+  | Constr (tag, fields) ->
+      "(constr " ^ string_of_int tag ^ " "
+      ^ String.concat " " (List.map pterm fields) ^ ")"
   | Constant c -> pconst c
 
 let pprog t = "(program 1.1.0 " ^ pterm t ^ ")"
@@ -96,7 +100,7 @@ let rec lams n body = if n = 0 then body else Lambda (Name ("x" ^ string_of_int 
 let rec apps n t = if n = 0 then t else Apply (apps (n - 1) t, ci n)
 let big_data_int s = Constant (Data (I (zi s)))
 let dbytes n = Constant (Data (B (bs n)))
-let rec dnest d k = if k = 0 then d else Constr (Z.of_int (k mod 9), [ dnest d (k - 1); I (Z.of_int k) ])
+let rec dnest d k = if k = 0 then d else (Constr (Z.of_int (k mod 9), [ dnest d (k - 1); I (Z.of_int k) ]) : Cabol_uplc.Uplc_ast.data)
 
 let builtins =
   [ AddInteger; SubtractInteger; MultiplyInteger; DivideInteger; QuotientInteger; RemainderInteger; ModInteger;
@@ -184,7 +188,19 @@ let enc_cases () =
              ("bits_before_blob", Apply (Lambda (Name ("x", 1), Apply (Lambda (Name ("y", 2), cb 255), Constant (Bool false))), cs "\xc3\xa9"));
              ("deep_shadow", Lambda (Name ("a", 1), Lambda (Name ("a", 1), Var (Name ("a", 1)))));
              ("free_var", Var (Name ("zz", 9))) ] in
-  c1 @ c2 @ c3 @ c4 @ c5 @ c6 @ c7 @ c8 @ c9
+  let c10 =
+    [ ("constr0", Constr (0, []));
+      ("constr2_ints", Constr (2, [ ci 7; ci 9 ]));
+      ("constr_nested",
+       Constr (1, [ Constr (0, [ ci 1 ]); Constant (Bool true) ]));
+      ("constr_bigtag", Constr (1073741824, [ ci 1 ]));
+      ("constr_neg", Constr (-1, []));
+      ("case_constr1",
+       Case
+         ( Constr (1, [ ci 7 ]),
+           [ Lambda (Name ("x", 1), ci 0); Lambda (Name ("x", 1), Var (Name ("x", 1))) ] )) ]
+  in
+  c1 @ c2 @ c3 @ c4 @ c5 @ c6 @ c7 @ c8 @ c9 @ c10
 
 (** Flat bytes of pluc-syntax [text] through the real [pluc]:
     [None] when pluc rejects the program. *)
@@ -246,7 +262,7 @@ let suite =
           ]
         else
           let cases = enc_cases () in
-          assert_equal ~msg:"battery must hold 216 cases" 216
+          assert_equal ~msg:"battery must hold 226 cases" 226
             (List.length cases);
           List.map (fun ((name, _) as c) -> name >:: (fun _ -> check_case c)) cases)
 

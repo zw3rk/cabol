@@ -1517,7 +1517,7 @@ let test_eval_string_unit_trace _ =
 
 let test_eval_data_misc_builtins _ =
   let open U in
-  let d_case = Data (Constr (Z.of_int 3, [])) in
+  let d_case = Data ((Constr (Z.of_int 3, []) : U.data)) in
   let d_map = Data (Map [ (I Z.one, I (Z.of_int 2)) ]) in
   let d_list = Data (DataList [ I Z.one ]) in
   let d_i = Data (I (Z.of_int 5)) in
@@ -1631,30 +1631,30 @@ let test_be_opt_force_notice_and_stamp _ =
 (* Plutus Interval/Bound/Extended/Bool Data builders (Cabal Plutus_v3 layout:
    Interval = Constr 0 [Bound, Bound]; Bound = Constr 0 [Extended, Closure];
    Extended Finite = Constr 1 [a]; Bool True = Constr 1 [], False = Constr 0 []). *)
-let dbool b = U.Constr (Z.of_int (if b then 1 else 0), [])
-let dfinite n = U.Constr (Z.of_int 1, [ U.I (Z.of_int n) ])
-let dbound n ~closed = U.Constr (Z.of_int 0, [ dfinite n; dbool closed ])
+let dbool b = (U.Constr (Z.of_int (if b then 1 else 0), []) : U.data)
+let dfinite n = (U.Constr (Z.of_int 1, [ U.I (Z.of_int n) ]) : U.data)
+let dbound n ~closed = (U.Constr (Z.of_int 0, [ dfinite n; dbool closed ]) : U.data)
 let dinterval ~lo ~lo_closed ~hi ~hi_closed =
-  U.Constr (Z.of_int 0, [ dbound lo ~closed:lo_closed; dbound hi ~closed:hi_closed ])
+  (U.Constr (Z.of_int 0, [ dbound lo ~closed:lo_closed; dbound hi ~closed:hi_closed ]) : U.data)
 
 let dempty = U.DataList []
 
 (* TxInfo = Constr 0 [16 Conway fields]; valid_range is field 7. *)
 let txinfo_with_range valid_range =
-  U.Constr
+  (U.Constr
     ( Z.of_int 0,
       [
         dempty; dempty; dempty; U.I Z.zero; dempty; dempty; dempty;
         valid_range;
         dempty; dempty; dempty; dempty; dempty; dempty; U.I Z.zero;
         U.I Z.zero;
-      ] )
+      ] ) : U.data)
 
 (* ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]; the Spending
    ScriptInfo carries a Just-vesting datum whose I slot is the DEADLINE the
    VALIDATE programs read (matches Sc_fixture.data_vesting_datum). *)
 let sc_with ~deadline ~valid_range =
-  U.Constr
+  (U.Constr
     ( Z.of_int 0,
       [
         txinfo_with_range valid_range;
@@ -1672,7 +1672,7 @@ let sc_with ~deadline ~valid_range =
                 ( Z.of_int 0,
                   [ U.Constr (Z.of_int 0, [ U.I (Z.of_int deadline) ]) ] );
             ] );
-      ] )
+      ] ) : U.data)
 
 let compile_cabol ~name code =
   match Cabol_parser.Parse.parse_string ~filename:(name ^ ".cabol") code with
@@ -1918,17 +1918,17 @@ let assert_pluc_check ~label program data =
        (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0 && text_has "Encountered error term" output)
 
-let closure_tag n = U.Constr (Z.of_int n, [])
-let closure_fielded n = U.Constr (Z.of_int n, [ U.I (Z.of_int 5) ])
+let closure_tag n = (U.Constr (Z.of_int n, []) : U.data)
+let closure_fielded n = (U.Constr (Z.of_int n, [ U.I (Z.of_int 5) ]) : U.data)
 let closure_int = U.I (Z.of_int 5)
 
 let range_with ~lo ~lo_closure ~hi ~hi_closure =
-  U.Constr
+  (U.Constr
     ( Z.of_int 0,
       [
         U.Constr (Z.of_int 0, [ dfinite lo; lo_closure ]);
         U.Constr (Z.of_int 0, [ dfinite hi; hi_closure ]);
-      ] )
+      ] ) : U.data)
 
 let test_strict_closure_lookups _ =
   let from_arts =

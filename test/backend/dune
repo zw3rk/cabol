@@ -276,3 +276,10 @@
  (modules cir_test_support test_cardano_ir_wave3e_ir)
  (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
             ounit2 unix zarith))
+
+; Wave 4a-1: CIP-85 Constr / PV11 Case SOP fold, SConstr typing,
+; reference-evaluator dispatch, and nesting calibration.
+(test
+ (name test_constr_case_sop)
+ (modules test_constr_case_sop)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith ounit2 unix))

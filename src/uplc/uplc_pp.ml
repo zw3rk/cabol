@@ -60,7 +60,8 @@ let rec pp_builtin_type ppf = function
     Lane 91 r9b (R2-B2): uppercase constructor names — the pinned
     evaluator's text parser accepts only [Constr]/[Map]/[List]/[I]/[B].
     Same length as before, so source map positions are unchanged. *)
-let rec pp_data ppf = function
+let rec pp_data ppf (d : data) =
+  match d with
   | Constr (tag, fields) ->
       fprintf ppf "(Constr %s [%a])" (Z.to_string tag)
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") pp_data)
@@ -224,6 +225,11 @@ let rec pp_term ppf term =
   | Force t -> fprintf ppf "@[<hv 2>(force@ %a)@]" pp_term t
   | Error -> fprintf ppf "(error)"
   | Builtin b -> fprintf ppf "(builtin %a)" pp_default_fun b
+  | Constr (tag, []) -> fprintf ppf "(constr %d)" tag
+  | Constr (tag, fields) ->
+      fprintf ppf "@[<hv 2>(constr %d" tag;
+      List.iter (fprintf ppf "@ %a" pp_term) fields;
+      fprintf ppf ")@]"
   | Case (scrutinee, branches) ->
       fprintf ppf "@[<hv 2>(case@ %a" pp_term scrutinee;
       List.iter (fprintf ppf "@ %a" pp_term) branches;

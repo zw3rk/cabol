@@ -58,7 +58,7 @@ let si_for = function
 
 let si_extra p =
   match si_for p with
-  | U.Constr (t, fs) -> U.Constr (t, fs @ [ uI 99 ])
+  | (U.Constr (t, fs) : U.data) -> (U.Constr (t, fs @ [ uI 99 ]) : U.data)
   | d -> d
 
 let purposes =

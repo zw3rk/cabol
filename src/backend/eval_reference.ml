@@ -39,6 +39,9 @@ and value =
           it starts at 0 at each [Builtin] node. *)
   | VDelay of env * Uplc_ast.term
       (** Suspended [Delay] body (forced by [Force]). *)
+  | VConstr of int * value list
+      (** CIP-85 constructor value: tag and strict field values,
+          evaluated left-to-right. *)
 
 type t =
   | Success of value
@@ -67,6 +70,7 @@ type step_kind =
   | KBuiltin
   | KCase
   | KError
+  | KConstr
 
 (** Default-off observer for the cost-attribution instrument. [None]
     (the only mode existing callers use) preserves the legacy strict
@@ -94,6 +98,7 @@ let step_name = function
   | KBuiltin -> "builtin"
   | KCase -> "case"
   | KError -> "error"
+  | KConstr -> "constr"
 
 let scope_name = function
   | Uplc_ast.Name (s, _) -> Some s
@@ -1093,6 +1098,7 @@ let rec eval (obs : observer option) (steps : int) (env : env)
           else Error (Step_fail "builtin: over-applied"))
       | VConst _ -> Error (Step_fail "applied non-function (constant)")
       | VDelay _ -> Error (Step_fail "applied non-function (delay)")
+      | VConstr _ -> Error (Step_fail "applied non-function (constr)")
     in
     match term with
     | Uplc_ast.TLocated (_, term) -> eval obs steps env term
@@ -1137,6 +1143,8 @@ let rec eval (obs : observer option) (steps : int) (env : env)
             | Ok xv -> apply_value fv xv)
         | Ok (VConst _) ->
             Error (Step_fail "applied non-function (constant)")
+        | Ok (VConstr _) ->
+            Error (Step_fail "applied non-function (constr)")
         | Ok (VDelay _) ->
             Error (Step_fail "applied non-function (delay)"))
     | Uplc_ast.Error ->
@@ -1171,6 +1179,8 @@ let rec eval (obs : observer option) (steps : int) (env : env)
                       "Too many forces on polymorphic builtin (max %d)" max)))
         | Ok (VConst _) ->
             Error (Step_fail "Cannot force constant value")
+        | Ok (VConstr _) ->
+            Error (Step_fail "Cannot force constr value")
         | Ok (VClosure _) ->
             Error (Step_fail "Cannot force lambda value"))
     (* PV11 UPLC 1.1.0 case ("casing constants", probed against pluc
@@ -1194,6 +1204,22 @@ let rec eval (obs : observer option) (steps : int) (env : env)
        Any other scrutinee (String, ByteString, Data, closures,
        builtins, delays) fails explicitly here — never a silent branch
        pick. *)
+    | Uplc_ast.Constr (tag, fields) -> (
+        note_step obs KConstr;
+        if tag < 0 then
+          Error
+            (Step_fail
+               (Printf.sprintf "constr: negative tag %d" tag))
+        else
+          (* Strict left-to-right field evaluation, like CEK. *)
+          let rec eval_fields acc = function
+            | [] -> Ok (VConstr (tag, List.rev acc))
+            | f :: rest -> (
+                match eval obs steps env f with
+                | Error e -> Error e
+                | Ok v -> eval_fields (v :: acc) rest)
+          in
+          eval_fields [] fields)
     | Uplc_ast.Case (scrutinee, branches) -> (
         note_step obs KCase;
         let n = List.length branches in
@@ -1270,11 +1296,30 @@ let rec eval (obs : observer option) (steps : int) (env : env)
                   (Step_fail
                      (Printf.sprintf "case: List needs 1 or 2 branches, got %d"
                         n)))
+        | Ok (VConstr (tag, field_values)) -> (
+            if tag >= 0 && tag < n then
+              (* Apply the selected branch to the field values
+                 left-to-right through [apply_value] (no extra
+                 [KApply] charge, mirroring Pair/List case). *)
+              match eval obs steps env (List.nth branches tag) with
+              | Error e -> Error e
+              | Ok fv ->
+                  List.fold_left
+                    (fun acc xv ->
+                      match acc with
+                      | Error e -> Error e
+                      | Ok f -> apply_value f xv)
+                    (Ok fv) field_values
+            else
+              Error
+                (Step_fail
+                   (Printf.sprintf
+                      "case: Constr tag %d out of %d branches" tag n)))
         | Ok _ ->
             Error
               (Step_fail
-                 "case: scrutinee must be a Bool, Integer, Unit, Pair or List \
-                  constant"))
+                 "case: scrutinee must be a Bool, Integer, Unit, Pair, List \
+                  constant or Constr value"))
 
 let of_step = function
   | Ok v -> Success v
@@ -1342,6 +1387,8 @@ let pp_value ppf = function
         (Uplc_ast.string_of_builtin b)
         (List.length args)
   | VDelay _ -> Format.fprintf ppf "<delay>"
+  | VConstr (tag, fields) ->
+      Format.fprintf ppf "<constr %d/%d>" tag (List.length fields)
 
 let pp_outcome ppf = function
   | Success v -> Format.fprintf ppf "Success(%a)" pp_value v

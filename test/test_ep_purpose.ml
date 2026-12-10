@@ -146,11 +146,11 @@ let purpose_label = function
   | Purpose.Voting -> "voting"
   | Purpose.Proposing -> "proposing"
 
-let pubkey_credential pkh = U.Constr (Z.zero, [ U.B (Bytes.of_string pkh) ])
-let dummy_tx_cert = U.Constr (Z.zero, [ pubkey_credential "cert-cred" ])
-let dummy_voter = U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ])
+let pubkey_credential pkh = (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh) ]) : U.data)
+let dummy_tx_cert = (U.Constr (Z.zero, [ pubkey_credential "cert-cred" ]) : U.data)
+let dummy_voter = (U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ]) : U.data)
 let dummy_proposal_procedure =
-  U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ])
+  (U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ]) : U.data)
 
 let policy28 = String.make 28 'p'
 
@@ -177,23 +177,23 @@ let script_info_of_purpose purpose =
       | U.Constr (_, [ _; _; ((U.Constr _) as script_info) ]) -> script_info
       | _ -> assert_failure "spending fixture is not a ScriptContext Constr")
   | Purpose.Minting ->
-      U.Constr (Z.of_int P.ScriptInfo.minting_tag, [ U.B (Bytes.of_string policy28) ])
+      (U.Constr (Z.of_int P.ScriptInfo.minting_tag, [ U.B (Bytes.of_string policy28) ]) : U.data)
   | Purpose.Rewarding ->
-      U.Constr
-        (Z.of_int P.ScriptInfo.rewarding_tag, [ pubkey_credential "reward-cred" ])
+      (U.Constr
+        (Z.of_int P.ScriptInfo.rewarding_tag, [ pubkey_credential "reward-cred" ]) : U.data)
   | Purpose.Certifying ->
-      U.Constr (Z.of_int P.ScriptInfo.certifying_tag, [ U.I Z.zero; dummy_tx_cert ])
+      (U.Constr (Z.of_int P.ScriptInfo.certifying_tag, [ U.I Z.zero; dummy_tx_cert ]) : U.data)
   | Purpose.Voting ->
-      U.Constr (Z.of_int P.ScriptInfo.voting_tag, [ dummy_voter ])
+      (U.Constr (Z.of_int P.ScriptInfo.voting_tag, [ dummy_voter ]) : U.data)
   | Purpose.Proposing ->
-      U.Constr
+      (U.Constr
         (Z.of_int P.ScriptInfo.proposing_tag,
-         [ U.I Z.zero; dummy_proposal_procedure ])
+         [ U.I Z.zero; dummy_proposal_procedure ]) : U.data)
 
-let with_script_info base script_info =
+let with_script_info (base : U.data) script_info =
   match base with
   | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
-      U.Constr (tag, [ txinfo; redeemer; script_info ])
+      (U.Constr (tag, [ txinfo; redeemer; script_info ]) : U.data)
   | _ -> assert_failure "base is not a ScriptContext Constr"
 
 let context_of_purpose base purpose = with_script_info base (script_info_of_purpose purpose)
@@ -781,13 +781,13 @@ let test_r2_current_arm _ =
 (* M2: CU-161 as ANY                                                  *)
 (* ------------------------------------------------------------------ *)
 
-let with_redeemer redeemer ctx =
+let with_redeemer redeemer (ctx : U.data) =
   match ctx with
   | U.Constr (tag, [ txinfo; _; script_info ]) ->
-      U.Constr (tag, [ txinfo; redeemer; script_info ])
+      (U.Constr (tag, [ txinfo; redeemer; script_info ]) : U.data)
   | _ -> assert_failure "not a ScriptContext Constr"
 
-let with_withdrawals pairs ctx =
+let with_withdrawals pairs (ctx : U.data) =
   match ctx with
   | U.Constr (tag, [ U.Constr (ttag, fields); redeemer; script_info ]) ->
       let fields =
@@ -796,11 +796,12 @@ let with_withdrawals pairs ctx =
             if index = P.TxInfo.wdrl then U.Map pairs else field)
           fields
       in
-      U.Constr (tag, [ U.Constr (ttag, fields); redeemer; script_info ])
+      (U.Constr (tag, [ (U.Constr (ttag, fields) : U.data); redeemer; script_info ]) :
+       U.data)
   | _ -> assert_failure "not a ScriptContext Constr"
 
 let transfer_redeemer =
-  U.Constr (Z.zero, [ U.Constr (Z.zero, []); U.I Z.zero ])
+  (U.Constr (Z.zero, [ U.Constr (Z.zero, []); U.I Z.zero ]) : U.data)
 
 let cu161_base_ctx () =
   spending_base_ctx ()
@@ -843,28 +844,29 @@ let cu167_src () =
   read_file
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.cabol"
 
-let with_txinfo_field idx value ctx =
+let with_txinfo_field idx (value : U.data) (ctx : U.data) =
   match ctx with
   | U.Constr (tag, [ U.Constr (ttag, fields); redeemer; script_info ]) ->
       let fields = List.mapi (fun i f -> if i = idx then value else f) fields in
-      U.Constr (tag, [ U.Constr (ttag, fields); redeemer; script_info ])
+      (U.Constr (tag, [ (U.Constr (ttag, fields) : U.data); redeemer; script_info ]) :
+       U.data)
   | _ -> assert_failure "not a ScriptContext Constr"
 
-let tx_out_ref = U.Constr (Z.zero, [ U.B (Bytes.make 32 '\000'); U.I Z.zero ])
+let tx_out_ref = (U.Constr (Z.zero, [ U.B (Bytes.make 32 '\000'); U.I Z.zero ]) : U.data)
 
 let tx_out ~address ~value ~datum =
-  U.Constr
+  (U.Constr
     (Z.zero,
      [ address;
        value;
        datum;
-       U.Constr (Z.one, []) ])
+       U.Constr (Z.one, []) ]) : U.data)
 
-let tx_in_info tx_out = U.Constr (Z.zero, [ tx_out_ref; tx_out ])
+let tx_in_info tx_out = (U.Constr (Z.zero, [ tx_out_ref; tx_out ]) : U.data)
 
 let pubkey_address pkh =
-  U.Constr
-    (Z.zero, [ U.Constr (Z.zero, [ U.B (Bytes.of_string pkh) ]); U.Constr (Z.one, []) ])
+  (U.Constr
+    (Z.zero, [ U.Constr (Z.zero, [ U.B (Bytes.of_string pkh) ]); U.Constr (Z.one, []) ]) : U.data)
 
 let test_m3_cu167_voting _ =
   let artifact = compile_cli ~label:"cu167" (cu167_src ()) in
@@ -880,7 +882,7 @@ let test_m3_cu167_voting _ =
   let nft_input =
     tx_in_info
       (tx_out ~address:(pubkey_address "voter-pkh") ~value:nft_value
-         ~datum:(U.Constr (Z.zero, [])))
+         ~datum:((U.Constr (Z.zero, []) : U.data)))
   in
   let voting_accept =
     base
@@ -900,10 +902,10 @@ let test_m3_cu166_certifying _ =
   (* TxCertRegStaking with a two-field certificate: the register arm
      accepts unconditionally. *)
   let reg_cert =
-    U.Constr
+    (U.Constr
       (Z.of_int P.ScriptInfo.certifying_tag,
        [ U.I Z.zero;
-         U.Constr (Z.zero, [ pubkey_credential "reg-cred"; U.I Z.zero ]) ])
+         U.Constr (Z.zero, [ pubkey_credential "reg-cred"; U.I Z.zero ]) ]) : U.data)
   in
   assert_accept ~label:"cu166 certifying" artifact
     (with_script_info base reg_cert)
@@ -918,16 +920,16 @@ let test_m3_cu162_proposing _ =
      bytestring there is not ledger-buildable and the purpose gate
      rejects it. The program ignores the return address, so the
      verdict is unchanged. *)
-  let gov_action = U.Constr (Z.of_int 2, [ U.Map []; U.B (Bytes.of_string "t") ]) in
+  let gov_action = (U.Constr (Z.of_int 2, [ U.Map []; U.B (Bytes.of_string "t") ]) : U.data) in
   let proposal =
-    U.Constr
+    (U.Constr
       (Z.zero,
        [ U.I Z.zero;
          U.Constr (Z.zero, [ U.B (Bytes.of_string "a") ]);
-         gov_action ])
+         gov_action ]) : U.data)
   in
   let script_info =
-    U.Constr (Z.of_int P.ScriptInfo.proposing_tag, [ U.I Z.zero; proposal ])
+    (U.Constr (Z.of_int P.ScriptInfo.proposing_tag, [ U.I Z.zero; proposal ]) : U.data)
   in
   assert_accept ~label:"cu162 proposing" artifact
     (with_script_info base script_info)
@@ -942,37 +944,37 @@ let test_m3_cu115_rewarding _ =
      value is not ledger-buildable and the purpose gate rejects it. *)
   let own_hash = Bytes.make 28 'o' in
   let wrong_hash = Bytes.make 28 'w' in
-  let staking_cred = U.Constr (Z.zero, [ U.B own_hash ])
+  let staking_cred = (U.Constr (Z.zero, [ U.B own_hash ]) : U.data)
   in
   let fee_datum =
-    U.Constr
+    (U.Constr
       (Z.of_int 5,
        [ U.I Z.zero;
          U.Constr (Z.of_int 6, []);
          U.I Z.zero;
          U.Constr (Z.of_int 6, []);
          U.B (Bytes.of_string "treasury");
-         U.B (Bytes.of_string "datum") ])
+         U.B (Bytes.of_string "datum") ]) : U.data)
   in
   let auth_address =
-    U.Constr
+    (U.Constr
       (Z.zero,
-       [ U.Constr (Z.one, [ U.B Bytes.empty ]); U.Constr (Z.one, []) ])
+       [ U.Constr (Z.one, [ U.B Bytes.empty ]); U.Constr (Z.one, []) ]) : U.data)
   in
   let auth_input =
     tx_in_info
       (tx_out ~address:auth_address ~value:(U.Map [])
-         ~datum:(U.Constr (Z.of_int 2, [ fee_datum ])))
+         ~datum:((U.Constr (Z.of_int 2, [ fee_datum ]) : U.data)))
   in
   let base =
     spending_base_ctx ()
-    |> with_redeemer (U.Constr (Z.of_int 2, [ U.I Z.zero; U.I Z.zero ]))
+    |> with_redeemer ((U.Constr (Z.of_int 2, [ U.I Z.zero; U.I Z.zero ]) : U.data))
     |> with_txinfo_field P.TxInfo.reference_inputs (U.DataList [ auth_input ])
   in
   assert_reject ~label:"cu115 spending" artifact
     (context_of_purpose base Purpose.Spending);
   let rewarding_info =
-    U.Constr (Z.of_int P.ScriptInfo.rewarding_tag, [ staking_cred ])
+    (U.Constr (Z.of_int P.ScriptInfo.rewarding_tag, [ staking_cred ]) : U.data)
   in
   assert_accept ~label:"cu115 rewarding" artifact
     (with_script_info base rewarding_info);
@@ -980,8 +982,8 @@ let test_m3_cu115_rewarding _ =
      lovelace locked, nothing unlocked, exactly 5 uADA minted under
      the own hash — the valid withdraw/mint-equality case accepts. *)
   let script_address hash =
-    U.Constr
-      (Z.zero, [ U.Constr (Z.one, [ U.B hash ]); U.Constr (Z.one, []) ])
+    (U.Constr
+      (Z.zero, [ U.Constr (Z.one, [ U.B hash ]); U.Constr (Z.one, []) ]) : U.data)
   in
   let ada_value lovelace =
     U.Map
@@ -992,7 +994,7 @@ let test_m3_cu115_rewarding _ =
       [ ( U.B policy,
           U.Map [ (U.B (Bytes.of_string name), U.I (Z.of_int qty)) ] ) ]
   in
-  let no_datum = U.Constr (Z.zero, []) in
+  let no_datum = (U.Constr (Z.zero, []) : U.data) in
   let locked_out =
     tx_out ~address:(script_address own_hash) ~value:(ada_value 5)
       ~datum:no_datum
@@ -1013,9 +1015,9 @@ let test_m3_cu115_rewarding _ =
   (* Wrong own hash: the payload names a credential whose census (5
      lovelace unlocked at it, nothing locked, no mint) does not
      balance, so the mint-equality leg rejects. *)
-  let wrong_cred = U.Constr (Z.zero, [ U.B wrong_hash ]) in
+  let wrong_cred = (U.Constr (Z.zero, [ U.B wrong_hash ]) : U.data) in
   let wrong_info =
-    U.Constr (Z.of_int P.ScriptInfo.rewarding_tag, [ wrong_cred ])
+    (U.Constr (Z.of_int P.ScriptInfo.rewarding_tag, [ wrong_cred ]) : U.data)
   in
   let unlocked_in =
     tx_in_info
@@ -1042,8 +1044,9 @@ let cu201_symbol_src () = read_file "test/fixtures/ep_purpose/cu201_symbol.cabol
 let fc01_no_datum_ctx () =
   match spending_base_ctx () with
   | U.Constr (tag, [ txinfo; redeemer; U.Constr (stag, [ ref_; _ ]) ]) ->
-      U.Constr
-        (tag, [ txinfo; redeemer; U.Constr (stag, [ ref_; U.Constr (Z.one, []) ]) ])
+      (U.Constr
+         (tag, [ txinfo; redeemer; (U.Constr (stag, [ ref_; (U.Constr (Z.one, []) : U.data) ]) : U.data) ]) :
+       U.data)
   | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
 
 (** Spending script info whose datum carries the real payload
@@ -1061,9 +1064,10 @@ let fc01_wrong_datum_tag_ctx () =
               [ ref_;
                 U.Constr (_, [ U.Constr (_, real_fields) ]) ] ) ] ) ->
       let wrong_datum =
-        U.Constr (Z.zero, [ U.Constr (Z.of_int 5, real_fields) ])
+        (U.Constr (Z.zero, [ U.Constr (Z.of_int 5, real_fields) ]) : U.data)
       in
-      U.Constr (tag, [ txinfo; redeemer; U.Constr (stag, [ ref_; wrong_datum ]) ])
+      (U.Constr (tag, [ txinfo; redeemer; (U.Constr (stag, [ ref_; wrong_datum ]) : U.data) ]) :
+       U.data)
   | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
 
 let replace_all text from_ to_ =
@@ -1229,21 +1233,22 @@ let test_c4_malformed_nothing_rejects _ =
   let with_maybe maybe =
     match base with
     | U.Constr (tag, [ txinfo; redeemer; U.Constr (stag, [ ref_; _ ]) ]) ->
-        U.Constr (tag, [ txinfo; redeemer; U.Constr (stag, [ ref_; maybe ]) ])
+        (U.Constr (tag, [ txinfo; redeemer; (U.Constr (stag, [ ref_; maybe ]) : U.data) ]) :
+         U.data)
     | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
   in
   (* Well-formed Nothing reaches the ELSE branch: the inverted ELSE
      accepts, the fixture rejects. *)
   assert_accept ~label:"nothing, ELSE accepts" inverted
-    (with_maybe (U.Constr (Z.one, [])));
+    (with_maybe ((U.Constr (Z.one, []) : U.data)));
   assert_reject ~label:"nothing, ELSE rejects" fc01
-    (with_maybe (U.Constr (Z.one, [])));
+    (with_maybe ((U.Constr (Z.one, []) : U.data)));
   (* Malformed Nothing (a field on Constr 1) rejects before the
      procedure, so even the accepting ELSE cannot run. *)
   assert_reject ~label:"nothing+1" inverted
-    (with_maybe (U.Constr (Z.one, [ U.I Z.zero ])));
+    (with_maybe ((U.Constr (Z.one, [ U.I Z.zero ]) : U.data)));
   assert_reject ~label:"nothing+2" inverted
-    (with_maybe (U.Constr (Z.one, [ U.I Z.zero; U.I Z.zero ])));
+    (with_maybe ((U.Constr (Z.one, [ U.I Z.zero; U.I Z.zero ]) : U.data)));
   assert_accept ~label:"just still accepted" fc01 base
 
 (* ------------------------------------------------------------------ *)
@@ -1331,16 +1336,17 @@ let test_c3_child_i_is_field_i _ =
   let base = spending_base_ctx () in
   let with_ref f = match base with
     | U.Constr (t, [ a; b; U.Constr (st, [ r; m ]) ]) ->
-        U.Constr (t, [ a; b; U.Constr (st, [ f r; m ]) ])
+        (U.Constr (t, [ a; b; (U.Constr (st, [ f r; m ]) : U.data) ]) : U.data)
     | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
   in
   let with_maybe m = match base with
     | U.Constr (t, [ a; b; U.Constr (st, [ r; _ ]) ]) ->
-        U.Constr (t, [ a; b; U.Constr (st, [ r; m ]) ])
+        (U.Constr (t, [ a; b; (U.Constr (st, [ r; m ]) : U.data) ]) : U.data)
     | _ -> assert_failure "spending fixture is not a ScriptContext Constr"
   in
-  let retag n = function
-    | U.Constr (_, fields) -> U.Constr (Z.of_int n, fields)
+  let retag n (d : U.data) =
+    match d with
+    | U.Constr (_, fields) -> (U.Constr (Z.of_int n, fields) : U.data)
     | other -> other
   in
   (* [SPENDING-REF TAG 0, FILLER]: position 0 is checked, position 1
@@ -1354,7 +1360,7 @@ let test_c3_child_i_is_field_i _ =
   assert_reject ~label:"ref-first, ref tag 1" ref_first
     (with_ref (retag 1));
   assert_accept ~label:"ref-first, datum Nothing is only a filler" ref_first
-    (with_maybe (U.Constr (Z.one, [])));
+    (with_maybe ((U.Constr (Z.one, []) : U.data)));
   (* [FILLER, VESTING-DATUM]: the datum is field 1. *)
   let datum_second =
     compile_cli ~label:"datum-second"
@@ -1368,7 +1374,7 @@ let test_c3_child_i_is_field_i _ =
   in
   assert_accept ~label:"datum-second, just" datum_second base;
   assert_reject ~label:"datum-second, nothing" datum_second
-    (with_maybe (U.Constr (Z.one, [])));
+    (with_maybe ((U.Constr (Z.one, []) : U.data)));
   (* The ref position is a filler here: the program ignores its content,
      so a different but well-formed ref still passes. The shape itself
      (Constr 0 [txid bytes; index]) is enforced by the purpose gate now:
@@ -1376,7 +1382,7 @@ let test_c3_child_i_is_field_i _ =
      unchecked. *)
   assert_accept ~label:"datum-second, ref content unchecked" datum_second
     (with_ref (fun _ ->
-         U.Constr (Z.zero, [ U.B (Bytes.of_string "other-tx"); U.I (Z.of_int 7) ])))
+         (U.Constr (Z.zero, [ U.B (Bytes.of_string "other-tx"); U.I (Z.of_int 7) ]) : U.data)))
 
 (** C-5: with no purpose there is no context, so the raw argument
     [ctx] and the preamble's [v3...] names are not readable unless the

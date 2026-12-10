@@ -428,8 +428,8 @@ let test_redefines_is_no_position _ =
   let artifact = compile_cli ~label:"redefines-last" src in
   let tx donation =
     match ledger_tx () with
-    | U.Constr (t, fs) ->
-        U.Constr (t, List.filteri (fun k _ -> k < 15) fs @ [ donation ])
+    | (U.Constr (t, fs) : U.data) ->
+        (U.Constr (t, List.filteri (fun k _ -> k < 15) fs @ [ donation ]) : U.data)
     | other -> other
   in
   assert_equal ~printer:show Accept (verdict artifact (spend_ctx (tx (i 5))));

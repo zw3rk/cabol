@@ -663,6 +663,14 @@ let rec abs_free_full t =
               (VarSet.union (abs_free_full th) (abs_free_full el))
         | TSelect (e, _) -> abs_free_full e
         | THalt x -> abs_free_full x
+        | TConstr (_, fields) ->
+            List.fold_left
+              (fun s t -> VarSet.union s (abs_free_full t))
+              VarSet.empty fields
+        | TCase (s, branches) ->
+            List.fold_left
+              (fun s t -> VarSet.union s (abs_free_full t))
+              (abs_free_full s) branches
         | TError _ -> VarSet.empty
       in
       TermMemo.add free_memo_full t s;
@@ -708,6 +716,14 @@ let rec abs_free_body t =
               (VarSet.union (abs_free_body th) (abs_free_body el))
         | TSelect (e, _) -> abs_free_body e
         | THalt x -> abs_free_body x
+        | TConstr (_, fields) ->
+            List.fold_left
+              (fun s t -> VarSet.union s (abs_free_body t))
+              VarSet.empty fields
+        | TCase (s, branches) ->
+            List.fold_left
+              (fun s t -> VarSet.union s (abs_free_body t))
+              (abs_free_body s) branches
         | TError _ -> VarSet.empty
       in
       TermMemo.add free_memo_body t s;
@@ -739,6 +755,9 @@ let rec contains_marker t =
       contains_marker c || contains_marker th || contains_marker el
   | TSelect (e, _) -> contains_marker e
   | THalt x -> contains_marker x
+  | TConstr (_, fields) -> List.exists contains_marker fields
+  | TCase (s, branches) ->
+      contains_marker s || List.exists contains_marker branches
   | TError _ -> false
 
 (** TLet-bound names anywhere in a term (N3: a performed paragraph's
@@ -964,6 +983,7 @@ let rec may_halt_in in_kernel t =
   | TApp (TValue (VBuiltin "fix"), _) -> true
   | TApp (TValue (VBuiltin "lambda"), [ TVar _; inner ]) ->
       in_kernel && may_halt_in true inner
+  | TConstr _ | TCase _ -> false
   | TApp _ | TContApp _ | TPrimApp _ -> false
 
 let may_halt t = may_halt_in false t
@@ -1312,6 +1332,7 @@ let has_unsafe_counter_read gate_fixapp counters term =
           (v2 || v3, cover_inter cover2 cover3)
     | TSelect (e, _) -> walk bound cover e
     | THalt x -> walk bound cover x
+    | TConstr _ | TCase _ -> (false, cover)
     | TLocated _ -> (false, cover)
   in
   fst (walk VarSet.empty [] term)
@@ -1350,6 +1371,11 @@ let rec cps_node_count term =
   | TPrimApp (_, args, _) -> 1 + sum (List.map cps_node_count args)
   | TIf (c, t, e) -> 1 + cps_node_count c + cps_node_count t + cps_node_count e
   | TSelect (e, _) -> 1 + cps_node_count e
+  | TConstr (_, fields) ->
+      1 + List.fold_left (fun acc f -> acc + cps_node_count f) 0 fields
+  | TCase (s, branches) ->
+      1 + cps_node_count s
+      + List.fold_left (fun acc b -> acc + cps_node_count b) 0 branches
   | THalt t -> 1 + cps_node_count t
 
 (* {1 Continuation-sharing statistics (lane 42 W1)}
@@ -1439,6 +1465,8 @@ let rec cont_stats_line term =
   | TIf (c, t, e) -> find [ c; t; e ]
   | TSelect (r, _) -> cont_stats_line r
   | THalt t -> cont_stats_line t
+  | TConstr (_, fields) -> find fields
+  | TCase (s, branches) -> find (s :: branches)
   | TValue _ | TVar _ | TError _ -> 0
 
 let inherited_scope count after =
@@ -1618,6 +1646,7 @@ let rec contains_exit_app exit_conts t =
       || contains_exit_app exit_conts el
   | TSelect (e, _) -> contains_exit_app exit_conts e
   | THalt x -> contains_exit_app exit_conts x
+  | TConstr _ | TCase _ -> false
   | TLocated _ -> false (* unreachable: stripped above *)
 
 (** Lane 44: true iff [t] is itself a listed loop-exit transfer (a
@@ -2422,6 +2451,7 @@ let assert_no_halt_erase ?para term =
     | THalt inner ->
         if not tail then refuse_halt_erase ?para ~site:"final-guard" []
         else walk false inner
+    | TConstr _ | TCase _ -> ()
     | TValue _ | TVar _ | TError _ -> ()
   in
   walk true term
@@ -2580,6 +2610,14 @@ let scan_subtrees table body =
             (combine_hash (scan sv sc vm cm th) (scan sv sc vm cm el))
       | TSelect (e, f) ->
           combine_hash (scan sv sc vm cm e) (Hashtbl.hash f)
+      | TConstr (tag, fields) ->
+          List.fold_left
+            (fun acc f -> combine_hash acc (scan sv sc vm cm f))
+            (combine_hash 12 tag) fields
+      | TCase (s, branches) ->
+          List.fold_left
+            (fun acc b -> combine_hash acc (scan sv sc vm cm b))
+            (scan sv sc vm cm s) branches
       | THalt t -> combine_hash 10 (scan sv sc vm cm t)
     in
     (match Hashtbl.find_opt table h with
@@ -2631,6 +2669,14 @@ let rec outer_cont_refs bound t =
         (VarSet.union (outer_cont_refs bound th) (outer_cont_refs bound el))
   | TSelect (e, _) -> outer_cont_refs bound e
   | THalt t -> outer_cont_refs bound t
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun s t -> VarSet.union s (outer_cont_refs bound t))
+        VarSet.empty fields
+  | TCase (s, branches) ->
+      List.fold_left
+        (fun s t -> VarSet.union s (outer_cont_refs bound t))
+        (outer_cont_refs bound s) branches
   | TValue _ | TVar _ | TError _ -> VarSet.empty
 [@@warning "-32"]
 
@@ -2668,6 +2714,12 @@ let rec cps_max_depth t =
   | TIf (c, th, el) ->
       1 + max (cps_max_depth c) (max (cps_max_depth th) (cps_max_depth el))
   | TSelect (e, _) -> 1 + cps_max_depth e
+  | TConstr (_, fields) ->
+      1 + List.fold_left (fun acc f -> max acc (cps_max_depth f)) 0 fields
+  | TCase (s, branches) ->
+      1
+      + max (cps_max_depth s)
+          (List.fold_left (fun acc b -> max acc (cps_max_depth b)) 0 branches)
   | THalt t -> 1 + cps_max_depth t
 
 (* Replace every alpha-equivalent occurrence of [pat] with [by]
@@ -2727,6 +2779,10 @@ let rec struct_hash_term t =
   | TIf (c, th, el) ->
       c3 9 (struct_hash_term c) (struct_hash_term th) (struct_hash_term el)
   | TSelect (e, f) -> c2 10 (struct_hash_term e) (Hashtbl.hash f)
+  | TConstr (tag, fields) ->
+      cn 12 (tag :: List.map struct_hash_term fields)
+  | TCase (s, branches) ->
+      cn 13 (struct_hash_term s :: List.map struct_hash_term branches)
   | THalt t -> c1 11 (struct_hash_term t)
 
 let replace_occurrences pat by term =
@@ -2802,6 +2858,29 @@ let replace_occurrences pat by term =
       | THalt t ->
           let ht, t' = go t in
           (c1 11 ht, if t' == t then term else THalt t')
+      | TConstr (tag, fs) ->
+          let h, changed, rev' =
+            List.fold_left
+              (fun (hh, ch, acc) a ->
+                let ha, a' = go a in
+                (combine_hash hh ha, ch || a' != a, a' :: acc))
+              (combine_hash 12 tag, false, [])
+              fs
+          in
+          ( h,
+            if not changed then term else TConstr (tag, List.rev rev') )
+      | TCase (s, bs) ->
+          let hs, s' = go s in
+          let h, changed, rev' =
+            List.fold_left
+              (fun (hh, ch, acc) a ->
+                let ha, a' = go a in
+                (combine_hash hh ha, ch || a' != a, a' :: acc))
+              (combine_hash 13 hs, s' != s, [])
+              bs
+          in
+          ( h,
+            if not changed then term else TCase (s', List.rev rev') )
       | (TValue _ | TVar _ | TError _) as leaf ->
           (struct_hash_term leaf, leaf)
     in
@@ -2875,6 +2954,10 @@ let share_after_at_top ?nodes body after occ =
           walk tbound cbound el
       | TSelect (record, _) -> walk tbound cbound record
       | THalt t -> walk tbound cbound t
+      | TConstr (_, fields) -> List.iter (walk tbound cbound) fields
+      | TCase (s, branches) ->
+          walk tbound cbound s;
+          List.iter (walk tbound cbound) branches
       | TError _ -> ()
     in
     match walk VarSet.empty VarSet.empty after with
@@ -3977,6 +4060,8 @@ let substitute_paragraph_markers bodies term =
     | TIf (c, th, el) -> TIf (sub c, sub th, sub el)
     | TSelect (rec_, f) -> TSelect (sub rec_, f)
     | THalt x -> THalt (sub x)
+    | TConstr (tag, fields) -> TConstr (tag, List.map sub fields)
+    | TCase (s, branches) -> TCase (sub s, List.map sub branches)
     | TError _ -> t
   in
   let result = sub term in
@@ -5950,6 +6035,7 @@ let cbl84_collect_dead_binders body =
     | TSelect (e, _) -> go lits live e
     | THalt t -> go lits live t
     | TVar _ | TValue _ | TError _ -> ()
+    | TConstr _ | TCase _ -> ()
     | TLocated _ -> ())
   in
   go [] true body;
@@ -8356,6 +8442,8 @@ let marker_occurrences term =
         walk t;
         walk e
     | TSelect (e, _) -> walk e
+    | TConstr (_, fields) -> List.iter walk fields
+    | TCase (s, branches) -> walk s; List.iter walk branches
     | THalt t -> walk t
   in
   walk term;
@@ -9576,6 +9664,9 @@ let rec body_has_thalt term =
   | TContApp (_, args) -> List.exists body_has_thalt args
   | TPrimApp (_, args, _) -> List.exists body_has_thalt args
   | TIf (c, t, e) -> body_has_thalt c || body_has_thalt t || body_has_thalt e
+  | TConstr (_, fields) -> List.exists body_has_thalt fields
+  | TCase (s, branches) ->
+      body_has_thalt s || List.exists body_has_thalt branches
   | TSelect (e, _) -> body_has_thalt e
 
 (** A shared-function candidate that passed every guard. *)
@@ -10891,6 +10982,7 @@ let cbl84_collect_body_occs ~kname ~results body =
     | TSelect (e, _) -> go scope lits live e
     | THalt t -> go scope lits live t
     | TVar _ | TValue _ | TError _ -> ()
+    | TConstr _ | TCase _ -> ()
     | TLocated _ -> ()
     (* [s] is already location-stripped; the arm is for exhaustiveness. *)
   in
@@ -11383,6 +11475,10 @@ let rec term_contains_phys needle hay =
       || term_contains_phys needle el
   | TSelect (e, _) -> term_contains_phys needle e
   | THalt t -> term_contains_phys needle t
+  | TConstr (_, fields) -> List.exists (term_contains_phys needle) fields
+  | TCase (s, branches) ->
+      term_contains_phys needle s
+      || List.exists (term_contains_phys needle) branches
   | TValue _ | TVar _ | TError _ -> false
 
 (** Paragraph names of PERFORM markers occurring anywhere in a term
@@ -11410,6 +11506,9 @@ let rec markers_in_term acc t =
       markers_in_term (markers_in_term (markers_in_term acc c) th) el
   | TSelect (e, _) -> markers_in_term acc e
   | THalt x -> markers_in_term acc x
+  | TConstr (_, fields) -> List.fold_left markers_in_term acc fields
+  | TCase (s, branches) ->
+      List.fold_left markers_in_term (markers_in_term acc s) branches
   | TValue _ | TError _ -> acc
 
 (** WORKING-STORAGE names the entry preamble TLet-binds around the
@@ -11576,6 +11675,9 @@ let rec repair_joins bound t =
               arm_binders (arm_binders (arm_binders acc c) th) el
           | TSelect (e, _) -> arm_binders acc e
           | THalt x -> arm_binders acc x
+          | TConstr (_, fields) -> List.fold_left arm_binders acc fields
+          | TCase (s, branches) ->
+              List.fold_left arm_binders (arm_binders acc s) branches
           | TValue _ | TVar _ | TError _ -> acc
         in
         (* Paragraphs called from an arm bind their results around
@@ -11625,6 +11727,9 @@ let rec repair_joins bound t =
                 el
           | TSelect (e, _) -> arm_callee_results acc e
           | THalt x -> arm_callee_results acc x
+          | TConstr (_, fields) -> List.fold_left arm_callee_results acc fields
+          | TCase (s, branches) ->
+              List.fold_left arm_callee_results (arm_callee_results acc s) branches
           | TValue _ | TError _ -> acc
         in
         let arm_rebound =
@@ -11735,6 +11840,7 @@ let rec repair_joins bound t =
           | THalt x ->
               let x' = fix_jumps x in
               if x' == x then t else THalt x'
+  | (TConstr _ | TCase _) as t -> t
           | (TValue _ | TVar _ | TError _ | TContApp _) as t -> t
         in
         if noop then
@@ -11810,6 +11916,7 @@ let rec repair_joins bound t =
   | THalt x ->
       let x' = repair_joins bound x in
       if x' == x then t else THalt x'
+  | (TConstr _ | TCase _) as t -> t
   | (TValue _ | TVar _ | TError _) as t -> t
   in
   (* Lane 86 r37 (review r36 B7): [repair_bound] names count as
@@ -11852,6 +11959,9 @@ let rec entry_has_loop t =
       entry_has_loop c || entry_has_loop th || entry_has_loop el
   | TSelect (e, _) -> entry_has_loop e
   | THalt x -> entry_has_loop x
+  | TConstr (_, fields) -> List.exists entry_has_loop fields
+  | TCase (s, branches) ->
+      entry_has_loop s || List.exists entry_has_loop branches
   | TValue _ | TVar _ | TError _ -> false)
 
 (** Resolve markers targeting [funcs] to calls. Markers to pasted
@@ -13405,6 +13515,7 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
         TPrimApp (op, List.map (res_nohole site bound) args, k)
     | TSelect (e, fld) -> TSelect (res_nohole site bound e, fld)
     | THalt t -> THalt (res_nohole site bound t)
+    | (TConstr _ | TCase _) -> t
     | (TValue _ | TError _) -> t
   and res_nohole site bound t = res_tail bound t None site in
   let bound0 =

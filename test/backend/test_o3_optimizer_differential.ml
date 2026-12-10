@@ -694,6 +694,7 @@ let show_value = function
   | E.VClosure _ -> "<closure>"
   | E.VBuiltin _ -> "<builtin>"
   | E.VDelay _ -> "<delay>"
+  | E.VConstr (tag, fs) -> Printf.sprintf "<constr %d/%d>" tag (List.length fs)
 
 (* A higher-order result is observed, not named. The initial outcome
    (Failure / Unsupported / Success) is kept as is; a successful closure
@@ -724,6 +725,7 @@ let rec observe depth term =
   | E.Success (E.VDelay _ as v) ->
       if depth = 0 then show_value v
       else show_value v ^ "{force->" ^ observe (depth - 1) (U.Force term) ^ "}"
+  | E.Success (E.VConstr _ as v) -> show_value v
   | E.Failure _ -> "Failure"
   | E.Unsupported _ -> "Unsupported"
 

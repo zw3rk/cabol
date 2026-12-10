@@ -718,7 +718,7 @@ let test_native_full_o3 _ =
   let open Cabol_common.Optimization_level in
   let o3 = Opt.optimize_at_level O3 term in
   let o3_applied arg = U.Apply (o3, U.Constant (U.Data arg)) in
-  let constr0 = U.Constr (Z.zero, []) in
+  let constr0 = (U.Constr (Z.zero, []) : U.data) in
   assert_fails ~label:"full-o3 collision: original fails" (applied constr0);
   assert_fails ~label:"full-o3 collision: O3 output still fails"
     (o3_applied constr0);
@@ -914,6 +914,10 @@ let rec pluc_term = function
       Printf.sprintf "(case %s %s)" (pluc_term s)
         (String.concat " " (List.map pluc_term bs))
   | U.Error -> "(error)"
+  | U.Constr (tag, []) -> Printf.sprintf "(constr %d)" tag
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "(constr %d %s)" tag
+        (String.concat " " (List.map pluc_term fields))
   | U.TLocated (_, t) -> pluc_term t
 
 let pp_pluc_program term = Printf.sprintf "(program 1.1.0 %s)\n" (pluc_term term)

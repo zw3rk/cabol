@@ -134,6 +134,7 @@ type scrut_kind =
   | KPair
   | KListEmpty
   | KListNonEmpty
+  | KConstr of int * int (* tag, field count *)
   | KReject
   | KUnknown
 
@@ -144,6 +145,7 @@ let scrut_kind = function
   | Constant (Pair _) -> KPair
   | Constant (List (_, [])) -> KListEmpty
   | Constant (List (_, _ :: _)) -> KListNonEmpty
+  | Constr (tag, fields) -> KConstr (tag, List.length fields)
   | Constant _ -> KReject
   | _ -> KUnknown
 
@@ -158,6 +160,10 @@ let rec is_total = function
   | Apply _ as app ->
       let head, args = apply_spine app in
       List.for_all is_total args && is_total_head head args
+  | Constr (tag, fields) ->
+      (* CEK evaluates Constr fields strictly left-to-right; total
+         only when tag is legal and every field is total. *)
+      tag >= 0 && List.for_all is_total fields
   | Case (scrutinee, branches) -> is_total_case scrutinee branches
 
 and is_total_force t =
@@ -349,6 +355,9 @@ and is_total_case scrutinee branches =
             branch_total_at_arity cons_branch 2
             && branch_total_at_arity empty_branch 0
         | _ -> false)
+    | KConstr (tag, arity) ->
+        tag >= 0 && tag < n
+        && branch_total_at_arity (List.nth branches tag) arity
     | KReject -> false
     | KUnknown ->
         precision_enabled ()
@@ -478,6 +487,10 @@ let rec classify_decline term =
       match snd (strip_loc t) with Delay u -> classify_decline u | _ -> ForceNonDelay)
   | Lambda (_, body) -> classify_decline body
   | Delay t -> classify_decline t
+  | Constr (_, fields) -> (
+      match List.find_opt (fun f -> not (is_total f)) fields with
+      | Some bad -> classify_decline bad
+      | None -> Other)
   | Case (scrutinee, _) ->
       if not (is_total scrutinee) then classify_decline scrutinee
       else
@@ -514,6 +527,7 @@ let rec is_total_pre33 = function
   | Force t -> is_total_pre33 t
   | Case (scrutinee, branches) ->
       is_total_pre33 scrutinee && List.for_all is_total_pre33 branches
+  | Constr (_, fields) -> List.for_all is_total_pre33 fields
   | Var _ | Constant _ -> true
 
 type trace_counters = {

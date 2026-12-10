@@ -32,7 +32,7 @@ let cases =
 let z n = Z.of_int n
 let i n = U.I (z n)
 let b text = U.B (Bytes.of_string text)
-let constr tag fields = U.Constr (z tag, fields)
+let constr tag fields = (U.Constr (z tag, fields) : U.data)
 
 let txinfo () =
   constr 0 (List.init 16 (fun index -> i index))
@@ -178,6 +178,11 @@ let rec count_raw_txinfo_decodes raw = function
       count_raw_txinfo_decodes_in_args raw args
   | Cabol_cps.Cps_ast.TSelect (term, _) -> count_raw_txinfo_decodes raw term
   | Cabol_cps.Cps_ast.THalt term -> count_raw_txinfo_decodes raw term
+  | Cabol_cps.Cps_ast.TConstr (_, fields) ->
+      count_raw_txinfo_decodes_in_args raw fields
+  | Cabol_cps.Cps_ast.TCase (s, branches) ->
+      count_raw_txinfo_decodes raw s
+      + count_raw_txinfo_decodes_in_args raw branches
   | Cabol_cps.Cps_ast.TValue _
   | Cabol_cps.Cps_ast.TVar _
   | Cabol_cps.Cps_ast.TError _ -> 0
@@ -219,6 +224,15 @@ let rec count_letcont_param_prefix prefix = function
   | Cabol_cps.Cps_ast.TSelect (term, _) ->
       count_letcont_param_prefix prefix term
   | Cabol_cps.Cps_ast.THalt term -> count_letcont_param_prefix prefix term
+  | Cabol_cps.Cps_ast.TConstr (_, fields) ->
+      List.fold_left
+        (fun count f -> count + count_letcont_param_prefix prefix f)
+        0 fields
+  | Cabol_cps.Cps_ast.TCase (s, branches) ->
+      count_letcont_param_prefix prefix s
+      + List.fold_left
+          (fun count b -> count + count_letcont_param_prefix prefix b)
+          0 branches
   | Cabol_cps.Cps_ast.TValue _
   | Cabol_cps.Cps_ast.TVar _
   | Cabol_cps.Cps_ast.TError _ -> 0
@@ -246,6 +260,11 @@ let rec count_primop primop = function
         (fun count arg -> count + count_primop primop arg) 0 args
   | Cabol_cps.Cps_ast.TSelect (term, _)
   | Cabol_cps.Cps_ast.THalt term -> count_primop primop term
+  | Cabol_cps.Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun count f -> count + count_primop primop f) 0 fields
+  | Cabol_cps.Cps_ast.TCase (s, branches) ->
+      count_primop primop s
+      + List.fold_left (fun count b -> count + count_primop primop b) 0 branches
   | Cabol_cps.Cps_ast.TValue _
   | Cabol_cps.Cps_ast.TVar _
   | Cabol_cps.Cps_ast.TError _ -> 0

@@ -98,6 +98,8 @@ let rec count_uplc_builtin target =
   | Builtin _ | Var _ | Constant _ | Error -> 0
   | Delay t | Force t | Lambda (_, t) -> count_uplc_builtin target t
   | Apply (f, x) -> count_uplc_builtin target f + count_uplc_builtin target x
+  | Constr (_, fs) ->
+      List.fold_left (fun n f -> n + count_uplc_builtin target f) 0 fs
   | Case (c, bs) ->
       count_uplc_builtin target c
       + List.fold_left
@@ -116,6 +118,7 @@ let rec has_lambda_named expected =
   | Case (c, bs) ->
       has_lambda_named expected c
       || List.exists (has_lambda_named expected) bs
+  | Constr (_, fs) -> List.exists (has_lambda_named expected) fs
   | Builtin _ | Var _ | Constant _ | Error -> false
 
 let test_optimizer_shares_multi_use_non_total_bindings _ =

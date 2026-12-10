@@ -152,6 +152,10 @@ let rec contains_location expected = function
   | TIf (c, a, b) ->
       contains_location expected c || contains_location expected a
       || contains_location expected b
+  | TConstr (_, fields) -> List.exists (contains_location expected) fields
+  | TCase (s, branches) ->
+      contains_location expected s
+      || List.exists (contains_location expected) branches
   | TSelect (term, _) | THalt term -> contains_location expected term
 
 let test_array_lowering_preserves_operation_and_array_locations _ =
@@ -216,6 +220,8 @@ let rec locate_all line term =
     | TIf (c, a, b) -> TIf (recurse c, recurse a, recurse b)
     | TSelect (record, field) -> TSelect (recurse record, field)
     | THalt value -> THalt (recurse value)
+    | TConstr (tag, fields) -> TConstr (tag, List.map recurse fields)
+    | TCase (s, branches) -> TCase (recurse s, List.map recurse branches)
     | TLocated _ -> invalid_arg "locate_all expects raw CPS"
   in
   located (loc "located-all.cps" line) body

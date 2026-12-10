@@ -166,6 +166,9 @@ type term =
   | Force of term (* Force delayed computation *)
   | Error (* Error term *)
   | Builtin of default_fun (* Built-in function *)
+  | Constr of int * term list
+      (** UPLC 1.1.0 CIP-85 sum-of-products constructor: tag >= 0,
+          strict fields evaluated left-to-right. *)
   | Case of term * term list
       (** UPLC 1.1.0 case (PV11): scrutinee plus branches. For a Bool
           scrutinee the branches are [false-branch; true-branch], in that
@@ -187,6 +190,7 @@ val mk_constant : constant -> term
 val mk_force : term -> term
 val mk_error : term
 val mk_builtin : default_fun -> term
+val mk_constr : int -> term list -> term
 
 val mk_program : ?version:int * int * int -> term -> program
 (** Create a program *)

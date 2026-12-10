@@ -193,7 +193,7 @@ let measure_of_value : Eval_reference.value -> measure = function
   | Eval_reference.VConst (Uplc_ast.Data d) -> MSize (data_size d)
   | Eval_reference.VConst _ -> MNull
   | Eval_reference.VClosure _ | Eval_reference.VDelay _ | Eval_reference.VBuiltin _
-    ->
+  | Eval_reference.VConstr _ ->
       MNull
 
 let outcome_string : Eval_reference.t -> string = function

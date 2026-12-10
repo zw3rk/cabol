@@ -716,6 +716,8 @@ let count_tlets name prog =
         go a;
         go b
     | TSelect (t, _) -> go t
+    | TConstr (_, fields) -> List.iter go fields
+    | TCase (s, branches) -> go s; List.iter go branches
   in
   go prog.Cabol_cps.Cps_ast.body;
   !n

@@ -25,7 +25,7 @@ let rec parse_json = function
   | `List [ `String "b"; `String hex ] -> B (hex_to_bytes hex)
   | `List [ `String "i"; `Int n ] -> I (Z.of_int n)
   | `List [ `String "c"; `Int tag; `List fields ] ->
-      Constr (Z.of_int tag, List.map parse_json fields)
+      (Constr (Z.of_int tag, List.map parse_json fields) : Cabol_uplc.Uplc_ast.data)
   | `List [ `String "l"; `List items ] -> DataList (List.map parse_json items)
   | `List [ `String "m"; `List pairs ] ->
       Map

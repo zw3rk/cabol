@@ -326,6 +326,11 @@ let rec qr_count_primop target = function
       + qr_count_primop target e
   | Cabol_cps.Cps_ast.TSelect (term, _) -> qr_count_primop target term
   | Cabol_cps.Cps_ast.THalt term -> qr_count_primop target term
+  | Cabol_cps.Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc t -> acc + qr_count_primop target t) 0 fields
+  | Cabol_cps.Cps_ast.TCase (s, branches) ->
+      qr_count_primop target s
+      + List.fold_left (fun acc t -> acc + qr_count_primop target t) 0 branches
   | Cabol_cps.Cps_ast.TValue _ | Cabol_cps.Cps_ast.TVar _
   | Cabol_cps.Cps_ast.TError _ -> 0
 
@@ -485,26 +490,27 @@ let qr_expect_reject ~label source sc =
 
 let qr_lovelace n = Cabol_uplc.Uplc_ast.I (Z.of_int n)
 
-let qr_just d = Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ])
+let qr_just d =
+  (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ]) : Cabol_uplc.Uplc_ast.data)
 
-let qr_nothing = Cabol_uplc.Uplc_ast.Constr (Z.one, [])
+let qr_nothing = (Cabol_uplc.Uplc_ast.Constr (Z.one, []) : Cabol_uplc.Uplc_ast.data)
 
 (* Both declared fields of VESTING-DATUM (BENEFICIARY, CLAIM-WINDOW)
    are present: a declared TAG group is an exact record, so a datum
    without the CLAIM-WINDOW field is malformed for this program. *)
 let qr_vesting_datum =
   qr_just
-    (Cabol_uplc.Uplc_ast.Constr
+    ((Cabol_uplc.Uplc_ast.Constr
        (Z.zero,
-        [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); qr_nothing ]))
+        [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); qr_nothing ]) : Cabol_uplc.Uplc_ast.data))
 
 (* Spending ScriptInfo = Constr 1 [TxOutRef, Maybe Datum]; TxInfo must
    carry the S-02A arity (16 fields). *)
 let qr_omission_ctx ~maybe_datum =
   let txinfo =
-    Cabol_uplc.Uplc_ast.Constr (Z.zero, List.init 16 (fun _ -> qr_lovelace 0))
+    (Cabol_uplc.Uplc_ast.Constr (Z.zero, List.init 16 (fun _ -> qr_lovelace 0)) : Cabol_uplc.Uplc_ast.data)
   in
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.zero,
      [ txinfo;
        qr_lovelace 0;
@@ -513,7 +519,7 @@ let qr_omission_ctx ~maybe_datum =
           [ Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.B Bytes.empty; qr_lovelace 0 ]);
-            maybe_datum ]) ])
+            maybe_datum ]) ]) : Cabol_uplc.Uplc_ast.data)
 
 let test_omitted_condition_concrete_datum_semantics _ =
   (* The fully-evaluated truth-table cells live on the NESTED optional
@@ -528,12 +534,12 @@ let test_omitted_condition_concrete_datum_semantics _ =
   in
   let nested_vesting ~window =
     qr_just
-      (Cabol_uplc.Uplc_ast.Constr
+      ((Cabol_uplc.Uplc_ast.Constr
          (Z.zero,
-          [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); window ]))
+          [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); window ]) : Cabol_uplc.Uplc_ast.data))
   in
   let window_present =
-    qr_just (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ qr_lovelace 1000 ]))
+    qr_just ((Cabol_uplc.Uplc_ast.Constr (Z.zero, [ qr_lovelace 1000 ]) : Cabol_uplc.Uplc_ast.data))
   in
   let not_omitted_window =
     nested_cek_source

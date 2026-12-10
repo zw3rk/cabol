@@ -745,6 +745,10 @@ let esc_print =
         "(case " ^ pterm s
         ^ String.concat "" (List.map (fun b -> " " ^ pterm b) bs)
         ^ ")"
+    | A.Constr (tag, []) -> "(constr " ^ string_of_int tag ^ ")"
+    | A.Constr (tag, fields) ->
+        "(constr " ^ string_of_int tag ^ " "
+        ^ String.concat " " (List.map pterm fields) ^ ")"
     | A.Constant c -> pconst c
   in
   fun t -> "(program 1.1.0 " ^ pterm t ^ ")"

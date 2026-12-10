@@ -52,6 +52,7 @@ let pp_primop fmt = function
   | PListNth -> fprintf fmt "listNth"
   | PHeadList -> fprintf fmt "headList"
   | PTailList -> fprintf fmt "tailList"
+  | PDropList -> fprintf fmt "dropList"
   | PSha256 -> fprintf fmt "sha2_256"
   | PSha3_256 -> fprintf fmt "sha3_256"
   | PBlake2b_256 -> fprintf fmt "blake2b_256"
@@ -155,6 +156,16 @@ let rec pp_term fmt = function
       fprintf fmt "@[<v>if %a then@ %a@ else@ %a@]" pp_term test pp_term t
         pp_term f
   | TSelect (e, l) -> fprintf fmt "%a.%s" pp_term e l
+  | TConstr (tag, fields) ->
+      if fields = [] then fprintf fmt "(constr %d)" tag
+      else
+        fprintf fmt "@[<hv>(constr %d@ %a)@]" tag
+          (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt "@ ") pp_term)
+          fields
+  | TCase (scrutinee, branches) ->
+      fprintf fmt "@[<hv>(case@ %a@ %a)@]" pp_term scrutinee
+        (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt "@ ") pp_term)
+        branches
   | THalt e -> fprintf fmt "halt(%a)" pp_term e
   | TError msg -> fprintf fmt "error(%S)" msg
 

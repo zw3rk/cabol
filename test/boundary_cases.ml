@@ -18,7 +18,7 @@ let big s = U.I (Z.of_string s)
 let b s = U.B (Bytes.of_string s)
 let l xs = U.DataList xs
 let m xs = U.Map xs
-let c tag fields = U.Constr (Z.of_int tag, fields)
+let c tag fields = (U.Constr (Z.of_int tag, fields) : U.data)
 
 (** (name, context, accepted by PasCard) *)
 let cases : (string * U.data * bool) list = [

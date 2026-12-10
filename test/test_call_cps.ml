@@ -9265,14 +9265,14 @@ let mc_compile_artifacts ~label code =
    - datum        = the LINKAGE D record: Constr 0 [D-N; D-D]  *)
 let mc_ctx_data ~n ~d =
   let txinfo =
-    Mc_uplc.Constr (Z.zero, List.init 16 (fun _ -> Mc_uplc.I Z.zero))
+    (Mc_uplc.Constr (Z.zero, List.init 16 (fun _ -> Mc_uplc.I Z.zero)) : Mc_uplc.data)
   in
   let redeemer = Mc_uplc.I Z.zero in
   (* The spent outref is a ledger TxOutRef (Constr 0 [txid bytes;
      index]); a bare integer there is not ledger-buildable and the
      purpose gate rejects it. *)
   let scriptinfo =
-    Mc_uplc.Constr
+    (Mc_uplc.Constr
       ( Z.of_int 1,
         [ Mc_uplc.Constr
             ( Z.zero,
@@ -9280,9 +9280,9 @@ let mc_ctx_data ~n ~d =
           Mc_uplc.Constr
             ( Z.zero,
               [ Mc_uplc.Constr
-                  (Z.zero, [ Mc_uplc.I (Z.of_int n); Mc_uplc.I (Z.of_int d) ]) ] ) ] )
+                  (Z.zero, [ Mc_uplc.I (Z.of_int n); Mc_uplc.I (Z.of_int d) ]) ] ) ] ) : Mc_uplc.data)
   in
-  Mc_uplc.Data (Mc_uplc.Constr (Z.zero, [ txinfo; redeemer; scriptinfo ]))
+  Mc_uplc.Data ((Mc_uplc.Constr (Z.zero, [ txinfo; redeemer; scriptinfo ]) : Mc_uplc.data))
 
 (* Compile [code], feed the ScriptContext Data, evaluate with the CEK,
    and assert the program halts on the exact integer [expected]. *)
@@ -9350,7 +9350,7 @@ END CONTRACT test-pi-nth.
    ADA-only Value = Map [("", Map [("", I lovelace)])]). *)
 let pi_ctx_data ~out_lovelaces ~in_lovelaces ~idx =
   let txout lov =
-    Mc_uplc.Constr
+    (Mc_uplc.Constr
       ( Z.zero,
         [ Mc_uplc.B (Bytes.of_string "addr");
           Mc_uplc.Map
@@ -9358,25 +9358,25 @@ let pi_ctx_data ~out_lovelaces ~in_lovelaces ~idx =
                 Mc_uplc.Map [ (Mc_uplc.B (Bytes.of_string ""), Mc_uplc.I (Z.of_int lov)) ] );
             ];
           Mc_uplc.Constr (Z.zero, []);
-          Mc_uplc.Constr (Z.one, []) ] )
+          Mc_uplc.Constr (Z.one, []) ] ) : Mc_uplc.data)
   in
   let txin lov =
-    Mc_uplc.Constr
+    (Mc_uplc.Constr
       ( Z.zero,
         [ Mc_uplc.Constr
             (Z.zero, [Mc_uplc.B (Bytes.of_string "txid"); Mc_uplc.I Z.zero]);
-          txout lov ] )
+          txout lov ] ) : Mc_uplc.data)
   in
   let txinfo =
-    Mc_uplc.Constr
+    (Mc_uplc.Constr
       ( Z.zero,
         Mc_uplc.DataList (List.map txin in_lovelaces)
         :: Mc_uplc.DataList []
         :: Mc_uplc.DataList (List.map txout out_lovelaces)
-        :: List.init 13 (fun _ -> Mc_uplc.I Z.zero) )
+        :: List.init 13 (fun _ -> Mc_uplc.I Z.zero) ) : Mc_uplc.data)
   in
   Mc_uplc.Data
-    (Mc_uplc.Constr
+    ((Mc_uplc.Constr
        ( Z.zero,
          [ txinfo;
            Mc_uplc.I Z.zero;
@@ -9391,7 +9391,7 @@ let pi_ctx_data ~out_lovelaces ~in_lovelaces ~idx =
                  Mc_uplc.Constr
                    ( Z.zero,
                      [ Mc_uplc.Constr
-                         (Z.zero, [Mc_uplc.I (Z.of_int idx); Mc_uplc.I Z.zero]) ] ) ] ) ] ))
+                         (Z.zero, [Mc_uplc.I (Z.of_int idx); Mc_uplc.I Z.zero]) ] ) ] ) ] ) : Mc_uplc.data))
 
 let pi_eval_nth ~probe ~out_lovelaces ~in_lovelaces ~idx =
   let artifacts =
@@ -10329,13 +10329,19 @@ module Tc_eval = Cabol_backend.Eval_reference
    Constr 2 []; Closure = Data Bool (Constr 1 [] closed/inclusive,
    Constr 0 [] strict/exclusive). *)
 let tc_finite_ext t =
-  Cabol_uplc.Uplc_ast.Constr (Z.of_int 1, [Cabol_uplc.Uplc_ast.I (Z.of_int t)])
-let tc_neg_inf_ext = Cabol_uplc.Uplc_ast.Constr (Z.zero, [])
-let tc_pos_inf_ext = Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, [])
-let tc_closed_cl = Cabol_uplc.Uplc_ast.Constr (Z.one, [])
-let tc_strict_cl = Cabol_uplc.Uplc_ast.Constr (Z.zero, [])
+  (Cabol_uplc.Uplc_ast.Constr (Z.of_int 1, [Cabol_uplc.Uplc_ast.I (Z.of_int t)]) :
+   Cabol_uplc.Uplc_ast.data)
+let tc_neg_inf_ext =
+  (Cabol_uplc.Uplc_ast.Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data)
+let tc_pos_inf_ext =
+  (Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, []) : Cabol_uplc.Uplc_ast.data)
+let tc_closed_cl =
+  (Cabol_uplc.Uplc_ast.Constr (Z.one, []) : Cabol_uplc.Uplc_ast.data)
+let tc_strict_cl =
+  (Cabol_uplc.Uplc_ast.Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data)
 let tc_bound ext closure =
-  Cabol_uplc.Uplc_ast.Constr (Z.zero, [ext; closure])
+  (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ext; closure]) :
+   Cabol_uplc.Uplc_ast.data)
 
 (* The c01 teaching context with txInfo.valid_range (field 7) spliced. *)
 let tc_ctx ~upper_ext ~upper_cl =
@@ -10344,20 +10350,24 @@ let tc_ctx ~upper_ext ~upper_cl =
       (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
   in
   let vr =
-    Cabol_uplc.Uplc_ast.Constr
+    (Cabol_uplc.Uplc_ast.Constr
       (Z.zero,
-       [tc_bound (tc_finite_ext 0) tc_closed_cl; tc_bound upper_ext upper_cl])
+       [tc_bound (tc_finite_ext 0) tc_closed_cl; tc_bound upper_ext upper_cl]) : Cabol_uplc.Uplc_ast.data)
   in
   match sc with
   | Cabol_uplc.Uplc_ast.Constr (t, txinfo :: rest) -> (
       match txinfo with
       | Cabol_uplc.Uplc_ast.Constr (tt, fields) ->
-          Cabol_uplc.Uplc_ast.Constr
-            ( t,
-              Cabol_uplc.Uplc_ast.Constr
-                (tt, List.mapi (fun i f -> if i = 7 then vr else f) fields)
-              :: rest )
-      | d -> Cabol_uplc.Uplc_ast.Constr (t, d :: rest))
+          (Cabol_uplc.Uplc_ast.Constr
+             ( t,
+               (Cabol_uplc.Uplc_ast.Constr
+                  (tt, List.mapi (fun i f -> if i = 7 then vr else f) fields) :
+                Cabol_uplc.Uplc_ast.data)
+               :: rest ) :
+           Cabol_uplc.Uplc_ast.data)
+      | d ->
+          (Cabol_uplc.Uplc_ast.Constr (t, d :: rest) :
+           Cabol_uplc.Uplc_ast.data))
   | d -> d
 
 type tc_outcome =
@@ -10630,6 +10640,9 @@ let test_tc_fence_reject_is_located _ =
             contains_error c || contains_error t || contains_error e
         | Cps_ast.TSelect (term, _) -> contains_error term
         | Cps_ast.THalt term -> contains_error term
+        | Cps_ast.TConstr (_, fields) -> List.exists contains_error fields
+        | Cps_ast.TCase (s, branches) ->
+            contains_error s || List.exists contains_error branches
         | Cps_ast.TValue _ | Cps_ast.TVar _ -> false
       in
       let rec find_at_line line = function
@@ -10648,6 +10661,10 @@ let test_tc_fence_reject_is_located _ =
         | Cps_ast.TIf (c, t, e) -> List.find_map (find_at_line line) [ c; t; e ]
         | Cps_ast.TSelect (term, _) | Cps_ast.THalt term ->
             find_at_line line term
+        | Cps_ast.TConstr (_, fields) ->
+            List.find_map (find_at_line line) fields
+        | Cps_ast.TCase (s, branches) ->
+            List.find_map (find_at_line line) (s :: branches)
         | Cps_ast.TValue _ | Cps_ast.TVar _ | Cps_ast.TError _ -> None
       in
       (match find_at_line expected_line cps.body with
@@ -10869,18 +10886,18 @@ END CONTRACT XR-REWARD-POLICY.
    ScriptInfo: REWARDING = Constr 2 [cred]; SPENDING = the mc_ shape
    (Constr 1 [I outref; Just Constr 0 [Constr 0 [I; I]]]). *)
 let xr_pubkey_cred hash =
-  Cabol_uplc.Uplc_ast.Constr
-    (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string hash) ])
+  (Cabol_uplc.Uplc_ast.Constr
+    (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string hash) ]) : Cabol_uplc.Uplc_ast.data)
 let xr_script_cred hash =
-  Cabol_uplc.Uplc_ast.Constr
-    (Z.one, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string hash) ])
+  (Cabol_uplc.Uplc_ast.Constr
+    (Z.one, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string hash) ]) : Cabol_uplc.Uplc_ast.data)
 let xr_lovelace n = Cabol_uplc.Uplc_ast.I (Z.of_int n)
 
 (* TxInfo = Constr 0 [exactly 16 fields, canonical V3 order]; only
    field 6 (wdrl) carries interesting data — the canonical preamble's
    field walk needs all sixteen. *)
 let xr_txinfo ~wdrl =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.zero,
      [ Cabol_uplc.Uplc_ast.DataList [];          (*  0 inputs *)
        Cabol_uplc.Uplc_ast.DataList [];          (*  1 referenceInputs *)
@@ -10904,14 +10921,14 @@ let xr_txinfo ~wdrl =
        Cabol_uplc.Uplc_ast.Map [];               (* 12 votes *)
        Cabol_uplc.Uplc_ast.DataList [];          (* 13 proposalProcedures *)
        Cabol_uplc.Uplc_ast.Constr (Z.one, []);   (* 14 treasury (Nothing) *)
-       Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]) (* 15 donation (Nothing) *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]) : Cabol_uplc.Uplc_ast.data) (* 15 donation (Nothing) *)
 
 let xr_ctx_data ~redeemer ~scriptinfo ~wdrl =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.zero,
      [ xr_txinfo ~wdrl;
        redeemer;
-       scriptinfo ])
+       scriptinfo ]) : Cabol_uplc.Uplc_ast.data)
 
 (* The rewarding fixture: ScriptInfo = Constr 2 [stake credential],
    withdrawals map claiming that same credential, and the redeemer
@@ -10919,9 +10936,9 @@ let xr_ctx_data ~redeemer ~scriptinfo ~wdrl =
 let xr_rewarding_ctx ~redeemer_expected ~cred ~entries ~amount =
   xr_ctx_data
     ~redeemer:
-      (Cabol_uplc.Uplc_ast.Constr
-         (Z.zero, [ xr_script_cred redeemer_expected ]))
-    ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, [ cred ]))
+      ((Cabol_uplc.Uplc_ast.Constr
+         (Z.zero, [ xr_script_cred redeemer_expected ]) : Cabol_uplc.Uplc_ast.data))
+    ~scriptinfo:((Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, [ cred ]) : Cabol_uplc.Uplc_ast.data))
     ~wdrl:(Cabol_uplc.Uplc_ast.Map
              ((cred, xr_lovelace amount) :: entries))
 
@@ -10929,7 +10946,7 @@ let xr_rewarding_ctx ~redeemer_expected ~cred ~entries ~amount =
 let xr_spending_ctx =
   xr_ctx_data ~redeemer:(xr_lovelace 0)
     ~scriptinfo:
-      (Cabol_uplc.Uplc_ast.Constr
+      ((Cabol_uplc.Uplc_ast.Constr
          (Z.one,
           [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare
                integer there is not ledger-buildable and the purpose
@@ -10941,7 +10958,7 @@ let xr_spending_ctx =
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
-                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]))
+                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) : Cabol_uplc.Uplc_ast.data))
     ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
 
 type xr_outcome =
@@ -11019,11 +11036,11 @@ let test_xr_rewarding_policy_rejects_unclaimed_reward _ =
     xr_reward_policy_source
     (xr_ctx_data
        ~redeemer:
-         (Cabol_uplc.Uplc_ast.Constr
-            (Z.zero, [ xr_script_cred "mypolicyhash" ]))
+         ((Cabol_uplc.Uplc_ast.Constr
+            (Z.zero, [ xr_script_cred "mypolicyhash" ]) : Cabol_uplc.Uplc_ast.data))
        ~scriptinfo:
-         (Cabol_uplc.Uplc_ast.Constr
-            (Z.of_int 2, [ xr_script_cred "mypolicyhash" ]))
+         ((Cabol_uplc.Uplc_ast.Constr
+            (Z.of_int 2, [ xr_script_cred "mypolicyhash" ]) : Cabol_uplc.Uplc_ast.data))
        ~wdrl:(Cabol_uplc.Uplc_ast.Map []))
 
 let test_xr_rewarding_policy_rejects_other_recipient _ =
@@ -11062,9 +11079,9 @@ let test_xr_rewarding_preamble_arity_fail_closed _ =
     xr_reward_policy_source
     (xr_ctx_data
        ~redeemer:
-         (Cabol_uplc.Uplc_ast.Constr
-            (Z.zero, [ xr_script_cred "mypolicyhash" ]))
-       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, []))
+         ((Cabol_uplc.Uplc_ast.Constr
+            (Z.zero, [ xr_script_cred "mypolicyhash" ]) : Cabol_uplc.Uplc_ast.data))
+       ~scriptinfo:((Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, []) : Cabol_uplc.Uplc_ast.data))
        ~wdrl:(Cabol_uplc.Uplc_ast.Map []))
 
 let test_xr_spending_program_on_rewarding_fixture_rejects _ =
@@ -11077,8 +11094,8 @@ let test_xr_spending_program_on_rewarding_fixture_rejects _ =
     (xr_ctx_data
        ~redeemer:(xr_lovelace 0)
        ~scriptinfo:
-         (Cabol_uplc.Uplc_ast.Constr
-            (Z.of_int 2, [ xr_script_cred "mypolicyhash" ]))
+         ((Cabol_uplc.Uplc_ast.Constr
+            (Z.of_int 2, [ xr_script_cred "mypolicyhash" ]) : Cabol_uplc.Uplc_ast.data))
        ~wdrl:(Cabol_uplc.Uplc_ast.Map []))
 
 (* The preamble's S-02A gate strings are pinned at CPS level (the
@@ -11150,8 +11167,8 @@ let test_xr_withdrawal_lovelace_sums_and_missing_key_is_zero _ =
             (xr_ctx_data
                ~redeemer:(xr_lovelace 0)
                ~scriptinfo:
-                 (Cabol_uplc.Uplc_ast.Constr
-                    (Z.of_int 2, [ xr_script_cred "mypolicyhash" ]))
+                 ((Cabol_uplc.Uplc_ast.Constr
+                    (Z.of_int 2, [ xr_script_cred "mypolicyhash" ]) : Cabol_uplc.Uplc_ast.data))
                ~wdrl:
                  (Cabol_uplc.Uplc_ast.Map
                     ((xr_script_cred "mypolicyhash", xr_lovelace 1_000)
@@ -11218,7 +11235,7 @@ END CONTRACT XR-STAKE-KEY.
   in
   let ctx cred =
     xr_ctx_data ~redeemer:(xr_lovelace 0)
-      ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, [ cred ]))
+      ~scriptinfo:((Cabol_uplc.Uplc_ast.Constr (Z.of_int 2, [ cred ]) : Cabol_uplc.Uplc_ast.data))
       ~wdrl:
         (Cabol_uplc.Uplc_ast.Map [ (cred, xr_lovelace 2_000_000) ])
   in
@@ -11460,7 +11477,7 @@ END CONTRACT test-xr-malformed.
    under test, so the elements carry no data the count could need). *)
 let r4cl_txinfo ~(inputs : Cabol_uplc.Uplc_ast.data list)
     ~(outputs : Cabol_uplc.Uplc_ast.data list) =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.zero,
      [ Cabol_uplc.Uplc_ast.DataList inputs;    (*  0 inputs *)
        Cabol_uplc.Uplc_ast.DataList [];        (*  1 referenceInputs *)
@@ -11484,10 +11501,10 @@ let r4cl_txinfo ~(inputs : Cabol_uplc.Uplc_ast.data list)
        Cabol_uplc.Uplc_ast.Map [];               (* 12 votes *)
        Cabol_uplc.Uplc_ast.DataList [];          (* 13 proposalProcedures *)
        Cabol_uplc.Uplc_ast.Constr (Z.one, []);   (* 14 treasury (Nothing) *)
-       Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]) (* 15 donation (Nothing) *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]) : Cabol_uplc.Uplc_ast.data) (* 15 donation (Nothing) *)
 
 let r4cl_spending_ctx ~inputs ~outputs =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.zero,
      [ r4cl_txinfo ~inputs ~outputs;
        xr_lovelace 0;
@@ -11503,7 +11520,7 @@ let r4cl_spending_ctx ~inputs ~outputs =
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
-                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ])
+                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ]) : Cabol_uplc.Uplc_ast.data)
 
 let r4cl_counts_source =
   {|
@@ -11611,7 +11628,7 @@ let test_r4cl_count_non_list_field_fails_closed _ =
     mc_compile_artifacts ~label:"r4cl-counts" r4cl_counts_source in
   let ctx =
     Cabol_uplc.Uplc_ast.Data
-      (Cabol_uplc.Uplc_ast.Constr
+      ((Cabol_uplc.Uplc_ast.Constr
          (Z.zero,
           [ Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
@@ -11638,7 +11655,7 @@ let test_r4cl_count_non_list_field_fails_closed _ =
                  Cabol_uplc.Uplc_ast.Constr
                    (Z.zero,
                     [ Cabol_uplc.Uplc_ast.Constr
-                        (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ]))
+                        (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ]) : Cabol_uplc.Uplc_ast.data))
   in
   (match Tc_eval.run_applied artifacts.uplc_program [ ctx ] with
    | Tc_eval.Failure _ -> ()
@@ -11742,7 +11759,7 @@ let mcm_mint ~entries =
   Cabol_uplc.Uplc_ast.Map entries
 
 let mcm_txinfo ~mint =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.zero,
      [ Cabol_uplc.Uplc_ast.DataList [];          (*  0 inputs *)
        Cabol_uplc.Uplc_ast.DataList [];          (*  1 referenceInputs *)
@@ -11766,14 +11783,14 @@ let mcm_txinfo ~mint =
        Cabol_uplc.Uplc_ast.Map [];               (* 12 votes *)
        Cabol_uplc.Uplc_ast.DataList [];          (* 13 proposalProcedures *)
        Cabol_uplc.Uplc_ast.Constr (Z.one, []);   (* 14 treasury (Nothing) *)
-       Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]) (* 15 donation (Nothing) *)
+       Cabol_uplc.Uplc_ast.Constr (Z.one, []) ]) : Cabol_uplc.Uplc_ast.data) (* 15 donation (Nothing) *)
 
 let mcm_ctx_data ~redeemer ~scriptinfo ~mint =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.zero,
      [ mcm_txinfo ~mint;
        redeemer;
-       scriptinfo ])
+       scriptinfo ]) : Cabol_uplc.Uplc_ast.data)
 
 (* The minting fixture: ScriptInfo = Constr 0 [B policy id], the mint
    map minting one asset under that policy, the redeemer naming the
@@ -11781,11 +11798,11 @@ let mcm_ctx_data ~redeemer ~scriptinfo ~mint =
 let mcm_minting_ctx ~asset_name ~mint ~policy_payload =
   mcm_ctx_data
     ~redeemer:
-      (Cabol_uplc.Uplc_ast.Constr
-         (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string asset_name) ]))
+      ((Cabol_uplc.Uplc_ast.Constr
+         (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string asset_name) ]) : Cabol_uplc.Uplc_ast.data))
     ~scriptinfo:
-      (Cabol_uplc.Uplc_ast.Constr
-         (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string policy_payload) ]))
+      ((Cabol_uplc.Uplc_ast.Constr
+         (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string policy_payload) ]) : Cabol_uplc.Uplc_ast.data))
     ~mint
 
 let mcm_one_asset_mint ~policy ~name ~qty =
@@ -11893,15 +11910,15 @@ END CONTRACT MC-MINT-IDENTITY.
 let mcm_identity_ctx ~declared_policy ~scriptinfo_policy =
   mcm_ctx_data
     ~redeemer:
-      (Cabol_uplc.Uplc_ast.Constr
+      ((Cabol_uplc.Uplc_ast.Constr
          (Z.zero,
           [ Cabol_uplc.Uplc_ast.B (Bytes.of_string declared_policy);
-            xr_script_cred scriptinfo_policy ]))
+            xr_script_cred scriptinfo_policy ]) : Cabol_uplc.Uplc_ast.data))
     ~scriptinfo:
-      (Cabol_uplc.Uplc_ast.Constr
+      ((Cabol_uplc.Uplc_ast.Constr
          (Z.zero,
           [ Cabol_uplc.Uplc_ast.B
-              (Bytes.of_string scriptinfo_policy) ]))
+              (Bytes.of_string scriptinfo_policy) ]) : Cabol_uplc.Uplc_ast.data))
     ~mint:(mcm_mint ~entries:[])
 
 type mcm_outcome =
@@ -12054,10 +12071,10 @@ let test_mcm_preamble_arity_fail_closed _ =
     mcm_policy_source
     (mcm_ctx_data
        ~redeemer:
-         (Cabol_uplc.Uplc_ast.Constr
+         ((Cabol_uplc.Uplc_ast.Constr
             (Z.zero,
-             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]))
-       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr (Z.zero, []))
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]) : Cabol_uplc.Uplc_ast.data))
+       ~scriptinfo:((Cabol_uplc.Uplc_ast.Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data))
        ~mint:(mcm_mint ~entries:[]))
 
 let test_mcm_preamble_extra_field_fail_closed _ =
@@ -12066,14 +12083,14 @@ let test_mcm_preamble_extra_field_fail_closed _ =
     mcm_policy_source
     (mcm_ctx_data
        ~redeemer:
-         (Cabol_uplc.Uplc_ast.Constr
+         ((Cabol_uplc.Uplc_ast.Constr
             (Z.zero,
-             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]))
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]) : Cabol_uplc.Uplc_ast.data))
        ~scriptinfo:
-         (Cabol_uplc.Uplc_ast.Constr
+         ((Cabol_uplc.Uplc_ast.Constr
             (Z.zero,
              [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_policy_id);
-               Cabol_uplc.Uplc_ast.B (Bytes.of_string "extra") ]))
+               Cabol_uplc.Uplc_ast.B (Bytes.of_string "extra") ]) : Cabol_uplc.Uplc_ast.data))
        ~mint:(mcm_mint ~entries:[]))
 
 let test_mcm_preamble_non_bytestring_payload_fail_closed _ =
@@ -12082,12 +12099,12 @@ let test_mcm_preamble_non_bytestring_payload_fail_closed _ =
     mcm_policy_source
     (mcm_ctx_data
        ~redeemer:
-         (Cabol_uplc.Uplc_ast.Constr
+         ((Cabol_uplc.Uplc_ast.Constr
             (Z.zero,
-             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]))
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]) : Cabol_uplc.Uplc_ast.data))
        ~scriptinfo:
-         (Cabol_uplc.Uplc_ast.Constr
-            (Z.zero, [ xr_lovelace 5 ]))
+         ((Cabol_uplc.Uplc_ast.Constr
+            (Z.zero, [ xr_lovelace 5 ]) : Cabol_uplc.Uplc_ast.data))
        ~mint:(mcm_mint ~entries:[]))
 
 let test_mcm_preamble_wrong_tag_fail_closed _ =
@@ -12096,13 +12113,13 @@ let test_mcm_preamble_wrong_tag_fail_closed _ =
     mcm_policy_source
     (mcm_ctx_data
        ~redeemer:
-         (Cabol_uplc.Uplc_ast.Constr
+         ((Cabol_uplc.Uplc_ast.Constr
             (Z.zero,
-             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]))
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_asset_name) ]) : Cabol_uplc.Uplc_ast.data))
        ~scriptinfo:
-         (Cabol_uplc.Uplc_ast.Constr
+         ((Cabol_uplc.Uplc_ast.Constr
             (Z.of_int 7,
-             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_policy_id) ]))
+             [ Cabol_uplc.Uplc_ast.B (Bytes.of_string mcm_policy_id) ]) : Cabol_uplc.Uplc_ast.data))
        ~mint:(mcm_mint ~entries:[]))
 
 let test_mcm_spending_program_on_minting_fixture_rejects _ =
@@ -12290,7 +12307,7 @@ let r4mv_burn_only_mint =
    (the xr_spending_ctx shape), the mint map under test at TxInfo
    field 4, the queried policy in the redeemer. *)
 let r4mv_spending_ctx ~policy ~mint =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.zero,
      [ mcm_txinfo ~mint;
        Cabol_uplc.Uplc_ast.Constr
@@ -12307,7 +12324,7 @@ let r4mv_spending_ctx ~policy ~mint =
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
-                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ])
+                   (Z.zero, [ xr_lovelace 0; xr_lovelace 0 ]) ]) ]) ]) : Cabol_uplc.Uplc_ast.data)
 
 (* The census contract: the redeemer names the policy; the artifact
    demands exactly two distinct names under it and that the whole
@@ -12505,27 +12522,27 @@ END CONTRACT CO-OMIT-CEK.
 let co_omitted_contract_source ~guard_stmt =
   co_omitted_contract_source_with_tag ~datum_tag:0 ~guard_stmt
 
-let co_just d = Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ])
+let co_just d = (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ]) : Cabol_uplc.Uplc_ast.data)
 
-let co_nothing = Cabol_uplc.Uplc_ast.Constr (Z.one, [])
+let co_nothing = (Cabol_uplc.Uplc_ast.Constr (Z.one, []) : Cabol_uplc.Uplc_ast.data)
 
 (* VestingDatum = Constr 0 [B beneficiary; CLAIM-WINDOW]. *)
 let co_vesting_datum ~window =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.zero,
-     [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); window ])
+     [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); window ]) : Cabol_uplc.Uplc_ast.data)
 
 (* CLAIM-WINDOW payload = Constr 0 [I start] under its own Maybe. *)
 let co_window ~start =
-  co_just (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ xr_lovelace start ]))
+  co_just ((Cabol_uplc.Uplc_ast.Constr (Z.zero, [ xr_lovelace start ]) : Cabol_uplc.Uplc_ast.data))
 
 (* Spending ScriptInfo = Constr 1 [TxOutRef, Maybe Datum]. *)
 let co_spending_scriptinfo ~maybe_datum =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.one,
      [ Cabol_uplc.Uplc_ast.Constr
          (Z.zero, [ Cabol_uplc.Uplc_ast.B Bytes.empty; xr_lovelace 0 ]);
-       maybe_datum ])
+       maybe_datum ]) : Cabol_uplc.Uplc_ast.data)
 
 let co_ctx ~maybe_datum =
   xr_ctx_data ~redeemer:(xr_lovelace 0)
@@ -12605,9 +12622,9 @@ let test_co_lock_form_omission_gate_semantics _ =
    constant NOT-omitted — both spellings agree with presence whatever
    tag the payload carries. *)
 let co_root_tag1_payload =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.one,
-     [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); co_window ~start:1000 ])
+     [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 '\000'); co_window ~start:1000 ]) : Cabol_uplc.Uplc_ast.data)
 
 let test_co_root_payload_tag_independent_semantics _ =
   let not_omitted =
@@ -12706,7 +12723,7 @@ let test_co_root_redeemer_refuses_before_runtime _ =
   in
   (* Maybe-shaped redeemer (Constr 1 [I 7]) — review case 2. *)
   expect_compile_refusal ~label:"Constr-1 redeemer"
-    (Cabol_uplc.Uplc_ast.Constr (Z.one, [ xr_lovelace 7 ]));
+    ((Cabol_uplc.Uplc_ast.Constr (Z.one, [ xr_lovelace 7 ]) : Cabol_uplc.Uplc_ast.data));
   (* Plain integer redeemer (I 5) — review case 3. *)
   expect_compile_refusal ~label:"integer redeemer" (xr_lovelace 5)
 
@@ -12792,41 +12809,41 @@ let test_co_lock_form_emits_source_map _ =
 let xc_txinfo = xr_txinfo ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
 
 let xc_ctx_data ~redeemer ~scriptinfo =
-  Cabol_uplc.Uplc_ast.Constr
-    (Z.zero, [ xc_txinfo; redeemer; scriptinfo ])
+  (Cabol_uplc.Uplc_ast.Constr
+    (Z.zero, [ xc_txinfo; redeemer; scriptinfo ]) : Cabol_uplc.Uplc_ast.data)
 
 let xc_certifying_si ~idx ~cert =
-  Cabol_uplc.Uplc_ast.Constr
-    (Z.of_int 3, [ xr_lovelace idx; cert ])
+  (Cabol_uplc.Uplc_ast.Constr
+    (Z.of_int 3, [ xr_lovelace idx; cert ]) : Cabol_uplc.Uplc_ast.data)
 
 let xc_voting_si voter =
-  Cabol_uplc.Uplc_ast.Constr (Z.of_int 4, [ voter ])
+  (Cabol_uplc.Uplc_ast.Constr (Z.of_int 4, [ voter ]) : Cabol_uplc.Uplc_ast.data)
 
 let xc_proposing_si ~idx ~proc =
-  Cabol_uplc.Uplc_ast.Constr
-    (Z.of_int 5, [ xr_lovelace idx; proc ])
+  (Cabol_uplc.Uplc_ast.Constr
+    (Z.of_int 5, [ xr_lovelace idx; proc ]) : Cabol_uplc.Uplc_ast.data)
 
 let xc_cert_register cred =
-  Cabol_uplc.Uplc_ast.Constr (Z.zero, [ cred ])
+  (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ cred ]) : Cabol_uplc.Uplc_ast.data)
 let xc_cert_deregister cred =
-  Cabol_uplc.Uplc_ast.Constr (Z.one, [ cred ])
+  (Cabol_uplc.Uplc_ast.Constr (Z.one, [ cred ]) : Cabol_uplc.Uplc_ast.data)
 let xc_committee_voter cred =
-  Cabol_uplc.Uplc_ast.Constr (Z.zero, [ cred ])
+  (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ cred ]) : Cabol_uplc.Uplc_ast.data)
 let xc_drep_voter drep =
-  Cabol_uplc.Uplc_ast.Constr (Z.one, [ drep ])
-let xc_drep_always_abstain = Cabol_uplc.Uplc_ast.Constr (Z.one, [])
+  (Cabol_uplc.Uplc_ast.Constr (Z.one, [ drep ]) : Cabol_uplc.Uplc_ast.data)
+let xc_drep_always_abstain = (Cabol_uplc.Uplc_ast.Constr (Z.one, []) : Cabol_uplc.Uplc_ast.data)
 let xc_proposal ~deposit ~action =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.zero,
-     [ xr_lovelace deposit; xr_pubkey_cred "proposer-return-addr"; action ])
+     [ xr_lovelace deposit; xr_pubkey_cred "proposer-return-addr"; action ]) : Cabol_uplc.Uplc_ast.data)
 let xc_action_treasury =
-  Cabol_uplc.Uplc_ast.Constr
-    (Z.of_int 2, [ Cabol_uplc.Uplc_ast.Map [] ])
+  (Cabol_uplc.Uplc_ast.Constr
+    (Z.of_int 2, [ Cabol_uplc.Uplc_ast.Map [] ]) : Cabol_uplc.Uplc_ast.data)
 let xc_action_no_confidence =
-  Cabol_uplc.Uplc_ast.Constr (Z.of_int 3, [])
+  (Cabol_uplc.Uplc_ast.Constr (Z.of_int 3, []) : Cabol_uplc.Uplc_ast.data)
 let xc_redeemer1 d =
-  Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ])
-let xc_redeemer0 = Cabol_uplc.Uplc_ast.Constr (Z.zero, [])
+  (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ d ]) : Cabol_uplc.Uplc_ast.data)
+let xc_redeemer0 = (Cabol_uplc.Uplc_ast.Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data)
 
 (* The certifying policy: the certificate index must be the sanctioned
    position (CURRENT-CERT-INDEX read bare), the certificate must be a
@@ -13145,8 +13162,8 @@ let test_xc_cert_si_short_fields_reject _ =
     xc_cert_policy_source
     (xc_ctx_data
        ~redeemer:(xc_redeemer1 (xr_pubkey_cred "certkeyhash"))
-       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr
-                      (Z.of_int 3, [ xr_lovelace 0 ])))
+       ~scriptinfo:((Cabol_uplc.Uplc_ast.Constr
+                      (Z.of_int 3, [ xr_lovelace 0 ]) : Cabol_uplc.Uplc_ast.data)))
 
 let test_xc_cert_si_non_integer_index_reject _ =
   xr_expect_reject
@@ -13154,12 +13171,12 @@ let test_xc_cert_si_non_integer_index_reject _ =
     xc_cert_policy_source
     (xc_ctx_data
        ~redeemer:(xc_redeemer1 (xr_pubkey_cred "certkeyhash"))
-       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr
+       ~scriptinfo:((Cabol_uplc.Uplc_ast.Constr
                       (Z.of_int 3,
                        [ Cabol_uplc.Uplc_ast.B
                            (Bytes.of_string "not-an-index");
                          xc_cert_register
-                           (xr_pubkey_cred "certkeyhash") ])))
+                           (xr_pubkey_cred "certkeyhash") ]) : Cabol_uplc.Uplc_ast.data)))
 
 let test_xc_vote_si_empty_fields_reject _ =
   xr_expect_reject
@@ -13167,31 +13184,31 @@ let test_xc_vote_si_empty_fields_reject _ =
     xc_vote_policy_source
     (xc_ctx_data
        ~redeemer:(xc_redeemer1 (xr_pubkey_cred "voterkeyhash"))
-       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr (Z.of_int 4, [])))
+       ~scriptinfo:((Cabol_uplc.Uplc_ast.Constr (Z.of_int 4, []) : Cabol_uplc.Uplc_ast.data)))
 
 let test_xc_prop_si_long_fields_reject _ =
   xr_expect_reject
     ~label:"proposing ScriptInfo arity 3"
     xc_prop_policy_source
     (xc_ctx_data ~redeemer:xc_redeemer0
-       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr
+       ~scriptinfo:((Cabol_uplc.Uplc_ast.Constr
                       (Z.of_int 5,
                        [ xr_lovelace 0;
                          xc_proposal ~deposit:2_000_000
                            ~action:xc_action_treasury;
-                         Cabol_uplc.Uplc_ast.Constr (Z.zero, []) ])))
+                         Cabol_uplc.Uplc_ast.Constr (Z.zero, []) ]) : Cabol_uplc.Uplc_ast.data)))
 
 let test_xc_prop_si_non_integer_index_reject _ =
   xr_expect_reject
     ~label:"proposing ScriptInfo bytestring index"
     xc_prop_policy_source
     (xc_ctx_data ~redeemer:xc_redeemer0
-       ~scriptinfo:(Cabol_uplc.Uplc_ast.Constr
+       ~scriptinfo:((Cabol_uplc.Uplc_ast.Constr
                       (Z.of_int 5,
                        [ Cabol_uplc.Uplc_ast.B
                            (Bytes.of_string "not-an-index");
                          xc_proposal ~deposit:2_000_000
-                           ~action:xc_action_treasury ])))
+                           ~action:xc_action_treasury ]) : Cabol_uplc.Uplc_ast.data)))
 
 (* (f) The S-02A gate strings for the three arms, pinned at CPS level
    (the backend lowers TErrors to bare UPLC error, so the CEK cannot
@@ -13615,7 +13632,7 @@ let sp_constr_99  = {|{"params": [{"name": "CONFIG-RECORD", "data": "d879811863"
 let sp_spending_ctx =
   xr_ctx_data ~redeemer:(xr_lovelace 0)
     ~scriptinfo:
-      (Cabol_uplc.Uplc_ast.Constr
+      ((Cabol_uplc.Uplc_ast.Constr
          (Z.one,
           [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare
                integer there is not ledger-buildable and the purpose
@@ -13628,7 +13645,7 @@ let sp_spending_ctx =
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
                    (Z.zero,
-                    [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 'b') ]) ]) ]))
+                    [ Cabol_uplc.Uplc_ast.B (Bytes.make 28 'b') ]) ]) ]) : Cabol_uplc.Uplc_ast.data))
     ~wdrl:(Cabol_uplc.Uplc_ast.Map [])
 
 (* (a) The sidecar VALUE decides the verdict through the applied
@@ -13662,6 +13679,10 @@ let rec sp_contains_terror needle = function
       List.exists (sp_contains_terror needle) args
   | Cps_ast.TSelect (term, _) -> sp_contains_terror needle term
   | Cps_ast.THalt term -> sp_contains_terror needle term
+  | Cps_ast.TConstr (_, fields) -> List.exists (sp_contains_terror needle) fields
+  | Cps_ast.TCase (s, branches) ->
+      sp_contains_terror needle s
+      || List.exists (sp_contains_terror needle) branches
   | TValue _ | TVar _ -> false
 
 let test_sp_fee_lock_reject_reason _ =
@@ -13982,33 +14003,33 @@ let test_sp_batch_isolation_params_then_midnight _ =
    the Address walker reads field 0 (Credential), typed tag + payload. *)
 let ri_txout ~(cred_tag : int) ~(cred_hash : string) =
   let address =
-    Mc_uplc.Constr
+    (Mc_uplc.Constr
       ( Z.zero,
         [ Mc_uplc.Constr
             (Z.of_int cred_tag, [ Mc_uplc.B (Bytes.of_string cred_hash) ]);
-          Mc_uplc.Constr (Z.of_int 2, []) ] )
+          Mc_uplc.Constr (Z.of_int 2, []) ] ) : Mc_uplc.data)
   in
-  Mc_uplc.Constr
+  (Mc_uplc.Constr
     ( Z.zero,
       [ address; Mc_uplc.Map []; Mc_uplc.Constr (Z.of_int 0, []);
-        Mc_uplc.Constr (Z.of_int 1, []) ] )
+        Mc_uplc.Constr (Z.of_int 1, []) ] ) : Mc_uplc.data)
 
 (* TxInInfo = Constr 0 [TxOutRef = Constr 0 [B txid; I ix]; TxOut]. *)
 let ri_txin ~(tx_id : string) ~(index : int) ~(cred_tag : int)
     ~(cred_hash : string) =
-  Mc_uplc.Constr
+  (Mc_uplc.Constr
     ( Z.zero,
       [ Mc_uplc.Constr
           ( Z.zero,
             [ Mc_uplc.B (Bytes.of_string tx_id);
               Mc_uplc.I (Z.of_int index) ] );
-        ri_txout ~cred_tag ~cred_hash ] )
+        ri_txout ~cred_tag ~cred_hash ] ) : Mc_uplc.data)
 
 (* TxInfo = Constr 0 [16 canonical fields]; field 1 carries the
    caller's reference inputs. The spending ScriptInfo is the canonical
    Just-datum shape the spending preamble destructures. *)
 let ri_txinfo ~(ref_inputs : Mc_uplc.data list) =
-  Mc_uplc.Constr
+  (Mc_uplc.Constr
     ( Z.zero,
       [ Mc_uplc.DataList []; (*  0 inputs *)
         Mc_uplc.DataList ref_inputs; (*  1 referenceInputs — side under test *)
@@ -14032,12 +14053,12 @@ let ri_txinfo ~(ref_inputs : Mc_uplc.data list) =
         Mc_uplc.Map []; (* 12 votes *)
         Mc_uplc.DataList []; (* 13 proposalProcedures *)
         Mc_uplc.Constr (Z.one, []); (* 14 treasury (Nothing) *)
-        Mc_uplc.Constr (Z.one, []) (* 15 donation (Nothing) *) ] )
+        Mc_uplc.Constr (Z.one, []) (* 15 donation (Nothing) *) ] ) : Mc_uplc.data)
 
 let ri_ctx ~(ref_inputs : Mc_uplc.data list)
     ~(redeemer : Mc_uplc.data) : Mc_uplc.data =
   let scriptinfo =
-    Mc_uplc.Constr
+    (Mc_uplc.Constr
       ( Z.one,
         [ Mc_uplc.Constr
             ( Z.zero,
@@ -14046,10 +14067,10 @@ let ri_ctx ~(ref_inputs : Mc_uplc.data list)
           Mc_uplc.Constr
             ( Z.zero,
               [ Mc_uplc.Constr
-                  (Z.zero, [ Mc_uplc.I Z.zero; Mc_uplc.I Z.zero ]) ] ) ] )
+                  (Z.zero, [ Mc_uplc.I Z.zero; Mc_uplc.I Z.zero ]) ] ) ] ) : Mc_uplc.data)
   in
-  Mc_uplc.Constr
-    (Z.zero, [ ri_txinfo ~ref_inputs; redeemer; scriptinfo ])
+  (Mc_uplc.Constr
+    (Z.zero, [ ri_txinfo ~ref_inputs; redeemer; scriptinfo ]) : Mc_uplc.data)
 
 (* The census policy: the transaction must carry exactly two reference
    inputs total, and exactly one reference input resolved at the
@@ -14151,7 +14172,7 @@ let ri_expect_reject ~label source ctx =
 let ri_config_script_hash = "configscript5678"
 
 let ri_redeemer_of hash =
-  Mc_uplc.Constr (Z.zero, [ Mc_uplc.B (Bytes.of_string hash) ])
+  (Mc_uplc.Constr (Z.zero, [ Mc_uplc.B (Bytes.of_string hash) ]) : Mc_uplc.data)
 
 (* Concrete fixture: two reference inputs — one script-credentialed at
    the config hash (credential tag 1), one pubkey-credentialed (tag 0). *)
@@ -14281,16 +14302,16 @@ let mo_bytes s = Cabol_uplc.Uplc_ast.B (Bytes.of_string s)
 (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare integer
    there is not ledger-buildable and the purpose gate rejects it. *)
 let mo_txoutref =
-  Cabol_uplc.Uplc_ast.Constr
-    (Z.zero, [ mo_bytes "txid"; mo_int 0 ])
+  (Cabol_uplc.Uplc_ast.Constr
+    (Z.zero, [ mo_bytes "txid"; mo_int 0 ]) : Cabol_uplc.Uplc_ast.data)
 
 let mo_spending_scriptinfo =
-  Cabol_uplc.Uplc_ast.Constr
+  (Cabol_uplc.Uplc_ast.Constr
     (Z.one, [ mo_txoutref;
                Cabol_uplc.Uplc_ast.Constr
                  (Z.zero,
                   [ Cabol_uplc.Uplc_ast.Constr
-                      (Z.zero, [ mo_int 0; mo_int 0 ]) ]) ])
+                      (Z.zero, [ mo_int 0; mo_int 0 ]) ]) ]) : Cabol_uplc.Uplc_ast.data)
 
 (* Spending ScriptContext whose redeemer slot carries the map under
    test (the probes read any raw Data operand). *)
@@ -14485,12 +14506,12 @@ let mo_mint_ctx =
     Cabol_uplc.Uplc_ast.Map [ (mo_bytes "cafe", mo_int 1) ] in
   mo_ctx
     ~redeemer:
-      (Cabol_uplc.Uplc_ast.Constr
+      ((Cabol_uplc.Uplc_ast.Constr
          (Z.zero,
           [ Cabol_uplc.Uplc_ast.Map
               [ (mo_bytes "aabb", inner) ];
             Cabol_uplc.Uplc_ast.Map
-              [ (mo_int 1, mo_bytes "marker") ] ]))
+              [ (mo_int 1, mo_bytes "marker") ] ]) : Cabol_uplc.Uplc_ast.data))
 
 (* Empty-map law: membership reads 0 and the census reads 0 — the
    checked probes answer on an empty map (no false presence). *)
@@ -14611,10 +14632,10 @@ let test_mo_mint_shape_rejects_second_token _ =
     Cabol_uplc.Uplc_ast.Map
       [ (mo_bytes "cafe", mo_int 1); (mo_bytes "beef", mo_int 2) ] in
   let redeemer =
-    Cabol_uplc.Uplc_ast.Constr
+    (Cabol_uplc.Uplc_ast.Constr
       (Z.zero,
        [ Cabol_uplc.Uplc_ast.Map [ (mo_bytes "aabb", inner) ];
-         Cabol_uplc.Uplc_ast.Map [ (mo_int 1, mo_bytes "marker") ] ]) in
+         Cabol_uplc.Uplc_ast.Map [ (mo_int 1, mo_bytes "marker") ] ]) : Cabol_uplc.Uplc_ast.data) in
   mo_expect_reject
     ~label:"mint-shape composition rejects a second token under the policy"
     mo_source_mint_shape (mo_ctx ~redeemer)
@@ -14622,10 +14643,10 @@ let test_mo_mint_shape_rejects_second_token _ =
 let test_mo_mint_shape_rejects_zero_quantity _ =
   let inner = Cabol_uplc.Uplc_ast.Map [ (mo_bytes "cafe", mo_int 0) ] in
   let redeemer =
-    Cabol_uplc.Uplc_ast.Constr
+    (Cabol_uplc.Uplc_ast.Constr
       (Z.zero,
        [ Cabol_uplc.Uplc_ast.Map [ (mo_bytes "aabb", inner) ];
-         Cabol_uplc.Uplc_ast.Map [ (mo_int 1, mo_bytes "marker") ] ]) in
+         Cabol_uplc.Uplc_ast.Map [ (mo_int 1, mo_bytes "marker") ] ]) : Cabol_uplc.Uplc_ast.data) in
   mo_expect_reject
     ~label:"data-as-integer leg rejects a zero mint quantity"
     mo_source_mint_shape (mo_ctx ~redeemer)
@@ -14642,7 +14663,7 @@ let test_mo_strict_unwrap_faults_on_non_integer _ =
   mo_expect_reject
     ~label:"data-as-integer faults on a non-integer Data"
     mo_source_strict_unwrap
-    (mo_ctx ~redeemer:(Cabol_uplc.Uplc_ast.Constr (Z.zero, [ mo_int 1 ])))
+    (mo_ctx ~redeemer:((Cabol_uplc.Uplc_ast.Constr (Z.zero, [ mo_int 1 ]) : Cabol_uplc.Uplc_ast.data)))
 
 let test_mo_map_probe_misuse_located _ =
   let malformed_call call_sentence = Printf.sprintf {|

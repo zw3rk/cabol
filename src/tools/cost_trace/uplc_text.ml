@@ -323,7 +323,7 @@ and parse_data_bare p =
         | _ -> raise (Parse_error "expected a Constr tag")
       in
       let fields = parse_bracketed_list p parse_data in
-      Uplc_ast.Constr (tag, fields)
+      (Uplc_ast.Constr (tag, fields) : Uplc_ast.data)
   | Atom ("map" | "Map") -> (
       match next p with
       | LBracket ->

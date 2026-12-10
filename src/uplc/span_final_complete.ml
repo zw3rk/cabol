@@ -35,7 +35,8 @@ let rec string_of_builtin_type = function
     artifact carrying a Data constant (every applied [--params]
     instance) was unloadable as text. Same length as before, so source
     map positions are unchanged. *)
-let rec string_of_data = function
+let rec string_of_data (d : Uplc_ast.data) =
+  match d with
   | Constr (tag, fields) ->
       Printf.sprintf "(Constr %s [%s])" (Z.to_string tag)
         (String.concat ", " (List.map string_of_data fields))
@@ -453,6 +454,23 @@ let rec pp_term ctx term =
       end_span ctx span;
       span
       
+  | Constr (tag, []) ->
+      let span = start_span ctx (Expression "constr") in
+      emit ctx (Printf.sprintf "(constr %d)" tag);
+      end_span ctx span;
+      span
+  | Constr (tag, fields) ->
+      let span = start_span ctx (Expression "constr") in
+      emit ctx (Printf.sprintf "(constr %d" tag);
+      List.iter
+        (fun field ->
+          emit ctx " ";
+          let _ = pp_term ctx field in
+          ())
+        fields;
+      emit ctx ")";
+      end_span ctx span;
+      span
   | Case (scrutinee, branches) ->
       (* PV11: the source-mapped text IS the artifact — a case must print
          exactly what [Uplc_pp] prints, never fall into [other]. *)

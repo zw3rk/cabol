@@ -118,6 +118,14 @@ let rec free_vars_cps term =
   | TIf (c, t, e) ->
       SSet.union (free_vars_cps c) (SSet.union (free_vars_cps t) (free_vars_cps e))
   | TSelect (record, _) -> free_vars_cps record
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (free_vars_cps a))
+        SSet.empty fields
+  | TCase (scrutinee, branches) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (free_vars_cps a))
+        (free_vars_cps scrutinee) branches
   | THalt t -> free_vars_cps t
   | TError _ -> SSet.empty
 
@@ -155,6 +163,9 @@ let would_capture x replacement term =
       | TPrimApp (_, args, _) -> List.exists (walk under_fv) args
       | TIf (c, t, e) -> walk under_fv c || walk under_fv t || walk under_fv e
       | TSelect (record, _) -> walk under_fv record
+      | TConstr (_, fields) -> List.exists (walk under_fv) fields
+      | TCase (s, branches) ->
+          walk under_fv s || List.exists (walk under_fv) branches
       | THalt t -> walk under_fv t
     in
     walk false term
@@ -203,6 +214,12 @@ let rec substitute x replacement term =
           substitute x replacement t,
           substitute x replacement e )
   | TSelect (record, field) -> TSelect (substitute x replacement record, field)
+  | TConstr (tag, fields) ->
+      TConstr (tag, List.map (substitute x replacement) fields)
+  | TCase (scrutinee, branches) ->
+      TCase
+        ( substitute x replacement scrutinee,
+          List.map (substitute x replacement) branches )
   | THalt t -> THalt (substitute x replacement t)
   | TError msg -> TError msg
 
@@ -265,6 +282,12 @@ let rec optimize_field_accesses term =
       TIf (optimize_field_accesses cond, optimize_field_accesses t, optimize_field_accesses e)
   | TSelect (record, field) ->
       TSelect (optimize_field_accesses record, field)
+  | TConstr (tag, fields) ->
+      TConstr (tag, List.map optimize_field_accesses fields)
+  | TCase (scrutinee, branches) ->
+      TCase
+        ( optimize_field_accesses scrutinee,
+          List.map optimize_field_accesses branches )
   | THalt t -> THalt (optimize_field_accesses t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -300,6 +323,14 @@ let rec all_names_cps term =
       SSet.union (all_names_cps c)
         (SSet.union (all_names_cps t) (all_names_cps e))
   | TSelect (record, _) -> all_names_cps record
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (all_names_cps a))
+        SSet.empty fields
+  | TCase (scrutinee, branches) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (all_names_cps a))
+        (all_names_cps scrutinee) branches
   | THalt t -> all_names_cps t
 
 (** A [fresh_var]/[fresh_cont] supply that can never rebind a name
@@ -373,6 +404,9 @@ let optimize_array_accesses term =
         TIf (loop cond, loop t, loop e)
     | TSelect (record, field) ->
         TSelect (loop record, field)
+    | TConstr (tag, fields) -> TConstr (tag, List.map loop fields)
+    | TCase (scrutinee, branches) ->
+        TCase (loop scrutinee, List.map loop branches)
     | THalt t -> THalt (loop t)
     | (TValue _ | TVar _ | TError _) as t -> t
   in
@@ -467,6 +501,10 @@ let rec fold_constants term =
        | _ -> TIf (cond', fold_constants t, fold_constants e))
   | TSelect (record, field) ->
       TSelect (fold_constants record, field)
+  | TConstr (tag, fields) ->
+      TConstr (tag, List.map fold_constants fields)
+  | TCase (scrutinee, branches) ->
+      TCase (fold_constants scrutinee, List.map fold_constants branches)
   | THalt t -> THalt (fold_constants t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -514,6 +552,10 @@ let scalar_substitution_uses x producer term =
     | TPrimApp (op, args, k) -> TPrimApp (op, List.map (walk use_origin) args, k)
     | TIf (c, t, e) -> TIf (walk use_origin c, walk use_origin t, walk use_origin e)
     | TSelect (record, field) -> TSelect (walk use_origin record, field)
+    | TConstr (tag, fields) ->
+        TConstr (tag, List.map (walk use_origin) fields)
+    | TCase (scrutinee, branches) ->
+        TCase (walk use_origin scrutinee, List.map (walk use_origin) branches)
     | THalt value -> THalt (walk use_origin value)
   in
   walk None term
@@ -586,6 +628,10 @@ let optimize_term term =
   | TIf (cond, t, e) ->
       TIf (optimize origin env cond, optimize origin env t, optimize origin env e)
   | TSelect (record, field) -> TSelect (optimize origin env record, field)
+  | TConstr (tag, fields) ->
+      TConstr (tag, List.map (optimize origin env) fields)
+  | TCase (scrutinee, branches) ->
+      TCase (optimize origin env scrutinee, List.map (optimize origin env) branches)
   | THalt t -> THalt (optimize origin env t)
   in
   optimize None VarMap.empty term
@@ -643,6 +689,11 @@ let rec count_occurrences x = function
   | TIf (cond, t, e) ->
       count_occurrences x cond + count_occurrences x t + count_occurrences x e
   | TSelect (record, _) -> count_occurrences x record
+  | TConstr (_, fields) ->
+      List.fold_left (fun acc a -> acc + count_occurrences x a) 0 fields
+  | TCase (scrutinee, branches) ->
+      count_occurrences x scrutinee
+      + List.fold_left (fun acc a -> acc + count_occurrences x a) 0 branches
   | THalt t -> count_occurrences x t
   | TError _ -> 0
 
@@ -658,6 +709,9 @@ let rec cps_contains_error = function
   | TPrimApp (_, args, _) -> List.exists cps_contains_error args
   | TIf (cond, t, e) -> cps_contains_error cond || cps_contains_error t || cps_contains_error e
   | TSelect (record, _) -> cps_contains_error record
+  | TConstr (_, fields) -> List.exists cps_contains_error fields
+  | TCase (scrutinee, branches) ->
+      cps_contains_error scrutinee || List.exists cps_contains_error branches
   | THalt t -> cps_contains_error t
 
 (** Count occurrences of a continuation in TContApp position (directly applied).
@@ -682,6 +736,11 @@ let rec count_contapp_uses k = function
   | TIf (cond, t, e) ->
       count_contapp_uses k cond + count_contapp_uses k t + count_contapp_uses k e
   | TSelect (record, _) -> count_contapp_uses k record
+  | TConstr (_, fields) ->
+      List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 fields
+  | TCase (scrutinee, branches) ->
+      count_contapp_uses k scrutinee
+      + List.fold_left (fun acc a -> acc + count_contapp_uses k a) 0 branches
   | THalt t -> count_contapp_uses k t
 
 (** Count occurrences of a continuation in TPrimApp position (as result cont).
@@ -705,6 +764,11 @@ let rec count_primapp_uses k = function
   | TIf (cond, t, e) ->
       count_primapp_uses k cond + count_primapp_uses k t + count_primapp_uses k e
   | TSelect (record, _) -> count_primapp_uses k record
+  | TConstr (_, fields) ->
+      List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 fields
+  | TCase (scrutinee, branches) ->
+      count_primapp_uses k scrutinee
+      + List.fold_left (fun acc a -> acc + count_primapp_uses k a) 0 branches
   | THalt t -> count_primapp_uses k t
 
 (** Capped use counters (lane 86 r32 B4): exact 0/1/Many verdicts with
@@ -753,6 +817,19 @@ let rec count_contapp_capped k found = function
         let f = count_contapp_capped k f t in
         if f >= 2 then raise Many_uses else count_contapp_capped k f e
   | TSelect (record, _) -> count_contapp_capped k found record
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc a ->
+          if acc >= 2 then raise Many_uses
+          else count_contapp_capped k acc a)
+        found fields
+  | TCase (scrutinee, branches) ->
+      let f = count_contapp_capped k found scrutinee in
+      List.fold_left
+        (fun acc a ->
+          if acc >= 2 then raise Many_uses
+          else count_contapp_capped k acc a)
+        f branches
   | THalt t -> count_contapp_capped k found t
 
 let count_contapp_01 k body =
@@ -799,6 +876,19 @@ let rec count_occ_capped x found = function
       let f = count_occ_capped x f t in
       count_occ_capped x f e
   | TSelect (record, _) -> count_occ_capped x found record
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc a ->
+          if acc >= 2 then raise Many_uses
+          else count_occ_capped x acc a)
+        found fields
+  | TCase (scrutinee, branches) ->
+      let f = count_occ_capped x found scrutinee in
+      List.fold_left
+        (fun acc a ->
+          if acc >= 2 then raise Many_uses
+          else count_occ_capped x acc a)
+        f branches
   | THalt t -> count_occ_capped x found t
   | TError _ -> found
 
@@ -879,6 +969,9 @@ let rec eliminate_not term =
   | TPrimApp (op, args, k) -> TPrimApp (op, List.map eliminate_not args, k)
   | TIf (cond, t, e) -> TIf (eliminate_not cond, eliminate_not t, eliminate_not e)
   | TSelect (record, field) -> TSelect (eliminate_not record, field)
+  | TConstr (tag, fields) -> TConstr (tag, List.map eliminate_not fields)
+  | TCase (scrutinee, branches) ->
+      TCase (eliminate_not scrutinee, List.map eliminate_not branches)
   | THalt t -> THalt (eliminate_not t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -910,6 +1003,18 @@ let rec find_contapp_args k = function
        | Some a -> Some a
        | None -> (match find_contapp_args k t with Some a -> Some a | None -> find_contapp_args k e))
   | TSelect (record, _) -> find_contapp_args k record
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc t -> match acc with Some _ -> acc | None -> find_contapp_args k t)
+        None fields
+  | TCase (scrutinee, branches) ->
+      (match find_contapp_args k scrutinee with
+       | Some _ as found -> found
+       | None ->
+           List.fold_left
+             (fun acc t ->
+               match acc with Some _ -> acc | None -> find_contapp_args k t)
+             None branches)
   | THalt t -> find_contapp_args k t
 
 (** Term-variable binders enclosing the single visible [TContApp k] use in
@@ -965,6 +1070,23 @@ let rec use_site_binders k term path =
           | Some _ as found -> found
           | None -> use_site_binders k e path))
   | TSelect (record, _) -> use_site_binders k record path
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc t ->
+          match acc with
+          | Some _ -> acc
+          | None -> use_site_binders k t path)
+        None fields
+  | TCase (scrutinee, branches) -> (
+      match use_site_binders k scrutinee path with
+      | Some _ as found -> found
+      | None ->
+          List.fold_left
+            (fun acc t ->
+              match acc with
+              | Some _ -> acc
+              | None -> use_site_binders k t path)
+            None branches)
   | THalt t -> use_site_binders k t path
 
 (** No free variable of the inlined [cont_body] (other than [params],
@@ -1018,6 +1140,14 @@ let rec free_conts_cps term =
       SSet.union (free_conts_cps c)
         (SSet.union (free_conts_cps t) (free_conts_cps e))
   | TSelect (record, _) -> free_conts_cps record
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (free_conts_cps a))
+        SSet.empty fields
+  | TCase (scrutinee, branches) ->
+      List.fold_left
+        (fun acc a -> SSet.union acc (free_conts_cps a))
+        (free_conts_cps scrutinee) branches
   | THalt t -> free_conts_cps t
 
 (** Continuation binders enclosing the single visible [TContApp k] use in
@@ -1075,6 +1205,23 @@ let rec use_site_cont_binders k term path =
           | Some _ as found -> found
           | None -> use_site_cont_binders k e path))
   | TSelect (record, _) -> use_site_cont_binders k record path
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc t ->
+          match acc with
+          | Some _ -> acc
+          | None -> use_site_cont_binders k t path)
+        None fields
+  | TCase (scrutinee, branches) -> (
+      match use_site_cont_binders k scrutinee path with
+      | Some _ as found -> found
+      | None ->
+          List.fold_left
+            (fun acc t ->
+              match acc with
+              | Some _ -> acc
+              | None -> use_site_cont_binders k t path)
+            None branches)
   | THalt t -> use_site_cont_binders k t path
 
 (** No free continuation name of the inlined [cont_body] may be captured
@@ -1150,6 +1297,9 @@ let arg_cont_captured_in_body param arg cont_body =
           walk under shadowed c || walk under shadowed tt
           || walk under shadowed e
       | TSelect (record, _) -> walk under shadowed record
+      | TConstr (_, fields) -> List.exists (walk under shadowed) fields
+      | TCase (s, branches) ->
+          walk under shadowed s || List.exists (walk under shadowed) branches
       | THalt tt -> walk under shadowed tt
     in
     walk false false cont_body
@@ -1232,6 +1382,9 @@ let rec cps_may_fail term =
   (* [TSelect] lowers to UnConstrData / list projections under the CABOL
      field strategy — out-of-domain failure on malformed Data. *)
   | TSelect _ -> true
+  | TConstr (tag, fields) -> tag < 0 || List.exists cps_may_fail fields
+  | TCase (scrutinee, branches) ->
+      cps_may_fail scrutinee || List.exists cps_may_fail branches
   | TApp (f, args) -> (
       match lambda_parts f args with
       | Some _ -> false  (* lambda-value formation: the body is not evaluated *)
@@ -1401,6 +1554,9 @@ let rec shrink_term term =
   | TPrimApp (op, args, k) -> TPrimApp (op, List.map shrink_term args, k)
   | TIf (cond, t, e) -> TIf (shrink_term cond, shrink_term t, shrink_term e)
   | TSelect (record, field) -> TSelect (shrink_term record, field)
+  | TConstr (tag, fields) -> TConstr (tag, List.map shrink_term fields)
+  | TCase (scrutinee, branches) ->
+      TCase (shrink_term scrutinee, List.map shrink_term branches)
   | THalt t -> THalt (shrink_term t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -1430,6 +1586,10 @@ and substitute_cont_app k term =
   | TPrimApp (op, args, k') -> TPrimApp (op, List.map (substitute_cont_app k) args, k')
   | TIf (cond, t, e) -> TIf (substitute_cont_app k cond, substitute_cont_app k t, substitute_cont_app k e)
   | TSelect (record, field) -> TSelect (substitute_cont_app k record, field)
+  | TConstr (tag, fields) ->
+      TConstr (tag, List.map (substitute_cont_app k) fields)
+  | TCase (scrutinee, branches) ->
+      TCase (substitute_cont_app k scrutinee, List.map (substitute_cont_app k) branches)
   | THalt t -> THalt (substitute_cont_app k t)
   | (TValue _ | TVar _ | TError _) as t -> t
 
@@ -1459,6 +1619,12 @@ and inline_cont k params cont_body term =
       TPrimApp (op, List.map (inline_cont k params cont_body) args, k')
   | TIf (cond, t, e) -> TIf (inline_cont k params cont_body cond, inline_cont k params cont_body t, inline_cont k params cont_body e)
   | TSelect (record, field) -> TSelect (inline_cont k params cont_body record, field)
+  | TConstr (tag, fields) ->
+      TConstr (tag, List.map (inline_cont k params cont_body) fields)
+  | TCase (scrutinee, branches) ->
+      TCase
+        ( inline_cont k params cont_body scrutinee,
+          List.map (inline_cont k params cont_body) branches )
   | THalt t -> THalt (inline_cont k params cont_body t)
   | (TValue _ | TVar _ | TError _) as t -> t
 

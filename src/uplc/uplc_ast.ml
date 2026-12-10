@@ -164,6 +164,9 @@ type term =
   | Force of term (* Force delayed computation *)
   | Error (* Error term *)
   | Builtin of default_fun (* Built-in function *)
+  | Constr of int * term list
+      (** UPLC 1.1.0 CIP-85 sum-of-products constructor: tag >= 0,
+          strict fields evaluated left-to-right. *)
   | Case of term * term list
       (* UPLC 1.1.0 case (PV11): scrutinee plus branches. For a Bool
          scrutinee the branches are [false-branch; true-branch], in that
@@ -185,6 +188,7 @@ let mk_constant c = Constant c
 let mk_force t = Force t
 let mk_error = Error
 let mk_builtin b = Builtin b
+let mk_constr tag fields = Constr (tag, fields)
 
 (** Create a program *)
 let mk_program ?(version = (1, 0, 0)) term = { version; term }
@@ -212,7 +216,7 @@ let mk_unit = Constant Unit
 let mk_data_integer n = Constant (Data (I (Z.of_int n)))
 
 let mk_data_bytestring b = Constant (Data (B b))
-let mk_data_constr tag fields = Constant (Data (Constr (Z.of_int tag, fields)))
+let mk_data_constr tag fields = Constant (Data ((Constr (Z.of_int tag, fields) : data)))
 let mk_data_list ds = Constant (Data (DataList ds))
 let mk_data_map pairs = Constant (Data (Map pairs))
 
@@ -238,6 +242,8 @@ let reset_names () = name_counter := 0
 let rec node_count = function
   | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
   | Apply (f, x) -> 1 + node_count f + node_count x
+  | Constr (_, fields) ->
+      1 + List.fold_left (fun acc f -> acc + node_count f) 0 fields
   | Case (scrutinee, branches) ->
       1 + node_count scrutinee
       + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches

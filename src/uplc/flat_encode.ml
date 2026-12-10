@@ -549,6 +549,19 @@ let rec emit_term w env term =
       emit_bits w 4 7;
       emit_7 w (builtin_tag b);
       true
+  | Constr (tag, fields) ->
+      if tag < 0 then false
+      else (
+        emit_bits w 4 8;
+        emit_nat w (Z.of_int tag);
+        let ok = ref true in
+        List.iter
+          (fun f ->
+            emit_bit w true;
+            if not (emit_term w env f) then ok := false)
+          fields;
+        emit_bit w false;
+        !ok)
   | Case (scrutinee, branches) ->
       emit_bits w 4 9;
       if not (emit_term w env scrutinee) then false

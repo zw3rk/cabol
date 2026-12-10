@@ -70,6 +70,12 @@ let if_ span c a b =
 let prim span op args k =
   located span (Cps_ast.TPrimApp (op, args, k))
 
+let constr span tag fields =
+  located span (Cps_ast.TConstr (tag, fields))
+
+let case_ span scrutinee branches =
+  located span (Cps_ast.TCase (scrutinee, branches))
+
 let program ?(var_encodings = []) ~name ~params ~body () : Cps_ast.program =
   { name; params; body; var_encodings }
 

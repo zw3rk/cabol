@@ -154,14 +154,14 @@ type vault_datum = {
 
 let data_vault_datum ~(beneficiary : string) ~(custodian : string)
     ~(deadline_ms : int) ~(min_payout : int) : U.data =
-  U.Constr
+  (U.Constr
     ( Z.zero,
       [
         U.B (Bytes.of_string beneficiary);
         U.B (Bytes.of_string custodian);
         U.I (Z.of_int deadline_ms);
         U.I (Z.of_int min_payout);
-      ] )
+      ] ) : U.data)
 
 let project_vault_datum (d : U.data) : (vault_datum, error) result =
   match d with

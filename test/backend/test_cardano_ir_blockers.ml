@@ -688,6 +688,8 @@ let test_no_list_length_loop _ =
         if op = PListLength then incr n;
         List.iter go args
     | TIf (c, a, b) -> go c; go a; go b
+    | TConstr (_, fields) -> List.iter go fields
+    | TCase (s, branches) -> go s; List.iter go branches
   in
   List.iter
     (fun prog ->

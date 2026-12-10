@@ -48,7 +48,7 @@ let line_of ?(nth = 0) src needle =
 
 let uB s = U.B s
 let uI n = U.I (Z.of_int n)
-let uC tag fs = U.Constr (Z.of_int tag, fs)
+let uC tag fs = (U.Constr (Z.of_int tag, fs) : U.data)
 let uL xs = U.DataList xs
 let uM kvs = U.Map kvs
 let just d = uC 0 [ d ]

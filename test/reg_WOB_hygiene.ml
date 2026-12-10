@@ -126,6 +126,9 @@ let test_b09_unstring_binders_freshened _ =
     | Cabol_cps.Cps_ast.TContApp (_, args) | Cabol_cps.Cps_ast.TPrimApp (_, args, _) ->
         List.iter walk args
     | Cabol_cps.Cps_ast.TSelect (e, _) | Cabol_cps.Cps_ast.THalt e -> walk e
+    | Cabol_cps.Cps_ast.TConstr (_, fields) -> List.iter walk fields
+    | Cabol_cps.Cps_ast.TCase (s, branches) ->
+        walk s; List.iter walk branches
     | Cabol_cps.Cps_ast.TValue _ | Cabol_cps.Cps_ast.TVar _ | Cabol_cps.Cps_ast.TError _ -> ()
   in
   walk cps.body

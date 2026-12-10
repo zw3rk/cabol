@@ -50,7 +50,7 @@ type t =
 
 let i n = U.I (Z.of_int n)
 let b s = U.B (Bytes.of_string s)
-let constr tag fields = U.Constr (Z.of_int tag, fields)
+let constr tag fields = (U.Constr (Z.of_int tag, fields) : U.data)
 let list xs = U.DataList xs
 
 let host_int ~what value =
@@ -477,7 +477,8 @@ let decode_purpose (d : U.data) : (Script_context.purpose, string) result =
       | None -> Error (Printf.sprintf "unknown ScriptInfo tag %s" (Z.to_string tag)))
   | _ -> Error "ScriptInfo: expected Constr"
 
-let validate_maybe_lovelace = function
+let validate_maybe_lovelace (d : U.data) =
+  match d with
   | U.Constr (tag, []) when Z.equal tag (Z.of_int P.Maybe.nothing_tag) -> true
   | U.Constr (tag, [ U.I _ ])
     when Z.equal tag (Z.of_int P.Maybe.just_tag) ->

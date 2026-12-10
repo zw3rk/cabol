@@ -25,6 +25,7 @@ type structural_issue =
   | MissingDelayInRecursion
   | ExcessiveBuiltinApplications of int
   | UnreachableCode of string
+  | InvalidConstrTag of int
 
 type issue_severity = Warning | SevError
 
@@ -68,6 +69,15 @@ let find_duplicate_binder_uniques term =
             (seen, []) branches
         in
         (seen, scrutinee_issues @ branch_issues)
+    | Constr (_, fields) ->
+        let seen, field_issues =
+          List.fold_left
+            (fun (seen, acc) field ->
+              let seen, issues = walk seen field in
+              (seen, acc @ issues))
+            (seen, []) fields
+        in
+        (seen, field_issues)
     | Var _ | Constant _ | Error | Builtin _ -> (seen, [])
   in
   snd (walk UniqueMap.empty term)
@@ -119,6 +129,7 @@ let find_unused_bindings term =
     | Case (scrutinee, branches) ->
         walk scrutinee;
         List.iter walk branches
+    | Constr (_, fields) -> List.iter walk fields
     | _ -> ()
   in
   walk term;
@@ -145,6 +156,7 @@ let find_free_variables term =
     | Force t -> check env acc t
     | Case (scrutinee, branches) ->
         List.fold_left (check env) (check env acc scrutinee) branches
+    | Constr (_, fields) -> List.fold_left (check env) acc fields
     | _ -> acc (* Constant, Error, Builtin — no variables *)
   in
   List.rev (check NameSet.empty [] term)
@@ -163,6 +175,7 @@ let find_redundant_force_delay term =
     | Force t -> check acc t
     | Case (scrutinee, branches) ->
         List.fold_left check (check acc scrutinee) branches
+    | Constr (_, fields) -> List.fold_left check acc fields
     | _ -> acc
   in
   List.rev (check [] term)
@@ -181,6 +194,10 @@ let check_nesting_depth term =
         List.fold_left
           (fun acc branch -> max acc (measure_depth branch current_depth))
           (measure_depth scrutinee current_depth) branches
+    | Constr (_, fields) ->
+        List.fold_left
+          (fun acc field -> max acc (measure_depth field current_depth))
+          current_depth fields
     | _ -> current_depth
   in
   let depth = measure_depth term 0 in
@@ -200,6 +217,7 @@ let check_large_constants term =
     | Force t -> check acc t
     | Case (scrutinee, branches) ->
         List.fold_left check (check acc scrutinee) branches
+    | Constr (_, fields) -> List.fold_left check acc fields
     | _ -> acc
 
   and check_constant_size acc = function
@@ -244,6 +262,7 @@ let validate_recursion_patterns term =
     | Force t -> check acc t
     | Case (scrutinee, branches) ->
         List.fold_left check (check acc scrutinee) branches
+    | Constr (_, fields) -> List.fold_left check acc fields
     | _ -> acc
   in
   List.rev (check [] term)
@@ -262,6 +281,8 @@ let count_builtin_applications term =
     | Case (scrutinee, branches) ->
         count scrutinee
         + List.fold_left (fun acc branch -> acc + count branch) 0 branches
+    | Constr (_, fields) ->
+        List.fold_left (fun acc field -> acc + count field) 0 fields
     | _ -> 0
   in
   let total = count term in
@@ -317,6 +338,15 @@ let find_unreachable_code term =
             (ds, hs) branches
         in
         (d, h)
+    | Constr (_, fields) ->
+        let d, h =
+          List.fold_left
+            (fun (d, h) f ->
+              let df, hf = check f in
+              ((fun rest -> d (df rest)), h || hf))
+            ((fun rest -> rest), false) fields
+        in
+        (d, h)
     | Error -> ((fun rest -> rest), true)
     | _ -> ((fun rest -> rest), false)
   in
@@ -337,6 +367,7 @@ let check_error_handling term =
        conditional-presence treatment so the rewrite does not invent a
        MissingErrorHandler warning. *)
     | Case _ -> true
+    | Constr (_, fields) -> List.exists has_error_path fields
     | Apply (f, x) -> has_error_path f || has_error_path x
     | Lambda (_, body) -> has_error_path body
     | Delay t -> has_error_path t
@@ -348,6 +379,24 @@ let check_error_handling term =
   if not (has_error_path term) then
     [MissingErrorHandler "Validator should have at least one error case"]
   else []
+
+(** Negative CIP-85 tags are malformed (flat tag encoding is a nat). *)
+let find_invalid_constr_tags term =
+  let rec check acc term =
+    match term with
+    | TLocated (_, term) -> check acc term
+    | Constr (tag, fields) ->
+        let acc = if tag < 0 then InvalidConstrTag tag :: acc else acc in
+        List.fold_left check acc fields
+    | Apply (f, x) -> check (check acc f) x
+    | Lambda (_, body) -> check acc body
+    | Delay t -> check acc t
+    | Force t -> check acc t
+    | Case (scrutinee, branches) ->
+        List.fold_left check (check acc scrutinee) branches
+    | _ -> acc
+  in
+  List.rev (check [] term)
 
 (** Main structural validation *)
 let validate_structure term =
@@ -364,12 +413,14 @@ let validate_structure term =
   let issues = issues @ count_builtin_applications term in
   let issues = issues @ find_unreachable_code term in
   let issues = issues @ check_error_handling term in
+  let issues = issues @ find_invalid_constr_tags term in
   
   (* Classify by severity *)
   let classify issue =
     match issue with
     | UnusedBinding _ -> Warning
     | FreeVariable _ -> SevError
+    | InvalidConstrTag _ -> SevError
     | DuplicateBinderUnique _ -> SevError
     | RedundantForceDelay -> Warning
     | DeepNesting _ -> Warning
@@ -410,6 +461,8 @@ let string_of_structural_issue = function
       Printf.sprintf "Excessive builtin applications: %d (consider optimizing)" count
   | UnreachableCode desc ->
       Printf.sprintf "Unreachable code: %s" desc
+  | InvalidConstrTag tag ->
+      Printf.sprintf "Invalid CIP-85 constructor tag (must be >= 0): %d" tag
 
 let string_of_structural_result result =
   let error_section = 

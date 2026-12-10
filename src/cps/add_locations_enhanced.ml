@@ -25,6 +25,10 @@ let cps_binding_locations term =
         List.fold_left (walk location) facts args
     | Cps_ast.TIf (condition, yes, no) ->
         walk location (walk location (walk location facts condition) yes) no
+    | Cps_ast.TConstr (_, fields) ->
+        List.fold_left (walk location) facts fields
+    | Cps_ast.TCase (s, branches) ->
+        List.fold_left (walk location) (walk location facts s) branches
     | Cps_ast.TSelect (body, _) | Cps_ast.THalt body -> walk location facts body
   in
   List.rev (walk None [] term)

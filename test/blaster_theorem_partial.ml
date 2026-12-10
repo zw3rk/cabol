@@ -337,11 +337,11 @@ let expect_error ~what = function
    extracts. *)
 let test_cek_un_i_data_shape_sensitivity _ =
   let malformed =
-    E.run (mk_program (U.Apply (U.Builtin U.UnIData, U.Constant (U.Data (U.Constr (Z.zero, []))))))
+    E.run (mk_program (U.Apply (U.Builtin U.UnIData, U.Constant (U.Data ((U.Constr (Z.zero, []) : U.data))))))
   in
   expect_failure ~what:"unIData on Constr data" malformed;
   let empty_constr =
-    E.run (mk_program (U.Apply (U.Builtin U.UnIData, U.Constant (U.Data (U.Constr (Z.of_int 0, []))))))
+    E.run (mk_program (U.Apply (U.Builtin U.UnIData, U.Constant (U.Data ((U.Constr (Z.of_int 0, []) : U.data))))))
   in
   expect_failure ~what:"unIData on empty Constr" empty_constr;
   let well_formed =
@@ -375,19 +375,19 @@ let test_cek_wrong_tag_constr_access_fails _ =
   in
   expect_failure ~what:"unConstrData on I data" malformed;
   expect_error ~what:"tag_of on I data" (P.tag_of (U.I (Z.of_int 4)));
-  expect_ok ~what:"tag_of on Constr" (P.tag_of (U.Constr (Z.of_int 2, [])))
+  expect_ok ~what:"tag_of on Constr" (P.tag_of ((U.Constr (Z.of_int 2, []) : U.data)))
 
 (* Out-of-range field index: Data_project.field_at fails with an explicit
    index/arity message (data_project.ml:17-29); field_int/field_bytes
    additionally fail on wrong-shaped fields (:31-43). *)
 let test_cek_out_of_range_field_index_fails _ =
-  let datum = U.Constr (Z.zero, [ U.I (Z.of_int 7) ]) in
+  let datum = (U.Constr (Z.zero, [ U.I (Z.of_int 7) ]) : U.data) in
   expect_error ~what:"field_at index 9 of arity 1"
     (P.field_at datum ~index:9);
   expect_error ~what:"field_int index 9 of arity 1"
     (P.field_int datum ~index:9);
   expect_error ~what:"field_int on bytes field"
-    (P.field_int (U.Constr (Z.zero, [ U.B (Bytes.of_string "x") ])) ~index:0);
+    (P.field_int ((U.Constr (Z.zero, [ U.B (Bytes.of_string "x") ]) : U.data)) ~index:0);
   expect_ok ~what:"field_int index 0 of arity 1" (P.field_int datum ~index:0)
 
 (* head/tail: empty lists fail on the CEK (eval_reference.ml:473-482), as

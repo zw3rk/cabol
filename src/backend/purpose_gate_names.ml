@@ -18,6 +18,8 @@ let term_names (t : C.term) : (string, unit) Hashtbl.t =
     | C.TPrimApp (_, xs, k) -> add k; List.iter walk xs
     | C.TIf (c, a, b) -> walk c; walk a; walk b
     | C.TSelect (term, _) -> walk term
+    | C.TConstr (_, fields) -> List.iter walk fields
+    | C.TCase (s, branches) -> walk s; List.iter walk branches
     | C.THalt term -> walk term
   in
   walk t;

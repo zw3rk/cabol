@@ -118,10 +118,10 @@ let expect_reject name = function
 (* ScriptContext fixtures (real Plutus V3 Data shapes)                *)
 (* ------------------------------------------------------------------ *)
 
-let nothing = U.Constr (Z.of_int P.Maybe.nothing_tag, [])
+let nothing = (U.Constr (Z.of_int P.Maybe.nothing_tag, []) : U.data)
 
 let no_output_datum =
-  U.Constr (Z.of_int P.OutputDatum.no_datum_tag, [])
+  (U.Constr (Z.of_int P.OutputDatum.no_datum_tag, []) : U.data)
 
 let hex_to_bytes hex =
   let digit = function
@@ -154,39 +154,40 @@ let value_of entries =
        entries)
 
 let txout_script value =
-  U.Constr
+  (U.Constr
     ( Z.of_int P.TxOut.constr_tag,
       [ Fixture.data_ledger_script_address
           ~script_hash:(Bytes.to_string pool_script_hash);
         value;
         no_output_datum;
-        nothing ] )
+        nothing ] ) : U.data)
 
 let txout_pubkey value =
-  U.Constr
+  (U.Constr
     ( Z.of_int P.TxOut.constr_tag,
       [ Fixture.data_ledger_address ~pkh:"a-pkh";
         value;
         no_output_datum;
-        nothing ] )
+        nothing ] ) : U.data)
 
 (* Swap TxInfo.outputs (field P.TxInfo.outputs) of a spending fixture. *)
-let with_outputs outputs ctx =
+let with_outputs outputs (ctx : U.data) =
   match ctx with
   | U.Constr (tag, [ txinfo; redeemer; script_info ]) ->
       let txinfo' =
         match txinfo with
         | U.Constr (txinfo_tag, fields) ->
-            U.Constr
-              ( txinfo_tag,
-                List.mapi
-                  (fun index field ->
-                    if index = P.TxInfo.outputs then U.DataList outputs
-                    else field)
-                  fields )
+            (U.Constr
+               ( txinfo_tag,
+                 List.mapi
+                   (fun index field ->
+                     if index = P.TxInfo.outputs then U.DataList outputs
+                     else field)
+                   fields ) :
+             U.data)
         | _ -> failwith "fixture TxInfo shape changed"
       in
-      U.Constr (tag, [ txinfo'; redeemer; script_info ])
+      (U.Constr (tag, [ txinfo'; redeemer; script_info ]) : U.data)
   | _ -> failwith "fixture ScriptContext shape changed"
 
 let spending_ctx outputs =

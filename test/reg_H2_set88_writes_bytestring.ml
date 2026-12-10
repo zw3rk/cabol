@@ -25,6 +25,8 @@ let rec walk f term =
   | TSelect (e, _) | THalt e -> walk f e
   | TApp (fn, args) -> walk f fn; List.iter (walk f) args
   | TContApp (_, args) | TPrimApp (_, args, _) -> List.iter (walk f) args
+  | TConstr (_, fields) -> List.iter (walk f) fields
+  | TCase (s, branches) -> walk f s; List.iter (walk f) branches
   | TValue _ | TVar _ | TError _ -> ()
 
 let contains_vstring term =

@@ -850,6 +850,9 @@ let rec cps_binders acc = function
       List.fold_left cps_binders acc args
   | Cps_ast.TIf (c, t, e) -> cps_binders (cps_binders (cps_binders acc c) t) e
   | Cps_ast.TSelect (e, _) -> cps_binders acc e
+  | Cps_ast.TConstr (_, fields) -> List.fold_left cps_binders acc fields
+  | Cps_ast.TCase (s, branches) ->
+      List.fold_left cps_binders (cps_binders acc s) branches
   | Cps_ast.THalt t -> cps_binders acc t
 
 let cps_binders_isolated ~label ~source ~budget =

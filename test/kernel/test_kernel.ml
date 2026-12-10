@@ -1040,7 +1040,8 @@ let test_sc_fixture_flat_params _ctxt =
   assert_equal ~printer:string_of_int 0 (List.assoc "redeemer_tag" ps);
   assert_equal ~printer:string_of_int 10 (List.assoc "lovelace_have" ps)
 
-let sc_fixture_parts = function
+let sc_fixture_parts (ctx : Cabol_uplc.Uplc_ast.data) =
+  match ctx with
   | Cabol_uplc.Uplc_ast.Constr
       (sc_tag, [ Cabol_uplc.Uplc_ast.Constr (tx_tag, tx_fields); redeemer; script ])
     ->
@@ -1053,9 +1054,12 @@ let replace_data_field fields index value =
 let replace_sc_txinfo_field ctx index value =
   let open Cabol_uplc.Uplc_ast in
   let sc_tag, tx_tag, tx_fields, redeemer, script = sc_fixture_parts ctx in
-  Constr
-    ( sc_tag,
-      [ Constr (tx_tag, replace_data_field tx_fields index value); redeemer; script ] )
+  (Constr
+     ( sc_tag,
+       [ (Constr (tx_tag, replace_data_field tx_fields index value) :
+          Cabol_uplc.Uplc_ast.data);
+         redeemer; script ] ) :
+   Cabol_uplc.Uplc_ast.data)
 
 let assert_fixture_decode_error label data =
   match Kernel.Sc_fixture.of_script_context_data data with
@@ -1144,47 +1148,59 @@ let test_sc_fixture_decode_fails_closed _ctxt =
   let malformed_script =
     match script with
     | Constr (tag, [ out_ref; _datum ]) ->
-        Constr (tag, [ out_ref; B (Bytes.of_string "not-a-Maybe") ])
+        (Constr (tag, [ out_ref; B (Bytes.of_string "not-a-Maybe") ]) :
+         Cabol_uplc.Uplc_ast.data)
     | _ -> assert_failure "expected Spending ScriptInfo"
   in
   assert_fixture_decode_error "malformed Spending datum"
-    (Constr
-       ( sc_tag,
-         [ Constr (tx_tag, tx_fields); I Z.zero; malformed_script ] ));
+    ((Constr
+        ( sc_tag,
+          [ (Constr (tx_tag, tx_fields) : Cabol_uplc.Uplc_ast.data);
+            I Z.zero; malformed_script ] ) :
+      Cabol_uplc.Uplc_ast.data));
   let int_tx_id_script =
     match script with
     | Constr (tag, [ Constr (ref_tag, [ _tx_id; index ]); datum ]) ->
-        Constr (tag, [ Constr (ref_tag, [ I Z.zero; index ]); datum ])
+        (Constr (tag, [ (Constr (ref_tag, [ I Z.zero; index ]) : Cabol_uplc.Uplc_ast.data); datum ]) :
+         Cabol_uplc.Uplc_ast.data)
     | _ -> assert_failure "expected Spending ScriptInfo with TxOutRef"
   in
   assert_fixture_decode_error "integer substituted for TxId bytes"
-    (Constr
-       ( sc_tag,
-         [ Constr (tx_tag, tx_fields); I Z.zero; int_tx_id_script ] ));
+    ((Constr
+        ( sc_tag,
+          [ (Constr (tx_tag, tx_fields) : Cabol_uplc.Uplc_ast.data);
+            I Z.zero; int_tx_id_script ] ) :
+      Cabol_uplc.Uplc_ast.data));
   let wrong_ref_tag_script =
     match script with
     | Constr (tag, [ Constr (_ref_tag, ref_fields); datum ]) ->
-        Constr (tag, [ Constr (Z.one, ref_fields); datum ])
+        (Constr (tag, [ (Constr (Z.one, ref_fields) : Cabol_uplc.Uplc_ast.data); datum ]) :
+         Cabol_uplc.Uplc_ast.data)
     | _ -> assert_failure "expected Spending ScriptInfo with TxOutRef"
   in
   assert_fixture_decode_error "wrong TxOutRef constructor tag"
-    (Constr
-       ( sc_tag,
-         [ Constr (tx_tag, tx_fields); I Z.zero; wrong_ref_tag_script ] ));
+    ((Constr
+        ( sc_tag,
+          [ (Constr (tx_tag, tx_fields) : Cabol_uplc.Uplc_ast.data);
+            I Z.zero; wrong_ref_tag_script ] ) :
+      Cabol_uplc.Uplc_ast.data));
   let int_beneficiary_script =
     match script with
     | Constr (tag, [ out_ref; Constr (maybe_tag, [ Constr (datum_tag, [ _; deadline ]) ]) ]) ->
-        Constr
-          ( tag,
-            [ out_ref;
-              Constr
-                (maybe_tag, [ Constr (datum_tag, [ I Z.zero; deadline ]) ]) ] )
+        (Constr
+           ( tag,
+             [ out_ref;
+               (Constr
+                  (maybe_tag, [ (Constr (datum_tag, [ I Z.zero; deadline ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data) ] ) :
+         Cabol_uplc.Uplc_ast.data)
     | _ -> assert_failure "expected Spending ScriptInfo with VestingDatum"
   in
   assert_fixture_decode_error "integer substituted for beneficiary bytes"
-    (Constr
-       ( sc_tag,
-         [ Constr (tx_tag, tx_fields); I Z.zero; int_beneficiary_script ] ));
+    ((Constr
+        ( sc_tag,
+          [ (Constr (tx_tag, tx_fields) : Cabol_uplc.Uplc_ast.data);
+            I Z.zero; int_beneficiary_script ] ) :
+      Cabol_uplc.Uplc_ast.data));
   let malformed_outputs =
     match List.nth_opt tx_fields Cabol_common.Plutus_v3.TxInfo.outputs with
     | Some (DataList (Constr (_tag, output_fields) :: rest)) ->
@@ -1205,7 +1221,8 @@ let test_sc_fixture_host_width_fail_closed _ctxt =
   let sc_tag, tx_tag, tx_fields, redeemer, script = sc_fixture_parts base in
   let rebuild ?(sc_tag = sc_tag) ?(tx_tag = tx_tag) ?(redeemer = redeemer)
       ?(script = script) ?(tx_fields = tx_fields) () =
-    Constr (sc_tag, [ Constr (tx_tag, tx_fields); redeemer; script ])
+    (Constr (sc_tag, [ (Constr (tx_tag, tx_fields) : Cabol_uplc.Uplc_ast.data); redeemer; script ]) :
+     Cabol_uplc.Uplc_ast.data)
   in
   assert_fixture_decode_error "huge ScriptContext tag"
     (rebuild ~sc_tag:huge ());
@@ -1214,7 +1231,7 @@ let test_sc_fixture_host_width_fail_closed _ctxt =
     (rebuild ~redeemer:(I huge) ());
   let huge_script_tag =
     match script with
-    | Constr (_, fields) -> Constr (huge, fields)
+    | Constr (_, fields) -> (Constr (huge, fields) : Cabol_uplc.Uplc_ast.data)
     | _ -> assert_failure "expected Spending ScriptInfo"
   in
   assert_fixture_decode_error "huge ScriptInfo tag"
@@ -1232,33 +1249,36 @@ let test_sc_fixture_host_width_fail_closed _ctxt =
   let huge_index_script =
     mutate_spending
       (fun tag ref_tag tx_id _index maybe_tag datum_tag ben deadline ->
-        Constr
-          ( tag,
-            [ Constr (ref_tag, [ B tx_id; I huge ]);
-              Constr
-                (maybe_tag, [ Constr (datum_tag, [ B ben; I deadline ]) ]) ] ))
+        (Constr
+           ( tag,
+             [ (Constr (ref_tag, [ B tx_id; I huge ]) : Cabol_uplc.Uplc_ast.data);
+               (Constr
+                  (maybe_tag, [ (Constr (datum_tag, [ B ben; I deadline ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data) ]) :
+         Cabol_uplc.Uplc_ast.data))
   in
   assert_fixture_decode_error "huge TxOutRef index"
     (rebuild ~script:huge_index_script ());
   let negative_index_script =
     mutate_spending
       (fun tag ref_tag tx_id _index maybe_tag datum_tag ben deadline ->
-        Constr
-          ( tag,
-            [ Constr (ref_tag, [ B tx_id; I Z.minus_one ]);
-              Constr
-                (maybe_tag, [ Constr (datum_tag, [ B ben; I deadline ]) ]) ] ))
+        (Constr
+           ( tag,
+             [ (Constr (ref_tag, [ B tx_id; I Z.minus_one ]) : Cabol_uplc.Uplc_ast.data);
+               (Constr
+                  (maybe_tag, [ (Constr (datum_tag, [ B ben; I deadline ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data) ]) :
+         Cabol_uplc.Uplc_ast.data))
   in
   assert_fixture_decode_error "negative TxOutRef index"
     (rebuild ~script:negative_index_script ());
   let huge_deadline_script =
     mutate_spending
       (fun tag ref_tag tx_id index maybe_tag datum_tag ben _deadline ->
-        Constr
-          ( tag,
-            [ Constr (ref_tag, [ B tx_id; I index ]);
-              Constr
-                (maybe_tag, [ Constr (datum_tag, [ B ben; I huge ]) ]) ] ))
+        (Constr
+           ( tag,
+             [ (Constr (ref_tag, [ B tx_id; I index ]) : Cabol_uplc.Uplc_ast.data);
+               (Constr
+                  (maybe_tag, [ (Constr (datum_tag, [ B ben; I huge ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data) ]) :
+         Cabol_uplc.Uplc_ast.data))
   in
   assert_fixture_decode_error "huge datum deadline"
     (rebuild ~script:huge_deadline_script ());
@@ -1267,13 +1287,13 @@ let test_sc_fixture_host_width_fail_closed _ctxt =
        ~tx_fields:
          (replace_data_field tx_fields
             Cabol_common.Plutus_v3.TxInfo.current_treasury_amount
-            (Constr (huge, [])))
+            ((Constr (huge, []) : Cabol_uplc.Uplc_ast.data)))
        ());
   let output_with value =
-    Constr
+    (Constr
       ( Z.zero,
         [ Constr (Z.zero, []); value; Constr (Z.zero, []);
-          Constr (Z.one, []) ] )
+          Constr (Z.one, []) ] ) : Cabol_uplc.Uplc_ast.data)
   in
   let with_outputs outputs =
     rebuild
@@ -1283,7 +1303,7 @@ let test_sc_fixture_host_width_fail_closed _ctxt =
       ()
   in
   assert_fixture_decode_error "huge teaching Value integer"
-    (with_outputs [ output_with (Constr (Z.zero, [ I huge ])) ]);
+    (with_outputs [ output_with ((Constr (Z.zero, [ I huge ]) : Cabol_uplc.Uplc_ast.data)) ]);
   assert_fixture_decode_error "huge canonical Value integer"
     (with_outputs
        [ output_with
@@ -1294,7 +1314,7 @@ let test_sc_fixture_host_width_fail_closed _ctxt =
   in
   let huge_tag_output =
     match output_with valid_value with
-    | Constr (_, fields) -> Constr (huge, fields)
+    | Constr (_, fields) -> (Constr (huge, fields) : Cabol_uplc.Uplc_ast.data)
     | _ -> assert false
   in
   assert_fixture_decode_error "huge TxOut tag"
@@ -1312,19 +1332,19 @@ let test_sc_fixture_host_purpose_boundary _ctxt =
   let sc_tag, tx_tag, tx_fields, redeemer, _ = sc_fixture_parts base in
   let cases =
     [ (Cabol_common.Plutus_v3.ScriptInfo.rewarding_tag,
-       [ Constr (Z.zero, [ B (Bytes.of_string "cred") ]) ]);
+       [ (Constr (Z.zero, [ B (Bytes.of_string "cred") ]) : Cabol_uplc.Uplc_ast.data) ]);
       (Cabol_common.Plutus_v3.ScriptInfo.certifying_tag,
-       [ I Z.zero; Constr (Z.zero, []) ]);
-      (Cabol_common.Plutus_v3.ScriptInfo.voting_tag, [ Constr (Z.zero, []) ]);
+       [ I Z.zero; (Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data) ]);
+      (Cabol_common.Plutus_v3.ScriptInfo.voting_tag, [ (Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data) ]);
       (Cabol_common.Plutus_v3.ScriptInfo.proposing_tag,
-       [ I Z.zero; Constr (Z.zero, []) ]) ]
+       [ I Z.zero; (Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data) ]) ]
   in
   List.iter
     (fun (tag, fields) ->
       assert_fixture_decode_error "unsupported host purpose"
         (Constr
            ( sc_tag,
-             [ Constr (tx_tag, tx_fields); redeemer; Constr (Z.of_int tag, fields) ] )))
+             [ Constr (tx_tag, tx_fields); redeemer; (Constr (Z.of_int tag, fields) : Cabol_uplc.Uplc_ast.data) ] )))
     cases
 
 (** S1: shared ScriptContext Data blob is non-trivial Constr and roundtrips. *)
@@ -1346,7 +1366,7 @@ let test_sc_fixture_lovelace_in_txinfo_fee _ctxt =
   let open Cabol_uplc.Uplc_ast in
   let fx_ok = Kernel.Sc_fixture.c01_accept_fixture () in
   let fx_bad = Kernel.Sc_fixture.c01_reject_lovelace_fixture () in
-  let fee_of d =
+  let fee_of (d : Cabol_uplc.Uplc_ast.data) =
     match d with
     | Constr (_, [ Constr (_, tx_fields); _; _ ]) -> (
         match List.nth_opt tx_fields 3 with
@@ -1827,33 +1847,33 @@ let test_w6_005_host_width_fail_closed _ctxt =
   let open Cabol_uplc.Uplc_ast in
   let huge = Z.shift_left Z.one 256 in
   let txinfo_with_valid_range valid_range =
-    let fields = List.init 8 (fun _ -> Constr (Z.zero, [])) in
-    Constr
+    let fields = List.init 8 (fun _ -> (Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data)) in
+    (Constr
       ( Z.zero,
         replace_data_field fields Cabol_common.Plutus_v3.TxInfo.valid_range
-          valid_range )
+          valid_range ) : Cabol_uplc.Uplc_ast.data)
   in
   let interval lower =
-    Constr (Z.zero, [ lower; Constr (Z.zero, []) ])
+    (Constr (Z.zero, [ lower; Constr (Z.zero, []) ]) : Cabol_uplc.Uplc_ast.data)
   in
-  let bound extended closure = Constr (Z.zero, [ extended; closure ]) in
+  let bound extended closure = (Constr (Z.zero, [ extended; closure ]) : Cabol_uplc.Uplc_ast.data) in
   assert_sc_predicate_error "huge Extended tag" (fun () ->
       Kernel.Sc_predicates.project_validity_lower
         (txinfo_with_valid_range
            (interval
-              (bound (Constr (huge, [ I Z.zero ])) (Constr (Z.one, []))))));
+              (bound (Constr (huge, [ I Z.zero ])) ((Constr (Z.one, []) : Cabol_uplc.Uplc_ast.data))))));
   assert_sc_predicate_error "huge Closure tag" (fun () ->
       Kernel.Sc_predicates.project_validity_lower
         (txinfo_with_valid_range
            (interval
-              (bound (Constr (Z.one, [ I Z.zero ])) (Constr (huge, []))))));
+              (bound ((Constr (Z.one, [ I Z.zero ]) : Cabol_uplc.Uplc_ast.data)) (Constr (huge, []))))));
   assert_sc_predicate_error "strict max_int lower bound" (fun () ->
       Kernel.Sc_predicates.project_validity_lower
         (txinfo_with_valid_range
            (interval
               (bound
-                 (Constr (Z.one, [ I (Z.of_int max_int) ]))
-                 (Constr (Z.zero, []))))));
+                 ((Constr (Z.one, [ I (Z.of_int max_int) ]) : Cabol_uplc.Uplc_ast.data))
+                 ((Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data))))));
   let expect_lower label expected lower =
     match Kernel.Sc_predicates.project_validity_lower
             (txinfo_with_valid_range (interval lower)) with
@@ -1862,59 +1882,59 @@ let test_w6_005_host_width_fail_closed _ctxt =
   in
   expect_lower "closed max_int lower bound" max_int
     (bound
-       (Constr (Z.one, [ I (Z.of_int max_int) ]))
-       (Constr (Z.one, [])));
+       ((Constr (Z.one, [ I (Z.of_int max_int) ]) : Cabol_uplc.Uplc_ast.data))
+       ((Constr (Z.one, []) : Cabol_uplc.Uplc_ast.data)));
   expect_lower "strict max_int-1 lower bound" max_int
     (bound
-       (Constr (Z.one, [ I (Z.of_int (max_int - 1)) ]))
-       (Constr (Z.zero, [])));
-  let txinfo_fields = List.init 3 (fun _ -> Constr (Z.zero, [])) in
+       ((Constr (Z.one, [ I (Z.of_int (max_int - 1)) ]) : Cabol_uplc.Uplc_ast.data))
+       ((Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data)));
+  let txinfo_fields = List.init 3 (fun _ -> (Constr (Z.zero, []) : Cabol_uplc.Uplc_ast.data)) in
   let malformed_output =
-    Constr
+    (Constr
       ( Z.zero,
         [ Constr (Z.zero, [ Constr (huge, [ B (Bytes.of_string "ben") ]) ]);
-          Constr (Z.zero, []) ] )
+          Constr (Z.zero, []) ] ) : Cabol_uplc.Uplc_ast.data)
   in
   let txinfo =
-    Constr
+    (Constr
       ( Z.zero,
         replace_data_field txinfo_fields Cabol_common.Plutus_v3.TxInfo.outputs
-          (DataList [ malformed_output ]) )
+          (DataList [ malformed_output ]) ) : Cabol_uplc.Uplc_ast.data)
   in
-  let sc = Constr (Z.zero, [ txinfo ]) in
+  let sc = (Constr (Z.zero, [ txinfo ]) : Cabol_uplc.Uplc_ast.data) in
   assert_sc_predicate_error "huge Credential tag" (fun () ->
       Kernel.Sc_predicates.value_paid_to ~sc ~address:"ben");
   let paid_output amount marker =
-    Constr
+    (Constr
       ( Z.zero,
         [ Constr
             ( Z.zero,
               [ Constr (Z.zero, [ B (Bytes.of_string "ben") ]) ] );
           Constr (Z.zero, [ I amount ]);
-          I (Z.of_int marker) ] )
+          I (Z.of_int marker) ] ) : Cabol_uplc.Uplc_ast.data)
   in
   let overflowing_txinfo =
-    Constr
+    (Constr
       ( Z.zero,
         replace_data_field txinfo_fields Cabol_common.Plutus_v3.TxInfo.outputs
           (DataList
              [ paid_output (Z.of_int max_int) 0;
-               paid_output Z.one 1 ]))
+               paid_output Z.one 1 ])) : Cabol_uplc.Uplc_ast.data)
   in
   assert_sc_predicate_error "aggregate paid value exceeds host width" (fun () ->
       Kernel.Sc_predicates.value_paid_to
-        ~sc:(Constr (Z.zero, [ overflowing_txinfo ])) ~address:"ben");
+        ~sc:((Constr (Z.zero, [ overflowing_txinfo ]) : Cabol_uplc.Uplc_ast.data)) ~address:"ben");
   let paid_context amounts =
     let outputs =
       List.mapi (fun marker amount -> paid_output amount marker) amounts
     in
     let txinfo =
-      Constr
+      (Constr
         ( Z.zero,
           replace_data_field txinfo_fields
-            Cabol_common.Plutus_v3.TxInfo.outputs (DataList outputs) )
+            Cabol_common.Plutus_v3.TxInfo.outputs (DataList outputs) ) : Cabol_uplc.Uplc_ast.data)
     in
-    Constr (Z.zero, [ txinfo ])
+    (Constr (Z.zero, [ txinfo ]) : Cabol_uplc.Uplc_ast.data)
   in
   assert_sc_predicate_error "aggregate paid value underflows host width"
     (fun () ->

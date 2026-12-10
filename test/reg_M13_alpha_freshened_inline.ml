@@ -48,6 +48,7 @@ let collect_binders term =
     | U.Case (scrutinee, branches) ->
         walk scrutinee;
         List.iter walk branches
+    | U.Constr (_, fields) -> List.iter walk fields
     | U.Var _ | U.Constant _ | U.Builtin _ | U.Error -> ()
   in
   walk term;

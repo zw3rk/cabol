@@ -204,6 +204,9 @@ let test_cps_fold_truncates _ =
         contains_vint n f || List.exists (contains_vint n) args
     | Cps_ast.TContApp (_, args) -> List.exists (contains_vint n) args
     | Cps_ast.TPrimApp (_, args, _) -> List.exists (contains_vint n) args
+    | Cps_ast.TConstr (_, fields) -> List.exists (contains_vint n) fields
+    | Cps_ast.TCase (s, branches) ->
+        contains_vint n s || List.exists (contains_vint n) branches
     | Cps_ast.TVar _ | Cps_ast.TValue _ | Cps_ast.TError _ -> false
   in
   assert_bool

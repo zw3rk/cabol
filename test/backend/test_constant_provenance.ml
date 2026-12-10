@@ -25,6 +25,7 @@ let rec erase = function
   | U.Delay body -> U.Delay (erase body)
   | U.Force body -> U.Force (erase body)
   | U.Case (c, bs) -> U.Case (erase c, List.map erase bs)
+  | U.Constr (tag, fields) -> U.Constr (tag, List.map erase fields)
   | (U.Var _ | U.Constant _ | U.Builtin _ | U.Error) as term -> term
 
 let text term = Cabol_uplc.Uplc_pp.string_of_program_compact (U.mk_program term)

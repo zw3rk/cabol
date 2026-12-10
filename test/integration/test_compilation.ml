@@ -13,6 +13,11 @@ let compile_file filename =
         | Cabol_cps.Cps_ast.TSelect _ -> true
         | Cabol_cps.Cps_ast.TLet (_, _, body) -> _uses_field_access body
         | Cabol_cps.Cps_ast.TIf (_, t, e) -> _uses_field_access t || _uses_field_access e
+        | Cabol_cps.Cps_ast.TConstr (_, fields) ->
+            List.exists _uses_field_access fields
+        | Cabol_cps.Cps_ast.TCase (s, branches) ->
+            _uses_field_access s
+            || List.exists _uses_field_access branches
         | Cabol_cps.Cps_ast.TContApp _ | Cabol_cps.Cps_ast.TApp _
         | Cabol_cps.Cps_ast.TPrimApp _ | Cabol_cps.Cps_ast.TLetCont _
         | Cabol_cps.Cps_ast.TVar _

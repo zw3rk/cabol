@@ -84,7 +84,7 @@ let assert_arity_reject ~label ~group artifact data =
 
 let z = Z.of_int
 let i n = U.I (z n)
-let constr tag fields = U.Constr (z tag, fields)
+let constr tag fields = (U.Constr (z tag, fields) : U.data)
 
 (* A declared PAYMENT-KEY-HASH is 28 bytes: the fixture's 19-byte stand-in
    beneficiary is replaced by a 28-byte hash. *)
@@ -101,27 +101,32 @@ let base_ctx () =
 
 (** Replace the spent reference and the Maybe datum of the spending
     script info. *)
-let with_si f g = function
+let with_si f g (ctx : U.data) =
+  match ctx with
   | U.Constr (t, [ a; b; U.Constr (st, [ r; m ]) ]) ->
-      U.Constr (t, [ a; b; U.Constr (st, [ f r; g m ]) ])
+      (U.Constr (t, [ a; b; (U.Constr (st, [ f r; g m ]) : U.data) ]) : U.data)
   | _ -> assert_failure "not a spending ScriptContext"
 
 let id x = x
 let with_ref f = with_si f id
 let with_maybe g = with_si id g
 
-let add_field = function
-  | U.Constr (t, fields) -> U.Constr (t, fields @ [ i 0 ])
+let add_field (d : U.data) =
+  match d with
+  | U.Constr (t, fields) -> (U.Constr (t, fields @ [ i 0 ]) : U.data)
   | other -> other
 
-let drop_field = function
+let drop_field (d : U.data) =
+  match d with
   | U.Constr (t, fields) when fields <> [] ->
-      U.Constr (t, List.filteri (fun k _ -> k < List.length fields - 1) fields)
+      (U.Constr (t, List.filteri (fun k _ -> k < List.length fields - 1) fields) :
+       U.data)
   | other -> other
 
 (** Just (datum) -> Just (f datum). *)
-let map_just f = function
-  | U.Constr (t, [ d ]) -> U.Constr (t, [ f d ])
+let map_just f (d0 : U.data) =
+  match d0 with
+  | U.Constr (t, [ d ]) -> (U.Constr (t, [ f d ]) : U.data)
   | other -> other
 
 let test_locked_fixture _ =

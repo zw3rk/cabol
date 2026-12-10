@@ -183,7 +183,9 @@ and parse_map raw ~depth header start =
 
 and parse_tag raw ~depth header start tag =
   let* payload, next = parse_data raw ~depth:(depth + 1) header.next in
-  let constructor index fields = Ok (Data.Constr (index, fields), next) in
+  let constructor (index : Z.t) fields =
+    Ok ((Data.Constr (index, fields) : Data.data), next)
+  in
   if Z.geq tag (Z.of_int 121) && Z.leq tag (Z.of_int 127) then
     match payload with
     | Data.DataList fields -> constructor Z.(tag - of_int 121) fields

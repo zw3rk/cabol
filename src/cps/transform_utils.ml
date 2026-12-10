@@ -1272,6 +1272,10 @@ let cbl84_body_exit_installs ?resolve_call names body_term =
     | TSelect (e, _) -> go lits live e
     | THalt t -> go lits live t
     | TVar _ | TValue _ | TError _ -> ()
+    | TConstr (_, fields) -> List.iter (go lits live) fields
+    | TCase (s, branches) ->
+        go lits live s;
+        List.iter (go lits live) branches
     | TLocated _ -> ()
   in
   go [] true body_term;

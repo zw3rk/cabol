@@ -75,7 +75,7 @@ let for_each_constr f =
       List.iter
         (fun (fields_name, fields) ->
           let label = Printf.sprintf "Constr %d (%s)" tag fields_name in
-          f ~label ~tag (U.Constr (Z.of_int tag, fields)))
+          f ~label ~tag ((U.Constr (Z.of_int tag, fields) : U.data)))
         field_sets)
     tags
 

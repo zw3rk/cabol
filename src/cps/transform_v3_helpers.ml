@@ -1555,6 +1555,9 @@ let resolve_txinfo_sharing ~txinfo_name body =
     | TIf (c, a, b) ->
         binds_name name c || binds_name name a || binds_name name b
     | TSelect (r, _) -> binds_name name r
+    | TConstr (_, fields) -> List.exists (binds_name name) fields
+    | TCase (s, branches) ->
+        binds_name name s || List.exists (binds_name name) branches
     | THalt v -> binds_name name v
   in
   (* Replace free [old_var] by [repl] in [t]. Stops at binders of
@@ -1601,6 +1604,12 @@ let resolve_txinfo_sharing ~txinfo_name body =
             subst_var ~old_var ~repl ~repl_root a,
             subst_var ~old_var ~repl ~repl_root b )
     | TSelect (r, field) -> TSelect (subst_var ~old_var ~repl ~repl_root r, field)
+    | TConstr (tag, fields) ->
+        TConstr (tag, List.map (subst_var ~old_var ~repl ~repl_root) fields)
+    | TCase (s, branches) ->
+        TCase
+          ( subst_var ~old_var ~repl ~repl_root s,
+            List.map (subst_var ~old_var ~repl ~repl_root) branches )
     | THalt v -> THalt (subst_var ~old_var ~repl ~repl_root v)
   in
   (* A legacy decode of the entry root: [UnConstrData] of the root
@@ -1696,6 +1705,10 @@ let resolve_txinfo_sharing ~txinfo_name body =
     | TIf (c, a, b) ->
         TIf (go ~nbinds ~fbinds c, go ~nbinds ~fbinds a, go ~nbinds ~fbinds b)
     | TSelect (r, field) -> TSelect (go ~nbinds ~fbinds r, field)
+    | TConstr (tag, fields) ->
+        TConstr (tag, List.map (go ~nbinds ~fbinds) fields)
+    | TCase (s, branches) ->
+        TCase (go ~nbinds ~fbinds s, List.map (go ~nbinds ~fbinds) branches)
     | THalt v -> THalt (go ~nbinds ~fbinds v)
   in
   go ~nbinds:0 ~fbinds:0 body
@@ -1848,6 +1861,12 @@ let rec replace_var_ref old_var new_var = function
           replace_var_ref old_var new_var else_body )
   | TSelect (record, field) ->
       TSelect (replace_var_ref old_var new_var record, field)
+  | TConstr (tag, fields) ->
+      TConstr (tag, List.map (replace_var_ref old_var new_var) fields)
+  | TCase (s, branches) ->
+      TCase
+        ( replace_var_ref old_var new_var s,
+          List.map (replace_var_ref old_var new_var) branches )
   | THalt value -> THalt (replace_var_ref old_var new_var value)
 
 let with_script_credential ctx ~hash_data_term ~hash_var ~script_cred body =

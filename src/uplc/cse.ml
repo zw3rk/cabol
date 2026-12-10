@@ -41,6 +41,10 @@ let rec free_vars = function
       List.fold_left
         (fun acc branch -> NameSet.union acc (free_vars branch))
         (free_vars scrutinee) branches
+  | Constr (_, fields) ->
+      List.fold_left
+        (fun acc field -> NameSet.union acc (free_vars field))
+        NameSet.empty fields
   | Constant _ | Error | Builtin _ -> NameSet.empty
 
 (** Structural comparison for UPLC terms — used as Map key.
@@ -80,6 +84,10 @@ let rec compare_term a b =
   | Delay _, _ -> -1 | _, Delay _ -> 1
   | Force t1, Force t2 -> compare_term t1 t2
   | Force _, _ -> -1 | _, Force _ -> 1
+  | Constr (t1, fs1), Constr (t2, fs2) ->
+      let c = Int.compare t1 t2 in
+      if c <> 0 then c else compare_branch_lists fs1 fs2
+  | Constr _, _ -> -1 | _, Constr _ -> 1
   | Case (c1, bs1), Case (c2, bs2) ->
       let c = compare_term c1 c2 in
       if c <> 0 then c else compare_branch_lists bs1 bs2
@@ -117,6 +125,7 @@ let rec is_pure = function
   | Force t -> is_pure t
   | Case (scrutinee, branches) ->
       is_pure scrutinee && List.for_all is_pure branches
+  | Constr (_, fields) -> List.for_all is_pure fields
   | Var _ | Constant _ | Builtin _ -> true
 
 (* DEF-A-04: the may-fail table used to be duplicated here byte-for-byte,
@@ -149,6 +158,7 @@ let rec uses_name name = function
   | Force t -> uses_name name t
   | Case (scrutinee, branches) ->
       uses_name name scrutinee || List.exists (uses_name name) branches
+  | Constr (_, fields) -> List.exists (uses_name name) fields
   | Constant _ | Error | Builtin _ -> false
 
 (** Order shared bindings so that a definition referencing another
@@ -215,6 +225,8 @@ let rec weight = function
   | Case (scrutinee, branches) ->
       1 + weight scrutinee
       + List.fold_left (fun acc branch -> acc + weight branch) 0 branches
+  | Constr (_, fields) ->
+      1 + List.fold_left (fun acc field -> acc + weight field) 0 fields
 
 (** Minimum weight for a subterm to be a CSE candidate.
     Below this, the let-binding overhead outweighs the sharing benefit. *)
@@ -232,6 +244,8 @@ let rec has_subterm haystack needle =
   | Case (scrutinee, branches) ->
       has_subterm scrutinee needle
       || List.exists (fun branch -> has_subterm branch needle) branches
+  | Constr (_, fields) ->
+      List.exists (fun field -> has_subterm field needle) fields
   | Var _ | Constant _ | Builtin _ | Error -> false
 
 (** Normalize a term by renaming all lambda-bound variables to canonical
@@ -257,6 +271,7 @@ let normalize_term term =
     | Force t -> Force (go env t)
     | Case (scrutinee, branches) ->
         Case (go env scrutinee, List.map (go env) branches)
+    | Constr (tag, fields) -> Constr (tag, List.map (go env) fields)
     | t -> t
   in
   go [] term
@@ -290,6 +305,8 @@ let spine_norms term =
     (* PV11: a case scrutinee is always evaluated; branches are
        conditional like Delay/Lambda bodies, so they stay off the spine. *)
     | Case (scrutinee, _) -> walk scrutinee
+    (* PV11/CIP-85: Constr fields are strict, like Apply operands. *)
+    | Constr (_, fields) -> List.iter walk fields
     | Delay _ | Lambda _ | Var _ | Constant _ | Error | Builtin _ -> ()
   in
   walk (strip term);
@@ -326,6 +343,7 @@ let apply_cse term =
     | Case (scrutinee, branches) ->
         walk scrutinee;
         List.iter walk branches
+    | Constr (_, fields) -> List.iter walk fields
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
   walk term;
@@ -401,6 +419,8 @@ let apply_cse term =
       | Force t -> Force (replace t)
       | Case (scrutinee, branches) ->
           Case (replace scrutinee, List.map replace branches)
+      | Constr (tag, fields) ->
+          Constr (tag, List.map replace fields)
       | t -> t
     in
     let body = replace term in

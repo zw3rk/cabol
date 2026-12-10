@@ -211,6 +211,11 @@ let rec integer_origins origin = function
   | C.TApp (f,args) -> integer_origins origin f @ List.concat_map (integer_origins origin) args
   | C.TContApp (_,args) | C.TPrimApp (_,args,_) -> List.concat_map (integer_origins origin) args
   | C.TIf (a,b,c) -> List.concat_map (integer_origins origin) [a;b;c]
+    | C.TConstr (_, fields) ->
+        List.concat_map (integer_origins origin) fields
+    | C.TCase (s, branches) ->
+        integer_origins origin s
+        @ List.concat_map (integer_origins origin) branches
   | C.TSelect (a,_) | C.THalt a -> integer_origins origin a
 
 let test_value_and_range_desugaring _ =
@@ -241,6 +246,10 @@ let rec value_origins origin = function
   | C.TApp (f,args) -> value_origins origin f @ List.concat_map (value_origins origin) args
   | C.TContApp (_,args) | C.TPrimApp (_,args,_) -> List.concat_map (value_origins origin) args
   | C.TIf (a,b,c) -> List.concat_map (value_origins origin) [a;b;c]
+    | C.TConstr (_, fields) -> List.concat_map (value_origins origin) fields
+    | C.TCase (s, branches) ->
+        value_origins origin s
+        @ List.concat_map (value_origins origin) branches
   | C.TSelect (a,_) | C.THalt a -> value_origins origin a
 
 let test_scalar_scope_and_explicit_use _ =
@@ -393,6 +402,11 @@ let test_display_loop _ =
     | C.TApp (f,args) -> trace_arguments origin f @ List.concat_map (trace_arguments origin) args
     | C.TContApp (_,args) | C.TPrimApp (_,args,_) -> List.concat_map (trace_arguments origin) args
     | C.TIf (a,b,c) -> List.concat_map (trace_arguments origin) [a;b;c]
+    | C.TConstr (_, fields) ->
+        List.concat_map (trace_arguments origin) fields
+    | C.TCase (s, branches) ->
+        trace_arguments origin s
+        @ List.concat_map (trace_arguments origin) branches
     | C.TSelect (a,_) | C.THalt a -> trace_arguments origin a
   in
   assert_equal ~msg:"actual DISPLAY operand keeps its parsed statement use"

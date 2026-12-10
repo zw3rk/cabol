@@ -160,6 +160,9 @@ let rec analyze_field_access (term : term) : (string * field_path) list =
       @ analyze_field_access then_term
       @ analyze_field_access else_term
   | THalt t -> analyze_field_access t
+  | TConstr (_, fields) -> List.concat_map analyze_field_access fields
+  | TCase (s, branches) ->
+      analyze_field_access s @ List.concat_map analyze_field_access branches
   | TValue _ | TVar _ | TError _ -> []
 
 (** Check if a field is actually used in the program *)

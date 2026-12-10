@@ -62,20 +62,20 @@ let compile_and_eval_data ~level ~sc source =
 
 (* Swap the c01 fixture's datum for an array datum:
    Constr 0 [ elements; I index; I expected ]. *)
-let with_datum elements idx expected sc =
+let with_datum elements idx expected (sc : Cabol_uplc.Uplc_ast.data) =
   let open Cabol_uplc.Uplc_ast in
   let datum =
-    Constr (Z.zero,
-      [ DataList elements; I (Z.of_int idx); I (Z.of_int expected) ])
+    (Constr (Z.zero,
+      [ DataList elements; I (Z.of_int idx); I (Z.of_int expected) ]) : Cabol_uplc.Uplc_ast.data)
   in
   match sc with
   | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
-      Constr (t, [ txinfo; red;
-                   Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+      (Constr (t, [ txinfo; red;
+                   (Constr (t2, [ oref; (Constr (Z.zero, [ datum ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data)
   | _ -> failwith "c01 fixture shape changed"
 
 let int_elem v = Cabol_uplc.Uplc_ast.I (Z.of_int v)
-let rec_elem v = Cabol_uplc.Uplc_ast.Constr (Z.zero, [ int_elem v ])
+let rec_elem v = (Cabol_uplc.Uplc_ast.Constr (Z.zero, [ int_elem v ]) : Cabol_uplc.Uplc_ast.data)
 
 (* Flat-array datum: the OCCURS array itself is elementary, so each
    element is a plain [I n]. *)
@@ -263,7 +263,7 @@ let test_b05_optimizer_no_stack_overflow _ =
 
 let nested_elem v =
   let open Cabol_uplc.Uplc_ast in
-  Constr (Z.zero, [ Constr (Z.zero, [ int_elem v ]) ])
+  (Constr (Z.zero, [ Constr (Z.zero, [ int_elem v ]) ]) : Cabol_uplc.Uplc_ast.data)
 
 let sc_nested values idx expected =
   with_datum (List.map nested_elem values) idx expected (default_sc ())
@@ -325,7 +325,7 @@ let test_lane64_nested_reject_twins _ =
   let open Cabol_uplc.Uplc_ast in
   let sc_wrong_kind =
     with_datum
-      [ Constr (Z.zero, [ int_elem 5 ]); Constr (Z.zero, [ int_elem 7 ]) ]
+      [ (Constr (Z.zero, [ int_elem 5 ]) : Cabol_uplc.Uplc_ast.data); (Constr (Z.zero, [ int_elem 7 ]) : Cabol_uplc.Uplc_ast.data) ]
       1 5 (default_sc ())
   in
   check_rejects "lane64 nested wrong kind"
@@ -336,14 +336,14 @@ let test_lane64_nested_reject_twins _ =
   (* G field is not a list at all *)
   let sc_not_a_list =
     let datum =
-      Constr
+      (Constr
         (Z.zero,
-         [ Constr (Z.zero, [ int_elem 5 ]); I (Z.of_int 1); I (Z.of_int 5) ])
+         [ Constr (Z.zero, [ int_elem 5 ]); I (Z.of_int 1); I (Z.of_int 5) ]) : Cabol_uplc.Uplc_ast.data)
     in
     match default_sc () with
     | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
-        Constr
-          (t, [ txinfo; red; Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+        (Constr
+           (t, [ txinfo; red; (Constr (t2, [ oref; (Constr (Z.zero, [ datum ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data)
     | _ -> failwith "c01 fixture shape changed"
   in
   check_rejects "lane64 nested G not a list"
@@ -358,16 +358,16 @@ let test_lane64_nested_reject_twins _ =
    to keep the datum piece a single table. *)
 let depth3_elem v =
   let open Cabol_uplc.Uplc_ast in
-  Constr
-    (Z.zero, [ Constr (Z.zero, [ Constr (Z.zero, [ int_elem v ]) ]) ])
+  (Constr
+    (Z.zero, [ Constr (Z.zero, [ Constr (Z.zero, [ int_elem v ]) ]) ]) : Cabol_uplc.Uplc_ast.data)
 
 let sc_depth3 values =
   let open Cabol_uplc.Uplc_ast in
   let datum = DataList (List.map depth3_elem values) in
   match default_sc () with
   | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
-      Constr
-        (t, [ txinfo; red; Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+      (Constr
+         (t, [ txinfo; red; (Constr (t2, [ oref; (Constr (Z.zero, [ datum ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data)
   | _ -> failwith "c01 fixture shape changed"
 
 let depth3_src ~exp =
@@ -413,10 +413,13 @@ let test_lane64_depth3 _ =
    per level. *)
 let oo_elem hvals =
   let open Cabol_uplc.Uplc_ast in
-  Constr
+  (Constr
     (Z.zero,
      [ DataList
-         (List.map (fun v -> Constr (Z.zero, [ int_elem v ])) hvals) ])
+         (List.map
+            (fun v ->
+              (Constr (Z.zero, [ int_elem v ]) : Cabol_uplc.Uplc_ast.data))
+            hvals) ]) : Cabol_uplc.Uplc_ast.data)
 
 let oo_hdr =
   hdr
@@ -616,39 +619,42 @@ PROCEDURE DIVISION.
    [oo_elem] above. *)
 let base2_gelem hvals =
   let open Cabol_uplc.Uplc_ast in
-  Constr
+  (Constr
     (Z.zero,
      [ DataList
-         (List.map (fun v -> Constr (Z.zero, [ int_elem v ])) hvals) ])
+         (List.map
+            (fun v ->
+              (Constr (Z.zero, [ int_elem v ]) : Cabol_uplc.Uplc_ast.data))
+            hvals) ]) : Cabol_uplc.Uplc_ast.data)
 
 let sc_base2 gvals =
   let open Cabol_uplc.Uplc_ast in
   let datum = DataList (List.map base2_gelem gvals) in
   match default_sc () with
   | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
-      Constr
-        (t, [ txinfo; red; Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+      (Constr
+         (t, [ txinfo; red; (Constr (t2, [ oref; (Constr (Z.zero, [ datum ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data)
   | _ -> failwith "c01 fixture shape changed"
 
 let base3_jelem v =
   let open Cabol_uplc.Uplc_ast in
-  Constr (Z.zero, [ int_elem v ])
+  (Constr (Z.zero, [ int_elem v ]) : Cabol_uplc.Uplc_ast.data)
 
 let base3_helem jvals =
   let open Cabol_uplc.Uplc_ast in
-  Constr (Z.zero, [ DataList (List.map base3_jelem jvals) ])
+  (Constr (Z.zero, [ DataList (List.map base3_jelem jvals) ]) : Cabol_uplc.Uplc_ast.data)
 
 let base3_gelem hvals =
   let open Cabol_uplc.Uplc_ast in
-  Constr (Z.zero, [ DataList (List.map base3_helem hvals) ])
+  (Constr (Z.zero, [ DataList (List.map base3_helem hvals) ]) : Cabol_uplc.Uplc_ast.data)
 
 let sc_base3 gvals =
   let open Cabol_uplc.Uplc_ast in
   let datum = DataList (List.map base3_gelem gvals) in
   match default_sc () with
   | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
-      Constr
-        (t, [ txinfo; red; Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+      (Constr
+         (t, [ txinfo; red; (Constr (t2, [ oref; (Constr (Z.zero, [ datum ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data)
   | _ -> failwith "c01 fixture shape changed"
 
 let base3_vals =
@@ -700,13 +706,13 @@ let test_lane64_base_root_reject_twins _ =
   let open Cabol_uplc.Uplc_ast in
   let sc_wrong_kind =
     let datum =
-      DataList [ Constr (Z.zero, [ int_elem 5 ]); base2_gelem [ 21; 22; 23 ] ]
+      DataList [ (Constr (Z.zero, [ int_elem 5 ]) : Cabol_uplc.Uplc_ast.data); base2_gelem [ 21; 22; 23 ] ]
     in
     match default_sc () with
     | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
-        Constr
-          (t,
-           [ txinfo; red; Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+        (Constr
+           (t,
+            [ txinfo; red; (Constr (t2, [ oref; (Constr (Z.zero, [ datum ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data) ]) : Cabol_uplc.Uplc_ast.data)
     | _ -> failwith "c01 fixture shape changed"
   in
   check_rejects "lane64 base-root wrong kind"

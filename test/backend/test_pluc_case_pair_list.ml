@@ -93,6 +93,10 @@ let rec pluc_term = function
   | U.Case (s, bs) ->
       Printf.sprintf "(case %s %s)" (pluc_term s)
         (String.concat " " (List.map pluc_term bs))
+  | U.Constr (tag, []) -> Printf.sprintf "(constr %d)" tag
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "(constr %d %s)" tag
+        (String.concat " " (List.map pluc_term fields))
   | U.Delay _ | U.Error | U.TLocated _ ->
       assert_failure "pluc_term: shape outside this suite"
 

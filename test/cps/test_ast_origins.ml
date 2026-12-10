@@ -19,6 +19,8 @@ let rec locations term =
     | C.TApp (f,args) -> locations f @ List.concat_map locations args
     | C.TContApp (_,args) | C.TPrimApp (_,args,_) -> List.concat_map locations args
     | C.TIf (a,b,c) -> locations a @ locations b @ locations c
+    | C.TConstr (_, fields) -> List.concat_map locations fields
+    | C.TCase (s, branches) -> locations s @ List.concat_map locations branches
     | C.TSelect (a,_) | C.THalt a -> locations a
   in children
 

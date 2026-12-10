@@ -12,6 +12,7 @@ type structural_issue =
   | MissingDelayInRecursion
   | ExcessiveBuiltinApplications of int
   | UnreachableCode of string
+  | InvalidConstrTag of int
 
 type issue_severity = Warning | SevError
 

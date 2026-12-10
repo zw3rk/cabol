@@ -63,6 +63,14 @@ let rec free_conts bound = function
       S.union (free_conts bound c)
         (S.union (free_conts bound t) (free_conts bound e))
   | TSelect (e, _) -> free_conts bound e
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc t -> S.union acc (free_conts bound t))
+        S.empty fields
+  | TCase (s, branches) ->
+      List.fold_left
+        (fun acc t -> S.union acc (free_conts bound t))
+        (free_conts bound s) branches
   | THalt t -> free_conts bound t
 
 (** Free variables with the nearest enclosing source location of
@@ -147,6 +155,15 @@ let rec free_var_locs bound acc enclosing = function
       let acc = free_var_locs bound acc enclosing t in
       free_var_locs bound acc enclosing e
   | TSelect (e, _) -> free_var_locs bound acc enclosing e
+  | TConstr (_, fields) ->
+      List.fold_left
+        (fun acc t -> free_var_locs bound acc enclosing t)
+        acc fields
+  | TCase (s, branches) ->
+      let acc = free_var_locs bound acc enclosing s in
+      List.fold_left
+        (fun acc t -> free_var_locs bound acc enclosing t)
+        acc branches
   | THalt t -> free_var_locs bound acc enclosing t
   | TError _ -> acc
 

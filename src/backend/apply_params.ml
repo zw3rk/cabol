@@ -515,6 +515,7 @@ let subst_constant (name : Uplc_ast.name) (c : Uplc_ast.constant)
     | Apply (f, a) -> Apply (go f, go a)
     | Delay b -> Delay (go b)
     | Force b -> Force (go b)
+    | Constr (tag, fs) -> Constr (tag, List.map go fs)
     | Case (c, bs) -> Case (go c, List.map go bs)
     | (Constant _ | Builtin _ | Error) as t -> t
   in

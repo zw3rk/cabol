@@ -65,6 +65,7 @@ type primop =
   | PListNth
   | PHeadList
   | PTailList
+  | PDropList (* Integer -> List a -> List a (DropList builtin, 1 force) *)
   (* Cryptographic operations *)
   | PSha256
   | PSha3_256
@@ -161,6 +162,8 @@ type term =
     (* Primitive operation with continuation *)
   | TIf of term * term * term (* Conditional: if test then term1 else term2 *)
   | TSelect of term * string (* Record field selection *)
+  | TConstr of int * term list (* CIP-85 constructor: tag >= 0, strict fields *)
+  | TCase of term * term list (* PV11 case: scrutinee plus branches *)
   | THalt of term (* Terminate with a value *)
   | TError of string
   (* Error with message *)
@@ -215,6 +218,10 @@ let rec strip_locations = function
           strip_locations when_true,
           strip_locations when_false )
   | TSelect (term, field) -> TSelect (strip_locations term, field)
+  | TConstr (tag, fields) ->
+      TConstr (tag, List.map strip_locations fields)
+  | TCase (scrutinee, branches) ->
+      TCase (strip_locations scrutinee, List.map strip_locations branches)
   | THalt term -> THalt (strip_locations term)
   | (TValue _ | TVar _ | TError _) as term -> term
 

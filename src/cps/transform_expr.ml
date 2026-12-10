@@ -3477,6 +3477,10 @@ let check_cbl84_flow_scope ctx body =
                 walk (push_loop_exits scope exits) cur t;
                 walk scope cur e)
         | TSelect (e, _) -> walk scope cur e
+        | TConstr (_, fields) -> List.iter (walk scope cur) fields
+        | TCase (s, branches) ->
+            walk scope cur s;
+            List.iter (walk scope cur) branches
         | THalt t -> walk scope cur t)
       and eval_search_anchors scope node =
         (* Lane 69 r11 (review r10 B1, rule FIX-4): every SEARCH
@@ -5917,6 +5921,8 @@ let tag_write_binders_deep ctx ~target name term =
     | TSelect (e, _) -> go e
     | TLocated (_, inner) -> go inner
     | THalt x -> go x
+    | TConstr (_, fields) -> List.iter go fields
+    | TCase (s, branches) -> go s; List.iter go branches
     | TValue _ | TVar _ | TError _ -> ()
   in
   go term

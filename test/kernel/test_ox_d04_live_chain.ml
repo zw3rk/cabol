@@ -45,19 +45,23 @@ let field fields index label =
   | Some value -> value
   | None -> assert_failure (Printf.sprintf "missing TxInfo.%s" label)
 
-let assert_list label = function
+let assert_list label (d : Data.data) =
+  match d with
   | Data.DataList _ -> ()
   | _ -> assert_failure (label ^ " must be a Plutus Data list")
 
-let assert_map label = function
+let assert_map label (d : Data.data) =
+  match d with
   | Data.Map _ -> ()
   | _ -> assert_failure (label ^ " must be a Plutus Data map")
 
-let assert_constr label = function
+let assert_constr label (d : Data.data) =
+  match d with
   | Data.Constr _ -> ()
   | _ -> assert_failure (label ^ " must be a Plutus Data constructor")
 
-let assert_integer label = function
+let assert_integer label (d : Data.data) =
+  match d with
   | Data.I _ -> ()
   | _ -> assert_failure (label ^ " must be a Plutus Data integer")
 
@@ -78,17 +82,19 @@ let string_of_hex value =
   | Ok bytes -> Bytes.to_string bytes
   | Error error -> assert_failure (Decoder.error_to_string error)
 
-let public_key_outputs = function
+let public_key_outputs (d : Data.data) =
+  match d with
   | Data.Constr (_, Data.Constr (_, fields) :: _) -> (
       match field fields P.TxInfo.outputs "outputs" with
       | Data.DataList outputs ->
           List.filter_map
             (function
-              | Data.Constr
-                  ( _,
-                    Data.Constr
-                      (_, Data.Constr (credential_tag, [ Data.B pkh ]) :: _)
-                    :: value :: _ )
+              | (Data.Constr
+                   ( _,
+                     Data.Constr
+                       (_, Data.Constr (credential_tag, [ Data.B pkh ]) :: _)
+                     :: value :: _ ) :
+                 Data.data)
                 when Z.equal credential_tag Z.zero -> (
                   match Cabol_kernel.Sc_fixture.project_lovelace_from_value value with
                   | Ok lovelace -> Some (Bytes.to_string pkh, lovelace)
@@ -98,11 +104,13 @@ let public_key_outputs = function
       | _ -> assert_failure "outputs must be a list")
   | _ -> assert_failure "expected ScriptContext with TxInfo"
 
-let txinfo_fields = function
+let txinfo_fields (ctx : Data.data) =
+  match ctx with
   | Data.Constr (_, Data.Constr (_, fields) :: _) -> fields
   | _ -> assert_failure "expected ScriptContext with TxInfo"
 
-let container_size label = function
+let container_size label (d : Data.data) =
+  match d with
   | Data.DataList values -> List.length values
   | Data.Map entries -> List.length entries
   | _ -> assert_failure (label ^ " must be a list or map")
@@ -111,7 +119,7 @@ let assert_field_size fields index label expected =
   assert_equal ~msg:label ~printer:string_of_int expected
     (container_size label (field fields index label))
 
-let assert_purpose_shape purpose_tag purpose_fields =
+let assert_purpose_shape purpose_tag (purpose_fields : Data.data list) =
   if purpose_tag = P.ScriptInfo.spending_tag then
     match purpose_fields with
     | [ Data.Constr (_, [ Data.B tx_id; Data.I output_index ]);
@@ -141,7 +149,8 @@ let assert_purpose_shape purpose_tag purpose_fields =
     | _ -> assert_failure "rewarding purpose payload has a non-ledger shape"
   else assert_failure "fixture uses an unexpected purpose"
 
-let assert_canonical_context ~purpose_tag = function
+let assert_canonical_context ~purpose_tag (ctx : Data.data) =
+  match ctx with
   | Data.Constr (context_tag, [ Data.Constr (tx_tag, fields); _redeemer;
                                 Data.Constr (actual_purpose_tag, _purpose_fields) ]) ->
       assert_equal ~printer:Z.to_string (Z.of_int P.ScriptContext.constr_tag)

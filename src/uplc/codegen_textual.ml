@@ -128,6 +128,8 @@ let alpha_freshen term =
         Force (go bindings body)
     | Case (scrutinee, branches) ->
         Case (go bindings scrutinee, List.map (go bindings) branches)
+    | Constr (tag, fields) ->
+        Constr (tag, List.map (go bindings) fields)
     | (Constant _ | Error | Builtin _) as leaf ->
         leaf
   in
@@ -204,6 +206,7 @@ let convert_primop = function
   | PListNth -> failwith "PListNth handled specially in generate_term"
   | PHeadList -> HeadList
   | PTailList -> TailList
+  | PDropList -> DropList
   | PSha256 -> Sha2_256
   | PSha3_256 -> Sha3_256
   | PBlake2b_256 -> Blake2b_256
@@ -649,6 +652,13 @@ let rec generate_term_with_origin origin env = function
           failwith (Printf.sprintf
             "Cannot resolve field '%s' — \
              check LINKAGE SECTION declaration" field))
+  | TConstr (tag, fields) ->
+      Constr
+        (tag, List.map (generate_term_with_origin origin env) fields)
+  | TCase (scrutinee, branches) ->
+      Case
+        ( generate_term_with_origin origin env scrutinee,
+          List.map (generate_term_with_origin origin env) branches )
   | THalt t ->
       (* Halt just returns the value *)
       generate_term_with_origin origin env t

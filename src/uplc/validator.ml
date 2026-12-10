@@ -60,6 +60,15 @@ let validate_binder_uniques term =
             (seen, []) branches
         in
         (seen, scrutinee_errors @ branch_errors)
+    | Constr (_, fields) ->
+        let seen, field_errors =
+          List.fold_left
+            (fun (seen, acc) field ->
+              let seen, errors = walk seen field in
+              (seen, acc @ errors))
+            (seen, []) fields
+        in
+        (seen, field_errors)
     | Var _ | Constant _ | Error | Builtin _ -> (seen, [])
   in
   snd (walk UniqueMap.empty term)
@@ -246,6 +255,14 @@ let rec validate_term env depth term =
   
   | Builtin _ -> []  (* Builtins are always valid on their own *)
 
+  | Constr (tag, fields) ->
+      let tag_errors =
+        if tag < 0 then
+          [ MalformedData "CIP-85 constructor tag must be non-negative" ]
+        else []
+      in
+      tag_errors
+      @ List.concat_map (validate_term env depth) fields
   | Case (scrutinee, branches) ->
       validate_term env depth scrutinee
       @ List.concat_map (validate_term env depth) branches
@@ -295,6 +312,7 @@ let rec validate_builtin_apps term =
   | Lambda (_, body) -> validate_builtin_apps body
   | Delay t -> validate_builtin_apps t
   | Force t -> validate_builtin_apps t
+  | Constr (_, fields) -> List.concat_map validate_builtin_apps fields
   | Case (scrutinee, branches) ->
       validate_builtin_apps scrutinee
       @ List.concat_map validate_builtin_apps branches
@@ -350,6 +368,7 @@ let validate_constant_types term =
     | Lambda (_, body) -> check body
     | Delay t -> check t
     | Force t -> check t
+    | Constr (_, fields) -> List.concat_map check fields
     | Case (scrutinee, branches) ->
         check scrutinee @ List.concat_map check branches
     | _ -> []

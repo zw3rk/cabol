@@ -175,6 +175,10 @@ let rec pluc_term = function
       Printf.sprintf "(case %s %s)" (pluc_term s)
         (String.concat " " (List.map pluc_term bs))
   | U.Error -> "(error)"
+  | U.Constr (tag, []) -> Printf.sprintf "(constr %d)" tag
+  | U.Constr (tag, fields) ->
+      Printf.sprintf "(constr %d %s)" tag
+        (String.concat " " (List.map pluc_term fields))
   | U.TLocated (_, t) -> pluc_term t
 
 let pp_pluc_program term = Printf.sprintf "(program 1.1.0 %s)\n" (pluc_term term)

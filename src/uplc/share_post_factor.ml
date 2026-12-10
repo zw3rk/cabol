@@ -144,6 +144,7 @@ type skey =
   | SKDelay of skey
   | SKForce of skey
   | SKCase of skey * skey list
+  | SKConstr of int * skey list
 
 let rec compare_skey a b =
   match (a, b) with
@@ -185,6 +186,19 @@ let rec compare_skey a b =
               if d <> 0 then d else lists r1 r2
         in
         lists bs1 bs2
+  | SKConstr (t1, fs1), SKConstr (t2, fs2) ->
+      let c = Int.compare t1 t2 in
+      if c <> 0 then c
+      else
+        let rec lists a b =
+          match (a, b) with
+          | [], [] -> 0 | [], _ -> -1 | _, [] -> 1
+          | x1 :: r1, x2 :: r2 ->
+              let d = compare_skey x1 x2 in
+              if d <> 0 then d else lists r1 r2
+        in
+        lists fs1 fs2
+  | SKConstr _, _ -> -1 | _, SKConstr _ -> 1
 
 module GroupMap = Map.Make (struct
   type t = skey
@@ -233,6 +247,9 @@ let shape_of prelude term =
         let scrutinee' = go bound_env scrutinee in
         let branches' = List.map (go bound_env) branches in
         SKCase (scrutinee', branches')
+    | Constr (tag, fields) ->
+        let fields' = List.map (go bound_env) fields in
+        SKConstr (tag, fields')
     | Constant c -> SKConst c
     | Builtin b -> SKBuiltin b
     | Error -> SKError
@@ -269,6 +286,7 @@ let rec adjust_key ~bump ~remap ~bind key =
   | SKDelay t -> SKDelay (adj t)
   | SKForce t -> SKForce (adj t)
   | SKCase (s, bs) -> SKCase (adj s, List.map adj bs)
+  | SKConstr (tag, fs) -> SKConstr (tag, List.map adj fs)
   | (SKPrelude _ | SKFreeDb _ | SKConst _ | SKBuiltin _ | SKError) as a -> a
 
 (** Merge a function's slots with its argument's: the function's slots
@@ -359,6 +377,21 @@ let sum_case (ss : summary) sbs =
   in
   { key = SKCase (ss.key, keys); slots = !merged; nlam = !bump }
 
+let sum_constr tag sfs =
+  let merged = ref [] in
+  let bump = ref 0 in
+  let keys =
+    List.map
+      (fun sb ->
+        let merged', remap = merge_slots !merged sb.slots in
+        merged := merged';
+        let k = adjust_key ~bump:!bump ~remap:(Some remap) ~bind:None sb.key in
+        bump := !bump + sb.nlam;
+        k)
+      sfs
+  in
+  { key = SKConstr (tag, keys); slots = !merged; nlam = !bump }
+
 let sum_const c = { key = SKConst c; slots = []; nlam = 0 }
 
 let sum_builtin b = { key = SKBuiltin b; slots = []; nlam = 0 }
@@ -370,7 +403,7 @@ let sum_error = { key = SKError; slots = []; nlam = 0 }
     no step. Delay bodies carry no step either: any path that would
     descend into one refuses later, so no group is located through a
     delay. *)
-type step = F | X | B | S | R of int | Bang
+type step = F | X | B | S | R of int | Bang | C of int
 
 (** One repeated group: first occurrence, syntactic count, every
     occurrence as a root-first step path plus its term (physical
@@ -413,6 +446,7 @@ let all_names term =
     | Case (scrutinee, branches) ->
         walk scrutinee;
         List.iter walk branches
+    | Constr (_, fields) -> List.iter walk fields
     | Var (Name _ as name) -> found := NSet.add name !found
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
@@ -437,6 +471,7 @@ let free_of term =
     | Case (scrutinee, branches) ->
         go bound scrutinee;
         List.iter (go bound) branches
+    | Constr (_, fields) -> List.iter (go bound) fields
     | Constant _ | Builtin _ | Error -> ()
   in
   go [] term;
@@ -458,6 +493,7 @@ let binders_of term =
     | Case (scrutinee, branches) ->
         walk scrutinee;
         List.iter walk branches
+    | Constr (_, fields) -> List.iter walk fields
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
   walk term;
@@ -496,6 +532,7 @@ let rec core_has_debruijn = function
   | Apply (f, x) -> core_has_debruijn f || core_has_debruijn x
   | Delay t | Force t -> core_has_debruijn t
   | Case (scrutinee, branches) -> core_has_debruijn scrutinee || List.exists core_has_debruijn branches
+  | Constr (_, fields) -> List.exists core_has_debruijn fields
   | Var _ | Constant _ | Builtin _ | Error -> false
 
 (** Locate every repeated candidate: one bottom-up walk computing one
@@ -551,6 +588,9 @@ let locate_groups prelude core =
           let ss = walk (S :: rev_path) scrutinee in
           let sbs = List.mapi (fun i b -> walk (R i :: rev_path) b) branches in
           sum_case ss sbs
+      | Constr (tag, fields) ->
+          let sfs = List.mapi (fun i f -> walk (C i :: rev_path) f) fields in
+          sum_constr tag sfs
       | Constant c -> sum_const c
       | Builtin b -> sum_builtin b
       | Error -> sum_error
@@ -629,6 +669,11 @@ let rec descend term steps =
           | R i -> (
               match List.nth_opt bs i with Some b -> descend b rest | None -> raise Not_found)
           | _ -> raise Not_found)
+      | Constr (_, fs) -> (
+          match s with
+          | C i -> (
+              match List.nth_opt fs i with Some f -> descend f rest | None -> raise Not_found)
+          | _ -> raise Not_found)
       | TLocated _ -> raise Not_found (* unreachable: [view] strips *)
       | Var _ | Constant _ | Builtin _ | Error -> raise Not_found)
 
@@ -656,6 +701,11 @@ let rec binders_along term steps acc =
           | S -> binders_along sc rest acc
           | R i -> (
               match List.nth_opt bs i with Some b -> binders_along b rest acc | None -> raise Not_found)
+          | _ -> raise Not_found)
+      | Constr (_, fs) -> (
+          match s with
+          | C i -> (
+              match List.nth_opt fs i with Some f -> binders_along f rest acc | None -> raise Not_found)
           | _ -> raise Not_found)
       | _ -> raise Not_found)
 
@@ -738,8 +788,9 @@ let bound_head = function
   | Delay _ -> "delay"
   | Force _ -> "force"
   | Case _ -> "case"
+  | Constr _ -> "constr"
 
-let step_name = function F -> "F" | X -> "X" | B -> "B" | S -> "S" | R i -> Printf.sprintf "R%d" i | Bang -> "!"
+let step_name = function F -> "F" | X -> "X" | B -> "B" | S -> "S" | R i -> Printf.sprintf "R%d" i | Bang -> "!" | C i -> Printf.sprintf "C%d" i
 
 (** True when [f] is a use of a let-bound Z constructor: a variable
     bound by a beta-redex on the walked path whose value is the Z
@@ -1015,6 +1066,13 @@ let bound_mult ~is_z prelude_set core steps =
                     | _ -> go mult pure false false 0 (Some s) b rest (walked + 1) zenv kenv)
                 | None -> fail walked s node "bad-branch")
             | _ -> fail walked s node "bad-case-step")
+        | Constr (_, fs) -> (
+            match s with
+            | C i -> (
+                match List.nth_opt fs i with
+                | Some f -> go mult pure false false 0 (Some s) f rest (walked + 1) zenv kenv
+                | None -> fail walked s node "bad-field")
+            | _ -> fail walked s node "bad-constr-step")
         | Force t -> (
             match s with
             | Bang ->
@@ -1242,6 +1300,7 @@ let subst_fresh pairs term =
     | Delay t -> Delay (go bound t)
     | Force t -> Force (go bound t)
     | Case (s, bs) -> Case (go bound s, List.map (go bound) bs)
+    | Constr (tag, fs) -> Constr (tag, List.map (go bound) fs)
     | Constant _ | Builtin _ | Error as c -> c
   in
   go [] term
@@ -1267,6 +1326,7 @@ let occurrence_var_locs params term =
     | Case (scrutinee, branches) ->
         go shadowed scrutinee;
         List.iter (go shadowed) branches
+    | Constr (_, fields) -> List.iter (go shadowed) fields
     | Constant _ | Builtin _ | Error -> ()
   in
   go [] term;
@@ -1365,6 +1425,11 @@ let replace_under prelude_set key f mode_a slots_first at =
                 if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
                 then term
                 else Case (scrutinee', branches') )
+          | Constr (tag, fields) ->
+              let sfs, fields' = List.split (List.map go fields) in
+              ( sum_constr tag sfs,
+                if List.for_all2 ( == ) fields' fields then term
+                else Constr (tag, fields') )
           | (Constant _ | Builtin _ | Error) as c ->
               ( (match c with
                 | Constant k -> sum_const k
@@ -1399,6 +1464,12 @@ let rec splice term steps replacement =
           | R i ->
               let bs' = List.mapi (fun j b -> if j = i then splice b rest replacement else b) bs in
               Case (sc, bs')
+          | _ -> raise Not_found)
+      | Constr (tag, fs) -> (
+          match s with
+          | C i ->
+              let fs' = List.mapi (fun j f -> if j = i then splice f rest replacement else f) fs in
+              Constr (tag, fs')
           | _ -> raise Not_found)
       | TLocated (loc, inner) -> TLocated (loc, splice inner steps replacement)
       | Var _ | Constant _ | Builtin _ | Error -> raise Not_found)
@@ -1479,6 +1550,7 @@ let rec share_core ~is_z prelude prelude_set used core =
                   | Delay _ -> "delay"
                   | Force _ -> "force"
                   | Case _ -> "case"
+                  | Constr _ -> "constr"
                   | Constant _ -> "const"
                   | Error -> "error"
                 in
@@ -1487,7 +1559,7 @@ let rec share_core ~is_z prelude prelude_set used core =
               String.concat ">" (heads node0 win []) ^ " spine=" ^ spine
             in
             let lcp_show =
-              let render s = match s with F -> "F" | X -> "X" | B -> "B" | S -> "S" | R i -> Printf.sprintf "R%d" i | Bang -> "!" in
+              let render s = match s with F -> "F" | X -> "X" | B -> "B" | S -> "S" | R i -> Printf.sprintf "R%d" i | Bang -> "!" | C i -> Printf.sprintf "C%d" i in
               let walked_n = (try int_of_string walked with _ -> -1) in
               let w = if walked_n < 0 then 0 else walked_n in
               let rec drop n xs = if n <= 0 then xs else match xs with [] -> [] | _ :: r -> drop (n - 1) r in

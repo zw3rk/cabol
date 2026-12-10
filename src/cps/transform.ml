@@ -13200,6 +13200,23 @@ let transform_procedure ctx proc_div =
                 | None -> find_marker_loc enclosing el))
         | Cps_ast.TSelect (e, _) -> find_marker_loc enclosing e
         | Cps_ast.THalt inner -> find_marker_loc enclosing inner
+        | Cps_ast.TConstr (_, fields) ->
+            List.fold_left
+              (fun acc arg ->
+                match acc with
+                | Some _ -> acc
+                | None -> find_marker_loc enclosing arg)
+              None fields
+        | Cps_ast.TCase (s, branches) -> (
+            match find_marker_loc enclosing s with
+            | Some _ as found -> found
+            | None ->
+                List.fold_left
+                  (fun acc arg ->
+                    match acc with
+                    | Some _ -> acc
+                    | None -> find_marker_loc enclosing arg)
+                  None branches)
         | Cps_ast.TValue _ | Cps_ast.TError _ -> None
       in
       let rec resolve_fixpoint iter bodies =

@@ -124,6 +124,7 @@ type static_ty =
   | SData
   | SPair of static_ty * static_ty
   | SList of static_ty option
+  | SConstr of int
 (** PV11b conservative scoped static types: [SList None] is a list of
     unknown element type. *)
 

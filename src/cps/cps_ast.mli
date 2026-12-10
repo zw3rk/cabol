@@ -56,6 +56,7 @@ type primop =
   | PListNth
   | PHeadList
   | PTailList
+  | PDropList (* Integer -> List a -> List a (DropList builtin, 1 force) *)
   (* Cryptographic operations *)
   | PSha256
   | PSha3_256
@@ -153,6 +154,10 @@ type term =
       (** Primitive operation with explicit continuation *)
   | TIf of term * term * term  (** Conditional: if test then term1 else term2 *)
   | TSelect of term * string  (** Record field selection *)
+  | TConstr of int * term list
+      (** CIP-85 constructor: tag >= 0, strict fields *)
+  | TCase of term * term list
+      (** PV11 case: scrutinee plus branches *)
   | THalt of term  (** Terminate with a value (success) *)
   | TError of string  (** Error with message (failure) *)
   | TLocated of Cabol_common.Ast.loc * term

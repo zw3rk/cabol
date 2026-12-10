@@ -32,6 +32,9 @@ let rec fold_term f acc term =
       List.fold_left (fold_term f) (fold_term f acc fn) args
   | TContApp (_, args) | TPrimApp (_, args, _) ->
       List.fold_left (fold_term f) acc args
+  | TConstr (_, fields) -> List.fold_left (fold_term f) acc fields
+  | TCase (s, branches) ->
+      List.fold_left (fold_term f) (fold_term f acc s) branches
   | TValue _ | TVar _ | TError _ -> acc
 
 let self_call_args cps =

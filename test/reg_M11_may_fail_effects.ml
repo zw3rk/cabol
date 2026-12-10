@@ -29,6 +29,8 @@ let contains_div term =
     | TApp (f, args) -> walk f || List.exists walk args
     | TContApp (_, args) -> List.exists walk args
     | TPrimApp (_, args, _) -> List.exists walk args
+    | TConstr (_, fields) -> List.exists walk fields
+    | TCase (s, branches) -> walk s || List.exists walk branches
     | TValue _ | TVar _ | TError _ -> false
   in
   walk term
