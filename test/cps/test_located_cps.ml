@@ -1206,7 +1206,21 @@ let test_k4_guard_sees_through_located_loop_tail _ =
   | Some msg ->
       assert_bool
         ("H1 refusal must name the paragraph, got: " ^ msg)
-        (k4_contains msg "cannot lower PERFORM of PA"))
+        (k4_contains msg "cannot lower PERFORM of PA"));
+  (* (f) Wave 3f-4a (lane 86 r26 shape preserved): a genuine deferred
+     fix-spine binding whose tail is a lambda-headed continuation
+     application (the pasted-kernel shared-call shape) is a closure
+     binding, not sequencing of another variable: no refusal. *)
+  let lambda_tail =
+    TApp
+      ( TValue (VBuiltin "lambda"),
+        [ TVar "ret"; TApp (TLocated (outer_loc, TVar "lv"), []) ] )
+  in
+  (match run_guard (TLet ("lv", fix_spine, lambda_tail)) with
+  | None -> ()
+  | Some msg ->
+      assert_failure
+        ("K4 guard refused a lambda-tailed fix binding: " ^ msg))
 
 
 (* Lane 42 r12, B1 residual (REVIEW-R5): the inner [lambda] application

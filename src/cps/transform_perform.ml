@@ -475,6 +475,20 @@ let rec tail_applies_var lv t =
   | TLetCont (_, _, cont_body, _) -> tail_applies_var lv cont_body
   | _ -> false
 
+(** True iff [tail] applies a variable other than [lv] as its head,
+    possibly under the loop-exit join [TLetCont] (mirroring
+    [tail_applies_var]): the lane 42 r10/r11 negative control — a
+    fix-spine binding whose tail invokes a different variable is
+    sequencing after a may-halt term, not the loop invocation, and
+    must still refuse even though the spine is a closure value
+    (lane 86 r26 exemption in [assert_no_halt_erase]). *)
+let rec tail_applies_other_var lv t =
+  match strip_located_term t with
+  | TApp (f, _) -> (
+      match strip_located_term f with TVar v -> v <> lv | _ -> false)
+  | TLetCont (_, _, cont_body, _) -> tail_applies_other_var lv cont_body
+  | _ -> false
+
 (** Lane 86 r18 (N2): the loop application at the tail of a [TLet]
     spine, if the spine ends in one: walks [TLet] bodies (through
     source locations) to the tail binding; returns the loop's [self]
@@ -2372,7 +2386,13 @@ let assert_no_halt_erase ?para term =
           | TApp (f, _) -> (
               match strip_located_term f with
               | TValue (VBuiltin "lambda") -> true
-              | TValue (VBuiltin "fix") -> loop_self_of e <> None
+              (* Wave 3f-4a: the fix-spine clause must not exempt a
+                 tail applying a different variable (lane 42 r10/r11
+                 negative control, test_located_cps case (b)); lambda-
+                 headed continuation tails (lane 86 r26 shape) and the
+                 genuine loop invocation stay exempt. *)
+              | TValue (VBuiltin "fix") ->
+                  loop_self_of e <> None && not (tail_applies_other_var x b)
               | _ -> false)
           | _ -> false
         in
