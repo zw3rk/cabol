@@ -4263,7 +4263,7 @@ let rec factor_z_check ~ctors ~own ~arity ~outers ~strict ~in_branch
     | Constr (_, fs) ->
         List.fold_left
           (fun acc f ->
-            factor_z_max_count acc (check strict false shadow f))
+            factor_z_add_count acc (check strict false shadow f))
           (Some factor_z_zero) fs
     | Apply _ as app -> (
         let head, args = factor_app_spine app in

@@ -187,6 +187,60 @@ let test_source_locations _ =
    | Some (U.Constant (U.Integer z)) -> assert_equal 7 (Z.to_int z)
    | _ -> assert_failure "field location 20 not preserved through codegen")
 
+let test_b1_shrink_preserves_failing_case _ =
+  (* B1: (-O3) [shrink_term] must never drop a [TCase] — out-of-range
+     tags, empty-list traps, arity mismatches, and [lam_wrap] branches
+     holding [TError] all fail at run time. *)
+  let eval_outcome term =
+    match
+      Cabol_backend.Eval_reference.run
+        (U.mk_program ~version:(1, 1, 0) (CG.generate term))
+    with
+    | Cabol_backend.Eval_reference.Success _ -> `Success
+    | Cabol_backend.Eval_reference.Failure _ -> `Failure
+    | Cabol_backend.Eval_reference.Unsupported m ->
+        assert_failure ("unsupported: " ^ m)
+  in
+  let shrink = Cabol_cps.Optimize.shrink_term in
+  (* Out-of-range tag: tag 5 with a single branch. *)
+  let term_range =
+    C.TLet
+      ( "tag",
+        C.TConstr (5, []),
+        C.TLet
+          ( "_u",
+            C.TCase (C.TVar "tag", [ C.TValue (C.VInt 0) ]),
+            halt_int 7 ) )
+  in
+  assert_equal `Failure (eval_outcome term_range);
+  assert_equal ~msg:"B1: shrink preserves out-of-range TCase failure"
+    `Failure (eval_outcome (shrink term_range));
+  (* [lam_wrap] branch whose body is [TError]. *)
+  let term_err =
+    C.TLet
+      ( "lst",
+        C.TConstr (0, [ C.TValue (C.VInt 1); C.TValue (C.VInt 2) ]),
+        C.TLet
+          ( "_u",
+            C.TCase
+              ( C.TVar "lst",
+                [ lam_cps "hd" (lam_cps "tl" (C.TError "boom")) ] ),
+            halt_int 7 ) )
+  in
+  assert_equal `Failure (eval_outcome term_err);
+  assert_equal ~msg:"B1: shrink preserves lam_wrap TError failure" `Failure
+    (eval_outcome (shrink term_err));
+  (* Structural: the dead [TCase] binding itself survives shrink. *)
+  let dead =
+    C.TLet
+      ( "_u",
+        C.TCase (C.TVar "tag", [ C.TValue (C.VInt 0); C.TValue (C.VInt 1) ]),
+        C.THalt (C.TValue C.VUnit) )
+  in
+  (match shrink dead with
+   | C.TLet ("_u", C.TCase _, _) -> ()
+   | _ -> assert_failure "B1: shrink dropped a dead TCase binding")
+
 let suite =
   "constr-case-cps"
   >::: [
@@ -195,6 +249,7 @@ let suite =
          "validator" >:: test_validator;
          "pp" >:: test_pp;
          "source locations" >:: test_source_locations;
+         "B1 shrink preserves failing TCase" >:: test_b1_shrink_preserves_failing_case;
        ]
 
 let () = run_test_tt_main suite

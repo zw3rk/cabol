@@ -1070,7 +1070,11 @@ let bound_mult ~is_z prelude_set core steps =
             match s with
             | C i -> (
                 match List.nth_opt fs i with
-                | Some f -> go mult pure false false 0 (Some s) f rest (walked + 1) zenv kenv
+                | Some f -> (
+                    match view f with
+                    | Lambda _ -> fail walked s node "escape-lam-field"
+                    | Delay _ -> fail walked s node "delay-field"
+                    | _ -> go mult false false false 0 (Some s) f rest (walked + 1) zenv kenv)
                 | None -> fail walked s node "bad-field")
             | _ -> fail walked s node "bad-constr-step")
         | Force t -> (

@@ -1383,8 +1383,11 @@ let rec cps_may_fail term =
      field strategy — out-of-domain failure on malformed Data. *)
   | TSelect _ -> true
   | TConstr (tag, fields) -> tag < 0 || List.exists cps_may_fail fields
-  | TCase (scrutinee, branches) ->
-      cps_may_fail scrutinee || List.exists cps_may_fail branches
+  (* [TCase] can fail on out-of-range tags, empty-list 1-arm traps and
+     arity mismatches, and [lam_wrap] branches are lambda values whose
+     bodies (e.g. [TError]) are invisible to the scrutinee/branch walk
+     below — so a [TCase] is never total (matches [TSelect]). *)
+  | TCase _ -> true
   | TApp (f, args) -> (
       match lambda_parts f args with
       | Some _ -> false  (* lambda-value formation: the body is not evaluated *)

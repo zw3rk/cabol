@@ -239,6 +239,12 @@ let assert_pluc_accept_args ~label program datas =
 let assert_pluc_reject_args ?expect ~label program datas =
   let result = pluc_run_args ~trace:(expect <> None) ~label program datas in
   let output = pluc_blob result in
+  let unwrap_mismatch =
+    includes output "Type mismatch:"
+    && List.exists (includes output)
+         [ "unIData("; "unBData("; "unListData("; "unMapData(";
+           "unConstrData(" ]
+  in
   assert_bool
     (Printf.sprintf "%s: expected a fail-closed script failure, output %s"
        label (String.escaped output))
@@ -247,14 +253,8 @@ let assert_pluc_reject_args ?expect ~label program datas =
        || includes output "empty list"
        || includes output "Evaluation error"
        || includes output "Case out of bounds"
-       || (includes output "Type mismatch:"
-           && List.exists (includes output)
-            [ "unIData("; "unBData("; "unListData("; "unMapData(";
-              "unConstrData(" ]))
-    && (not (includes output "Type mismatch:")
-        || List.exists (includes output)
-            [ "unIData("; "unBData("; "unListData("; "unMapData(";
-              "unConstrData(" ]));
+       || unwrap_mismatch)
+    && (not (includes output "Type mismatch:") || unwrap_mismatch));
   match expect with
   | None -> ()
   | Some want ->
