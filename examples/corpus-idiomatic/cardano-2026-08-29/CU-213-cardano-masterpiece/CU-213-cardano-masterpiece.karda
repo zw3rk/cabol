@@ -5,141 +5,157 @@
 / source-path: src/masterpiece.pebble
 / source-sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c
 / license: unknown
-/ purpose: spending
+/ purpose: minting (the genesis entry init, masterpiece.pebble:103-161, rendered; the spend states commit, edit and hatch are unrendered)
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-27
-/ lane: w3-cu-0213-karda
+/ date: 2026-12-10
+/ lane: w3f-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the verbatim root commit the source accepts
-/ (value-proven: r34 battery CU-213-cardano-masterpiece.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface: output/reference-input/inline-datum traversal (continuation root, leaf CIDs) has no
-/ sanctioned spelling, so the unit refuses instead of shipping: the honest
-/ guard below spells the source check, but the operand is inexpressible, so
-/ `karda check` and `karda compile` (default and -O1) refuse with the located
-/ KARD-E2905 unknown-function diagnostic and no artifact is written.
-/ Battery refs: r34 battery CU-213-cardano-masterpiece.prefail (gap proof vs the pre-gap form) and
-/ CU-213-cardano-masterpiece.json (refusal, CLAIM-VERIFIED).
-
 / Cardano Masterpiece (HarmonicLabs/the-cardano-masterpiece, contract
-/ Masterpiece, masterpiece.pebble:91), translated onto the locked
-/ Karda surface. A collaborative canvas: 84 on-chain leaf chunks of 12
-/ pixel rows each (N_LEAFS, LINE_LENGTH, ROWS_PER_LEAF, :43-45) form a
-/ 1008x1008 8-bit BMP under one minting policy. The contract declares
-/ four endpoints: the one-shot MINTING genesis init (:103) mints the
-/ CIP-68 (100) reference NFT, the (222) user token, and 84 unnamed
-/ leaf markers into one Nursery UTxO; RootNft.commit (:176) spends the
-/ root, syncs the referenced leaves' CIDs, recomputes the whole-image
-/ CID, and repins the CIP-68 image URI; LeafNode.edit (:264) rewrites
-/ one leaf's pixels under Stewardship-NFT holder signatures;
-/ Nursery.hatch (:345) hatches leaf UTxOs one per transaction in index
-/ order.
+/ Masterpiece, masterpiece.pebble:91): a collaborative canvas of 84 leaf
+/ chunks of 12 pixel rows each (N_LEAFS, LINE_LENGTH, ROWS_PER_LEAF,
+/ CHUNK_SIZE = 12096, :43-46) under one minting policy. This artifact
+/ renders the one-shot MINTING entry init (:103-161) as
+/ PlutusV3.minting[Init; nft]. The header comment of the source describes a
+/ superseded 128-leaf layout; the code constants (84 leaves) are followed.
+/
+/ Parameters (:93-95): genesisUtxo (a TxOutRef, typed Data) and bmpHeader
+/ (bytes) ride as sidecar parameters; stewardshipContractHash is read only
+/ by the dropped edit state and is not declared.
+/
+/ Rules, as the source states them:
+/ (1) the redeemer is Constr 0 [genesisUtxoIdx] (:103-105); the input at that
+/     index is the genesis UTxO (:108); an index out of range or negative
+/     fails the script.
+/ (2) the mint is exactly {own policy: {"" -> 84, (100)masterpiece -> 1,
+/     (222)masterpiece -> 1}} (:113-117): three mint entries and the three
+/     quantities.
+/ (3) the first output holding 84 leaf markers is the nursery: its address is
+/     the own script credential with no stake part (:119-127), its datum is
+/     an inline Nursery Constr 2 [nextIdx] with nextIdx 0 (:125-130).
+/ (4) the first output holding one (100) reference token is the CIP-68 root:
+/     same address rule, inline RootNft Constr 0 [metadata, version, extra]
+/     with extra = RootState Constr 0 [leafsCids, rawCid] (:135-140). Its 84
+/     leaf CIDs all equal the CIDv1 raw of the 12096-byte 0xff chunk
+/     (:146-149), its rawCid equals the recomputed whole-image dag-pb CID
+/     (:151-152), its version is 1 and its metadata has exactly the three
+/     entries name, image (the ipfs:// base32 URI of that CID) and mediaType
+/     image/bmp (:154-158).
+/ The CID helpers live at src/lib/ipfs.pebble of the same pinned commit
+/ (outside the pinned path) and are re-implemented on chain: the chunk is 13
+/ doublings of 0xff and a slice, the leaf CID is 01551220 ++ sha2_256, the
+/ root node is the dag-pb header link, the 84 leaf links and the UnixFS file
+/ data with LEB128 varints, the whole CID is 01701220 ++ sha2_256, and the
+/ URI is "ipfs://" ++ "b" ++ RFC 4648 base32 of the 36-byte CID.
+/ The (222) user token may go anywhere (:160).
+/
+/ PARTIAL: the contract is one script with four handlers, and only the
+/ minting entry init is rendered. Any purpose other than minting is rejected
+/ (single-purpose combinator), so the spend states RootNft.commit (:176),
+/ LeafNode.edit (:264) and Nursery.hatch (:345) are unrendered and every
+/ spending context rejects here while the source accepts some of them.
+/ Battery: 40-row, 3 original accepts, 37 original rejects, 40 MATCH + 0
+/ disclosed DIFF. A permissionless commit with no committed leaves and the
+/ root datum carried verbatim (:186-248) is accepted by the source and
+/ rejected here; the divergence is not battery-witnessed because the record
+/ checker admits datum rows only for a spending-purpose unit.
+/ Source error strings are dropped. Datum decoding is strict where the Pebble source reads fields
+/ lazily, so a malformed unread datum field rejects here.
 
-/ Subject choice: the locked surface fixes one spending datum type per
-/ combinator application, redeemer payloads never reach the policy (KRD-15(4)/(6)), and
-/ exportValidator explicitly selects exactly one compiled entry
-/ (authority LD-K3); the source's four endpoints span three datum
-/ types and two purposes. This artifact renders the spending
-/ RootNft.commit endpoint -- the contract's CIP-68 anchor -- as the
-/ subject. LeafNode.edit, Nursery.hatch, and the MINTING init are
-/ dropped decision paths with no render here; the separate-artifact
-/ idiom for decision paths (KRD-15(4)) is unavailable under this
-/ lane's one-file interlock. No purpose is swapped: the rendered
-/ endpoint is spending, three of the four source endpoints are
-/ spending, and init is still unstated: the sanctioned minting combinator (KRD-27)
- / exposes only the scalar own-policy mint view while init needs
- / output/inline-datum/CID views (see LIMITATIONS.md karda bullet 1).
-
-/ Mapping: the spendingValidator combinator owns the spending purpose
-/ (stated at the call site), the raw ABI, and the required-Just
-/ inline-datum decode of the spent root -- the source finds its own
-/ input and decodes its datum (:181, :194-196); here the nominal
-/ decode IS the RootNft shape check. RootNft is deliberately the
-/ contract's first-declared state (:163-165) so readers resolve the
-/ (100) token's datum as Constr 0 [metadata, version, extra]: the
-/ module record below pins tag 0 with exactly those three fields in
-/ source order, carrying the CIP-68 constr-0 requirement. The one
-/ further leg this surface can state is the version pin: the source
-/ requires version 1 at genesis (:154) and on every continuing root
-/ (:244); the stated guard transposes that equality onto the spent
-/ datum, which the source's chain of custody implies (a root minted
-/ by init and kept by commits always carries version 1). The source
-/ commit is permissionless and timeless -- no signer or validity
-/ fence exists -- and none is invented (KRD-09, KRD-10).
-
-/ Inexpressible legs, recorded not silenced: the genuine-root token
-/ checks ((100) reference NFT on the spent and continuing outputs,
-/ :186, :189-193) and the leaf-marker value checks (:218, :274, :356)
-/ need input/output value traversal, unsanctioned views (KRD-15(5));
-/ the whole continuation logic -- filtering the single continuing
-/ root output, decoding its inline datum, walking commitRefIdxs
-/ against the referenced leaf datums in ascending order (:204-235),
-/ and the CIP-68 metadata lookups (:246-248) -- needs output,
-/ reference-input, inline-datum, map, and list-walking views this
-/ surface does not sanction; the CID arithmetic -- cidV1Raw,
-/ wholeImageCid, cidToIpfsUri imported from lib/ipfs.pebble (:40,
-/ :76-89) and the all-white chunk construction (:69-72) -- is
-/ byte-level computation with no locked counterpart (no foreign
-/ imports, A3); and the redeemer's commitRefIdxs never reaches the
-/ policy (KRD-15(6)). The init endpoint additionally needs the
-/ mint-value view (:113-117, KRD-15(6)); edit and hatch need the
-/ same traversal family (:269-335, :346-390). The CIP-67 labeled
-/ token names and the empty leaf-marker name (:48-59) are bytes
-/ literals with no locked spelling (KRD-15(1)).
-
-/ Posture (KRD-17(b)): fail closed. The two expressible legs are
-/ stated below; the 0b result rejects every spend of the root. Every
-/ source-admissible commit either syncs leaf CIDs or must reproduce
-/ the root datum verbatim -- a continuation this surface cannot
-/ verify either -- so no weaker posture
-/ admits only verified transitions. Net acceptance relation against
-/ the source: strictly stronger -- this artifact rejects every
-/ commit; it accepts nothing the source accepts and nothing it
-/ rejects. The dropped endpoints are unverifiable in their entirety
-/ on this surface too: a rendered edit or hatch would fail closed
-/ identically, and init has no render at all.
-
-/ MasterpieceDatumV1 (the locked module form, resolved from the
-/ installed module set like the fixture's VestingDatumV1) declares
-/ RootNft as constrType tag 0 -- the first-declared state and CIP-68
-/ Constr 0 (:163-165) -- with the fields metadata, version, extra in
-/ source order (:165-169): metadata mirrors the source's
-/ LinearMap<bytes, bytes>; version is the source's int; extra carries
-/ the nested RootState { leafsCids: List<bytes>; rawCid: bytes }
-/ (:62-65). The fixture module form attests only the PubKeyHash and
-/ POSIXTime field types, so the map, bare-integer, bytes,
-/ list-of-bytes, and nested-record field spellings are the product
-/ datum library's implementation contract, as with the CU-211 integer
-/ fields and the CU-006 module-record convention; the gap is
-/ recorded. The stated guard reads version as that arbitrary-
-/ precision integer (the POSIXTime family), squarely inside the
-/ attested read-and-compare operations.
-
-imports:`PlutusV3`MasterpieceDatumV1;
-
-/ Pure business logic receives checked TxInfo and RootNft values.
-commitLogic:{[tx;datum]
-  / Pre-gap form (superseded by the KARD-E2905 refusal at check; recorded
-  / gap stands): masterpiece.pebble:154, :244 -- the root version is pinned to 1
-  / at genesis and on every continuing root; transposed here onto
-  / the spent datum (see the mapping above).
-  require["root version must be 1";(datum`version)=1];
-  / masterpiece.pebble:176-249 -- the CID sync, whole-image CID
-  / recomputation, and CIP-68 metadata pinning need output,
-  / reference-input, value, map, and byte views this surface does
-  / not sanction. Fail closed (KRD-17(b)): a 0b result rejects
-  / every commit of the root UTxO.
-  require["commit syncs leaf CIDs (recorded gap: no output/reference-input traversal)";
-    MasterpieceCidSync[tx;datum]];
-  0b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  MasterpieceDatumV1.RootNft;
-  commitLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+imports:`PlutusV3;
+genesis: PlutusV3.param[`data];
+bmpHeader: PlutusV3.param[`bytes];
+Init: PlutusV3.constr[0; `idx ! ,`int];
+Nur: PlutusV3.constr[2; `nx ! ,`int];
+Rs: PlutusV3.constr[0; `cids`raw ! (PlutusV3.list[`bytes];`bytes)];
+Root: PlutusV3.constr[0; `md`ver`extra ! (PlutusV3.map[`bytes;`bytes];`int;Rs)];
+refName: 0x000643b06d61737465727069656365;
+userName: 0x000de1406d61737465727069656365;
+keyName: 0x6e616d65;
+keyImage: 0x696d616765;
+keyMedia: 0x6d6564696154797065;
+dispName: 0x5468652043617264616e6f204d61737465727069656365;
+mediaBmp: 0x696d6167652f626d70;
+alphabet: 0x6162636465666768696a6b6c6d6e6f707172737475767778797a323334353637;
+/ x modulo k for a non-negative x
+md: {[x;k] x - k * x % k};
+/ ipfs.pebble uvarint: LEB128 for values below 2^35
+uv: {[n]
+  r0: n % 128; b0: n - 128 * r0;
+  r1: r0 % 128; b1: r0 - 128 * r1;
+  r2: r1 % 128; b2: r1 - 128 * r2;
+  r3: r2 % 128; b3: r2 - 128 * r3;
+  b4: r3 - 128 * r3 % 128;
+  $[r0 = 0; PlutusV3.cons[b0; 0x];
+    $[r1 = 0; PlutusV3.cons[b0 + 128; PlutusV3.cons[b1; 0x]];
+      $[r2 = 0; PlutusV3.cons[b0 + 128; PlutusV3.cons[b1 + 128; PlutusV3.cons[b2; 0x]]];
+        $[r3 = 0; PlutusV3.cons[b0 + 128; PlutusV3.cons[b1 + 128; PlutusV3.cons[b2 + 128; PlutusV3.cons[b3; 0x]]]];
+          PlutusV3.cons[b0 + 128; PlutusV3.cons[b1 + 128; PlutusV3.cons[b2 + 128; PlutusV3.cons[b3 + 128; PlutusV3.cons[b4; 0x]]]]]]]]]};
+/ ipfs.pebble pbLink: 12 len | 0a 24 cid | 12 00 | 18 varint tsize
+pbLink: {[cid;ts]
+  body: 0x0a24 , cid , 0x120018 , uv[ts];
+  0x12 , (uv[PlutusV3.len[body]]) , body};
+/ ipfs.pebble b32char and b32group: five bytes at o to eight characters
+b32c: {[i] PlutusV3.slice[i; 1; alphabet]};
+b32g: {[d;o]
+  b0: PlutusV3.at[d; o];
+  b1: PlutusV3.at[d; o + 1];
+  b2: PlutusV3.at[d; o + 2];
+  b3: PlutusV3.at[d; o + 3];
+  b4: PlutusV3.at[d; o + 4];
+  c1: b32c[b0 % 8];
+  c2: b32c[((md[b0; 8]) * 4) + b1 % 64];
+  c3: b32c[md[b1 % 2; 32]];
+  c4: b32c[((md[b1; 2]) * 16) + b2 % 16];
+  c5: b32c[((md[b2; 16]) * 2) + b3 % 128];
+  c6: b32c[md[b3 % 4; 32]];
+  c7: b32c[((md[b3; 4]) * 8) + b4 % 32];
+  c8: b32c[md[b4; 32]];
+  c1 , c2 , c3 , c4 , c5 , c6 , c7 , c8};
+/ ipfs.pebble cidToIpfsUri: "ipfs://" ++ 'b' ++ base32 of the 36-byte CID
+uri: {[cid]
+  g: PlutusV3.forRange[0; 7; 7; 0x62; {[o;j] o , b32g[cid; j * 5]}];
+  b: PlutusV3.at[cid; 35];
+  0x697066733a2f2f , g , b32c[b % 8] , b32c[(md[b; 8]) * 4]};
+/ the own script credential with no stake part (the whole Address equals
+/ Address{payment: Script{policy}, stake: undefined}, :119-122)
+ownAddr: {[a;own]
+  cred: (PlutusV3.unConstrFields[a]) @ 0;
+  ((PlutusV3.unConstrTag[cred]) = 1)
+    & ((PlutusV3.unB[(PlutusV3.unConstrFields[cred]) @ 0]) = own)
+    & ((PlutusV3.unConstrTag[(PlutusV3.unConstrFields[a]) @ 1]) = 1)};
+/ the genesis root datum checks (:139-158)
+rootOk: {[d]
+  white: PlutusV3.forRange[0; 13; 13; 0xff; {[a;i] a , a}];
+  chunk: white , PlutusV3.slice[0; 3904; white];
+  ic: 0x01551220 , PlutusV3.sha2_256[chunk];
+  cids: d.extra.cids;
+  hl: PlutusV3.len[bmpHeader];
+  links: (pbLink[0x01551220 , PlutusV3.sha2_256[bmpHeader]; hl]) , PlutusV3.takeConcat[84; {[c] pbLink[c; 12096]}; cids];
+  dat: 0x0802 , 0x18 , (uv[hl + 84 * 12096]) , 0x20 , (uv[hl]) , PlutusV3.takeConcat[84; {[c] 0x20 , uv[12096]}; cids];
+  node: links , 0x0a , (uv[PlutusV3.len[dat]]) , dat;
+  rcid: 0x01701220 , PlutusV3.sha2_256[node];
+  md3: d.md;
+  nameOk: (#& {[e] (e.k = keyName) & (e.v = dispName)}' md3) = 1;
+  imageOk: (#& {[e] (e.k = keyImage) & (e.v = uri[rcid])}' md3) = 1;
+  mediaOk: (#& {[e] (e.k = keyMedia) & (e.v = mediaBmp)}' md3) = 1;
+  ((+/ {[c] 1}' cids) = 84)
+    & (&/ {[c] c = ic}' cids)
+    & (d.extra.raw = rcid)
+    & (d.ver = 1)
+    & ((+/ {[e] 1}' md3) = 3)
+    & nameOk & imageOk & mediaOk};
+nft: {[tx;r;own]
+  genOk: (tx.in.ref @ r.idx) ~ genesis;
+  mintOk: ((#tx.mint.pol) = 3)
+    & ((PlutusV3.valueQty[tx.mintdata; own; 0x]) = 84)
+    & ((PlutusV3.valueQty[tx.mintdata; own; refName]) = 1)
+    & ((PlutusV3.valueQty[tx.mintdata; own; userName]) = 1);
+  ni: *& ({[v] PlutusV3.valueQty[v; own; 0x]}' tx.out.val) = 84;
+  nd: Nur $ tx.out.datum @ ni;
+  nurOk: (ownAddr[tx.out.addr @ ni; own]) & ((tx.out.dkind @ ni) = 2) & (nd.nx = 0);
+  ri: *& ({[v] PlutusV3.valueQty[v; own; refName]}' tx.out.val) = 1;
+  rootChk: (ownAddr[tx.out.addr @ ri; own]) & ((tx.out.dkind @ ri) = 2) & (rootOk[Root $ tx.out.datum @ ri]);
+  genOk & mintOk & nurOk & rootChk};
+validator: PlutusV3.minting[Init; nft];
+PlutusV3.export[`validator; validator];

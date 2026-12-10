@@ -1,14 +1,208 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-045-minswap-stableswap.log
 unit: CU-045-minswap-stableswap  corpus-row: CC-0045
-oracle: {"blob_sha": "02a02f405ed55d30a4c25666eb0f32b79869850d", "commit": "0f093d57f158572437f7fb02b967672508867a19", "note": "spend ApplyPool/WithdrawAdminFee/UpdateAmp; all arms fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-045-minswap-stableswap.prefail.karda", "path": "validators/pool_validator.ak", "repo": "minswap/minswap-stableswap", "sha256": "3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 287, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 287, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "02a02f405ed55d30a4c25666eb0f32b79869850d", "commit": "0f093d57f158572437f7fb02b967672508867a19", "note": "validate_pool (pool_validator.ak:19-56) over PoolRedeemer ApplyPool/WithdrawAdminFee/UpdateAmpOrStakeCredential; WithdrawAdminFee :259-352, UpdateAmpOrStakeCredential :355-452, check_pool_value :1171-1189; ApplyPool and the order math are not modelled", "path": "validators/pool_validator.ak", "repo": "minswap/minswap-stableswap", "sha256": "3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc"}
+claim: PARTIAL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-045-minswap-stableswap.params.json
+compile default exit=0
+  diag: 1999 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 3583 backend warnings [BE-UPLC-STRUCT-W]
+row wfee-accept  expect=accept artifact=accept
+  why: source accepts: admin withdraws exactly the accumulated fee (A 10, B 25 = value balance minus datum balance), datum and NFT unchanged, admin token held (validate_withdraw_admin_fee, pool_validator.ak:259-352)
+  arg-sha: 805a04f9c4e80ebf3baa6751f7482a41675df79fa2b92cf42a13444555931a47
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-accept-zero-fee  expect=accept artifact=accept
+  why: source accepts: no accumulated fee, the fee_to output holds no pool asset (withdrawal [0, 0] == fee [0, 0], pool_validator.ak:324-340)
+  arg-sha: f8fcc51a3620fc6b284b0123e3277b7b374bca84fd417609cded71e2c43b3a12
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-accept-datum-hash  expect=accept artifact=accept
+  why: source accepts: the pool output datum is a DatumHash resolved through the transaction datums (must_find_script_datum, pool_validator.ak:280-284)
+  arg-sha: b621653219235697c8ec0ac8371abf45d56addb50937ee1051ddae6beb4edeae
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-fee-underpaid  expect=reject artifact=reject
+  why: source rejects: fee_to output holds A 9 where the accumulated admin fee is 10 (withdrawal_amounts == admin_fee_amounts, pool_validator.ak:340)
+  arg-sha: 4d837c7b7f2a7a0f0c381665fdfab7e2ede8ce529552d836d3307e8b464f05de
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-fee-overpaid  expect=reject artifact=reject
+  why: source rejects: fee_to output holds A 11 where the accumulated admin fee is 10 (pool_validator.ak:340)
+  arg-sha: dbfbe5e9b24297f1d3c4a23ca06bb27dcc86430e35fa7b0568be071457a8130c
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-out-balance-mismatch  expect=reject artifact=reject
+  why: source rejects: pool output value balance A 1005 differs from the datum balance 1000 (value_balances_out == pool_in_balances, pool_validator.ak:319)
+  arg-sha: a16d904b2d64b0ac548f9a0fce98ecfb61df1ecee045bc56b04683022f6ce555
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-datum-changed  expect=reject artifact=reject
+  why: source rejects: the output datum amp changed (pool_in_datum == pool_out_datum, pool_validator.ak:317)
+  arg-sha: 3d3e5d87239630e44a516c02f269485c7debb0d7aa7ae216cd5d58873501a1ef
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-nft-missing-out  expect=reject artifact=reject
+  why: source rejects: the pool output no longer holds the NFT (quantity_of(pool_out_value, nft) == 1, pool_validator.ak:313)
+  arg-sha: 96cddff55aacaddaa0e6be0b0a20c6fae23f4f0c1b7b7689ea4b20c219e3598a
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-nft-quantity-two-in  expect=reject artifact=reject
+  why: source rejects: the pool input holds the NFT twice (== 1, pool_validator.ak:312)
+  arg-sha: 305cc2935839ddd7be3df754b79c01ab18ecd5370ca71e6eaae521620eacd59c
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-pool-out-extra-token  expect=reject artifact=reject
+  why: source rejects: the pool output carries an unrelated token (check_pool_value flatten length, pool_validator.ak:1171-1189)
+  arg-sha: fb515b026dfb4f11db4207fd3982d0b779dafdb37381f588f6cc0a1cacf3f071
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-admin-token-missing  expect=reject artifact=reject
+  why: source rejects: the admin input does not hold the admin token (pool_validator.ak:348)
+  arg-sha: 9d049a248dade3f4a34275660c520c33daa740f53eb057de03fc677ec66798f8
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-admin-index-out-of-range  expect=reject artifact=reject
+  why: source rejects: admin_index 5 is out of range (list_at_index, pool_validator.ak:341)
+  arg-sha: 2586907a99ace3f5fb855ac558d92d4c321dc982f9651aa2449b355bc7546a56
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-feeto-index-out-of-range  expect=reject artifact=reject
+  why: source rejects: fee_to_index 7 is out of range (list_at_index, pool_validator.ak:330)
+  arg-sha: e5748f73fcc35cfc4757fab21d3dfb36c9ed9dc1bd139f359038dd452efb5cea
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-mint-nonzero  expect=reject artifact=reject
+  why: source rejects: the redeemer mints nothing (is_zero(from_minted_value(mint)), pool_validator.ak:350)
+  arg-sha: 67ff40492ae0bc19cd1aa7f3cdeeeff94bdec4eabbf38e865e1a820c8f6cf69b
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-two-pool-outputs  expect=reject artifact=reject
+  why: source rejects: exactly one output may sit at the pool address (expect [pool_output], pool_validator.ak:275-276)
+  arg-sha: d2ea12c1d6a179464b582cf7b03aeb4408015f487da5065750565eadfd8cb3b1
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-no-pool-output  expect=reject artifact=reject
+  why: source rejects: no output at the pool address (expect [pool_output], pool_validator.ak:275-276)
+  arg-sha: 22e5bba50a815130f6ad464a2d1f986a012835b7f2673d6712354b7fdaeb9fd9
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-output-datum-absent  expect=reject artifact=reject
+  why: source rejects: the pool output carries no datum (must_find_script_datum fails, pool_validator.ak:280-284)
+  arg-sha: 885ce6cc0950f04c3ddc88ed967d9532cc2f0dcccd29f772c2679486b4c72f27
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-different-stake-credential  expect=reject artifact=reject
+  why: source rejects: the output address differs from the pool input address in the stake part, so no output matches (pool_validator.ak:275-276)
+  arg-sha: 07ac7c7387001f7d94f0e0154a968b335e21a2f6658dd3b9e247f33217574344
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row wfee-extra-script-redeemer-diff  expect=reject artifact=accept
+  why: source rejects: the redeemers map holds a second entry (dict.size(redeemers) == 1, pool_validator.ak:310); the artifact has no redeemers-map size view and accepts (disclosed wrong-accept DIFF)
+  arg-sha: e28b2d72cc3e7863a018a867c664889eae913f661448b6baef5529eb76b54ec4
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)
+row upd-amp-changed  expect=accept artifact=accept
+  why: source accepts: only the amp changes, balances, liquidity and order hash are unchanged, value unchanged, admin token held (validate_update_amp_or_update_stake_credential, pool_validator.ak:355-452)
+  arg-sha: b830cb4c70d88eb8c17d803279e04a70a41d1f7abc5c856b00de10a50f08cc9b
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row upd-stake-credential-changed  expect=accept artifact=accept
+  why: source accepts: the output keeps the pool payment credential and moves to a different stake credential (only the payment part is compared, pool_validator.ak:374-382)
+  arg-sha: d04442d571b66ade20f02994ea735a7d2ba4008214b37f4ce3e8e32bd529dfa3
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row upd-balances-changed  expect=reject artifact=reject
+  why: source rejects: datum balances changed (pool_in_balances == pool_out_balances, pool_validator.ak:420)
+  arg-sha: 9460bf5b66ad5d1208b13b140de770ffda5ec76c5ea24c51e91739a2886b17ec
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row upd-liquidity-changed  expect=reject artifact=reject
+  why: source rejects: total_liquidity changed (pool_validator.ak:421)
+  arg-sha: e58092a8290d74650e395975b0cb91912849de6112ea2792d3189fb46681a387
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row upd-order-hash-changed  expect=reject artifact=reject
+  why: source rejects: order_hash changed (pool_validator.ak:422)
+  arg-sha: af7b3424ce1450702ca03e05816e3a3daa2b90bd3408fa8c2dab07d0c7894b71
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row upd-value-changed  expect=reject artifact=reject
+  why: source rejects: the pool output value changed (value_balances_in == value_balances_out, pool_validator.ak:441)
+  arg-sha: 90738e841055c99bff515337d9cfc6fc5ca0cbad3c3b65a46584dabe801d91bf
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row upd-nft-missing-out  expect=reject artifact=reject
+  why: source rejects: the pool output lost the NFT (pool_validator.ak:414-415)
+  arg-sha: ed81aa0d207488c1d386fe35295e96524e71b799c1c05e547b2377b4123e262f
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row upd-two-outputs-same-payment  expect=reject artifact=reject
+  why: source rejects: two outputs carry the pool payment credential (expect [pool_output], pool_validator.ak:374-382)
+  arg-sha: 8159d2e1986be3c0fa93a360378ad7bfd4cf891442305d5e9a42b5daa4510172
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row upd-admin-token-missing  expect=reject artifact=reject
+  why: source rejects: the admin input does not hold the admin token (pool_validator.ak:446-450)
+  arg-sha: 3f2fadf9e75fc0ece3c696eda87ace94b25f4c50cb860a91327b1fa1b10bbd13
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row upd-mint-nonzero  expect=reject artifact=reject
+  why: source rejects: the redeemer mints nothing (pool_validator.ak:446-450)
+  arg-sha: fe04d6ef45d8a341091cbdc48bc2481ff33195c275168f04e75799a8508c75fa
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row upd-pool-out-extra-token  expect=reject artifact=reject
+  why: source rejects: the pool output carries an unrelated token (check_pool_value, pool_validator.ak:1171-1189)
+  arg-sha: 6d4dd9e8cc44e3148a7cec69ba6ac755f0aeb80bcd1b4dab82d92327ac44f91f
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)
+row applypool-withdraw-batch-diff  expect=accept artifact=reject
+  why: source accepts: one Withdraw order burning 100 LP returns A 100 and B 200 (balance * lp / total_liquidity), the pool state moves to [900, 1800] / 900, the batcher holds a license token valid through the window and the mint burns 100 LP (validate_apply_pool, pool_validator.ak:63-258 and validate_withdraw :744-805); the artifact does not model ApplyPool and rejects (disclosed fail-closed DIFF)
+  arg-sha: 6e6b41c8a21091e28e2d4224c59d25f0f9b87cdb8688c86093b1574e39c0f42b
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: ApplyPool { input_indexes: List<Int>, license_index: Int } (types.ak:52-56)
+row applypool-license-expired  expect=reject artifact=reject
+  why: source rejects: the license deadline 2000000 is below the end of the validity window 2500000 (license_deadline >= end_valid_time_range, pool_validator.ak:163-164)
+  arg-sha: 01ac23c7a73e35ee58c3c88df08a73e017ee9f429e70db1be0267f3ceb099ded
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: ApplyPool { input_indexes: List<Int>, license_index: Int } (types.ak:52-56)
+row applypool-license-token-missing  expect=reject artifact=reject
+  why: source rejects: the batcher input holds no token of the license symbol (find_license_deadline expects one token, pool_validator.ak:1191-1198)
+  arg-sha: 334b05409d18f98884b555ec7e10213ff2805d0115bf5fd7f98e31c67aae9ffc
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: ApplyPool { input_indexes: List<Int>, license_index: Int } (types.ak:52-56)
+row applypool-order-output-short  expect=reject artifact=reject
+  why: source rejects: the order output returns A 99 where the Withdraw computes 100 (assets_amount_out == asset_amounts, pool_validator.ak:742-808)
+  arg-sha: 938a7ab342473a99e2da06fcef9e066037762f3996aef46082901522e81f183a
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: ApplyPool { input_indexes: List<Int>, license_index: Int } (types.ak:52-56)
+row applypool-empty-input-indexes  expect=reject artifact=reject
+  why: source rejects: input_indexes is empty (expect !builtin.null_list(input_indexes), pool_validator.ak:31)
+  arg-sha: 1d37a3625db35664764ac70dd209de164a5eeeca062c1b303af88776289b7c64
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: ApplyPool { input_indexes: List<Int>, license_index: Int } (types.ak:52-56)
+row datum-wrong-tag  expect=reject artifact=reject
+  why: source rejects: PoolDatum is Constr 0 (types.ak:45-50), Constr 1 fails the typed decode
+  arg-sha: 82c38f28f4f61d5b52586f964091fb5e558ce58eda53a28e6b24994e1e53e13f
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50)
+row datum-fewer-field  expect=reject artifact=reject
+  why: source rejects: PoolDatum has four fields (types.ak:45-50), a three-field Constr 0 fails the typed decode
+  arg-sha: 3d7298f3e6eb58372f66aa7f974b8c771eefc61c5064d83b44484963a7fca786
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50)
+row wrong-purpose-minting  expect=reject artifact=reject
+  why: source rejects: validate_pool expects Spend (expect Spend(pool_ref) = purpose, pool_validator.ak:27-28)
+  arg-sha: 740887129dde495cb015e6570371d095c647f96e9c0e118e12a841d8ad3226dd
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50)
+row wrong-purpose-rewarding  expect=reject artifact=reject
+  why: source rejects: validate_pool expects Spend (pool_validator.ak:27)
+  arg-sha: aa02e9f22ef3d20dd07422ffa8041b8217c5c22b9e6f1dea652d98ea4da4cbc4
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50)
+rows_tested=39 accepts_matched=6 rejects_matched=33
 
 RESULT: CLAIM-VERIFIED

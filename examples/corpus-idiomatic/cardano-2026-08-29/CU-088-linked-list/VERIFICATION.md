@@ -33,10 +33,9 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
-- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3f karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 54-row, 11 original accepts, 43 original rejects, 52 MATCH + 2 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-088-linked-list.log). Rows: 54 tested. Example accept row accept-update-root-version-bump; example reject row reject-update-version-unchanged; disclosed DIFF rows diff-insert-ascending-empty-list-accepts-artifact-rejects and diff-insert-ascending-before-successor-accepts-artifact-rejects. Verdicts were derived from the example instance validators/examples/linked-list.ak and linked-list.ak, internal.ak, utils.ak and singular-utxo-indexer.ak of the same pin.
 
 ## cardalog
 

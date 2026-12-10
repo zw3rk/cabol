@@ -1,18 +1,148 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0086",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "1c75a0e7d84c8672917ee9cfaa56ee0cbaed195d",
-    "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
-    "note": "wrapper family on-chain leg (parameter-validation.ak:179-299); the checker refuses the blake2b_224 preimage call (KRD-06)",
-    "path": "lib/aiken-design-patterns/parameter-validation.ak",
-    "repo": "Anastasia-Labs/aiken-design-patterns",
-    "sha256": "5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.karda",
+ "corpus_row": "CC-0086",
+ "unit": "CU-086-parameter-validation",
+ "purpose": "spending",
+ "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-086-parameter-validation.params.json",
+ "claim": "FAITHFUL",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "1c75a0e7d84c8672917ee9cfaa56ee0cbaed195d",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "note": "wrapper parameter-validation.ak:179-188 with ParameterizedRedeemer (:171-174), instantiated as one spend handler: hashed_parameter (:180) is the script parameter, parameter_serialiser (:181) is serialise of the ByteArray, validator_function (:183) is the doc example wallet rule (:4-6): the param signs; the library declares no validator of its own, so the instance is the verdict oracle",
+  "path": "lib/aiken-design-patterns/parameter-validation.ak",
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "sha256": "5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b"
+ },
+ "reason": "Wave 3f: the wrapper hash gate and the wallet callback as one spending instance over the open-world surface; every row matches at default and -O1.",
+ "rows": [
+  {
+   "name": "accept-hash-ok-wallet-signed",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: blake2b_224(serialiser(param)) == hashed_parameter holds (parameter-validation.ak:186) and the callback validator_function(param, redeemer) (parameter-validation.ak:187) holds: the wallet param signs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
   },
-  "reason": "standing located refusal at check/compile; no artifact ships",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-086-parameter-validation"
+  {
+   "name": "accept-extra-signers",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: the callback is a membership test of the param among the signatories (parameter-validation.ak:187); other signers are irrelevant",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "accept-inner-redeemer-list",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: the inner redeemer is passed through to the callback (parameter-validation.ak:185,187) and is any Data here: a List",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [I 1, I 2]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "accept-inner-redeemer-constr",
+   "expect": "accept",
+   "artifact": "accept",
+   "why": "source accepts: the inner redeemer is an arbitrary Data, here a Constr 1 (parameter-validation.ak:185,187)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [B #ff]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-param-hash-mismatch-wallet-signs",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: blake2b_224(serialiser(param)) == hashed_parameter (parameter-validation.ak:186) is false for another wallet, although that wallet signs; the expect fails before the callback runs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-param-hash-mismatch-original-signs",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the resolved param W2 hashes to a different digest than hashed_parameter (parameter-validation.ak:186) even though the baked-in wallet signs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-param-empty",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the empty ByteArray hashes to a different digest than hashed_parameter (parameter-validation.ak:186)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #, I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-hash-ok-no-signer",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the hash leg holds (parameter-validation.ak:186) but the callback (parameter-validation.ak:187) finds no signature of the param",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-hash-ok-other-signer",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the hash leg holds (parameter-validation.ak:186) but only another wallet signs, so the callback (parameter-validation.ak:187) is false",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-param-wrong-kind-int",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the param field of ParameterizedRedeemer<ByteArray, _> (parameter-validation.ak:171-174,185) is an Int; the spend redeemer cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5, I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-redeemer-fewer-field",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: Parameter<p> shaped Constr 0 [param] (parameter-validation.ak:239-241) is missing the redeemer field of ParameterizedRedeemer (parameter-validation.ak:171-174,185)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-redeemer-tag-variant",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: ParameterizedRedeemer is the single Constr 0 record (parameter-validation.ak:171-174); Constr 1 does not decode at the destructuring (:185)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-redeemer-bare-int",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a bare Int is not a ParameterizedRedeemer record (parameter-validation.ak:171-174,185)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-redeemer-bare-bytes",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: a bare ByteArray is not a ParameterizedRedeemer record (parameter-validation.ak:171-174,185)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-wrong-purpose-minting",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the instance is a spend handler only (parameter-validation.ak:179-188 wrapped by spend); a minting purpose has no handler",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  },
+  {
+   "name": "reject-wrong-purpose-rewarding",
+   "expect": "reject",
+   "artifact": "reject",
+   "why": "source rejects: the instance is a spend handler only; a rewarding purpose has no handler",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 2 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]]]))",
+   "encoder": "Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)"
+  }
+ ]
 }

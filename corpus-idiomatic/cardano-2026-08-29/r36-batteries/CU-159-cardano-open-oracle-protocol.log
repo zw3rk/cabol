@@ -1,14 +1,136 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-159-cardano-open-oracle-protocol.log
 unit: CU-159-cardano-open-oracle-protocol  corpus-row: CC-0159
-oracle: {"blob_sha": "9930fbad65536005a1ceffee0b29707495f5c86a", "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf", "note": "fail closed: @FsV burn sinkhole (Plutus.hs:39-43) needs own-input/value/mint views with no locked form (header :57-66); body admits nothing; minting policies and consumer record their gaps (header :38-52); converted form refuses instead of shipping the reject-all policy", "path": "coop-plutus/src/Coop/Plutus.hs", "repo": "mlabs-haskell/cardano-open-oracle-protocol", "sha256": "48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 149, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 149, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "9930fbad65536005a1ceffee0b29707495f5c86a", "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf", "note": "fsV (Plutus.hs:39-43) = plam $ \\_ _ ctx -> pmustBurnOwnSingletonValue # ctx (coop-plutus/src/Coop/Plutus/Aux.hs:419-453, pfindOwnInput coop-plutus/src/Coop/Plutus/Aux.hs:132-143); datum and redeemer are ignored; the pnoAdaValue reading (drop the ADA entry of the sorted ledger value) is the Plutarch library's, outside the pinned tree; verdicts derived by reading the source, not by running the artifact; rows authored for this unit (no sibling battery existed) and spot-checked against the source", "path": "coop-plutus/src/Coop/Plutus.hs", "repo": "mlabs-haskell/cardano-open-oracle-protocol", "sha256": "48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 200 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 374 backend warnings [BE-UPLC-STRUCT-W]
+row acc-burn-single-token  expect=accept artifact=accept
+  why: the own input holds one non-ADA asset class, one token (coop-plutus/src/Coop/Plutus/Aux.hs:431-441), and the mint is its negation (pnegate # q #== pvalueOf mint cs tn, coop-plutus/src/Coop/Plutus/Aux.hs:447)
+  arg-sha: 0fd8636167523a0325a0921e15d4b57c422333e90f96ac7bba08b59764161cae
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-burn-quantity-five  expect=accept artifact=accept
+  why: the whole quantity 5 is burned: -5 minted (coop-plutus/src/Coop/Plutus/Aux.hs:447)
+  arg-sha: 7142a10e49da148b6fd086bc40a39f0f59fb6985bf15fa89faaedcfce365eff0
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-burn-large-quantity  expect=accept artifact=accept
+  why: a large quantity burned in full (coop-plutus/src/Coop/Plutus/Aux.hs:447)
+  arg-sha: cecf924cdb2f109405e29d501da21da7c490f50b7280d8052df0f3fdd21fab44
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-burn-ada-only-in-ada-entry  expect=accept artifact=accept
+  why: pnoAdaValue drops the ADA entry (coop-plutus/src/Coop/Plutus/Aux.hs:426): any lovelace amount rides along
+  arg-sha: d91cfb78fd069ecfcef14467d6957a380174530439c2f22c7268238e15f1ed86
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-datum-absent  expect=accept artifact=accept
+  why: fsV ignores its datum (plam $ \_ _ ctx, Plutus.hs:41): a spend without a datum is accepted
+  arg-sha: 0fd8636167523a0325a0921e15d4b57c422333e90f96ac7bba08b59764161cae
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-redeemer-ignored  expect=accept artifact=accept
+  why: fsV ignores its redeemer (Plutus.hs:41): an arbitrary Constr redeemer is fine
+  arg-sha: 8cef980003b6684517b88045417a3ddef69ed44e922fb1e99ab98590ce9e3352
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-ignores-signatures-and-time  expect=accept artifact=accept
+  why: the only obligation is the burn (Plutus.hs:42): no signature or validity-range check
+  arg-sha: d7be338d8dc1440f3539d18986af9f88d87b6458d9c25c511e953309abc1b048
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-ignores-outputs  expect=accept artifact=accept
+  why: outputs are not examined (coop-plutus/src/Coop/Plutus/Aux.hs:419-453): the lovelace is paid anywhere
+  arg-sha: f5ad4acf4d0f84729a843a0ea024544aac77ccdc3eada48faa03c8c0e3570eb1
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-foreign-mint-alongside  expect=accept artifact=accept
+  why: pvalueOf mint cs tn reads only the own asset class (coop-plutus/src/Coop/Plutus/Aux.hs:447): another policy minted in the same transaction is not examined
+  arg-sha: 3e59d6e4a380679323cc497dfcd8291c6c3b5ba6c7274de4c61507861783cbe7
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-other-token-of-same-policy-minted  expect=accept artifact=accept
+  why: another token name of the same policy minted alongside does not matter (pvalueOf cs tn, coop-plutus/src/Coop/Plutus/Aux.hs:447)
+  arg-sha: 7b7f314adb37879ad3af83d5f8b351d4cd5151854e93ea640886b1df0e3cb141
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-second-input-same-token-not-burned  expect=accept artifact=accept
+  why: only the own input is examined (coop-plutus/src/Coop/Plutus/Aux.hs:424-426): a second input holding the same token, not burned, is accepted (the attack the source WARNs about, coop-plutus/src/Coop/Plutus/Aux.hs:409-417)
+  arg-sha: 3ad260ed59637648552eb1f8800fa90e5b6c6ac9ec00fa91da426c3956afcd89
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row acc-foreign-input-with-two-assets  expect=accept artifact=accept
+  why: a foreign input with several assets is not the own input and is ignored
+  arg-sha: 037397016a1e49004e2f0b13ab44c3df18ab57ebac283126c09ca860c8ebe9aa
+  default=accept o1=accept OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-no-mint  expect=reject artifact=reject
+  why: nothing burned: pvalueOf mint is 0 but q = 1 (coop-plutus/src/Coop/Plutus/Aux.hs:447-449, Must burn the same quantity that was spent)
+  arg-sha: 662d37c5f2888261316b16c8d2ea292a0507be4fb4ee095da691cdb8d8bb9732
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-mint-positive  expect=reject artifact=reject
+  why: minting +1 is not the negation of the spent 1 (coop-plutus/src/Coop/Plutus/Aux.hs:447)
+  arg-sha: 4f6046d1babbc1896258b462fd313a520ba498240aaf26d607870053ed69d8de
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-burn-too-few  expect=reject artifact=reject
+  why: hold 5, burn 4: the quantity must be burned entirely (coop-plutus/src/Coop/Plutus/Aux.hs:447)
+  arg-sha: 3bfbf5899f9745f9a93987c1a317ce68d783d917f1b067503013b78f68e294cb
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-burn-too-many  expect=reject artifact=reject
+  why: hold 5, burn 6: the equality is exact (coop-plutus/src/Coop/Plutus/Aux.hs:447)
+  arg-sha: d172849430f76691a385a08248cc9c231c971cfe504b356e0cffb3bdba98b98f
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-burn-other-token-name  expect=reject artifact=reject
+  why: the burned token name differs from the spent one: pvalueOf mint cs tn = 0 (coop-plutus/src/Coop/Plutus/Aux.hs:447)
+  arg-sha: 41cb701c6bfa199f46040cb127da1beba0f052e9aec4917cdad4c329013e1577
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-burn-other-policy  expect=reject artifact=reject
+  why: the burned policy differs from the spent one (coop-plutus/src/Coop/Plutus/Aux.hs:447)
+  arg-sha: 62baee6a924f297cbf6e7a099c76923d09b000d98bf61403dcd382921bc8a38d
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-only-ada  expect=reject artifact=reject
+  why: no non-ADA token spent (coop-plutus/src/Coop/Plutus/Aux.hs:431, Must spend at least 1 non-ADA token)
+  arg-sha: 83b73d83c7590125d056cdb79b3242725ec5b091991f22cffb5dce0def8cb7af
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-only-ada-with-foreign-burn  expect=reject artifact=reject
+  why: no non-ADA token in the own input (coop-plutus/src/Coop/Plutus/Aux.hs:431) even though another token is burned
+  arg-sha: 936d414cd34baa89597d10480116451065f6f979384240834289ab0403ffbe6e
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-two-policies  expect=reject artifact=reject
+  why: the own input holds two currency symbols (coop-plutus/src/Coop/Plutus/Aux.hs:433, Must spent a single CurrencySymbol), even if both are burned
+  arg-sha: d98aa21db46f3b76578255bfa76df6981246a1aaa856335f60648612cb52e4d3
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-two-token-names  expect=reject artifact=reject
+  why: one policy with two token names (coop-plutus/src/Coop/Plutus/Aux.hs:437, Must spend a single TokenName), even if both are burned
+  arg-sha: 9a12dcc7f559e272fa2a99e8ce90df1e10ad5929194e7d306bd58b107123a77d
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-own-input-missing  expect=reject artifact=reject
+  why: pfindOwnInput finds no input with the spent reference (coop-plutus/src/Coop/Plutus/Aux.hs:139-141)
+  arg-sha: 2c9427f4115ae5ef794fe3b4ae3405949849674c02a7bc474e84db232e05f260
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-own-input-ada-only-other-input-burned  expect=reject artifact=reject
+  why: only the own input is read (coop-plutus/src/Coop/Plutus/Aux.hs:424): a burned token in ANOTHER input does not count
+  arg-sha: c1ba9f437371f34d42c922e573f44488bd8edc1fe143221a2fa28cd2d82c82dd
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+row rej-minting-purpose-twin  expect=reject artifact=reject
+  why: fsV is a spending validator: the minting purpose has no spending reference (pfindOwnInput, coop-plutus/src/Coop/Plutus/Aux.hs:142-143)
+  arg-sha: 1e9e1c4b30d31d0e512cd01966d7dbb55cc00bdd4caf43d295fc2144b9ad85b3
+  default=reject o1=reject OK
+  encode: Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \_ _ ctx (Plutus.hs:39-43)
+rows_tested=25 accepts_matched=12 rejects_matched=13
 
 RESULT: CLAIM-VERIFIED

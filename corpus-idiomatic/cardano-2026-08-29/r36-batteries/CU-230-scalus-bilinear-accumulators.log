@@ -1,14 +1,186 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-230-scalus-bilinear-accumulators.log
 unit: CU-230-scalus-bilinear-accumulators  corpus-row: CC-0230
-oracle: {"blob_sha": "ccb4ef05c7c4411556c358a5a987797c3faca991", "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6", "note": "standing refusal: library module calling the inexpressible BLS12-381 millerLoop", "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala", "repo": "scalus3/scalus", "sha256": "ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 125, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 125, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "ccb4ef05c7c4411556c358a5a987797c3faca991", "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6", "note": "G1Accumulator.verifyMembership (G1Accumulator.scala:35-45) and verifyNonMembership (:65-78) with the same-package Poly.getFinalPoly/getG2Commitment (Poly.scala:26-31, 62-71); the source is a library, the unit instantiates both functions as a spending validator with the argument lists as the redeemer variant", "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala", "repo": "scalus3/scalus", "sha256": "ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 278 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 538 backend warnings [BE-UPLC-STRUCT-W]
+row accept-member-two-element-subset  expect=accept artifact=accept
+  why: source accepts: e(acc, g2) == e(proof, getG2Commitment(setup, subset)) holds for the true cofactor proof (G1Accumulator.scala:41-44; Poly.scala:26-31,62-71)
+  arg-sha: 6780ee79c869a217d9ce6d6d8c77fe5c440daacca6983e97d190768298c2c318
+  default=accept o1=accept OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row accept-member-singleton  expect=accept artifact=accept
+  why: source accepts: a one-element subset, the commitment is c0 g2 + c1 tau g2 (Poly.scala:27-30,62-71)
+  arg-sha: 64476d96f5db5fe28c0ace3668c9370328b2c51838b02340c57cb5179d3ee69d
+  default=accept o1=accept OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row accept-member-subset-permuted  expect=accept artifact=accept
+  why: source accepts: the product polynomial does not depend on the element order (Poly.scala:26-31)
+  arg-sha: a8a6e31ce4af5e0c7464a4fd82ce6219b9b872e422de790851225eecda84355e
+  default=accept o1=accept OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row accept-member-whole-set  expect=accept artifact=accept
+  why: source accepts: the whole accumulated set, cofactor proof is the generator (G1Accumulator.scala:41-44)
+  arg-sha: 797f1d0f6c2d18aae8b155e942b344968ebc19aaf56275707ceee7ba1a98c350
+  default=accept o1=accept OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row accept-member-empty-subset  expect=accept artifact=accept
+  why: source accepts: getFinalPoly(Nil) is [1] (Poly.scala:27), the commitment is setup !! 0 and the proof equals acc (G1Accumulator.scala:41-44)
+  arg-sha: e68354288949ec7416c26c4eee12c1a75c244d951e2e8337bed21d522a1c466c
+  default=accept o1=accept OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row accept-member-large-and-negative-elements  expect=accept artifact=accept
+  why: source accepts: coefficients are unreduced BigInts and bls12_381_G2_scalarMul reduces its scalar modulo the group order, so the equation holds (Poly.scala:27-30,68)
+  arg-sha: 3ae3f63b79f117cdf9527bb9270b901cb5df1859ca3089c2e850a7943f188cce
+  default=accept o1=accept OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row accept-member-large-element-singleton  expect=accept artifact=accept
+  why: source accepts: an element above the group order r acts as its residue (Poly.scala:29,68)
+  arg-sha: 787031af4628a72bcd43819dc594faba868cebeb3ff3b6f598724611d4800b72
+  default=accept o1=accept OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row accept-member-truncated-setup-self-consistent  expect=accept artifact=accept
+  why: source accepts: List.map2 truncates the coefficient list at the shorter setup (Poly.scala:67), so a proof built against the truncated commitment verifies (G1Accumulator.scala:43-44)
+  arg-sha: 1999af311aea8edd20ad273a5074086465d3ebbefd97882e51b9c10892c70bb1
+  default=accept o1=accept OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row accept-member-setup-single-power-empty-subset  expect=accept artifact=accept
+  why: source accepts: a one-power setup and the empty subset, commitment c0 g2 only (Poly.scala:27,62-71)
+  arg-sha: cc27fcb5e79993dac4403768b6bf5b90477c6f3742917cbd40681784443fdf99
+  default=accept o1=accept OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-element-not-in-set  expect=reject artifact=reject
+  why: source rejects: 99 is not in the accumulated set, the true cofactor proof of 22 does not open it (G1Accumulator.scala:44)
+  arg-sha: 2e7d4a71ff103a7a488e3fb43a22ea46b06f029861acccd2faa7b5aa60c3a060
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-wrong-proof-for-subset  expect=reject artifact=reject
+  why: source rejects: the proof of {22} does not verify the subset {22, 44} (G1Accumulator.scala:41-44)
+  arg-sha: 4867ae7434d673ab9bab56699b9b1d39812c60ab9d012a66a080d62e17526ea5
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-proof-is-identity  expect=reject artifact=reject
+  why: source rejects: the identity proof only verifies when the commitment is the identity (G1Accumulator.scala:43-44)
+  arg-sha: 9a050b8bc2988f1e4b5306a73963e6efbbfcacba3db34c8bd0d8f1dd351b72ba
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-wrong-accumulator  expect=reject artifact=reject
+  why: source rejects: another accumulator value does not match e(proof, commit) (G1Accumulator.scala:42,44)
+  arg-sha: 38e5629274c721c2d9f7911344d3900fcc485e74da77ea660117c49c56f8fcab
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-duplicate-subset-element  expect=reject artifact=reject
+  why: source rejects: {22, 22} commits to (x + 22)^2, which divides no accumulated product here (Poly.scala:26-31)
+  arg-sha: 1c8ceed0986b118fb0ba90f0c85ba7732e2d39c29c420d07c7a311f1f21b2eab
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-empty-subset-wrong-proof  expect=reject artifact=reject
+  why: source rejects: the empty subset commits to setup !! 0, so the proof must equal acc (G1Accumulator.scala:41-44)
+  arg-sha: 87c159e3402f471eb34a1da51a46cc8242e6349943f0bbd7fd461746cad39118
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-empty-setup  expect=reject artifact=reject
+  why: source rejects: setup !! 0 throws on an empty list (G1Accumulator.scala:41)
+  arg-sha: 0f896b132abe116e5066e68ad38b02eae8e38f0e8fd49090c42a5d974889eabb
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-truncated-setup-honest-proof  expect=reject artifact=reject
+  why: source rejects: a two-power setup drops the top coefficient of the degree-2 commitment, so the honest proof fails (Poly.scala:67; G1Accumulator.scala:44)
+  arg-sha: 93896dcea77a49047d06ed1c1f0854dd1e087d8076f910b8f881e4d91bc9fa74
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-malformed-acc-point  expect=reject artifact=reject
+  why: source rejects: acc is a G1Element (G1Accumulator.scala:37); 48 zero bytes decode to no curve point
+  arg-sha: 9e8b5d4c33b293f21901be6f743adcf47e504e9b470d65eef7cdbe68e22fd007
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-short-acc-bytes  expect=reject artifact=reject
+  why: source rejects: acc is a G1Element (G1Accumulator.scala:37); a 20-byte string is no compressed point
+  arg-sha: 977933448a4c88ea1ed8fe9e5013e84c98f719e6709bd9c76ac6351f739c92c4
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-setup-head-not-g2  expect=reject artifact=reject
+  why: source rejects: setup !! 0 is a G2Element (G1Accumulator.scala:36,41); a G1 point is no G2 encoding
+  arg-sha: d93fd8812fc59da3d09f2ad3a85cef006210af5d945a46838edee8c3202536c4
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row accept-nonmember-disjoint-set  expect=accept artifact=accept
+  why: source accepts: e(acc, S) * e(T, commit(D)) == e(g1, g2) with s PA + t PD = 1 (G1Accumulator.scala:72-77; Poly.scala:62-71)
+  arg-sha: 45b6b11a18137fbe947dccfa50fd201dda1a62755fba7dd1b8ac70868a657319
+  default=accept o1=accept OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row accept-nonmember-singleton  expect=accept artifact=accept
+  why: source accepts: one disjoint element, commitment c0 g2 + c1 tau g2 (Poly.scala:27-30; G1Accumulator.scala:74-77)
+  arg-sha: bbea8b9f8fd662b4e216d1556dd3c7953cbfd831f1b2257139b80eaab8caa912
+  default=accept o1=accept OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row accept-nonmember-empty-disjoint-set  expect=accept artifact=accept
+  why: source accepts: the empty disjoint set commits to setup !! 0 (Poly.scala:27) and s PA + t = 1 holds (G1Accumulator.scala:74-77)
+  arg-sha: 7cc8e3304748b463678043c265290b7e8384c84a65c36fdc34122559003a4408
+  default=accept o1=accept OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row reject-nonmember-wrong-disjoint-claim  expect=reject artifact=reject
+  why: source rejects: the proof was built for {66, 77}, the claimed set {33, 88} commits differently (G1Accumulator.scala:74,77)
+  arg-sha: 89badd09282d08354f2977c49e9a48753f1b91e511ed4605ad17e17e044d2287
+  default=reject o1=reject OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row reject-nonmember-wrong-g1  expect=reject artifact=reject
+  why: source rejects: g1 is the rhs generator, 2 g1 breaks e(g1, g2) (G1Accumulator.scala:76-77)
+  arg-sha: 5dd6329a7204417d02d2a3841cf96b8a72f9cdc89caaf1a8c89e93656a052257
+  default=reject o1=reject OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row reject-nonmember-wrong-accumulator  expect=reject artifact=reject
+  why: source rejects: another accumulator value breaks the product e(acc, S) e(T, commit) (G1Accumulator.scala:73,75,77)
+  arg-sha: 1071ebeb0d3b9b74f04b28fbcab5d7f25c781180e3280a6e40eedff69e3e06b5
+  default=reject o1=reject OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row reject-nonmember-tampered-t  expect=reject artifact=reject
+  why: source rejects: a different T breaks the second Miller loop (G1Accumulator.scala:74-77)
+  arg-sha: 521414b8463d1841b5732101bd0555ba0381c0be1f1a36ac8ed4eb5e3029c7a7
+  default=reject o1=reject OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row reject-nonmember-tampered-s  expect=reject artifact=reject
+  why: source rejects: a different S breaks the first Miller loop (G1Accumulator.scala:73-77)
+  arg-sha: cc400fc71d0ee669e0c8fbde7e2362ef1fd4c06608d0fdadede917fbd9251bad
+  default=reject o1=reject OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row reject-nonmember-empty-setup  expect=reject artifact=reject
+  why: source rejects: setup !! 0 throws on an empty list (G1Accumulator.scala:72)
+  arg-sha: 9c6a1540b76ebaf8a21725af163c642e8ef7e25eada5edd861a7af2af742219c
+  default=reject o1=reject OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row reject-nonmember-s-is-g1-point  expect=reject artifact=reject
+  why: source rejects: S is a G2Element (G1Accumulator.scala:70); a 48-byte G1 point is no G2 encoding
+  arg-sha: 07f1520cbfa2da8b499cbbfa6802defddb63ccae325db7b3e83d88f3a99d803b
+  default=reject o1=reject OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row reject-nonmember-t-is-g2-point  expect=reject artifact=reject
+  why: source rejects: T is a G1Element (G1Accumulator.scala:70); a 96-byte G2 point is no G1 encoding
+  arg-sha: dea5a8dcd28aab0b28679d84e999a09f546d0347aee81c905bee821d26494c71
+  default=reject o1=reject OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+row reject-redeemer-tag-2  expect=reject artifact=reject
+  why: source rejects: only the two exported functions exist (G1Accumulator.scala:35,65); a third constructor tag names neither
+  arg-sha: 1c2dd17727d26ab1e48875a2b88761878b4cffc6bb71ddd5bf31ca3c78881bb7
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-redeemer-missing-proof  expect=reject artifact=reject
+  why: source rejects: verifyMembership takes four arguments (G1Accumulator.scala:35-40); three fields leave the proof missing
+  arg-sha: f9e04f32503456091ea2ea625a92e1fd30ae7d41c05cf03e98f058306c841b92
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-member-redeemer-subset-bytes  expect=reject artifact=reject
+  why: source rejects: subset is a List[BigInt] (G1Accumulator.scala:38); a byte-string element is no BigInt
+  arg-sha: 7dc0e8b54d42e0b79897cf2f87469dc31fc56279d1166461f22e70b870b7ae36
+  default=reject o1=reject OK
+  encode: Redeemer Member Constr 0 [List setup, B acc, List subset, B proof] carrying the verifyMembership arguments (G1Accumulator.scala:35-40; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyMembership(setup: List[G2Element], acc: G1Element, subset: List[BigInt], proof: G1Element): Boolean = {; the redeemer data is that argument list
+row reject-nonmember-redeemer-missing-t  expect=reject artifact=reject
+  why: source rejects: verifyNonMembership takes the proof pair (S, T) (G1Accumulator.scala:70); the G1 half is missing
+  arg-sha: cc3755dc9a3e9bdac6b329dbc173072e1f57fc5e59a8c0d59354ecafc6c8ef9f
+  default=reject o1=reject OK
+  encode: Redeemer NonMember Constr 1 [List setup, B g1, B acc, List disjoint, B s, B t] carrying the verifyNonMembership arguments (G1Accumulator.scala:65-71; the source has no redeemer type, points cross as compressed bytes, the datum is unread); def: def verifyNonMembership(setup: List[G2Element], g1: G1Element, acc: G1Element, disjointSet: List[BigInt], proof: (G2Element, G1Element)): Boolean = {; the redeemer data is that argument list
+rows_tested=35 accepts_matched=12 rejects_matched=23
 
 RESULT: CLAIM-VERIFIED

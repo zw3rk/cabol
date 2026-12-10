@@ -1,12 +1,12 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-162-plinth-plutarch-comparison-guardrail-pro.log
 unit: CU-162-plinth-plutarch-comparison-guardrail-pro  corpus-row: CC-0162
 oracle: {"blob_sha": "df507da29ef4b8b6e6d370e617e40400681f8954", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "mkConstitutionValidator :272-276, pwithChangedParams :238-266 (ProposingScript only, governance action field 2 of the proposal procedure, index 0 scan / index 2 pass / else fail), prunRules :197-232, pvalidateParamValue :156-187, integer and rational predicate folds :42-146; the configuration wire shapes (ParamValue Constr 0-3, PredKey Constr 0-2, PConfigEntry Constr 0 [id, value]) are Constitution/Types/ConstitutionConfig.hs, a library file outside the pinned blob, read as the original's own type definitions; the configuration is the applied Data argument (:272-275), bound from the params sidecar", "path": "src/Constitution/Contracts/ConstitutionSorted.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc"}
-claim: PARTIAL
+claim: FAITHFUL
 params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-162-plinth-plutarch-comparison-guardrail-pro.params.json
 compile default exit=0
-  diag: 1617 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 4085 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 3180 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 4088 backend warnings [BE-UPLC-STRUCT-W]
 row acc-empty-changed  expect=accept artifact=accept
   why: source accepts: ConstitutionSorted.hs:228 (ParameterChange with an empty changed map: cparams exhausted, True) // artifact accepts: an empty changed map passes the scan
   arg-sha: a8686339257a16b13638440fd3cbe87b1dc630de05aa6b2f4f2aa2f7c3497141
@@ -374,25 +374,25 @@ row acc-wide-two-element-list-within-bound  expect=accept artifact=accept
   arg-sha: 6e68435ea05210718fd15f7b9f8ac32eafd704e648461b68839c82b88fcf9614
   default=accept o1=accept OK
   encode: ScriptInfo ProposingScript Constr 5 [I index, ProposalProcedure Constr 0 [I deposit, returnAddress, governanceAction]] with ParameterChange Constr 0 [prevAction, changedParams Map, guardrail] and TreasuryWithdrawals Constr 2 [...] (ConstitutionSorted.hs:245-266); config entry PConfigEntry Constr 0 [I paramId, ParamValue], ParamValue Constr 0 [IntPred list] | Constr 1 [RatPred list] | Constr 2 [list of ParamValue] | Constr 3 [], PredKey Constr 0 | 1 | 2 [] (ConstitutionConfig.hs:140-147, ConstitutionConfig.hs:158-164); def: data PConfigEntry (s :: S) = PConfigEntry { pceParamId :: Term s (PAsData PInteger) , pceParamValue :: Term s (PAsData PParamValue) } (ConstitutionConfig.hs:158-164)
-row diff-list-three-elements-over-bound  expect=accept artifact=reject
-  why: source accepts: a configured three-element ParamList of ParamAny entries validates a three-element list, the recursion has no length bound (ConstitutionSorted.hs:167-187) // artifact rejects: the level-0 walk reads positions 0..1 only, so a longer configured list fails closed (wide deployment sidecar)
+row diff-list-three-elements-over-bound  expect=accept artifact=accept
+  why: source accepts: a configured three-element ParamList of ParamAny entries validates a three-element list, the recursion has no length bound (ConstitutionSorted.hs:167-187) // artifact accepts: every level walks all positions under PlutusV3.forRange (wide deployment sidecar)
   arg-sha: 767d196f3bb702f45f80b73a7c9cb60ffd8909b6cbb1f000b4c2f01c62dc33a4
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: ScriptInfo ProposingScript Constr 5 [I index, ProposalProcedure Constr 0 [I deposit, returnAddress, governanceAction]] with ParameterChange Constr 0 [prevAction, changedParams Map, guardrail] and TreasuryWithdrawals Constr 2 [...] (ConstitutionSorted.hs:245-266); config entry PConfigEntry Constr 0 [I paramId, ParamValue], ParamValue Constr 0 [IntPred list] | Constr 1 [RatPred list] | Constr 2 [list of ParamValue] | Constr 3 [], PredKey Constr 0 | 1 | 2 [] (ConstitutionConfig.hs:140-147, ConstitutionConfig.hs:158-164); def: data PConfigEntry (s :: S) = PConfigEntry { pceParamId :: Term s (PAsData PInteger) , pceParamValue :: Term s (PAsData PParamValue) } (ConstitutionConfig.hs:158-164)
-row diff-inner-list-three-elements-over-bound  expect=accept artifact=reject
-  why: source accepts: a nested three-element ParamList of ParamAny entries validates [[1,2,3]] (ConstitutionSorted.hs:167-187) // artifact rejects: the level-1 walk reads positions 0..1 only, so a longer nested list fails closed (wide deployment sidecar)
+row diff-inner-list-three-elements-over-bound  expect=accept artifact=accept
+  why: source accepts: a nested three-element ParamList of ParamAny entries validates [[1,2,3]] (ConstitutionSorted.hs:167-187) // artifact accepts: every level walks all positions under PlutusV3.forRange (wide deployment sidecar)
   arg-sha: 5c1082d06056792d29e2b6b2179bdbc1b8bdea845827d28b39ed012c0606d74d
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: ScriptInfo ProposingScript Constr 5 [I index, ProposalProcedure Constr 0 [I deposit, returnAddress, governanceAction]] with ParameterChange Constr 0 [prevAction, changedParams Map, guardrail] and TreasuryWithdrawals Constr 2 [...] (ConstitutionSorted.hs:245-266); config entry PConfigEntry Constr 0 [I paramId, ParamValue], ParamValue Constr 0 [IntPred list] | Constr 1 [RatPred list] | Constr 2 [list of ParamValue] | Constr 3 [], PredKey Constr 0 | 1 | 2 [] (ConstitutionConfig.hs:140-147, ConstitutionConfig.hs:158-164); def: data PConfigEntry (s :: S) = PConfigEntry { pceParamId :: Term s (PAsData PInteger) , pceParamValue :: Term s (PAsData PParamValue) } (ConstitutionConfig.hs:158-164)
-row diff-four-nested-list-levels  expect=accept artifact=reject
-  why: source accepts: four nested ParamList levels around ParamInteger Min 0 validate [[[[5]]]] by unbounded recursion (ConstitutionSorted.hs:167-186, ConstitutionSorted.hs:160-161) // artifact rejects: the fourth ParamList level is the static unrolling bound and fails closed (wide deployment sidecar)
+row diff-four-nested-list-levels  expect=accept artifact=accept
+  why: source accepts: four nested ParamList levels around ParamInteger Min 0 validate [[[[5]]]] by unbounded recursion (ConstitutionSorted.hs:167-186, ConstitutionSorted.hs:160-161) // artifact accepts: the unrolling covers five levels (configured plus four nested); a fifth nested ParamList is the static bound and fails closed (wide deployment sidecar)
   arg-sha: 2f3a41cc13195a7f2a3a63cf360910d1a46a256b6fa110f5b5d036da769e1b0c
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: ScriptInfo ProposingScript Constr 5 [I index, ProposalProcedure Constr 0 [I deposit, returnAddress, governanceAction]] with ParameterChange Constr 0 [prevAction, changedParams Map, guardrail] and TreasuryWithdrawals Constr 2 [...] (ConstitutionSorted.hs:245-266); config entry PConfigEntry Constr 0 [I paramId, ParamValue], ParamValue Constr 0 [IntPred list] | Constr 1 [RatPred list] | Constr 2 [list of ParamValue] | Constr 3 [], PredKey Constr 0 | 1 | 2 [] (ConstitutionConfig.hs:140-147, ConstitutionConfig.hs:158-164); def: data PConfigEntry (s :: S) = PConfigEntry { pceParamId :: Term s (PAsData PInteger) , pceParamValue :: Term s (PAsData PParamValue) } (ConstitutionConfig.hs:158-164)
-row diff-third-level-list-two-elements  expect=accept artifact=reject
-  why: source accepts: a two-element ParamList nested under two ParamList levels validates [[[1,2]]] (ConstitutionSorted.hs:167-187) // artifact rejects: the level-2 walk reads position 0 only, so a longer list at that depth fails closed (wide deployment sidecar)
+row diff-third-level-list-two-elements  expect=accept artifact=accept
+  why: source accepts: a two-element ParamList nested under two ParamList levels validates [[[1,2]]] (ConstitutionSorted.hs:167-187) // artifact accepts: every level walks all positions under PlutusV3.forRange (wide deployment sidecar)
   arg-sha: ea780a80c8ea561c3929b3a4030987a8ebfe5f5b5a453f573a596f9c792a57b1
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: ScriptInfo ProposingScript Constr 5 [I index, ProposalProcedure Constr 0 [I deposit, returnAddress, governanceAction]] with ParameterChange Constr 0 [prevAction, changedParams Map, guardrail] and TreasuryWithdrawals Constr 2 [...] (ConstitutionSorted.hs:245-266); config entry PConfigEntry Constr 0 [I paramId, ParamValue], ParamValue Constr 0 [IntPred list] | Constr 1 [RatPred list] | Constr 2 [list of ParamValue] | Constr 3 [], PredKey Constr 0 | 1 | 2 [] (ConstitutionConfig.hs:140-147, ConstitutionConfig.hs:158-164); def: data PConfigEntry (s :: S) = PConfigEntry { pceParamId :: Term s (PAsData PInteger) , pceParamValue :: Term s (PAsData PParamValue) } (ConstitutionConfig.hs:158-164)
 rows_tested=77 accepts_matched=32 rejects_matched=45
 

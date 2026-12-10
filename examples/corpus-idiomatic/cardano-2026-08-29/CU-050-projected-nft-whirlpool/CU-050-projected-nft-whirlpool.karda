@@ -7,162 +7,202 @@
 / license: MIT
 / purpose: spending/minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-27
-/ lane: w3-cu-0050-karda
+/ date: 2026-12-10
+/ lane: w3f-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the PKH-owner Unlocking claim the source accepts
-/ (value-proven: r34 battery CU-050-projected-nft-whirlpool.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface: output/value/credential/upper-bound traversal (owner dispatch, continuation datum, conservation) has no
-/ sanctioned spelling, so the unit refuses instead of shipping: the honest
-/ guard below spells the source check, but the operand is inexpressible, so
-/ `karda check` and `karda compile` (default and -O1) refuse with the located
-/ KARD-E2905 unknown-function diagnostic and no artifact is written.
-/ Battery refs: r34 battery CU-050-projected-nft-whirlpool.prefail (gap proof vs the pre-gap form) and
-/ CU-050-projected-nft-whirlpool.json (refusal, CLAIM-VERIFIED).
-
-/ Projected NFT whirlpool lock (Paima Studios projected-nft-whirlpool,
-/ hololocker.ak), translated onto the locked Karda surface. One script
-/ hash hosts two endpoints: spend (hololocker.ak:85-198) runs the
-/ Locked -> Unlocking state machine over a State datum and is the
-/ file's primary policy; mint (hololocker.ak:203-247) exists only to
-/ mint and burn the uniquely named Receipt owner tokens. This artifact
-/ states the spending half; the minting half has no locked statement
-/ (below). The spending datum is the source's State
-/ (hololocker.ak:18-24): owner - a public key hash, an NFT (policy id
-/ and asset name) whose presence in a spent input authorises
-/ unlocking, or a uniquely minted Receipt token whose burning
-/ authorises unlocking - and status - Locked, or Unlocking with the
-/ originating output reference and a slot-count deadline.
-
-/ Mapping: the spendingValidator combinator owns the required-Just
-/ datum decode and the spent output reference, and it passes no
-/ redeemer. The source's spend endpoint requires its State datum
-/ (hololocker.ak:85), so datum presence matches the source; but its
-/ Redeem redeemer (partial_withdraw, nft_input_owner,
-/ new_receipt_owner, hololocker.ak:59-64) never reaches the policy
-/ (KRD-15(4)), so the partial vs full withdrawal dispatch
-/ (hololocker.ak:181-186), the NFT-owner input hint
-/ (hololocker.ak:121), and the successor receipt name
-/ (hololocker.ak:145) are all redeemer-carried and inexpressible. A
-/ redeemer-blind policy is sound only if it holds for every redeemer
-/ the transaction could carry.
-
-/ No leg of the spend endpoint is enforceable soundly on this
-/ surface. Owner dispatch (hololocker.ak:110-158) is in-policy
-/ constructor dispatch over the owner variant (KRD-15(4), KRD-07):
-/ the PKH signature leg (expect list.has(extra_signatories, signer),
-/ hololocker.ak:114) is membership in form, but its operand is the
-/ byte payload inside the owner variant field, the module owns that
-/ structure, and the policy reads no datum field; the NFT leg needs
-/ input traversal plus a per-token quantity check
-/ (hololocker.ak:119-131) and the Receipt leg needs the spent
-/ address's script credential, the transaction mint field, and
-/ receipt burn/mint quantities (hololocker.ak:134-157) - output,
-/ value, mint, and credential views are attested only on the
-/ pre-lock route (KRD-15(5), KRD-15(6)). The Locked branch requires
-/ a finite upper validity bound (hololocker.ak:164-166); the only
-/ documented validity view is the effective lower bound
-/ tx[`validity;`from] (KRD-06) and no upper-bound view exists
-/ (KRD-15(6)). It then builds the Unlocking continuation datum
-/ (for_how_long = upper + minimum_lock_time, 300000 slots,
-/ hololocker.ak:75,169-176), finds the first output carrying it
-/ inline - datum equality implicitly checks the embedded output
-/ reference (hololocker.ak:178-179,252-264) - and enforces ADA and
-/ native-asset conservation across the unlocking and remainder
-/ outputs against the "" ada policy and token name constants
-/ (hololocker.ak:77-79,266-325), with the min-UTXO tolerance
-/ in_ada <= rem_ada + out_ada, the exact native-asset split, and
-/ every continuation at the lock address (partial withdrawals keep
-/ the remainder under a Locked datum, hololocker.ak:283-286). All of
-/ that is output/value traversal this surface does not sanction. The
-/ Unlocking branch reads the deadline from the status variant and
-/ requires for_how_long <= the finite lower bound
-/ (hololocker.ak:189-196): for_how_long sits inside the unreadable
-/ status field, and accessing the lower-bound view unconditionally
-/ would add a rejection the source's Locked path does not make (it
-/ never reads its lower bound), so no validity view is referenced.
-/ No weaker surrogate is written in any dropped leg's place (the
-/ CU-016/CU-201 posture): enforcing the PKH signature for NFT and
-/ Receipt owners, or a validity bound for the Locked path, would
-/ state rules the source does not have.
-
-/ Posture (KRD-17(b)) fail-closed: the policy never admits. Net
-/ acceptance relation against the source: strictly stronger - this
-/ artifact rejects every transaction; it accepts nothing the source
-/ accepts and nothing it rejects. Accepting unconditionally would
-/ authorise spending locked funds with no owner proof, the exact
-/ state transition the source exists to gate.
-
-/ The minting endpoint has no locked statement: the frozen extension
-/ list is exactly module, imports:, constrType, cast,
-/ spendingValidator, exportValidator (KRD-15(2)), and registering a
-/ spendingValidator would swap the purpose the source declares, so
-/ no minting entry is stated or exported (the recorded
-/ CU-084/CU-201 disposition). Its obligations are kept as contract,
-/ not as code. Under BurnTokens (hololocker.ak:219-226) every token
-/ minted under this policy burns exactly one (amount == -1 for
-/ each). Under MintTokens{total} (hololocker.ak:227-245) the
-/ uniqueness base is the cbor serialisation of the first spent
-/ input's output reference (hololocker.ak:228-231); the expected
-/ receipt names are blake2b_256 of that base with the counters
-/ total..1 appended (hololocker.ak:420-435); each token minted under
-/ the policy must have quantity exactly 1, appear in the expected
-/ list, and lock an output carrying the inline
-/ State{owner: Receipt(name), status: Locked} datum at this script's
-/ own address (hololocker.ak:364-416); quantities of -1 are skipped,
-/ not failed, because the minted value is transaction-global and one
-/ unlocking transaction may burn the old receipt and mint the new
-/ one under this same policy (hololocker.ak:400-411); any other
-/ quantity fails. On the spend side the Receipt owner path mirrors
-/ this: the spent address's payment credential must be this script's
-/ own (ScriptCredential(policy), hololocker.ak:135-137), the
-/ previous receipt must burn (-1, hololocker.ak:142), and a
-/ Locked-state rotation must mint the redeemer-named successor (+1,
-/ hololocker.ak:145-151) - implicitly constrained to names the mint
-/ endpoint admits.
-
-/ The imported datum module is part of the product datum library's
-/ implementation contract, in the EscrowDatumV1 pattern:
-/ HoloLockerStateV1 declares State as constrType tag 0 with fields
-/ owner, status in source order - the source's State
-/ (hololocker.ak:18-24). Both fields are the source's own variant
-/ types: owner is PKH(ByteArray) / NFT(PolicyId, AssetName) /
-/ Receipt(AssetName) (hololocker.ak:44-53) and status is Locked /
-/ Unlocking{out_ref, for_how_long} (hololocker.ak:28-40). A sum of
-/ constructors has no single-tag constrType field spelling; the
-/ module owns both structures and the policy reads no datum field
-/ (the CU-040 Status precedent; the gap is recorded).
-
-imports:`PlutusV3`HoloLockerStateV1;
-
-/ Pure business logic receives checked TxInfo and State values.
-holoLockerLogic:{[tx;datum]
-  / Source obligations per status and owner variant (hololocker.ak),
-  / none enforceable soundly on this surface: Locked - the owner
-  /   proof (signature, spent NFT, or burned receipt with
-  /   rotation), a finite upper bound, and the inline Unlocking
-  /   continuation output at for_how_long = upper + 300000 slots
-  /   holding the withdrawn part (the whole value, or the remainder
-  /   staying Locked beside it), with ADA and native-asset
-  /   conservation and every continuation at the lock address;
-  / Unlocking - the owner proof and for_how_long <= the finite
-  /   validity lower bound.
-  / Owner-variant dispatch, redeemer dispatch, continuation-output
-  / datum reads, value/mint/credential traversal, and the
-  / upper-bound view are all outside the sanctioned surface, so no
-  / transaction can be admitted soundly. Fail closed.
-  require["unlocking transition checks (recorded gap: no output/value/upper-bound traversal)";
-    HoloLockerUnlockingChecks[tx;datum]];
-  0b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  HoloLockerStateV1.State;
-  holoLockerLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ Projected NFT whirlpool hololocker (Paima Studios, hololocker.ak) on the open-world surface.
+/ The source is one Aiken multi-validator: a spend handler (hololocker.ak:85-198) and a mint
+/ handler (hololocker.ak:203-247). Both are rendered: PlutusV3.dispatch routes the spending
+/ ScriptInfo to spendLogic and the minting ScriptInfo to mintLogic; every other purpose
+/ rejects (the source has no other handler).
+/ Types (hololocker.ak:18-69): State Constr 0 [owner, status]; Owner PKH Constr 0 [hash] |
+/ NFT Constr 1 [policy, name] | Receipt Constr 2 [name]; Status Locked Constr 0 [] |
+/ Unlocking Constr 1 [out_ref, for_how_long]; Redeem Constr 0 [partial_withdraw (Bool),
+/ nft_input_owner (Option OutputReference), new_receipt_owner (Option AssetName)];
+/ MintRedeemer MintTokens {total} Constr 0 | BurnTokens Constr 1. The datum, the redeemer
+/ and the validity range decode strictly; the wire follows Plutus V3 (the source targets the
+/ V2 Aiken stdlib), OutputReference = Constr 0 [tx id, index].
+/ Spend: the own input is found through the spent reference (hololocker.ak:99-105). The owner
+/ must be valid and yields the next owner (hololocker.ak:110-158): a key owner signed
+/ (:113-116); an NFT owner needs the redeemer-named input to hold the NFT exactly once
+/ (:119-132); a receipt owner needs a script credential at the own address (:137) and its
+/ receipt, the token under that script hash, burnt exactly once (:139-142); with a Locked
+/ status the redeemer-named successor must be minted exactly once and becomes the next
+/ owner (:143-156). Locked (:163-187): the upper validity bound is finite, an output
+/ carries the inline datum State{next owner, Unlocking{own reference, upper + 300000}}
+/ (:169-176), the first such output is the one checked (find_outputs_offset :252-264);
+/ a full withdraw keeps at least the ada, exactly the other assets and the input address
+/ (:327-358); a partial withdraw needs the next output to be a Locked remainder (the
+/ remainder datum decodes as a State), ada covered across the two outputs, the non-ada assets
+/ split exactly between them and both at the input address (:266-325). Unlocking
+/ (:189-196): for_how_long is at most the finite lower validity bound.
+/ Mint (:203-247): BurnTokens needs every token of the policy to be -1 (:219-226);
+/ MintTokens{total} takes the CBOR of the first input reference as base (:228-231), the
+/ expected names are blake2b_256 of the counter byte then the base for the counters total
+/ down to 1 (:420-435); every token minted once must be an expected name with an output
+/ carrying State{Receipt(name), Locked} inline at the policy's own script address
+/ (:364-398); tokens of -1 are skipped (:400-411); any other quantity rejects (:412-414).
+/ Disclosed readings: the stdlib value helpers (to_dict, merge, without_lovelace,
+/ from_minted_value) are read as their documented meaning over the ledger's sorted,
+/ normalised Values, so the exact-split and equality checks are per-asset and the head
+/ entry of a value dictionary is its ada entry; the validity range and the own address
+/ decode together at entry; the receipt datum equality of the mint arm compares the
+/ canonical CBOR of the output datum (equal Data iff equal serialisation); a total outside
+/ 0..255 rejects as the source aborts inside cons_bytearray; the mint output scan is bounded
+/ at 4096 outputs and the counter loop at 255; trace and error strings are dropped.
+/ Claim: FAITHFUL, see the battery log for the tallies.
+imports:`PlutusV3;
+Ref: PlutusV3.constr[0; `txid`ix ! (`bytes;`int)];
+Own: PlutusV3.variant[`PKH`NFT`Receipt ! (
+       PlutusV3.constr[0; `pk ! ,`bytes];
+       PlutusV3.constr[1; `pol`tok ! (`bytes;`bytes)];
+       PlutusV3.constr[2; `tok ! ,`bytes])];
+Stat: PlutusV3.variant[`Locked`Unlocking ! (
+       PlutusV3.constr[0; ()!()];
+       PlutusV3.constr[1; `ref`fhl ! (Ref;`int)])];
+St: PlutusV3.constr[0; `owner`status ! (Own;Stat)];
+RD: PlutusV3.constr[0; `pw`nftIn`newRec ! (`bool;PlutusV3.option[Ref];PlutusV3.option[`bytes])];
+MR: PlutusV3.variant[`Mint`Burn ! (
+      PlutusV3.constr[0; `total ! ,`int];
+      PlutusV3.constr[1; ()!()])];
+Cred: PlutusV3.variant[`Key`Script ! (PlutusV3.constr[0; `h ! ,`bytes]; PlutusV3.constr[1; `h ! ,`bytes])];
+Stk: PlutusV3.variant[`Some`None ! (PlutusV3.constr[0; `c ! ,`data]; PlutusV3.constr[1; ()!()])];
+Addr: PlutusV3.constr[0; `cred`stake ! (Cred;Stk)];
+Ext: PlutusV3.variant[`Neg`Fin`Pos ! (
+        PlutusV3.constr[0; ()!()];
+        PlutusV3.constr[1; `t ! ,`int];
+        PlutusV3.constr[2; ()!()])];
+Bnd: PlutusV3.constr[0; `pos`inc ! (Ext;`bool)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bnd;Bnd)];
+lockTime: 300000;
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+/ the head entry of a value dictionary (map keys come last-first) is the ada entry holding an empty-name quantity
+adaHead: {[v]
+  lk: v @ "";
+  $[lk.tag ~ `Some;
+    $[((!v) @ ((#!v) - 1)) = "";
+      [ tk: (lk.v) @ ""; $[tk.tag ~ `Some; 1b; 0b] ];
+      0b];
+    0b]};
+adaQ: {[v] PlutusV3.valueOf[v; ""; ""]};
+/ every non-ada entry of x has the same quantity inside y
+covers: {[x;y]
+  &/ {[p]
+        $[p = "";
+          1b;
+          [ lk: x @ p;
+            $[lk.tag ~ `Some; &/ {[e] (PlutusV3.valueOf[y; p; e.k]) = e.v}' (lk.v); 1b] ]]}' !x};
+restSame: {[a;b] covers[a;b] & covers[b;a]};
+/ every non-ada entry of x: input quantity = unlocking quantity + remainder quantity
+splits: {[x;iv;ov;rv]
+  &/ {[p]
+        $[p = "";
+          1b;
+          [ lk: x @ p;
+            $[lk.tag ~ `Some;
+              &/ {[e] (PlutusV3.valueOf[iv; p; e.k]) = ((PlutusV3.valueOf[ov; p; e.k]) + (PlutusV3.valueOf[rv; p; e.k]))}' (lk.v);
+              1b] ]]}' !x};
+restSplit: {[iv;ov;rv] splits[iv;iv;ov;rv] & splits[ov;iv;ov;rv] & splits[rv;iv;ov;rv]};
+full: {[tx;fi;ia;iv]
+  ov: tx.out.val @ fi;
+  adaHead[iv] & adaHead[ov]
+    & ((adaQ[iv]) <= (adaQ[ov]))
+    & restSame[iv;ov]
+    & ((tx.out.addr @ fi) ~ ia)};
+partial: {[tx;fi;ia;iv]
+  rs: St $ tx.out.datum @ (fi + 1);
+  rst: rs.status;
+  ov: tx.out.val @ fi;
+  rv: tx.out.val @ (fi + 1);
+  $[rst.tag ~ `Locked;
+    adaHead[iv] & adaHead[ov] & adaHead[rv]
+      & ((adaQ[iv]) <= ((adaQ[rv]) + (adaQ[ov])))
+      & restSplit[iv;ov;rv]
+      & ((tx.out.addr @ fi) ~ ia)
+      & ((tx.out.addr @ (fi + 1)) ~ ia);
+    0b]};
+locked: {[tx;ns;r;ia;iv]
+  v: Iv $ tx.validity;
+  hb: v.hi;
+  up: hb.pos;
+  $[up.tag ~ `Fin;
+    [ want: ns , (`status ! ,(`Unlocking; `ref`fhl ! ((Ref $ tx.spent); up.t + lockTime)));
+      fi: *& ((tx.out.hasdatum) * (tx.out.datum ~ want));
+      $[r.pw; partial[tx;fi;ia;iv]; full[tx;fi;ia;iv]] ];
+    0b]};
+unlocking: {[tx;fhl]
+  v: Iv $ tx.validity;
+  lb: v.lo;
+  lp: lb.pos;
+  $[lp.tag ~ `Fin; fhl <= lp.t; 0b]};
+cont: {[tx;ns;r;ia;iv]
+  st: ns.status;
+  $[st.tag ~ `Unlocking;
+    unlocking[tx; st.fhl];
+    locked[tx;ns;r;ia;iv]]};
+nftHeld: {[tx;r;pl;tk]
+  nr: r.nftIn;
+  $[nr.tag ~ `Some;
+    [ ni: *& (tx.in.ref ~ nr.v);
+      (PlutusV3.valueOf[tx.in.val @ ni; pl; tk]) = 1 ];
+    0b]};
+recOk: {[tx;ia;tk;roll;nr;nx]
+  ic: Addr $ ia;
+  c: ic.cred;
+  $[c.tag ~ `Script;
+    [ pol: c.h;
+      ((PlutusV3.valueOf[tx.mintdata; pol; tk]) = -1)
+        & $[roll;
+            $[nr.tag ~ `Some; (PlutusV3.valueOf[tx.mintdata; pol; nx]) = 1; 0b];
+            1b] ];
+    0b]};
+spendLogic: {[tx;d;r;own]
+  oi: *& (tx.in.ref ~ tx.spent);
+  ia: tx.in.addr @ oi;
+  iv: tx.in.val @ oi;
+  ow: d.owner;
+  stl: d.status;
+  nr: r.newRec;
+  nx: $[nr.tag ~ `Some; nr.v; ""];
+  / a Receipt owner in the Locked status hands the lock to the redeemer-named successor
+  roll: $[ow.tag ~ `Receipt; $[stl.tag ~ `Locked; 1b; 0b]; 0b];
+  ns: $[roll; d , (`owner ! ,(`Receipt; `tok ! ,nx)); d];
+  ownOk: $[ow.tag ~ `PKH;
+           hasSig[tx;ow.pk];
+           $[ow.tag ~ `NFT;
+             nftHeld[tx;r;ow.pol;ow.tok];
+             $[ow.tag ~ `Receipt;
+               recOk[tx;ia;ow.tok;roll;nr;nx];
+               0b]]];
+  ownOk & cont[tx;ns;r;ia;iv]};
+/ the expected receipt name for counter c: blake2b_256 of the counter byte then the base
+nameIn: {[base;total;nm]
+  0 < (PlutusV3.forRange[1; total + 1; 255; 0;
+    {[a;c] $[(PlutusV3.blake2b256[PlutusV3.cons[c; base]]) = nm; a + 1; a]}])};
+/ an output at the own script address carries the inline State of a Locked Receipt(nm)
+outHas: {[tx;own;nm]
+  w: ((0xd8799fd87b9f5820 , nm) , 0xffd87980ff);
+  0 < (PlutusV3.forRange[0; #tx.out.lovelace; 4096; 0;
+    {[a;i]
+      $[a > 0;
+        a;
+        $[(tx.out.dkind @ i) = 2;
+          $[(PlutusV3.serialise[tx.out.datum @ i]) = w;
+            [ oc: Addr $ (tx.out.addr @ i);
+              cr: oc.cred;
+              $[cr.tag ~ `Script; $[cr.h = own; 1; 0]; 0] ];
+            0];
+          0]]}])};
+mintLogic: {[tx;r;own]
+  lk: tx.mintdata @ own;
+  $[r.tag ~ `Mint;
+    [ total: r.total;
+      base: PlutusV3.serialise[tx.in.ref @ 0];
+      ((total >= 0) & (total <= 255))
+        & $[lk.tag ~ `Some;
+            &/ {[e] $[e.v = 1; nameIn[base;total;e.k] & outHas[tx;own;e.k]; e.v = -1]}' (lk.v);
+            1b] ];
+    $[lk.tag ~ `Some; &/ {[e] e.v = -1}' (lk.v); 1b]]};
+validator: PlutusV3.dispatch[PlutusV3.spending[St; RD; spendLogic]; PlutusV3.minting[MR; mintLogic]];
+PlutusV3.export[`validator; validator];

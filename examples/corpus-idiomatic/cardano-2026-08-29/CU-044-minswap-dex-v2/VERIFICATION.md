@@ -38,10 +38,8 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 240, column 5-line 240, column 40: unknown function `BatchingWithdrawalAndValuePreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- Wave 3f (PARTIAL): command `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen karda binary /tmp/w3f-tools/karda-da5efcf70; exit 0 (check), 0 (compile default), 0 (compile -O1).
+- Wave 3f battery: 54-row, 11 original accepts, 43 original rejects, 54 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-044-minswap-dex-v2.log). Example accept rows batching-accept and wfs-accept; example reject rows upd-fee-sharing-above-max and wfs-take-too-much. Verdicts were derived from validators/pool_validator.ak:22-139, lib/amm_dex_v2/pool_validation.ak, utils.ak and types.ak. The rewarding validator validate_pool_batching (pool_validator.ak:141-391) is a separate script and is not modelled (no row).
 
 ## cardalog
 

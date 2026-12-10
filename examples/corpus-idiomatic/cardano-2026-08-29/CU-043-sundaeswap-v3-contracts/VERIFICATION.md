@@ -38,10 +38,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2826 line 300, column 54-line 300, column 65: unknown datum key `marketOpen`: the declared datum type PoolDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3f karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 49-row, 9 original accepts, 40 original rejects, 48 MATCH + 1 disclosed DIFF, default and -O1 agree under the pinned pluc (r36-batteries/CU-043-sundaeswap-v3-contracts.log). Example accept row manage-update-fees-accept; example reject row createpool-lp-not-sqrt; the disclosed DIFF row is diff-poolscoop-donation-batch-accepted (PoolScoop is not modelled and rejects where the source accepts a donation batch).
+- (retired form, superseded w3f) the earlier exit 1 / KARD-E2826 refusal record is withdrawn.
 
 ## cardalog
 

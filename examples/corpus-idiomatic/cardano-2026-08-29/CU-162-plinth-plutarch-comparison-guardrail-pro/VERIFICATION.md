@@ -35,7 +35,7 @@
 
 - command: `karda check` and `karda compile --params r36-batteries/CU-162-plinth-plutarch-comparison-guardrail-pro.params.json` (and the wide sidecar r36-batteries/CU-162-wide.params.json for five rows) at default and `-O 1` (built karda, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-162-plinth-plutarch-comparison-guardrail-pro`.
 - exit: 0 at both levels; `ok`.
-- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-162-plinth-plutarch-comparison-guardrail-pro.json: 77-row, 32 original accepts, 45 original rejects, 73 MATCH + 4 disclosed DIFFs, default and -O1 agree under the pinned pluc, claim PARTIAL. Rows: 77 tested. Example accept row acc-id14-three-levels; example reject row rej-ids-descending; example DIFF row diff-four-nested-list-levels.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-162-plinth-plutarch-comparison-guardrail-pro.json: 77-row, 32 original accepts, 45 original rejects, 77 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc, claim FAITHFUL. Rows: 77 tested. Example accept row acc-id14-three-levels; example reject row rej-ids-descending; the four retired unrolling-bound rows (three-element lists, two-element third level, four nested levels) now MATCH via the forRange walks and the five-level unrolling.
 - checker: `scripts/test/family/check_karda_corpus_records.py --check --units CU-162-plinth-plutarch-comparison-guardrail-pro` (original-sha, cites, counts).
 
 ## cardalog

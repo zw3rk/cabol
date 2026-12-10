@@ -62,20 +62,12 @@ Lane uncertainties for the reviewer: Reviewer token is 'queued'; a senior review
 
 ## karda
 
-- No minting/withdrawing combinator in the locked frozen extension list (KRD-15(2)): the source's mint (:99-212) and withdraw (:214-497) arms — all lifecycle policy content — are unstatable; CU-084/113/201/115 no-export posture.
-- Spend arm also unregistered: its whole body needs the inputs view, credential unwrap, and withdrawals view (:505-518, KRD-15(5)/(6)); an empty policy body would be forbidden fail-open (KRD-17), and the combinator's required-Just datum fabricates a constraint the source's ignored Option<Data> does not state (KRD-15(3)).
-- Redeemer dispatch (PegInWithdrawRedeemer → Close/CompletePegIn; ClosePegInProof → NeverSwept/Duplicate) is in-policy constructor dispatch, pre-lock route only (KRD-15(4)) — kept as contract.
-- Reference-input fetch/auth/typed decode (read_bridge_state :50-77, oracle :118-125, Config :219-231) unstatable: no reference-inputs view, no expect/cast in artifact code (KRD-15(5)/(6), KRD-04).
-- Bitcoin/crypto machinery unstatable (CU-229 survey record): sha256d, tx merkle proof, deposit_binding_ok, BIP-322 keypath verification, binding digest, byte concat/hex — kept as contract, no weaker surrogate. — R4BS sharpening (2026-10-13, lane R4BS): the byte views landed on the locked route (bytes[`concat(x;y)] / bytes[`slice(x;from;to)] / bytes[`len(x)] / bytes[`at(x;i)] / bytes[`int(x)] big-endian decode, over declared bytes-shaped datum fields — KRD-34 proposal); concat landed; the sha256d/BIP-322 crypto machinery still block (no hash function: sha256d-style calls refuse KARD-E2905 unknown function); the tri-purpose claim stays as the unit's own recorded section states it (one purpose combinator per artifact, KARD-E2831; not re-derived in this round). The recorded decision stands as history (goal §0.7); no artifact byte changes.
-- Mint/value/output inspection unstatable (KRD-15(5)/(6)): asset-name==input-ref-hash (:139), output token/datum checks (:142-150), minted-positive/burn-only dispatch (:105-116), [CLR-11] no-fBTC-on-close (:328-329), CPI value/address preservation equalities (:465-469) — kept as contract.
-- Validity upper bound and integer addition unstatable (CU-089 record): createdPinnedToUpperBound takes the bound by parameter; closeTimeoutElapsed takes created+2_592_000_000 pre-summed.
-- closeTimeoutElapsed strictness pinned by the source's own boundary test (:1076-1087), not by vendored stdlib source.
-- Validator parameters oracle_policy_id/config_nft_policy_id remain named parameters only — no identity-literal spelling (KRD-12), no datum module to relocate into on the no-export path (KRD-19(3)).
-- Source's Aiken test suite (:526-1333) not translated — outside artifact scope per campaign precedent.
-- license: unknown recorded verbatim; W7 user-ruling promotion with empty corpus license record (see uncertainties).
-- Net acceptance relation: no entry registered — artifact accepts nothing, rejects nothing; strictly stronger than the source, never weaker (KRD-17).
-
-Lane uncertainties for the reviewer: License recorded exactly as given (unknown): CC-0226 is a W7 user-ruling promotion whose corpus license record is empty — disclosed here per the ask's caveat, never upgraded or invented. closeTimeoutElapsed's strict > is pinned by the source's own tests (:1076-1087), not by vendored aiken-stdlib source (interval.is_entirely_after upstream source not in the pinned checkout; not read). authorize_action's CardanoSignature arm is grounded in sibling authorizer.ak (facts only, off-surface, CU-083/CU-115 convention); the other four AuthorizationMethod arms are kept as contract. Reviewer stays queued — no self-acceptance. No route check run (work order forbids running the compiler); locked-form accepted-pending-route per A6, controller verifies at the integration gate.
+- PARTIAL: the peg_in_validator is ONE script with three handlers (peg-in.ak:95-524). The spend handler (:499-519) is rendered on PlutusV3.spending[`data; spendLogic] and agrees with the original on each of its rows (datum and redeemer unread, as in the source). The mint handler (:99-212: oracle reference input, Merkle-Patricia-Forestry block and transaction proofs, Bitcoin deposit binding, minted-positive and burn-only dispatch) and the withdraw handler (:214-497: BIP-322 taproot authorization, MPF membership proofs, the CompletePegIn and Close bookkeeping) are unrendered. Minting and rewarding contexts therefore reject here while the source accepts some of them. Battery: 16-row, 8 original accepts, 8 original rejects, 15 MATCH + 1 disclosed DIFF (row diff-mint-burn-only: a mint with no positive quantity under the own policy takes the burn-only arm `[] -> True`, :105-115; the artifact rejects it). The withdraw handler's accepting paths need BIP-322 and MPF proofs and are not battery-witnessed.
+- Every purpose the source routes to else(_) { False } (:521-523) rejects, as in the source (rows rej-certifying-purpose, rej-voting-purpose).
+- The validator parameters oracle_policy_id and config_nft_policy_id feed only the dropped handlers; none is declared.
+- The own input is found by whole-credential equality against the withdrawal keys: the Script constructor and the hash must both match (:509-516); a key credential with the same hash does not match.
+- The source inline test suite (:526-1333) is host-side and not translated.
+- license: unknown, recorded verbatim.
 
 ## cardalog
 
@@ -106,6 +98,9 @@ Lane uncertainties for the reviewer: License recorded exactly as the ask gives (
 
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 
+Superseded by Wave 3f (history only): the unit now ships a PARTIAL spend-handler artifact; see the `## karda` section above.
+
+
 - Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
   the module span ("this artifact applies none") — and the refusal is CORRECT
   under the register: the no-export posture records a gap in LIMITATIONS, it
@@ -120,6 +115,9 @@ Lane uncertainties for the reviewer: License recorded exactly as the ask gives (
   regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
 
 ## karda — R4-P2 R4P2K residual disposition (2026-10-13, lane R4P2K)
+
+Superseded by Wave 3f (history only): the unit now ships a PARTIAL spend-handler artifact; see the `## karda` section above.
+
 
 - Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (updated): ONE tri-purpose validator (Minting + Spending + a withdrawal-coupled spending leg): a minting combinator is sanctioned (KRD-27 retired the KRD-15(2) minting bar) and KRD-05 still fixes exactly one purpose combinator; the spending leg is itself a real withdrawal-coupling check needing the withdrawals view. Unblocks at the withdrawals view (the R3-purposes half retired with KRD-27). R4-P2 parameterization finding: the census parameters oracle_policy_id and config_nft_policy_id are identity-valued (PolicyIds) — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the expressible kernels take relocated values as lambda binders, not declared script parameters.
 - Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).

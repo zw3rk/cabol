@@ -1,14 +1,212 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-213-cardano-masterpiece.log
 unit: CU-213-cardano-masterpiece  corpus-row: CC-0213
-oracle: {"blob_sha": "184e3fc1881c6d622b27ecd8486061a11386ad16", "commit": "9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab", "note": "spend RootNft.commit (masterpiece.pebble:176); the commit is permissionless and timeless (no signer or validity fence); version pinned 1 at genesis and on every continuing root (:154 :244); genuine-root token legs on spent/continuing outputs (:186 :189-193); with no leaf indices the walk is vacuous and the continuation must reproduce the root datum verbatim (:204-235); converted form refuses instead of shipping the reject-all commit", "path": "src/masterpiece.pebble", "repo": "HarmonicLabs/the-cardano-masterpiece", "sha256": "c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 139, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 139, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "184e3fc1881c6d622b27ecd8486061a11386ad16", "commit": "9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab", "note": "the mint entry init (masterpiece.pebble:103-161) of the Masterpiece contract; verdicts derived from the pinned init text; wire: redeemer Constr 0 [genesisUtxoIdx], RootNft Constr 0 [metadata, version, extra], RootState Constr 0 [leafsCids, rawCid], Nursery Constr 2 [nextIdx]; the CID helpers come from src/lib/ipfs.pebble at the same pinned commit and are re-derived by an independent Python transcription (hashlib sha256, LEB128 varints, RFC 4648 base32); genesisUtxo and bmpHeader ride the params sidecar (the battery bmpHeader is a short 62-byte stand-in); the spend states commit/edit/hatch are the disclosed dropped alternative", "path": "src/masterpiece.pebble", "repo": "HarmonicLabs/the-cardano-masterpiece", "sha256": "c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c"}
+claim: PARTIAL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-213-cardano-masterpiece.params.json
+compile default exit=0
+  diag: 543 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 1028 backend warnings [BE-UPLC-STRUCT-W]
+row acc-genesis-valid  expect=accept artifact=accept
+  why: the input at index 0 is the genesis UTxO (masterpiece.pebble:108), the mint is exactly 84 markers + (100) + (222) (masterpiece.pebble:113-117), the nursery output carries 84 markers at the own address with Nursery{nextIdx: 0} (masterpiece.pebble:125-130), the reference output has the RootNft datum with 84 all-white CIDs, the recomputed whole-image CID, version 1 and the 3 metadata entries with the recomputed ipfs URI (masterpiece.pebble:135-158)
+  arg-sha: ec4172503484e6abcfb70eae9d4b2c125f5d435f260b3a8161b171cfcd38b14f
+  default=accept o1=accept OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row acc-genesis-valid-idx-1  expect=accept artifact=accept
+  why: the genesis UTxO sits at input index 1 and the redeemer names index 1 (masterpiece.pebble:108)
+  arg-sha: c345ce9097da8a2dae1029750311ad5c5614e18c0e51916b14650fc4f1542a8e
+  default=accept o1=accept OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row acc-genesis-extra-outputs  expect=accept artifact=accept
+  why: the user token goes wherever the deployer likes (masterpiece.pebble:160) and unrelated script and key outputs are skipped by find (masterpiece.pebble:125-126, masterpiece.pebble:135-136)
+  arg-sha: c360b12e2089294ace262ee834e75b04c430b33259eefc0ebdb92348b29b8786
+  default=accept o1=accept OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-genesis-not-at-index  expect=reject artifact=reject
+  why: the genesis UTxO exists but not at the redeemer index: inputs[1] is another reference (masterpiece.pebble:108)
+  arg-sha: 439039eafc442c9c855bef3ba51d63bed953234f97e060d91f8f1f0775e0a74d
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-genesis-missing  expect=reject artifact=reject
+  why: no input spends the genesis UTxO (masterpiece.pebble:108)
+  arg-sha: 785343da4184c16ac0e8072f3764c7ab0d1a6dd583c90314e58efba5b5628e1c
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-genesis-index-out-of-range  expect=reject artifact=reject
+  why: tx.inputs[5] on two inputs fails (masterpiece.pebble:108)
+  arg-sha: 143ea8f89e9f91d173724206f9c5ec4436afd815d7e4a6c77cf333d08b53e41e
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-genesis-negative-index  expect=reject artifact=reject
+  why: tx.inputs[-1] fails (masterpiece.pebble:108)
+  arg-sha: d6d994fa8a5c2290f58d87ac4586269036791c0847948621869cc89ba1218d51
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-redeemer-constr-1  expect=reject artifact=reject
+  why: the single mint entry init is constructor 0; a Constr 1 redeemer selects no entry (masterpiece.pebble:103-105)
+  arg-sha: cd8b20ad18d889330322233658c7123f44dd6ff3551765cea49abed21850ab3b
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-mint-leaf-qty-83  expect=reject artifact=reject
+  why: leaf marker mint 83 differs from the expected exact mint (masterpiece.pebble:114, masterpiece.pebble:117)
+  arg-sha: 58a86e355ce7438c702a09fee07be8efae5875bd423388a956ebe5aa9ea46fd2
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-mint-leaf-qty-85  expect=reject artifact=reject
+  why: leaf marker mint 85 differs from the expected exact mint (masterpiece.pebble:114, masterpiece.pebble:117)
+  arg-sha: a8248e999b20cef25ad729473512451b196c4081806cf32ca650c06fdd23501a
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-mint-missing-user  expect=reject artifact=reject
+  why: the (222) user token is not minted (masterpiece.pebble:116-117)
+  arg-sha: 2bc5ce529b5b6017d6727eb9e48dc80afb2bb075090b1d5e29adcedbe59fb8ee
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-mint-missing-ref  expect=reject artifact=reject
+  why: the (100) reference token is not minted (masterpiece.pebble:115, masterpiece.pebble:117)
+  arg-sha: df48f5106f0a2fc86174d4542699b937251adc84d21f7294fbf8faee15a29817
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-mint-user-qty-2  expect=reject artifact=reject
+  why: the (222) user token minted twice differs from the expected exact mint (masterpiece.pebble:116-117)
+  arg-sha: 5eb430a746c3a10adea27e5404fa1fcfa78246e0f4f2c807d1115ebf03cd94e7
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-mint-extra-token  expect=reject artifact=reject
+  why: a fourth token under the own policy breaks the exact mint equality (masterpiece.pebble:117)
+  arg-sha: 0dd7b17f07ab6c9cf9a660603c5b64e0e949928ac4bb1c06e63be2b1b6103ac3
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-mint-extra-policy  expect=reject artifact=reject
+  why: a second policy in the mint breaks the exact mint equality (masterpiece.pebble:117)
+  arg-sha: 6350dffab32cb501ae0a1b8b865926cd3da066d838a3cc51b456efe6d7ff08b1
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-no-nursery-output  expect=reject artifact=reject
+  why: no output holds exactly 84 leaf markers (split 83 + 1): find returns None (masterpiece.pebble:125-126)
+  arg-sha: 2ff6b2a3f476dfb58286b2a5a394d79b7e907f54923d35224dea1a44102b5fbb
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-nursery-key-address  expect=reject artifact=reject
+  why: the nursery output is at a key address, not the own script address (masterpiece.pebble:127)
+  arg-sha: 74d0822b66f23295204e0e701be45a54ca8a100a1e18296bba8d37772450cdd8
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-nursery-other-script  expect=reject artifact=reject
+  why: the nursery output is at another script address (masterpiece.pebble:127)
+  arg-sha: cd8b25f439ae62993262b9afc643c9ea0cf2a6689e7b8fccd1c06d589c0465b2
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-nursery-stake-credential  expect=reject artifact=reject
+  why: the nursery address carries a stake credential: address == Address{payment: Script, stake: undefined} compares the whole address (masterpiece.pebble:119-122, masterpiece.pebble:127)
+  arg-sha: 1220026d08b6074329ab2420f65b96c36f8506ad917949d301e9c09878e509cb
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-nursery-datum-hash  expect=reject artifact=reject
+  why: the nursery datum is a hash, not an inline datum (masterpiece.pebble:128)
+  arg-sha: 56623edd330114ed450c9b099196ac362793dad529716b7d6def2c4da33d75bc
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-nursery-no-datum  expect=reject artifact=reject
+  why: the nursery output has no datum (masterpiece.pebble:128)
+  arg-sha: 35cb2c41f731ddcf0b84a4dde09d1db9b6dbd6c7e86db3142404cfad75304033
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-nursery-next-idx-1  expect=reject artifact=reject
+  why: the nursery datum names nextIdx 1, not 0 (masterpiece.pebble:129-130)
+  arg-sha: 7b9c7ea10541b76813fac0158d0e26e4df32738749d2724f4126ecadb0e04d09
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-nursery-wrong-constructor  expect=reject artifact=reject
+  why: the nursery datum is constructor 0 (RootNft), not Nursery = constructor 2 (masterpiece.pebble:129)
+  arg-sha: 0934791c552adcf8d807c9319880f7b5ea0e80bd3a7080824fb24b6ea599a6a2
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-no-root-output  expect=reject artifact=reject
+  why: no output holds the (100) reference token: find returns None (masterpiece.pebble:135-136)
+  arg-sha: 3a4a24302303af230ecf1ab51350f342a309119537f708b3dbbe23a39d95f7b1
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-key-address  expect=reject artifact=reject
+  why: the reference output is at a key address (masterpiece.pebble:137)
+  arg-sha: 2d598116e8032ccd8a023d1a90b2e200267fb2d456324d991b6a6efe7776a098
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-stake-credential  expect=reject artifact=reject
+  why: the reference address carries a stake credential (masterpiece.pebble:137)
+  arg-sha: d7e9893be5d0f473f7a6765419eda25e16d26037a946b3a482d28a7b56f2f636
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-no-datum  expect=reject artifact=reject
+  why: the reference output has no inline datum (masterpiece.pebble:139)
+  arg-sha: 1b69240cc8023bc958079e0d69af907aa1822d0117b83618affe38997cb57d86
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-wrong-constructor  expect=reject artifact=reject
+  why: the reference datum is constructor 2, not RootNft = constructor 0 (masterpiece.pebble:140)
+  arg-sha: b0da6603fbd3d1134b8a0d86d0e6ede4276832cdf77bb15b199dab8a2e787db1
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-cids-83  expect=reject artifact=reject
+  why: 83 leaf CIDs: ext.leafsCids.length() != 84 (masterpiece.pebble:148)
+  arg-sha: 124fe4774d05fccf0252c62a3139ca1406d8e1b2784a41e86e5f9930187fb35a
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-cids-85  expect=reject artifact=reject
+  why: 85 leaf CIDs: ext.leafsCids.length() != 84 (masterpiece.pebble:148)
+  arg-sha: b3b552a3b2a514f61c238b06fefb5d70a491f7909b21cd30f5960f71a9148a33
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-one-cid-wrong  expect=reject artifact=reject
+  why: one leaf CID is not the all-white chunk CID: every(c == initialCid) fails (masterpiece.pebble:149)
+  arg-sha: 54de4f394d48b9b96ebe64bc1625941354de02977a7805ce8e6c96445e9b79ff
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-rawcid-wrong  expect=reject artifact=reject
+  why: rawCid is not the recomputed whole-image CID (masterpiece.pebble:151-152)
+  arg-sha: 5ad2db71688dcb00b9f90ce43567677087177072d9ee66e150d94940ef871d42
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-version-2  expect=reject artifact=reject
+  why: version is 2, not 1 (masterpiece.pebble:154)
+  arg-sha: c703cc75287410c05bda1a843b6e16babc5501dc10e727bdfe8dfc436985ad6b
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-md-two-keys  expect=reject artifact=reject
+  why: two metadata keys: md.length() != 3 (masterpiece.pebble:155)
+  arg-sha: fc3ad3ce91f967a6157b0c859b42c9c189dfb69578e5b983fb199451d796b898
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-md-four-keys  expect=reject artifact=reject
+  why: four metadata keys: md.length() != 3 (masterpiece.pebble:155)
+  arg-sha: 3e9f26c39d046cd3abda7b2d0171a3bd3bf7c66f867c2a2fd0361f278335c984
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-md-name-wrong  expect=reject artifact=reject
+  why: display name differs from The Cardano Masterpiece (masterpiece.pebble:156)
+  arg-sha: c5d18bf00f3cb893e0448970d4347a5c727a8c6d51e1c6185d0344c0e78cdb09
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-md-image-wrong  expect=reject artifact=reject
+  why: the image URI is not cidToIpfsUri(rootCid) (masterpiece.pebble:157)
+  arg-sha: 562433c20f72c30832724cf6a4ce6508f789ee8d9496cad38eea604613eaaa33
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-md-media-wrong  expect=reject artifact=reject
+  why: the media type is not image/bmp (masterpiece.pebble:158)
+  arg-sha: 76c89b4443441f0b425793c01bdd4afa64b14007d6fd8c38cf94bf0d1ce4315a
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-root-md-key-missing  expect=reject artifact=reject
+  why: three metadata entries but no mediaType key: lookup(...)! fails (masterpiece.pebble:158)
+  arg-sha: fbf7d418561ba8cc9c4218badd614f3c58366bcf04a5f54abb115e75b9b541ef
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+row rej-rewarding-purpose  expect=reject artifact=reject
+  why: the contract declares no withdraw entry: only the mint init and the spend states exist (masterpiece.pebble:91-393)
+  arg-sha: 8045a436a4ed76ce7424dac2d07ddd35c0c70f9b001ffb5ef462121cf4ec2947
+  default=reject o1=reject OK
+  encode: Init Constr 0 [genesisUtxoIdx] (the single mint entry, masterpiece.pebble:103-105); Nursery Constr 2 [nextIdx] (third declared state, masterpiece.pebble:342-343); RootNft Constr 0 [metadata, version, extra] (first state, CIP-68, masterpiece.pebble:163-168); RootState Constr 0 [leafsCids, rawCid] (masterpiece.pebble:62-65); the script parameters genesisUtxo (TxOutRef Data) and bmpHeader (bytes) come from the params sidecar (masterpiece.pebble:93-95); def: struct RootState { leafsCids: List<bytes>, rawCid: bytes } (masterpiece.pebble:62-65)
+rows_tested=40 accepts_matched=3 rejects_matched=37
 
 RESULT: CLAIM-VERIFIED

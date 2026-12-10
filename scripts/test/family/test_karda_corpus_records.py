@@ -349,5 +349,37 @@ class UnitsShardingTest(unittest.TestCase):
         self.assertTrue(any("CU-002-beta" in t for t in touched))
 
 
+class MarloweYamlDefinitionAnchorTest(unittest.TestCase):
+    """`Initialize:` / `source:` anchor a cite only in marlowe-cli YAML."""
+
+    SCENARIO = ("testName: Bond\n"
+                "operations:\n"
+                "- Initialize:\n"
+                "    submitter: Guarantor\n"
+                "    source:\n"
+                "      when:\n"
+                "      - case:\n"
+                "          deposits: 50000000\n")
+
+    def _write(self, root, rel):
+        p = Path(root) / rel
+        p.parent.mkdir(parents=True)
+        p.write_text(self.SCENARIO)
+        return str(p)
+
+    def test_marlowe_scenario_source_block_anchors(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self._write(d, "marlowe-cli/test/inline/cli/bond.yaml")
+            ok, _ = rec.cited_lines_ok(p, "bond.yaml:6-8")
+            self.assertTrue(ok)
+
+    def test_other_yaml_without_definition_word_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self._write(d, "other/test/bond.yaml")
+            ok, why = rec.cited_lines_ok(p, "bond.yaml:6-8")
+            self.assertFalse(ok)
+            self.assertIn("no encoder/constructor definition", why)
+
+
 if __name__ == "__main__":
     unittest.main()

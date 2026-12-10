@@ -1,18 +1,999 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-150-plutus-apps-use-case-stablecoin/CU-150-plutus-apps-use-case-stablecoin.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0150",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "a60f231d2de4d796b12d4a5120f58147703a4e05",
-    "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-    "note": "bank state machine (Stablecoin.hs:288-314) over BankState with an oracle-signed rate message, forwarding-policy mints and output-datum recomputation, none expressible on the locked surface; converted form refuses instead of shipping the gap",
-    "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs",
-    "repo": "IntersectMBO/plutus-apps",
-    "sha256": "3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-150-plutus-apps-use-case-stablecoin/CU-150-plutus-apps-use-case-stablecoin.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0150",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "a60f231d2de4d796b12d4a5120f58147703a4e05",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "state-machine transition Stablecoin.hs:278-314 (transition, applyInput, step) compiled into mkValidator through SM.mkStateMachine Nothing (Stablecoin.hs:361-365, isFinal constantly False); the pinned machinery StateMachine/OnChain.hs:114-141 (findOwnInput S0, transition, S5 checkScriptContext of the constraints plus the new state as an inline datum), the constraint checker Ledger/Tx/Constraints/OnChain/V2.hs:43-125 (MustPayToAddress = vl leq valuePaidTo addr plus some output with the inline datum, MustMintValue = valueOf mint == v, MustValidateInTimeRange = toPlutusInterval contains the validity range) and Plutus/Contract/Oracle.hs (checkSignature = verifyEd25519Signature over the message hash, checkHashConstraints = mustIncludeDatumInTxWithHash); verdicts derived by an exact Fraction model of the transition (prices, fees, round half even, checkValidState) written from the source, not by running the artifact; rows authored for this unit (no sibling battery existed). Library facts outside the pinned tree and read here: PlutusTx.Ratio.round is round half even, Rational is Constr 0 [numerator, denominator] with a positive denominator, the derived coin newtypes (BC, SC, RC) are Constr 0 [Integer] (unstableMakeIsData on a newtype), and the SignedMessage is Constr 0 [Signature bytes, DatumHash bytes, Datum]",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c"
+ },
+ "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-150-plutus-apps-use-case-stablecoin.params.json",
+ "purpose": "spending",
+ "reason": "Wave 3f FAITHFUL: the whole stablecoin bank state machine (oracle-signed Rational rate checked with verifyEd25519 and the observation datum among the transaction datums; MintStablecoin and MintReserveCoin, redemption by negative amounts; stablecoin and reservecoin nominal prices with the fee and round-half-even reserves; the exact mint of the forwarding-policy tokens; the [obsTime, +inf) fence; checkValidState with the minimum and maximum reserve ratio window; the base-currency reserves value re-locked at the whole own address and the new BankState carried inline by some output; every malformed or foreign input and other purposes reject)",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #fc7e74b45c3fdfd3ddb0cf0603b1fd47a436dc30dc422f7f633d6a003b9e09e0, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #c25f24e196a63bc8e1f9377df9b8eb0b277f5713e8573fc97a72c1d8fb27719036df8dfc514b54718ef6e57f25bdded591d849efeda77c4d3591f435987b870f, B #fc7e74b45c3fdfd3ddb0cf0603b1fd47a436dc30dc422f7f633d6a003b9e09e0, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-mint-reservecoin-from-empty",
+   "non_wire": "field-kind",
+   "why": "MintReserveCoin 10 on the empty state: rc == 0 so the price is scReservecoinDefaultPrice 1000 (Stablecoin.hs:190-196); fees = 1000 * 1/100 * 10 and value 1000 * 10, new reserves round 10100 (applyInput :290-306); the reservecoin token minted (mustMintCurrency :298-304), validity from obsTime (:305), the new state valid (isValidState :313, checkValidState :333-349) and carried inline with the base-currency value re-locked (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137-139)"
   },
-  "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-150-plutus-apps-use-case-stablecoin"
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 12120)])], Constr 2 [Constr 0 [Constr 0 [I 12120], Constr 0 [I 2000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 2000)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #1879d3c21029c0cb46d133f9b556af641e1e6d219f317ad6a3c6b12ae52bba6c, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 2000]], Constr 0 [B #a01d02ab920a54d3796bdcbe4460498b829d42ec85fc54a5395a1aea53803021d7e7e016ce9fe1b5fe35d7da152ef4987c71db1364f3314b2c5d4e1576b02d03, B #1879d3c21029c0cb46d133f9b556af641e1e6d219f317ad6a3c6b12ae52bba6c, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-mint-stablecoin-after-reservecoins",
+   "non_wire": "field-kind",
+   "why": "MintStablecoin 2000 at rate 1: sc == 0 so the price is the rate (:234-245), reserves 10100 + round(2020) = 12120 and the ratio window 3000..20000 holds"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 50000)])], Constr 2 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 52525)])], Constr 2 [Constr 0 [Constr 0 [I 52525], Constr 0 [I 1100], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #388a22f5e99e342d3c9e363297a3b031ebff8d617c7fad298597e987df98655c, Constr 0 [Constr 0 [I 25, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 100]], Constr 0 [B #cdb3b260fd6f4bb474f621f31043b230736e2ce327287aa6c698ce57067ff34fd5b9101943ec7513f4601b5e164e0624c446f298178b4063b99c0de089a8dc09, B #388a22f5e99e342d3c9e363297a3b031ebff8d617c7fad298597e987df98655c, Constr 0 [Constr 0 [I 25, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-mint-stablecoin-second-batch",
+   "non_wire": "field-kind",
+   "why": "stablecoinNominalPrice with sc /= 0 is min p l (:234-245): rate 25, liabilities min(50000, 25 * 1000)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 50000)])], Constr 2 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 55050)])], Constr 2 [Constr 0 [Constr 0 [I 55050], Constr 0 [I 1000], Constr 0 [I 12], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #17d034ad8df9f4feeb918e3672d4935efc772372bc369b59ab941793bb373089, Constr 0 [Constr 0 [I 25, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 2]], Constr 0 [B #2a5a0134bcc82b903aaaf2365f147866171f146676abc211978d5a818700196f6210dce718103140fd75b08487aff287ef5ccad8bb5cd219ce23bfb44a50850f, B #17d034ad8df9f4feeb918e3672d4935efc772372bc369b59ab941793bb373089, Constr 0 [Constr 0 [I 25, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-mint-reservecoin-priced-by-equity",
+   "non_wire": "field-kind",
+   "why": "rc /= 0: the reservecoin price is equity / rc (:227-233): equity 50000 - 25000, price 2500"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 50000)])], Constr 2 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 47525)])], Constr 2 [Constr 0 [Constr 0 [I 47525], Constr 0 [I 900], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I -100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #59c1fa024ee74e07e144d08ad6cd31b4ddfaedab0ef707f90834e0a7358cb519, Constr 0 [Constr 0 [I 25, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I -100]], Constr 0 [B #7787f7a6b1c8b37e61cd43eb38adab5b04d3c9ed2fb33a3753200dd3f219e684611e4342d33b44edde3cbe5b57dbb88b4b5cdf487c6a79125dbf2d61a9da4302, B #59c1fa024ee74e07e144d08ad6cd31b4ddfaedab0ef707f90834e0a7358cb519, Constr 0 [Constr 0 [I 25, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-redeem-stablecoin",
+   "non_wire": "field-kind",
+   "why": "a negative amount redeems: -100 stablecoins, the fee is on |amount| (:252-260) and the reserves fall by round(price * 1.01 * 100)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 50000)])], Constr 2 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 45050)])], Constr 2 [Constr 0 [Constr 0 [I 45050], Constr 0 [I 1000], Constr 0 [I 8], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I -2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #4ddce8072c2721216c27eab4551589db76f38546354a68efbb40b9d846f9fe8d, Constr 0 [Constr 0 [I 25, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I -2]], Constr 0 [B #16f7a623d8a9b7a65d3eb9bbeb737e941fc94764f9587096efe09c017badf333f7f5704f1201be51f0876c443bef572e800dafe0609306e9dc7ba25c07027a0a, B #4ddce8072c2721216c27eab4551589db76f38546354a68efbb40b9d846f9fe8d, Constr 0 [Constr 0 [I 25, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-redeem-reservecoin",
+   "non_wire": "field-kind",
+   "why": "a negative reservecoin amount redeems against the equity price (:227-233, :300-304)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 100)])], Constr 2 [Constr 0 [Constr 0 [I 100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 150)])], Constr 2 [Constr 0 [Constr 0 [I 150], Constr 0 [I 50], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 50)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #e07d6d18cf2eabc41369e52362de2e6c55f01286454977a61092e5268a9b6107, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 50]], Constr 0 [B #4b3889c17ae00c0b877ada71c601b0d5267074611582ec443359e280bccad669202065acf5bbdd62cfa5876aec88ac138c36818465f5de2f6522d3da84095f0c, B #e07d6d18cf2eabc41369e52362de2e6c55f01286454977a61092e5268a9b6107, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-rounding-tie-to-even-down",
+   "non_wire": "field-kind",
+   "why": "round half even (PlutusTx.Ratio.round): 50 * 1.01 = 50.5 rounds to 50 (even)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 200)])], Constr 2 [Constr 0 [Constr 0 [I 200], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 352)])], Constr 2 [Constr 0 [Constr 0 [I 352], Constr 0 [I 150], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 150)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #44d17fbc674508915e707a14f68fd21ca1e2b2fdda21d646611aa814473d8e59, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 150]], Constr 0 [B #538581611c176f5458faff05a9d24db887e568a4b06d031dc3c0f128c4772dd4057b0c2dada362e8aa9064192c134cbc515a78ecf38024f53a2cdee31e480802, B #44d17fbc674508915e707a14f68fd21ca1e2b2fdda21d646611aa814473d8e59, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 200], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-rounding-tie-to-even-up",
+   "non_wire": "field-kind",
+   "why": "round half even: 150 * 1.01 = 151.5 rounds to 152 (even)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 1000)])], Constr 2 [Constr 0 [Constr 0 [I 1000], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 1303)])], Constr 2 [Constr 0 [Constr 0 [I 1303], Constr 0 [I 700], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 700)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #b8469d838cfc522bd57fd051e46c309630a34aa826f5193ceeabdca531beef2e, Constr 0 [Constr 0 [I 3, I 7], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 700]], Constr 0 [B #2998ef333dc30270f2b9c9f758c6463f9a6caa597e0db58ffa1991ad2e8153b611def6f66e1693a467c7b5be643c07af8c1d2e21b8c0267ced8111e105ac5e0b, B #b8469d838cfc522bd57fd051e46c309630a34aa826f5193ceeabdca531beef2e, Constr 0 [Constr 0 [I 3, I 7], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 1000], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-fractional-rate",
+   "non_wire": "field-kind",
+   "why": "the rate is an exact Rational: 3/7 prices 700 stablecoins at 300, fee 3, reserves round(303)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 1000)])], Constr 2 [Constr 0 [Constr 0 [I 1000], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 1202)])], Constr 2 [Constr 0 [Constr 0 [I 1202], Constr 0 [I 500], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 500)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #2ffb6aa3c8e990b2d3bd34d2b056bef54bb892547bb27fe4daa77782810d5a90, Constr 0 [Constr 0 [I 2, I 5], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 500]], Constr 0 [B #9bf45ee3db5a82ac96656f32cb1d01a33b87efea89ed8d20de2e17c4e59b62d18964e869093b1f5dfc1b4c60e3bbe625bb1b3e3a315e67ef467c0b72abdf040b, B #2ffb6aa3c8e990b2d3bd34d2b056bef54bb892547bb27fe4daa77782810d5a90, Constr 0 [Constr 0 [I 2, I 5], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 1000], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-rate-not-lowest-terms",
+   "non_wire": "field-kind",
+   "why": "a Rational datum 4/10 behaves as 2/5 in every product and comparison"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #fab1e68c2a7d3f62689d66e7323258afee742cfbf990164ce8fe3b3df212c59c, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #c37840649ceb74dbd03a4b18481a86a018b8974f9c46688c09826e5be02c7f84c3f4803b52d63d49e17f78a3f1122adee16e9c57d08da272ff8750489a0c9c0a, B #fab1e68c2a7d3f62689d66e7323258afee742cfbf990164ce8fe3b3df212c59c, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-valid-from-later-than-obs-time",
+   "non_wire": "field-kind",
+   "why": "validity [obsTime, +inf) contains any finite lower bound at or after obsTime (:305, Interval.from)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 99999)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #fdba16c99357d05ceb09b921d761d3fb33b4dfe1f840d5686fefb1bc2f1cecfd, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #d400314165c4c63a3d97eee7ef6b72daa93cec93c0061b6309b400beb0be5d88e66fa9af8059c4c88274c91fb8d4a1f17a51e61c889fa5001ec55381c7fd030f, B #fdba16c99357d05ceb09b921d761d3fb33b4dfe1f840d5686fefb1bc2f1cecfd, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-value-relocked-with-extra",
+   "non_wire": "field-kind",
+   "why": "vl `leq` valuePaidTo: more base currency than the new reserves is fine (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 5], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 9 []], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #6a35cc34b9b2a4b44fa2e174219c2796c55a32433abda0302d528fd5afbb6059, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #7f5d7bbb64f714e89fd194c5957eefe64511692fb960850d38522ad9739940a116a6c7950cc90d54ec064d5430ca819addf053058c8d8d1daa0ea067bcdc1d0e, B #6a35cc34b9b2a4b44fa2e174219c2796c55a32433abda0302d528fd5afbb6059, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-foreign-outputs-and-datums-ignored",
+   "non_wire": "field-kind",
+   "why": "checkOutput compares an inline datum only with the new state (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:114-118): garbage inline datums on other outputs are ignored"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #5ac909696d8076b2595f22740a4b74559d46fce011a4701d080190968a147bc6, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #c357cf476ed6ce1f10bd001164d54b0bb979c70b40c15eaabb9b14d1a3a6406e4b725f10db6b135027a65edffa23b26c3e8d8f448257e648914985f884e4e209, B #5ac909696d8076b2595f22740a4b74559d46fce011a4701d080190968a147bc6, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-continuation-value-split-datum-elsewhere",
+   "non_wire": "field-kind",
+   "why": "valuePaidTo sums the outputs at the own address while the datum may ride any output (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:114-118, 123-124)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 30000)])], Constr 2 [Constr 0 [Constr 0 [I 30000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 5250)])], Constr 2 [Constr 0 [Constr 0 [I 5250], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I -1000)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #d74c21ad5a97903ec01fb5e853167822d7041e00b7a773c97be91ff119a05f68, Constr 0 [Constr 0 [I 25, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I -1000]], Constr 0 [B #d5a2ff53ba6b842fb983a0ce454bdadceec0cf76badcb410d8695eb4d7b6897602861055edd085dd472f8ab37af03ae43a2d59a60e23e03facbb2fd809b74e0c, B #d74c21ad5a97903ec01fb5e853167822d7041e00b7a773c97be91ff119a05f68, Constr 0 [Constr 0 [I 25, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 30000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-redeem-all-stablecoins-back-to-zero",
+   "non_wire": "field-kind",
+   "why": "redeeming every stablecoin leaves sc == 0, so no reserve ratio window applies (:343-349): -1000 at rate 25"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #64a614cca34cbfcf9211511ce3b7c669ac65cb884bcd8dd315fe54185900a284, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 0]], Constr 0 [B #f6f54502d547d680e51ff20391ecf5b8a6f97cc929d8d2564aa301ec074f4e960c11a985ad4807638156b77bf20c737f849c6517e60a4af160685319e4d5ae03, B #64a614cca34cbfcf9211511ce3b7c669ac65cb884bcd8dd315fe54185900a284, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "accept",
+   "name": "acc-zero-amount-mint",
+   "non_wire": "field-kind",
+   "why": "an amount of 0 mints nothing (valueOf mint == 0, :298-304): the state is unchanged apart from the rounded zero"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #6ef9e762ab1fbac4d813878b4fe03e97e0b1bddae59c62daf6595bff71d5c410, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, B #6ef9e762ab1fbac4d813878b4fe03e97e0b1bddae59c62daf6595bff71d5c410, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-signature-flipped",
+   "non_wire": "field-kind",
+   "why": "checkSignature fails: verifyEd25519Signature pk hash sig is False (Oracle.hs checkSignature)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #d407f2f19c18e97f81a0e48b397014c1bdfdd433e4d0d0fe54ca1b9124124eee, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #7c5f1ebe5c94f39e2131c6431c23908bfdb8751e65a187d5a6830c0808e15c2a91e6dc8d157108468fce11fde4bfa4c48e107b2a25810a4c1225e5671639860c, B #d407f2f19c18e97f81a0e48b397014c1bdfdd433e4d0d0fe54ca1b9124124eee, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-signed-by-other-key",
+   "non_wire": "field-kind",
+   "why": "the message hash is signed by a key that is not scOracle (Oracle.hs checkSignature)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #8535c83faed5c6004d6ff671b6ce9dbacf82a43b8f1c5582fb836fe426f6663a212ea3243c7c91374946776c418c952b626fcb32df01959db9f450a9df0b9a01, B #b6a23575d4ba008d735824d58db8ca43bcc63e49ac5b1396a84b140f76101069, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-datum-not-in-transaction",
+   "non_wire": "field-kind",
+   "why": "mustIncludeDatumInTxWithHash needs the observation datum under the message hash in the transaction (Oracle.hs checkHashConstraints, V2.hs mustIncludeDatumInTxWithHash)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #b330727e30f4a0fe7f2f793af36e2e163f0ed4dca2ff5dfae1e176b3665a7342, Constr 0 [Constr 0 [I 7, I 1], I 1])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #d825e9c23db1a013b07a042db531e98f5f77761f14d34c050dccc9c7fe35f7783dd8f482aa1c49d6c310b6aa5724650ae80056da1988043e4dcc131bfa31470a, B #b330727e30f4a0fe7f2f793af36e2e163f0ed4dca2ff5dfae1e176b3665a7342, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-datum-in-transaction-differs",
+   "non_wire": "field-kind",
+   "why": "the transaction datum under the hash is another datum (findDatum dvh == Just dv fails)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #7b1b763ee8f62eb88e4742a760f912d0b19bcd58b2b948999784bacc15a7f4d7, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #2d3c4283cafd4a8a12873540561efc82417566295bcf7a836b72f998baad17d01a012f1c51a23e50b3ce5b6432d17dba99009c6653a3eee35528b7f13be2e402, B #50f035a4ca3e5b26c9d640d69c0fbc9525b82d9596ff4d95ad56469e8001f9ee, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-datum-under-other-hash",
+   "non_wire": "field-kind",
+   "why": "the observation datum is present only under a different hash"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #2d549974b58d6c9ec2e68b011e5a6778aa0fef2423824ebe8997da4385ef337c, I 3)], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #5b8b473ec064a7f0e21b2786dfd4b7105281ce41763ccff0575dc97e8aa5de5caea380fb787d5847620dcf5117b934ce2fc21d18b5c15e88f3d420664550060a, B #2d549974b58d6c9ec2e68b011e5a6778aa0fef2423824ebe8997da4385ef337c, I 3]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-observation-malformed",
+   "non_wire": "field-kind",
+   "why": "the signed datum does not decode as Observation Rational (checkHashConstraints, DecodingError)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #3920a1a451ad7512f5e49480b09eaac354d1b28f54a8bbf2769d1ddf79c344d3, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #aa4f9a3d7f4131706cb7b3f8dfc7abb671f4c5d866cd0e49ae5809e0ced38b29a72a5d77364f47c9250bbf640ce45a48879845681c5a59b063363a412a163d03, B #3920a1a451ad7512f5e49480b09eaac354d1b28f54a8bbf2769d1ddf79c344d3, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-validity-before-obs-time",
+   "non_wire": "field-kind",
+   "why": "mustValidateInTimeRange (from obsTime) (:305): a lower bound before obsTime is not contained"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [(B #7e293c026fedfef37095d8c346afef317ba15b38e14a5d2dfc236c2bfe7ab563, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #36f89879e1575ae9015302d7a154c39769e10589fd28240dc40f8b3e4f858a54567a96aa5644bbce691894f5aff93afd4d6da469788db8d185312ba3a2de0405, B #7e293c026fedfef37095d8c346afef317ba15b38e14a5d2dfc236c2bfe7ab563, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-validity-lower-unbounded",
+   "non_wire": "field-kind",
+   "why": "NegInf lower bound is not contained in [obsTime, +inf) (:305)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #729f6202d8659cc9ea313625ff1c832a2b8591fbe96b2c790fff5e483cd5b701, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #8403d36ed3606d62b3f8a4ca44a7dfaccce22de84da958a6510fb88cff3b906cc5486d64832a1cc728e415ca03e3606ed90dbc44a70266bbd27e248cdb53250c, B #729f6202d8659cc9ea313625ff1c832a2b8591fbe96b2c790fff5e483cd5b701, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-mint-missing",
+   "non_wire": "field-kind",
+   "why": "mustMintCurrency mph tn n (:298-304): nothing minted"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 9)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #7f1102c3068341e1bc33ac132b7d4c08e1b5d72c4c5d8066266945cf44615eaa, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #2bdd2a6b2426e46c09975854a7f40fe24329624ff13a96bbbde84f49c3b0a2af6495714e3f2287b7752d709ba64f59601c102198397a31f7cd446100f1f5e303, B #7f1102c3068341e1bc33ac132b7d4c08e1b5d72c4c5d8066266945cf44615eaa, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-mint-one-short",
+   "non_wire": "field-kind",
+   "why": "exactly the amount must be minted (valueOf mint == v, plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:105-107): 9 of 10"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 11)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #50085ca8173c41e7f356df0bf2d2776fcae2e2b8c11d2cc6b7e046b90ed6ceae, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #5b5fa180337861a0bbf4c9071fd002d0fafab10e954843c3979cefbe07830296e64f0eac69d7431957ae5a28359d18c83bd362258065f0b73704858a1dc6520c, B #50085ca8173c41e7f356df0bf2d2776fcae2e2b8c11d2cc6b7e046b90ed6ceae, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-mint-one-more",
+   "non_wire": "field-kind",
+   "why": "exactly the amount: 11 of 10"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #cf33990229fc270465030f3b152c710d76e53dd41d41a7b81d3db3b89f57d47d, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #5633fc4f94f4e4aa6ce3b3393296008681d3ea865ce7cca7b02cd239b87119aa6eee16310fe091d9612921b74699a2c181f580c234a1cbbf224f441cc9742104, B #cf33990229fc270465030f3b152c710d76e53dd41d41a7b81d3db3b89f57d47d, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-mint-wrong-token-name",
+   "non_wire": "field-kind",
+   "why": "MintReserveCoin needs the reservecoin token name (:298-304): the stablecoin token name does not count"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 12120)])], Constr 2 [Constr 0 [Constr 0 [I 12120], Constr 0 [I 2000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 2000)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #f2245896fc6d994f9e122d27b7995fddeb4ced58dfdae21046d818ff3ee05217, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 2000]], Constr 0 [B #ed4d97398d9164a73df68bc45c049231a45b1cfb6643575b5c4b8712fc82c1d8e893539910a678ed802c45cd734268a2a4dd752325ef5c8a9372a7ff3faa9204, B #f2245896fc6d994f9e122d27b7995fddeb4ced58dfdae21046d818ff3ee05217, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-mint-stablecoin-needs-stablecoin-token",
+   "non_wire": "field-kind",
+   "why": "MintStablecoin needs the stablecoin token (:294-298)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #d211e773baa82eb182c370ee4fa76c8a39019dc16f65c84ed6c9fc7ccaa27ca4, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #0663003744d4f77c237dc613f25a9d2fc181c5eb5ebdc8bc1df324bec3a61eeaecd684817200c71e8e4ea12e323c263f02d4ae8c012198af909debc83f3da30c, B #d211e773baa82eb182c370ee4fa76c8a39019dc16f65c84ed6c9fc7ccaa27ca4, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-mint-under-other-policy",
+   "non_wire": "field-kind",
+   "why": "the tokens are minted under another policy than bsMintingPolicyScript"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 50000)])], Constr 2 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 47525)])], Constr 2 [Constr 0 [Constr 0 [I 47525], Constr 0 [I 900], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #4e5fb2bdb66a802d5c261699aa1edbef6240bb78fc7d90835819f8c57d3ee93e, Constr 0 [Constr 0 [I 25, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I -100]], Constr 0 [B #d0489127b2e1df9687e70a4a1c13637a287e9ebf5b1d309720acc96baa9879518d7c150fedd9f3be27cd2571c3d0790eaaf7c9cdc3b3e378f62891ab693be401, B #4e5fb2bdb66a802d5c261699aa1edbef6240bb78fc7d90835819f8c57d3ee93e, Constr 0 [Constr 0 [I 25, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-redeem-burn-sign-flipped",
+   "non_wire": "field-kind",
+   "why": "redeeming -100 stablecoins needs -100 minted, not +100 (:294-298)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #f31e7f08e92b4a9a9cd11ac0031fb1f5d5b818a3e70080bdb242fc5bf2492007, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #3672219fb58cf09bde0b0255e7203a729658fea19062b4269f91e15fc90a36a959dfc03f0e850aeb96f298e599f48a634d21aa1e345ee2602bf95507508fe40a, B #f31e7f08e92b4a9a9cd11ac0031fb1f5d5b818a3e70080bdb242fc5bf2492007, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-state-not-carried",
+   "non_wire": "field-kind",
+   "why": "the new state must ride an inline datum of some output (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137-139): the old datum re-locked is not it"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10101], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #9dd6d9e1711f4f910ad1b488ffe338e5ceae51b13ea1b9a945103582a512106d, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #d9a9e3a91cff67189de7ede32c484659078c232aa83cf12a10a2e15943e266c4f275ac8ddfc1bf6f0b746e1fcf63be07ee7b798f5fc082551acd911e4805a406, B #9dd6d9e1711f4f910ad1b488ffe338e5ceae51b13ea1b9a945103582a512106d, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-state-reserves-one-off",
+   "non_wire": "field-kind",
+   "why": "new reserves are the old plus round(fees + value) (:297, :303): 10101 is not the new state"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 100)])], Constr 2 [Constr 0 [Constr 0 [I 100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 150)])], Constr 2 [Constr 0 [Constr 0 [I 151], Constr 0 [I 50], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 50)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #a19a307798142d0963997e2c986e7eb939efdd05b2dcd05e91dec809c1585a9b, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 50]], Constr 0 [B #5d2db51d5a18dc32aa178e4d0af90daed3c82dafe487a88db6a70bd9517bcfeec78a85423c672250a8eed5951084fcc349f3830122d9498f94beb332737c6300, B #a19a307798142d0963997e2c986e7eb939efdd05b2dcd05e91dec809c1585a9b, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-state-reserves-unrounded-down",
+   "non_wire": "field-kind",
+   "why": "the reserves are rounded, not truncated: tie 50.5 -> 50, the datum 51 is wrong"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 200)])], Constr 2 [Constr 0 [Constr 0 [I 200], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 352)])], Constr 2 [Constr 0 [Constr 0 [I 351], Constr 0 [I 150], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 150)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #16c4e1ce5f518192a6cad033657d7d2659781b41bae2c30eeead94054a81d6d6, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 150]], Constr 0 [B #7c2ff37477269c08fcf0c9df8a935f5241983cda15d575779dd3ff886bc23cee0167850740c2a5643ef4c70c110c35970f7964c1512b20c6f109673b397e0105, B #16c4e1ce5f518192a6cad033657d7d2659781b41bae2c30eeead94054a81d6d6, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 200], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-rounding-tie-not-half-even",
+   "non_wire": "field-kind",
+   "why": "150 * 1.01 = 151.5 rounds to 152 (even); 151 would be round-half-down"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 12120)])], Constr 2 [Constr 0 [Constr 0 [I 12120], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 2000)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #663a9a54bfc6a93fbe7484a8996a29eab4196b53e3878c69e446ba0d87012ae4, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 2000]], Constr 0 [B #ddbed09f56ad1575e8beddef20e3ddc0d7cc11f81a378af15d23dad13d1d39d609d1f6886f6d221f61efdf515ab17fd9aeefb258e538240cee6502190e345102, B #663a9a54bfc6a93fbe7484a8996a29eab4196b53e3878c69e446ba0d87012ae4, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-state-stablecoins-not-updated",
+   "non_wire": "field-kind",
+   "why": "bsStablecoins + n (:294-298): the datum keeps the old stablecoin count"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #2cc9d79449f920c11a77eab86bb1742536f662a058cde9a3ff7221f82c8fea39, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #e80c398583fbb37f2b0e9a9cd3ed5a9973c0f3e2506a3e9475834366ded71cfec2d829909661c8bcd0364999285702c055216c35cc3e1256a976c547457bff06, B #2cc9d79449f920c11a77eab86bb1742536f662a058cde9a3ff7221f82c8fea39, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-state-reservecoins-not-updated",
+   "non_wire": "field-kind",
+   "why": "bsReservecoins + n (:303)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #2cf7c5533a441fd43108733492fb7c58e19f5278ee2221485a019cb92a925230, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #28e06ff4258c233ce72852b46e69ee4f7d7175d405b82fc5f39095c1a28781e32fbfc36386f2f147a0dd4cf3e7296cf0860dac91674c161bb0d70cb4d705d200, B #2cf7c5533a441fd43108733492fb7c58e19f5278ee2221485a019cb92a925230, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-state-mph-changed",
+   "non_wire": "field-kind",
+   "why": "the minting policy hash is carried unchanged (:290)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10099)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #05cc60f91a9284e3b2127534943a9240f3432f82fa1a39d6d85aa1cf7cfad6e2, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #17a095e08539aab14d3fa74e1d7dd5579ee31a85027adbdf129c92f56eca632ec543bb011649991d4e9cda29a92b9e22e5834f1454b7449230a27f9455de5408, B #05cc60f91a9284e3b2127534943a9240f3432f82fa1a39d6d85aa1cf7cfad6e2, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-value-short-by-one",
+   "non_wire": "field-kind",
+   "why": "the machine value is bankReservesValue of the new state (:271-276, :271-281): one base-currency unit short"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #4f54484552, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #974a4df1b56740094d110c8f9b24b94dbf7e862f45fd3e24f1d643d0063e85b3, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #a986a58e711e157b1440c38c900a9b25ec4320655f1b38e050370730f43d0318d8de5dff9be04a930acd7eed1a98114cda8a60ab6abf41e132d153587278630f, B #974a4df1b56740094d110c8f9b24b94dbf7e862f45fd3e24f1d643d0063e85b3, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-value-wrong-asset-class",
+   "non_wire": "field-kind",
+   "why": "the re-locked value is the base-currency asset class (scBaseCurrency): another token does not cover it"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #3797c880f53cf93e14a726be7f0ce701bb365c733c0ed714036746c8ca0eff71, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #a714867938ea32cb1bf4ae766c14e0f7044a388b96ca3b769e19b581aef5e14da6a70f42a4b76ad566e46fb9ed20ebf902d3099706d12ccfc47c0efdb17fc80d, B #3797c880f53cf93e14a726be7f0ce701bb365c733c0ed714036746c8ca0eff71, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-value-ada-only",
+   "non_wire": "field-kind",
+   "why": "lovelace is not the base currency here (scBaseCurrency is a token)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #b5d5767adbca73140ec055f6305701c087e466e9466fab22fca6f4f13f0688fb, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #78b319a1320d44524582a5db3d26665751423f3427eb2155b5deb280bd82faa635c892aabbcb0b7a5202b19d90cd58bc1bbe3cc4e18143e9d58ad837c4511d04, B #b5d5767adbca73140ec055f6305701c087e466e9466fab22fca6f4f13f0688fb, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-continuation-at-other-address",
+   "non_wire": "field-kind",
+   "why": "the value is paid to the own ADDRESS (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:60-63)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #ae5045caf4d64f09f8c42aeca90836e0303f99399156ae71680502f998b53d1a, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #98b6efa684b9647a7e5c95e9807839740713199392e20697c8ba12dce752bb11adf6b960e1bd0c7fc1b9793a1319e949167c23a63580788d3797714123799104, B #ae5045caf4d64f09f8c42aeca90836e0303f99399156ae71680502f998b53d1a, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-continuation-datum-hash-only",
+   "non_wire": "field-kind",
+   "why": "mustPayToTheScriptWithInlineDatum needs an inline datum (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I -1], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I -11)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #589e2c113113360b6154390e87ce4d66ae44fcf5e0aa2b536790cf978785e69b, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I -11]], Constr 0 [B #e9b150af65aa4a03f01b350230f4d8cd7526593b33f1aba1d3ad3510bdd2181579ce344056208d854df22ca0fd4fcd29bae2eddbb38e82e8f4e9b024c6776d07, B #589e2c113113360b6154390e87ce4d66ae44fcf5e0aa2b536790cf978785e69b, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-negative-reservecoins",
+   "non_wire": "field-kind",
+   "why": "checkValidState: bsReservecoins >= 0 (:336): redeeming 11 of 10 reservecoins"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 50000)])], Constr 2 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 100500)])], Constr 2 [Constr 0 [Constr 0 [I 100500], Constr 0 [I 3000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 2000)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #511fd24deaef397966ce5b90f6b33340888b4c0dfa68d2766492360f98eb124d, Constr 0 [Constr 0 [I 25, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 2000]], Constr 0 [B #9877e33464c655274ec3a02468e6b19c94c3a16c715b8923bf81e042daad103514a24483a9af0e234d58b6fa62f3b58d1b131afd19c0dea0b0334190fd797909, B #511fd24deaef397966ce5b90f6b33340888b4c0dfa68d2766492360f98eb124d, Constr 0 [Constr 0 [I 25, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-reserves-below-min-ratio",
+   "non_wire": "field-kind",
+   "why": "MinReserves (:346-347): 3000 stablecoins at rate 25 have liabilities 75000 and need reserves >= 3/2 * 75000, the new reserves are 100500"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10110)])], Constr 2 [Constr 0 [Constr 0 [I 10110], Constr 0 [I 10], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #9baabdc2699275f6f4f6490f15b848ff8799122c0189d4df6c23271780abd871, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 10]], Constr 0 [B #a854bb6140054e581bd1736eb56f0c5786eda352dcb5a1c6084d856906e24bfcb27dcc97daea8dbf3c2a913f6601aeeb9dd1a503fc3ffb1b0e124db3ffdd9a02, B #9baabdc2699275f6f4f6490f15b848ff8799122c0189d4df6c23271780abd871, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-reserves-above-max-ratio",
+   "non_wire": "field-kind",
+   "why": "MaxReserves (:348): 10 stablecoins at rate 1 against 10100 reserves exceed 10 * 10"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 50000)])], Constr 2 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 25225)])], Constr 2 [Constr 0 [Constr 0 [I 25225], Constr 0 [I -1], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I -1001)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #51ae23dc0194f1c8be5d94e3431af5c0043f1e3837c49cd9047b6c05452b58fa, Constr 0 [Constr 0 [I 25, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I -1001]], Constr 0 [B #1d510e70b011d05ce4e8709a78781649d9496f578da1c3efa9b7361fd90482328cfbb133116a85345fef1071c3668325f21b82ef2184428ae7ab4cb47f83c504, B #51ae23dc0194f1c8be5d94e3431af5c0043f1e3837c49cd9047b6c05452b58fa, Constr 0 [Constr 0 [I 25, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 50000], Constr 0 [I 1000], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-redeem-more-stablecoins-than-exist",
+   "non_wire": "field-kind",
+   "why": "NegativeStablecoins (:338): -1001 of 1000"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 1000)])], Constr 2 [Constr 0 [Constr 0 [I 1000], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 990)])], Constr 2 [Constr 0 [Constr 0 [I 990], Constr 0 [I 10], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5343, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #230ed6f4098f47987cafdeb10b502df1ff070d4714cb8607e0d7a5ab71845378, Constr 0 [Constr 0 [I -1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [I 10]], Constr 0 [B #bc04e644c48840924447f46523398c8411b5b3437e13fbf7b30f9f5bbff8263cdda4aa4b77e918a9ba284da128c171c978368976d29cb16ebc2cffb6bb7a1408, B #230ed6f4098f47987cafdeb10b502df1ff070d4714cb8607e0d7a5ab71845378, Constr 0 [Constr 0 [I -1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 1000], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-negative-rate",
+   "non_wire": "field-kind",
+   "why": "a negative rate gives negative liabilities (:339, NegativeLiabilities)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #a45a59c0778ed7a6023d69ae925e71f7202c4d5c948326213b65d7f27d831bb1, Constr 0 [Constr 0 [I 1, I 0], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #8a714b577644572ea86e2055e64811920eaa5cc9805ca10deeb3584d5d36ca90831a24682fe7cd79e0c7a38f046d111954ef4ccd0166f02e46e55d38f9a9b10d, B #a45a59c0778ed7a6023d69ae925e71f7202c4d5c948326213b65d7f27d831bb1, Constr 0 [Constr 0 [I 1, I 0], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-zero-denominator-rate",
+   "non_wire": "field-kind",
+   "why": "a Rational with denominator 0 fails in every product (PlutusTx.Ratio reduce)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #a171bd1ad7ff78b2096db474fb2dae793f2af28bc864871f896f83aa8157e3f1, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #103233365b731ae992bcba87e096661c898bd2996baac725c0d4a051f79e47b0b9bd1e180f8b985352f615838be0b4659d5d984497c2eb026fb2be8c99ad0f02, B #a171bd1ad7ff78b2096db474fb2dae793f2af28bc864871f896f83aa8157e3f1, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-own-datum-absent",
+   "why": "the state is decoded from the spent datum (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:117): an absent datum fails"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [I 3], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #7f9e17c267b84377718d9d2b06de7c790341dd8013fa7aabe484da0c4b2caadf, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #9ecc013324667740dd600786a24ec078ccede648a844fdc1a1807686d163a6e9c784d4c7de0c4e064a69f6bb5aba01f5a0ceb33d3319bc3af1407791576fe30c, B #7f9e17c267b84377718d9d2b06de7c790341dd8013fa7aabe484da0c4b2caadf, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [I 3]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [],
+    "tag": "I"
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-own-datum-malformed",
+   "non_wire": "bare-instead-of-constr",
+   "why": "BankState FromData fails on a non-Constr datum (:144-151)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #30518d90ef0baa7c82752d95e5e0f0e4c568d9384b3bd5939044863c67b14c04, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 2 [Constr 0 [I 10]], Constr 0 [B #00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, B #1111111111111111111111111111111111111111111111111111111111111111, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-redeemer-unknown-action",
+   "non_wire": "field-kind",
+   "why": "SCAction has two constructors (:246-250): Constr 2 does not decode"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #cba5eda888632d1da9aa82a674572c88533ced3b103deb0d6ba49fbd9244a0af, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 4, Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-redeemer-not-input",
+   "non_wire": "field-kind",
+   "why": "Input FromData fails on an integer redeemer (:263-268)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #47c0a1a5184e306e3b69d1a4f3e1a0eb83d6ecb97a239a5f1dccdb6388bceb59, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #5a703bef954b6e815f78b9307742a96ea26c5759f35da4303e3be0a566cde59101c29e26fd92fbc9baa2c8c65db7f0e2c6a990ed307009d2eefd5ed5109eaa0a, B #47c0a1a5184e306e3b69d1a4f3e1a0eb83d6ecb97a239a5f1dccdb6388bceb59, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr",
+     "Constr",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-own-input-missing",
+   "non_wire": "field-kind",
+   "why": "findOwnInput fails (S0, plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:118)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 0)])], Constr 2 [Constr 0 [Constr 0 [I 0], Constr 0 [I 0], Constr 0 [I 0], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #babababababababababababababababababababababababababababa, Map [(B #42415345, I 10100)])], Constr 2 [Constr 0 [Constr 0 [I 10100], Constr 0 [I 0], Constr 0 [I 10], B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]], Constr 1 []]], I 0, Map [(B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, Map [(B #5243, I 10)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #46d0f42c071036e29b1b8b4c73e8c4f113ac38f6d37f11fce73d79eaa67bc1a1, Constr 0 [Constr 0 [I 1, I 1], I 1000])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 1 [Constr 0 [I 10]], Constr 0 [B #3d2d9c213c5644dccabc9f57dae7d7a8eaddc1c7c11ad96eaecd0c3cb47e18a73a52c797cbc7bfcc4b217740afdff066fee00af5890847d144a0b102c62abb0c, B #46d0f42c071036e29b1b8b4c73e8c4f113ac38f6d37f11fce73d79eaa67bc1a1, Constr 0 [Constr 0 [I 1, I 1], I 1000]]], Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0]]))",
+   "artifact": "reject",
+   "encoder": "Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)",
+   "expect": "reject",
+   "name": "rej-minting-purpose-twin",
+   "why": "the validator is a spending validator: another purpose has no handler"
+  }
+ ],
+ "unit": "CU-150-plutus-apps-use-case-stablecoin",
+ "wire": {
+  "cite": "Stablecoin.hs:144-151",
+  "shapes": [
+   {
+    "fields": [
+     "I",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   }
+  ]
+ }
 }

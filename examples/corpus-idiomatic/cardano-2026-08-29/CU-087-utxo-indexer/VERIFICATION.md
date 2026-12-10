@@ -35,10 +35,9 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock (re-gated post w4-r1-revise 2026-09-28)
-- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen w3f karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 26-row, 8 original accepts, 18 original rejects, 24 MATCH + 2 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-087-utxo-indexer.log). Rows: 26 tested. Example accept row accept-two-inputs-two-pairs-gapped-outputs; example reject row reject-output-index-equal; disclosed DIFF rows diff-withdraw-variant-accepts-artifact-rejects and diff-withdraw-variant-two-inputs-accepts-artifact-rejects (the withdraw-zero variant needs an iteration over tx.redeemers the surface lacks). Verdicts were derived from multi-utxo-indexer.ak:18-131.
 
 ## cardalog
 

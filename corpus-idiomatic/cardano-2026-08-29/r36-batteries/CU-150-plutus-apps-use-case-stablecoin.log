@@ -1,14 +1,290 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-150-plutus-apps-use-case-stablecoin.log
 unit: CU-150-plutus-apps-use-case-stablecoin  corpus-row: CC-0150
-oracle: {"blob_sha": "a60f231d2de4d796b12d4a5120f58147703a4e05", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "bank state machine (Stablecoin.hs:288-314) over BankState with an oracle-signed rate message, forwarding-policy mints and output-datum recomputation, none expressible on the locked surface; converted form refuses instead of shipping the gap", "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 231, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 231, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "a60f231d2de4d796b12d4a5120f58147703a4e05", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "state-machine transition Stablecoin.hs:278-314 (transition, applyInput, step) compiled into mkValidator through SM.mkStateMachine Nothing (Stablecoin.hs:361-365, isFinal constantly False); the pinned machinery StateMachine/OnChain.hs:114-141 (findOwnInput S0, transition, S5 checkScriptContext of the constraints plus the new state as an inline datum), the constraint checker Ledger/Tx/Constraints/OnChain/V2.hs:43-125 (MustPayToAddress = vl leq valuePaidTo addr plus some output with the inline datum, MustMintValue = valueOf mint == v, MustValidateInTimeRange = toPlutusInterval contains the validity range) and Plutus/Contract/Oracle.hs (checkSignature = verifyEd25519Signature over the message hash, checkHashConstraints = mustIncludeDatumInTxWithHash); verdicts derived by an exact Fraction model of the transition (prices, fees, round half even, checkValidState) written from the source, not by running the artifact; rows authored for this unit (no sibling battery existed). Library facts outside the pinned tree and read here: PlutusTx.Ratio.round is round half even, Rational is Constr 0 [numerator, denominator] with a positive denominator, the derived coin newtypes (BC, SC, RC) are Constr 0 [Integer] (unstableMakeIsData on a newtype), and the SignedMessage is Constr 0 [Signature bytes, DatumHash bytes, Datum]", "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-150-plutus-apps-use-case-stablecoin.params.json
+compile default exit=0
+  diag: 312 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 572 backend warnings [BE-UPLC-STRUCT-W]
+row acc-mint-reservecoin-from-empty  expect=accept artifact=accept
+  why: MintReserveCoin 10 on the empty state: rc == 0 so the price is scReservecoinDefaultPrice 1000 (Stablecoin.hs:190-196); fees = 1000 * 1/100 * 10 and value 1000 * 10, new reserves round 10100 (applyInput :290-306); the reservecoin token minted (mustMintCurrency :298-304), validity from obsTime (:305), the new state valid (isValidState :313, checkValidState :333-349) and carried inline with the base-currency value re-locked (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137-139)
+  arg-sha: 42029c31206f503e36c95bb5eb988798e0a7b0d95c96ad978bf7567d12bcd50f
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-mint-stablecoin-after-reservecoins  expect=accept artifact=accept
+  why: MintStablecoin 2000 at rate 1: sc == 0 so the price is the rate (:234-245), reserves 10100 + round(2020) = 12120 and the ratio window 3000..20000 holds
+  arg-sha: 92aafe94f2171e342259f37656353761efb2bf722f55a599e281088421c7e736
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-mint-stablecoin-second-batch  expect=accept artifact=accept
+  why: stablecoinNominalPrice with sc /= 0 is min p l (:234-245): rate 25, liabilities min(50000, 25 * 1000)
+  arg-sha: 3ea5583669583056944ab20666835b8d5e0b7dafc04c8dfe3234bad4f55c7938
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-mint-reservecoin-priced-by-equity  expect=accept artifact=accept
+  why: rc /= 0: the reservecoin price is equity / rc (:227-233): equity 50000 - 25000, price 2500
+  arg-sha: a1f9f713f6cd2056d716394f727ad3cdc01559edf88bdfcdabe9174633f8d4aa
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-redeem-stablecoin  expect=accept artifact=accept
+  why: a negative amount redeems: -100 stablecoins, the fee is on |amount| (:252-260) and the reserves fall by round(price * 1.01 * 100)
+  arg-sha: 520159dc9370844813f76394bc6227e0f81edcd6a50db44e209fb50f131e2fce
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-redeem-reservecoin  expect=accept artifact=accept
+  why: a negative reservecoin amount redeems against the equity price (:227-233, :300-304)
+  arg-sha: 2b441fce17d2905a758b55a992ddf7d31a3401cc6dd5912cbd8677a09dcf2e6e
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-rounding-tie-to-even-down  expect=accept artifact=accept
+  why: round half even (PlutusTx.Ratio.round): 50 * 1.01 = 50.5 rounds to 50 (even)
+  arg-sha: 412fa9a4c6a3f728a98ca5f0ee3e2484ac69bef6a4861104c0d8d8b9d814f12c
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-rounding-tie-to-even-up  expect=accept artifact=accept
+  why: round half even: 150 * 1.01 = 151.5 rounds to 152 (even)
+  arg-sha: 48e3a723f9b682b8a5f250190c866b5364c2b03662d277f540274eef04cd7eeb
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-fractional-rate  expect=accept artifact=accept
+  why: the rate is an exact Rational: 3/7 prices 700 stablecoins at 300, fee 3, reserves round(303)
+  arg-sha: bd3e1fc0cca5aad0838b0b6bbd212ac26d3d65c95fa78ed2ab3a2f39a8706ba4
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-rate-not-lowest-terms  expect=accept artifact=accept
+  why: a Rational datum 4/10 behaves as 2/5 in every product and comparison
+  arg-sha: db03588f381814e2d5d0f2f2e5e9dc24bcd3031fa5db029fe0d4f12f3ef2e674
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-valid-from-later-than-obs-time  expect=accept artifact=accept
+  why: validity [obsTime, +inf) contains any finite lower bound at or after obsTime (:305, Interval.from)
+  arg-sha: e8aecfeb8cdb63d6dfb70830ca3f3b811ec5051afc6dc736d935daeb8797ef3a
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-value-relocked-with-extra  expect=accept artifact=accept
+  why: vl `leq` valuePaidTo: more base currency than the new reserves is fine (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124)
+  arg-sha: c8bc73c0207ade920dbb092c64e76702458b8e923c0238ed642a591e36b03394
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-foreign-outputs-and-datums-ignored  expect=accept artifact=accept
+  why: checkOutput compares an inline datum only with the new state (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:114-118): garbage inline datums on other outputs are ignored
+  arg-sha: b94db9bb22e09bc1f4223b018e1755b2be43f7aa9f0cc5cfa00863308ef08f71
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-continuation-value-split-datum-elsewhere  expect=accept artifact=accept
+  why: valuePaidTo sums the outputs at the own address while the datum may ride any output (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:114-118, 123-124)
+  arg-sha: 110692bd45aab5ee50081d0adb802c35d6b2d9cb222bf4d314eb37ceeb011b8b
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-redeem-all-stablecoins-back-to-zero  expect=accept artifact=accept
+  why: redeeming every stablecoin leaves sc == 0, so no reserve ratio window applies (:343-349): -1000 at rate 25
+  arg-sha: 737088ba56e7a08aecea27850c980dc5cb77c9ff080132b2c78ed22ecef3c5f5
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row acc-zero-amount-mint  expect=accept artifact=accept
+  why: an amount of 0 mints nothing (valueOf mint == 0, :298-304): the state is unchanged apart from the rounded zero
+  arg-sha: 6c90c4a51b3b483c38c874c91afe634bebda912b29e7108e3b54fdcc7c94aa73
+  default=accept o1=accept OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-signature-flipped  expect=reject artifact=reject
+  why: checkSignature fails: verifyEd25519Signature pk hash sig is False (Oracle.hs checkSignature)
+  arg-sha: 0fd0ef69f3281d88a274d2094bca9494ef79897af86d5780df10baf011552dc5
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-signed-by-other-key  expect=reject artifact=reject
+  why: the message hash is signed by a key that is not scOracle (Oracle.hs checkSignature)
+  arg-sha: 88cbdc0a5a9d81cb2dd72d1c6ae1a4916d3e1104b37b42645662233fefc2dc93
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-datum-not-in-transaction  expect=reject artifact=reject
+  why: mustIncludeDatumInTxWithHash needs the observation datum under the message hash in the transaction (Oracle.hs checkHashConstraints, V2.hs mustIncludeDatumInTxWithHash)
+  arg-sha: 8e8309764256f7ca850036a8eedc9e268c6d6b1f1bcbed492bbe0fe7e351c46e
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-datum-in-transaction-differs  expect=reject artifact=reject
+  why: the transaction datum under the hash is another datum (findDatum dvh == Just dv fails)
+  arg-sha: 5e5f6a452eb8a714446282a05a4b27837fcbb81a1365ec0ccf4c8215119c9c87
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-datum-under-other-hash  expect=reject artifact=reject
+  why: the observation datum is present only under a different hash
+  arg-sha: f08dde3abaa72ebe44ea8479115dbc5f780055b24308965ac44dbb35ee746cc9
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-observation-malformed  expect=reject artifact=reject
+  why: the signed datum does not decode as Observation Rational (checkHashConstraints, DecodingError)
+  arg-sha: e1e83babe12ea9f0771f0c6adf235733b51b4c9bad7a0e57e6614db7dcc3f528
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-validity-before-obs-time  expect=reject artifact=reject
+  why: mustValidateInTimeRange (from obsTime) (:305): a lower bound before obsTime is not contained
+  arg-sha: 55f9e35c003726331ff01d3fc5fc3b047a471e2877707d103954b52f558b459d
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-validity-lower-unbounded  expect=reject artifact=reject
+  why: NegInf lower bound is not contained in [obsTime, +inf) (:305)
+  arg-sha: 5871f753402ae14271b9d39defb496197b60f65daa6fb718bae5a3e8c366f69b
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-mint-missing  expect=reject artifact=reject
+  why: mustMintCurrency mph tn n (:298-304): nothing minted
+  arg-sha: 8019283d2cd8490ed95e7d76cd27a0457b9ea3a88ae73ce38c03edb65b1403c3
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-mint-one-short  expect=reject artifact=reject
+  why: exactly the amount must be minted (valueOf mint == v, plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:105-107): 9 of 10
+  arg-sha: 0d4b758133a30472a0e50355a8a4e298dba87bbacd25dec9557304a0d78122cd
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-mint-one-more  expect=reject artifact=reject
+  why: exactly the amount: 11 of 10
+  arg-sha: ba5809c68a7d0e635bb87bbc01d71c925e19bd2aab40d4dd063d73f72ae3aab8
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-mint-wrong-token-name  expect=reject artifact=reject
+  why: MintReserveCoin needs the reservecoin token name (:298-304): the stablecoin token name does not count
+  arg-sha: e8da014529415e0bc0e1cb4072ad48a377baae496563c16339e701336144eaa7
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-mint-stablecoin-needs-stablecoin-token  expect=reject artifact=reject
+  why: MintStablecoin needs the stablecoin token (:294-298)
+  arg-sha: 6aadde0eef94a38d0c4f161df3249630f06be76284f71658991fc67a722a2d5e
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-mint-under-other-policy  expect=reject artifact=reject
+  why: the tokens are minted under another policy than bsMintingPolicyScript
+  arg-sha: dae8b5c7a18165e1d8075e21ba09104a8201e98e960ab9664f89ef56c6540a6c
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-redeem-burn-sign-flipped  expect=reject artifact=reject
+  why: redeeming -100 stablecoins needs -100 minted, not +100 (:294-298)
+  arg-sha: dac8538fd40a0b0df1a535c4e74b487d2acffbb628ec1f7b173c28e338078e35
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-state-not-carried  expect=reject artifact=reject
+  why: the new state must ride an inline datum of some output (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137-139): the old datum re-locked is not it
+  arg-sha: a869e45a86a07b42bb92b6351111d53de52d44e74cdcf0add2c8a7bbb48b5e9e
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-state-reserves-one-off  expect=reject artifact=reject
+  why: new reserves are the old plus round(fees + value) (:297, :303): 10101 is not the new state
+  arg-sha: ad6e1cd9110c8b7c0758eacde4288d3657f48bdbce5a255ef511cfa9ad151a66
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-state-reserves-unrounded-down  expect=reject artifact=reject
+  why: the reserves are rounded, not truncated: tie 50.5 -> 50, the datum 51 is wrong
+  arg-sha: 401cae27f84aef8909987708024de5611fc7c1800a2ca8dd8e86c51ff0f6e2dd
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-rounding-tie-not-half-even  expect=reject artifact=reject
+  why: 150 * 1.01 = 151.5 rounds to 152 (even); 151 would be round-half-down
+  arg-sha: 0c952bf81b1712a4da0e0b44a8ccc14ecfb7c09a4e4451b1821e3086a93fe592
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-state-stablecoins-not-updated  expect=reject artifact=reject
+  why: bsStablecoins + n (:294-298): the datum keeps the old stablecoin count
+  arg-sha: d2c081a4147b6b8d7f76dccf4714acd22d3adda839123a004e4629cac03a365d
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-state-reservecoins-not-updated  expect=reject artifact=reject
+  why: bsReservecoins + n (:303)
+  arg-sha: c5837504a8412b046d9e5b1dd1df15c2e7ae0b0751e5856b4e05270422dc8fc7
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-state-mph-changed  expect=reject artifact=reject
+  why: the minting policy hash is carried unchanged (:290)
+  arg-sha: 737df5e6b86d6bfa8edb36d4c5dad8cf37810bf81eaf4232123a5ad18906bfd7
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-value-short-by-one  expect=reject artifact=reject
+  why: the machine value is bankReservesValue of the new state (:271-276, :271-281): one base-currency unit short
+  arg-sha: e6f279bb93f3c758829c34c32456cdcd8f1473b7416d4216471954e0e976a1d4
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-value-wrong-asset-class  expect=reject artifact=reject
+  why: the re-locked value is the base-currency asset class (scBaseCurrency): another token does not cover it
+  arg-sha: 7a71e586eb0e3daf902a0f0cf9905a4f15ceb792ac2589923a91560d6943f793
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-value-ada-only  expect=reject artifact=reject
+  why: lovelace is not the base currency here (scBaseCurrency is a token)
+  arg-sha: 30d92a85b018ad3e2dc2746ba6dcfc804cfedc9a21b42f679015c376fabbc352
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-continuation-at-other-address  expect=reject artifact=reject
+  why: the value is paid to the own ADDRESS (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:60-63)
+  arg-sha: 2e646eb7fec4ae44086b41830864d133560cdb5c21f1311f1cadc09cb347bfcc
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-continuation-datum-hash-only  expect=reject artifact=reject
+  why: mustPayToTheScriptWithInlineDatum needs an inline datum (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137)
+  arg-sha: f6e3c2241a8171b4ae71f48613ef09ea53f532d980f75a03a472bbaaed7d5e5d
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-negative-reservecoins  expect=reject artifact=reject
+  why: checkValidState: bsReservecoins >= 0 (:336): redeeming 11 of 10 reservecoins
+  arg-sha: 21b682bd119be458ef99ed79011ff0144dc08f226dc8ea8b593dbcc3acb227b0
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-reserves-below-min-ratio  expect=reject artifact=reject
+  why: MinReserves (:346-347): 3000 stablecoins at rate 25 have liabilities 75000 and need reserves >= 3/2 * 75000, the new reserves are 100500
+  arg-sha: 66f0d22df8fee5f029bda58aee7d667953a7badb9e667ada63f5f8a4db67e682
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-reserves-above-max-ratio  expect=reject artifact=reject
+  why: MaxReserves (:348): 10 stablecoins at rate 1 against 10100 reserves exceed 10 * 10
+  arg-sha: c74e287ee36ff415cd813e846e76801d34fd2bbf0f4a4bdbaf2d72fd45414b10
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-redeem-more-stablecoins-than-exist  expect=reject artifact=reject
+  why: NegativeStablecoins (:338): -1001 of 1000
+  arg-sha: e229df667a731b0b903e641d974afb2bd3c27163a5e4e0daa10c7df45cf9f184
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-negative-rate  expect=reject artifact=reject
+  why: a negative rate gives negative liabilities (:339, NegativeLiabilities)
+  arg-sha: bbec7993957f3144c16d9070423803308357c04c4714a21ebfe019a44f230256
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-zero-denominator-rate  expect=reject artifact=reject
+  why: a Rational with denominator 0 fails in every product (PlutusTx.Ratio reduce)
+  arg-sha: 932dcf1447de24f1b205040d6fda3dd85a5317789b5f1eecf20703c2e04c2647
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-own-datum-absent  expect=reject artifact=reject
+  why: the state is decoded from the spent datum (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:117): an absent datum fails
+  arg-sha: aa74d073a5661231463f9bf22d2e6bd6796821095a4613de58e6ba9974ace9a2
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-own-datum-malformed  expect=reject artifact=reject
+  why: BankState FromData fails on a non-Constr datum (:144-151)
+  arg-sha: d9ebc9dd4b4340e701ffb0d53cae275375b0673a3910e48ac5d107d8e0fe829d
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-redeemer-unknown-action  expect=reject artifact=reject
+  why: SCAction has two constructors (:246-250): Constr 2 does not decode
+  arg-sha: 4e92533af7d2d4bcbd71a20eacada7205abcbdbc15dcfe1bfd574d8da0485773
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-redeemer-not-input  expect=reject artifact=reject
+  why: Input FromData fails on an integer redeemer (:263-268)
+  arg-sha: adca6ad383928f99807bef4068ce7e334bab2819680d6cf41517540fff988fa1
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-own-input-missing  expect=reject artifact=reject
+  why: findOwnInput fails (S0, plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:118)
+  arg-sha: de8face918153e4e69dfede44d78093bd4806cab2542159b832cd6d989806640
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+row rej-minting-purpose-twin  expect=reject artifact=reject
+  why: the validator is a spending validator: another purpose has no handler
+  arg-sha: b9711996421b6f2fcd0aa314ef35c7e73099575ab4856cc8b424e9a97e08c74b
+  default=reject o1=reject OK
+  encode: Datum BankState Constr 0 [BC Constr 0 [I reserves], SC Constr 0 [I stablecoins], RC Constr 0 [I reservecoins], B mintingPolicy] and Redeemer Input Constr 0 [SCAction MintStablecoin Constr 0 [SC] | MintReserveCoin Constr 1 [RC], SignedMessage Constr 0 [B signature, B hash, Datum Observation Constr 0 [Rational Constr 0 [I n, I d], I time]]], Stablecoin.hs:144-151, 246-250, 263-268 (derived by unstableMakeIsData Stablecoin.hs:437-444); def: data BankState = BankState { bsReserves :: BC Integer, bsStablecoins :: SC Integer, bsReservecoins :: RC Integer, bsMintingPolicyScript :: MintingPolicyHash } (Stablecoin.hs:144-151); def: data SCAction = MintStablecoin (SC Integer) | MintReserveCoin (RC Integer) (Stablecoin.hs:246-250)
+rows_tested=55 accepts_matched=16 rejects_matched=39
 
 RESULT: CLAIM-VERIFIED

@@ -1643,6 +1643,111 @@ and sorted_concat cx less proj xs sp : kv =
           sp ),
       IR.TBytes )
 
+(** [PlutusV3.forRange[lo; hi; bound; init; {[acc; i] ...}]]: a
+    bounded index loop over the half-open range from [lo] (inclusive),
+    stepping the index while it stays below [hi]. The static [bound] is
+    an integer literal with 1 <= bound <= 4096: a range width ([hi-lo],
+    clamped at 0 for an empty range) above it fails the script
+    (fail-closed), so the loop is statically terminating however it is
+    invoked. The two-parameter lambda threads the accumulator of [init]'s
+    type and reads the index; the body must return the accumulator type.
+    This is the K bounded repeat ([N f/ x] lineage) compiled to
+    [EForRange]: one shared recursive step combinator, the body emitted
+    once. *)
+and for_range cx lo hi bound init fn sp : kv =
+  let loe, lot = scalar cx lo in
+  if not (is_int lot) then
+    err "KARD-E1020" sp "forRange lo must be an integer";
+  let hie, hit = scalar cx hi in
+  if not (is_int hit) then
+    err "KARD-E1020" sp "forRange hi must be an integer";
+  let b =
+    match bound with
+    | Int (n, _) -> (
+        if n < Z.one || n > Z.of_int IR.max_for_range_bound then
+          err "KARD-E1014" sp
+            (Printf.sprintf "forRange bound must be within [1, %d]"
+               IR.max_for_range_bound);
+        Z.to_int n)
+    | _ -> err "KARD-E1014" sp "forRange bound must be an integer literal"
+  in
+  let inite, init_ty = scalar cx init in
+  match elab cx fn with
+  | KFn ([ pa; pi ], body, lsp) ->
+      let acc = fresh cx "fr" and ix = fresh cx "fi" in
+      let cx' =
+        { cx with
+          env =
+            (pa, KS (IR.EVar (acc, lsp), init_ty))
+            :: (pi, KS (IR.EVar (ix, lsp), IR.TInt))
+            :: cx.env }
+      in
+      let res, rt = scalar_closed cx' (Block (body, lsp)) in
+      if not (IR.equal_ty rt init_ty) then
+        err "KARD-E1020" sp
+          "forRange body must return the accumulator type";
+      KS
+        ( IR.EForRange
+            ( { for_lo = atomize cx sp loe lot; for_hi = atomize cx sp hie hit;
+                for_bound = b; for_acc_ty = init_ty;
+                for_acc_init = atomize cx sp inite init_ty; for_acc = acc;
+                for_index = ix; for_body = res },
+              sp ),
+          init_ty )
+  | KFn _ ->
+      err "KARD-E1014" sp
+        "forRange takes a two-parameter lambda {[acc; i] ...}"
+  | _ -> err "KARD-E1014" sp "forRange takes (lo; hi; bound; init; lambda)"
+
+(** [PlutusV3.mapFold[init; {[acc; k; v] ...}; m]]: a fold directly over
+    the entries of the decoded map [m] (no key list materialises). The
+    three-parameter lambda threads the accumulator of [init]'s type and
+    reads each entry's key and value; the body must return the
+    accumulator type. BLS keys or values are refused, mirroring the
+    backend rule. Lowers to [EMapFold]: one shared recursive combinator
+    over the entry list, each pair split and decoded fail-closed. *)
+and map_fold cx init fn m sp : kv =
+  let me, mt = scalar cx m in
+  let kt, vt =
+    match mt with
+    | IR.TMap { key; value } -> (
+        (match (key, value) with
+        | (IR.TBlsG1 | IR.TBlsG2 | IR.TBlsMlResult), _
+        | _, (IR.TBlsG1 | IR.TBlsG2 | IR.TBlsMlResult) ->
+            err "KARD-E1020" sp
+              "mapFold over BLS keys or values is not supported"
+        | _ -> (key, value)))
+    | _ -> err "KARD-E1020" sp "mapFold needs a map"
+  in
+  let inite, init_ty = scalar cx init in
+  match elab cx fn with
+  | KFn ([ pa; pk; pv ], body, lsp) ->
+      let acc = fresh cx "mf" and k = fresh cx "mk" and v = fresh cx "mv" in
+      let cx' =
+        { cx with
+          env =
+            (pa, KS (IR.EVar (acc, lsp), init_ty))
+            :: (pk, KS (IR.EVar (k, lsp), kt))
+            :: (pv, KS (IR.EVar (v, lsp), vt))
+            :: cx.env }
+      in
+      let res, rt = scalar_closed cx' (Block (body, lsp)) in
+      if not (IR.equal_ty rt init_ty) then
+        err "KARD-E1020" sp "mapFold body must return the accumulator type";
+      KS
+        ( IR.EMapFold
+            ( { map_fold_map = atomize cx sp me mt;
+                map_fold_acc_ty = init_ty;
+                map_fold_acc_init = atomize cx sp inite init_ty;
+                map_fold_acc = acc; map_fold_key = k; map_fold_value = v;
+                map_fold_body = res },
+              sp ),
+          init_ty )
+  | KFn _ ->
+      err "KARD-E1014" sp
+        "mapFold takes a three-parameter lambda {[acc; k; v] ...}"
+  | _ -> err "KARD-E1014" sp "mapFold takes (init; lambda; map)"
+
 (** [tx.datums @ h]: the datum Data behind a datum hash (a hit binds
     the datum Data; a miss is None). *)
 and datum_lookup _cx sp h ht : kv =
@@ -2299,6 +2404,14 @@ and elab_builtin cx path args sp : kv =
       match args with
       | [ less; proj; xs ] -> sorted_concat cx less proj xs sp
       | _ -> err "KARD-E1014" sp "sortedConcat takes (less; projection; list)")
+  | [ "forRange" ] -> (
+      match args with
+      | [ lo; hi; bound; init; fn ] -> for_range cx lo hi bound init fn sp
+      | _ -> err "KARD-E1014" sp "forRange takes (lo; hi; bound; init; lambda)")
+  | [ "mapFold" ] -> (
+      match args with
+      | [ init; fn; m ] -> map_fold cx init fn m sp
+      | _ -> err "KARD-E1014" sp "mapFold takes (init; lambda; map)")
   | [ "cons" ] | [ "consByte" ] -> (
       match args with
       | [ n; bs ] ->
@@ -2448,6 +2561,31 @@ and elab_builtin cx path args sp : kv =
                 (IR.And, value_geq_ir cx sp ae be, value_geq_ir cx sp be ae, sp),
               IR.TBool )
       | _ -> err "KARD-E1014" sp "valueEq takes two Values")
+  | [ "valueQty" ] -> (
+      (* [PlutusV3.valueQty[v; pol; tok]]: the quantity of one asset in
+         an arbitrary (Data-level) Value map; a missing policy or token
+         is 0. The direct single-prim spelling of the quantity probe
+         ([EValueQty]); [valueOf] is the structural nested-lookup
+         spelling over the same raw Value shape. *)
+      match args with
+      | [ v; pol; tok ] ->
+          let ve = value_arg (sc v) "valueQty" in
+          KS
+            ( IR.EValueQty
+                ( ve, bytes_like (sc pol) "valueQty",
+                  bytes_like (sc tok) "valueQty", sp ),
+              IR.TInt )
+      | _ -> err "KARD-E1014" sp "valueQty takes (value; policy; token)")
+  | [ "valueLovelace" ] -> (
+      (* [PlutusV3.valueLovelace[v]]: the lovelace in an arbitrary
+         (Data-level) Value map (missing = 0). Lowers to
+         [EValueLovelace]. *)
+      match args with
+      | [ v ] ->
+          KS
+            ( IR.EValueLovelace (value_arg (sc v) "valueLovelace", sp),
+              IR.TInt )
+      | _ -> err "KARD-E1014" sp "valueLovelace takes one Value")
   | [ "verifyEd25519" ] | [ "ed25519" ] -> verify "verifyEd25519" IR.VerifyEd25519
   | [ "verifyEcdsa" ] | [ "ecdsa_secp256k1" ] -> verify "verifyEcdsa" IR.VerifyEcdsaSecp256k1
   | [ "verifySchnorr" ] | [ "schnorr_secp256k1" ] ->

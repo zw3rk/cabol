@@ -38,10 +38,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 334, column 137-line 334, column 161: unknown function `SettingsAdminUpdateHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 79-row, 25 original accepts, 54 original rejects, 78 MATCH + 1 disclosed DIFF, default and -O1 agree under the pinned pluc (r36-batteries/CU-165-plinth-plutarch-comparison-sundaeswap-nf.log). Rows: 79 tested. Example accept row ms-atleast-2of3-two-sign-accept; example reject row treasury-update-extensions-change-reject; disclosed DIFF row ms-over-bound-nesting-diff (multisig nested four composite levels deep). Verdicts follow mkSettingsValidator (Settings.hs:294-422).
+- (retired form, superseded w3f) the earlier refusal record is withdrawn.
 
 ## cardalog
 

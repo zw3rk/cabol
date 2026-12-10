@@ -705,6 +705,9 @@ def _split_top(text, sep):
 
 def _ak_field_kind(ty):
     ty = ty.strip()
+    if ty.startswith("(") and ty.endswith(")"):
+        # A tuple type encodes as a Constr node on the wire.
+        return "Constr"
     m = re.match(r"^(List|Option|Dict|Map|Pairs)\s*<\s*(.*)\s*>$", ty)
     if m and m.group(1) in ("List",):
         return "List"
@@ -722,6 +725,9 @@ def _ak_field_kind(ty):
 
 def _hs_field_kind(ty):
     ty = re.sub(r"^!+", "", ty.strip())
+    if ty.startswith("(") and ty.endswith(")"):
+        # A pair/tuple type encodes as a Constr node on the wire.
+        return "Constr"
     if re.match(r"^\[.*\]$", ty) or ty.startswith("List "):
         return "List"
     if re.match(r"^Maybe\s+", ty):
@@ -1452,6 +1458,15 @@ def wire_cite_justified(tree, spath, wfile, frag):
                               sptext, re.M):
             if rel.endswith(mod.replace(".", "/") + ".hs"):
                 return True
+    # A marlowe-cli YAML scenario drives the Marlowe V1 semantics
+    # validator without naming its datum type; the datum is MarloweData,
+    # declared in the same pinned tree's Core/V1/Semantics.hs. Only that
+    # one declaration is admitted for that one source family.
+    if spath.endswith((".yaml", ".yml")) and \
+            spath.startswith("marlowe-cli/test/inline/") and \
+            wfile.endswith("marlowe/src/Language/Marlowe/Core/V1/Semantics.hs") \
+            and re.search(r"\bdata\s+MarloweData\b", frag):
+        return True
     return False
 
 
@@ -1652,7 +1667,9 @@ def encoder_datum_anchored(frag, ext, datum_type):
     if ext == ".pebble" and re.search(
             r"\bvalue\s*:\s*\w+\s+as\s+%s\b" % re.escape(datum_type), frag):
         return True
-    return bool(re.search(r":\s*(?:Option[<\[])?%s\b" % re.escape(datum_type),
+    return bool(re.search(r":\s*(?:Option[<\[])?%s\b|"
+                          r"unsafeFromBuiltinData\s*@%s\b"
+                          % (re.escape(datum_type), re.escape(datum_type)),
                           frag))
 
 
@@ -1677,7 +1694,9 @@ def encoder_datum_ascribed(frag, ext, datum_type):
                               r"BuiltinData", frag))
     return bool(re.search(
         r"type\s+instance\s+DatumType\s+\w+\s*=\s*%s\b|"
-        r":\s*(?:Option[<\[])?%s\b" % (re.escape(datum_type),
+        r":\s*(?:Option[<\[])?%s\b|"
+        r"unsafeFromBuiltinData\s*@%s\b" % (re.escape(datum_type),
+                                      re.escape(datum_type),
                                       re.escape(datum_type)), frag))
 
 
@@ -3214,6 +3233,7 @@ DEFINITION_WORDS = ("def", "data", "type", "struct", "class", "constr",
                     "validator", "datum", "redeemer", "encode", "decode",
                     "record", "deriving", "derive", "makeisdata", "::",
                     "contract", "spend", "state", "param", "function")
+MARLOWE_YAML_DEFINITION_KEYS = ("initialize:", "source:")
 
 
 def originals_cache_dir(root):
@@ -3324,8 +3344,16 @@ def cited_lines_ok(path, cite):
     except OSError as e:
         return (False, "cannot read %s: %s" % (path, e))
     window = "\n".join(content[max(0, lo - 11):lo])
-    if not any(w in frag.lower() for w in DEFINITION_WORDS) and \
-            not any(w in window.lower() for w in DEFINITION_WORDS):
+    words = DEFINITION_WORDS
+    # A marlowe-cli YAML scenario defines the encoded Contract as the
+    # `source:` block of its `Initialize:` operation (no Haskell-style
+    # declaration word exists in the file). Only that one source family
+    # admits those two keys as definition anchors.
+    if "/marlowe-cli/test/inline/" in path and \
+            path.endswith((".yaml", ".yml")):
+        words = DEFINITION_WORDS + MARLOWE_YAML_DEFINITION_KEYS
+    if not any(w in frag.lower() for w in words) and \
+            not any(w in window.lower() for w in words):
         return (False, "cite %s lines contain no encoder/constructor "
                 "definition" % cite)
     return (True, frag)

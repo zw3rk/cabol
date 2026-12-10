@@ -38,10 +38,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 22-row, 13 original accepts, 9 original rejects, 22 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-161-plinth-plutarch-comparison-smart-tokens-.log). Rows: 22 tested. Example accept row third-of-three-accept; example reject row key-credential-same-hash-reject. Verdicts follow mkProgrammableLogicBase (ProgrammableLogicBase.hs:1037-1058); mkProgrammableLogicGlobal is not instantiated.
+- (retired form, superseded w3f) the earlier refusal record is withdrawn.
 
 ## cardalog
 

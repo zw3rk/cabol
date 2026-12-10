@@ -32,10 +32,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 212, column 5-line 212, column 25: unknown function `OptionRetrieveChecks`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed via the frozen w3f karda exe (da5efcf70)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 67-row, 21 original accepts, 46 original rejects, 67 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-132-cardano-options-catalyst-milestone.log). Rows: 67 tested. Example accept row acc-execute-honest; example reject row rej-execute-payment-short-by-one.
 
 ## cardalog
 

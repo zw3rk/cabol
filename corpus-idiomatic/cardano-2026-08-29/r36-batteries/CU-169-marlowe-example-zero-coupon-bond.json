@@ -1,18 +1,573 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.karda",
-  "claim": "RECORDED-GAP",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0169",
-  "expect_compiles": false,
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "b29e8fe7685a2462f1df6662189e0618210fdb68",
     "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
-    "note": "converted form refuses instead of shipping the gapped policy (zero-coupon-bond.yaml:29-83); pre-gap bytes saved as CU-169-marlowe-example-zero-coupon-bond.prefail.karda",
+    "note": "the zero-coupon-bond contract embedded in Initialize (zero-coupon-bond.yaml:29-83) under the pinned Marlowe V1 semantics (Semantics.hs computeTransaction :815-837, fixInterval :447-463, reduceContractStep When :620-630, applyAction :683-694, applyAllInputs :760-790) and the harness that feeds the validator (Safety/Transaction.hs executeTransaction :104-250); the Marlowe V1 validator itself is outside the pin",
     "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml",
     "repo": "marlowe-lang/marlowe-cardano",
     "sha256": "f805644888afc632519762767d1f8db6135593b85ca4f26decb4e95132fa7d6a"
   },
-  "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-169-marlowe-example-zero-coupon-bond"
+  "purpose": "spending",
+  "reason": "Wave 3f: spending[Marlowe; list[Input]] over the real MarloweData and Input wire; per-case computeTransaction verdict of the two-When bond; the Marlowe V1 validator output checks are outside the pin.",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "accept",
+      "name": "accept-lender-deposit-first-when",
+      "why": "computeTransaction applies IDeposit Lender Lender ada 50000000 to the first When (case zero-coupon-bond.yaml:35-41); the interval end is below timeout 1929587625000 (When not reduced, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:620-623; zero-coupon-bond.yaml:82), the matching case wins (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:720-733); the role token is spent (marlowe/src/Language/Marlowe/Analysis/Safety/Transaction.hs:171-176)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [(Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #]], I 2000000)], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [(Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #]], I 2000000)], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "accept",
+      "name": "accept-lender-deposit-accounts-carried",
+      "why": "same as the plain lender deposit with the 2 ADA initial account carried in the state (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:420-425 State accounts); only the case equality matters (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:683-694)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #426f72726f776572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1961123425000], Constr 1 []], Constr 0 [Constr 1 [I 1961123624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 0 [B #, B #], I 53000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "accept",
+      "name": "accept-borrower-repay-second-when",
+      "why": "after the lender deposit the contract is the inner When (zero-coupon-bond.yaml:54-81); IDeposit Borrower Borrower ada 53000000 (add 50000000 3000000, zero-coupon-bond.yaml:58-63) matches before timeout 1961123625000 (zero-coupon-bond.yaml:80, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:620-623)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #426f72726f776572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]], Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 0 [B #, B #], I 53000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "accept",
+      "name": "accept-both-deposits-one-transaction",
+      "why": "applyAllInputs applies the lender deposit, reduces the Pay to the second When, then applies the borrower deposit (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:760-790); both interval ends are below the timeouts, both role tokens are spent (marlowe/src/Language/Marlowe/Analysis/Safety/Transaction.hs:171-176)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587625000], Constr 1 []], Constr 0 [Constr 1 [I 1929587745000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "accept",
+      "name": "accept-timeout-close-first-when",
+      "why": "no input, interval starts at timeout 1929587625000: the When reduces to its timeout continuation close (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:627; zero-coupon-bond.yaml:82-83), a reduced transaction (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:815-823)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1961123625000], Constr 1 []], Constr 0 [Constr 1 [I 1961123625001], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "accept",
+      "name": "accept-timeout-close-second-when",
+      "why": "no input, interval starts at timeout 1961123625000 of the inner When: reduces to close (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:627; zero-coupon-bond.yaml:80-81)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587625000], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587624000], Constr 1 []], Constr 0 [Constr 1 [I 1929587626000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587625000], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "accept",
+      "name": "accept-timeout-close-lifted-by-minTime",
+      "why": "fixInterval lifts the start to max(low, minTime) (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:447-463): minTime 1929587625000 puts the start at the timeout, so the When reduces to close although the interval low is earlier (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:627)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587624000], Constr 1 []], Constr 0 [Constr 1 [I 1929587625000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-lender-deposit-at-timeout-boundary",
+      "why": "interval end equals the timeout: endTime < timeout fails (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:623) and timeout <= startTime fails (:627), so the ambiguity error (:629); timeout 1929587625000 (zero-coupon-bond.yaml:82)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587625001], Constr 1 []], Constr 0 [Constr 1 [I 1929587725000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-lender-deposit-after-timeout",
+      "why": "interval starts after the timeout: the When reduces to close (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:627) and the deposit meets Close: ApplyNoMatchError (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:737-738)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 49999999]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-lender-deposit-49999999",
+      "why": "amount equality fails against evalValue 50000000 (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:683-694; zero-coupon-bond.yaml:36-38)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000001]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-lender-deposit-50000001",
+      "why": "amount equality fails against evalValue 50000000 (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:683-694; zero-coupon-bond.yaml:36-38)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #426f72726f776572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-borrower-deposit-at-first-when",
+      "why": "the first When has only the lender case (zero-coupon-bond.yaml:35-41); party and account Borrower do not equal Lender (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:683-694): ApplyNoMatchError"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-lender-deposit-into-borrower-account",
+      "why": "the case deposits into the lender's own account (into_account LenderRoleToken, zero-coupon-bond.yaml:39-41); accId equality fails (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:683-694)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, B #555344], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-lender-deposit-non-ada-token",
+      "why": "the case token is the ada token, empty currency symbol and token name (zero-coupon-bond.yaml:39-41); tok equality fails (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:683-694)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #426f72726f776572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-lender-deposit-without-role-token",
+      "why": "a deposit by Role LenderRoleToken requires that role token among the transaction inputs (inputsRequiredRoles marlowe/src/Language/Marlowe/Analysis/Safety/Transaction.hs:241-247, role inputs marlowe/src/Language/Marlowe/Analysis/Safety/Transaction.hs:171-176); only the borrower token is present"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-lender-deposit-foreign-role-currency",
+      "why": "the role token must be of the datum's roles currency (MarloweParams rolesCurrency, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:430, role inputs marlowe/src/Language/Marlowe/Analysis/Safety/Transaction.hs:171-176); a token of another currency does not authorize"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #426f72726f776572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1961123425000], Constr 1 []], Constr 0 [Constr 1 [I 1961123624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-borrower-repay-principal-only",
+      "why": "the borrower case deposits add 50000000 and 3000000 = 53000000 (zero-coupon-bond.yaml:58-63); amount 50000000 fails equality (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:683-694)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1961123425000], Constr 1 []], Constr 0 [Constr 1 [I 1961123624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-lender-deposit-at-second-when",
+      "why": "the inner When has only the borrower case (zero-coupon-bond.yaml:56-63): the lender deposit matches nothing (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:683-694, :737)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #426f72726f776572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1961123625001], Constr 1 []], Constr 0 [Constr 1 [I 1961123725000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 0 [B #, B #], I 53000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-borrower-repay-after-second-timeout",
+      "why": "interval starts after timeout 1961123625000 (zero-coupon-bond.yaml:80): the When reduces to close and the deposit meets Close (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:627, :737-738)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #426f72726f776572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1961123624000], Constr 1 []], Constr 0 [Constr 1 [I 1961123625000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 0 [B #, B #], I 53000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-borrower-repay-at-second-timeout-boundary",
+      "why": "interval end equals timeout 1961123625000: ambiguity error (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:620-630; zero-coupon-bond.yaml:80)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #426f72726f776572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 0 [B #, B #], I 53000000]], Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-deposits-in-reversed-order",
+      "why": "inputs apply in order: the borrower deposit is first and the first When has only the lender case (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:760-790, :720-733)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #426f72726f776572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]], Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 0 [B #, B #], I 53000000]], Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-three-inputs",
+      "why": "after the lender and borrower deposits the contract is Close; a third input is ApplyNoMatchError (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:737-738, :760-790)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #426f72726f776572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1961123425000], Constr 1 []], Constr 0 [Constr 1 [I 1961123624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 0 [B #, B #], I 53000000]], Constr 0 [Constr 0 [Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 1 [B #426f72726f776572526f6c65546f6b656e], Constr 0 [B #, B #], I 53000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-two-borrower-deposits-at-second-when",
+      "why": "after the borrower deposit the contract pays and closes; the second deposit meets Close (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:737-738)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-empty-inputs-before-first-timeout",
+      "why": "no input and the When is not reduced (interval end below the timeout, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:623): reduced is false and the contract is not Close, TEUselessTransaction (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:815-823)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1961123425000], Constr 1 []], Constr 0 [Constr 1 [I 1961123624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587525000], Constr 3 [List [], I 1961123625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-empty-inputs-before-second-timeout",
+      "why": "no input and the inner When is not reduced: TEUselessTransaction (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:815-823)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587624000], Constr 1 []], Constr 0 [Constr 1 [I 1929587626000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-empty-inputs-straddling-timeout",
+      "why": "the interval straddles timeout 1929587625000: ambiguity error (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:629)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587624900], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587620000], Constr 1 []], Constr 0 [Constr 1 [I 1929587622000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 1929587624900], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-interval-before-minTime",
+      "why": "the interval ends before the state minTime: IntervalInPastError (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:447-463)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587624000], Constr 1 []], Constr 0 [Constr 1 [I 1929587623000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-inverted-interval",
+      "why": "high < low is InvalidInterval (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:447-451)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 1 [Constr 0 [B #7072696365, Constr 1 [B #4f7261636c65]], I 1]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-choice-input-at-first-when",
+      "why": "the first When has no Choice case; IChoice does not apply (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:695-704, :720-733)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 2 []]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-notify-input-at-first-when",
+      "why": "the first When has no Notify case; INotify does not apply (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:706-707, :720-733)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 1 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000], B #0000000000000000000000000000000000000000000000000000000000000000, Constr 0 []]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 3 [List [], I 1929587625000, Constr 0 []]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-merkleized-lender-deposit",
+      "why": "a MerkleizedInput against a plain Case has no continuation: ApplyHashMismatch (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:711-717, :726-732)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 0 [Map [], Map [], Map [], I 0], Constr 0 []]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-closed-contract-with-deposit",
+      "why": "the datum contract is Close; a deposit input meets Close: ApplyNoMatchError (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:737-738)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 5], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [I 5]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [],
+        "tag": "I"
+      },
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-bare-integer-datum",
+      "non_wire": "bare-instead-of-constr",
+      "why": "the datum must be MarloweData Constr 0 [params, state, contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039); a bare integer does not decode"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-spend-without-datum",
+      "why": "the Marlowe validator reads the MarloweData datum (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425); a spend without a datum has no state or contract"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 0], Constr 0 [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #4c656e646572526f6c65546f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1929587425000], Constr 1 []], Constr 0 [Constr 1 [I 1929587624999], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [Constr 0 [Constr 0 [Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 1 [B #4c656e646572526f6c65546f6b656e], Constr 0 [B #, B #], I 50000000]]], Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]]))",
+      "artifact": "reject",
+      "encoder": "Redeemer [Input] list of NormalInput (Constr 0 [IDeposit Constr 0 [AccountId, Party, Token, Integer]]) (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:376-378, index marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1118-1120), Party Role = Constr 1 [TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:122-127, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1058), Token = Constr 0 [CurrencySymbol, TokenName] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:170); datum MarloweData Constr 0 [MarloweParams, State, Contract] (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425, marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:1039), Contract When = Constr 3 [cases, timeout, continuation] (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:298-305, marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:1105-1114); roles LenderRoleToken and BorrowerRoleToken, amounts and timeouts as in the scenario contract (zero-coupon-bond.yaml:34-83); def: data InputContent = IDeposit AccountId Party Token Integer (marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:337-341)",
+      "expect": "reject",
+      "name": "reject-minting-purpose",
+      "why": "the Marlowe semantics validator is a spending script (scriptContextPurpose = Spending, marlowe/src/Language/Marlowe/Analysis/Safety/Transaction.hs:221, executeTransaction marlowe/src/Language/Marlowe/Analysis/Safety/Transaction.hs:104-250); a minting purpose has no handler"
+    }
+  ],
+  "unit": "CU-169-marlowe-example-zero-coupon-bond",
+  "wire": {
+    "cite": "marlowe/src/Language/Marlowe/Core/V1/Semantics.hs:421-425",
+    "shapes": [
+      {
+        "fields": [
+          "Constr",
+          "Constr",
+          "Constr"
+        ],
+        "tag": 0
+      }
+    ]
+  }
 }

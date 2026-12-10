@@ -1,18 +1,717 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-045-minswap-stableswap/CU-045-minswap-stableswap.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0045",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "02a02f405ed55d30a4c25666eb0f32b79869850d",
-    "commit": "0f093d57f158572437f7fb02b967672508867a19",
-    "note": "spend ApplyPool/WithdrawAdminFee/UpdateAmp; all arms fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-045-minswap-stableswap.prefail.karda",
-    "path": "validators/pool_validator.ak",
-    "repo": "minswap/minswap-stableswap",
-    "sha256": "3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-045-minswap-stableswap/CU-045-minswap-stableswap.karda",
+ "claim": "PARTIAL",
+ "corpus_row": "CC-0045",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "02a02f405ed55d30a4c25666eb0f32b79869850d",
+  "commit": "0f093d57f158572437f7fb02b967672508867a19",
+  "note": "validate_pool (pool_validator.ak:19-56) over PoolRedeemer ApplyPool/WithdrawAdminFee/UpdateAmpOrStakeCredential; WithdrawAdminFee :259-352, UpdateAmpOrStakeCredential :355-452, check_pool_value :1171-1189; ApplyPool and the order math are not modelled",
+  "path": "validators/pool_validator.ak",
+  "repo": "minswap/minswap-stableswap",
+  "sha256": "3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc"
+ },
+ "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-045-minswap-stableswap.params.json",
+ "purpose": "spending",
+ "reason": "Wave 3f: WithdrawAdminFee and UpdateAmpOrStakeCredential in full; ApplyPool is not modelled (fail closed) and the redeemers-map size check has no surface.",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "accept",
+   "name": "wfee-accept",
+   "non_wire": "field-kind",
+   "why": "source accepts: admin withdraws exactly the accumulated fee (A 10, B 25 = value balance minus datum balance), datum and NFT unchanged, admin token held (validate_withdraw_admin_fee, pool_validator.ak:259-352)"
   },
-  "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-045-minswap-stableswap"
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "accept",
+   "name": "wfee-accept-zero-fee",
+   "non_wire": "field-kind",
+   "why": "source accepts: no accumulated fee, the fee_to output holds no pool asset (withdrawal [0, 0] == fee [0, 0], pool_validator.ak:324-340)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 1 [B #abababababababababababababababababababababababababababababababab], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [(B #abababababababababababababababababababababababababababababababab, Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd])], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "accept",
+   "name": "wfee-accept-datum-hash",
+   "non_wire": "field-kind",
+   "why": "source accepts: the pool output datum is a DatumHash resolved through the transaction datums (must_find_script_datum, pool_validator.ak:280-284)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 9)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-fee-underpaid",
+   "non_wire": "field-kind",
+   "why": "source rejects: fee_to output holds A 9 where the accumulated admin fee is 10 (withdrawal_amounts == admin_fee_amounts, pool_validator.ak:340)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 11)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-fee-overpaid",
+   "non_wire": "field-kind",
+   "why": "source rejects: fee_to output holds A 11 where the accumulated admin fee is 10 (pool_validator.ak:340)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1005)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-out-balance-mismatch",
+   "non_wire": "field-kind",
+   "why": "source rejects: pool output value balance A 1005 differs from the datum balance 1000 (value_balances_out == pool_in_balances, pool_validator.ak:319)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 3000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-datum-changed",
+   "non_wire": "field-kind",
+   "why": "source rejects: the output datum amp changed (pool_in_datum == pool_out_datum, pool_validator.ak:317)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-nft-missing-out",
+   "non_wire": "field-kind",
+   "why": "source rejects: the pool output no longer holds the NFT (quantity_of(pool_out_value, nft) == 1, pool_validator.ak:313)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 2)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-nft-quantity-two-in",
+   "non_wire": "field-kind",
+   "why": "source rejects: the pool input holds the NFT twice (== 1, pool_validator.ak:312)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)]), (B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff, Map [(B #58, I 1)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-pool-out-extra-token",
+   "non_wire": "field-kind",
+   "why": "source rejects: the pool output carries an unrelated token (check_pool_value flatten length, pool_validator.ak:1171-1189)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-admin-token-missing",
+   "non_wire": "field-kind",
+   "why": "source rejects: the admin input does not hold the admin token (pool_validator.ak:348)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 5, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 5, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-admin-index-out-of-range",
+   "non_wire": "field-kind",
+   "why": "source rejects: admin_index 5 is out of range (list_at_index, pool_validator.ak:341)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 7])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 7], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-feeto-index-out-of-range",
+   "non_wire": "field-kind",
+   "why": "source rejects: fee_to_index 7 is out of range (list_at_index, pool_validator.ak:330)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-mint-nonzero",
+   "non_wire": "field-kind",
+   "why": "source rejects: the redeemer mints nothing (is_zero(from_minted_value(mint)), pool_validator.ak:350)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-two-pool-outputs",
+   "non_wire": "field-kind",
+   "why": "source rejects: exactly one output may sit at the pool address (expect [pool_output], pool_validator.ak:275-276)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-no-pool-output",
+   "non_wire": "field-kind",
+   "why": "source rejects: no output at the pool address (expect [pool_output], pool_validator.ak:275-276)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-output-datum-absent",
+   "non_wire": "field-kind",
+   "why": "source rejects: the pool output carries no datum (must_find_script_datum fails, pool_validator.ak:280-284)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 0 [Constr 0 [Constr 0 [B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a]]]], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-different-stake-credential",
+   "non_wire": "field-kind",
+   "why": "source rejects: the output address differs from the pool input address in the stake part, so no output matches (pool_validator.ak:275-276)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1]), (Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: WithdrawAdminFee { admin_index: Int, fee_to_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "wfee-extra-script-redeemer-diff",
+   "non_wire": "field-kind",
+   "why": "source rejects: the redeemers map holds a second entry (dict.size(redeemers) == 1, pool_validator.ak:310); the artifact has no redeemers-map size view and accepts (disclosed wrong-accept DIFF)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 3500, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "accept",
+   "name": "upd-amp-changed",
+   "non_wire": "field-kind",
+   "why": "source accepts: only the amp changes, balances, liquidity and order hash are unchanged, value unchanged, admin token held (validate_update_amp_or_update_stake_credential, pool_validator.ak:355-452)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 0 [Constr 0 [Constr 0 [B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a]]]], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "accept",
+   "name": "upd-stake-credential-changed",
+   "non_wire": "field-kind",
+   "why": "source accepts: the output keeps the pool payment credential and moves to a different stake credential (only the payment part is compared, pool_validator.ak:374-382)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 999, I 2001], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "upd-balances-changed",
+   "non_wire": "field-kind",
+   "why": "source rejects: datum balances changed (pool_in_balances == pool_out_balances, pool_validator.ak:420)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1001, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "upd-liquidity-changed",
+   "non_wire": "field-kind",
+   "why": "source rejects: total_liquidity changed (pool_validator.ak:421)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cececececececececececececececececececececececececececece]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "upd-order-hash-changed",
+   "non_wire": "field-kind",
+   "why": "source rejects: order_hash changed (pool_validator.ak:422)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1001)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "upd-value-changed",
+   "non_wire": "field-kind",
+   "why": "source rejects: the pool output value changed (value_balances_in == value_balances_out, pool_validator.ak:441)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "upd-nft-missing-out",
+   "non_wire": "field-kind",
+   "why": "source rejects: the pool output lost the NFT (pool_validator.ak:414-415)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 0 [Constr 0 [Constr 0 [B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a]]]], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "upd-two-outputs-same-payment",
+   "non_wire": "field-kind",
+   "why": "source rejects: two outputs carry the pool payment credential (expect [pool_output], pool_validator.ak:374-382)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "upd-admin-token-missing",
+   "non_wire": "field-kind",
+   "why": "source rejects: the admin input does not hold the admin token (pool_validator.ak:446-450)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [(B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "upd-mint-nonzero",
+   "non_wire": "field-kind",
+   "why": "source rejects: the redeemer mints nothing (pool_validator.ak:446-450)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)]), (B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff, Map [(B #58, I 1)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 2 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: UpdateAmpOrStakeCredential { admin_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "upd-pool-out-extra-token",
+   "non_wire": "field-kind",
+   "why": "source rejects: the pool output carries an unrelated token (check_pool_value, pool_validator.ak:1171-1189)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0303030303030303030303030303030303030303030303030303030303030303, I 0], Constr 0 [Constr 0 [Constr 0 [B #babababababababababababababababababababababababababababa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5, Map [(B #32303030303030, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0404040404040404040404040404040404040404040404040404040404040404, I 0], Constr 0 [Constr 0 [Constr 1 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I 100)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Constr 1 [], Constr 2 [List [I 100, I 200]], I 1000000, I 2000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 900)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 1800)])], Constr 2 [Constr 0 [List [I 900, I 1800], I 900, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 100)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 200)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I -100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 1500000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 0 [List [I 0], I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 0], I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: ApplyPool { input_indexes: List<Int>, license_index: Int } (types.ak:52-56)",
+   "expect": "accept",
+   "name": "applypool-withdraw-batch-diff",
+   "non_wire": "field-kind",
+   "why": "source accepts: one Withdraw order burning 100 LP returns A 100 and B 200 (balance * lp / total_liquidity), the pool state moves to [900, 1800] / 900, the batcher holds a license token valid through the window and the mint burns 100 LP (validate_apply_pool, pool_validator.ak:63-258 and validate_withdraw :744-805); the artifact does not model ApplyPool and rejects (disclosed fail-closed DIFF)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0303030303030303030303030303030303030303030303030303030303030303, I 0], Constr 0 [Constr 0 [Constr 0 [B #babababababababababababababababababababababababababababa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5, Map [(B #32303030303030, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0404040404040404040404040404040404040404040404040404040404040404, I 0], Constr 0 [Constr 0 [Constr 1 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I 100)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Constr 1 [], Constr 2 [List [I 100, I 200]], I 1000000, I 2000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 900)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 1800)])], Constr 2 [Constr 0 [List [I 900, I 1800], I 900, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 100)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 200)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I -100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2500000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 0 [List [I 0], I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 0], I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: ApplyPool { input_indexes: List<Int>, license_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "applypool-license-expired",
+   "non_wire": "field-kind",
+   "why": "source rejects: the license deadline 2000000 is below the end of the validity window 2500000 (license_deadline >= end_valid_time_range, pool_validator.ak:163-164)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0303030303030303030303030303030303030303030303030303030303030303, I 0], Constr 0 [Constr 0 [Constr 0 [B #babababababababababababababababababababababababababababa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5, Map [(B #32303030303030, I 0)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0404040404040404040404040404040404040404040404040404040404040404, I 0], Constr 0 [Constr 0 [Constr 1 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I 100)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Constr 1 [], Constr 2 [List [I 100, I 200]], I 1000000, I 2000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 900)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 1800)])], Constr 2 [Constr 0 [List [I 900, I 1800], I 900, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 100)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 200)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I -100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 1500000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 0 [List [I 0], I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 0], I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: ApplyPool { input_indexes: List<Int>, license_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "applypool-license-token-missing",
+   "non_wire": "field-kind",
+   "why": "source rejects: the batcher input holds no token of the license symbol (find_license_deadline expects one token, pool_validator.ak:1191-1198)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0303030303030303030303030303030303030303030303030303030303030303, I 0], Constr 0 [Constr 0 [Constr 0 [B #babababababababababababababababababababababababababababa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5, Map [(B #32303030303030, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0404040404040404040404040404040404040404040404040404040404040404, I 0], Constr 0 [Constr 0 [Constr 1 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I 100)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Constr 1 [], Constr 2 [List [I 100, I 200]], I 1000000, I 2000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 900)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 1800)])], Constr 2 [Constr 0 [List [I 900, I 1800], I 900, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 99)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 200)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I -100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 1500000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 0 [List [I 0], I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 0], I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: ApplyPool { input_indexes: List<Int>, license_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "applypool-order-output-short",
+   "non_wire": "field-kind",
+   "why": "source rejects: the order output returns A 99 where the Withdraw computes 100 (assets_amount_out == asset_amounts, pool_validator.ak:742-808)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0303030303030303030303030303030303030303030303030303030303030303, I 0], Constr 0 [Constr 0 [Constr 0 [B #babababababababababababababababababababababababababababa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5, Map [(B #32303030303030, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0404040404040404040404040404040404040404040404040404040404040404, I 0], Constr 0 [Constr 0 [Constr 1 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I 100)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Constr 1 [], Constr 2 [List [I 100, I 200]], I 1000000, I 2000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 900)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 1800)])], Constr 2 [Constr 0 [List [I 900, I 1800], I 900, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 100)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 200)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2, Map [(B #6c70, I -100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 1500000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 0 [List [], I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [], I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50); def: ApplyPool { input_indexes: List<Int>, license_index: Int } (types.ak:52-56)",
+   "expect": "reject",
+   "name": "applypool-empty-input-indexes",
+   "non_wire": "field-kind",
+   "why": "source rejects: input_indexes is empty (expect !builtin.null_list(input_indexes), pool_validator.ak:31)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 1 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 1 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 1
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50)",
+   "expect": "reject",
+   "name": "datum-wrong-tag",
+   "non_wire": "tag-variant",
+   "why": "source rejects: PoolDatum is Constr 0 (types.ak:45-50), Constr 1 fails the typed decode"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1010)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2025)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000]], Constr 1 []]], Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadad], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6, Map [(B #61646d, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #6e6674, I 1)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 1000)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 2000)])], Constr 2 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000, B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3, Map [(B #41, I 10)]), (B #a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4, Map [(B #42, I 25)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 1 [I 1, I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [List [I 1000, I 2000], I 1000, I 2000]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "List",
+     "I",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50)",
+   "expect": "reject",
+   "name": "datum-fewer-field",
+   "non_wire": "fewer-field",
+   "why": "source rejects: PoolDatum has four fields (types.ak:45-50), a three-field Constr 0 fails the typed decode"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]]))",
+   "artifact": "reject",
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50)",
+   "expect": "reject",
+   "name": "wrong-purpose-minting",
+   "non_wire": "unwired-probe",
+   "why": "source rejects: validate_pool expects Spend (expect Spend(pool_ref) = purpose, pool_validator.ak:27-28)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 1], Constr 2 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]]]))",
+   "artifact": "reject",
+   "encoder": "validate_pool (pool_validator.ak:19-56): PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]; PoolRedeemer ApplyPool Constr 0 [input_indexes, license_index], WithdrawAdminFee Constr 1 [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2 [admin_index] (types.ak:45-56); def: pub type PoolDatum { balances: List<Int>, total_liquidity: Int, amp: Int, order_hash: ValidatorHash } (types.ak:45-50)",
+   "expect": "reject",
+   "name": "wrong-purpose-rewarding",
+   "non_wire": "unwired-probe",
+   "why": "source rejects: validate_pool expects Spend (pool_validator.ak:27)"
+  }
+ ],
+ "unit": "CU-045-minswap-stableswap",
+ "wire": {
+  "cite": "types.ak:45-50",
+  "shapes": [
+   {
+    "fields": [
+     "List",
+     "I",
+     "I",
+     "Constr"
+    ],
+    "tag": 0
+   }
+  ]
+ }
 }

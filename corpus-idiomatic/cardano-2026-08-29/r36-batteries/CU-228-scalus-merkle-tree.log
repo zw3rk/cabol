@@ -1,14 +1,153 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-228-scalus-merkle-tree.log
 unit: CU-228-scalus-merkle-tree  corpus-row: CC-0228
-oracle: {"blob_sha": "60b7e8989da5e3c9bd24fcf0fdd57293ab04b411", "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6", "note": "no purpose combinator applies: library/module shape outside the locked module form (E2832)", "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala", "repo": "scalus3/scalus", "sha256": "8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1060 line 119, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1060 line 119, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "60b7e8989da5e3c9bd24fcf0fdd57293ab04b411", "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6", "note": "MerkleTree.verifyMembership (MerkleTree.scala:30-36) and merkleUp (:42-55); the source is a library, the unit instantiates it as a spending validator with the expected root as the script parameter and Constr 0 [element, proof] as the redeemer carrier", "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala", "repo": "scalus3/scalus", "sha256": "8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-228-scalus-merkle-tree.params.json
+compile default exit=0
+  diag: 31 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 58 backend warnings [BE-UPLC-STRUCT-W]
+row accept-depth1-leaf  expect=accept artifact=accept
+  why: source accepts: one level, direction 0, blake2b_256(blake2b_256(element) ++ sibling) == root (MerkleTree.scala:31,34,52-53,35)
+  arg-sha: 63a9825bbf1294cd2c32fd126ef4db832980262cc7222bc513f5222601c48295
+  default=accept o1=accept OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row accept-depth3-leaf-golf  expect=accept artifact=accept
+  why: source accepts: golf is a right child at every level, directions 1 (MerkleTree.scala:54): blake2b_256(sibling ++ hash)
+  arg-sha: dcb52e76a45fe62a6e0146920c858bdec4c70eafc49ef0a3e71c41bd2e39b57b
+  default=accept o1=accept OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row accept-depth3-leaf-bravo  expect=accept artifact=accept
+  why: source accepts: a three-level proof mixing directions 0 and 1 (MerkleTree.scala:50-55)
+  arg-sha: ba4f653ebbf7577ae8e385b17466f6743fcd68d44061eb3135c8c2f411019fdd
+  default=accept o1=accept OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row accept-depth4-leaf-charlie  expect=accept artifact=accept
+  why: source accepts: a four-level proof, proofLen 132, 132 mod 33 == 0 (MerkleTree.scala:33,48-55)
+  arg-sha: 0988db113eb791a739b76bda0c332f93356160e2031768afea4567630b52230f
+  default=accept o1=accept OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row accept-depth4-leaf-delta  expect=accept artifact=accept
+  why: source accepts: delta is the right child of the deepest pair, direction 1 first (MerkleTree.scala:54)
+  arg-sha: db2a127262de36c7886e4cddd2ecac78a0a10bfd4f52723530e07210f744e477
+  default=accept o1=accept OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row accept-depth4-leaf-echo  expect=accept artifact=accept
+  why: source accepts: a four-level proof with a left leaf under a left pair, directions 0 then 0 (MerkleTree.scala:52-55)
+  arg-sha: e73754645157d0a38ce7b9a61e66e71f19a25167c4cd2af59d04eab04a189758
+  default=accept o1=accept OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row accept-direction-byte-255-is-right  expect=accept artifact=accept
+  why: source accepts: direction == BigInt(0) is the only left case, every other byte hashes sibling first (MerkleTree.scala:52-54)
+  arg-sha: 5b55d52cc2d5e673e12df5ad2491d689b10fc464fa2c20088a1cd9de1a76af7a
+  default=accept o1=accept OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row accept-internal-node-as-element  expect=accept artifact=accept
+  why: source accepts: no leaf/node domain separation; element = blake2b_256(charlie) ++ blake2b_256(delta) hashes to the (charlie,delta) node, and the proof from that node reaches the root (MerkleTree.scala:31,34)
+  arg-sha: 34c54d238ce71a86d45bc0cc5d73c3dc7f4a1e7b1971d98b5dd6c93d482b4e9e
+  default=accept o1=accept OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row accept-depth4-leaf-foxtrot  expect=accept artifact=accept
+  why: source accepts: a four-level proof with a right leaf under a left pair (MerkleTree.scala:50-55)
+  arg-sha: 9205704076f4b440c0a96f4f686c7aa8191d9ed89250fe0ed818e9255159d15a
+  default=accept o1=accept OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-element-not-in-tree  expect=reject artifact=reject
+  why: source rejects: blake2b_256(element) differs from golf's leaf, the walk lands on another root: require(computedRoot == root) fails (MerkleTree.scala:35)
+  arg-sha: 86dc59308885778c96158b90b3976f498bb70eb322ea42773c54f9c71f3f1a2c
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-wrong-leaf-for-proof  expect=reject artifact=reject
+  why: source rejects: alpha with bravo's proof computes a different root (MerkleTree.scala:34-35)
+  arg-sha: fdd3498cab1950aa65e47e15a71165e9ce18516a1574f6bfa1dcc4d07001814b
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-tampered-sibling-first-level  expect=reject artifact=reject
+  why: source rejects: flipping a bit of the first sibling changes the computed root (MerkleTree.scala:51-53,35)
+  arg-sha: 110ddf8a60d087cac13e2aa3c3e0c7a82613708b002c2f3aa48764f476e4ca56
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-tampered-sibling-last-level  expect=reject artifact=reject
+  why: source rejects: flipping a bit of the last sibling changes the computed root (MerkleTree.scala:51,35)
+  arg-sha: 1beeff1630d23a58efbbf8248f64d58c06c6fab0c96609c1866d956c12b829a7
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-flipped-direction-middle  expect=reject artifact=reject
+  why: source rejects: a flipped direction byte swaps the concatenation order for that level (MerkleTree.scala:52-54)
+  arg-sha: 43fa725c69e9d4272144f8749a621286c1294755621a866e163b3595c0a6b449
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-truncated-proof-drops-top-level  expect=reject artifact=reject
+  why: source rejects: a proof one level short is a multiple of 33 but computes an interior node, not the root (MerkleTree.scala:33,35)
+  arg-sha: 847c7468407e55a4b930284a12f7645a04376bc094a40112df71b74579385143
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-proof-with-extra-level  expect=reject artifact=reject
+  why: source rejects: an appended level hashes the root once more (MerkleTree.scala:50-55,35)
+  arg-sha: 2410bd90572bbfc94a33c5cbcadd5a316ce59574af5f1efcfefcca1736e9dbc6
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-empty-proof-against-tree-root  expect=reject artifact=reject
+  why: source rejects: empty proof returns the bare leaf hash blake2b_256(element) (MerkleTree.scala:48), which is not the tree root (:35)
+  arg-sha: 014577d912d727a5b6e02a210745edf4bac76387860f46fd235d44b9c1e86971
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-proof-length-34  expect=reject artifact=reject
+  why: source rejects: modInteger(34, 33) == 1, require fails with malformed proof length (MerkleTree.scala:33)
+  arg-sha: 8af242e7bd9a44ce30ce552d9a6a4e9ba52ff365b72fdc30ad0015fd966d0860
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-proof-length-32  expect=reject artifact=reject
+  why: source rejects: a bare 32-byte sibling is not a multiple of 33 (MerkleTree.scala:33)
+  arg-sha: 756c97f349cf35ae2a41368c180f94636ea813bc9a7ee0ef0b95dac88f49f7a8
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-proof-length-65  expect=reject artifact=reject
+  why: source rejects: 65 mod 33 == 32 (MerkleTree.scala:33)
+  arg-sha: ca3f01a18cb0a76ddab306761258b640336cd627f1278fd0d2b3095f66c1051f
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-empty-element-not-leaf  expect=reject artifact=reject
+  why: source rejects: the empty element hashes to a value that is no leaf of the tree (MerkleTree.scala:31,35)
+  arg-sha: cb035d9b0a3dc987f8e110ce29eec593aadbcb9eda45ef131094dd73bd850742
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-redeemer-element-integer  expect=reject artifact=reject
+  why: source rejects: the element argument is a ByteString (MerkleTree.scala:30); an integer fails the typed unlift
+  arg-sha: f477fc884ff84451f5f2df8a27eb363dd242f7b2b956e243d5024fa084caa26d
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-redeemer-proof-integer  expect=reject artifact=reject
+  why: source rejects: the proof argument is a ByteString (MerkleTree.scala:30); an integer fails the typed unlift
+  arg-sha: 5ddbc6967d9110d87939e1314523d4cb25fffdf82a143849404d9aa48254b2a6
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-redeemer-one-field  expect=reject artifact=reject
+  why: source rejects: verifyMembership needs both element and proof (MerkleTree.scala:30); one field leaves the proof missing
+  arg-sha: 6f20a3008a8c5f9e28321464eaff58994b3f9cdd50fb28157865a6eacaf3e43b
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-redeemer-bare-bytes  expect=reject artifact=reject
+  why: source rejects: element and proof are two separate arguments (MerkleTree.scala:30); a single bare byte string carries only one
+  arg-sha: 63498e4d33fbb3276d632f63d0651ff2cb898e846fa84bd4bdfbada4223a8640
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((B_#616c706861))_failed:_expected_Constr,_got_non-tagged_data
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-redeemer-tag-1  expect=reject artifact=reject
+  why: source rejects: the carrier of the two arguments is Constr 0 [element, proof] (MerkleTree.scala:30); Constr 1 is no such carrier
+  arg-sha: 0af69f170376e99456b436afe01c3dc53bf088b9108836af72ac362b78af92a5
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row accept-empty-proof-single-leaf-root  expect=accept artifact=accept
+  why: source accepts: an empty proof has proofLen 0, 0 mod 33 == 0, and merkleUp returns the bare leaf hash, which equals the root of a one-leaf tree (MerkleTree.scala:31-35,48)
+  arg-sha: 15f52040e84595eb4b12b99829b27d8fecc63df7436b77761006ad2fb630f20f
+  default=accept o1=accept OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+row reject-empty-proof-wrong-element-single-leaf-root  expect=reject artifact=reject
+  why: source rejects: the bare leaf hash of another element differs from the one-leaf root (MerkleTree.scala:31,48,35)
+  arg-sha: 73441e45d28953c941bbd926ed30894cd5c19e57eff6f16a13ef918aa0313fbf
+  default=reject o1=reject OK
+  encode: Redeemer Constr 0 [B element, B proof] carrying the MerkleTree.verifyMembership arguments (MerkleTree.scala:30; the source has no redeemer type, the root is the script parameter, the datum is unread); def: def verifyMembership(root: ByteString, element: ByteString, proof: ByteString): Unit = {; the redeemer data is that argument pair
+rows_tested=28 accepts_matched=10 rejects_matched=18
 
 RESULT: CLAIM-VERIFIED

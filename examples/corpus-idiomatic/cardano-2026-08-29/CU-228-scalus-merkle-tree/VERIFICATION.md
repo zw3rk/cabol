@@ -31,10 +31,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certifyingValidator[Module.Type; policy]; or name:PlutusV3.votingValidator[Module.Type; policy]; or name:PlutusV3.proposingValidator[Module.Type; policy]; or name:PlutusV3.validator[policy]; or name:PlutusV3.anyValidator[policy]; — this artifact applies none
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3f karda executable (da5efcf70)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 28-row, 10 original accepts, 18 original rejects, 28 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-228-scalus-merkle-tree.log). Rows: 28 tested. Example accept row accept-depth4-leaf-charlie; example reject row reject-proof-length-34. Real blake2b_256 Merkle proofs over an unbalanced seven-leaf tree (depths 1 to 4) and a one-leaf tree (second sidecar, r36-batteries/CU-228-scalus-merkle-tree.params-single.json); every verdict is derived from a Python model of MerkleTree.scala:30-55 and the artifact is checked against it.
+- (retired form, superseded w3f) the earlier exit 1 / KARD-E2832 refusal record is withdrawn.
 
 ## cardalog
 

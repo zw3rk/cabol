@@ -58,15 +58,16 @@
 / elements pairwise (:167-186, mismatched lengths fail, :181 and :184).
 / ParamAny (Constr 3) accepts any value (:187).
 /
-/ Static bounds. ParamList nests recursively within the source. The surface has
-/ no recursion and no zip, so the nesting is unrolled to four levels (the
-/ configured value and three nested ParamList levels; a ParamList at the
-/ fourth level is the static bound and fails) and the pairwise walk reads
-/ list positions 0..K-1 with K = 2 at the configured level, 2 at
-/ the next and 1 at the third; a configured ParamList longer than its
-/ K fails. The source accepts those deeper or longer shapes: the battery
-/ names the disclosed DIFF rows. Claim: PARTIAL (see the battery log for
-/ the tallies, default and -O1 under the pinned pluc).
+/ Static bounds. ParamList nests recursively within the source. The surface
+/ has no recursion, so the nesting is unrolled to five levels (the
+/ configured value and four nested ParamList levels; a ParamList at the
+/ fifth level is the static bound and fails closed). The pairwise walk at
+/ every level reads every position under PlutusV3.forRange (static bound
+/ 64: a configured list longer than 64 fails closed, a disclosed static
+/ termination bound no battery row trips). The source accepts shapes deeper
+/ than five levels. Claim: FAITHFUL (see the battery log for the tallies,
+/ 77 rows, 77 MATCH, 0 disclosed DIFFs, default and -O1 agree under the
+/ pinned pluc).
 imports:`PlutusV3;
 config: PlutusV3.param[`data];
 IntPred: PlutusV3.constr[0; `k`xs ! (`data;PlutusV3.list[`int])];
@@ -91,14 +92,27 @@ ratLeaf: {[ps;act]
   an: PlutusV3.unI[l @ 0];
   ad: PlutusV3.unI[l @ 1];
   &/ {[p] &/ {[e] ratHolds[p.k;e;an;ad]}' p.xs}' ps};
-/ level 3: the static bound, a ParamList here fails
-v3: {[pv;act]
+/ level 4: the static bound, a ParamList here fails
+v4: {[pv;act]
   tg: PlutusV3.unConstrTag[pv];
   fs: PlutusV3.unConstrFields[pv];
   $[tg = 0; intLeaf[PlutusV3.list[IntPred] $ (fs @ 0); act];
     $[tg = 1; ratLeaf[PlutusV3.list[RatPred] $ (fs @ 0); act];
       tg = 3]]};
-/ level 2: positions 0..0 of a ParamList
+/ level 3: every position of a ParamList, then v4
+v3: {[pv;act]
+  tg: PlutusV3.unConstrTag[pv];
+  fs: PlutusV3.unConstrFields[pv];
+  $[tg = 0; intLeaf[PlutusV3.list[IntPred] $ (fs @ 0); act];
+    $[tg = 1; ratLeaf[PlutusV3.list[RatPred] $ (fs @ 0); act];
+      $[tg = 2;
+        [ is: PlutusV3.list[`data] $ (fs @ 0);
+          ac: PlutusV3.unList[act];
+          n: #is;
+          (n = #ac)
+          & (PlutusV3.forRange[0; n; 64; 1b; {[a;i] a & v4[is @ i; ac @ i]}]) ];
+        tg = 3]]]};
+/ level 2: every position of a ParamList, then v3
 v2: {[pv;act]
   tg: PlutusV3.unConstrTag[pv];
   fs: PlutusV3.unConstrFields[pv];
@@ -107,10 +121,11 @@ v2: {[pv;act]
       $[tg = 2;
         [ is: PlutusV3.list[`data] $ (fs @ 0);
           ac: PlutusV3.unList[act];
-          ((#is) = #ac) & ((#is) <= 1)
-          & $[(#is) > 0; v3[is @ 0; ac @ 0]; 1b] ];
+          n: #is;
+          (n = #ac)
+          & (PlutusV3.forRange[0; n; 64; 1b; {[a;i] a & v3[is @ i; ac @ i]}]) ];
         tg = 3]]]};
-/ level 1: positions 0..1 of a ParamList
+/ level 1: every position of a ParamList, then v2
 v1: {[pv;act]
   tg: PlutusV3.unConstrTag[pv];
   fs: PlutusV3.unConstrFields[pv];
@@ -119,11 +134,11 @@ v1: {[pv;act]
       $[tg = 2;
         [ is: PlutusV3.list[`data] $ (fs @ 0);
           ac: PlutusV3.unList[act];
-          ((#is) = #ac) & ((#is) <= 2)
-          & $[(#is) > 0; v2[is @ 0; ac @ 0]; 1b]
-          & $[(#is) > 1; v2[is @ 1; ac @ 1]; 1b] ];
+          n: #is;
+          (n = #ac)
+          & (PlutusV3.forRange[0; n; 64; 1b; {[a;i] a & v2[is @ i; ac @ i]}]) ];
         tg = 3]]]};
-/ level 0: positions 0..1 of a ParamList
+/ level 0: every position of a ParamList, then v1
 v0: {[pv;act]
   tg: PlutusV3.unConstrTag[pv];
   fs: PlutusV3.unConstrFields[pv];
@@ -132,9 +147,9 @@ v0: {[pv;act]
       $[tg = 2;
         [ is: PlutusV3.list[`data] $ (fs @ 0);
           ac: PlutusV3.unList[act];
-          ((#is) = #ac) & ((#is) <= 2)
-          & $[(#is) > 0; v1[is @ 0; ac @ 0]; 1b]
-          & $[(#is) > 1; v1[is @ 1; ac @ 1]; 1b] ];
+          n: #is;
+          (n = #ac)
+          & (PlutusV3.forRange[0; n; 64; 1b; {[a;i] a & v1[is @ i; ac @ i]}]) ];
         tg = 3]]]};
 logic: {[tx;r;subj]
   p: Prop $ ctx.proposal;

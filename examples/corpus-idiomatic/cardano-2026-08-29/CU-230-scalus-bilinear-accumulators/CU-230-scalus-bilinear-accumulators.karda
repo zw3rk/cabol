@@ -5,122 +5,85 @@
 / source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
 / source-sha256: ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8
 / license: Apache-2.0
-/ purpose: none (library module -- no validator or script purpose in source)
+/ purpose: spending (the source is a library object with no script purpose of its own)
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-11-22
-/ lane: l90-r18-cu-230-karda
+/ lane: w3f-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ Bilinear accumulators, G1 variant (Scalus, G1Accumulator.scala),
-/ translated onto the locked Karda surface (locked FC01 fixture
-/ layer: slash comments and q-shaped bindings). The source is a
-/ crypto LIBRARY object, not a validator: one @Compile object
-/ G1Accumulator (source lines 17-18) declaring no validator entry,
-/ no datum, no redeemer, and no script purpose, so the fixture's
-/ four-part validator skeleton has no counterpart here -- nothing
-/ is imported and no entry is exported, the recorded
-/ CU-084/085/086/087 library-row disposition (the CU-228/CU-229
-/ twins from this same repo, commit, and crypto package).
-
-/ The module docstring fixes the pattern (source lines 8-15): an
-/ on-chain bilinear accumulator with the accumulator value on G1,
-/ the setup (CRS) a list of G2 powers of tau, the membership
-/ proofs G1 points; the variant is compatible with Ethereum KZG
-/ ceremonies and hydrozoa (lines 10-12), trading a costlier
-/ on-chain G2 commitment in verification (line 15) for reuse of
-/ existing ceremony data without re-generation (line 14).
-
-/ Row subject: the whole module is on-chain library code for
-/ consumer validators -- subset membership and disjoint-set
-/ non-membership verification against an accumulated set; no
-/ contract-free subject choice arises (no off-chain tx builder,
-/ native script, or wallet leg exists in the source to prefer or
-/ drop).
-
-/ Shape of the source (79 lines, two functions, plus one same-
-/ package companion). verifyMembership (source lines 35-45) takes
-/ the G2 powers of tau, the accumulator, a subset of accumulated
-/ elements, and a G1 proof; it takes g2 = setup !! 0 (line 41,
-/ tau^0 * G2) and resolves the pairing equation e(acc, g2) ==
-/ e(proof, getG2Commitment(setup, subset)) (line 22) as
-/ bls12_381_millerLoop(acc, g2) (line 42) against
-/ bls12_381_millerLoop(proof, Poly.getG2Commitment(setup, subset))
-/ (line 43), decided by bls12_381_finalVerify(lhs, rhs) (line 44).
-/ verifyNonMembership (lines 65-78) adds the G1 generator -- a
-/ parameter, "the G1 generator point" (lines 54, 67) -- and a
-/ proof pair (G2Element, G1Element) "from extended GCD: (S on G2,
-/ T on G1)" (line 61) consumed by ._1/._2 projection (lines
-/ 73-74), and resolves e(acc, proof._1) . e(proof._2, commit) ==
-/ e(g1, g2) (lines 49-50) as bls12_381_mulMlResult of the two loop
-/ results (lines 73-75) against millerLoop(g1, g2) (line 76),
-/ decided by bls12_381_finalVerify (line 77). The commitment comes
-/ from the companion @Compile object Poly of the same package at
-/ the same pinned commit (accumulator/Poly.scala, sha256
-/ 2714df4822c75e93c17207bcf2f7816f4fd5f3b6c0bdbfc32a1e5a7bcf8404a3,
-/ hashed and read this session for the dependency's body only):
-/ getFinalPoly (Poly.scala lines 26-31) folds the product
-/ polynomial Prod(x + a_i) with foldLeft over List.singleton(1),
-/ List.Cons(0, acc), appended(0).map(_ * term), and
-/ List.map2(_ + _); getG2Commitment (lines 62-71) pairs the
-/ coefficients with the setup under bls12_381_G2_scalarMul
-/ (lines 66-68) and folds bls12_381_G2_add from G2.zero
-/ (lines 69-70); its G1 twin getG1Commitment (lines 42-51) is not
-/ consumed by this module.
-
-/ Mapping (lane 90 r18): the membership pairing equation is
-/ stated as code on the locked host -- anyValidator with the
-/ Spending purpose cast (no datum is declared: the library is
-/ generic over consumer datums, and pinning one would fabricate a
-/ constraint the source does not have -- the CU-086 idiom). Each
-/ symbolic stands for the source's own pairing-equation operand:
-/ the two millerLoop calls over (accumulator, tau^0 * G2) and
-/ (proof, G2 commitment) and the finalVerify over their product
-/ (source lines 41-44). The checker stops at the first facility
-/ the surface cannot spell (KARD-E2905 below): no BLS12-381
-/ primitive is sanctioned (millerLoop/finalVerify/mulMlResult,
-/ G2_scalarMul/G2_add with the G2.zero/G1.zero identities -- the
-/ recorded-gap note's crypto class; this wave's crypto-row ruling
-/ (CU-063) and the corpus survey (zero as code after comment
-/ stripping) stand). Behind that refusal stand the CRS head
-/ (setup !! 0, positional list indexing, unsanctioned -- the
-/ sanctioned index-at-depth is a TxInfo checked view, not a list
-/ operation, KRD-06), the non-membership proof pair projection
-/ (no tuple type, CU-084 disposition), the Poly foldLeft/List
-/ traversals (no recursion, loop, or fold, KRD-07/KRD-13), and
-/ the polynomial coefficient arithmetic (beyond the sanctioned
-/ comparisons and +/ and &/ reductions). No weaker surrogate
-/ replaces any of these: the pairing equations are exactly what
-/ make the membership and non-membership decisions sound, so the
-/ unreached legs stay contract prose above (the CU-084/CU-086
-/ wording).
-
-/ No decision kernel is rendered (the row's own finding stands):
-/ the source states no scalar comparison anywhere -- each
-/ function's sole Boolean producer is bls12_381_finalVerify -- so
-/ any expressible spelling would assert a different and unsound
-/ predicate (a weaker surrogate, which campaign law forbids), and
-/ a kernel returning a relocated finalVerify Boolean would be a
-/ shell with no policy content.
-/ Net acceptance relation (lane 90 r18): the checker refuses this
-/ module, so the artifact admits nothing on-chain -- it accepts
-/ nothing and rejects nothing. Against the source the relation is
-/ neither weaker nor stronger as a policy: the source defines no
-/ endpoint of its own, its checks live only inside consumer
-/ validators that call verifyMembership or verifyNonMembership,
-/ and no surrogate predicate replaces them; the omissions are
-/ library machinery (the BLS12-381 miller-loop/final-verify/
-/ multiply primitives, the G2 polynomial-commitment fold, the CRS
-/ list index, and the proof pair projection) -- never a weaker
-/ surrogate that accepts a membership or non-membership claim the
-/ source would reject. The recorded gap stays a gap.
+/
+/ Scalus G1 bilinear accumulator (G1Accumulator.scala) on the open-world
+/ surface. The source is a library of two Boolean functions,
+/ verifyMembership(setup, acc, subset, proof) (G1Accumulator.scala:35-45) and
+/ verifyNonMembership(setup, g1, acc, disjointSet, proof) (:65-78), with no
+/ validator, datum, redeemer or purpose. The unit instantiates both as one
+/ spending validator: the redeemer is the variant Member = Constr 0 [setup,
+/ acc, subset, proof] or NonMember = Constr 1 [setup, g1, acc, disjoint, s, t]
+/ (the source arguments one for one, the non-membership proof pair split into
+/ its G2 and G1 halves), every curve point crossing as its compressed byte
+/ string (a Plutus Data value cannot carry a curve point), the sets as integer
+/ lists; the datum is unread. The script accepts exactly when the source
+/ function returns true; a throwing source call (setup !! 0 on an empty list)
+/ and a malformed point reject. A non-spending purpose has no handler and
+/ rejects.
+/ Member checks e(acc, g2) == e(proof, commit) with g2 = setup !! 0 (:41-44),
+/ NonMember checks e(acc, S) * e(T, commit) == e(g1, g2) (:72-77), both
+/ through blsMillerLoop, blsMulMl and blsFinalVerify. commit is the same-package
+/ Poly.getG2Commitment (Poly.scala:62-71, hash-pinned in SOURCE.md): the product
+/ polynomial of (x + a) over the set (getFinalPoly, :26-31: each factor builds
+/ the coefficient list [0, c0, c1, ..] plus [c0, c1, .., 0] times a), each
+/ coefficient scalar-multiplying its setup power (List.map2 truncates at the
+/ shorter list), summed from the G2 identity.
+/ Coefficients are kept packed as 32-byte big-endian words reduced modulo the
+/ BLS12-381 scalar order r. This is value-exact: the builtin bls12_381_G2_scalarMul
+/ reduces its scalar modulo r (negative scalars included), and reduction is a
+/ ring homomorphism, so (c_(j-1) + c_j a) mod r equals the reduction of the
+/ unreduced coefficient; the commitment is unchanged.
+/ Stated limits: the source lists are unbounded; the static fold bounds are 256
+/ set elements (the outer product loop) and 257 coefficients (the commitment
+/ loop), and a longer set fails the script (fail-closed, beyond any budget).
+/ Require messages have no output channel and are dropped.
+/ Claim: FAITHFUL (see the battery log for the tallies, default and -O1
+/ under the pinned pluc).
 imports:`PlutusV3;
-g1Membership:{[ctx]
-  s: Spending $ ctx`scriptInfo;
-  lhs: bls12_381_millerLoop(member_pair);
-  rhs: bls12_381_millerLoop(commit_pair);
-  ok: bls12_381_finalVerify(loop_product);
-  require["g1 membership"; ok];
-  1b
- };
-compiledValidator:PlutusV3.anyValidator[g1Membership];
-PlutusV3.exportValidator[`compiledValidator;g1Membership];
+rFld: 52435875175126190479447740508185965837690552500527637822603658699938581184513;
+g2Zero: 0xc00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000;
+one32: 0x0000000000000000000000000000000000000000000000000000000000000001;
+zero32: 0x0000000000000000000000000000000000000000000000000000000000000000;
+Mem: PlutusV3.constr[0; `setup`acc`subset`proof ! (PlutusV3.list[`bytes];`bytes;PlutusV3.list[`int];`bytes)];
+NonMem: PlutusV3.constr[1; `setup`g1`acc`disjoint`s`t ! (PlutusV3.list[`bytes];`bytes;`bytes;PlutusV3.list[`int];`bytes;`bytes)];
+Act: PlutusV3.variant[`Member`NonMember ! (Mem; NonMem)];
+/ one (x + t) factor of getFinalPoly (Poly.scala:27-30): p is the packed
+/ coefficient list; the new list is shifted (0 then p) plus p (then 0) times t
+step: {[p;t]
+  sh: zero32 , p;
+  mu: p , zero32;
+  PlutusV3.forRange[0; ((PlutusV3.len[p]) % 32) + 1; 257; 0x; {[a;j]
+    a , PlutusV3.intToBytes[1b; 32; rFld ! ((PlutusV3.bytesToInt[1b; PlutusV3.slice[32 * j; 32; sh]]) + (t * PlutusV3.bytesToInt[1b; PlutusV3.slice[32 * j; 32; mu]]))] }] };
+/ getFinalPoly (Poly.scala:26-31): fold the factors from the list [1]
+poly: {[xs]
+  PlutusV3.forRange[0; #xs; 256; one32; {[a;i] step[a; rFld ! (xs @ i)] }] };
+/ getG2Commitment (Poly.scala:62-71): sum of coefficient times setup power over
+/ the shorter of the two lists, from the G2 identity
+commit: {[setup;xs]
+  p: poly[xs];
+  m: (PlutusV3.len[p]) % 32;
+  PlutusV3.forRange[0; m & (#setup); 257; PlutusV3.blsG2Uncompress[g2Zero]; {[a;j]
+    PlutusV3.blsG2Add[a; PlutusV3.blsG2Mul[PlutusV3.bytesToInt[1b; PlutusV3.slice[32 * j; 32; p]]; PlutusV3.blsG2Uncompress[setup @ j]]] }] };
+/ verifyMembership (G1Accumulator.scala:35-45)
+member: {[setup;acc;subset;proof]
+  g2: PlutusV3.blsG2Uncompress[setup @ 0];
+  lhs: PlutusV3.blsMillerLoop[PlutusV3.blsG1Uncompress[acc]; g2];
+  rhs: PlutusV3.blsMillerLoop[PlutusV3.blsG1Uncompress[proof]; commit[setup; subset]];
+  PlutusV3.blsFinalVerify[lhs; rhs] };
+/ verifyNonMembership (G1Accumulator.scala:65-78)
+nonMember: {[setup;g1;acc;disjoint;s;t]
+  g2: PlutusV3.blsG2Uncompress[setup @ 0];
+  lhs1: PlutusV3.blsMillerLoop[PlutusV3.blsG1Uncompress[acc]; PlutusV3.blsG2Uncompress[s]];
+  lhs2: PlutusV3.blsMillerLoop[PlutusV3.blsG1Uncompress[t]; commit[setup; disjoint]];
+  rhs: PlutusV3.blsMillerLoop[PlutusV3.blsG1Uncompress[g1]; g2];
+  PlutusV3.blsFinalVerify[PlutusV3.blsMulMl[lhs1; lhs2]; rhs] };
+verify: {[tx;r;own]
+  $[r.tag ~ `Member;
+    member[r.setup; r.acc; r.subset; r.proof];
+    nonMember[r.setup; r.g1; r.acc; r.disjoint; r.s; r.t]] };
+validator: PlutusV3.spending[Act; verify];
+PlutusV3.export[`validator; validator];

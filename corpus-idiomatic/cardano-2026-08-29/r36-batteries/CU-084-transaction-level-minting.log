@@ -1,14 +1,200 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-084-transaction-level-minting.log
 unit: CU-084-transaction-level-minting  corpus-row: CC-0084
-oracle: {"blob_sha": "4d2a22ea00b9b96c7232719daae9d561999e121e", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "standing refusal: the locked module form applies a purpose combinator and this artifact applies none", "path": "lib/aiken-design-patterns/tx-level-minter.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1060 line 57, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1060 line 57, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "4d2a22ea00b9b96c7232719daae9d561999e121e", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "validate_mint (tx-level-minter.ak:24-40) instantiated with the consumer the repository ships at the same pin (validators/examples/tx-level-minter.ak: spend handler plus mint handler as a PlutusV3.dispatch pair); the redeemer position check (:33-35) is looked up by purpose, so a wrong or out-of-range mint_redeemer_index is a disclosed DIFF", "path": "lib/aiken-design-patterns/tx-level-minter.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2"}
+claim: PARTIAL
+compile default exit=0
+  diag: 171 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 297 backend warnings [BE-UPLC-STRUCT-W]
+row spend-mint-one  expect=accept artifact=accept
+  why: own input at index 0 matches own_out_ref and is Script(h); the redeemer pair at index 0 is Mint(h); the callback reads SampleMintRedeemer max=1 > 0, tokens [BEACON:1], burn False needs quantity 1: ACCEPT (tx-level-minter.ak:31-39)
+  arg-sha: 87e817831cf3c73112b6911c1432f0f8a4a3575b496b485ccb2fad03bd6584e7
+  default=accept o1=accept OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-burn-one  expect=accept artifact=accept
+  why: burn True with BEACON quantity -1: ACCEPT (tx-level-minter.ak:37-39 callback)
+  arg-sha: d8807ab8dae5c60314f8ccaf0bf6d5625316e30672554de3709dad51cb023621
+  default=accept o1=accept OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-own-index-1  expect=accept artifact=accept
+  why: the own input sits at index 1 behind a key input and the redeemer index selects the Mint pair at position 1 behind a Spending pair: ACCEPT (tx-level-minter.ak:33-35)
+  arg-sha: e486ab6f9fbf44edfecca964d767dffd8cfdccaa07626df7ae1c7802a727e398
+  default=accept o1=accept OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-large-max  expect=accept artifact=accept
+  why: max_utxos_to_spend 500 is positive; the mint side is not read by the spend side: ACCEPT (callback max_utxos_to_spend > 0)
+  arg-sha: c14cb85894b2a88393c4a09c51d0579228b7fcadd7db88bc72ea71ec9140ee04
+  default=accept o1=accept OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-foreign-mint-too  expect=accept artifact=accept
+  why: another policy minting alongside is not in the policy's token dict: ACCEPT (tx-level-minter.ak:37, assets.tokens)
+  arg-sha: ae3e76d4683ea1e74d353fc6fba1011b70d4cac94e31c40f4bf2ede8dba8b77b
+  default=accept o1=accept OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-mint-qty-two  expect=reject artifact=reject
+  why: BEACON quantity 2 with burn False needs exactly 1: REJECT (callback mint_quantity == 1)
+  arg-sha: dc0ecdb22a8dc7c74b3fe0e90e941c794e6161f10a3e0b5c6fee81ec537f667d
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-burn-but-minted  expect=reject artifact=reject
+  why: burn True with quantity +1 needs -1: REJECT (callback mint_quantity == -1)
+  arg-sha: 223c57126b3e527ce10690e439fe0b577e00e61bb013b50772fa33d10599fc26
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-mint-but-burnt  expect=reject artifact=reject
+  why: burn False with quantity -1 needs +1: REJECT (callback mint_quantity == 1)
+  arg-sha: b9c21db1806a4a843a9583ecf77929fff367356230d17fa7e829e13bf6169782
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-two-tokens  expect=reject artifact=reject
+  why: two token names under the policy: the dict is not [Pair(BEACON, q)]: REJECT (callback expect [Pair(BEACON, mint_quantity)])
+  arg-sha: 0718e398645e80e32c269532172e9e0cf0e8d3c0026c33744269366965caf156
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-wrong-token-name  expect=reject artifact=reject
+  why: the only token under the policy is not named BEACON: REJECT (callback expect [Pair(BEACON, mint_quantity)])
+  arg-sha: 4e751b5d0bfefcca3f55857bcc394b6fd00684916e9266c85ba3a82de58b321f
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-no-mint  expect=reject artifact=reject
+  why: no token under the policy: tokens is empty so the one-pair expect fails: REJECT (tx-level-minter.ak:37, callback expect)
+  arg-sha: 42d7701ef4a9158a97e2c9a48bcfe5ee831a9e353cee597ff9125b15adecf14f
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-foreign-mint-only  expect=reject artifact=reject
+  why: only a foreign policy mints: the policy's tokens are empty: REJECT (tx-level-minter.ak:37)
+  arg-sha: afbcb0305818364b36c28fada4cd9250d8b3b2fd4fbd5ecc5bac172b09ce7de2
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-no-mint-redeemer  expect=reject artifact=reject
+  why: the redeemers hold no pair for Mint(h): no pair at the index selects it: REJECT (tx-level-minter.ak:33-35)
+  arg-sha: e02ec94b12af36b1f0735c12357938b9ee88abd91463892ae078b650b6f50323
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-mint-redeemer-foreign  expect=reject artifact=reject
+  why: the only Mint pair is for a foreign policy: the pair at index 0 is not Mint(h): REJECT (tx-level-minter.ak:35)
+  arg-sha: 183d38092ce9a3f42299a60078814052ce1ba4dcb5e1acfdae5b1023a55fda3a
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-max-zero  expect=reject artifact=reject
+  why: max_utxos_to_spend 0 fails max_utxos_to_spend > 0: REJECT (callback expect max_utxos_to_spend > 0)
+  arg-sha: 60b0d431eb5bf6e9d57f7c3817339675397ad0db45214bcf739d6eae8a116e39
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-max-negative  expect=reject artifact=reject
+  why: max_utxos_to_spend -3 fails max_utxos_to_spend > 0: REJECT (callback expect max_utxos_to_spend > 0)
+  arg-sha: 19d442ab7105d25d0f3229d86446a376e3792ef05b02b4d22a2dd46309eca435
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-mint-redeemer-wrong-tag  expect=reject artifact=reject
+  why: the Mint redeemer is Constr 1 [I 1], not SampleMintRedeemer Constr 0: REJECT (callback expect SampleMintRedeemer)
+  arg-sha: 49447fc92f4e8a5cd1e49004268463dd801a411d89e62e55d5cec1d1449cb1a3
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-mint-redeemer-bare-int  expect=reject artifact=reject
+  why: the Mint redeemer is a bare Int, not SampleMintRedeemer: REJECT (callback expect SampleMintRedeemer)
+  arg-sha: 3fadaeb75a685ab2d53b91636021aae61ea91ade38a01b8fd26acca71ab6c775
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-own-index-other-ref  expect=reject artifact=reject
+  why: own_index selects another script input whose out-ref is not own_out_ref: REJECT (example consumer expect own_out_ref == output_reference)
+  arg-sha: 3652e5e80a50f5c45923324120df8e74770017aa7ad971f0d521f32a05a041be
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-own-index-out-of-range  expect=reject artifact=reject
+  why: own_index 5 selects nothing: REJECT (example consumer expect Some(Input) = list.at)
+  arg-sha: 313174afed11e085e3c012f042e2c68074683846df098388858003d88fa1e81a
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-own-index-negative  expect=reject artifact=reject
+  why: own_index -1 selects nothing: REJECT (example consumer expect Some(Input) = list.at)
+  arg-sha: e554e81e839fae782541f94a5baeb6e33be2113cb17834cf3da75aa03305e545
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-own-input-key-credential  expect=reject artifact=reject
+  why: the own input (matching own_out_ref) has a key payment credential: expect Script(own_hash) fails: REJECT (example consumer expect Script(own_hash) = own_addr.payment_credential)
+  arg-sha: 5e0520e46885423d392bc374bbc3626893ddcc58f647c4f22847199fb184f8e7
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-redeemer-bare-int  expect=reject artifact=reject
+  why: the spend redeemer is a bare Int, not SampleSpendRedeemer: REJECT (example consumer redeemer: SampleSpendRedeemer)
+  arg-sha: d3092c8aa11709b9d2064d4ebc021c76ce55b20205791411905d21912801fd33
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-redeemer-wrong-tag  expect=reject artifact=reject
+  why: the spend redeemer is Constr 1 [...], not SampleSpendRedeemer Constr 0: REJECT (example consumer redeemer: SampleSpendRedeemer)
+  arg-sha: 83a3c1b84c95b1e8f3d8c2ad77d6f2da551664def09c111c9fb90aad83ef493e
+  default=reject o1=reject OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row spend-redeemer-burn-not-bool  expect=reject artifact=reject
+  why: burn field is an Int, not a Bool constructor: REJECT (example consumer redeemer.burn: Bool)
+  arg-sha: fbf10fa92147dc13760fdb4b225d75fc2e7a6aa219867e2eb1dc519f6616fe6c
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row DIFF-redeemer-index-points-elsewhere  expect=reject artifact=accept
+  why: mint_redeemer_index 0 selects the Spending pair although the Mint pair sits at index 1: the pair at the index is not Mint(h): REJECT (tx-level-minter.ak:33-35); the artifact looks the Mint pair up by purpose and ACCEPTs
+  arg-sha: df571e07fad9ce3451499ca0935eb734cf85580fee2bcd482eaabdd57e65c46a
+  default=accept o1=accept OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row DIFF-redeemer-index-out-of-range  expect=reject artifact=accept
+  why: mint_redeemer_index 5 selects no pair: expect Some(rdmr_pair) fails: REJECT (tx-level-minter.ak:33); the artifact looks the Mint pair up by purpose and ACCEPTs
+  arg-sha: 8d1e3287f9d069002fa8dfe978a648ec928beeee2237acab38bd3ae006974f52
+  default=accept o1=accept OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row DIFF-redeemer-index-negative  expect=reject artifact=accept
+  why: mint_redeemer_index -1 selects no pair: expect Some(rdmr_pair) fails: REJECT (tx-level-minter.ak:33); the artifact looks the Mint pair up by purpose and ACCEPTs
+  arg-sha: 59f7944aebc67ed84dcd6f13d914cf16e355b3fd1dd681fdb49611c454351264
+  default=accept o1=accept OK
+  encode: SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row mint-one-own-input  expect=accept artifact=accept
+  why: one input at Script(own_policy) and max_utxos_to_spend 1: the foldr counts 1 == 1: ACCEPT (example consumer mint: script_inputs_count == redeemer.max_utxos_to_spend)
+  arg-sha: d1b7fa361ff8448354ff3ba31a2770bc82b1cd4ff03dca71d8e2342442fc96bd
+  default=accept o1=accept OK
+  encode: SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row mint-two-own-inputs-ignore-foreign  expect=accept artifact=accept
+  why: two own-script inputs, a key input and a foreign-script input: count 2 == 2: ACCEPT (example consumer mint foldr over Script credentials)
+  arg-sha: 0d2b404e575177bb50df570ff3220fc4630f93e8749aae0fb09a68b8344fbeb8
+  default=accept o1=accept OK
+  encode: SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row mint-zero-own-inputs  expect=accept artifact=accept
+  why: no own-script input and max_utxos_to_spend 0: count 0 == 0: ACCEPT (example consumer mint has no positivity bound)
+  arg-sha: 21102a62ef15137e884a7e627ea96b04b207b66c5434a6be9d0cb292a75d069c
+  default=accept o1=accept OK
+  encode: SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row mint-count-too-low  expect=reject artifact=reject
+  why: one own input but max_utxos_to_spend 2: 1 != 2: REJECT (example consumer mint: script_inputs_count == redeemer.max_utxos_to_spend)
+  arg-sha: f1c08a9c814e98e938aa5dcbf043d98bca1d5586184c0fdd57fc945bcac231a0
+  default=reject o1=reject OK
+  encode: SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row mint-count-too-high  expect=reject artifact=reject
+  why: two own inputs but max_utxos_to_spend 1: 2 != 1: REJECT (example consumer mint)
+  arg-sha: d4fbd912762e21e18562ca64294eabfb4fd0229025b77fb0ff0a79312deb4c22
+  default=reject o1=reject OK
+  encode: SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row mint-foreign-inputs-not-counted  expect=reject artifact=reject
+  why: only a foreign-script input and max_utxos_to_spend 1: count 0 != 1: REJECT (example consumer mint)
+  arg-sha: 19fbfdcac35dbb6fe208f4deb8ac4ef3ff028d833ad1a11ddf6f2f3773033902
+  default=reject o1=reject OK
+  encode: SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row mint-redeemer-wrong-tag  expect=reject artifact=reject
+  why: the Mint redeemer is Constr 1 [I 1], not SampleMintRedeemer Constr 0: REJECT (example consumer mint(redeemer: SampleMintRedeemer))
+  arg-sha: 9b15baa3f26c3be5f216e88fcbef3bfa0bd414f7441bbc32cd8f7adb2334036a
+  default=reject o1=reject OK
+  encode: SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row mint-redeemer-bare-int  expect=reject artifact=reject
+  why: the Mint redeemer is a bare Int, not SampleMintRedeemer: REJECT (example consumer mint(redeemer: SampleMintRedeemer))
+  arg-sha: 79206fffff8ce66043d0057cedef50a1cb89966be6aebeac7743cf3616efcc7f
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+row rewarding-purpose  expect=reject artifact=reject
+  why: a Rewarding ScriptInfo hits else(_) fail: REJECT (example consumer else(_) fail)
+  arg-sha: 4aded1823a1f2d1deafc2c809e96a2ac6c602be5c37bc00a8b3c6e3f6f3a2653
+  default=reject o1=reject OK
+  encode: SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)
+rows_tested=37 accepts_matched=8 rejects_matched=29
 
 RESULT: CLAIM-VERIFIED

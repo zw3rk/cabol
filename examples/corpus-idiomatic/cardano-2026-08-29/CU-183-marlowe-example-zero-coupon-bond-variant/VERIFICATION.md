@@ -30,10 +30,8 @@
 - diagnostic: historical closed-world refusal [ABAS-E2103] (superseded by the open-world re-expression)
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 234, column 5-line 234, column 24: unknown function `MarloweTimeoutClose`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- Wave 3f (FAITHFUL): command `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen karda executable (da5efcf70); exit 0 (check), 0 (compile default), 0 (compile -O1).
+- Wave 3f battery: 36-row battery, 8 original accepts, 28 original rejects, 36 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.log). Rows: 36 tested. Example accept row accept-timeout-close-second-when; example reject row reject-empty-inputs-before-timeout-second-when. Every verdict was derived from the pinned Marlowe semantics (Semantics.hs computeTransaction :815-837, fixInterval :447-463, reduceContractStep :620-630, applyAction :683-708, applyAllInputs :758-790) and the scenario contract (zero-coupon-bond-delayed-timeout.yaml); the Marlowe V1 validator output checks are outside the pin.
 
 ## cardalog
 

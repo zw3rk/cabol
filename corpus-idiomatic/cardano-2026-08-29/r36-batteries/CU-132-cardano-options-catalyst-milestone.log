@@ -1,14 +1,347 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-132-cardano-options-catalyst-milestone.log
 unit: CU-132-cardano-options-catalyst-milestone  corpus-row: CC-0132
-oracle: {"blob_sha": "ec6e42f2f72ecd505fd813fc9f15f5fdaa4a7d2a", "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5", "note": "spend Execute/Retrieve/CancelEarly (option.ak:131-333); Retrieve needs the derived NFT burnt once (option.ak:270-271, name recipe option.ak:44-47), the seller signature (273), validity lower bound >= end (276), and an output paying a seller-key credential (279-288); Retrieve redeemer is Constr 1 (types.ak:58-65); datum fields per CU-132 cabol :46-53; converted form refuses instead of shipping the reject-all option spend", "path": "aiken/options/validators/option.ak", "repo": "geniusyield/cardano-options-catalyst-m2", "sha256": "fd2a8709ea08b739f701849fb6f2481b5747d279778ec2f82d596f98688db25b"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 220, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 220, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "ec6e42f2f72ecd505fd813fc9f15f5fdaa4a7d2a", "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; the types are the pin file aiken/options/lib/geniusyield/options/types.ak", "path": "aiken/options/validators/option.ak", "repo": "geniusyield/cardano-options-catalyst-m2", "sha256": "fd2a8709ea08b739f701849fb6f2481b5747d279778ec2f82d596f98688db25b"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-132-cardano-options-catalyst-milestone.params.json
+compile default exit=0
+  diag: 1228 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 1230 backend warnings [BE-UPLC-STRUCT-W]
+row acc-execute-honest  expect=accept artifact=accept
+  why: accept: Execute 100: the deposit output at the own address keeps the NFT and the datum, takes 100 deposit tokens (1000 -> 900), receives 2*100 = 200 payment tokens, 100 option tokens are burnt, the validity window [1000, 5000] sits inside [start, end] and the fee check is off (option.ak:168-264)
+  arg-sha: eae1f1ee11fd2e9cbdbb4e473c966c5b1385a808ec22b27f84f59781be1e1fe8
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-overpay  expect=accept artifact=accept
+  why: accept: a payment above price*amount passes (actual_payment * denominator >= numerator * amount, option.ak:221-222)
+  arg-sha: 54cb628fd308735c1de194c18155fb591e5997dcdd81e482ef305e52ddc5820a
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-takes-less-than-amount  expect=accept artifact=accept
+  why: accept: the deposit taken may be below the burnt amount (deposit_taken <= amount, option.ak:211-212): 50 taken for 100 burnt
+  arg-sha: 93cf79ce0dda16201bd9bf78eaa105dfc594500cc469dd3352cb47eba8abc360
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-open-window-flags-ignored  expect=accept artifact=accept
+  why: accept: valid_from_at_least and valid_until_at_most read only the finite bound payloads, not the inclusivity flags (option.ak:55-68): an open lower bound at start passes
+  arg-sha: e9fdf0fcbc877223d7f2cb37c8addbd6ff705b1b75a9ba81c523a6791ccf0a94
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-window-narrower-than-option  expect=accept artifact=accept
+  why: accept: any validity window inside [start, end] passes (option.ak:173-177)
+  arg-sha: 3c8509bbc28263cc74e1481d31b66eec37835e7e6e1f6ba5d21aa8033b82b54d
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-unrelated-outputs-allowed  expect=accept artifact=accept
+  why: accept: outputs at other addresses are not restricted (find_deposit filters by own address, option.ak:71-76)
+  arg-sha: e6c5bd074e4351ccc6e26bd6bf8026abd0986c8d0712f24d11f6816fa424afd7
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-ada-deposit-ada-taken  expect=accept artifact=accept
+  why: accept: with an ADA deposit the ADA taken is allowed (is_ada_deposit, option.ak:206-212): 1,000,000 lovelace taken for 1,000,000 burnt, 2,000,000 payment received
+  arg-sha: 045ff51c3b87c76646e9b23d3a7567452c1268ae911c30b8cd738f0ae8c47399
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-ada-payment-allowed  expect=accept artifact=accept
+  why: accept: with an ADA payment the ADA delta is the payment (is_ada_payment, option.ak:208-212): lovelace grows by 200, deposit tokens fall by 100
+  arg-sha: 2444503bcd9d28bfb6be51c45a0e6a11c221267b54091fe9629ad94886f0557a
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-fee-paid  expect=accept artifact=accept
+  why: accept: with a fee config reference input (1/100): fee_due = floor(200*1/100) = 2 is paid to the fee address in payment tokens (option.ak:225-253)
+  arg-sha: 1e74fb14d660db184528428dec4361ea173d43508492daf34bc322b8b068e597
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-fee-paid-over-two-outputs  expect=accept artifact=accept
+  why: accept: fee_paid sums the payment tokens over every output at the fee address (option.ak:239-249): 1 + 1 >= 2
+  arg-sha: 31364082b1a31730a5a63751384e2ad6bf1733022718a0b1f84bd0b2bfac28bc
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-fee-numerator-zero-no-fee  expect=accept artifact=accept
+  why: accept: a fee config with numerator <= 0 needs no fee (option.ak:233-234)
+  arg-sha: 090d61f24bccac0faf4689f43b88e773df07f57ea31866c39593423744a55570
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-fee-first-matching-reference-input  expect=accept artifact=accept
+  why: accept: find_fee_config stops at the first reference input holding exactly one fee NFT (option.ak:79-98): the first has numerator 0, the later one would demand a fee
+  arg-sha: 57456fce208109f90a8f104bfec3ba690eaa624bd1e099ec19af703f7c1858d6
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-fee-skips-reference-input-without-nft  expect=accept artifact=accept
+  why: accept: reference inputs without the fee NFT are skipped (option.ak:86-96): a plain reference input before the config
+  arg-sha: ffecb73fd7344c286d21873d18c540a6d0188aa5b868a096b5261c5469b3090f
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-execute-fee-disabled-sentinel-ignores-config  expect=accept artifact=accept
+  why: accept: the ADA sentinel fee_config_nft disables the fee check (option.ak:226-229): a fee-demanding config reference input is ignored
+  arg-sha: fb69c513c2e29e9d76fbd9295c63fbe29ab7ec9825b4a397b6b4977b21b46824
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-start-not-reached  expect=reject artifact=reject
+  why: reject: the lower bound 999 is below start 1000 (valid_from_at_least, option.ak:55-60, :173-177)
+  arg-sha: a6068795e07717b8e23ae129f03640d5bec4cd0bd7b7e62c95015c2495dc1139
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-end-exceeded  expect=reject artifact=reject
+  why: reject: the upper bound 5001 is above end 5000 (valid_until_at_most, option.ak:63-68, :173-177)
+  arg-sha: 812dfb4acb077d19d1763dfcd4ca624421139e227a0b958ac497b66dd2d77677
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-lower-bound-unbounded  expect=reject artifact=reject
+  why: reject: a validity range without a lower bound is not at or after start (option.ak:56-59)
+  arg-sha: 4317c044c79784ec706c11a55e5c203404967eaa19049f69d0eb1d2714d4836b
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-upper-bound-unbounded  expect=reject artifact=reject
+  why: reject: a validity range without an upper bound is not at or before end (option.ak:64-67)
+  arg-sha: 80d347c4e89d404ef7fe079dfeafc03786176fab0cbc0db252725acb3896468e
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-burn-short-by-one  expect=reject artifact=reject
+  why: reject: exactly `amount` option tokens must be burnt (option.ak:180-181): 99 burnt for amount 100
+  arg-sha: db50ff4ce02b978ec800034d0d8f674a4662cacea2278622f0342b5f2abe1b92
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-burn-over-by-one  expect=reject artifact=reject
+  why: reject: exactly `amount` option tokens must be burnt (option.ak:180-181): 101 burnt
+  arg-sha: 7faf6ec9c86e00ee68c386c46aa864f56c3e2950e105faf2dfdc7e71cae48e39
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-tokens-minted-not-burnt  expect=reject artifact=reject
+  why: reject: the option token quantity must be -amount (option.ak:181): +100
+  arg-sha: 3d8fe979d0135b42a5d09b1e732b895167450b49f5eed5da82cf11eb3ebc6ad4
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-no-mint  expect=reject artifact=reject
+  why: reject: a transaction without mint burns nothing (option.ak:180-181)
+  arg-sha: 1bc0ed49cb107df8b1d7ff32c9fad94cccbd8434ad41237b3027bd236370db40
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-nft-missing-from-deposit  expect=reject artifact=reject
+  why: reject: the NFT must remain in the deposit output (option.ak:183-184)
+  arg-sha: dca9d7b56242515081e29d669d58ece625fe8bccbf87a13240c24b4f0175f8c9
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-nft-quantity-two  expect=reject artifact=reject
+  why: reject: the deposit output holds exactly one NFT (qty == 1, option.ak:184)
+  arg-sha: 0108d04632c25c4519333a4356c8590ff7c86d394bfa27575a12fca9b028d94e
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-datum-changed  expect=reject artifact=reject
+  why: reject: the deposit datum must equal the spent datum (option.ak:186-194): end changed
+  arg-sha: b497be06efa6444fa8141c85391b229de9722dd8bfe87d9dfabe7aeaf1b97d75
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-datum-seller-changed  expect=reject artifact=reject
+  why: reject: the deposit datum must equal the spent datum (option.ak:187-194): seller_key changed
+  arg-sha: d4055c10ba731ad212defb524e38cd734811e3fac1b3beda0d40620310e94ac7
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-output-datum-hash  expect=reject artifact=reject
+  why: reject: the deposit datum must be inline (InlineDatum, option.ak:188-193)
+  arg-sha: 822befd919b064095f358326d5cfcf3641540b426baff40645ef68b960b53a6f
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-output-no-datum  expect=reject artifact=reject
+  why: reject: the deposit datum must be inline (option.ak:188-193)
+  arg-sha: d49999ac9b903515d5b570bfafaadd29eea546deca44eec27ba38ec868c0bc1e
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-two-deposit-outputs  expect=reject artifact=reject
+  why: reject: find_deposit needs exactly one output at the own address (option.ak:71-76)
+  arg-sha: 048e4c3795ae38b02621a17929938ee004789a50ad28e9c30a5422abe2f15cfc
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-no-deposit-output  expect=reject artifact=reject
+  why: reject: find_deposit fails when no output sits at the own address (option.ak:74)
+  arg-sha: 92948821d97eb9b6561c0f9e20300578263807c5e3f90d79baae0ac8934c3c33
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-deposit-taken-too-much  expect=reject artifact=reject
+  why: reject: deposit_taken <= amount (option.ak:197-212): 101 taken for 100
+  arg-sha: bc836e2b2b066670cfc80643efc3b21f6608a62546337cea9ea8933e0a98a524
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-ada-taken-without-ada-side  expect=reject artifact=reject
+  why: reject: ada_taken <= 0 unless the deposit or payment is ADA (option.ak:201-212): 1 lovelace taken
+  arg-sha: 747dfb3bbf5a4669b61560d8ddf5bd59c4ea54a500ab72380d4b89178556c282
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-payment-short-by-one  expect=reject artifact=reject
+  why: reject: actual_payment * denominator >= numerator * amount (option.ak:221-222): 199 < 200
+  arg-sha: 540d39bb023464abb8455ab3c1ffa9cfba8b281dd879654d7dbd7a5fdd36f76d
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-payment-not-paid  expect=reject artifact=reject
+  why: reject: no payment tokens arrive (option.ak:215-222)
+  arg-sha: b93c5e62118e7fbad73dbb598b7dbe67a6eec537140fe946e5a65b38404cc3d3
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-fee-config-missing  expect=reject artifact=reject
+  why: reject: a fee NFT configured but no reference input carries it fails (option.ak:230-231)
+  arg-sha: eae1f1ee11fd2e9cbdbb4e473c966c5b1385a808ec22b27f84f59781be1e1fe8
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-fee-underpaid  expect=reject artifact=reject
+  why: reject: fee_paid >= fee_due (option.ak:250): 1 paid, 2 due
+  arg-sha: 8290f9f2faa20b5af131ace573b5f401a95744c117889c92cb08e0a899ebeafc
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-fee-not-paid  expect=reject artifact=reject
+  why: reject: no output at the fee address (option.ak:239-250)
+  arg-sha: 0215fe55d58ca03efa02cd5caddfd4ac708778b18d50f3e406cafbacbb19c0ec
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-fee-paid-to-other-address  expect=reject artifact=reject
+  why: reject: only outputs at cfg.fee_address count (option.ak:243)
+  arg-sha: 91a575ffacb46eba189df5d552bf311c5cd0508dda0fc52a6ac6daee266786c1
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-fee-config-nft-quantity-two  expect=reject artifact=reject
+  why: reject: a reference input counts as the config only with quantity exactly 1 (option.ak:86-90): quantity 2 is skipped, none is left
+  arg-sha: dd3740c71d610976a6ce1f8a63b38c81b0d292cc758f9a34096483f27d4602c6
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-fee-config-datum-hash  expect=reject artifact=reject
+  why: reject: the config reference input needs an inline datum (expect InlineDatum, option.ak:91)
+  arg-sha: 12721e2e407fe1e5528201ac3ac89f178998301e15617eec4290b38c70671aed
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-fee-denominator-zero  expect=reject artifact=reject
+  why: reject: fee_due divides by the config denominator (option.ak:236-237): 0 fails
+  arg-sha: b883ba62ee4ab613f09103549ec0f052595514e704d7ef55ef0588e258847d9a
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-retrieve-honest  expect=accept artifact=accept
+  why: accept: Retrieve after end: the NFT is burnt, the seller signed, the lower bound 5000 is at the option end and an output pays the seller key (option.ak:269-296)
+  arg-sha: 8e251441082595f7f1ff0ac136b0a5232a2f95665d5cf7f60ebb5a2eb9aa06ed
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-retrieve-late-lower-bound  expect=accept artifact=accept
+  why: accept: any lower bound at or after end passes (option.ak:276)
+  arg-sha: 74ef2f1a0aadd2567e42c09d797958e0b274cbb639c708f1b7a8b762f779b864
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-retrieve-seller-output-among-others  expect=accept artifact=accept
+  why: accept: any one output to the seller key suffices (list.any, option.ak:279-288)
+  arg-sha: 6e875ba44b5a9034233bf4ba0d8f856309e5ca2a7f26682e0ab5145f8e438678
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-retrieve-signed-by-several  expect=accept artifact=accept
+  why: accept: the seller key only needs to be among the extra signatories (list.has, option.ak:273)
+  arg-sha: a04092c382df20d3f6eee2a5877e2c3f53780494d87a75611b3334b4272c47c3
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-retrieve-nft-not-burnt  expect=reject artifact=reject
+  why: reject: the NFT must be burnt exactly once (option.ak:270-271): no mint
+  arg-sha: 0f66d2af51ec7ff959aa0b71cd79af81efbcabfdd25535bba02b3d6e2cf0b461
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-retrieve-nft-burnt-twice  expect=reject artifact=reject
+  why: reject: the NFT quantity must be -1 (option.ak:271): -2
+  arg-sha: 69fdc4457b0a64bbe95f573991744c34c3b4a63bb65e284f8465513b2e3e974c
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-retrieve-not-signed-by-seller  expect=reject artifact=reject
+  why: reject: the seller must sign (option.ak:273): only another key signed
+  arg-sha: a48ee38be9fe90b31c09a6c9056b95fddcfcd768b8f8862d84993845ae18c5fb
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-retrieve-no-signature  expect=reject artifact=reject
+  why: reject: the seller must sign (option.ak:273): no signatories
+  arg-sha: e3de973e73338e487e460aaa898640a1c10dee905282d413f9314db4f65dfa04
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-retrieve-before-end  expect=reject artifact=reject
+  why: reject: the lower bound must be at or after end (valid_from_at_least, option.ak:276): 4999
+  arg-sha: 63fb16896bf0ec4512a1fa784c7a2841e9226dfa5be5e2fa58d992a75ee232f7
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-retrieve-no-lower-bound  expect=reject artifact=reject
+  why: reject: a validity range without a finite lower bound fails (option.ak:56-59)
+  arg-sha: 15d50848388b1c67b9940016377dce74ffe53d2e1e586bbd4ea8177036cf7329
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-retrieve-no-output-to-seller  expect=reject artifact=reject
+  why: reject: an output to the seller key is required (option.ak:279-288)
+  arg-sha: 053310289043689bea189be4e349667c2fce2c83492e3b93648b7885c151240f
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-retrieve-seller-output-is-script-credential  expect=reject artifact=reject
+  why: reject: the seller output must carry a VerificationKey credential (option.ak:283-285): a script address with the seller hash does not count
+  arg-sha: b67e3cb4c825758834bf9f1bde00aa27eed052e3d6e72b66648b8232d9709cc9
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-retrieve-no-outputs  expect=reject artifact=reject
+  why: reject: list.any over no outputs is False (option.ak:279-288)
+  arg-sha: cb829707231a36d904c3ec3da34f37a80d0d0f41908a49c629b5bc2de5c07925
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-cancel-early-honest  expect=accept artifact=accept
+  why: accept: CancelEarly before the cutoff: the seller signed, the upper bound 2999 is below cancel_cutoff 3000, all 1000 remaining deposit tokens of options are burnt and the NFT is burnt (option.ak:301-326)
+  arg-sha: 4e2bc098783196e017b0690f73bb368d246bdb75ab09dfef35f594b718a99f5a
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-cancel-early-ada-deposit  expect=accept artifact=accept
+  why: accept: with an ADA deposit the remaining deposit is lovelace minus the 3,000,000 minimum (option.ak:308-310): 8,000,000 - 3,000,000 = 5,000,000 burnt
+  arg-sha: 7438819202217d524e7d5b00ed58e66c4a495d5c54283a32aa23eb06510d92a5
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row acc-cancel-early-upper-bound-closed-flag-ignored  expect=accept artifact=accept
+  why: accept: the inclusivity flag of the upper bound is not read (option.ak:63-68): a closed bound at cutoff - 1 passes
+  arg-sha: 4e2bc098783196e017b0690f73bb368d246bdb75ab09dfef35f594b718a99f5a
+  default=accept o1=accept OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-cancel-early-not-signed  expect=reject artifact=reject
+  why: reject: the seller must sign (option.ak:302): another key signed
+  arg-sha: 17e6687c8045b1af394e5ed8d348cde93ee6fbbf66c998270db17bd156094daa
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-cancel-early-at-cutoff  expect=reject artifact=reject
+  why: reject: the upper bound must be at most cancel_cutoff - 1 (option.ak:305): 3000
+  arg-sha: 2586490125c59f7ce52023b808df9b79405f79976cdd54cfe1fce4d1e1c1d7bd
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-cancel-early-no-upper-bound  expect=reject artifact=reject
+  why: reject: a validity range without an upper bound fails (option.ak:64-67)
+  arg-sha: 39cc9ff2f4bd4ca59bc0c53caf2e9849084ce40baa0058c01edcca587ae41a86
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-cancel-early-burn-short  expect=reject artifact=reject
+  why: reject: all remaining option tokens must be burnt (option.ak:308-315): 999 of 1000
+  arg-sha: c1650ecb93c9c338ea27faa57d4d9949607dcc2fa697ab008fd6f690f159ce0e
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-cancel-early-burn-over  expect=reject artifact=reject
+  why: reject: exactly the remaining deposit must be burnt (option.ak:315): 1001
+  arg-sha: 1ac05075198430c5499fe20456afb394d314ea3ae2cea0c8a5700b9660650e77
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-cancel-early-nft-not-burnt  expect=reject artifact=reject
+  why: reject: the NFT must be burnt (option.ak:317-318)
+  arg-sha: d112388b363c76047171913bf16543250ef748975a664e41b9c608712637ce50
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-unknown-redeemer-constructor  expect=reject artifact=reject
+  why: reject: OptionRedeemer has three constructors (types.ak:58-65, option.ak:164): Constr 3 matches none
+  arg-sha: 66808baf05b963e1d43c94bc5aa6b8f30db5546517e9bacee063b6a86593fa4c
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-execute-amount-not-integer  expect=reject artifact=reject
+  why: reject: Execute carries an integer amount (types.ak:60): a byte string fails the cast
+  arg-sha: 98bc79bd6b2385c87702372544e5fab322b45f4e44cdb12b34d7faf0e446d3c9
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-minting-purpose  expect=reject artifact=reject
+  why: reject: the validator is a spend handler and the else branch fails (option.ak:330-332)
+  arg-sha: 6089622a5eed75549d740b749d3152ab27a263ad391dc1a81539d9bbd76c1751
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+row rej-spend-without-datum  expect=reject artifact=reject
+  why: reject: expect Some(d) = datum_opt fails without a datum (option.ak:138)
+  arg-sha: aed443a9bdd8e5f26d6232ef102afa9eb4dbc9a636f586c0a61b8ae0a879fb70
+  default=reject o1=reject OK
+  encode: OptionDatum Constr 0 [ref OutputReference Constr 0 [transaction_id, output_index], token AssetClass Constr 0 [policy_id, asset_name], start, end, cancel_cutoff, deposit AssetClass, payment AssetClass, price Rational Constr 0 [numerator, denominator], seller_key] and OptionRedeemer Execute {amount} Constr 0 [amount] / Retrieve Constr 1 [] / CancelEarly Constr 2 [] (types.ak:12-65; option.ak:131-150); the script parameters nft_policy_id (bytes) and fee_config_nft (AssetClass) come from the params sidecar (option.ak:131); def: pub type OptionDatum { ref: OutputReference, token: AssetClass, start: Int, end: Int, cancel_cutoff: Int, deposit: AssetClass, payment: AssetClass, price: Rational, seller_key: ByteArray } (types.ak:31-52)
+rows_tested=67 accepts_matched=21 rejects_matched=46
 
 RESULT: CLAIM-VERIFIED

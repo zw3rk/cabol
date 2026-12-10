@@ -29,10 +29,9 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3f karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 16-row, 4 original accepts, 12 original rejects, 16 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-086-parameter-validation.log). Rows: 16 tested. Example accept row accept-hash-ok-wallet-signed; example reject row reject-param-hash-mismatch-wallet-signs (a different wallet signs, its hash differs from hashed_parameter, :186). Verdicts were derived from parameter-validation.ak:171-188.
 
 ## pascard
 

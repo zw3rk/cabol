@@ -38,10 +38,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 133, column 5-line 133, column 23: unknown function `MasterpieceCidSync`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed via the w3f karda exe
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 40-row, 3 original accepts, 37 original rejects, 40 MATCH + 0 disclosed DIFF, default and -O1 agree under the pinned pluc (r36-batteries/CU-213-cardano-masterpiece.log). Example accept row acc-genesis-valid; example reject row rej-root-rawcid-wrong. PARTIAL: the spend states commit, edit and hatch are unrendered and not battery-witnessed.
 
 ## cardalog
 

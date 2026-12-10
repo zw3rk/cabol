@@ -78,20 +78,11 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids buil
 
 ## karda
 
-- No-export posture: no entry registered (source declares no validator/datum; a spendingValidator registration would fabricate an entry and a required-Just datum, KRD-15(3), CU-084/CU-086 same-repo disposition), so no artifact ships and nothing is authorized or denied — against the source module neither weaker nor stronger as a policy (relation stated in the artifact)
-- The fold walk (list_extra.foldl4, four accumulators + CPS return, source:26-32,101-107) is inexpressible — no loops, folds, or early return on the locked surface (control flow is guard-clause require, KRD-07); kept as contract comments, not code
-- Transaction inputs/outputs and payment-credential equality against Script(spending_script_hash) (source:25,34,113-116) — no sanctioned TxInfo view exposes inputs, output addresses, or credentials (KRD-15(5)-(6)); kept as contract
-- Positional list.at + expect Some lookups (source:39,113-114) are unattested on the locked surface; kept as contract
-- Redeemer-map traversal, Spend(_) purpose dispatch, and stake-credential equality (source:79-99) — redeemer inspection is pre-lock-route-only (KRD-15(6)); kept as contract
-- Higher-order callbacks validation_logic and the coercer returning (a, Credential) (source:23,75-77) — function-valued parameters, tuples, generics (Pairs<Int,Int>) and Data are outside the locked set; kept as contract
-- fail @"..." aborts and the leftover emptiness checks (source:36,43,46,54,109,120,124,130) — no fail form exists and no list count is sanctioned; kept as contract
-- Parameter relocation (recorded deviation): the five indices and the position counter arrive by parameter in the two projections, as in CU-084's amounts and CU-089's resolved bounds — they are produced by the inexpressible fold, so the projections state the per-pair decision, not the walk
-- spending_script_hash and stake_script_hash parameters have no declarable form here: no identity-literal spelling (KRD-12, open decision) and no datum-module constrType record to relocate into (source declares no datum, KRD-19(3)); carried by contract comments only
-- Library plumbing imports (aiken/collection/list, aiken/crypto, aiken_scott_utils, cardano/address, cardano/transaction) are untranslated — they are not policy
-- Syntax route not run (barred by the lane ask; controller verifies); artifact is offered as accepted-pending-route per A6
-
-Lane uncertainties for the reviewer: aiken_scott_utils (keyan-m/aiken-scott-utils v1.4.0, pinned in the source's aiken.lock) is not vendored in the corpus checkout, so foldl4's accumulator timing is derived from the source's own callback (i seeded 0, source:31; next_i=i+1 advanced in both branches, source:33,41,50), making i the current input's position in the inputs list; if foldl4 increments before each call the position leg shifts one tick — flagged for the reviewer, not resolved here. Conjunction ships in the KRD-07 guard form (per-leg require with distinct messages grounded in the source's ascending-orders abort, source:46/:124, + terminal 1b) after W4 review round 1: the draft's scalar & chain was respelled because scalar & is attested only on the pre-lock FC route (FC01-FC06 karda) and is not in the KRD-15 locked sanctioned set; no locked-form artifact chains three conjuncts (locked kernels CU-084/CU-089 used single comparisons). The syntax route (dune exec karda -- check) was NOT run — barred by this lane's ask (no parsers/compilers; controller verifies per A6 accepted-pending-route; the style guide records the base route rejects locked forms anyway). Sibling postures differ per language: abas fail-closed REJECT (strictly stronger), pascard bare-accept (strictly weaker); karda took the CU-086 no-export posture.
-
+- Wave 3f (PARTIAL, 2026-12-09): the library declares no validator, so the verdict oracle is `one_to_one_no_redeemer` (multi-utxo-indexer.ak:18-56) instantiated as the datum-unread spending handler (`PlutusV3.spending[Idx; indexLogic]`) of the script that owns the UTxOs: the redeemer is `indices: Pairs<Int, Int>` (:19), the Data Map of Int pairs (`PlutusV3.map[`int;`int]`); `spending_script_hash` (:20) is the own script hash (`own`); `validation_logic` (:23) is the instance's continuing-output rule (the paired output at the input's address with at least its lovelace). Every other purpose rejects.
+- The source's single walk (:26-53) is stated over the pairs, the same accept/reject relation, with three `PlutusV3.mapFold` passes: (1) the input indices and (2) the output indices ascend strictly above -1 (`i == in1` forces the k-th script input to be the k-th pair's input, out1 > out0 with out0 starting at -1, :38); (3) every pair names an input whose payment credential is Script(spending_script_hash) (:34) and passes the callback with an existing output (:39-44, an out-of-range or negative index fails the script as the expect does); and the pair count equals the number of script inputs (the exhausted-list leg :36 and the leftover leg :54).
+- Surface hole (disclosed, fail-closed): `one_to_one_with_redeemer` (:68-131), the staking (withdraw-zero) coupling variant, folds the transaction's whole redeemers map (:81-100, keeping the Spend purposes whose coerced stake credential matches) and then pairs that ordered list with the indices (:101-130). The karda surface only reads `tx.redeemers @ purposeData` for a known purpose; it has no iteration over the map. Minimal failing snippet: `PlutusV3.mapFold[0; {[a;k;v] a + 1}; tx.redeemers]` is refused with KARD-E1022 expected a scalar value, got a redeemer lookup (use `tx.redeemers @ purpose`); decoding it, `RM $ tx.redeemers`, is refused with KARD-E1025. So a rewarding purpose has no handler and rejects, where the Aiken withdraw-zero instance accepts a valid transaction: the two diff-withdraw-variant rows are disclosed DIFFs (expect = original accept, artifact = reject), both fail-closed; two more withdraw rows are original rejects that the artifact also rejects.
+- The index relation per-pair callback and the own-hash derivation are instantiation choices the library leaves to the caller.
+- Net acceptance relation: 26-row original-shaped battery, 8 original accepts, 18 original rejects, 24 MATCH + 2 disclosed DIFFs. Claim: PARTIAL.
 
 ## cardalog
 
@@ -102,24 +93,11 @@ Lane uncertainties for the reviewer: aiken_scott_utils (keyan-m/aiken-scott-util
 
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 
-- Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at
-  the module span ("this artifact applies none") — and the refusal is CORRECT
-  under the register: the no-export posture records a gap in LIMITATIONS, it
-  does not check green (KRD-17; KRD-22's DON'T). No part of the artifact was
-  rewritten to force a route pass.
-- Sharpened blocking form: a LIBRARY-ONLY module (the spending validators it serves live in consumer scripts, not this file, and its helpers take caller callbacks and fold walks — the higher-order-callbacks class): KRD-03/KRD-05 give no endpoint to register and no [tx;datum] policy body exists here to wire.
-- Unblocks at: a queued controller decision — a sanctioned library-module form — plus higher-order callback support.
-- Net acceptance relation: no entry is registered — the artifact admits nothing on-chain; it accepts nothing and rejects nothing.
-- Route evidence: `dune exec karda -- check <artifact>` exits 1 with
-  `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
-  family/k1-res01); artifact bytes unchanged by lane K1. The posture is
-  regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
+- (retired form, superseded w3f) this earlier karda record described the retired surface and is withdrawn; see the `## karda` section above.
 
 ## karda — R4-P2 R4P2K residual disposition (2026-10-13, lane R4P2K)
 
-- Terminal state: recorded-gap; no artifact byte was changed. The artifact stays refused — KARD-E2832 at the module span, 'this artifact applies none' (KRD-17 no-export posture). Blocking form (unchanged): a LIBRARY-ONLY module (the spending validators it serves live in consumer scripts; its helpers take caller callbacks and fold walks — the higher-order-callbacks class): KRD-03/KRD-05 give no endpoint to register. Unblocks at a queued controller decision (a sanctioned library-module form) plus higher-order callback support — the (b) callback posture stays with the R4-P3 posture lane. R4-P2 parameterization finding: the census bullet's parameters spending_script_hash and stake_script_hash are identity-valued script hashes — KRD-12/SUB-PARAM-1 forbid identity values in source AND sidecar (FAM-2 unchanged); the five indices/position counter arrive as lambda binders (the recorded CU-084 amounts deviation), not declared script parameters, so the KRD-29 channel has no consuming entry here.
-- Route evidence: `dune exec karda -- check <artifact>` exit 1 (KARD-E2832 at the module span (this artifact applies none); re-run 2026-10-13 on branch family/r4p2k-res01). The KRD-29 parameter channel (R4-P1) does not flip this row: see the finding above; the note refresh is the terminal work (goal §0.7; COMMON-LAWS terminal states).
-
+- (retired form, superseded w3f) this earlier karda record described the retired surface and is withdrawn; see the `## karda` section above.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 

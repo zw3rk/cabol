@@ -31,10 +31,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen w3f karda executable (da5efcf70)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 35-row, 12 original accepts, 23 original rejects, 35 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-230-scalus-bilinear-accumulators.log). Rows: 35 tested. Example accept row accept-member-two-element-subset; example reject row reject-nonmember-wrong-g1. Real BLS12-381 accumulator, powers-of-tau setup and proofs built with the pinned pluc builtins; every verdict is derived from a scalar model of G1Accumulator.scala:35-78 and Poly.scala:26-31,62-71.
+- (retired form, superseded w3f) the earlier exit 1 / KARD-E2832 refusal record is withdrawn.
 
 ## cardalog
 

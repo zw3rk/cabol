@@ -38,10 +38,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 225, column 5-line 225, column 30: unknown function `StablecoinTransitionValid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3f karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 55-row, 16 original accepts, 39 original rejects, 55 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-150-plutus-apps-use-case-stablecoin.log). Example accept row acc-rounding-tie-to-even-up; example reject row rej-reserves-below-min-ratio. Verdicts were derived from an exact Fraction model of Stablecoin.hs:278-349 and the pinned machinery (OnChain.hs:114-141, V2.hs:43-125, Oracle.hs), not from the artifact; the oracle signatures in the rows are real Ed25519 signatures over the message hash.
+- (retired form, superseded w3f) the earlier exit 1 / KARD-E2905 refusal record is withdrawn.
 
 ## cardalog
 

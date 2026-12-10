@@ -1,12 +1,12 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-062-payment-subscription.log
 unit: CU-062-payment-subscription  corpus-row: CC-0062
 oracle: {"blob_sha": "e8a772fc6f375cda1c2dc1b6a9ce879df1cf9d32", "commit": "b3bbba982d20610189c58cdddd39ef6e3554ee47", "note": "mint handler payment-multi-validator.ak:14-46 (validate_initial_subscription validation.ak:96-211, validate_terminate_subscription :214-220) and spend handler :48-144 (validate_extend_subscription :223-312, validate_merchant_withdraw :315-480, validate_unsubscribe :483-604, validate_subscriber_withdraw :607-686) with the installment folds utils.ak:21-35 and :48-103, the CIP-68 swap common/utils.ak:4-18 and the types common/types.ak:32-90; script parameters service_policy_id and account_policy_id (:13); every other purpose fails (:146-148)", "path": "validators/payment-multi-validator.ak", "repo": "Anastasia-Labs/payment-subscription", "sha256": "af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15"}
-claim: PARTIAL
+claim: FAITHFUL
 params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-062-payment-subscription.params.json
 compile default exit=0
-  diag: 15879 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 15795 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 15879 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 15795 backend warnings [BE-UPLC-STRUCT-W]
 row init-subscription-with-a-token-fee-and-three-installments  expect=accept artifact=accept
   why: init subscription with a token fee and three installments: source accepts (lib/payment-subscription/payment-multi-validator/validation.ak:96-211; payment-multi-validator.ak:14-46)
   arg-sha: 707065da60eb197a0570edf04f594418fc8efadfed453cbcdd11ce6d2912efea
@@ -1330,15 +1330,15 @@ row init-complete-chain-landing-on-start-minus-one  expect=accept artifact=accep
   arg-sha: 43a6dba472f2962a046a695ee7873556a374e9cbac875562b82ed14cdb609d82
   default=accept o1=accept OK
   encode: payment-multi-validator.ak:14-46 mint redeemer MintPayment own_policy (InitSubscripton TerminateSubscription); lib/payment-subscription/common/types.ak:56-63 MintPayment; def: pub type MintPayment { InitSubscripton { service_ref_input_index: Int, subscriber_input_index: Int, payment_output_index: Int } TerminateSubscription } (types.ak:56-63)
-row diff-init-negative-installment-time  expect=accept artifact=reject
-  why: init with start -1: the installment at -1 does not match the running end 299999, so the fold is -1 = subscription_start; the installment time is negative: source accepts (lib/payment-subscription/payment-multi-validator/utils.ak:21-35; lib/payment-subscription/payment-multi-validator/validation.ak:96-211) // artifact rejects: installment times are decoded in [0, 2^62), a negative time is outside the stated range (disclosed range DIFF)
+row diff-init-negative-installment-time  expect=accept artifact=accept
+  why: init with start -1: the installment at -1 does not match the running end 299999, so the fold is -1 = subscription_start; the installment time is negative: source accepts (lib/payment-subscription/payment-multi-validator/utils.ak:21-35; lib/payment-subscription/payment-multi-validator/validation.ak:96-211) // artifact accepts: the indexed forRange step is the source foldr function over all integers (no range packing)
   arg-sha: f9b04d9e4d8c3c9f99eca859769304c91f7ca56062a68ced38314d16ccb145ac
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: payment-multi-validator.ak:14-46 mint redeemer MintPayment own_policy (InitSubscripton TerminateSubscription); lib/payment-subscription/common/types.ak:56-63 MintPayment; def: pub type MintPayment { InitSubscripton { service_ref_input_index: Int, subscriber_input_index: Int, payment_output_index: Int } TerminateSubscription } (types.ak:56-63)
-row diff-init-installment-times-above-2-to-the-62  expect=accept artifact=reject
-  why: init with start 2^62 and the complete chain 2^62+100000..2^62+300000: every installment equals the running end and the fold lands on the start: source accepts (lib/payment-subscription/payment-multi-validator/utils.ak:21-35; lib/payment-subscription/payment-multi-validator/validation.ak:96-211) // artifact rejects: installment times are decoded in [0, 2^62) (disclosed range DIFF)
+row diff-init-installment-times-above-2-to-the-62  expect=accept artifact=accept
+  why: init with start 2^62 and the complete chain 2^62+100000..2^62+300000: every installment equals the running end and the fold lands on the start: source accepts (lib/payment-subscription/payment-multi-validator/utils.ak:21-35; lib/payment-subscription/payment-multi-validator/validation.ak:96-211) // artifact accepts: the indexed forRange step is the source foldr function over all integers (no range packing)
   arg-sha: 3f53709f3a710f97bf204f1b838a8fc8d996fc3cdb30ba83d7e51bb15bf2858c
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: payment-multi-validator.ak:14-46 mint redeemer MintPayment own_policy (InitSubscripton TerminateSubscription); lib/payment-subscription/common/types.ak:56-63 MintPayment; def: pub type MintPayment { InitSubscripton { service_ref_input_index: Int, subscriber_input_index: Int, payment_output_index: Int } TerminateSubscription } (types.ak:56-63)
 row extend-new-head-need-not-equal-the-old-list  expect=accept artifact=accept
   why: extend: only the installments beyond the old list length are folded; the first three new installments differ from the old ones (7, 8, 9) and the source never compares them: source accepts (lib/payment-subscription/payment-multi-validator/utils.ak:77-95; lib/payment-subscription/payment-multi-validator/validation.ak:223-312)
@@ -1365,10 +1365,10 @@ row extend-mismatching-tail-with-old-end-minus-one  expect=accept artifact=accep
   arg-sha: 065a8bf3188bae5a8910984056b1ecfc58af898b22526ab2db39fb634dbbf140
   default=accept o1=accept OK
   encode: payment-multi-validator.ak:48-53 spend datum_option Option<PaymentValidatorDatum> redeemer SpendPayment (Extend MerchantWithdraw Unsubscribe SubscriberWithdraw) output_reference, payment-multi-validator.ak:49 PaymentValidatorDatum; lib/payment-subscription/common/types.ak:51-54 PaymentValidatorDatum Payment(PaymentDatum) Penalty(PenaltyDatum), lib/payment-subscription/common/types.ak:37-44 PaymentDatum, lib/payment-subscription/common/types.ak:32-35 Installment, lib/payment-subscription/common/types.ak:65-90 SpendPayment; def: pub type PaymentValidatorDatum { Payment(PaymentDatum) Penalty(PenaltyDatum) } (types.ak:51-54)
-row diff-extend-head-time-above-2-to-the-62  expect=accept artifact=reject
-  why: extend: the head installments are never inspected by the source, one of them is above 2^62: source accepts (lib/payment-subscription/payment-multi-validator/utils.ak:77-95; lib/payment-subscription/payment-multi-validator/validation.ak:223-312) // artifact rejects: installment values are decoded in [0, 2^62) (disclosed range DIFF)
+row diff-extend-head-time-above-2-to-the-62  expect=accept artifact=accept
+  why: extend: the head installments are never inspected by the source, one of them is above 2^62: source accepts (lib/payment-subscription/payment-multi-validator/utils.ak:77-95; lib/payment-subscription/payment-multi-validator/validation.ak:223-312) // artifact accepts: the tail walk starts at the old-list offset and the forRange step is the source foldr function over all integers (no range packing)
   arg-sha: fd4570b88ba12bcee3403290de4544c3cffcbd2474014ce6d200f4d5a64ddb92
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: payment-multi-validator.ak:48-53 spend datum_option Option<PaymentValidatorDatum> redeemer SpendPayment (Extend MerchantWithdraw Unsubscribe SubscriberWithdraw) output_reference, payment-multi-validator.ak:49 PaymentValidatorDatum; lib/payment-subscription/common/types.ak:51-54 PaymentValidatorDatum Payment(PaymentDatum) Penalty(PenaltyDatum), lib/payment-subscription/common/types.ak:37-44 PaymentDatum, lib/payment-subscription/common/types.ak:32-35 Installment, lib/payment-subscription/common/types.ak:65-90 SpendPayment; def: pub type PaymentValidatorDatum { Payment(PaymentDatum) Penalty(PenaltyDatum) } (types.ak:51-54)
 rows_tested=271 accepts_matched=55 rejects_matched=216
 

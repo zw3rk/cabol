@@ -1,18 +1,315 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0084",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "4d2a22ea00b9b96c7232719daae9d561999e121e",
-    "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
-    "note": "standing refusal: the locked module form applies a purpose combinator and this artifact applies none",
-    "path": "lib/aiken-design-patterns/tx-level-minter.ak",
-    "repo": "Anastasia-Labs/aiken-design-patterns",
-    "sha256": "b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda",
+ "claim": "PARTIAL",
+ "corpus_row": "CC-0084",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "4d2a22ea00b9b96c7232719daae9d561999e121e",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "note": "validate_mint (tx-level-minter.ak:24-40) instantiated with the consumer the repository ships at the same pin (validators/examples/tx-level-minter.ak: spend handler plus mint handler as a PlutusV3.dispatch pair); the redeemer position check (:33-35) is looked up by purpose, so a wrong or out-of-range mint_redeemer_index is a disclosed DIFF",
+  "path": "lib/aiken-design-patterns/tx-level-minter.ak",
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "sha256": "b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2"
+ },
+ "purpose": "spending",
+ "reason": "Wave 3f: spend and mint arms of the example consumer over validate_mint; 34 rows MATCH at default and -O1, 3 disclosed DIFFs (positional redeemer index has no surface form)",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "accept",
+   "name": "spend-mint-one",
+   "why": "own input at index 0 matches own_out_ref and is Script(h); the redeemer pair at index 0 is Mint(h); the callback reads SampleMintRedeemer max=1 > 0, tokens [BEACON:1], burn False needs quantity 1: ACCEPT (tx-level-minter.ak:31-39)"
   },
-  "reason": "standing refusal at check/compile default/-O1 with a located KARD-E2832 diagnostic; no artifact ships",
-  "refusal_re": "KARD-E1060.*the module declares no validat",
-  "rows": [],
-  "unit": "CU-084-transaction-level-minting"
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 1 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "accept",
+   "name": "spend-burn-one",
+   "why": "burn True with BEACON quantity -1: ACCEPT (tx-level-minter.ak:37-39 callback)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 1], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], Constr 0 []), (Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 2])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 1, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "accept",
+   "name": "spend-own-index-1",
+   "why": "the own input sits at index 1 behind a key input and the redeemer index selects the Mint pair at position 1 behind a Spending pair: ACCEPT (tx-level-minter.ak:33-35)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 500])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "accept",
+   "name": "spend-large-max",
+   "why": "max_utxos_to_spend 500 is positive; the mint side is not read by the spend side: ACCEPT (callback max_utxos_to_spend > 0)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #424541434f4e, I 9)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "accept",
+   "name": "spend-foreign-mint-too",
+   "why": "another policy minting alongside is not in the policy's token dict: ACCEPT (tx-level-minter.ak:37, assets.tokens)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-mint-qty-two",
+   "why": "BEACON quantity 2 with burn False needs exactly 1: REJECT (callback mint_quantity == 1)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 1 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-burn-but-minted",
+   "why": "burn True with quantity +1 needs -1: REJECT (callback mint_quantity == -1)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-mint-but-burnt",
+   "why": "burn False with quantity -1 needs +1: REJECT (callback mint_quantity == 1)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1), (B #4f54484552, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-two-tokens",
+   "why": "two token names under the policy: the dict is not [Pair(BEACON, q)]: REJECT (callback expect [Pair(BEACON, mint_quantity)])"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #4f54484552, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-wrong-token-name",
+   "why": "the only token under the policy is not named BEACON: REJECT (callback expect [Pair(BEACON, mint_quantity)])"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-no-mint",
+   "why": "no token under the policy: tokens is empty so the one-pair expect fails: REJECT (tx-level-minter.ak:37, callback expect)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-foreign-mint-only",
+   "why": "only a foreign policy mints: the policy's tokens are empty: REJECT (tx-level-minter.ak:37)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], Constr 0 [])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-no-mint-redeemer",
+   "why": "the redeemers hold no pair for Mint(h): no pair at the index selects it: REJECT (tx-level-minter.ak:33-35)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-mint-redeemer-foreign",
+   "why": "the only Mint pair is for a foreign policy: the pair at index 0 is not Mint(h): REJECT (tx-level-minter.ak:35)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 0])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-max-zero",
+   "why": "max_utxos_to_spend 0 fails max_utxos_to_spend > 0: REJECT (callback expect max_utxos_to_spend > 0)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I -3])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-max-negative",
+   "why": "max_utxos_to_spend -3 fails max_utxos_to_spend > 0: REJECT (callback expect max_utxos_to_spend > 0)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-mint-redeemer-wrong-tag",
+   "why": "the Mint redeemer is Constr 1 [I 1], not SampleMintRedeemer Constr 0: REJECT (callback expect SampleMintRedeemer)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 1)], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-mint-redeemer-bare-int",
+   "why": "the Mint redeemer is a bare Int, not SampleMintRedeemer: REJECT (callback expect SampleMintRedeemer)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 2], Constr 0 [Constr 0 [Constr 1 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-own-index-other-ref",
+   "why": "own_index selects another script input whose out-ref is not own_out_ref: REJECT (example consumer expect own_out_ref == output_reference)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-own-index-out-of-range",
+   "why": "own_index 5 selects nothing: REJECT (example consumer expect Some(Input) = list.at)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I -1, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-own-index-negative",
+   "why": "own_index -1 selects nothing: REJECT (example consumer expect Some(Input) = list.at)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-own-input-key-credential",
+   "why": "the own input (matching own_out_ref) has a key payment credential: expect Script(own_hash) fails: REJECT (example consumer expect Script(own_hash) = own_addr.payment_credential)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-redeemer-bare-int",
+   "why": "the spend redeemer is a bare Int, not SampleSpendRedeemer: REJECT (example consumer redeemer: SampleSpendRedeemer)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-redeemer-wrong-tag",
+   "why": "the spend redeemer is Constr 1 [...], not SampleSpendRedeemer Constr 0: REJECT (example consumer redeemer: SampleSpendRedeemer)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "spend-redeemer-burn-not-bool",
+   "why": "burn field is an Int, not a Bool constructor: REJECT (example consumer redeemer.burn: Bool)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], Constr 0 []), (Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "DIFF-redeemer-index-points-elsewhere",
+   "why": "mint_redeemer_index 0 selects the Spending pair although the Mint pair sits at index 1: the pair at the index is not Mint(h): REJECT (tx-level-minter.ak:33-35); the artifact looks the Mint pair up by purpose and ACCEPTs"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 5, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "DIFF-redeemer-index-out-of-range",
+   "why": "mint_redeemer_index 5 selects no pair: expect Some(rdmr_pair) fails: REJECT (tx-level-minter.ak:33); the artifact looks the Mint pair up by purpose and ACCEPTs"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [I 1])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I -1, Constr 0 []], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "SampleSpendRedeemer Constr 0 [I own_index, I mint_redeemer_index, Constr burn] (example consumer, validators/examples/tx-level-minter.ak lines 10-14); Mint(PolicyId) ScriptPurpose key Constr 0 [B mint_script_hash] (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "DIFF-redeemer-index-negative",
+   "why": "mint_redeemer_index -1 selects no pair: expect Some(rdmr_pair) fails: REJECT (tx-level-minter.ak:33); the artifact looks the Mint pair up by purpose and ACCEPTs"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 1], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+   "artifact": "accept",
+   "encoder": "SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "accept",
+   "name": "mint-one-own-input",
+   "why": "one input at Script(own_policy) and max_utxos_to_spend 1: the foldr counts 1 == 1: ACCEPT (example consumer mint: script_inputs_count == redeemer.max_utxos_to_spend)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 1], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 2], Constr 0 [Constr 0 [Constr 1 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 3], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+   "artifact": "accept",
+   "encoder": "SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "accept",
+   "name": "mint-two-own-inputs-ignore-foreign",
+   "why": "two own-script inputs, a key input and a foreign-script input: count 2 == 2: ACCEPT (example consumer mint foldr over Script credentials)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 1], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 2], Constr 0 [Constr 0 [Constr 1 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+   "artifact": "accept",
+   "encoder": "SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "accept",
+   "name": "mint-zero-own-inputs",
+   "why": "no own-script input and max_utxos_to_spend 0: count 0 == 0: ACCEPT (example consumer mint has no positivity bound)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+   "artifact": "reject",
+   "encoder": "SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "mint-count-too-low",
+   "why": "one own input but max_utxos_to_spend 2: 1 != 2: REJECT (example consumer mint: script_inputs_count == redeemer.max_utxos_to_spend)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 3], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+   "artifact": "reject",
+   "encoder": "SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "mint-count-too-high",
+   "why": "two own inputs but max_utxos_to_spend 1: 2 != 1: REJECT (example consumer mint)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef, I 2], Constr 0 [Constr 0 [Constr 1 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+   "artifact": "reject",
+   "encoder": "SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "mint-foreign-inputs-not-counted",
+   "why": "only a foreign-script input and max_utxos_to_spend 1: count 0 != 1: REJECT (example consumer mint)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+   "artifact": "reject",
+   "encoder": "SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "mint-redeemer-wrong-tag",
+   "why": "the Mint redeemer is Constr 1 [I 1], not SampleMintRedeemer Constr 0: REJECT (example consumer mint(redeemer: SampleMintRedeemer))"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #424541434f4e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+   "artifact": "reject",
+   "encoder": "SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "mint-redeemer-bare-int",
+   "why": "the Mint redeemer is a bare Int, not SampleMintRedeemer: REJECT (example consumer mint(redeemer: SampleMintRedeemer))"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "reject",
+   "encoder": "SampleMintRedeemer Constr 0 [I max_utxos_to_spend] (example consumer, validators/examples/tx-level-minter.ak lines 16-18); Mint(PolicyId) purpose, own policy = the mint_script_hash coupled by validate_mint (tx-level-minter.ak:31); def: pub fn validate_mint(mint_script_hash: PolicyId, mint: Value, redeemers: Pairs<ScriptPurpose, Redeemer>, mint_redeemer_index: Int, mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool) -> Bool (tx-level-minter.ak:24-30)",
+   "expect": "reject",
+   "name": "rewarding-purpose",
+   "why": "a Rewarding ScriptInfo hits else(_) fail: REJECT (example consumer else(_) fail)"
+  }
+ ],
+ "unit": "CU-084-transaction-level-minting"
 }

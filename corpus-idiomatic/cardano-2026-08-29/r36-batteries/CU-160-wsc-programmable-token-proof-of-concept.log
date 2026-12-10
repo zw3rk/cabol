@@ -1,14 +1,117 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-160-wsc-programmable-token-proof-of-concept.log
 unit: CU-160-wsc-programmable-token-proof-of-concept  corpus-row: CC-0160
-oracle: {"blob_sha": "9d3c252181cded7bf2eb869308a8bd0e958aa285", "commit": "2e815a1c034b33d7e06123fe2422e004d395fd28", "note": "standing check refusal; no artifact ships", "path": "src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs", "repo": "input-output-hk/wsc-poc", "sha256": "99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 167, column 21: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 167, column 21: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "9d3c252181cded7bf2eb869308a8bd0e958aa285", "commit": "2e815a1c034b33d7e06123fe2422e004d395fd28", "note": "mkProgrammableLogicBase (ProgrammableLogicBase.hs:793-821): the withdraw-zero delegation gate of the base spend; globalCred and seizeCred are the Credential Data params; the two stake validators in the module are other endpoints and are not instantiated", "path": "src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs", "repo": "input-output-hk/wsc-poc", "sha256": "99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-160-wsc-programmable-token-proof-of-concept.params.json
+compile default exit=0
+  diag: 234 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 452 backend warnings [BE-UPLC-STRUCT-W]
+row accept-global-index-0  expect=accept artifact=accept
+  why: SpendViaGlobal 0: the entry at index 0 is the global credential, witnessed == claimed: ACCEPT (ProgrammableLogicBase.hs:818-821)
+  arg-sha: 9887d665d7849b605d9cd8a9b45e00bebc51ff8228bc5cbce1c25ff5c58029f0
+  default=accept o1=accept OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row accept-seize-index-0  expect=accept artifact=accept
+  why: SpendViaSeize 0: the entry at index 0 is the seize credential: ACCEPT (ProgrammableLogicBase.hs:818-821)
+  arg-sha: f79ce8f6d16fb1c3d660720d10c6ec6ed3bb63d7e1856fa3750ce2d2ea61aa4c
+  default=accept o1=accept OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row accept-global-index-1  expect=accept artifact=accept
+  why: SpendViaGlobal 1: entry 1 of [other, global] is the global credential: ACCEPT (ProgrammableLogicBase.hs:819-821)
+  arg-sha: eedea7f963c28dc996901ec5b0ad4bc01d167b7e76d6347cbfa98cce72ba17ce
+  default=accept o1=accept OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row accept-seize-index-1  expect=accept artifact=accept
+  why: SpendViaSeize 1: entry 1 of [issuer, seize] is the seize credential: ACCEPT (ProgrammableLogicBase.hs:819-821)
+  arg-sha: 44fb0a3df811cff177364ec540a11d5704a236560ad9418ab46e3eca727738df
+  default=accept o1=accept OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row accept-seize-index-2-of-three  expect=accept artifact=accept
+  why: SpendViaSeize 2: entry 2 of [other, global, seize] is the seize credential: ACCEPT (ProgrammableLogicBase.hs:819-821)
+  arg-sha: 06d942edc81def3cabf5961530ec1a6bb65ac7efc36eb308dd128a95fab2ee2a
+  default=accept o1=accept OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row accept-negative-index-reads-entry-0  expect=accept artifact=accept
+  why: SpendViaGlobal -1: dropList with a negative count returns the list unchanged, so the head entry is read and it is the global credential: ACCEPT (ProgrammableLogicBase.hs:819)
+  arg-sha: 6d996bfd0f13915a705717e036b02f41026554c503a6bac7c12f9038785da5c8
+  default=accept o1=accept OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row accept-rewarding-purpose  expect=accept artifact=accept
+  why: the source never reads ScriptInfo: a rewarding purpose with a valid witness runs the same check: ACCEPT (ProgrammableLogicBase.hs:793-821)
+  arg-sha: 9c5c71c5c9268a16a148d1fc30f07433289196856d4d73e8cd76844098c683be
+  default=accept o1=accept OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row accept-minting-purpose  expect=accept artifact=accept
+  why: the source never reads ScriptInfo: a minting purpose with a valid witness: ACCEPT (ProgrammableLogicBase.hs:793-821)
+  arg-sha: 31d35104cad4543d191564d0387b49ea059a66ccf6b394dbd36d05d4364a54ca
+  default=accept o1=accept OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-global-claimed-seize-present  expect=reject artifact=reject
+  why: SpendViaGlobal 0 but the entry at index 0 is the seize credential: witnessed != claimed, REJECT (ProgrammableLogicBase.hs:818-821)
+  arg-sha: 59e8c618a0e76d37fae65709d545f8b015900b0b9a567b2952fa399bea23b6d6
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-seize-claimed-global-present  expect=reject artifact=reject
+  why: SpendViaSeize 0 but the entry at index 0 is the global credential: REJECT (ProgrammableLogicBase.hs:818-821)
+  arg-sha: 1e23a1b8952fe50349ab5017a9b6be3027b31b54b6a70837f372f48ff455d2aa
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-index-selects-other-entry  expect=reject artifact=reject
+  why: SpendViaGlobal 0 on [other, global]: index 0 resolves to the unrelated credential: REJECT (ProgrammableLogicBase.hs:819-821)
+  arg-sha: 563a6015d4d82829b48e82777e6ce3278e5dfb6ec2d6d9952cb256433fdc1db6
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-index-selects-other-entry-seize  expect=reject artifact=reject
+  why: SpendViaSeize 1 on [seize, other]: index 1 resolves to the unrelated credential: REJECT (ProgrammableLogicBase.hs:819-821)
+  arg-sha: 60f9d4f731e11338d9b6aa394a79e23c3f52034b8e9a185c2b1f21a7c9a7829b
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-index-past-end  expect=reject artifact=reject
+  why: SpendViaGlobal 1 on a one-entry map: dropList leaves the empty list and phead errors: REJECT (ProgrammableLogicBase.hs:819)
+  arg-sha: 2605f30b372e451d1ef7f7d1d1f78075574d3b7758a4e03006a72becf235ce2f
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-large-index  expect=reject artifact=reject
+  why: SpendViaSeize 100 on a two-entry map: the empty remainder errors: REJECT (ProgrammableLogicBase.hs:819)
+  arg-sha: 0e8993af9885206d2449b7454b03daabfd7468b98cf61c29094bb26d82c1de64
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-negative-index-reads-other-entry  expect=reject artifact=reject
+  why: SpendViaGlobal -1 on [other, global]: the negative count drops nothing, entry 0 is the unrelated credential: REJECT (ProgrammableLogicBase.hs:819-821)
+  arg-sha: 9d9586c2fd56ea9382a954d62a5de38bdab2b0049cc962d3432c9b74603ba613
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-empty-withdrawals  expect=reject artifact=reject
+  why: no withdrawals: the head of the empty list errors: REJECT (ProgrammableLogicBase.hs:819)
+  arg-sha: 73801f48b8f008b263421357f5e3063654e2550e59190e593be7f6eb11f6c76e
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-redeemer-tag-2  expect=reject artifact=reject
+  why: constructor tag 2 is outside the Integer Case 0..1: the Case errors, REJECT (ProgrammableLogicBase.hs:811-818)
+  arg-sha: 94413cfcaac4fe9b8c9264989d5c752e4a3470695533e1601bc6f88ef1dde8db
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-redeemer-tag-2-seize-present  expect=reject artifact=reject
+  why: tag 2 does not ride along as a seize even when the seize witness is present: REJECT (ProgrammableLogicBase.hs:811-818)
+  arg-sha: 211a65b41fdbedfc2b0837919a52ebd52b3100b0bed068eafe34a5a3c8eb6b65
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-key-credential-same-hash  expect=reject artifact=reject
+  why: a PubKeyCredential with the global hash is not the ScriptCredential claimed: Data equality fails, REJECT (ProgrammableLogicBase.hs:820-821)
+  arg-sha: 7171885b4e2de20204643ae256736216ebdfc76d271e05f1d810dc17846c8c45
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-unrelated-withdrawal-only  expect=reject artifact=reject
+  why: only an unrelated withdrawal is present: credential-exact check fails, REJECT (ProgrammableLogicBase.hs:767, 820-821)
+  arg-sha: 20beb901908e9c821526ad20caf6c4d2d4a35ce95b68ef265d4159e597287fcb
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+row reject-rewarding-purpose-wrong-witness  expect=reject artifact=reject
+  why: a rewarding purpose runs the same check; the witness points at the wrong credential: REJECT (ProgrammableLogicBase.hs:820-821)
+  arg-sha: bb170ded7d80e64fdbf615310a531989b799e3eb3a9693b995bfecf333bd79fd
+  default=reject o1=reject OK
+  encode: BaseSpendRedeemer = SpendViaGlobal Integer (Constr 0 [i]) | SpendViaSeize Integer (Constr 1 [i]) (ProgrammableLogicBase.hs:786-791); the withdrawal map is TxInfo field 6 (ProgrammableLogicBase.hs:805-810); witnessed key at index i (ProgrammableLogicBase.hs:819); def: data BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize Integer deriving (Show, Eq, Generic) with makeIsDataIndexed [('SpendViaGlobal, 0), ('SpendViaSeize, 1)] (ProgrammableLogicBase.hs:786-791)
+rows_tested=21 accepts_matched=8 rejects_matched=13
 
 RESULT: CLAIM-VERIFIED

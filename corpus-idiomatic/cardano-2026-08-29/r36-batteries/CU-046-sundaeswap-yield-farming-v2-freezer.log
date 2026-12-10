@@ -1,14 +1,236 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-046-sundaeswap-yield-farming-v2-freezer.log
 unit: CU-046-sundaeswap-yield-farming-v2-freezer  corpus-row: CC-0046
-oracle: {"blob_sha": "1d7ccd885961fbc78f1a3fa8fb94765bad0b00d5", "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4", "note": "can_unlock over the datum-carried MultisigScript tree (21-33) with recursive dispatch, upper-bound Before/After leaves and a withdrawals Script leaf, none expressible on the locked surface; converted form refuses instead of shipping the gap", "path": "contracts/freezer/validators/freezer.ak", "repo": "SundaeSwap-finance/sundae-yield-v2", "sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 156, column 13: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 156, column 13: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "1d7ccd885961fbc78f1a3fa8fb94765bad0b00d5", "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4", "note": "can_unlock (freezer.ak:21-33) calling multisig.satisfied over the datum-carried MultisigScript; the library is outside the pin, its constructor tags come from the pinned blueprint contracts/freezer/plutus.json and its arms from the vendored aicone multisig.ak:21-63", "path": "contracts/freezer/validators/freezer.ak", "repo": "SundaeSwap-finance/sundae-yield-v2", "sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d"}
+claim: PARTIAL
+compile default exit=0
+  diag: 786 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 1420 backend warnings [BE-UPLC-STRUCT-W]
+row sig-signed  expect=accept artifact=accept
+  why: source accepts: Signature(k1) with k1 among the extra signatories (list.has, multisig Signature arm; multisig.satisfied (freezer.ak:27-31))
+  arg-sha: cb6a75d22fb1dbfd957655d53d15fa95baa0bb2d5f48b59bc2703b1c6a5ab5d3
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row sig-unsigned  expect=reject artifact=reject
+  why: source rejects: Signature(k1) but only k2 signed (multisig.satisfied (freezer.ak:27-31))
+  arg-sha: eb1fb932166b6b43dbd312e69afeaa59d8f499b3e04f877392e8d42934069aed
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row sig-no-signatories  expect=reject artifact=reject
+  why: source rejects: Signature(k1) with no extra signatories (multisig.satisfied (freezer.ak:27-31))
+  arg-sha: a9e812c73ad488288392923f654585a7ea3b3e91af3a80dd83ed95c98571c295
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row sig-among-many  expect=accept artifact=accept
+  why: source accepts: k1 is one of several extra signatories (multisig.satisfied (freezer.ak:27-31))
+  arg-sha: 58d82f969704e73c7592ca56dde4971e136ee2ac643447781435d28cb30ec63c
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row sig-nonstandard-length-key  expect=accept artifact=accept
+  why: source accepts: list.has compares raw bytes, a 29-byte key present among the signatories matches (multisig.satisfied (freezer.ak:27-31))
+  arg-sha: 6c31ff42dbdd6cd4c94057c5853242d6922b1bd8ac1a67b3fa5efbf788efc5b6
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row allof-all-signed  expect=accept artifact=accept
+  why: source accepts: AllOf [k1,k2]: every child satisfied (list.all)
+  arg-sha: 0152bd67cec30548243718af056bc2e35c415a46c4140e8bf0868d5b719aee49
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row allof-one-missing  expect=reject artifact=reject
+  why: source rejects: AllOf [k1,k2] with k2 not signed (list.all)
+  arg-sha: 74f6f6218bb14c5131074fd155db17e90705ec5b48905c727358639cad7045a4
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row allof-empty  expect=accept artifact=accept
+  why: source accepts: AllOf []: list.all of the empty list is True
+  arg-sha: 7f6bcd5cebfe102d45cce316dd66c8223e2a33f6ff9a89ffe8d220452931eaaa
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row anyof-one-signed  expect=accept artifact=accept
+  why: source accepts: AnyOf [k1,k2] with k2 signed (list.any)
+  arg-sha: 461c4f68009e30cc39c1c552a606ae40f4c85189e8d9e945eb6cb43580f82846
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row anyof-none-signed  expect=reject artifact=reject
+  why: source rejects: AnyOf [k1,k2] with neither signed (list.any)
+  arg-sha: f12ad4965196e6c0c56f22a0d8615b68ff1cc74aa28987ae168f2e85ae7d2ef3
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row anyof-empty  expect=reject artifact=reject
+  why: source rejects: AnyOf []: list.any of the empty list is False
+  arg-sha: 228ae59a660d42d1fdf46029b57ef864d90e0450929d27e00b1f2169996c11f1
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row atleast-2-of-3  expect=accept artifact=accept
+  why: source accepts: AtLeast 2 [k1,k2,k3] with k1 and k3 signed: required <= count
+  arg-sha: 0b1cdf54322a19d88841c273e9f1bdde2b26b8a90af29727a4900fcdef5381d5
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row atleast-1-of-3-needs-2  expect=reject artifact=reject
+  why: source rejects: AtLeast 2 [k1,k2,k3] with only k2 signed: 2 <= 1 is False
+  arg-sha: 89493fdaca23aa4bf8aa4d2c77e2808be9259449faab466f79d1beca7f0979d4
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row atleast-zero-empty  expect=accept artifact=accept
+  why: source accepts: AtLeast 0 []: 0 <= 0
+  arg-sha: 3e664d66db5211219ae7cc274e81228ba534a79eff8adb44493b96999ccf5b8c
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row atleast-required-exceeds  expect=reject artifact=reject
+  why: source rejects: AtLeast 3 [k1,k2] with both signed: 3 <= 2 is False
+  arg-sha: e24e643bab10eed2f260c8cc9b5b706bb61c43c6697c21ec99ab7953202a0161
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row atleast-negative-required  expect=accept artifact=accept
+  why: source accepts: AtLeast -1 [k1] with nothing signed: -1 <= 0
+  arg-sha: ecc6ccdf8d2a2ec93ca4b52c50bc453c73668c269a3774c50bc3602be804b7d3
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row before-closed-equal  expect=accept artifact=accept
+  why: source accepts: Before 1000 with a finite closed upper bound 1000: hi <= time (multisig Before arm)
+  arg-sha: 9d127cf9b67209b259a4b75051bdce3de0c24ccb8e7144fd5001afa25be61913
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row before-closed-above  expect=reject artifact=reject
+  why: source rejects: Before 1000 with a closed upper bound 1001: hi <= time is False
+  arg-sha: 3d6fc0eae63ad140c859ccef1d91df00164287bbd795bf232b48efe1d2f54b29
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row before-open-equal  expect=reject artifact=reject
+  why: source rejects: Before 1000 with an open upper bound 1000: hi < time is False
+  arg-sha: d7f31982639c1befc502273e7bd0d1ef45981917e1416f6508527c74a95f8932
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row before-open-below  expect=accept artifact=accept
+  why: source accepts: Before 1000 with an open upper bound 999: hi < time
+  arg-sha: 3e652070b8e9d2bb32e0cee718a84f87b6b1f0d0de69034456c0a35ee11679dc
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row before-infinite-upper  expect=reject artifact=reject
+  why: source rejects: Before 1000 with no upper bound: non-finite bound is False
+  arg-sha: 79c43447f1eee08132a90634da804578d8d7acc35998a8aba1bb7da30de3310b
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row after-closed-equal  expect=accept artifact=accept
+  why: source accepts: After 1000 with a finite closed lower bound 1000: lo >= time (multisig After arm)
+  arg-sha: c6745498b7828c9047e8e13b46871f44d2b168580d8f2c895d0f64750ca871fb
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row after-closed-below  expect=reject artifact=reject
+  why: source rejects: After 1000 with a closed lower bound 999: lo >= time is False
+  arg-sha: 0cf256245590e2164834f61f633e64443b5e252eb20e629815fe5980be4dd2ff
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row after-open-equal  expect=reject artifact=reject
+  why: source rejects: After 1000 with an open lower bound 1000: lo > time is False
+  arg-sha: cf48613e1ce28ad42e3ad0394caf4ef94e5c30ccc98277fcaf1cf229f402239b
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row after-open-above  expect=accept artifact=accept
+  why: source accepts: After 1000 with an open lower bound 1001: lo > time
+  arg-sha: 9b78af3d26ec99d04e9a9fd8656396501d2c708b5a0e5045175a42f387191ad4
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row after-infinite-lower  expect=reject artifact=reject
+  why: source rejects: After 1000 with no lower bound: non-finite bound is False
+  arg-sha: 521f4c633b83c210055511eb6aae6e5883f08491ee215018fa871dc88c875b76
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row nested-allof-anyof  expect=accept artifact=accept
+  why: source accepts: AllOf [k1, AnyOf [k2,k9]] with k1 and k2 signed
+  arg-sha: 6bf288db6bd44de078525f8618270c4fd791268947966fc4fb3abab79b0e2b22
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row nested-allof-anyof-miss  expect=reject artifact=reject
+  why: source rejects: AllOf [k1, AnyOf [k2,k9]] with only k1 signed: the AnyOf child fails
+  arg-sha: 7d92746c49a3d1790f687370dfc69470112ccdcc4f366cba04012ab6edf58814
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row nested-atleast-of-groups  expect=accept artifact=accept
+  why: source accepts: AtLeast 2 [AllOf [k1,k2], AnyOf [k3,k4], k5] with k1,k2,k4 signed: the first two children hold
+  arg-sha: 4454847562f3fee135fe77ac7f4765453bf45cd8af83acfaf72e9e53cbb127ac
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row nested-atleast-of-groups-short  expect=reject artifact=reject
+  why: source rejects: AtLeast 2 [AllOf [k1,k2], AnyOf [k3,k4], k5] with k1,k2 signed: only one child holds
+  arg-sha: 1f3b29566481e3a55466375b67405edcd8d44637bbab9949f66560755863e2c6
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row fence-and-signature  expect=accept artifact=accept
+  why: source accepts: AllOf [k1, Before 5000] with k1 signed and a closed upper bound 4000
+  arg-sha: 2dee4f49d058846b34381a4ef159c1673f85ace944e96f9b07740240c3bd1fdb
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row fence-fails-signature-holds  expect=reject artifact=reject
+  why: source rejects: AllOf [k1, After 3000] with k1 signed but a lower bound 2000
+  arg-sha: 657ae3d77a73d64123b49a674ce7f1aa6aaefbbf70f8afe2f797bfd368177d67
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row window-after-and-before  expect=accept artifact=accept
+  why: source accepts: AllOf [After 1000, Before 5000] with the window [2000, 4000]
+  arg-sha: d921affa88b288f40fa40888b7bd0d78a668bd5ff06e57a3aed88c4554eb85f4
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row depth4-tree-accepted  expect=accept artifact=accept
+  why: source accepts: AllOf [AllOf [AllOf [k1]]] with k1 signed (four levels, inside the unrolled bound)
+  arg-sha: 16b5f9b8eb0b4f41ef21ba3b411f6431ac196d18e1d0fb808d133710f7c9e147
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row depth4-tree-unsigned  expect=reject artifact=reject
+  why: source rejects: AllOf [AllOf [AllOf [k1]]] with k1 unsigned
+  arg-sha: 750f2d281aec3fde2ab270c72969d6fb73ae3827220b1dc378dcc915badecccf
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row depth5-tree-beyond-unrolled-bound  expect=accept artifact=reject
+  why: source accepts: AllOf [AllOf [AllOf [AllOf [k1]]]] with k1 signed (the source recursion has no depth bound, multisig.satisfied (freezer.ak:27-31)); the artifact unrolls four levels and rejects the fifth nesting level fail-closed (disclosed DIFF)
+  arg-sha: b54f52d1b3d546d6e5475d5564f24abb0570ff14db4604844ffa778e1e1044bd
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row redeemer-non-void-accepted  expect=accept artifact=accept
+  why: source accepts: the redeemer is typed Void and never read (freezer.ak:24), a non-Void redeemer is accepted
+  arg-sha: c49178d679322e4d79edc4082e1f974eb1fdc578c1cd64a8ea9b189caae277a6
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row data-field-ignored  expect=accept artifact=accept
+  why: source accepts: StakeDatum.data (freezer.ak:12) is never read, an arbitrary payload is accepted
+  arg-sha: bcf24dd743b3472d4d3def9d44eb1a3a1ad713a077929c82eb2a65a0263bace6
+  default=accept o1=accept OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row datum-absent  expect=reject artifact=reject
+  why: source rejects: the validator needs a StakeDatum (freezer.ak:22), a spent output without a datum fails
+  arg-sha: 23fdbed154981834470dd5371591db79abd14621db6546e25e1f1af4f70700e9
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row datum-wrong-tag  expect=reject artifact=reject
+  why: source rejects: StakeDatum is Constr 0 (freezer.ak:9-12), Constr 1 fails the typed decode
+  arg-sha: 18bc6b2af31142ffc67d2173692f5a1f21fe127f10b33b7e36b80903d649329b
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row datum-fewer-field  expect=reject artifact=reject
+  why: source rejects: StakeDatum has two fields (freezer.ak:9-12), a one-field Constr 0 fails the typed decode
+  arg-sha: 165e1c7df2772629f1b5ab386f300f0f7142d0ee19a049e9f06e64da2e92e92e
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row datum-extra-field  expect=reject artifact=reject
+  why: source rejects: StakeDatum has two fields (freezer.ak:9-12), a three-field Constr 0 fails the typed decode
+  arg-sha: c798d8d6de13c5361c3d8986f3bd0b20cef72811032d3ecd34b46dfcfffef843
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row owner-unknown-constructor  expect=reject artifact=reject
+  why: source rejects: MultisigScript has constructors 0..5 (plutus.json), Constr 9 matches no arm
+  arg-sha: 16ec50b479d8298c804116eb2b4c7fdb3324e967f6b2977a889496da9a694a7a
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row wrong-purpose-minting  expect=reject artifact=reject
+  why: source rejects: can_unlock is a spending validator (freezer.ak:21-33), a minting purpose has no handler
+  arg-sha: 28b9b70650e2d42cb87bcad9848487c419028d74917ddd9a22d9caf63ec1be92
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+row wrong-purpose-rewarding  expect=reject artifact=reject
+  why: source rejects: can_unlock is a spending validator (freezer.ak:21-33), a rewarding purpose has no handler
+  arg-sha: 0954e52f1c7f5ee36127d685bc350c02a52baef7a051b5673304882d0f4ffcb8
+  default=reject o1=reject OK
+  encode: StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)
+rows_tested=45 accepts_matched=21 rejects_matched=24
 
 RESULT: CLAIM-VERIFIED

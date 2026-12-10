@@ -34,10 +34,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 178, column 5-line 178, column 33: unknown function `LiquidityPoolTransitionValid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via the frozen w3f karda exe (da5efcf70)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 106-row, 20 original accepts, 86 original rejects, 106 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-103-opshin-example-liquidity-pool.log). Rows: 106 tested. Example accept row acc-add-liquidity-honest; example reject row rej-add-counter-deposit-b-short-by-one.
 
 ## cardalog
 

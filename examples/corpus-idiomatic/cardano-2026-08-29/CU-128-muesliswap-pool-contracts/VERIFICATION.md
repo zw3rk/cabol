@@ -37,10 +37,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 250, column 5-line 250, column 30: unknown function `SwapSatisfiesFeeInvariant`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3f karda executable (da5efcf70)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 42-row, 13 original accepts, 29 original rejects, 40 MATCH + 2 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-128-muesliswap-pool-contracts.log). Rows: 42 tested. Example accept row accept-direct-swap-a-to-b; example reject row reject-direct-swap-batcher-input-present; the two disclosed DIFF rows are diff-direct-swap-output-datum-by-hash and diff-apply-pool-no-orders.
+- (retired form, superseded w3f) the earlier exit 1 / KARD-E2905 refusal record is withdrawn.
 
 ## cardalog
 

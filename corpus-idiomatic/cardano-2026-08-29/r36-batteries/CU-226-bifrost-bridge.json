@@ -1,18 +1,156 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.karda",
-  "claim": "RECORDED-GAP",
   "corpus_row": "CC-0226",
-  "expect_compiles": false,
+  "unit": "CU-226-bifrost-bridge",
+  "purpose": "spending",
+  "claim": "PARTIAL",
+  "expect_compiles": true,
   "oracle": {
     "blob_sha": "0e7950d18027932dd78c8c2fe603bc2fec702b3e",
     "commit": "3a6f29eb7c3458a73b67df632d263d2be902760e",
-    "note": "standing check refusal; no artifact ships",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row; the spend handler peg-in.ak:499-519 of the multi-purpose peg_in_validator (peg-in.ak:95-524): the datum and redeemer are never read, the own input is found by output reference, its payment credential must be a Script and some withdrawal must be keyed by that credential; the mint handler (:99-212) and the withdraw handler (:214-497) are the disclosed dropped alternatives; verdicts derived by hand from the pinned handler text, not from the artifact",
     "path": "onchain/validators/bitcoin/peg-in.ak",
     "repo": "FluidTokens/ft-bifrost-bridge",
     "sha256": "68a46ce29155f1074b12a138c65ece05b50e79533fa0c57264c82c273ee974c6"
   },
-  "reason": "in-repo form refused by karda check with a located diagnostic; no overlay change",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-226-bifrost-bridge"
+  "reason": "Wave 3f PARTIAL: the spend handler (peg-in.ak:499-519) of the one-script validator is rendered and its rows match at default and -O1; the mint handler (:99-212) and the withdraw handler (:214-497) are unrendered (disclosed DIFF row diff-mint-burn-only)",
+  "wire": {
+    "cite": "peg-in.ak:500",
+    "shapes": []
+  },
+  "rows": [
+    {
+      "name": "acc-spend-valid-no-datum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "own input found by output reference (peg-in.ak:505-508), its payment credential is Script(S) (peg-in.ak:509), a withdrawal keyed Script(S) exists (peg-in.ak:510-514); the datum (_datumOpt, peg-in.ak:500) is never read, so no datum is fine",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "acc-spend-valid-inline-datum",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the spend datum is never read (_datumOpt, peg-in.ak:500): an arbitrary datum behaves like none",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [I 5]]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "unwired-probe; peg-in.ak:500"
+    },
+    {
+      "name": "acc-spend-valid-redeemer-ignored",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the spend redeemer is never read (_redeemer: Data, peg-in.ak:501)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], B #abcd, Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "acc-spend-valid-zero-amount",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the withdrawn amount is ignored (Pair(Script(script_hash), _amnt), peg-in.ak:513-514): a zero withdrawal passes",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "acc-spend-valid-among-other-withdrawals",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "list.any scans past a key-credential and another script's withdrawal (peg-in.ak:511-516) to the own script's",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 1), (Constr 1 [B #0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e], I 2), (Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 3)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "acc-spend-valid-other-inputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "list.find locates the own input among several by output reference (peg-in.ak:505-508)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "acc-spend-valid-stake-credential",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "only the payment credential is read (peg-in.ak:509): a stake credential on the own address is irrelevant",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "rej-no-withdrawals",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "list.any over an empty withdrawals map is False (peg-in.ak:510)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "rej-withdrawal-other-script",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the only withdrawal is keyed by another script: script_hash == own_script_hash fails (peg-in.ak:513-514)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "rej-withdrawal-key-credential-same-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a key-credential withdrawal with the same hash does not match the Script(script_hash) pattern (_ -> False, peg-in.ak:515-516)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "rej-own-input-not-in-inputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no input carries the spent output reference: the expect Some(own_input) fails (peg-in.ak:505-508)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "rej-own-input-key-credential-key-withdrawal",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the own input is held by a key credential: expect Script(own_script_hash) fails (peg-in.ak:509) even though a withdrawal with the same hash exists",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "rej-own-input-key-credential-script-withdrawal",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the own input is held by a key credential: expect Script(own_script_hash) fails (peg-in.ak:509)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 1 []]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "rej-certifying-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "only the mint, withdraw and spend handlers exist; every other purpose is else(_) { False } (peg-in.ak:521-523)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 1 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []]]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "rej-voting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a voting context reaches else(_) { False } (peg-in.ak:521-523)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 5)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 4 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]]))",
+      "encoder": "Redeemer Data is ignored (peg-in.ak:501); datum Option<Data> is ignored (peg-in.ak:500); own_ref OutputReference Constr 0 [transaction_id, output_index] and Transaction (peg-in.ak:502-503); the context is the Plutus V3 ScriptContext with a SpendingScript ScriptInfo; def: spend(_datumOpt: Option<Data>, _redeemer: Data, own_ref: OutputReference, self: Transaction) (peg-in.ak:499-504)"
+    },
+    {
+      "name": "diff-mint-burn-only",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "source accepts (unrendered mint handler): a mint under the own policy with no positive quantity (minted_positive is empty, only a -1 burn of the request NFT) takes the burn-only arm, `[] -> True` (peg-in.ak:105-115); the oracle, deposit and datum checks sit in the positive-mint arm only (:116-209). The artifact renders only the spend handler, so it rejects this minting context",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #5555555555555555555555555555555555555555555555555555555555555555, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #3333333333333333333333333333333333333333333333333333333333333333, I 0], Constr 0 [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababab], B #, I 0, B #, I 1, B #, I 0], B #, List [], List []]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+      "encoder": "PegInMintRedeemer Constr 0 [input_ref OutputReference, new_peg_in_request PegInRequest] (peg-in.ak:99); the mint arm ignores the redeemer fields on the burn-only path; def: mint(redeemer: PegInMintRedeemer, policy_id: PolicyId, self: Transaction) (peg-in.ak:99)"
+    }
+  ]
 }

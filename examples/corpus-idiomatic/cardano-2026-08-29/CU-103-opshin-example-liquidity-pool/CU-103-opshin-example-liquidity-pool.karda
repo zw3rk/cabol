@@ -7,186 +7,152 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-28
-/ lane: w4-cu-0103-karda
+/ date: 2026-12-09
+/ lane: w3f-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ RECORDED GAP (lane 90 r31 batch-07): liquidity-pool transition valid  -- the four PoolAction arm obligations (348-595),
-/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
-/ CU-103-opshin-example-liquidity-pool.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
-/ be restored on the locked surface, so the unit refuses instead of
-/ shipping: the honest guard below spells the source check, but the
-/ operand is inexpressible, so `karda check` and `karda compile` (default
-/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
-/ and no artifact is written. Battery refs: r34 battery CU-103-opshin-example-liquidity-pool.prefail
-/ (gap proof vs the pre-gap form) and CU-103-opshin-example-liquidity-pool.json (refusal,
-/ CLAIM-VERIFIED).
-
-/ OpShin example AMM liquidity pool (examples/smart_contracts/
-/ liquidity_pool.py), translated onto the locked Karda surface. One
-/ pool UTxO carries the PoolState datum (182-187): immutable params
-/ (164-169: token_a, token_b, pool_nft, pool_lp_token -- Token is a
-/ policy-id/token-name pair, opshin prelude.py:17-23), upgradeable
-/ params (173-178: fee as a Fraction numerator/denominator record,
-/ std/fractions.py:31-34, auth_nft, license_policy_id,
-/ last_applied_proposal_id), global_liquidity_tokens, and spent_for
-/ (Union[TxOutRef, Nothing]). The validator (610-643) asserts the
-/ Spending purpose (get_spending_purpose 604-607, called at 615),
-/ integrity-checks the redeemer and the datum (617-619,
-/ std/integrity.py:8-16), recovers the pool input as
-/ transaction.inputs[redeemer.pool_input_index] with an out_ref ==
-/ purpose.tx_out_ref assert (620-623), takes the pool output as
-/ outputs[redeemer.pool_output_index] (625), and dispatches a
-/ four-variant PoolAction redeemer (323): SwapAsset (288-294),
-/ AddLiquidity (298-303), RemoveLiquidity (307-312), PoolUpgrade
-/ (316-320). The LP token's minting policy is a separate script
-/ (corpus unit CU-104); this validator only inspects the
-/ transaction's mint field and declares no minting face.
 /
-/ Purpose: spending -- the source's only entry asserts the Spending
-/ purpose (604-607, 615).
-/
-/ Arm obligations, stated here because none is expressible below:
-/ AddLiquidity and RemoveLiquidity (check_change_liquidity 348-437):
-/ a valid license is present (333-345); the liquidity delta's sign
-/ is pinned (364, 383); the x-y-k math (362, 381) fixes the expected
-/ counter-deposit and the expected minted or burnt LP amount
-/ (361-398); check_mint_exactly_n_with_name (35-43, called at
-/ 404-409) requires the mint field to move exactly that amount of
-/ exactly the pool's LP token and nothing else under the LP policy;
-/ the output value covers the input value plus the expected deposits
-/ (check_greater_or_equal_value 24-32, 411-424); the address is
-/ unchanged (427-429); and the output datum equals PoolState with
-/ global_liquidity_tokens updated and spent_for set to the spent
-/ input's out_ref (430-437).
-/ SwapAsset (check_swap 440-524): a valid license is present; the
-/ swap amount is positive (454); the branch on swap_token (462, 476)
-/ fixes a deposit of delta + ceil(fee*delta) of the given token and
-/ a payout of -floor(pool_b - a*b/(a+delta)) of the other (462-489);
-/ no LP token of the pool is minted or burnt
-/ (check_mint_exactly_nothing 46-55, called at 491-496); the output
-/ value covers the input value plus the expected change (498-511);
-/ the address is unchanged (513-516); the datum is unchanged except
-/ spent_for (517-524).
-/ PoolUpgrade (check_upgrade 527-595): no LP mint or burn (537-542);
-/ the winning tally (544-550) is the source's declared dummy
-/ (203-221, comment 213) returning an all-Nothing PoolUpgradeParams
-/ (191-200) with proposal_id = last_applied + 1, integrity-checked
-/ (553); old_pool_nft is pinned when present (555-562); the new
-/ params come from the tally or are preserved with the bumped
-/ proposal id (564-578); the output address comes from the tally or
-/ is preserved (579-584); the output datum equals the recomputed
-/ PoolState (585-592); the output value covers the input value
-/ (593-595).
-/ The Add, Remove, and Swap arms additionally require a valid
-/ license (check_valid_license_present 333-345): the resolved input
-/ at license_input_index carries the license policy (339-341), and
-/ the expiry decoded big-endian from the license token name's bytes
-/ 16:32 (license_validity_from_name 326-330, std/math.py:18-24) lies
-/ after the whole validity range (before_ext 259-269, 343-345).
-/
-/ Mapping: the spendingValidator combinator owns the boundary -- the
-/ spending purpose, the spent-input identity (the source recovers it
-/ by redeemer index plus the out_ref assert 620-623), and the
-/ required-Just datum decode of PoolState, which matches the
-/ source's own_datum_unsafe (618). The redeemer is
-/ boundary-invisible: no redeemer reaches the policy (KRD-15(4),
-/ (6)), so the four arms are unreachable and a redeemer-blind policy
-/ is sound only if it holds for every redeemer the transaction
-/ could carry. The arms have disjoint obligations with no common
-/ conjunct beyond the datum presence the boundary already owns, and
-/ the source has no signer check on any arm. Every arm additionally
-/ needs unsanctioned views end to end: tx.mint inspection
-/ (KRD-15(6)), input/output/value traversal including per-input
-/ resolved values, output addresses, and output datums (KRD-15(5)),
-/ token-name byte slicing with a big-endian integer decode, and the
-/ validity-range upper bound -- before_ext compares against the
-/ expiry over the whole range, while the only sanctioned time view
-/ is the effective finite lower bound tx[`validity;`from] (CU-089
-/ precedent). The datum-side fraction arithmetic is q-expressible in
-/ principle, but no arm's decisive operands (pool reserves, mint
-/ quantities, output values, license expiry) are reachable from
-/ [tx;datum]. check_integrity's serialization round-trip
-/ (std/integrity.py:8-16) has no locked counterpart; the boundary's
-/ checked decode covers the constructor/field shape only. Per the
-/ KRD-17 ladder the policy therefore states no rule and fails
-/ closed: a 0b result rejects every spend (CU-019/CU-056 posture).
-/ The obligation each arm owes is stated in the policy comments
-/ below and in the lane limitations, not approximated by a
-/ surrogate.
-/
-/ Net acceptance relation: strictly stronger than the source -- the
-/ artifact admits no spend, while the source admits licensed,
-/ correctly balanced add-liquidity, remove-liquidity, swap, and
-/ upgrade spends over a pool UTxO.
-/
-/ PoolStateV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1) declares PoolState
-/ as constrType tag 0 with the four source fields in source order
-/ (182-187): im_pool_params and up_pool_params (nested constructor
-/ records: ImmutablePoolParams 164-169 with the four token-pair
-/ fields; UpgradeablePoolParams 173-178 with fee as a
-/ numerator/denominator rational record, auth_nft as a token pair,
-/ license_policy_id as a byte string, and last_applied_proposal_id
-/ as an integer), global_liquidity_tokens (integer), and spent_for
-/ (optional output reference). Only PubKeyHash and POSIXTime field
-/ spellings are attested on the locked contract, and PoolState
-/ carries neither: the token-pair, byte-string, rational,
-/ nested-record, and option spellings are owned by the module record
-/ and the gaps are recorded in the lane limitations (the adjudicated
-/ CU-011/CU-019/CU-144 module convention, CU-056 sibling). No policy
-/ leg reads any field, so they are declared for datum-shape fidelity
-/ only.
-
-imports:`PlutusV3`PoolStateV1;
-
-/ Pure business logic receives checked TxInfo and PoolState values.
-/ The source's four redeemer arms have disjoint obligations with no
-/ common conjunct, so no rule is stated and every spend rejects.
-poolLogic:{[tx;datum]
-  / AddLiquidity and RemoveLiquidity obligations (348-437): a valid
-  / license input (333-345); the delta sign pinned (364, 383); the
-  / x-y-k expected counter-deposit and LP amount (361-398); the mint
-  / field moves exactly the expected LP amount of exactly the pool's
-  / LP token and nothing else under that policy (35-43, 404-409);
-  / the output value covers the input value plus the expected
-  / deposits (24-32, 411-424); the address is unchanged (427-429);
-  / the output datum is PoolState with global_liquidity_tokens
-  / updated and spent_for set to the spent input's out_ref (430-437).
-  / SwapAsset obligations (440-524): a valid license input; a
-  / positive swap amount (454); a deposit of delta + ceil(fee*delta)
-  / of the given token and a payout of -floor(pool_b -
-  / a*b/(a+delta)) of the other (462-489); no LP token of the pool
-  / minted or burnt (46-55, 491-496); the output value covers the
-  / input value plus the expected change (498-511); the address is
-  / unchanged (513-516); the datum is unchanged except spent_for
-  / (517-524).
-  / PoolUpgrade obligations (527-595): no LP mint or burn (537-542);
-  / the dummy tally's proposal (203-221, 544-550) integrity-checked
-  / (553); old_pool_nft pinned when present (555-562); new params
-  / from the tally or preserved with the bumped proposal id
-  / (564-578); the output address from the tally or preserved
-  / (579-584); the output datum the recomputed PoolState (585-592);
-  / the output value covers the input value (593-595).
-  / The redeemer itself, the mint view, the input/output/value
-  / traversals, the output-datum reads, the license-expiry byte
-  / decode, and the validity-range upper bound are all outside the
-  / locked contract (recorded gaps); a surrogate condition would
-  / state a rule the source does not make, so the policy states
-  / none.
-  require["recorded gap: liquidity-pool transition valid (arm obligations 348-595) (inexpressible operand)";
-    LiquidityPoolTransitionValid[tx;datum]];
-  1b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type. The source's own_datum_unsafe (618) matches the
-/ required-Just decode; the spent-input identity the source recovers
-/ by index with the out_ref assert (620-623) is boundary work.
-compiledValidator:PlutusV3.spendingValidator[
-  PoolStateV1.PoolState;
-  poolLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ OpShin AMM liquidity pool (liquidity_pool.py) on the open-world surface:
+/ PlutusV3.spending[Pool; `data; pool]. The datum is PoolState Constr 0
+/ [ImmutablePoolParams, UpgradeablePoolParams, global_liquidity_tokens,
+/ spent_for] (:181-187) with Token = Constr 0 [policy, name], Fraction =
+/ Constr 1 [numerator, denominator] (opshin std/fractions.py), Nothing =
+/ Constr 6 (opshin prelude.py) and spent_for = TxOutRef Constr 0 or Nothing.
+/ The redeemer PoolAction is read raw through its constructor tag and field list:
+/ SwapAsset 1 [lic, pin, pout, token, amount], AddLiquidity 2 [lic, pin,
+/ pout, deposit], RemoveLiquidity 3 [lic, pin, pout, burn], PoolUpgrade 4
+/ [pin, pout, tally] (:287-323); any other tag or arity rejects (:617,
+/ :642-643). Every non-spending purpose rejects (:604-607, :615).
+/ Shared prefix (:610-625): the input at pool_input_index must carry the
+/ spent out-ref and an output must exist at pool_output_index. A negative
+/ index wraps with the list length as opshin list subscripts do (the `ix`
+/ helper), out of range rejects.
+/ check_integrity (:617-619) is deep: the `touch` conjunct forces the read
+/ of every datum field (bytes lengths, integers, the spent_for variant) and
+/ of the swap token, so a malformed field the arms never read still
+/ rejects. The Token and Fraction decodes are strict (tag and arity).
+/ AddLiquidity / RemoveLiquidity (:348-437): a valid license (:333-345);
+/ delta positive (Add, :364) or negative (Remove, :383); the x-y-k
+/ amounts with floor / ceil division on unnormalised Fractions (`fdiv`,
+/ `cdiv`; Plutus divideInteger floors, the verb % truncates, so floor is
+/ rebuilt out of quotient and remainder); mint exactly the expected LP amount
+/ and nothing else under the LP policy (:35-43, :404-409); the output value
+/ covers input + deposits per entry (:24-32, :411-424); same address
+/ (:427-429); the output datum is the PoolState with the new supply and
+/ spent_for = own out-ref (:430-437).
+/ SwapAsset (:440-524): positive amount (:454); a swap token equal to
+/ token_a takes the first pricing branch, any other token the second
+/ (:462-489); fee = ceil(fee * amount); no LP token of the pool minted or
+/ burnt (:46-55, :491-496); value, address, datum as above (datum
+/ unchanged but spent_for).
+/ PoolUpgrade (:527-595): no LP mint or burn (:537-542); the tally is the
+/ source's declared dummy (:203-221), so the params keep their values with
+/ last_applied_proposal_id + 1 (:564-578), the address is the own address
+/ (:579-584), the output datum is the recomputed PoolState (:585-592), the
+/ value does not decrease (:593-595); no license is read (:640-641).
+/ License (:326-345): the first key under the license policy of the
+/ license input value; the expiry is its bytes 16..32 read big-endian;
+/ before_ext holds when the validity upper bound is below the expiry, or
+/ equal and open; unbounded above or closed at the expiry rejects. The
+/ first key is taken with a fold (an index on the entry list of a Value map
+/ yields the last entry, see LIMITATIONS).
+/ Value check (`valOk`): every entry of the input value, adjusted at the two
+/ pool tokens with the arm's deltas, must be met at the output value; the
+/ two pool tokens are checked on their own as well (absent counts as 0).
+/ Claim: FAITHFUL (see the battery log for the row tallies). Not claimed: a
+/ pool whose token_a equals token_b (the source builds a dict literal with a
+/ repeated key), and a spent output datum that disagrees with the
+/ purpose datum (the ledger makes them equal; the source reads the output
+/ datum, this program the purpose datum).
+imports:`PlutusV3;
+Tok: PlutusV3.constr[0; `pol`tn ! (`bytes;`bytes)];
+Frac: PlutusV3.constr[1; `num`den ! (`int;`int)];
+Imm: PlutusV3.constr[0; `a`b`nft`lp ! (Tok;Tok;Tok;Tok)];
+Upg: PlutusV3.constr[0; `fee`auth`lic`last ! (Frac;Tok;`bytes;`int)];
+Ref: PlutusV3.variant[`Prev`Nil ! (PlutusV3.constr[0; `txid`ix ! (`bytes;`int)]; PlutusV3.constr[6; ()!()])];
+Pool: PlutusV3.constr[0; `im`up`glt`sf ! (Imm;Upg;`int;Ref)];
+Ext: PlutusV3.variant[`Neg`Fin`Pos ! (
+  PlutusV3.constr[0; ()!()];
+  PlutusV3.constr[1; `t ! ,`int];
+  PlutusV3.constr[2; ()!()])];
+Bnd: PlutusV3.constr[0; `pos`inc ! (Ext;`bool)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bnd;Bnd)];
+MK: PlutusV3.map[`bytes;`data];
+ix: {[n;i] $[i < 0; i + n; i]};
+sgn: {[a] $[a < 0; 0 - 1; 1]};
+fdiv: {[a;b]
+  q: a % b;
+  r: a - q * b;
+  $[((r < 0) & (b > 0)) | ((r > 0) & (b < 0)); q - 1; q]};
+cdiv: {[a;b] fdiv[a + b - sgn[b]; b]};
+adj: {[pk;tk;t;dd] $[(pk = t.pol) & (tk = t.tn); dd; 0]};
+valOk: {[pv;nv;ta;da;tb;db]
+  ((PlutusV3.valueQty[nv; ta.pol; ta.tn]) >= ((PlutusV3.valueQty[pv; ta.pol; ta.tn]) + da))
+  & ((PlutusV3.valueQty[nv; tb.pol; tb.tn]) >= ((PlutusV3.valueQty[pv; tb.pol; tb.tn]) + db))
+  & (&/ {[e]
+      pk: PlutusV3.unB[e.k];
+      &/ {[f]
+        tk: PlutusV3.unB[f.k];
+        (PlutusV3.valueQty[nv; pk; tk]) >= ((PlutusV3.unI[f.v]) + (adj[pk;tk;ta;da]) + (adj[pk;tk;tb;db]))}' PlutusV3.unMap[e.v]}' PlutusV3.unMap[pv])};
+mintN: {[tx;lp;n]
+  pm: tx.mint.pol = lp.pol;
+  pt: pm * (tx.mint.tok = lp.tn);
+  (1 = #& pm) & (1 = #& pt) & ((+/ tx.mint.qty * pt) = n)};
+mintNone: {[tx;lp] 0 = #& (tx.mint.pol = lp.pol) * (tx.mint.tok = lp.tn)};
+licOk: {[tx;n;li;lpol]
+  lv: tx.in.val @ ix[n;li];
+  v: Iv $ tx.validity;
+  up: v.hi.pos;
+  pk: lv @ lpol;
+  $[pk.tag ~ `Some;
+    [ ex: PlutusV3.mapFold[0 - 1; {[a;k;w] $[a < 0; PlutusV3.bytesToInt[1b; PlutusV3.slice[16; 16; k]]; a]}; MK $ PlutusV3.mapData[PlutusV3.unMap[pk.v]]];
+      (ex >= 0) & $[up.tag ~ `Fin;
+        $[up.t < ex; 1b; $[up.t = ex; $[v.hi.inc; 0b; 1b]; 0b]];
+        $[up.tag ~ `Neg; 1b; 0b]] ];
+    0b]};
+outOk: {[tx;d;p0;p1;nup;nglt]
+  od: Pool $ tx.out.datum @ p1;
+  ((tx.out.dkind @ p1) = 2)
+  & ((tx.in.addr @ p0) ~ (tx.out.addr @ p1))
+  & (od.im ~ d.im) & (od.up ~ nup) & (od.glt = nglt) & (od.sf ~ (Ref $ tx.in.ref @ p0))};
+pre: {[tx;p0]
+  (tx.in.ref @ p0) ~ tx.spent};
+touch: {[d;st]
+  si: d.glt + d.up.last + d.up.fee.num + d.up.fee.den;
+  sl: (PlutusV3.len[d.im.a.pol]) + (PlutusV3.len[d.im.a.tn]) + (PlutusV3.len[d.im.b.pol]) + (PlutusV3.len[d.im.b.tn])
+    + (PlutusV3.len[d.im.nft.pol]) + (PlutusV3.len[d.im.nft.tn]) + (PlutusV3.len[d.im.lp.pol]) + (PlutusV3.len[d.im.lp.tn])
+    + (PlutusV3.len[d.up.auth.pol]) + (PlutusV3.len[d.up.auth.tn]) + (PlutusV3.len[d.up.lic])
+    + (PlutusV3.len[st.pol]) + (PlutusV3.len[st.tn]);
+  sf: $[d.sf.tag ~ `Prev; (PlutusV3.len[d.sf.txid]) + d.sf.ix; $[d.sf.tag ~ `Nil; 0; 0 - 1]];
+  ((si > 0 - 1) | (si < 0)) & (sl >= 0) & (sf >= 0)};
+pool: {[tx;d;r;own]
+  t: PlutusV3.unConstrTag[r];
+  fs: PlutusV3.unConstrFields[r];
+  shape: $[t = 1; (#fs) = 5; $[t = 4; (#fs) = 3; $[(t = 2) | (t = 3); (#fs) = 4; 0b]]];
+  n: #tx.in.ref;
+  p0: ix[n; PlutusV3.unI[fs @ $[t = 4; 0; 1]]];
+  p1: ix[#tx.out.addr; PlutusV3.unI[fs @ $[t = 4; 1; 2]]];
+  lic: PlutusV3.unI[fs @ 0];
+  dl: $[t = 4; PlutusV3.unI[fs @ 2]; PlutusV3.unI[fs @ $[t = 1; 4; 3]]];
+  iv: tx.in.val @ p0;
+  pa: PlutusV3.valueQty[iv; d.im.a.pol; d.im.a.tn];
+  pb: PlutusV3.valueQty[iv; d.im.b.pol; d.im.b.tn];
+  st: $[t = 1; Tok $ fs @ 3; d.im.a];
+  isA: $[t = 1; st ~ d.im.a; 0b];
+  mt: $[t = 2; fdiv[d.glt * dl; pa]; $[t = 3; dl; 0]];
+  ft: $[t = 1; dl + cdiv[d.up.fee.num * dl; d.up.fee.den]; 0];
+  da: $[t = 2; dl;
+      $[t = 3; cdiv[dl * pa; d.glt];
+      $[t = 1; $[isA; ft; 0 - fdiv[(pa * (pb + dl)) - (pa * pb); pb + dl]];
+      0]]];
+  db: $[t = 2; (fdiv[dl * pb; pa]) + 1;
+      $[t = 3; cdiv[dl * pb; d.glt];
+      $[t = 1; $[isA; 0 - fdiv[(pb * (pa + dl)) - (pa * pb); pa + dl]; ft];
+      0]]];
+  dlOk: $[t = 3; dl < 0; $[t = 4; 1b; dl > 0]];
+  hasMint: (t = 2) | (t = 3);
+  licOkv: $[t = 4; 1b; licOk[tx; n; lic; d.up.lic]];
+  nup: $[t = 4; d.up , (`last ! ,(d.up.last + 1)); d.up];
+  shape & (touch[d;st]) & dlOk & (pre[tx;p0]) & licOkv & ($[hasMint; mintN[tx; d.im.lp; mt]; mintNone[tx; d.im.lp]])
+  & (valOk[iv; tx.out.val @ p1; d.im.a; da; d.im.b; db]) & (outOk[tx;d;p0;p1;nup;d.glt + mt])};
+validator: PlutusV3.spending[Pool; `data; pool];
+PlutusV3.export[`validator; validator];

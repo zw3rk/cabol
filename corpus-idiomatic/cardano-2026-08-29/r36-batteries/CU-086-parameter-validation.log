@@ -1,14 +1,94 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-086-parameter-validation.log
 unit: CU-086-parameter-validation  corpus-row: CC-0086
-oracle: {"blob_sha": "1c75a0e7d84c8672917ee9cfaa56ee0cbaed195d", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "wrapper family on-chain leg (parameter-validation.ak:179-299); the checker refuses the blake2b_224 preimage call (KRD-06)", "path": "lib/aiken-design-patterns/parameter-validation.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 115, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 115, column 18: unknown PlutusV3 entry `PlutusV3.anyValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "1c75a0e7d84c8672917ee9cfaa56ee0cbaed195d", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "wrapper parameter-validation.ak:179-188 with ParameterizedRedeemer (:171-174), instantiated as one spend handler: hashed_parameter (:180) is the script parameter, parameter_serialiser (:181) is serialise of the ByteArray, validator_function (:183) is the doc example wallet rule (:4-6): the param signs; the library declares no validator of its own, so the instance is the verdict oracle", "path": "lib/aiken-design-patterns/parameter-validation.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-086-parameter-validation.params.json
+compile default exit=0
+  diag: 29 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 56 backend warnings [BE-UPLC-STRUCT-W]
+row accept-hash-ok-wallet-signed  expect=accept artifact=accept
+  why: source accepts: blake2b_224(serialiser(param)) == hashed_parameter holds (parameter-validation.ak:186) and the callback validator_function(param, redeemer) (parameter-validation.ak:187) holds: the wallet param signs
+  arg-sha: 40aa5b089bd49960632e65187af5b7c72ea8a90f6fa5a3c69a8cd76553fadea9
+  default=accept o1=accept OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row accept-extra-signers  expect=accept artifact=accept
+  why: source accepts: the callback is a membership test of the param among the signatories (parameter-validation.ak:187); other signers are irrelevant
+  arg-sha: bea32d74b6f9232adaaaafeccd87555cef915b416b422140abc59abad39a5016
+  default=accept o1=accept OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row accept-inner-redeemer-list  expect=accept artifact=accept
+  why: source accepts: the inner redeemer is passed through to the callback (parameter-validation.ak:185,187) and is any Data here: a List
+  arg-sha: 67ea60fa59575bfa3d3fe57275abc79674ceb7213f79bbbf643d478aa12e69d0
+  default=accept o1=accept OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row accept-inner-redeemer-constr  expect=accept artifact=accept
+  why: source accepts: the inner redeemer is an arbitrary Data, here a Constr 1 (parameter-validation.ak:185,187)
+  arg-sha: 1008952f26770d57aa154d329805dae7889b969ba9ee830170f2fe0c44339e4d
+  default=accept o1=accept OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-param-hash-mismatch-wallet-signs  expect=reject artifact=reject
+  why: source rejects: blake2b_224(serialiser(param)) == hashed_parameter (parameter-validation.ak:186) is false for another wallet, although that wallet signs; the expect fails before the callback runs
+  arg-sha: 5238abc8b8b6e8915264d7973b7f88826ec27f91e28070451b3e5b7d48b63315
+  default=reject o1=reject OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-param-hash-mismatch-original-signs  expect=reject artifact=reject
+  why: source rejects: the resolved param W2 hashes to a different digest than hashed_parameter (parameter-validation.ak:186) even though the baked-in wallet signs
+  arg-sha: 16c4d36ddd32ab63f869728a247ad184ee2976cc1b1d58a2b24e7e6ba12142a8
+  default=reject o1=reject OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-param-empty  expect=reject artifact=reject
+  why: source rejects: the empty ByteArray hashes to a different digest than hashed_parameter (parameter-validation.ak:186)
+  arg-sha: c109c95c59249202d91cddd0b812c01b09efa43fe0327b29a3ff0fc4f49e8cca
+  default=reject o1=reject OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-hash-ok-no-signer  expect=reject artifact=reject
+  why: source rejects: the hash leg holds (parameter-validation.ak:186) but the callback (parameter-validation.ak:187) finds no signature of the param
+  arg-sha: 037c461f8d46d93ae364cb5a09c844ce9aaa7196b52ab4561f2b96e472de03fd
+  default=reject o1=reject OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-hash-ok-other-signer  expect=reject artifact=reject
+  why: source rejects: the hash leg holds (parameter-validation.ak:186) but only another wallet signs, so the callback (parameter-validation.ak:187) is false
+  arg-sha: bb7e8ac6a7c4392e28d0e220c62582d3c3e6129e32052fa15d9f5dad851d6f63
+  default=reject o1=reject OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-param-wrong-kind-int  expect=reject artifact=reject
+  why: source rejects: the param field of ParameterizedRedeemer<ByteArray, _> (parameter-validation.ak:171-174,185) is an Int; the spend redeemer cast fails
+  arg-sha: d232488ff31937669a56e66351380c0e4d33bb938f15fd6f3f84aa72451812d7
+  default=reject o1=reject OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-redeemer-fewer-field  expect=reject artifact=reject
+  why: source rejects: Parameter<p> shaped Constr 0 [param] (parameter-validation.ak:239-241) is missing the redeemer field of ParameterizedRedeemer (parameter-validation.ak:171-174,185)
+  arg-sha: 67fc6afe9f1b37bf98712ce8e784107706932d3675b97b66eeb1abadaea6a3de
+  default=reject o1=reject OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-redeemer-tag-variant  expect=reject artifact=reject
+  why: source rejects: ParameterizedRedeemer is the single Constr 0 record (parameter-validation.ak:171-174); Constr 1 does not decode at the destructuring (:185)
+  arg-sha: dfd9e1d22e7c7970841e930d26bc018364839241f435be0645c1ae83bcfcc975
+  default=reject o1=reject OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-redeemer-bare-int  expect=reject artifact=reject
+  why: source rejects: a bare Int is not a ParameterizedRedeemer record (parameter-validation.ak:171-174,185)
+  arg-sha: 63ce3397d22d567a2b0e97addd352db6092dc155a307b3e72dfde89b3f9a6d57
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-redeemer-bare-bytes  expect=reject artifact=reject
+  why: source rejects: a bare ByteArray is not a ParameterizedRedeemer record (parameter-validation.ak:171-174,185)
+  arg-sha: ab50c6038ab6dd643e58b39abda8fa080a58d6d11eb9e78c739764d978ddd0e7
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((B_#a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1))_failed:_expected_Constr,_got_non-tagged_data
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-wrong-purpose-minting  expect=reject artifact=reject
+  why: source rejects: the instance is a spend handler only (parameter-validation.ak:179-188 wrapped by spend); a minting purpose has no handler
+  arg-sha: b2da4c64e24866345b86a8d66753fca4d6db36721e050a70d836a77334a2beb3
+  default=reject o1=reject OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+row reject-wrong-purpose-rewarding  expect=reject artifact=reject
+  why: source rejects: the instance is a spend handler only; a rewarding purpose has no handler
+  arg-sha: 2881b0a6347f1dd4cc2700ce237e8fd5c01b592402f33546d7de4814675b53c7
+  default=reject o1=reject OK
+  encode: Redeemer ParameterizedRedeemer Constr 0 [B param, Data redeemer] (parameter-validation.ak:171-174, parameter-validation.ak:185); def: pub type ParameterizedRedeemer<p, r> { param: p, redeemer: r } (parameter-validation.ak:171-174); def: let ParameterizedRedeemer { param, redeemer } = outer_redeemer (parameter-validation.ak:185); hashed_parameter is the script parameter hashedParam from the sidecar (parameter-validation.ak:180)
+rows_tested=16 accepts_matched=4 rejects_matched=12
 
 RESULT: CLAIM-VERIFIED

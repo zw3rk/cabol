@@ -38,10 +38,8 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 280, column 5-line 280, column 29: unknown function `ApplyPoolKeepsPoolOutput`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- Wave 3f (PARTIAL): command `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen karda binary /tmp/w3f-tools/karda-da5efcf70; exit 0 (check), 0 (compile default), 0 (compile -O1).
+- Wave 3f battery: 39-row, 6 original accepts, 33 original rejects, 37 MATCH + 2 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-045-minswap-stableswap.log). Example accept rows wfee-accept and upd-stake-credential-changed; example reject rows wfee-fee-underpaid and upd-value-changed; the DIFF rows are applypool-withdraw-batch-diff (ApplyPool not modelled) and wfee-extra-script-redeemer-diff (no redeemers-map size view). Verdicts were derived from validators/pool_validator.ak:15-326 and :1171-1198, lib/stableswap/types.ak and lib/stableswap/utils.ak.
 
 ## cardalog
 

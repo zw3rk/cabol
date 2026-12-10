@@ -27,10 +27,10 @@
 - diagnostic: ok (Spending, 24 predicate(s))
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 188, column 5-line 188, column 35: unknown function `PayoutSettlesHighestBidToOwner`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3f karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 125-row, 43 original accepts, 82 original rejects, 125 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-149-plutus-apps-use-case-sealed-bid-auction.log). Example accept row acc-reveal-first; example reject row rej-reveal-seal-without-sign-byte. Verdicts were derived from SealedBidAuction.hs:170-240 and the pinned machinery (OnChain.hs:114-141, V2.hs:43-125), not from the artifact; rows were authored for this unit and spot-checked against the source.
+- (retired form, superseded w3f) the earlier exit 1 / KARD-E2905 refusal record is withdrawn.
 
 ## pascard
 

@@ -33,10 +33,9 @@
 - diagnostic: historical closed-world refusal [ABAS-E2103] (superseded by the open-world re-expression)
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 243, column 5-line 243, column 34: unknown function `EscrowTimeoutRefundsDepositor`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check` and `karda compile` of the artifact at default and `-O 1` (frozen compiler, pinned pluc `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`), driven by `KARDA_BIN=<karda> python3 scripts/test/family/regen_karda_battery_logs.py CU-174-marlowe-example-escrow-with-collateral`.
+- mechanical state: compiled-and-evaluated. Live battery r36-batteries/CU-174-marlowe-example-escrow-with-collateral.json: 35 rows, every artifact verdict equals the pluc verdict at default and -O1 (31 MATCH + 4 disclosed DIFFs: 8 original accepts, 27 original rejects), claim PARTIAL.
+- checker: `scripts/test/family/check_karda_corpus_records.py --check --units CU-174`. The original is a marlowe-cli YAML scenario: the unit-wire rule derives no shapes for a `.yaml` source (unsupported wire extension), so the datum-carrying rows cannot be wired by this unit's files alone; the datum type MarloweData lives in the pinned Semantics.hs (420-425, 1039), not in the scenario file.
 
 ## cardalog
 

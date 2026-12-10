@@ -1,14 +1,222 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-128-muesliswap-pool-contracts.log
 unit: CU-128-muesliswap-pool-contracts  corpus-row: CC-0128
-oracle: {"blob_sha": "7e75df13a033fdd57de10e5fadb4e6e9d9f5d83b", "commit": "19f5418d385f698b5caa758b5dc9804d52e89aed", "note": "spend DirectSwap/ApplyPool; both legs fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-128-muesliswap-pool-contracts.prefail.karda", "path": "dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs", "repo": "MuesliSwapTeam/muesliswap-cardano-pool-contracts", "sha256": "7879dad21ac9261398fd5c932ed511f07db67eb07037310023e5ad1aadcfcbe7"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 259, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 259, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "7e75df13a033fdd57de10e5fadb4e6e9d9f5d83b", "commit": "19f5418d385f698b5caa758b5dc9804d52e89aed", "note": "mkPoolValidator OnChain.hs:105-123 with validateDirectSwap :137-238 and validateApplyPool :254-390, the PoolParams script parameters (Types.hs:53-60), PoolDatum and PoolRedeemer (Types.hs:24-48), the helpers of ConstantProductPool/Utils.hs and Utils/OnChainUtils.hs and the OrderDatum type (BatchOrder/Types.hs:46-55) read at the pinned commit; a PlutusV2 script re-expressed on the PlutusV3 wire", "path": "dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs", "repo": "MuesliSwapTeam/muesliswap-cardano-pool-contracts", "sha256": "7879dad21ac9261398fd5c932ed511f07db67eb07037310023e5ad1aadcfcbe7"}
+claim: PARTIAL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-128-muesliswap-pool-contracts.params.json
+compile default exit=0
+  diag: 935 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 937 backend warnings [BE-UPLC-STRUCT-W]
+row accept-direct-swap-a-to-b  expect=accept artifact=accept
+  why: source accepts: DirectSwap with the pool value of 5 non-zero entries, the NFT, factory coin and LP quantity kept, no mint, a fee-adjusted constant-product bound met by the minimal reserve B, an unchanged datum, a swapper license whose deadline is after the validity range and no batcher input (OnChain.hs:137-238)
+  arg-sha: 07e84e6aba59e5f08d27e57b06ae03adc58016b32aaf2c9ccd0d0dc8c86c6ffb
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-constant-product-one-short  expect=reject artifact=reject
+  why: source rejects: reserve B one below the minimal value breaks the constant-product bound (checkSwap, OnChain.hs:207-224)
+  arg-sha: f5142799713d7fe631381b6ae0619c659d62d4fa249e4737025406a0b528854a
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row accept-direct-swap-more-b-left  expect=accept artifact=accept
+  why: source accepts: leaving more reserve B than the minimum still meets the bound (OnChain.hs:207-224)
+  arg-sha: bb8ad00ca717232ae1358b277d0dd2b3df0d299d2c1ba0a25e1d5a407bfd1875
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-reserve-b-zero  expect=reject artifact=reject
+  why: source rejects: newB > 0 is required (OnChain.hs:207-212)
+  arg-sha: fd8d11c73cc60aa5382679835f81ea03d2b7b35920464d794c5754ce5ef4a016
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row accept-direct-swap-unchanged-reserves  expect=accept artifact=accept
+  why: source accepts: equal reserves give inA = inB = 0 and the product equals the old product (OnChain.hs:207-224)
+  arg-sha: c55d8f3630f32a582865ea448e3670167e18a47f6b7784833c7a5b5875030926
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row accept-direct-swap-b-to-a  expect=accept artifact=accept
+  why: source accepts: the symmetric swap adding coin B, inB = 50000 and inA = 0 (OnChain.hs:207-224)
+  arg-sha: 8c9e21584ac137bbe13faabef87defb99cf38ad33b98362b5a58d56e2c54db4a
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-b-to-a-one-short  expect=reject artifact=reject
+  why: source rejects: reserve A one below the minimum breaks the bound (OnChain.hs:207-224)
+  arg-sha: 22d3014f62bc120f713aaf890b8c80b6fb7b4e58d37766eda11577e867c497af
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row accept-direct-swap-datum-fee-changed  expect=accept artifact=accept
+  why: source accepts: the PoolDatum Eq compares coin A, coin B and total liquidity only, the output fee may differ (Types.hs:34-39)
+  arg-sha: 651d748defd72ef44138d47c9628a58ea5f26fa111cc5b9699a7c6eb5ac2fd41
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-datum-total-changed  expect=reject artifact=reject
+  why: source rejects: datum == outputPoolDatum fails on a changed total liquidity (OnChain.hs:236, Types.hs:34-39)
+  arg-sha: 315502fef1c5b107e77ef02951d50c1b46c36664f20090d3b272211b1d2cfe01
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-datum-coin-b-changed  expect=reject artifact=reject
+  why: source rejects: datum == outputPoolDatum fails on a changed coin B (OnChain.hs:236)
+  arg-sha: 0aab852bbdc9600db29ee89b6fbedbebc109eb4f9e2ededf3497bba882b7655d
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-datum-coin-a-changed  expect=reject artifact=reject
+  why: source rejects: datum == outputPoolDatum fails on a changed coin A (OnChain.hs:236)
+  arg-sha: be905580968369af82a62690deaaaa7f3d9e3cfe4d4bcd7ba7cc3f34c8a2c159
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-no-pool-output  expect=reject artifact=reject
+  why: source rejects: no output at the own address holding the pool NFT, error () (OnChain.hs:168-174)
+  arg-sha: b0c72ac88469a3586d210305d38fe90ad56154c6f5337b106af6a293cd244305
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-two-pool-outputs  expect=reject artifact=reject
+  why: source rejects: two outputs at the own address holding the pool NFT, the list is not a singleton (OnChain.hs:168-174)
+  arg-sha: 09c489902060ae0d8b8721c836ca55e3f14a711ec0348630464f106723c54af3
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-pool-output-other-address  expect=reject artifact=reject
+  why: source rejects: the pool output must sit at the own address (OnChain.hs:168-174)
+  arg-sha: 4d6aa99cf54afeeb095dc32728f389674612cc5349ab69c321fa44e629b8c3ac
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-factory-coin-out-missing  expect=reject artifact=reject
+  why: source rejects: factoryCoinOut == 1 fails (OnChain.hs:196-198, 232)
+  arg-sha: 71afb19b75c752a43d75cfadebffb07cfa28477a7a72cde2d3423c8f82b87cd4
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-factory-coin-out-two  expect=reject artifact=reject
+  why: source rejects: factoryCoinOut == 1 fails for quantity 2 (OnChain.hs:232)
+  arg-sha: 74252fe381318926f2f3e3e3a4f108f81c13c090ad67fc5bc7af0e6f7ea3e3d7
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-factory-coin-in-missing  expect=reject artifact=reject
+  why: source rejects: factoryCoinIn == 1 fails (OnChain.hs:231)
+  arg-sha: 0179e226de1e2f9c9652c8885a7f362adfa0ac27de0c1bd8f29defd54ce7fc12
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-lp-changed  expect=reject artifact=reject
+  why: source rejects: lpCoinIn == lpCoinOut fails (OnChain.hs:233)
+  arg-sha: b698ccaeeb38be3e87f27abec41738e60921d2ce832111bbb926a2eee9e135b5
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-lp-removed  expect=reject artifact=reject
+  why: source rejects: lpCoinIn == lpCoinOut fails and the value has 4 entries instead of 5 (OnChain.hs:233, OnChainUtils.hs:29-43)
+  arg-sha: 2541ac43367580652f4a20b9f17363e16d817017508a8b18c353f345a23e13c9
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-pool-value-extra-token  expect=reject artifact=reject
+  why: source rejects: assertPoolValue needs exactly 5 entries, a 6th token fails (OnChainUtils.hs:29-43)
+  arg-sha: 12e439b9885c0c2e38889cd19679155cb7953cec59aa65e17af6eb056746da91
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-nft-quantity-two-out  expect=reject artifact=reject
+  why: source rejects: no output holds the input NFT with quantity 1 (OnChain.hs:168-174)
+  arg-sha: ccb976f0186d1afe899e7114d53699ea1ff06a0655985d68e62d79ebd8ab1c77
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-second-nft-on-output  expect=reject artifact=reject
+  why: source rejects: poolNFTOf of the output fails with two quantity-1 tokens under the NFT policy (ConstantProductPoolNFT/Utils.hs:15-20)
+  arg-sha: f2e1d964ff7cb5d1f06cd2bd341065fc5af4dff1c5ba9cc0838e12792eb75cfb
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-mint-nonempty  expect=reject artifact=reject
+  why: source rejects: txInfoMint == mempty fails (OnChain.hs:234)
+  arg-sha: 449b4e3fa12c73a965b6c7ba94def6e1eeb06a16821010ef33bc8cea0558d432
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row accept-direct-swap-mint-zero-entry  expect=accept artifact=accept
+  why: source accepts: a zero-quantity mint entry is equal to mempty under the PlutusTx Value Eq (OnChain.hs:234)
+  arg-sha: 34e8f155daa745fe9749d8fa41abf3d3a50f6fbc042ef1efeac1f3a0296d6c06
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row accept-direct-swap-license-deadline-equals-exclusive-upper  expect=accept artifact=accept
+  why: source accepts: the exclusive upper bound 2000 equals the license deadline 2000, upperBound h > t holds when the range bound is open (licenseDeadline, OnChain.hs:237)
+  arg-sha: a52f79d4dcbbc89b393619b89a5f6755d9ce93a6c1c242bac94a99b5dcf3f5b1
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-license-deadline-equals-closed-upper  expect=reject artifact=reject
+  why: source rejects: with a closed upper bound 2000 equal to the deadline the interval is not entirely before it (OnChain.hs:237)
+  arg-sha: da54116faa25dd10d02dce0e11cdb551aabb5bb388825c5089155a68e73c2a5b
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-license-expired  expect=reject artifact=reject
+  why: source rejects: the license deadline 1999 is before the validity upper bound (OnChain.hs:237)
+  arg-sha: 848647e33efffae19be1d316fe3684db5f581d3c56599c64d4ee5378467cd182
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-unbounded-upper  expect=reject artifact=reject
+  why: source rejects: after needs a finite upper bound (OnChain.hs:237)
+  arg-sha: d0f85d077ec3f21251283cbc1d4d7c555f6ec7b821dc41ab4234c3608c584fdd
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-license-two-tokens  expect=reject artifact=reject
+  why: source rejects: licenseDeadline needs exactly one token under the license policy (OnChainUtils.hs:89-98)
+  arg-sha: b85cb5665fd0c601957bdc5b0bbef73bb5864b7025dd78f143a2abfa339ba6c0
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-license-wrong-policy  expect=reject artifact=reject
+  why: source rejects: the license input holds no token under the swapper license policy (OnChainUtils.hs:89-98)
+  arg-sha: 4055bf0371582b2d2e6e7ee174011715b2a44b3f697bb89c49ac792a3455808a
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-license-index-out-of-range  expect=reject artifact=reject
+  why: source rejects: txInputs !! licenseIndex is out of range (OnChain.hs:213)
+  arg-sha: 3b6376495d07d1c8678d68e35b073779d33b2f3eb900c220674ff2712b343eb9
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-license-index-negative  expect=reject artifact=reject
+  why: source rejects: txInputs !! with a negative index errors (OnChain.hs:213)
+  arg-sha: 317b8190f3812bc2b827bb937825bd1af88ff531046820d0c55612bba3ad02b0
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row accept-direct-swap-input-with-unrelated-datum  expect=accept artifact=accept
+  why: source accepts: an input datum that does not decode as OrderDatum is not a batcher input (Utils.hs:76-86)
+  arg-sha: 9fc91e459b7984f7a1cd3efcda6828dc984dba874ca03f9adbf9f8d79f438c32
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-direct-swap-batcher-input-present  expect=reject artifact=reject
+  why: source rejects: an input whose inline datum decodes as OrderDatum with script version MuesliSwap_AMM is a batcher input (hasNoInputFromBatcher, Utils.hs:76-86)
+  arg-sha: 29692260aaaa408c2a969cdc1bd0a13ae339e1f4cc836e33a508c9d4ac91b094
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row accept-direct-swap-input-other-order-version  expect=accept artifact=accept
+  why: source accepts: an OrderDatum of another script version is not a batcher input (Utils.hs:76-86)
+  arg-sha: 7486a068c003be47dc52813dbc4704645d4364965d04d355eafeda9eb0575b4e
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row accept-direct-swap-input-datum-hash-ignored  expect=accept artifact=accept
+  why: source accepts: only inline datums are inspected (Utils.hs:76-86)
+  arg-sha: e6b2dcc3a47b0a2f3141eb642a96796f1231998b46b6fbc2f06f6729be5df9db
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row accept-direct-swap-input-order-version-in-hash-datum  expect=accept artifact=accept
+  why: source accepts: a datum hash input is never a batcher input (Utils.hs:80-83)
+  arg-sha: e6b2dcc3a47b0a2f3141eb642a96796f1231998b46b6fbc2f06f6729be5df9db
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-wrong-purpose-minting  expect=reject artifact=reject
+  why: source rejects: findOwnInputV2 needs a Spending purpose, otherwise Nothing and error () (Utils.hs:94-101, OnChain.hs:172-174)
+  arg-sha: 965964df45c62cf132a35748e90fffc16a1c849ad1066799fad5b4e5e0c58ecd
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-no-datum  expect=reject artifact=reject
+  why: source rejects: unsafeFromBuiltinData @PoolDatum fails without a datum (OnChain.hs:122)
+  arg-sha: 8354998ed9c6328cc6ed69db7f63e20127a6a16097967f6d4fbeee23bed39f62
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row reject-redeemer-unknown-constructor  expect=reject artifact=reject
+  why: source rejects: unsafeFromBuiltinData @PoolRedeemer fails on constructor 5 (OnChain.hs:123)
+  arg-sha: 6cec88cdba48f19bedc44f28ea1e7ee2e64b6d7c09fb04850248dfddec86ff9d
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row diff-direct-swap-output-datum-by-hash  expect=accept artifact=reject
+  why: source accepts: mustFindScriptDatum reads an OutputDatumHash datum from txInfoData (OnChainUtils.hs:60-66); the artifact reads inline datums only and rejects
+  arg-sha: 0abc4a6c191f74b8d2e8dbdd16e5e10eb2c10036b2ccf6ba6c1efabef5add6a5
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row diff-apply-pool-no-orders  expect=accept artifact=reject
+  why: source accepts: ApplyPool with the batcher signing, its license after the range, the pool unchanged and no user order inputs or outputs (validateApplyPool, OnChain.hs:254-390); the artifact does not state ApplyPool and rejects
+  arg-sha: 821b6e69f9af01656f926ddfd6abeeb8cb9c9f27e0993539ee59535643393525
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+rows_tested=42 accepts_matched=13 rejects_matched=29
 
 RESULT: CLAIM-VERIFIED

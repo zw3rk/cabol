@@ -1,14 +1,639 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-149-plutus-apps-use-case-sealed-bid-auction.log
 unit: CU-149-plutus-apps-use-case-sealed-bid-auction  corpus-row: CC-0149
-oracle: {"blob_sha": "791630e36633383320469b1539c2115a23938b39", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend PlaceBid/RevealBid/Payout; all arms fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-149-plutus-apps-use-case-sealed-bid-auction.prefail.karda", "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 194, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 194, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "791630e36633383320469b1539c2115a23938b39", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "state-machine transition SealedBidAuction.hs:170-240 compiled into mkValidator through SM.mkStateMachine Nothing (SealedBidAuction.hs:245, isFinal Finished :246-248); the pinned machinery StateMachine/OnChain.hs:114-141 (findOwnInput S0, transition, S3 final state value zero, S5 checkScriptContext of the constraints plus the new state as an inline datum) and the constraint checker Ledger/Tx/Constraints/OnChain/V2.hs:43-125 (MustPayToAddress = vl leq valuePaidTo addr plus some output with the inline datum, MustValidateInTimeRange = toPlutusInterval contains the validity range, ValidityInterval.hs:61-110); verdicts derived by reading the transition and the pinned machinery, not by running the artifact; rows authored for this unit (no sibling battery existed) and spot-checked against the source", "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319"}
+claim: FAITHFUL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-149-plutus-apps-use-case-sealed-bid-auction.params.json
+compile default exit=0
+  diag: 3569 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 6248 backend warnings [BE-UPLC-STRUCT-W]
+row acc-place-first-bid  expect=accept artifact=accept
+  why: PlaceBid on Ongoing []: the bidder has no seal yet (:179), the validity upper bound 998 is below apEndTime - 1 = 999 (:180), the new state Ongoing [bid] is carried inline and the machine value is re-locked at the whole address (:182-186) // mustPayToTheScriptWithInlineDatum newData value (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137-139), vl `leq` valuePaidTo (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124)
+  arg-sha: 76c131077645d4b056e23813518445ce7f0fb739168863a4e6cb4d73846fe2b6
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-place-second-bid-prepended  expect=accept artifact=accept
+  why: PlaceBid by a second bidder: the new seal is consed in front of the old list (:183) // the bidder differs from every recorded bidder (:179)
+  arg-sha: 6af107a006a04d077cd7212cdbe015b92a03aee0bd9c4cd3a709403080e8ca96
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-place-upper-open-at-fence  expect=accept artifact=accept
+  why: upper bound Finite 999 exclusive equals apEndTime - 1: lessThan is contained (UpperBound 999 False <= UpperBound 999 False, plutus-tx-constraints/src/Ledger/Tx/Constraints/ValidityInterval.hs:78-82, plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:88-91)
+  arg-sha: 723ce739683cea6ed33c8e918a4f2073f97518e096367de3262b59cefe31f3d5
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-place-upper-closed-below-fence  expect=accept artifact=accept
+  why: upper bound Finite 998 closed lies below apEndTime - 1 (:180)
+  arg-sha: 76c131077645d4b056e23813518445ce7f0fb739168863a4e6cb4d73846fe2b6
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-place-lower-unbounded  expect=accept artifact=accept
+  why: the lessThan fence puts no condition on the lower bound (NegInf <= any lower bound, plutus-tx-constraints/src/Ledger/Tx/Constraints/ValidityInterval.hs:78-82)
+  arg-sha: 34df0cf39bd4614d5ee72b2a888c257b1323a862f1bb6c59eb6fb4b6b9450d81
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-place-value-grows  expect=accept artifact=accept
+  why: vl `leq` valuePaidTo: the own address is paid more lovelace than the machine value (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124)
+  arg-sha: 9b48d93cb5cf26d91dab227f08d58d54119a60f5b755efc700000c8c19cda8c9
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-place-value-split-datum-elsewhere  expect=accept artifact=accept
+  why: valuePaidTo sums the outputs at the own address while the inline datum may sit on ANY output (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:114-118, 123-124): the state datum rides a 1-lovelace output at another address, the value is paid at the script address without a datum
+  arg-sha: 5c90148d754a8204980260e6e9ebcd68dd44fbdb7d6d756dadb3a1cedfa34856
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-place-value-split-across-outputs  expect=accept artifact=accept
+  why: valuePaidTo sums every output at the own address: lovelace and the token ride separate outputs, the datum is on the first
+  arg-sha: f9f15db05ff2c6fb5a0da3193ed6c13c6f39fe4177739c05580641ecab491427
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-place-foreign-inline-datums-ignored  expect=accept artifact=accept
+  why: checkOutput compares an output inline datum only with the new state (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:114-118): garbage inline datums on other outputs are not examined
+  arg-sha: 1634d9099ef8ecfcbbc8c025a42a649455c2cc50c6e8cc8ef09dc4f569e0997f
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-place-ignores-signatures  expect=accept artifact=accept
+  why: auctionTransition has no signature constraint (:179-186): a transaction without signatories places a bid
+  arg-sha: 76c131077645d4b056e23813518445ce7f0fb739168863a4e6cb4d73846fe2b6
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-place-new-datum-and-staked-script-address  expect=accept artifact=accept
+  why: the own address is the spent input address: an input at a script address WITH a staking part is re-locked at that whole address
+  arg-sha: 8b8916ecddd0c89e8e017879f0d6227e02ce5a43f145dd0120384eff76f88e36
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-duplicate-bidder  expect=reject artifact=reject
+  why: sealedBidBidder bid is already among the bidders (:179): the guard fails and the catch-all rejects (:240)
+  arg-sha: c7c3c9a3df719dc93fd9519273eabbecd7b336bbdfbb338eefba60781bf720ea
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-duplicate-bidder-same-seal  expect=reject artifact=reject
+  why: an identical seal from the same bidder is a duplicate bidder (:179)
+  arg-sha: dc7786e41122cb4674087eefa0fd1c66d4b833b96a553e737f1bed8108318e72
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-upper-closed-at-fence  expect=reject artifact=reject
+  why: upper bound Finite 999 closed: UpperBound 999 True <= UpperBound 999 False is False (plutus-tx-constraints/src/Ledger/Tx/Constraints/ValidityInterval.hs:78-82, plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:88-91)
+  arg-sha: a998ef6f3c016900dc6e1cd8df1fbb0dca3e80835bd5a0fb8a0b0ab86d86d5a7
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-upper-open-at-endTime  expect=reject artifact=reject
+  why: upper bound Finite 1000 exclusive is past apEndTime - 1 (:180)
+  arg-sha: e013012ef35f9b957660cd39a489f373e453cf92efd86c58b5844f109c67ca45
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-upper-posinf  expect=reject artifact=reject
+  why: an unbounded upper bound is not contained in lessThan (:180)
+  arg-sha: 7bdc781b58e02e885bf8b46996d9956666368da7cac07180c43c8e9e6d75c038
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-upper-past-payout  expect=reject artifact=reject
+  why: a validity range inside the reveal window does not satisfy the bidding fence (:180)
+  arg-sha: 90e11943f18975859c7592a0c97fe0897946ac4facf8182b9085f32c7c5d63f9
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-state-unchanged  expect=reject artifact=reject
+  why: the new state must be Ongoing (bid : bids) (:183-184): re-locking the old datum carries no output with the new state
+  arg-sha: 8fd620e914d2c75017868b8ee12ec7427d873133a48adc71981e1b37aa522052
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-bid-appended-not-prepended  expect=reject artifact=reject
+  why: the new seal is consed to the FRONT of the list (:183): an appended list is another datum
+  arg-sha: d2fb67e2962d3f6ecc6272cef274f30b217c96026d4ae6f32264ad23f09349fb
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-old-seal-dropped  expect=reject artifact=reject
+  why: the datum carries Ongoing (bid : bids) with every old seal (:183)
+  arg-sha: 6256792e68c6ce7318459e23f4b289cecab64bbed5c5def11f1b8aa4c4a8eebc
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-other-bid-in-state  expect=reject artifact=reject
+  why: the datum records a different seal than the redeemer bid (:183)
+  arg-sha: 70de6a15bf5169b81af1f9df6aab1ea7967ea06e2567957fbd6c6bebc7579a4c
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-value-short-lovelace  expect=reject artifact=reject
+  why: vl `leq` valuePaidTo fails: one lovelace short (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124)
+  arg-sha: 586e6ba2bf06716b3291aaee2868b81852212696fa1f47a6330e666c20a45501
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-value-short-token  expect=reject artifact=reject
+  why: vl `leq` valuePaidTo fails: the auctioned token is not re-locked (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124)
+  arg-sha: 713e33514bda50423f16b8769a98841766378d40e3ad4c0735918b1894e485c7
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-continuation-at-other-address  expect=reject artifact=reject
+  why: the machine value is paid to the own ADDRESS (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:60-63): paying it to another script address does not cover vl
+  arg-sha: 247d0e8761de20961f525f3e94389e3eb10ea8f07b6d5944f8bec1e9460b4246
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-continuation-staking-part-differs  expect=reject artifact=reject
+  why: valuePaidTo matches the whole Address (outputsAt, plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123): a different staking part is another address
+  arg-sha: 222a80a68cb7992a2bf35ce52dcb39156606b0f22e4d30d163a1ad6248507da0
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-datum-hash-only  expect=reject artifact=reject
+  why: mustPayToTheScriptWithInlineDatum needs an OutputDatum inline (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137, plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:114-118): a datum-hash output does not carry the state
+  arg-sha: 19881d33d707433bd002c7d600112682d50978bad6a4a592e160aac599c861d5
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-no-continuation-datum  expect=reject artifact=reject
+  why: no output carries the new state inline (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137-139)
+  arg-sha: 53a607ffe3133054e3a259124cd3906873a05cb0cd3d70b7795e508fe5f2ecf8
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-no-outputs  expect=reject artifact=reject
+  why: no output at all: neither the value nor the state is re-locked (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137-139)
+  arg-sha: 6896efdb6389bc31542fded115675b66d332c4c6d6ddfcc7eca4b81f464bab1f
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-own-datum-absent  expect=reject artifact=reject
+  why: the state datum is read (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:117, FromData): a spend without a datum has no state and fails
+  arg-sha: e551844e350480194a517649172f0fc16fe6a81bc7e0684db2c1d17a164144b9
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-own-input-missing  expect=reject artifact=reject
+  why: findOwnInput fails (S0, plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:118): the spent output reference is not among the inputs
+  arg-sha: 7bcba6f74081497d74ba79beecbe74f7093b63eca4e9fbe0c8d0dbd513444040
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-from-awaiting-state  expect=reject artifact=reject
+  why: PlaceBid is only taken from Ongoing (:177-186): (AwaitingPayout, PlaceBid) falls to the catch-all (:240, S6)
+  arg-sha: f957efdd64c372f27c63ac4841e6973b200e275820e565bdec975065102de7a5
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-place-from-finished-state  expect=reject artifact=reject
+  why: no transition leaves Finished (:240, S6)
+  arg-sha: 1098c0b788fc2191808ae0f2097a56b6971ae93c2612af0a7eede9ce743fb1a8
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-first  expect=accept artifact=accept
+  why: RevealBid from Ongoing: sealBid bid is among the seals (:191) (hash = sha2_256 of the sign byte and the big-endian magnitude, :146-154), the validity range lies in [apEndTime, apPayoutTime) (:192), the state becomes AwaitingPayout bid (the claimed seal removed) and the revealed lovelace joins the machine value (:195-197)
+  arg-sha: ea906814fb8202722e5e1f0cce62d09b2867df12846bcc0aa11589d7c49012ff
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-lower-bound-exclusive-at-start  expect=accept artifact=accept
+  why: interval apEndTime apPayoutTime: the constraint lower bound (Finite 1000, closed) is <= (Finite 1000, open) (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:88-91): an exclusive lower bound at apEndTime is accepted
+  arg-sha: 9fdcb486eab3ff66678b08e3a4c8470bb259766795f2ef203d9a46efa7e13af7
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-upper-open-at-payout  expect=accept artifact=accept
+  why: upper bound Finite 2000 exclusive = apPayoutTime is contained in the half-open [apEndTime, apPayoutTime) (:192)
+  arg-sha: 5e11b9fc2343b0da33e5ba35df38fc6118c798e22b1762cd52b251327b71ec0b
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-lower-after-start  expect=accept artifact=accept
+  why: any finite lower bound at or after apEndTime is contained (:192)
+  arg-sha: 879782ddef098c9456c82cc901b84d6390e037ce70a2a7113e02285dfb3bb0c1
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-second-seal  expect=accept artifact=accept
+  why: the revealed seal may be any element of the list (elem, :191): the second seal is removed, the first stays
+  arg-sha: 0f085dbd7979a7e74e59258743433acc65fd4d01c4efba299be018dabc29ab41
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-last-seal-empties-list  expect=accept artifact=accept
+  why: removing the only seal leaves AwaitingPayout bid [] (:196)
+  arg-sha: ddb15621c8bbba15f737b14c3c19e337a60475e0d55a6af0752f2232b643b7a8
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-negative-bid  expect=accept artifact=accept
+  why: packInteger gives a leading sign byte 1 for a negative revealed bid (:146-150); the machine value drops by 5 lovelace through valueOfBid (:197)
+  arg-sha: 74169c52a270ca019f266b0d9757bd5c55ff8979fdf88eb897167c595ab87cf9
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-zero-bid  expect=accept artifact=accept
+  why: packInteger 0 is the single sign byte 0 (:146-150, go 0 s = s)
+  arg-sha: 2c903ae622e79d324352689cc2c075f97192c7e104a87e85334747864051dd73
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-large-bid  expect=accept artifact=accept
+  why: a multi-byte magnitude is packed big-endian by the consByteString recursion (:146-150, go (n `divide` 256) (cons (n `modulo` 256) s))
+  arg-sha: 5887a2a38d4f2dc039420d0eec9faa87c6e2d05588175a045d869034970648d3
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-filter-removes-all-equal-seals  expect=accept artifact=accept
+  why: filter (/= sealBid bid) removes EVERY equal seal (:196): both copies of the revealed seal are gone
+  arg-sha: 218fce16e2316c370bf045fd18d7ca84ee2aaea9e9753f6113ebe660f34b5e6c
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-same-hash-other-bidder-kept  expect=accept artifact=accept
+  why: the seal equality compares hash and bidder (instance Eq SealedBid :101-102): the same hash under another bidder stays in the list
+  arg-sha: d5d5b967e028530536de5952c2bf6ed70a4a2a5fc5f16251c2f06d64a33389c7
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-value-grows  expect=accept artifact=accept
+  why: vl `leq` valuePaidTo allows more than the new machine value (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124)
+  arg-sha: ce2cbe37102881039ac5635b0e9195f339b8ec6deec39615c959702d5bda7d2d
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-reveal-value-split-across-outputs  expect=accept artifact=accept
+  why: valuePaidTo sums the outputs at the own address: lovelace, the lovelace remainder and the token are on three outputs
+  arg-sha: f71881c99ccbb99db71fa81c388373876b5588dcd6b10f3e8b320abed8060ec6
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-hash-mismatch  expect=reject artifact=reject
+  why: sealBid (RevealedBid 501 bidder) is not an element of the seals (:191)
+  arg-sha: 99e426c3ae68c3c79e0b701fd9ed6b41af6d5a39d94b56d61d1aecfdba367919
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-wrong-bidder  expect=reject artifact=reject
+  why: the seal pairs the hash with the bidder address (:93-99, :191): bidder 3 never sealed this bid
+  arg-sha: 8ada2dd669b781ee96c1fd17c8affcefbb094c82bd24ada5f553d319dfc737db
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-empty-seal-list  expect=reject artifact=reject
+  why: no seal to match (:191)
+  arg-sha: e6d8045a1b657d31ea04e299430fa9375e667f5f6b3e7e1b29ac1ba9ea7904d2
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-seal-without-sign-byte  expect=reject artifact=reject
+  why: hashInteger hashes the sign byte followed by the magnitude (:146-154): a seal made without the sign byte does not match
+  arg-sha: cdb97a0ab501e3a3673efdfbfbc1e6954bc633305f791674f573f90f9fbd357b
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-seal-little-endian  expect=reject artifact=reject
+  why: packInteger builds the magnitude big-endian (cons of the low byte onto the accumulator, :146-150): a little-endian seal does not match
+  arg-sha: 38ec24f00b6630d071d630259fa6ad5944b304f9c07bbadc802c4b30a5b5b583
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-before-end  expect=reject artifact=reject
+  why: lower bound 999 is before apEndTime (:192, interval)
+  arg-sha: 28c8e30b29fa3028023064ea883af2d881087c1890785e26dc09901442e0d781
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-lower-unbounded  expect=reject artifact=reject
+  why: NegInf lower bound: the constraint lower bound Finite 1000 is not <= NegInf (:192)
+  arg-sha: a77b66d0b23d7ca3dd710fa05e101a31780668d62c510ea3959929ce36c87527
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-upper-closed-at-payout  expect=reject artifact=reject
+  why: upper bound Finite 2000 closed is not contained in [apEndTime, apPayoutTime) (:192)
+  arg-sha: ab99aa8c758a3e76d4ec383ff1aba0c5ed6a3eb864e7fe248d0125f260d49414
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-upper-past-payout  expect=reject artifact=reject
+  why: upper bound 2500 lies beyond apPayoutTime (:192)
+  arg-sha: 6da4877ee98f6af61557a2272012cb5f2aae597a0cb56a0350827335006660b1
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-upper-posinf  expect=reject artifact=reject
+  why: an unbounded upper bound is not contained in interval (:192)
+  arg-sha: 10faa3456b910f15c141c620bf7aa2fcd043abdaae50fbf561daa28445d25570
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-state-unchanged  expect=reject artifact=reject
+  why: the new state is AwaitingPayout bid ... (:195): re-locking the old Ongoing datum is not that state
+  arg-sha: 5cb8c1ce72a6ed4ef8f91d4bb884afb26657c4139e4eada2a12e8b5bf55d0513
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-seal-not-removed  expect=reject artifact=reject
+  why: the claimed seal is filtered out of the remaining list (:196)
+  arg-sha: 50e4ed7c0979d41889ad880e52972a8532cc59515dbc20ec44259e8a139c4e0c
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-other-seal-removed  expect=reject artifact=reject
+  why: only the claimed seal leaves the list (:196): dropping the other seal as well is another datum
+  arg-sha: df193f3b92a68c86a8dd316e4837a4fc6e767cec042a73d89cbf8d362c286dd1
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-wrong-revealed-bid-in-state  expect=reject artifact=reject
+  why: AwaitingPayout carries the revealed bid itself (:195)
+  arg-sha: fa58738669cb45cb65f8fc8e34cac1b7fd4b3165d5f766c520982260afd0e3f3
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-value-short-lovelace  expect=reject artifact=reject
+  why: the machine value gains the revealed lovelace (:197): re-locking only the old value is one short per lovelace
+  arg-sha: b739a2b4087d048190ead5d40d822ae5790eb5b3e638e6f6a945b3bb756f9895
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-value-unchanged  expect=reject artifact=reject
+  why: oldStateValue <> valueOfBid bid (:197): no lovelace added
+  arg-sha: bbdbfb1e2f9feffd6f3b70d1ee63eff382f201c74ec4cc2ff2795fb18fa3936c
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-value-short-token  expect=reject artifact=reject
+  why: the token stays in the machine value (:197)
+  arg-sha: 8bb7841e385c296e4bf53f2e06c7d4af4fe4175cf6b4b1b42262b0ff35521d97
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-negative-bid-value-short  expect=reject artifact=reject
+  why: a negative revealed bid lowers the required lovelace by 5 only (:197): 4999994 is short
+  arg-sha: 16266a063c511ce144b87df4877a6731cac6e2211d5d10335ea7916f00c7076b
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-reveal-datum-hash-only  expect=reject artifact=reject
+  why: the new state must ride an inline datum (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137)
+  arg-sha: c1c384ef3f7ac6c81d802a59ef0e24be422fbb6904aebac82f16d315403b262a
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-ongoing  expect=accept artifact=accept
+  why: Payout from Ongoing: nobody revealed, validity starts at apPayoutTime (:203, Interval.from) and the owner is paid apAsset (:204); the final state needs no output (isFinal, plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:129-131)
+  arg-sha: b93bdab74b949d791fcc6a3eaf6a4d2103ae653777546d441e66ccc34d4263c5
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-ongoing-lower-later  expect=accept artifact=accept
+  why: any finite lower bound at or after apPayoutTime is contained in from (:203)
+  arg-sha: 121b07e3465aec3ccc7691f981a4583c8e4927a692b526e5bc3e605270d9a944
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-ongoing-lower-exclusive  expect=accept artifact=accept
+  why: the constraint lower bound (Finite 2000, closed) is <= (Finite 2000, open): an exclusive lower bound at apPayoutTime is accepted (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:88-91)
+  arg-sha: 85d19a1697e5da6e8179dae66f547f4ae2f7f42a42953308112bf38572bf48c0
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-ongoing-finite-upper  expect=accept artifact=accept
+  why: from apPayoutTime has an unbounded upper bound that contains any upper bound (:203)
+  arg-sha: 1fc40c4152daf1c5b300e549555773392f9bf799e8bdef94c50d8a512f3144d3
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-ongoing-owner-overpaid  expect=accept artifact=accept
+  why: vl `leq` valuePaidTo (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124): more than apAsset is fine
+  arg-sha: 6dd6e96fd3c962f72ede1017803a3f31971deb02b91adf059337f2bb158656b0
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-ongoing-owner-paid-across-outputs  expect=accept artifact=accept
+  why: valuePaidTo sums the outputs at the owner address: lovelace and the token on two outputs
+  arg-sha: 30ea46f8c1b670ffc394197f2297b9f754230d5fd0c805038fa2a8d43a4e9692
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-ongoing-empty-bids  expect=accept artifact=accept
+  why: the Ongoing [] state also pays out (:202-209): the seal list is not read
+  arg-sha: f75c8e2a59bd6cd67b41e14eaf648ce648758a640fd98eca313ab82461398900
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-ongoing-early  expect=reject artifact=reject
+  why: lower bound 1999 is before apPayoutTime (:203)
+  arg-sha: 86ba20ce00d8e065ac76ab0250ce308ab6555ccad40aea01097e4153de253f5a
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-ongoing-lower-unbounded  expect=reject artifact=reject
+  why: NegInf lower bound is not contained in from (:203)
+  arg-sha: 8fc89490d746878bec1f843677fdda5edde794b90391c71478acbeaa4986af7e
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-ongoing-owner-unpaid  expect=reject artifact=reject
+  why: mustPayToAddress apOwner apAsset (:204): no output to the owner
+  arg-sha: ddcca04f12dd9f716dfc1e8fbbeea477a5e06ad29803d10a95450cfc775b03e2
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-ongoing-lovelace-short  expect=reject artifact=reject
+  why: the owner is one lovelace short of apAsset (:204, plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124)
+  arg-sha: c05264fe00ade52d7435185cf349a5c444573ecb25e60921f057827239fa90a2
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-ongoing-token-missing  expect=reject artifact=reject
+  why: the owner is not paid the auctioned token (:204)
+  arg-sha: ba299bd4f46158ecc5a5335ba812b43df2d56062eecb45be685f7e37893fc770
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-ongoing-paid-to-other-address  expect=reject artifact=reject
+  why: the asset goes to a bidder address, not to apOwner (:204)
+  arg-sha: 136dc998137cd12ed9e62c96faabcf6bb3e1250ed14e4d085208321e2f72002a
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-ongoing-owner-staking-part-differs  expect=reject artifact=reject
+  why: valuePaidTo matches the whole Address apOwner (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123): a staked variant of the owner is another address
+  arg-sha: faaba885876e281de4f034a4a7f41954d3c84a7e43cc2721f582f8dee825f33b
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-outbid  expect=accept artifact=accept
+  why: RevealBid from AwaitingPayout: 700 > 500 (:215), the seal matches a remaining seal (:216), validity below 1 + apPayoutTime (:217), the old highest bidder is refunded 500 (:219) and the state is AwaitingPayout bid (seals minus the claim) with the old bid swapped for the new one in the value (:222-223)
+  arg-sha: 200bfcc46480dd8a045342aea423ddc9eb8d8e34475353523e62b3c4857933aa
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-outbid-upper-open-at-fence  expect=accept artifact=accept
+  why: upper bound Finite 2001 exclusive = 1 + apPayoutTime is contained in lessThan (:217)
+  arg-sha: ff28d3d87858cbe9cdf1881e0f3c26d356edfb3f424315adbaefa9a2b220710e
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-outbid-lower-unbounded  expect=accept artifact=accept
+  why: the lessThan fence puts no condition on the lower bound (:217)
+  arg-sha: 075e773d29265bce26cb34228c35631a6528079548f0e50bfc2c377d1e5f6e53
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-outbid-refund-overpaid  expect=accept artifact=accept
+  why: refund of at least the old bid (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124)
+  arg-sha: 5e98cd8cdb1b02d6f7fb19a9962c74ee0caf1367e853828406c3746cb03af9f4
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-outbid-refund-split-across-outputs  expect=accept artifact=accept
+  why: valuePaidTo sums the outputs at the old bidder address
+  arg-sha: 783bc762b146b7cc75a30122301ba683f64639863738b8c33efaca1bf049d727
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-outbid-value-exact-swap  expect=accept artifact=accept
+  why: stateValue = noAdaValue old <> toValue (ada old - 500) <> valueOfBid new (:222): 5000500 - 500 + 700 = 5000700 is exactly enough
+  arg-sha: 200bfcc46480dd8a045342aea423ddc9eb8d8e34475353523e62b3c4857933aa
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-outbid-old-bid-kept-in-value  expect=accept artifact=accept
+  why: leq allows keeping the old bid in the machine value too: 5001200 >= 5000700
+  arg-sha: c8305b7cefa3557267df356341ae2301f813994a5b22277cf67f5b4c8cd01184
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-outbid-second-seal  expect=accept artifact=accept
+  why: the seal may be any remaining seal: bidder 2 outbids with 600
+  arg-sha: eea938954fe1ff3589dd3f177e51e0d7a8ee97bceb1111b530b54afda227ef97
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-upper-closed-at-fence  expect=reject artifact=reject
+  why: upper bound Finite 2001 closed is not contained in lessThan (1 + apPayoutTime) (:217)
+  arg-sha: 680821c47857f64ec245b02ee347f0acefe5d8608e1a2d70e64374b2ecbbbb85
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-upper-past-fence  expect=reject artifact=reject
+  why: upper bound 2002 lies beyond 1 + apPayoutTime (:217)
+  arg-sha: f65ef861086ddf8d0f32c0889aefacf0effa169362ad95c7d75bcea6110bc3f3
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-upper-posinf  expect=reject artifact=reject
+  why: an unbounded upper bound is not contained in lessThan (:217)
+  arg-sha: 5c78260fa70065aa9d78a580e931b0bae6f83a3b5e0260fa944307ab299819d1
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-equal-bid  expect=reject artifact=reject
+  why: the revealed bid must STRICTLY exceed the standing highest (:215, >)
+  arg-sha: b986f9869a35b537e0221b7a0de9e7546b76091cc95656d9987e6843c6a6c9fa
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-lower-bid  expect=reject artifact=reject
+  why: 400 < 500: not higher than the standing highest (:215)
+  arg-sha: 15320fcbb8278bbfdf8acda9be2f7c6eedd06423b19446bd279c37e09c7ab12e
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-seal-missing  expect=reject artifact=reject
+  why: sealBid bid is not among the remaining seals (:216)
+  arg-sha: cd242d084920211ae99230425165967720c01e8429ad3bd458b054abc7e3fc09
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-refund-missing  expect=reject artifact=reject
+  why: mustPayToAddress (revealedBidBidder highestBid) (valueOfBid highestBid) (:219): no refund output
+  arg-sha: 5d4e24ea0ab0d51467805f8aa4c5bc80d208ab79211b37224ce2adcac1e07455
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-refund-short  expect=reject artifact=reject
+  why: the old highest bidder is refunded 499 < 500 (:219)
+  arg-sha: 44db843710b24421e97fa57e1f5886e3ec6e232f1e938d8ac3eb4a278c0771c8
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-refund-to-other-bidder  expect=reject artifact=reject
+  why: the refund is paid to a third address, not the old highest bidder (:219)
+  arg-sha: a40a98de35ed93161cdcab33f10ef5c9a93f30b6f838fbf4665a22c169490f06
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-state-not-updated  expect=reject artifact=reject
+  why: the new state carries the new highest bid (:221-222): the old datum is not that state
+  arg-sha: 33ba9528ddfc7396e4e6056478954c52ae94d620cf3aa77d8f0a813702a9eb6e
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-seal-not-removed  expect=reject artifact=reject
+  why: the claimed seal is filtered out (:222)
+  arg-sha: e28803ef268d2afb9473f604ed6d52106e14546b28cc456fc32133a399dc8eaf
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-other-seal-removed  expect=reject artifact=reject
+  why: only the claimed seal leaves the list (:222)
+  arg-sha: c4aaaeeee8dd078c2f1a1070e482c6b51cb580c6f8f0a10d5e4e820c839df3ac
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-value-short-by-one  expect=reject artifact=reject
+  why: the machine value is 5000700 (:222): 5000699 is one lovelace short
+  arg-sha: 34b181aab52a1ce012b5505450c1154b6a237213e5ecd49d1145d5541dd0f3bf
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-value-token-missing  expect=reject artifact=reject
+  why: the non-ada entries of the old value are kept (:222)
+  arg-sha: 30ad26c7a414c45c32452d9ac52dd0a33e2c2f4dd17c51983a0306b2ccfdf752
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-outbid-datum-hash-only  expect=reject artifact=reject
+  why: the new state must ride an inline datum (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs:137)
+  arg-sha: e649891f21913a21e9102cb5fb58fe46ce72393edb2ff31058e6e1e6e0de2b41
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-awaiting  expect=accept artifact=accept
+  why: Payout from AwaitingPayout: validity from apPayoutTime (:229), the owner is paid the highest bid (:230) and the highest bidder is paid apAsset (:231); final state needs no output
+  arg-sha: 9c1d3f1b6e502f51d163703822516a0461a2fb48089f0a73d27cadfa04aee7db
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-awaiting-overpaid  expect=accept artifact=accept
+  why: leq allows more (plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs:123-124)
+  arg-sha: 4ef26b39af29c25970c97aaecbae4069eb1b7590dedfc988ec98dcba3639bc89
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-awaiting-split-outputs  expect=accept artifact=accept
+  why: valuePaidTo sums the outputs per address
+  arg-sha: d9e98c4d139c82e8dede2cfa98813d5954a6b4ce0cd6de827ccac00bc2e8fae8
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row acc-payout-awaiting-zero-highest-bid  expect=accept artifact=accept
+  why: valueOfBid of a zero bid pays nothing (:230)
+  arg-sha: 0003e0f04af955675206f977eb6242a19081603a0bac65f003c07ebdd860268b
+  default=accept o1=accept OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-awaiting-early  expect=reject artifact=reject
+  why: lower bound 1999 is before apPayoutTime (:229)
+  arg-sha: 6ae7f0f3f16e2101c33c115b1e4c71c7281a3ef3f0559b5c7448787c65622d39
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-awaiting-lower-unbounded  expect=reject artifact=reject
+  why: NegInf lower bound is not contained in from (:229)
+  arg-sha: c69369b216b09591468301a725b0ac743c71e8d4915746e33324fbdc17b3a4c0
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-awaiting-owner-unpaid  expect=reject artifact=reject
+  why: the owner is not paid the highest bid (:230)
+  arg-sha: e3510d6cad855cfa1b65f07a9b7203e1bf7d7c18a6733d7587dbff54b4076dc7
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-awaiting-owner-short  expect=reject artifact=reject
+  why: the owner is paid 499 < 500 (:230)
+  arg-sha: 7cd9e91e6febb92895c55431a560adbd9b8e2f8fdef6a4b523341a11ffe51bd6
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-awaiting-winner-unpaid  expect=reject artifact=reject
+  why: the highest bidder is not paid apAsset (:231)
+  arg-sha: 07fd8f08d9dd2654612caa4a8685b23c8a7c0ef06fea850e5616361baae49afe
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-awaiting-winner-lovelace-short  expect=reject artifact=reject
+  why: apAsset lovelace short by one (:231)
+  arg-sha: 4b4564dc042dabb32f7428e4afd4f0c70c0ad1f95518080695ad77faddb9d496
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-awaiting-winner-token-missing  expect=reject artifact=reject
+  why: the token is not delivered to the highest bidder (:231)
+  arg-sha: 955230fd2d02fdfec41c0ba7468b58bca5c187cc3f868a3bbc16cfca76fb3638
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-awaiting-asset-to-owner  expect=reject artifact=reject
+  why: the asset is paid to the owner instead of the highest bidder (:230-231)
+  arg-sha: 3554675a5fac7db6a865560ca6e062773f2f5d5eea221eb17268047ce3d47f9c
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-payout-awaiting-asset-to-other-bidder  expect=reject artifact=reject
+  why: the asset goes to a bidder that is not the highest (:231)
+  arg-sha: 5029e52b66231bd32ac4319edb20152b13f6dcc97a79eb7ae4e48363a912db70
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-finished-state-payout  expect=reject artifact=reject
+  why: no transition leaves Finished (:240, S6)
+  arg-sha: 1cb883ef09d1be3e9d433db1842b781596c4fb78b2314ead5f36fbc3bfe8a71c
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-finished-state-reveal  expect=reject artifact=reject
+  why: no transition leaves Finished (:240, S6)
+  arg-sha: de5d883b3f669bc768c18b7b0455ad841233809dc357d7d85c4d1d65258329af
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-awaiting-state-place  expect=reject artifact=reject
+  why: (AwaitingPayout, PlaceBid) has no arm (:177-240)
+  arg-sha: 2c60f24e15c77ab19835b47a4afec5fb94e2b62866f429e31a2143490d228d9b
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-datum-not-constr  expect=reject artifact=reject
+  why: AuctionState FromData fails on a non-Constr datum (:124, unstableMakeIsData)
+  arg-sha: 8cf7785c4d9935461a31b080dacd33cc253ca31ce060fe638fd701364d55a740
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-datum-unknown-constr-3  expect=reject artifact=reject
+  why: AuctionState has three constructors, tag 3 does not decode (:117-124)
+  arg-sha: 1182be7509fcb0a16f73efc001e126a54878de497bc04aa6bfecd346c723f977
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-datum-seal-hash-not-bytes  expect=reject artifact=reject
+  why: SealedBid carries a ByteString hash (:93-96): an integer there does not decode
+  arg-sha: 19bcaae7af43a007ef5c716d7cf45596fec2b5c53a51fecbcc683b8b6a5a2d1a
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-redeemer-unknown-constr-3  expect=reject artifact=reject
+  why: AuctionInput has three constructors, tag 3 does not decode (:131-138)
+  arg-sha: db9f87cdc62876a53e958a2bc8be2ff3c8cb79b2e289fa11b1902fefec01612b
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-redeemer-integer  expect=reject artifact=reject
+  why: AuctionInput FromData fails on an integer redeemer (:138)
+  arg-sha: ca2d3715e604f6a79a5d92dcbc0d36dd2ea62e3ec8028eac28fa9e6de4a86cf7
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-redeemer-payout-with-field  expect=reject artifact=reject
+  why: Payout is a nullary constructor Constr 2 [] (:136): an extra field does not decode
+  arg-sha: e3b3b9d6177074557d5f6fac1e515ab9b3e5c8f3c19b83ac75d7342a35fcd551
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-redeemer-reveal-bidder-not-address  expect=reject artifact=reject
+  why: RevealedBid carries an Integer and an Address (:106-112)
+  arg-sha: dc89adb14e2084b9a7a2e54b27677190d68382c675e4fbc55353b180ffafde43
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+row rej-minting-purpose-twin  expect=reject artifact=reject
+  why: the validator is a spending validator (typedValidator :256-261): another purpose has no handler
+  arg-sha: 13aa2874e79259cbe15e7698139edc2d91c00b74bd26a6a8feb7566d07fa7f62
+  default=reject o1=reject OK
+  encode: Datum AuctionState Ongoing Constr 0 [List SealedBid] | AwaitingPayout Constr 1 [RevealedBid, List SealedBid] | Finished Constr 2 [] with SealedBid Constr 0 [B sealedBid, Address] and RevealedBid Constr 0 [I revealedBid, Address], and Redeemer AuctionInput PlaceBid Constr 0 [SealedBid] | RevealBid Constr 1 [RevealedBid] | Payout Constr 2 [], SealedBidAuction.hs:93-138 (derived by unstableMakeIsData SealedBidAuction.hs:99,112,124,138); def: data AuctionState = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] | Finished (SealedBidAuction.hs:117-124); def: data AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout (SealedBidAuction.hs:131-138)
+rows_tested=125 accepts_matched=43 rejects_matched=82
 
 RESULT: CLAIM-VERIFIED

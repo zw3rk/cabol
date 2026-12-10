@@ -39,10 +39,8 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 231, column 5-line 231, column 26: unknown function `MultisigTreeSatisfied`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- Wave 3f (PARTIAL): command `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen karda binary /tmp/w3f-tools/karda-da5efcf70; exit 0 (check), 0 (compile default), 0 (compile -O1).
+- Wave 3f battery: 45-row, 21 original accepts, 24 original rejects, 44 MATCH + 1 disclosed DIFF, default and -O1 agree under the pinned pluc (r36-batteries/CU-046-sundaeswap-yield-farming-v2-freezer.log). Example accept row nested-atleast-of-groups; example reject row before-open-equal; the DIFF row is depth5-tree-beyond-unrolled-bound (source accepts a five-level tree, the four-level unrolled walk rejects it). Verdicts were derived from freezer.ak:9-33 and the pinned blueprint plutus.json; the multisig arm semantics rest on the vendored aicone multisig.ak:21-63, which is outside the pinned blob.
 
 ## cardalog
 

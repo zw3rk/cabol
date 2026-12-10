@@ -1,18 +1,691 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0046",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "1d7ccd885961fbc78f1a3fa8fb94765bad0b00d5",
-    "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4",
-    "note": "can_unlock over the datum-carried MultisigScript tree (21-33) with recursive dispatch, upper-bound Before/After leaves and a withdrawals Script leaf, none expressible on the locked surface; converted form refuses instead of shipping the gap",
-    "path": "contracts/freezer/validators/freezer.ak",
-    "repo": "SundaeSwap-finance/sundae-yield-v2",
-    "sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.karda",
+ "claim": "PARTIAL",
+ "corpus_row": "CC-0046",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "1d7ccd885961fbc78f1a3fa8fb94765bad0b00d5",
+  "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4",
+  "note": "can_unlock (freezer.ak:21-33) calling multisig.satisfied over the datum-carried MultisigScript; the library is outside the pin, its constructor tags come from the pinned blueprint contracts/freezer/plutus.json and its arms from the vendored aicone multisig.ak:21-63",
+  "path": "contracts/freezer/validators/freezer.ak",
+  "repo": "SundaeSwap-finance/sundae-yield-v2",
+  "sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d"
+ },
+ "purpose": "spending",
+ "reason": "Wave 3f: the datum MultisigScript walk unrolled to four levels; every row matches at default and -O1 except the disclosed depth-five tree, which rejects fail-closed.",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "sig-signed",
+   "why": "source accepts: Signature(k1) with k1 among the extra signatories (list.has, multisig Signature arm; multisig.satisfied (freezer.ak:27-31))"
   },
-  "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1008.*SQL",
-  "rows": [],
-  "unit": "CU-046-sundaeswap-yield-farming-v2-freezer"
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "sig-unsigned",
+   "why": "source rejects: Signature(k1) but only k2 signed (multisig.satisfied (freezer.ak:27-31))"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "sig-no-signatories",
+   "why": "source rejects: Signature(k1) with no extra signatories (multisig.satisfied (freezer.ak:27-31))"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #22222222222222222222222222222222222222222222222222222222, B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "sig-among-many",
+   "why": "source accepts: k1 is one of several extra signatories (multisig.satisfied (freezer.ak:27-31))"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "sig-nonstandard-length-key",
+   "why": "source accepts: list.has compares raw bytes, a 29-byte key present among the signatories matches (multisig.satisfied (freezer.ak:27-31))"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "allof-all-signed",
+   "why": "source accepts: AllOf [k1,k2]: every child satisfied (list.all)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "allof-one-missing",
+   "why": "source rejects: AllOf [k1,k2] with k2 not signed (list.all)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List []], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List []], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "allof-empty",
+   "why": "source accepts: AllOf []: list.all of the empty list is True"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 2 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "anyof-one-signed",
+   "why": "source accepts: AnyOf [k1,k2] with k2 signed (list.any)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 2 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "anyof-none-signed",
+   "why": "source rejects: AnyOf [k1,k2] with neither signed (list.any)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [List []], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 2 [List []], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "anyof-empty",
+   "why": "source rejects: AnyOf []: list.any of the empty list is False"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 3 [I 2, List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 3 [I 2, List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "atleast-2-of-3",
+   "why": "source accepts: AtLeast 2 [k1,k2,k3] with k1 and k3 signed: required <= count"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 3 [I 2, List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 3 [I 2, List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "atleast-1-of-3-needs-2",
+   "why": "source rejects: AtLeast 2 [k1,k2,k3] with only k2 signed: 2 <= 1 is False"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 3 [I 0, List []], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 3 [I 0, List []], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "atleast-zero-empty",
+   "why": "source accepts: AtLeast 0 []: 0 <= 0"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 3 [I 3, List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 3 [I 3, List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "atleast-required-exceeds",
+   "why": "source rejects: AtLeast 3 [k1,k2] with both signed: 3 <= 2 is False"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 3 [I -1, List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 3 [I -1, List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "atleast-negative-required",
+   "why": "source accepts: AtLeast -1 [k1] with nothing signed: -1 <= 0"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 4 [I 1000], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 4 [I 1000], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "before-closed-equal",
+   "why": "source accepts: Before 1000 with a finite closed upper bound 1000: hi <= time (multisig Before arm)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 4 [I 1000], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1001], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 4 [I 1000], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "before-closed-above",
+   "why": "source rejects: Before 1000 with a closed upper bound 1001: hi <= time is False"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 4 [I 1000], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 4 [I 1000], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "before-open-equal",
+   "why": "source rejects: Before 1000 with an open upper bound 1000: hi < time is False"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 4 [I 1000], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 999], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 4 [I 1000], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "before-open-below",
+   "why": "source accepts: Before 1000 with an open upper bound 999: hi < time"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 4 [I 1000], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 4 [I 1000], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "before-infinite-upper",
+   "why": "source rejects: Before 1000 with no upper bound: non-finite bound is False"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 5 [I 1000], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 5 [I 1000], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "after-closed-equal",
+   "why": "source accepts: After 1000 with a finite closed lower bound 1000: lo >= time (multisig After arm)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 5 [I 1000], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 5 [I 1000], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "after-closed-below",
+   "why": "source rejects: After 1000 with a closed lower bound 999: lo >= time is False"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 5 [I 1000], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 5 [I 1000], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "after-open-equal",
+   "why": "source rejects: After 1000 with an open lower bound 1000: lo > time is False"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 5 [I 1000], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 5 [I 1000], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "after-open-above",
+   "why": "source accepts: After 1000 with an open lower bound 1001: lo > time"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 5 [I 1000], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 5 [I 1000], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "after-infinite-lower",
+   "why": "source rejects: After 1000 with no lower bound: non-finite bound is False"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 2 [List [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 0 [B #99999999999999999999999999999999999999999999999999999999]]]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 2 [List [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 0 [B #99999999999999999999999999999999999999999999999999999999]]]]], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "nested-allof-anyof",
+   "why": "source accepts: AllOf [k1, AnyOf [k2,k9]] with k1 and k2 signed"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 2 [List [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 0 [B #99999999999999999999999999999999999999999999999999999999]]]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 2 [List [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 0 [B #99999999999999999999999999999999999999999999999999999999]]]]], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "nested-allof-anyof-miss",
+   "why": "source rejects: AllOf [k1, AnyOf [k2,k9]] with only k1 signed: the AnyOf child fails"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 3 [I 2, List [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], Constr 2 [List [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 3 [I 2, List [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], Constr 2 [List [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "nested-atleast-of-groups",
+   "why": "source accepts: AtLeast 2 [AllOf [k1,k2], AnyOf [k3,k4], k5] with k1,k2,k4 signed: the first two children hold"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 3 [I 2, List [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], Constr 2 [List [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 3 [I 2, List [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [B #22222222222222222222222222222222222222222222222222222222]]], Constr 2 [List [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "nested-atleast-of-groups-short",
+   "why": "source rejects: AtLeast 2 [AllOf [k1,k2], AnyOf [k3,k4], k5] with k1,k2 signed: only one child holds"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 4 [I 5000]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 4 [I 5000]]], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "fence-and-signature",
+   "why": "source accepts: AllOf [k1, Before 5000] with k1 signed and a closed upper bound 4000"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 5 [I 3000]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 5 [I 3000]]], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "fence-fails-signature-holds",
+   "why": "source rejects: AllOf [k1, After 3000] with k1 signed but a lower bound 2000"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List [Constr 5 [I 1000], Constr 4 [I 5000]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 5 [I 1000], Constr 4 [I 5000]]], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "window-after-and-before",
+   "why": "source accepts: AllOf [After 1000, Before 5000] with the window [2000, 4000]"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]]]], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "depth4-tree-accepted",
+   "why": "source accepts: AllOf [AllOf [AllOf [k1]]] with k1 signed (four levels, inside the unrolled bound)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]]]], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "depth4-tree-unsigned",
+   "why": "source rejects: AllOf [AllOf [AllOf [k1]]] with k1 unsigned"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]]]]]], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]]]]]], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "depth5-tree-beyond-unrolled-bound",
+   "why": "source accepts: AllOf [AllOf [AllOf [AllOf [k1]]]] with k1 signed (the source recursion has no depth bound, multisig.satisfied (freezer.ak:27-31)); the artifact unrolls four levels and rejects the fifth nesting level fail-closed (disclosed DIFF)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 77, Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "redeemer-non-void-accepted",
+   "why": "source accepts: the redeemer is typed Void and never read (freezer.ak:24), a non-Void redeemer is accepted"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 5 [B #deadbeef, List [I 1, I 2]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 5 [B #deadbeef, List [I 1, I 2]]]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "Constr"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "accept",
+   "name": "data-field-ignored",
+   "why": "source accepts: StakeDatum.data (freezer.ak:12) is never read, an arbitrary payload is accepted"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "datum-absent",
+   "non_wire": "unwired-probe",
+   "why": "source rejects: the validator needs a StakeDatum (freezer.ak:22), a spent output without a datum fails"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 1 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 1 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 1
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "datum-wrong-tag",
+   "non_wire": "tag-variant",
+   "why": "source rejects: StakeDatum is Constr 0 (freezer.ak:9-12), Constr 1 fails the typed decode"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "datum-fewer-field",
+   "non_wire": "fewer-field",
+   "why": "source rejects: StakeDatum has two fields (freezer.ak:9-12), a one-field Constr 0 fails the typed decode"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0, I 1]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], I 0, I 1]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "datum-extra-field",
+   "non_wire": "extra-field",
+   "why": "source rejects: StakeDatum has two fields (freezer.ak:9-12), a three-field Constr 0 fails the typed decode"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 9 [B #11111111111111111111111111111111111111111111111111111111], I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, I 0], Constr 0 [Constr 0 [Constr 9 [B #11111111111111111111111111111111111111111111111111111111], I 0]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "Constr",
+     "I"
+    ],
+    "tag": 0
+   },
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "owner-unknown-constructor",
+   "why": "source rejects: MultisigScript has constructors 0..5 (plutus.json), Constr 9 matches no arm"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]]))",
+   "artifact": "reject",
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "wrong-purpose-minting",
+   "non_wire": "unwired-probe",
+   "why": "source rejects: can_unlock is a spending validator (freezer.ak:21-33), a minting purpose has no handler"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]]]))",
+   "artifact": "reject",
+   "encoder": "StakeDatum Constr 0 [owner, data] with owner a MultisigScript (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5; plutus.json) (freezer.ak:9-12); redeemer Void (freezer.ak:24); def: type StakeDatum { owner: MultisigScript, data: Data } (freezer.ak:9-12); def: multisig.satisfied(datum.owner, ctx.transaction.extra_signatories, ctx.transaction.validity_range) (freezer.ak:27-31)",
+   "expect": "reject",
+   "name": "wrong-purpose-rewarding",
+   "non_wire": "unwired-probe",
+   "why": "source rejects: can_unlock is a spending validator (freezer.ak:21-33), a rewarding purpose has no handler"
+  }
+ ],
+ "unit": "CU-046-sundaeswap-yield-farming-v2-freezer",
+ "wire": {
+  "cite": "freezer.ak:9-12",
+  "shapes": [
+   {
+    "fields": [
+     "Constr",
+     "Any"
+    ],
+    "tag": 0
+   }
+  ]
+ }
 }

@@ -1,18 +1,219 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/CU-159-cardano-open-oracle-protocol.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0159",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "9930fbad65536005a1ceffee0b29707495f5c86a",
-    "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf",
-    "note": "fail closed: @FsV burn sinkhole (Plutus.hs:39-43) needs own-input/value/mint views with no locked form (header :57-66); body admits nothing; minting policies and consumer record their gaps (header :38-52); converted form refuses instead of shipping the reject-all policy",
-    "path": "coop-plutus/src/Coop/Plutus.hs",
-    "repo": "mlabs-haskell/cardano-open-oracle-protocol",
-    "sha256": "48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/CU-159-cardano-open-oracle-protocol.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0159",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "9930fbad65536005a1ceffee0b29707495f5c86a",
+  "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf",
+  "note": "fsV (Plutus.hs:39-43) = plam $ \\_ _ ctx -> pmustBurnOwnSingletonValue # ctx (coop-plutus/src/Coop/Plutus/Aux.hs:419-453, pfindOwnInput coop-plutus/src/Coop/Plutus/Aux.hs:132-143); datum and redeemer are ignored; the pnoAdaValue reading (drop the ADA entry of the sorted ledger value) is the Plutarch library's, outside the pinned tree; verdicts derived by reading the source, not by running the artifact; rows authored for this unit (no sibling battery existed) and spot-checked against the source",
+  "path": "coop-plutus/src/Coop/Plutus.hs",
+  "repo": "mlabs-haskell/cardano-open-oracle-protocol",
+  "sha256": "48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344"
+ },
+ "purpose": "spending",
+ "reason": "Wave 3f FAITHFUL: the @FsV spending validator fsV (datum and redeemer ignored; the spent own input must hold exactly one non-ADA currency symbol with exactly one token name and the whole quantity must be burned, pnegate q == pvalueOf mint; every other input, output, signature and validity range is unexamined; other purposes reject)",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-burn-single-token",
+   "why": "the own input holds one non-ADA asset class, one token (coop-plutus/src/Coop/Plutus/Aux.hs:431-441), and the mint is its negation (pnegate # q #== pvalueOf mint cs tn, coop-plutus/src/Coop/Plutus/Aux.hs:447)"
   },
-  "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
-  "refusal_re": "KARD-E1013.*unknown PlutusV3 entry",
-  "rows": [],
-  "unit": "CU-159-cardano-open-oracle-protocol"
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 5)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-burn-quantity-five",
+   "why": "the whole quantity 5 is burned: -5 minted (coop-plutus/src/Coop/Plutus/Aux.hs:447)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 12345678901)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -12345678901)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-burn-large-quantity",
+   "why": "a large quantity burned in full (coop-plutus/src/Coop/Plutus/Aux.hs:447)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-burn-ada-only-in-ada-entry",
+   "why": "pnoAdaValue drops the ADA entry (coop-plutus/src/Coop/Plutus/Aux.hs:426): any lovelace amount rides along"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-datum-absent",
+   "why": "fsV ignores its datum (plam $ \\_ _ ctx, Plutus.hs:41): a spend without a datum is accepted"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [I 1, B #aa], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-redeemer-ignored",
+   "why": "fsV ignores its redeemer (Plutus.hs:41): an arbitrary Constr redeemer is fine"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-ignores-signatures-and-time",
+   "why": "the only obligation is the burn (Plutus.hs:42): no signature or validity-range check"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-ignores-outputs",
+   "why": "outputs are not examined (coop-plutus/src/Coop/Plutus/Aux.hs:419-453): the lovelace is paid anywhere"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)]), (B #c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2, Map [(B #4654, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-foreign-mint-alongside",
+   "why": "pvalueOf mint cs tn reads only the own asset class (coop-plutus/src/Coop/Plutus/Aux.hs:447): another policy minted in the same transaction is not examined"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1), (B #4654, I 4)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-other-token-of-same-policy-minted",
+   "why": "another token name of the same policy minted alongside does not matter (pvalueOf cs tn, coop-plutus/src/Coop/Plutus/Aux.hs:447)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 1], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-second-input-same-token-not-burned",
+   "why": "only the own input is examined (coop-plutus/src/Coop/Plutus/Aux.hs:424-426): a second input holding the same token, not burned, is accepted (the attack the source WARNs about, coop-plutus/src/Coop/Plutus/Aux.hs:409-417)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3, I 0], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 2), (B #4654, I 3)]), (B #c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "accept",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "accept",
+   "name": "acc-foreign-input-with-two-assets",
+   "why": "a foreign input with several assets is not the own input and is ignored"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-no-mint",
+   "why": "nothing burned: pvalueOf mint is 0 but q = 1 (coop-plutus/src/Coop/Plutus/Aux.hs:447-449, Must burn the same quantity that was spent)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-mint-positive",
+   "why": "minting +1 is not the negation of the spent 1 (coop-plutus/src/Coop/Plutus/Aux.hs:447)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 5)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -4)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-burn-too-few",
+   "why": "hold 5, burn 4: the quantity must be burned entirely (coop-plutus/src/Coop/Plutus/Aux.hs:447)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 5)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -6)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-burn-too-many",
+   "why": "hold 5, burn 6: the equality is exact (coop-plutus/src/Coop/Plutus/Aux.hs:447)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4654, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-burn-other-token-name",
+   "why": "the burned token name differs from the spent one: pvalueOf mint cs tn = 0 (coop-plutus/src/Coop/Plutus/Aux.hs:447)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-burn-other-policy",
+   "why": "the burned policy differs from the spent one (coop-plutus/src/Coop/Plutus/Aux.hs:447)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-only-ada",
+   "why": "no non-ADA token spent (coop-plutus/src/Coop/Plutus/Aux.hs:431, Must spend at least 1 non-ADA token)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-only-ada-with-foreign-burn",
+   "why": "no non-ADA token in the own input (coop-plutus/src/Coop/Plutus/Aux.hs:431) even though another token is burned"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)]), (B #c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)]), (B #c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-two-policies",
+   "why": "the own input holds two currency symbols (coop-plutus/src/Coop/Plutus/Aux.hs:433, Must spent a single CurrencySymbol), even if both are burned"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1), (B #4654, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1), (B #4654, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-two-token-names",
+   "why": "one policy with two token names (coop-plutus/src/Coop/Plutus/Aux.hs:437, Must spend a single TokenName), even if both are burned"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-own-input-missing",
+   "why": "pfindOwnInput finds no input with the spent reference (coop-plutus/src/Coop/Plutus/Aux.hs:139-141)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 1], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-own-input-ada-only-other-input-burned",
+   "why": "only the own input is read (coop-plutus/src/Coop/Plutus/Aux.hs:424): a burned token in ANOTHER input does not count"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #4653, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5]]))",
+   "artifact": "reject",
+   "encoder": "Datum FsDatum unread (fsV ignores datum and redeemer: plam $ \\_ _ ctx, Plutus.hs:39-43); the own-input value PValue is Map CurrencySymbol (Map TokenName Integer) (coop-plutus/src/Coop/Plutus/Aux.hs:419-453); def: validator fsV :: ClosedTerm PValidator, datum and redeemer ignored by plam $ \\_ _ ctx (Plutus.hs:39-43)",
+   "expect": "reject",
+   "name": "rej-minting-purpose-twin",
+   "why": "fsV is a spending validator: the minting purpose has no spending reference (pfindOwnInput, coop-plutus/src/Coop/Plutus/Aux.hs:142-143)"
+  }
+ ],
+ "unit": "CU-159-cardano-open-oracle-protocol"
 }

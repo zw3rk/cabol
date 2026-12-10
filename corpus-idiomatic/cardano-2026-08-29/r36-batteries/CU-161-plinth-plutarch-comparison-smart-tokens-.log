@@ -1,14 +1,122 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-161-plinth-plutarch-comparison-smart-tokens-.log
 unit: CU-161-plinth-plutarch-comparison-smart-tokens-  corpus-row: CC-0161
-oracle: {"blob_sha": "665c64bc1fd76186644520eb8342f9dd94fd0b59", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "both source endpoints are rewarding validators; no locked combinator entry registered, artifact applies none (standing refusal, no overlay change)", "path": "src/SmartTokens/Contracts/ProgrammableLogicBase.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "3720864b9d9365504baab5e9c40d5dadb6bd7d03df059811a951343f3a91d6a0"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1008 line 193, column 15: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1008 line 193, column 15: SQL/q word `in` is not Karda (pure K3/K4 vector algebra, no SQL, no q); membership is K's find `?` against the count `#`: `(xs ? x) < #xs`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "665c64bc1fd76186644520eb8342f9dd94fd0b59", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "mkProgrammableLogicBase (ProgrammableLogicBase.hs:1037-1058): the withdraw-zero stake-credential gate, stakeCred the Credential Data parameter; mkProgrammableLogicGlobal (:1064-1161) is the other export and is not instantiated", "path": "src/SmartTokens/Contracts/ProgrammableLogicBase.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "3720864b9d9365504baab5e9c40d5dadb6bd7d03df059811a951343f3a91d6a0"}
+claim: PARTIAL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-161-plinth-plutarch-comparison-smart-tokens-.params.json
+compile default exit=0
+  diag: 90 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 171 backend warnings [BE-UPLC-STRUCT-W]
+row only-withdrawal-accept  expect=accept artifact=accept
+  why: the single withdrawal is the stake credential: first == stakeCred (ProgrammableLogicBase.hs:1046): ACCEPT
+  arg-sha: 37d5a540c03e2791b812605601aa4cd5f86ca774d54741962fd6c10745ef39fe
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row first-of-three-accept  expect=accept artifact=accept
+  why: the stake credential is the first of three entries (ProgrammableLogicBase.hs:1046): ACCEPT
+  arg-sha: f82ee2cac45ff52968706e70a6959c7c1dfdbb0d46094ec703ba5565b4d09bfb
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row second-of-three-accept  expect=accept artifact=accept
+  why: the stake credential is entry 1: go inspects the tail head (ProgrammableLogicBase.hs:1047-1050): ACCEPT
+  arg-sha: 862887c8da4b3e0e619dfb7a917e13ae07496b31ddbb1d8d573419746a567d37
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row third-of-three-accept  expect=accept artifact=accept
+  why: the stake credential is entry 2: the second step of go (ProgrammableLogicBase.hs:1053-1055): ACCEPT
+  arg-sha: a13d1e6e991665157d74bfbc7e739e6c78ba41c92170081b453fa9e460b99e0f
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row fourth-of-four-accept  expect=accept artifact=accept
+  why: the stake credential is entry 3: the recursion reaches it (ProgrammableLogicBase.hs:1055-1057): ACCEPT
+  arg-sha: f794ce9f1439d1736cf4c6ffd6ce0d0478b87374f66049c10457db9a08e87cd7
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row last-of-five-accept  expect=accept artifact=accept
+  why: the stake credential is the last of five entries (ProgrammableLogicBase.hs:1047-1057): ACCEPT
+  arg-sha: d1cbc37c5209f045e5bbe5231b9e340c7c539c675735054659338a8c50b40996
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row empty-withdrawals-reject  expect=reject artifact=reject
+  why: no withdrawals: phead of the empty map errors (ProgrammableLogicBase.hs:1044): REJECT
+  arg-sha: 1aad26136861561fe9705f09da7376ff5a84a3a0bcf193b9d18a72d3d03ad5e4
+  default=reject o1=reject OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row only-other-credential-reject  expect=reject artifact=reject
+  why: the single withdrawal is another credential: the walk runs out and errors (ProgrammableLogicBase.hs:1046-1050): REJECT
+  arg-sha: 61119863b6f23c4e693db909c75ab05ec3fcd65ec105d07d6fde7d4c44eac360
+  default=reject o1=reject OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row two-others-reject  expect=reject artifact=reject
+  why: two other credentials: no entry matches (ProgrammableLogicBase.hs:1046-1055): REJECT
+  arg-sha: c420603b7dd0e194e8b826a3d29d3928299b84a95bd60eb9f53b9c94101a2fda
+  default=reject o1=reject OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row three-others-reject  expect=reject artifact=reject
+  why: three other credentials: no entry matches (ProgrammableLogicBase.hs:1046-1057): REJECT
+  arg-sha: d4076e164c02a5745c0ef37dd0a5f13bf31e4641acba08c906236ca7c9059fc0
+  default=reject o1=reject OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row key-credential-same-hash-reject  expect=reject artifact=reject
+  why: a key credential with the stake hash is not the script credential: Data equality fails (ProgrammableLogicBase.hs:1046, 1050): REJECT
+  arg-sha: f0ed63f97150babf3bff83bb91a9b2f19fd2f9d2ef3d8f249d9c3cd45f5ceada
+  default=reject o1=reject OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row key-credential-then-others-reject  expect=reject artifact=reject
+  why: key credential among others, none is the script credential (ProgrammableLogicBase.hs:1046-1055): REJECT
+  arg-sha: e35c28df297b59b8c072f1eae4cc03b9f221baa1aefded99e6f1eb247e562d91
+  default=reject o1=reject OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row spending-purpose-with-witness-accept  expect=accept artifact=accept
+  why: the source never reads the ScriptInfo: a spending purpose with the stake withdrawal present runs the same check (ProgrammableLogicBase.hs:1037-1058): ACCEPT
+  arg-sha: e616260f3ed03501fabf832e6d72a6710e8ac37d3b055253c129f3dd1a448468
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row minting-purpose-with-witness-accept  expect=accept artifact=accept
+  why: the source never reads the ScriptInfo: a minting purpose with the stake withdrawal present runs the same check (ProgrammableLogicBase.hs:1037-1058): ACCEPT
+  arg-sha: e22f4330e589468ee9d6767e01009afd3cc4700883f05dde1731d8091fe0eb9f
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row rewarding-purpose-with-witness-accept  expect=accept artifact=accept
+  why: the source never reads the ScriptInfo: a rewarding purpose with the stake withdrawal present runs the same check (ProgrammableLogicBase.hs:1037-1058): ACCEPT
+  arg-sha: 37e254534fe3882ad969133188b04e1380d90285d9cded1fc17a6acd5b396760
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row certifying-purpose-with-witness-accept  expect=accept artifact=accept
+  why: the source never reads the ScriptInfo: a certifying purpose with the stake withdrawal present runs the same check (ProgrammableLogicBase.hs:1037-1058): ACCEPT
+  arg-sha: 52ee9dacccd279deb7164c75591ca097fffeae1c3c54a589bb450889e98e4cff
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row voting-purpose-with-witness-accept  expect=accept artifact=accept
+  why: the source never reads the ScriptInfo: a voting purpose with the stake withdrawal present runs the same check (ProgrammableLogicBase.hs:1037-1058): ACCEPT
+  arg-sha: 2225c84f9e73368a6b60ae07a02a354d3c996b111d263292211b55fd71b5fd99
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row proposing-purpose-with-witness-accept  expect=accept artifact=accept
+  why: the source never reads the ScriptInfo: a proposing purpose with the stake withdrawal present runs the same check (ProgrammableLogicBase.hs:1037-1058): ACCEPT
+  arg-sha: 89f1c34d659e9c4e26d3ccaf06eedd90e1132d6a7c74aea18ac1dcc38718bf15
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row spending-purpose-without-witness-reject  expect=reject artifact=reject
+  why: a spending purpose without the stake withdrawal fails the same check (ProgrammableLogicBase.hs:1045-1058): REJECT
+  arg-sha: c420603b7dd0e194e8b826a3d29d3928299b84a95bd60eb9f53b9c94101a2fda
+  default=reject o1=reject OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row minting-purpose-without-witness-reject  expect=reject artifact=reject
+  why: a minting purpose without the stake withdrawal fails the same check (ProgrammableLogicBase.hs:1045-1058): REJECT
+  arg-sha: f0384d304ed8fe0b8d1f69c44c840285596a6571013653c6d10b97ba7fb22806
+  default=reject o1=reject OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row certifying-purpose-without-witness-reject  expect=reject artifact=reject
+  why: a certifying purpose without the stake withdrawal fails the same check (ProgrammableLogicBase.hs:1045-1058): REJECT
+  arg-sha: 6e297995717ecd4ed9c5bb5138d1acf56628ace6904e7b226a4cf5b1dcc5a8ca
+  default=reject o1=reject OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+row redeemer-ignored-accept  expect=accept artifact=accept
+  why: the redeemer is never read: a bytes redeemer is irrelevant (ProgrammableLogicBase.hs:1037-1058): ACCEPT
+  arg-sha: c63ec1a3c0afa09c1afe01fae9ab458a3285de6f6f08a482c5e77f6f18b0dc71
+  default=accept o1=accept OK
+  encode: mkProgrammableLogicBase stakeCred ctx reads TxInfo field wdrl, a Map of (Credential, Lovelace) (ProgrammableLogicBase.hs:1040-1041); Credential = PubKeyCredential Constr 0 [hash] | ScriptCredential Constr 1 [hash]; def: wdrls :: Term _ (PBuiltinList (PBuiltinPair (PAsData PCredential) (PAsData PLovelace))) = pto $ pfromData $ ptxInfo'wdrl txInfo, the withdrawal map decoded from TxInfo (ProgrammableLogicBase.hs:1040-1041)
+rows_tested=22 accepts_matched=13 rejects_matched=9
 
 RESULT: CLAIM-VERIFIED

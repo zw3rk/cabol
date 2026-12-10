@@ -1,14 +1,141 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-087-utxo-indexer.log
 unit: CU-087-utxo-indexer  corpus-row: CC-0087
-oracle: {"blob_sha": "e3476b9f30b4a964a41a98988bd53109143d22d4", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "standing refusal at check/compile; the artifact applies no purpose combinator (multi-shape indexer library, no registered spending/minting entry); the locked module form requires one", "path": "lib/aiken-design-patterns/multi-utxo-indexer.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1060 line 105, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1060 line 105, column 0: the module declares no validator (PlutusV3.spending[...] etc.)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "e3476b9f30b4a964a41a98988bd53109143d22d4", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "one_to_one_no_redeemer multi-utxo-indexer.ak:18-56 instantiated as the spend handler of the owning script (indices from the redeemer, spending_script_hash the own hash, validation_logic the continuing-output rule); one_to_one_with_redeemer :68-131 instantiated as the withdraw-zero handler (stake credential from the spend redeemers, same rule) is the DIFF rows; the library declares no validator of its own, so the instances are the verdict oracle", "path": "lib/aiken-design-patterns/multi-utxo-indexer.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420"}
+claim: PARTIAL
+compile default exit=0
+  diag: 194 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 328 backend warnings [BE-UPLC-STRUCT-W]
+row accept-single-script-input  expect=accept artifact=accept
+  why: source accepts: one script input at i=0, pair (0,0): i == in1 and in1 > -1 and out1 > -1 (:38), the output exists (:39) and the callback holds (:40), all indices consumed (:54)
+  arg-sha: f376652fdcb0cfceeafe7bb406d5cb01551baa6fa722309b08b132610db3e2a9
+  default=accept o1=accept OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row accept-pubkey-input-skipped  expect=accept artifact=accept
+  why: source accepts: the pubkey input at i=0 is not Script(spending_script_hash) (:34) and is passed over (:50); the script input at i=1 matches pair (1,0)
+  arg-sha: 604c6bfc958483961531b8d4036259b318ed9710340ec44048ff8a2d7dfea3c2
+  default=accept o1=accept OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row accept-two-inputs-two-pairs-gapped-outputs  expect=accept artifact=accept
+  why: source accepts: script inputs at i=1 and i=3 with pubkey inputs between, pairs (1,0) and (3,2) ascend in both components (:38), the unpaired output at 1 is ignored
+  arg-sha: 69a6f4c7d2df005abc19997038b872c77ab6288e330a259296dff94405414aa3
+  default=accept o1=accept OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row accept-other-script-input-ignored  expect=accept artifact=accept
+  why: source accepts: an input of a different script is not Script(spending_script_hash) (:34) and is skipped (:50)
+  arg-sha: db7212159d61b6910a50f57a7674669641cb002cd23ab8119ddbc2cb3097c832
+  default=accept o1=accept OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row accept-extra-outputs-unpaired  expect=accept artifact=accept
+  why: source accepts: outputs not named by a pair are never inspected (:39)
+  arg-sha: 28666fa4c24bd3d9f4dfbc8d58922ed6001ef65ab39af4b04d821b4450b5effd
+  default=accept o1=accept OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row accept-output-lovelace-greater  expect=accept artifact=accept
+  why: source accepts: the callback only requires at least the input lovelace, and a larger output passes (continuing output at the input address with at least its lovelace)
+  arg-sha: ee049e7d0b900ba6f9a3094e3af4742b55bad7e352cb3877cc798f7b3ce607e6
+  default=accept o1=accept OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-no-pairs-with-script-input  expect=reject artifact=reject
+  why: source rejects: the pair list is empty while a script input is spent: fail "More UTxOs of the script are spent than specified" (:36)
+  arg-sha: 1e57638bace30b336de31e92b3361db13455d11742dda42b62680fe7c891392e
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-second-script-input-unspecified  expect=reject artifact=reject
+  why: source rejects: two script inputs but one pair: the second input finds the list exhausted (:36)
+  arg-sha: 8b62d030190fec5859d910e09df70f8845cafda868a77ee93ed88efc0b08ccf6
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-extra-pair-leftover  expect=reject artifact=reject
+  why: source rejects: a second pair is left after the last script input, so processed_indices != [] (:54)
+  arg-sha: de1965ef0d76d1982046fdeeb86411cafa7315e64cdcc89c354c0bf288e500aa
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-input-pairs-reversed  expect=reject artifact=reject
+  why: source rejects: pairs (2,1) then (0,0) in that order: the first script input at i=0 must match in1 (:38) but the first pair names input 2
+  arg-sha: 700568c6764906dddf9c3834500553169bc3be3f528eea5da790eec789d856cb
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-input-index-names-pubkey-input  expect=reject artifact=reject
+  why: source rejects: the first script input is at i=1 but the pair says in1=0 (the pubkey input), so i == in1 fails (:38)
+  arg-sha: 2902cc0ca3834e6a63fbab0b4ef27fc597416c5a6ad5e6d43ad2763999ac6e03
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-input-index-mismatch-skip  expect=reject artifact=reject
+  why: source rejects: script inputs at i=0 and i=2; the second pair says in1=1 (a pubkey input), so i == in1 fails at i=2 (:38)
+  arg-sha: c7b8b644deb4d3571eec127d969c353cacab3a7ed46761ec0bb057e3f0c5054b
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-output-index-equal  expect=reject artifact=reject
+  why: source rejects: out1 == out0 for the second pair (both 0): out1 > out0 is false, fail "...ascending orders" (:38,:46)
+  arg-sha: d1ff8575c554816dc81e1d5213b84533749e5b1ac7d5f35daf5cd7f43a222dda
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-output-index-descending  expect=reject artifact=reject
+  why: source rejects: pairs (0,1) then (1,0): out1 > out0 fails for the second (:38,:46)
+  arg-sha: 087775e86b870e0c8e48bbc841490740450225766ec373be95a6a3deaadfc2fe
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-output-index-negative  expect=reject artifact=reject
+  why: source rejects: out1 = -1 is not > out0 = -1 (:29-30,:38)
+  arg-sha: eb0a44b02c5df90587e976983ab9867e687037a0c60ed21a2fc10d316ea89cc9
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-output-index-out-of-range  expect=reject artifact=reject
+  why: source rejects: outputs |> list.at(5) is None so the expect Some(out_utxo) fails (:39)
+  arg-sha: e24a32c52b2f9b9de580f81898fe8a15fea948cfe62890b9b90d499a6c8d28d3
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-callback-address-differs  expect=reject artifact=reject
+  why: source rejects: the paired output is at another address, so the callback is false: fail "Validation failed" (:40-44) (continuing output at the input address with at least its lovelace)
+  arg-sha: f7c3808581e3f09dc544f94c790ef0885932c060d0cb81d80129c5b8b16c8ff2
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-callback-lovelace-less  expect=reject artifact=reject
+  why: source rejects: the paired output carries less lovelace than the input, so the callback is false (:40-44) (continuing output at the input address with at least its lovelace)
+  arg-sha: d3548447da566bccd132dde7b2448c13b5781a1c92654c675dbd5ee60fe23864
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-callback-second-pair-fails  expect=reject artifact=reject
+  why: source rejects: the first pair passes and the second output is at another address: fail "Validation failed" (:40-44)
+  arg-sha: 7c5ac0796f6a68eff8192b55e91a129f778d6514b35b4893949db66133d89c2a
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-redeemer-not-a-map  expect=reject artifact=reject
+  why: source rejects: a bare Int is not Pairs<Int, Int> (:19), the spend redeemer cast fails
+  arg-sha: 8169e3f1750794a27b5c5931d8a8cd9a9e397f0d86b2af635069ad112ee50fb3
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-redeemer-pair-value-bytes  expect=reject artifact=reject
+  why: source rejects: a pair whose out index is a ByteArray is not a Pair<Int, Int> (:19,:37)
+  arg-sha: 18b89c70a8ccea9e13cbb9c97b630b3ba62b3a3237c8094851b76dfe50164eb0
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row reject-wrong-purpose-minting  expect=reject artifact=reject
+  why: source rejects: the instance is a spend handler only; a minting purpose has no handler
+  arg-sha: 911e3c411d93ea99be5ef5c89f3ff2ae9f613168361f53c0e174f6d1a7060f98
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)], one Pair per spent script input (multi-utxo-indexer.ak:19, multi-utxo-indexer.ak:37); def: pub fn one_to_one_no_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:18-19); def: [Pair(in1, out1), ..rest_of_indices] -> (multi-utxo-indexer.ak:37); spending_script_hash is the own script hash (multi-utxo-indexer.ak:20)
+row diff-withdraw-variant-accepts-artifact-rejects  expect=accept artifact=reject
+  why: original accepts, artifact rejects: the withdraw-zero variant (:68-131) for one script input: the Spend redeemer carries the stake credential (:85-92), script_redeemers has one entry, pair (0,0) passes (:112-121) and every redeemer is consumed (:130); the artifact has no rewarding handler
+  arg-sha: 74f2fdb613bd48a9164a2ec9acf7f0ea7a2805d727ca63698dcd5e39253d7471
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)] (multi-utxo-indexer.ak:69, multi-utxo-indexer.ak:111); def: pub fn one_to_one_with_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:68-69); def: let Pair(in1, out1) = curr_in_out_indices (multi-utxo-indexer.ak:111); the spend redeemers are Constr 0 [Data coerced, Credential stake] Pair entries of redeemers (multi-utxo-indexer.ak:74-77, multi-utxo-indexer.ak:85-91)
+row diff-withdraw-variant-two-inputs-accepts-artifact-rejects  expect=accept artifact=reject
+  why: original accepts, artifact rejects: two script inputs each with a Spend redeemer for the stake script, pairs (0,0) and (1,1) ascend (:112) and both pass (:117); the artifact has no rewarding handler
+  arg-sha: 4564f9c393ef647ed753c37015e5e0611140e4b5e8bad361d31a7f72c2a429b5
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)] (multi-utxo-indexer.ak:69, multi-utxo-indexer.ak:111); def: pub fn one_to_one_with_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:68-69); def: let Pair(in1, out1) = curr_in_out_indices (multi-utxo-indexer.ak:111); the spend redeemers are Constr 0 [Data coerced, Credential stake] Pair entries of redeemers (multi-utxo-indexer.ak:74-77, multi-utxo-indexer.ak:85-91)
+row withdraw-variant-too-many-indices-rejects  expect=reject artifact=reject
+  why: source rejects: two pairs but one stake-coupled Spend redeemer: fail "Too many indices specified" (:109); the artifact rejects every rewarding context
+  arg-sha: a648087958e1de7b51ab17e73a4e1554bfb4a5edb2222a1c511c972a2e9158b0
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)] (multi-utxo-indexer.ak:69, multi-utxo-indexer.ak:111); def: pub fn one_to_one_with_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:68-69); def: let Pair(in1, out1) = curr_in_out_indices (multi-utxo-indexer.ak:111); the spend redeemers are Constr 0 [Data coerced, Credential stake] Pair entries of redeemers (multi-utxo-indexer.ak:74-77, multi-utxo-indexer.ak:85-91)
+row withdraw-variant-redeemer-other-stake-rejects  expect=reject artifact=reject
+  why: source rejects: the only Spend redeemer carries another stake credential (:91-95), so script_redeemers is empty and the first pair fails "Too many indices specified" (:109); the artifact rejects every rewarding context
+  arg-sha: f264c97891b063b060afc11e0bc94ca77e42a3633355bef216d4cf33191d1327
+  default=reject o1=reject OK
+  encode: Redeemer indices Pairs<Int, Int> Constr-free Map [(I in1, I out1)] (multi-utxo-indexer.ak:69, multi-utxo-indexer.ak:111); def: pub fn one_to_one_with_redeemer(indices: Pairs<Int, Int>, (multi-utxo-indexer.ak:68-69); def: let Pair(in1, out1) = curr_in_out_indices (multi-utxo-indexer.ak:111); the spend redeemers are Constr 0 [Data coerced, Credential stake] Pair entries of redeemers (multi-utxo-indexer.ak:74-77, multi-utxo-indexer.ak:85-91)
+rows_tested=26 accepts_matched=8 rejects_matched=18
 
 RESULT: CLAIM-VERIFIED

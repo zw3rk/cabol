@@ -1,18 +1,131 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.karda",
-  "claim": "RECORDED-GAP",
-  "corpus_row": "CC-0085",
-  "expect_compiles": false,
-  "oracle": {
-    "blob_sha": "d6c7fc1048b26c45d1e01faa3c3c8804990f2efd",
-    "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
-    "note": "library module with no validator entry (merkelized-validator.ak); locked form states no purpose combinator; standing refusal",
-    "path": "lib/aiken-design-patterns/merkelized-validator.ak",
-    "repo": "Anastasia-Labs/aiken-design-patterns",
-    "sha256": "249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.karda",
+ "claim": "PARTIAL",
+ "corpus_row": "CC-0085",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "d6c7fc1048b26c45d1e01faa3c3c8804990f2efd",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "note": "the withdrawal half of the library (computation_withdrawal_wrapper, merkelized-validator.ak:104-111) instantiated with the consumer the repository ships at the same pin (validators/examples/merkelized-validator.ak, summation_staking_script with sum_of_squares); the spending half (delegated_compute :53-77, delegated_validation :81-99) reads redeemers by position and is not rendered",
+  "path": "lib/aiken-design-patterns/merkelized-validator.ak",
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "sha256": "249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4"
+ },
+ "purpose": "rewarding",
+ "reason": "Wave 3f: rewarding handler computation_withdrawal_wrapper with sum_of_squares; 14/14 rows match at default and -O1; the spending half is unrendered",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3], I 14], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "accept",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "accept",
+   "name": "sum-of-squares-small",
+   "why": "input [1, 2, 3], result 14 = 1+4+9: result == function(input_arg) holds: ACCEPT (merkelized-validator.ak:108-110)"
   },
-  "reason": "standing refusal; no artifact ships",
-  "refusal_re": "KARD-E1060.*the module declares no validat",
-  "rows": [],
-  "unit": "CU-085-merkleized-validator"
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 100, I 20, I 3, I 4, I 5], I 10450], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "accept",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "accept",
+   "name": "sum-of-squares-lib-vector",
+   "why": "input [100, 20, 3, 4, 5], result 10450 (the library test vector, utils.ak:315-317): ACCEPT (merkelized-validator.ak:108-110)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [], I 0], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "accept",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "accept",
+   "name": "empty-input",
+   "why": "input [], result 0: the fold of an empty list is 0 == 0: ACCEPT (merkelized-validator.ak:109-110)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I -3, I 4], I 25], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "accept",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "accept",
+   "name": "negative-entries",
+   "why": "input [-3, 4], result 25: squares are non-negative: ACCEPT (merkelized-validator.ak:109-110)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3], I 15], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "reject",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "reject",
+   "name": "wrong-result",
+   "why": "input [1, 2, 3], result 15 differs from 14: REJECT (merkelized-validator.ak:110)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3], I 6], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "reject",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "reject",
+   "name": "plain-sum-not-squares",
+   "why": "input [1, 2, 3], result 6 is the plain sum, not the sum of squares: REJECT (merkelized-validator.ak:109-110, utils.ak:311-313)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [], I 1], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "reject",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "reject",
+   "name": "empty-input-nonzero-result",
+   "why": "input [], result 1: the empty fold is 0: REJECT (merkelized-validator.ak:110)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I -3, I 4], I -25], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "reject",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "reject",
+   "name": "negative-result",
+   "why": "input [-3, 4], result -25 is the negated sum: REJECT (merkelized-validator.ak:110)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, B #aa], I 1], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "reject",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "reject",
+   "name": "input-has-bytes-element",
+   "why": "the input list holds a byte string: the ComputationRedeemer<List<Int>, Int> type cast fails: REJECT (merkelized-validator.ak:104-106)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1], B #01], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "reject",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "reject",
+   "name": "result-not-int",
+   "why": "the result field is a byte string, not an Int: REJECT (merkelized-validator.ak:104-110)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1], I 1], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "reject",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "reject",
+   "name": "redeemer-wrong-tag",
+   "why": "the redeemer is Constr 1 [...], not ComputationRedeemer Constr 0: REJECT (merkelized-validator.ak:37-40)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111]]]))",
+   "artifact": "reject",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "reject",
+   "name": "redeemer-bare-int",
+   "why": "the redeemer is a bare Int, not ComputationRedeemer: REJECT (merkelized-validator.ak:37-40)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3], I 14], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "artifact": "reject",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "reject",
+   "name": "spending-purpose",
+   "why": "a Spending ScriptInfo hits the else(_) fail of the example consumer: REJECT (example consumer else(_) fail)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3], I 14], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))",
+   "artifact": "reject",
+   "encoder": "ComputationRedeemer<List<Int>, Int> Constr 0 [List [I x ...], I result] (merkelized-validator.ak:37-40); the example summation_staking_script is withdraw(redeemer: ComputationRedeemer<List<Int>, Int>, _own_credential, _tx) (example consumer, validators/examples/merkelized-validator.ak lines 61-76) and applies computation_withdrawal_wrapper with sum_of_squares (utils.ak, the sum of x * x over the list); def: pub fn computation_withdrawal_wrapper(redeemer: ComputationRedeemer<a, b>, function: fn(a) -> b) -> Bool (merkelized-validator.ak:104-107)",
+   "expect": "reject",
+   "name": "minting-purpose",
+   "why": "a Minting ScriptInfo hits the else(_) fail of the example consumer: REJECT (example consumer else(_) fail)"
+  }
+ ],
+ "unit": "CU-085-merkleized-validator"
 }

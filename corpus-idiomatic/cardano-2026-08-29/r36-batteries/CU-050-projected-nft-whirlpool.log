@@ -1,14 +1,434 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-050-projected-nft-whirlpool.log
 unit: CU-050-projected-nft-whirlpool  corpus-row: CC-0050
-oracle: {"blob_sha": "d960bcedae5f084d544eda7c05441f1bc160bb4a", "commit": "53f8840c25350cbe7509e02e935e801d31ff762e", "note": "spend Locked->Unlocking state machine (hololocker.ak:85-198); the Unlocking branch needs the owner proof plus for_how_long <= the validity lower bound (hololocker.ak:189-196); owner/status variant tags per CU-050 cabol :32-35; converted form refuses instead of shipping the reject-all locker", "path": "cardano/validators/hololocker.ak", "repo": "PaimaStudios/projected-nft-whirlpool", "sha256": "b0189eed56c95664b8a3d73e78a7dc93076cc620fc71b560ba7dc64d6546b813"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 162, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 162, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "d960bcedae5f084d544eda7c05441f1bc160bb4a", "commit": "53f8840c25350cbe7509e02e935e801d31ff762e", "note": "Wave 3f rewrite; verdicts derived from the pinned hololocker.ak (spend :85-198, mint :203-247, find_outputs_offset :252-264, check_partial_withdraw_outputs :266-325, check_full_withdraw_outputs :327-358, check_mint_to_output_datums :364-416, create_expected_minted_nfts :420-435) and its State/Status/Owner/Redeem/MintRedeemer types (:18-69); the wire shapes follow Plutus V3 (OutputReference = Constr 0 [tx id, index], datum through the spending ScriptInfo), the source targeting the V2 Aiken stdlib; the stdlib value helpers (to_dict, merge, without_lovelace, from_minted_value, quantity_of) are read as their documented meaning over ledger-normalised, sorted Values", "path": "cardano/validators/hololocker.ak", "repo": "PaimaStudios/projected-nft-whirlpool", "sha256": "b0189eed56c95664b8a3d73e78a7dc93076cc620fc71b560ba7dc64d6546b813"}
+claim: FAITHFUL
+compile default exit=0
+  diag: 2130 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 3638 backend warnings [BE-UPLC-STRUCT-W]
+row acc-locked-full-key-owner  expect=accept artifact=accept
+  why: Locked, PKH owner signed (hololocker.ak:113-116), upper bound finite 1000 (:164-166), the first output carries State{PKH, Unlocking{own ref, 1000 + 300000}} (:169-179, :252-264), full withdraw: ada 10_000_000 <= 10_000_000, the other assets equal, same address (:327-358)
+  arg-sha: 8784f684af9c33c4e172f754ea42399ea9565e96b2f7e7bb81d59e2119a584ae
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-locked-full-ada-grows  expect=accept artifact=accept
+  why: in_ada <= out_ada (:352-353): extra ada may be added for min UTxO
+  arg-sha: 25329075a5ecd67d2def66f47d963fef7b6b5fd4373411bbd5822e1477f23114
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-locked-full-closed-upper-raw  expect=accept artifact=accept
+  why: only the bound value is read (:164-166): a closed upper bound 1000 gives the same datum
+  arg-sha: 82ee846c43844e305376b67b131e1b4e06f62bc8bb0c06875c5414d86740fba9
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-locked-full-skips-earlier-outputs  expect=accept artifact=accept
+  why: find_outputs_offset skips outputs without the datum (:252-264) and the unlocking output is the first match
+  arg-sha: 26c17d956a2d3a1f50b7a1156aba1b7749bb8fd9c59736afbc3945c3d5923da3
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-locked-full-two-matching-uses-first  expect=accept artifact=accept
+  why: the FIRST output with the datum is checked (:256-262); a later identical output is irrelevant
+  arg-sha: 1f3496c393e8f89eb235d27c24de258e28bf9249f98a79e8fefe51c2cde78f69
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-first-matching-binds  expect=reject artifact=reject
+  why: the first matching output is checked and fails (ada 9_000_000 < 10_000_000) even though a later output would pass (:256-262, :353)
+  arg-sha: 832842daf8167c63410ffa0e308a99409c0c360b69e84962cd74a7a54b79f218
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-ada-short  expect=reject artifact=reject
+  why: out_ada 9_999_999 < in_ada (:353)
+  arg-sha: a0543d8d1b2a0bb5ef3e5246258fa535b72a951cc43012c10df5eba127ca4573
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-token-quantity-changed  expect=reject artifact=reject
+  why: in_rest_values == out_rest_values fails: 99 tokens (:355)
+  arg-sha: 08fa4ff7f341307747b1495f86a31b1fc3792903fa01a05a444a1dcd15f93275
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-token-added  expect=reject artifact=reject
+  why: the output holds an extra token policy (:355)
+  arg-sha: 20884b7e09e7893faeb7b0d8510f08833e720fe95e889c89f30de32925b58751
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-token-dropped  expect=reject artifact=reject
+  why: the output drops the native tokens (:355)
+  arg-sha: b1ade7553b3fe1d5fd78b9e19874435007e5a587bdea68124b12dde0185eb45f
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-address-changed  expect=reject artifact=reject
+  why: out_address == input_address (:357)
+  arg-sha: 4898e43bafb05533dc5a4b5e733034cbef47428af531da98323cfe7b2e139d52
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-for-how-long-wrong  expect=reject artifact=reject
+  why: for_how_long must be upper + 300000 = 301000 (:174); 300999 does not match
+  arg-sha: ae3a9b07e96404a021d218aec0d7e7dba45822b3a3b667ad72e805951438c5bf
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-out-ref-wrong  expect=reject artifact=reject
+  why: the Unlocking datum names the own out ref (:173); another ref does not match
+  arg-sha: cf9f034c203aeab04a6777f8c329dff8c8b2a81267e3fbe8c4bcfe7c848dfbe8
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-owner-changed  expect=reject artifact=reject
+  why: the output datum must carry next_owner (:171) = the current owner; another key does not match
+  arg-sha: 0e3f2a13224859514121f6094b4a21f55561c3de4da93080f6876dc818ab948e
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-status-still-locked  expect=reject artifact=reject
+  why: the output datum must be Unlocking (:172); a Locked datum is not found (:259-262)
+  arg-sha: be77abc9831dd0f9948ccc342985c4b786bb440708d356bfa97f2015a37ba5a5
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-no-output  expect=reject artifact=reject
+  why: no output with the datum: `expect [output, ..rest_outputs] = outputs` fails on the empty list (:256)
+  arg-sha: 9e2922055b8a3b116decb47b51d275bbf60c0d7d5408637f7cf95e89d3272d98
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-datum-hash  expect=reject artifact=reject
+  why: a datum hash is not InlineDatum(output_unlocking_datum) (:259)
+  arg-sha: 063144e065e3c6e2f1f95bbedffc962022ae6a7ae209c2053e35c67d7702d36c
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-unbounded-upper  expect=reject artifact=reject
+  why: `expect Finite(upper) = bound_type` fails for an unbounded upper bound (:166)
+  arg-sha: a753f4edc9f40a1412ac730426a895c65215ff58105dff6a25b881d6e563cd8b
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-key-owner-unsigned  expect=reject artifact=reject
+  why: `expect list.has(extra_signatories, signer)` fails (:114)
+  arg-sha: 5a0500490970452f5b4ff20d1c1d3e7ba11dedb77eb2999c447f61408c8c01f3
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-key-owner-signed-by-other  expect=reject artifact=reject
+  why: only another key signed (:114)
+  arg-sha: 8650b2b4eb711ea8b7b271bdf86600e30dd8b9a2691f0e728bb7f45302c8ab14
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-full-value-not-ada-first  expect=reject artifact=reject
+  why: the first policy entry of the input value dict is not ada: `expect Some(in_ada_quantity) = dict.get(in_ada_amount, ada_token_name)` fails (:336-341)
+  arg-sha: d440ea4f0f2a31614d27c2a3fdccc30ed7e46170a88e30de497c506053999fd4
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-locked-partial  expect=accept artifact=accept
+  why: partial_withdraw: the unlocking output and the next output (the Locked remainder, :271-286); ada 5_000_000 + 5_000_000 >= 10_000_000 (:309); tokens 40 + 60 = 100 (:313-322); both at the input address (:324)
+  arg-sha: 25b4ad4923b048472cc43b41896f9a14fd1c285e2b6c01eb63eee4137ffd6906
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-locked-partial-ada-extra  expect=accept artifact=accept
+  why: in_ada <= rem_ada + out_ada (:309): extra ada is allowed
+  arg-sha: cec07f4601b1b96dfb864d915f96c56a995b222645e1da1d615540ac7b5911e5
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-locked-partial-any-remainder-owner  expect=accept artifact=accept
+  why: the remainder's owner type is not enforced (:284): a receipt owner passes
+  arg-sha: 1f9073f60bd51c5eff2b35c3e1b92230ed6364851d93fdb712551a05ae909cac
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-locked-partial-all-tokens-in-remainder  expect=accept artifact=accept
+  why: the unlocking output may take no native assets: 0 + 100 = 100 (:322)
+  arg-sha: 6e18b1b3b9a2209c2eb6ebcba9eaf006709a8034f1a8059eba7c0e6891a0091b
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-locked-partial-skips-earlier  expect=accept artifact=accept
+  why: the offset starts at the first matching output, so earlier outputs are ignored (:252-264)
+  arg-sha: e8b1bfc7b4a9d477e1954e4145c131631c92541a061479b51218d19b54505bd6
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-ada-short  expect=reject artifact=reject
+  why: in_ada 10_000_000 > 4_999_999 + 5_000_000 (:309)
+  arg-sha: dbb42b1b79ab7d3093fc73a9a982a41e0292a0eba8ed2bddb9762601660165cf
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-tokens-lost  expect=reject artifact=reject
+  why: 40 + 59 != 100: in_rest_values == total_value_no_ada fails (:322)
+  arg-sha: 90488101e2f0976a764a2c4b885f3ee74fdd01a6ce375f7285e09960c0a425d0
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-tokens-created  expect=reject artifact=reject
+  why: 41 + 60 != 100 (:322)
+  arg-sha: ee70d27228e5be9390645fe71e02b984de72074b2232878a3bdf92bf5b6d9c56
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-remainder-unlocking  expect=reject artifact=reject
+  why: `expect status == Locked` fails for an Unlocking remainder (:285-286)
+  arg-sha: 3b66dcc134e8d56a1b50a095ff34ce2f39118ab8c69e938dfc076355138d8a1f
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-remainder-no-datum  expect=reject artifact=reject
+  why: `expect InlineDatum(remainder_datum)` fails (:283)
+  arg-sha: 8ceaa22a575f1ea8fd0892131c831ca3f046ed9de57a9f853b5418f15ab2f8fa
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-remainder-datum-malformed  expect=reject artifact=reject
+  why: the remainder datum is not a State: `expect State{status,..}: State = remainder_datum` fails (:285)
+  arg-sha: 68a0708d16b1d2dc4ab20c448d06f5fb8097b27f9cfab38fd89bb6c13c000639
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-only-one-output  expect=reject artifact=reject
+  why: `expect [unlocking_output, remainder_output, ..]` needs two outputs from the offset (:271)
+  arg-sha: 8a662096e5d0b387a400856f2ddbe36bea804b3a8b1e5201c68de14ccee6c894
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-remainder-not-adjacent  expect=reject artifact=reject
+  why: the remainder is the output right after the unlocking output (:271): an unrelated output in between is read as the remainder and fails (:283)
+  arg-sha: 1d93432bb7bac721845b226b6c349932079222e61536597208494c7e6ba85983
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-unlocking-address-differs  expect=reject artifact=reject
+  why: out_address == input_address (:324)
+  arg-sha: 9a324d09dc4367f22a6d817a7a1d5d97d61c1bdc9763920dac22c8088c0c6964
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-remainder-address-differs  expect=reject artifact=reject
+  why: rem_address == input_address (:324)
+  arg-sha: 60bc66cc02de56515de2c9efcba05a987c4dd462e2f7d044462943f60246d187
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-locked-partial-extra-token-policy  expect=reject artifact=reject
+  why: an extra policy in the unlocking output breaks the exact split (:322)
+  arg-sha: f3662f78a0116c022e9114235a7c7e8f1efb562b9ddeb6d36900cf5384c016d8
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-unlocking-after-wait  expect=accept artifact=accept
+  why: Unlocking: for_how_long 5000 <= the finite lower bound 5000 (:189-195), key owner signed (:113-116)
+  arg-sha: 659bcd0c31df45fd8876596406cade7b00885f91e9249fd89d08190c5d1ed1e8
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-unlocking-well-after  expect=accept artifact=accept
+  why: lower bound 9000 >= 5000 (:195)
+  arg-sha: 13293b40efc0757b41be6bafb1cd9fb5e3ce4ac99982136358a13b4bdc1f3bc5
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-unlocking-raw-open-lower  expect=accept artifact=accept
+  why: only the bound value is read (:191-193): an open lower bound 5000 passes
+  arg-sha: 9d2c3d43d433cca214f77870290849c06b3346fc7f1cae376272566c9a37b0eb
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-unlocking-too-early  expect=reject artifact=reject
+  why: for_how_long 5000 > lower bound 4999 (:195)
+  arg-sha: a2ce19d29028a313959e16449fae5541a6ffe1c25e411bff193a5f34fda4fd02
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-unlocking-unbounded-lower  expect=reject artifact=reject
+  why: `expect Finite(lower) = bound_type` fails (:193)
+  arg-sha: 5f2b94d08d34e9c8fca8d19ea4003778707924de9e7377c544537707d6762f85
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-unlocking-unsigned  expect=reject artifact=reject
+  why: the key owner did not sign (:114)
+  arg-sha: a3c5c54c496f6fa38cee0e175356ebf7d33b965bf50b92cf3f7c6e5d9d1e8b26
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-nft-owner-unlocking  expect=accept artifact=accept
+  why: NFT owner: the redeemer names an input that holds the NFT exactly once (:119-132), Unlocking after the wait (:189-195)
+  arg-sha: 0b4ceb1ad041760c08c7973b0737304fc67aaef2f82f67b52315f558edc3e157
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-nft-owner-locked-full  expect=accept artifact=accept
+  why: NFT owner in Locked: next_owner is the NFT owner (:131), the output datum keeps it (:171)
+  arg-sha: f516f04a015a54a31a5b03179b16708a70f35443a9f302afc42b0e94f8023ebb
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-nft-owner-no-input-named  expect=reject artifact=reject
+  why: `expect Some(nft_input_owner) = redeemer.nft_input_owner` fails (:121)
+  arg-sha: 9169bc3e23272240e30307ab1a49e38adf48732e92ca0456cf05df7500671977
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-nft-owner-input-absent  expect=reject artifact=reject
+  why: the named input is not in the transaction: `expect Some(nft_input)` fails (:123-127)
+  arg-sha: b648f0d7b68ed08fb1606b0e2dd87e9f55651bea3847229da4aa37f6bc6a2b0a
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-nft-owner-input-without-nft  expect=reject artifact=reject
+  why: the named input holds no NFT: quantity 0 != 1 (:130)
+  arg-sha: 77bfe2cfc9f93a30d19a6dbf37fdfd873456370cd2a23d0386bfe370cbf5b9b7
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-nft-owner-two-nfts  expect=reject artifact=reject
+  why: quantity 2 != 1 (:130)
+  arg-sha: afda0612a0faaabeb1d5f3da3539af1d556c383d1b6d1510e46337709fcf143a
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-nft-owner-wrong-nft  expect=reject artifact=reject
+  why: another asset under the policy (:130)
+  arg-sha: 54d23ea5379997af1b313b3e3d48826b397fb38044015453d76c8ecceed6a60f
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-receipt-owner-unlocking  expect=accept artifact=accept
+  why: Receipt owner: the own address is a script credential (:135-137), the receipt (policy = own script hash) is burnt exactly once (:139-142), Unlocking keeps the owner (:153-155), after the wait (:195)
+  arg-sha: 0ab68b4d2db328aae1ec04d0cf1acd2fc81967f8a95a2fb3eb886493094f59e8
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-receipt-owner-locked-rolls  expect=accept artifact=accept
+  why: Receipt in Locked: the old receipt burnt, a new one minted once (:145-151), next_owner Receipt(new); the output carries State{Receipt(new), Unlocking} (:171-179); full withdraw
+  arg-sha: 1e2cf42cc7e6f26081f28b3268f8a0b78d483a3782eede1b24718eec881830ce
+  default=accept o1=accept OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-receipt-owner-not-burnt  expect=reject artifact=reject
+  why: the receipt is not burnt: quantity 0 != -1 (:142)
+  arg-sha: d0eae8625554fcd45c94baa6269489ec704d8b819a968ce8ef088c263418f493
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-receipt-owner-burnt-twice  expect=reject artifact=reject
+  why: quantity -2 != -1 (:142)
+  arg-sha: 97c1054a21829200b93a067acd5a4fc38d301f7976e80c5831ef2be991e27fee
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-receipt-owner-address-is-key  expect=reject artifact=reject
+  why: `expect ScriptCredential(policy) = payc` fails for a key address (:137)
+  arg-sha: 7c73ead13ca8147d5641a3b1d16f087747f434c8546b049b1e8a8b34527f9155
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-receipt-locked-no-new-receipt  expect=reject artifact=reject
+  why: `expect Some(next_receipt_name) = redeemer.new_receipt_owner` fails (:145)
+  arg-sha: 0ca88a1d4e3e506dfe509d208585f8e30953f21c5999b3a0fef3f7af7e1e094d
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-receipt-locked-new-not-minted  expect=reject artifact=reject
+  why: the new receipt is not minted: quantity 0 != 1 (:150)
+  arg-sha: 7c70d12642ae3910bc66aff845b7fbde1120010ed5b6708996d1ee91cc71bbd4
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-receipt-locked-output-keeps-old-receipt  expect=reject artifact=reject
+  why: next_owner is Receipt(new) (:151, :171): an output datum with the old receipt is not found (:259)
+  arg-sha: a2a0353700ceb7e2587171aa7c059d47c24984fad7a7da473fa7332fe1f65f51
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-spend-datum-absent  expect=reject artifact=reject
+  why: the spend datum must be a State (:85)
+  arg-sha: f70f6c6db93ae5553d15c4a4001377fe627a13ffc47628a941bfab0a5cd4508d
+  default=reject o1=reject OK
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-spend-datum-malformed  expect=reject artifact=reject
+  why: datum I 3 is not a State (:18-24)
+  arg-sha: a5e53f7c9afd51e3bb1436ec14d405e05aeebcfdbd1ac809a706b87f079b5457
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row rej-spend-redeemer-malformed  expect=reject artifact=reject
+  why: the redeemer is not a Redeem record (:59-64)
+  arg-sha: 0e58742658fdad83e143864064c73cdf97e941981729aab3f739de452b50eb6b
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: State Constr 0 [owner Owner, status Status] with Owner PKH Constr 0 [ByteArray] / NFT Constr 1 [PolicyId, AssetName] / Receipt Constr 2 [AssetName] and Status Locked Constr 0 [] / Unlocking Constr 1 [out_ref OutputReference, for_how_long Int] (hololocker.ak:18-53); Redeem Constr 0 [partial_withdraw Bool, nft_input_owner Option<OutputReference>, new_receipt_owner Option<AssetName>] (hololocker.ak:59-64); def: type State { owner: Owner, status: Status } (hololocker.ak:18-24); def: type Redeem { partial_withdraw: Bool, nft_input_owner: Option<OutputReference>, new_receipt_owner: Option<AssetName> } (hololocker.ak:59-64)
+row acc-burn-minus-one  expect=accept artifact=accept
+  why: BurnTokens: every minted token of the policy is exactly -1 (:219-226)
+  arg-sha: b3c5ec1502216f18af5a10797d51537b608c8db8802e8e25c5f1799d7b020b16
+  default=accept o1=accept OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row acc-burn-several-minus-one  expect=accept artifact=accept
+  why: several tokens each -1 (:222-225)
+  arg-sha: 3477154914d9a5926fb3188b28221facee9381b062bcbe5688d323e2b0565824
+  default=accept o1=accept OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row acc-burn-nothing-minted  expect=accept artifact=accept
+  why: list.all over no tokens of the policy is True (:220)
+  arg-sha: d7d31902d76088b698f305a60384b6da68af044f4fb5bca9d67ccae5ba4a4869
+  default=accept o1=accept OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-burn-minus-two  expect=reject artifact=reject
+  why: a token with amount -2 fails amount == -1 (:224)
+  arg-sha: e0af09585f9c6d4be4cb3a915293365938687df3236f25f6f4b52cf7a5268c39
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-burn-mints-one  expect=reject artifact=reject
+  why: a mint of +1 is not a burn (:224)
+  arg-sha: 50bca06de27ac4165ab6a38ec0e45ea497c63106037d38a5f57acb7aa80d9304
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-burn-one-bad-among-good  expect=reject artifact=reject
+  why: list.all needs every token to be -1 (:220-225)
+  arg-sha: 19051b4d0a912ebc00a3f4c044a40d4d24199924f5462b62720cd41efc2b3540
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row acc-mint-two-receipts  expect=accept artifact=accept
+  why: MintTokens total 2: base = cbor of the first input reference (:228-231), names blake2b_256(counter : base) for counters 2 and 1 (:420-435); each token minted once has an output with State{Receipt(name), Locked} at Script(policy) (:373-398)
+  arg-sha: 3a906f241bbc15e53b5c1be2aa740654d9b011b81b4e6d7c7ff034e4740a2591
+  default=accept o1=accept OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row acc-mint-one-of-two-expected  expect=accept artifact=accept
+  why: only a subset of the expected names needs to be minted (:372-399)
+  arg-sha: eb0c7415db14c6918c5853a11e78025249a254550ade17b770e857020c52bc15
+  default=accept o1=accept OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row acc-mint-with-burn-skipped  expect=accept artifact=accept
+  why: a -1 token is skipped (:400-411)
+  arg-sha: 6d81f8438ad76ca770002dc2c7878b0670aba8be5263fb1b233a33cd72ed959d
+  default=accept o1=accept OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row acc-mint-nothing  expect=accept artifact=accept
+  why: no tokens of the policy: True (:371)
+  arg-sha: 830a936351aab92edbeb3ca4a5c8e99b4f25c197b6aca96705627af4f23b8dc5
+  default=accept o1=accept OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row acc-mint-output-staked-address  expect=accept artifact=accept
+  why: only the payment credential is compared (:391)
+  arg-sha: 31c9b8d713e362cbf5b210f267f97ca9248e5bdee29616a9f76e93e55c8401f0
+  default=accept o1=accept OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-unexpected-name  expect=reject artifact=reject
+  why: a token minted once whose name is not an expected one fails `list.any` (:375-379)
+  arg-sha: 464041b98d48d450b7c65eb5e742564914d08489076156d5ac2807a7438d9d71
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-total-too-small  expect=reject artifact=reject
+  why: counter 2 is outside total 1: its name is not expected (:420-433)
+  arg-sha: 464041b98d48d450b7c65eb5e742564914d08489076156d5ac2807a7438d9d71
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-no-output  expect=reject artifact=reject
+  why: no output holds the Receipt datum (:386-393)
+  arg-sha: 5fa6db32150afd6f9357069635c26943e6ce13632416a741dc5b52e6cef366ab
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-output-at-other-script  expect=reject artifact=reject
+  why: the output must be at Script(policy_id) (:391)
+  arg-sha: 6676e80c6635059e7054339bdec11222b0f028b3ae028a4cf38ef9a054933842
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-output-at-key-address  expect=reject artifact=reject
+  why: a key address is not ScriptCredential(policy_id) (:391)
+  arg-sha: 278b0cc59906438b0a8848fe93286d799e46008ca8a65a0d5e26218ccb1a7638
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-output-datum-unlocking  expect=reject artifact=reject
+  why: the datum must be exactly State{Receipt(name), Locked} (:381-384)
+  arg-sha: 0b09330d95a2224eadc13a2e88726aef3735dcea7ff3c6d261919ab0606ab7d0
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-output-datum-wrong-owner  expect=reject artifact=reject
+  why: the datum names another receipt (:383)
+  arg-sha: 91d2ca321a7b16d62591d4541b40e49b332f8684ad521ba504ac5711029ed931
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-output-datum-hash  expect=reject artifact=reject
+  why: a datum hash is not InlineDatum (:382, :391)
+  arg-sha: 539cf2781cface14dd8eb6173db45b108113207d2d87035baaa01e2ba248351e
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-quantity-two  expect=reject artifact=reject
+  why: a quantity other than 1 and -1 is False (:412-414)
+  arg-sha: 3b4ce251a915e06a7facee880ccec2f40192a89768e253cdc7d3ade41bd1510f
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-malformed-redeemer  expect=reject artifact=reject
+  why: MintRedeemer has two constructors (:66-69)
+  arg-sha: 79cb93e34933a327cfcb97286a94466d735abf2ce8983a18ee30c6ce62ba2e73
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row rej-mint-purpose-rewarding  expect=reject artifact=reject
+  why: a rewarding purpose has no handler: hololocker.ak has only spend and mint
+  arg-sha: e301c962ae8c62afc9065aeb403f8323d812eb99b34794aacba71a808ff71efd
+  default=reject o1=reject OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+row acc-mint-skips-unusable-outputs-before-match  expect=accept artifact=accept
+  why: list.any over the outputs skips an output without a datum, one with a datum hash and a key-address output carrying the right inline datum before the matching script output (hololocker.ak:386-393)
+  arg-sha: e1c1e6a7712485089f6b2f86ba0e7638699b12432ee927ce78d204f6843d0a6d
+  default=accept o1=accept OK
+  encode: MintRedeemer MintTokens Constr 0 [total Int] / BurnTokens Constr 1 [] (hololocker.ak:66-69); State Constr 0 [owner Owner, status Status] for the receipt datum checked in outputs (hololocker.ak:18-24, hololocker.ak:381-384); def: type MintRedeemer { MintTokens { total: Int } BurnTokens } (hololocker.ak:66-69)
+rows_tested=84 accepts_matched=26 rejects_matched=58
 
 RESULT: CLAIM-VERIFIED

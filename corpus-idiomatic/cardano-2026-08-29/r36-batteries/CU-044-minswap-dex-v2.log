@@ -1,14 +1,283 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-044-minswap-dex-v2.log
 unit: CU-044-minswap-dex-v2  corpus-row: CC-0044
-oracle: {"blob_sha": "6aa9c351a09dc212d1a316d36bbbef670c5ab665", "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6", "note": "spending validate_pool over Batching/UpdatePoolParameters/WithdrawFeeSharing (pool_validator.ak:22-138) + withdrawing validate_pool_batching (no locked combinator, no entry); every leg needs withdrawals/mint/input/output traversal, unsanctioned; PARTIAL subset: rejection only (fail-closed 0b, strictly stronger, liveness loss); converted form refuses instead of shipping the reject-all policy", "path": "validators/pool_validator.ak", "repo": "minswap/minswap-dex-v2", "sha256": "f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E1013 line 252, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E1013 line 252, column 18: unknown PlutusV3 entry `PlutusV3.spendingValidator`
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "6aa9c351a09dc212d1a316d36bbbef670c5ab665", "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6", "note": "validate_pool (pool_validator.ak:22-139) with pool_validation.ak get_and_validate_global_setting :19-56, validate_update_pool_parameters :219-334, validate_withdraw_fee_sharing :349-425, has_only_pool_and_author :536-576 and utils.ak authorize_pool_license :518-547; the file's rewarding validator validate_pool_batching (:124-391) is not modelled", "path": "validators/pool_validator.ak", "repo": "minswap/minswap-dex-v2", "sha256": "f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4"}
+claim: PARTIAL
+params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-044-minswap-dex-v2.params.json
+compile default exit=0
+  diag: 5375 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 9729 backend warnings [BE-UPLC-STRUCT-W]
+row batching-accept  expect=accept artifact=accept
+  why: source accepts: the datum pool_batching_stake_credential is a key of the withdrawals (dict.has_key, pool_validator.ak:34-38)
+  arg-sha: 1bf988fe2776845be49cc4855acdcc9c8093fae641fa7f4046c7f2d51abc3bfb
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row batching-accept-key-credential  expect=accept artifact=accept
+  why: source accepts: a key stake credential withdrawn (pool_validator.ak:34-38)
+  arg-sha: 7cc1c70a963c3ed3ccb176f7e6d474624e62ef9d4492151a82a74f041f3201a3
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row batching-no-withdrawal  expect=reject artifact=reject
+  why: source rejects: no withdrawal of the batching stake credential (pool_validator.ak:37)
+  arg-sha: 201c6f32a39073441ce6dc0b107de536e954c01c88992b569666fa1aa6756be8
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row batching-other-withdrawal  expect=reject artifact=reject
+  why: source rejects: only a different credential is withdrawn (pool_validator.ak:37)
+  arg-sha: d076155de22a4cd0d46d3ee792f0ecfccf5ac6ae6df1ddadc91151108db2658c
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row batching-key-vs-script  expect=reject artifact=reject
+  why: source rejects: the key credential with the batching hash is withdrawn, the datum names the script credential (dict.has_key compares the full credential, pool_validator.ak:37)
+  arg-sha: 39bb7b7cf3236ef19a732620b4e18f37833856ac9fcb0cca2b61e79fe67dab14
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-accept  expect=accept artifact=accept
+  why: source accepts: UpdatePoolFee signed by the fee updater, only fees and sharing change within bounds, value and address unchanged (validate_update_pool_parameters (pool_validation.ak:219-334))
+  arg-sha: e3304ba419a52877a13d6d6be8ca25af7c103b697e7712627e98f5005a4113b1
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-bounds-min  expect=accept artifact=accept
+  why: source accepts: both base fees at the minimum 5 and no fee sharing (validate_fee_percent, pool_validation.ak:336-347)
+  arg-sha: 8a98dcab00e49823c7a6b0aa186093950d8369e60e5970126a4c8b1b9a499a99
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-bounds-max  expect=accept artifact=accept
+  why: source accepts: base fees at the maximum 2000 and sharing numerator at 5000 (validate_update_pool_parameters (pool_validation.ak:219-334))
+  arg-sha: e544d3671e83f669aabb54086261058ee30c7d2b64f6018d51d62288f16f071e
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-a-below-min  expect=reject artifact=reject
+  why: source rejects: base_fee_a_numerator 4 is below the minimum 5 (pool_validation.ak:305-309)
+  arg-sha: d8fb42828a08b730d6e9de536b1b07a9cc4776a66b02595381ef4e503e66c5f3
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-b-above-max  expect=reject artifact=reject
+  why: source rejects: base_fee_b_numerator 2001 exceeds the maximum 2000 (pool_validation.ak:310-314)
+  arg-sha: 315185525e66177dce63a19fb9b9c3c682da6f3ce35183334e3b11dcce8297f6
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-sharing-below-min  expect=reject artifact=reject
+  why: source rejects: fee sharing numerator 1665 is below 1666 (pool_validation.ak:332)
+  arg-sha: ceb5d4dc7bb9071f83f11bf5cf3caa46adafdac8110da2dc1043b3235e38edf6
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-sharing-above-max  expect=reject artifact=reject
+  why: source rejects: fee sharing numerator 5001 exceeds 5000 (pool_validation.ak:332)
+  arg-sha: da40df6c02b2b8890aa7f747a22b6446a99d5794690236221166d8b314af617c
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-sharing-min-accept  expect=accept artifact=accept
+  why: source accepts: fee sharing numerator at the minimum 1666 (pool_validation.ak:332)
+  arg-sha: 9d03858b665a3661c7f9c95858e79880177c386351bf7b28cf73b9f79e76819a
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-reserve-changed  expect=reject artifact=reject
+  why: source rejects: reserve_a changed under UpdatePoolFee (pool_validation.ak:299)
+  arg-sha: 73c77477c77c96885ecc101d99906832d04fc2fb6e3302e4f68585bef8f7a631
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-liquidity-changed  expect=reject artifact=reject
+  why: source rejects: total_liquidity changed under UpdatePoolFee (pool_validation.ak:298)
+  arg-sha: c8449265a5a5eb556e2bc7a5a98f6ba788d6002afe5fb65f56c16348fdc7ac4a
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-dynamic-flag-changed  expect=reject artifact=reject
+  why: source rejects: allow_dynamic_fee changed under UpdatePoolFee (pool_validation.ak:301)
+  arg-sha: 6e66be3d9a115145e60649cb3c846e8107e99b5c004d36328172d9d4e3abae5e
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-stake-credential-changed  expect=reject artifact=reject
+  why: source rejects: pool_batching_stake_credential changed under UpdatePoolFee (pool_validation.ak:295)
+  arg-sha: 2b0586943311732c35a0ed6691519a72516465b0696a3fd5f3928b2070db6848
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-address-changed  expect=reject artifact=reject
+  why: source rejects: the pool output address stake part changed under UpdatePoolFee (pool_in_address == pool_out_address, pool_validation.ak:303)
+  arg-sha: c38887ecb9ddf8723a11deec8a9da7001dad894c7114c51c5737fe52623d5062
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-value-changed  expect=reject artifact=reject
+  why: source rejects: the pool output value differs from the input (pool_in_value == pool_out_value, pool_validation.ak:251)
+  arg-sha: 411db27eaaa76610d1c1da11018e6a6260e08c0a15f73c9db7c6a359238017f6
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-nft-missing  expect=reject artifact=reject
+  why: source rejects: the pool input holds no MSP pool token (pool_validation.ak:245-249)
+  arg-sha: 5e681bcb000b050a4e273b95625900d9d048c9bbf6cc6e29bdad537517265df9
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-unauthorized  expect=reject artifact=reject
+  why: source rejects: the pool fee updater did not sign (authorize_pool_license PAMSignature, utils.ak:526)
+  arg-sha: 5c0db985a81b4ad1a5b7574adb978d59b8471f2f161d2b1fefbe751e9995861d
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-wrong-updater  expect=reject artifact=reject
+  why: source rejects: signed by the dynamic fee updater, the fee action needs the pool fee updater (pool_validator.ak:63-68)
+  arg-sha: 5c0db985a81b4ad1a5b7574adb978d59b8471f2f161d2b1fefbe751e9995861d
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-mint-nonzero  expect=reject artifact=reject
+  why: source rejects: the redeemer mints nothing (pool_validator.ak:84)
+  arg-sha: cbc3628023c112353a493aebf614eec0648f1b517ed30e6b618c7a6e6b820955
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-no-global-setting  expect=reject artifact=reject
+  why: source rejects: no reference input at the authen_policy_id credential (get_and_validate_global_setting, pool_validation.ak:23-31)
+  arg-sha: 252b7ca3ea500002a0e2b1dbbfe45715f916fe9d6107da03b83d457555a3889b
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-global-setting-token-missing  expect=reject artifact=reject
+  why: source rejects: the global setting reference input lacks the MSGS token (pool_validation.ak:48-52)
+  arg-sha: 04363e27d9a1edad2ec803521b9c49e198d7daf07a06c873c6ef115e8396d653
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-two-pool-outputs  expect=reject artifact=reject
+  why: source rejects: two outputs carry the pool payment credential (get_single_pool_output, pool_validation.ak:438-452)
+  arg-sha: 54a0a07781aa64372b17f9dcdc16e8f53f361d249259d581b3f06b48639fe973
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-other-script-input  expect=reject artifact=reject
+  why: source rejects: a script input other than the pool and the author (has_only_pool_and_author, pool_validation.ak:536-576)
+  arg-sha: 6e30ae53d93956f78beea77f2937eedd39329ed0f400c90d0695a53c6c6de163
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-output-datum-hash  expect=reject artifact=reject
+  why: source rejects: the pool output datum is not inline (must_find_script_inline_datum, utils.ak:125-130)
+  arg-sha: bd4d4714e2486f9738cb32ebcbfde58fc36bd38e71fb0ac731e942e7ad1be48f
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-author-spend-script  expect=accept artifact=accept
+  why: source accepts: the fee updater is a spend script, its UTxO is among the inputs and is the only other script input (authorize_pool_license PAMSpendScript, utils.ak:528-540)
+  arg-sha: b90e4e3dcb8a527caed220d475f48de652a73a3014ee6123808f38f54d7d4489
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-author-spend-script-absent  expect=reject artifact=reject
+  why: source rejects: the fee updater is a spend script but no input sits at its credential (utils.ak:528-540)
+  arg-sha: c772f004a02e5df04cd5abe07a67af50bc50da0c579365e5ee9164b73b1aeb88
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-author-withdraw-script  expect=accept artifact=accept
+  why: source accepts: the fee updater is a withdraw script and its credential is withdrawn (authorize_pool_license PAMWithdrawScript, utils.ak:542-545)
+  arg-sha: 19e6f0babc530fb191aa390fbe8f74f77200b6064471c6bbb4710f9f58e217ee
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-fee-author-withdraw-script-absent  expect=reject artifact=reject
+  why: source rejects: the fee updater is a withdraw script but no withdrawal of its credential (utils.ak:542-545)
+  arg-sha: 732051f9fa4a2f46cfd125ddebe446f39d49d2680f75fd63e1b0f2ebf9ba0d00
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-dyn-accept  expect=accept artifact=accept
+  why: source accepts: UpdateDynamicFee signed by the dynamic fee updater flips allow_dynamic_fee, value and address unchanged (pool_validation.ak:318-331)
+  arg-sha: bf1e3045539d4af5906557d4fe6aa63e8252beeb1e6cc920f07639fca166abb3
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-dyn-fee-changed  expect=reject artifact=reject
+  why: source rejects: base_fee_a_numerator changed under UpdateDynamicFee (pool_validation.ak:326)
+  arg-sha: 7fb9401c1ac74d6ca28d46ef66e782a3dfeaabad6da02961a08c6ffe041fb450
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-dyn-sharing-changed  expect=reject artifact=reject
+  why: source rejects: fee_sharing_numerator_opt changed under UpdateDynamicFee (pool_validation.ak:328)
+  arg-sha: b729122277860493689a44be835502aa3592f05e93e9f1db16a44c547f9a561f
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-dyn-wrong-updater  expect=reject artifact=reject
+  why: source rejects: signed by the fee updater, the dynamic action needs the dynamic fee updater (pool_validator.ak:63-68)
+  arg-sha: e0cd049d91a39686832c12aefeb62b786c246fdd0fca284f3f5fda027ebda5d6
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-stk-accept  expect=accept artifact=accept
+  why: source accepts: UpdatePoolStakeCredential signed by the stake key updater, datum unchanged, the output moves to a new stake credential on the same payment credential (pool_validation.ak:332)
+  arg-sha: fea13d19fade8537ef6f69675f827fd5981e479c39193b11ab0edd5baf93c377
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-stk-datum-changed  expect=reject artifact=reject
+  why: source rejects: the datum changed under UpdatePoolStakeCredential (pool_in_datum == pool_out_datum, pool_validation.ak:332)
+  arg-sha: 9a2c300df2b2fc7edb7697a1630ec7f2576366303bf933a407d856cacc668b23
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row upd-stk-wrong-updater  expect=reject artifact=reject
+  why: source rejects: signed by the fee updater, the stake action needs the stake key updater (pool_validator.ak:63-68)
+  arg-sha: 7f957563446db6375131a570a3a8ea01b4f7130f72fd994af8c6bbe94bdab9ca
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-accept  expect=accept artifact=accept
+  why: source accepts: the fee sharing taker signed and withdraws exactly the earned amounts, ada 250000 above reserve plus the 4500000 minimum and B 100000 above reserve (validate_withdraw_fee_sharing (pool_validation.ak:349-425))
+  arg-sha: 668747690d8ea0c52b8c0923ac683f3e1b258ee4848ee975176583a38b2ade47
+  default=accept o1=accept OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-take-too-much  expect=reject artifact=reject
+  why: source rejects: the output B 4900000 is below the datum reserve 5000000 (pool_out_value == expected_pool_out_value, pool_validation.ak:421)
+  arg-sha: 180997cd1fc3dadce1366c75d5bcc62cd56ade0d80b7b8e0cb9ef2dd6f124afe
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-take-too-little  expect=reject artifact=reject
+  why: source rejects: the output B 5050000 keeps more than the datum reserve (pool_validation.ak:421)
+  arg-sha: b59766b602afa7f6bc3fdb3b2227b8155478313477528c532461d7297ed5b842
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-ada-not-withdrawn  expect=reject artifact=reject
+  why: source rejects: the output ada keeps the earned 250000 (pool_validation.ak:421)
+  arg-sha: 7039af4954d593b41f922a04033a709f553b8cc7b13c0954620cff282a6bcb22
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-datum-changed  expect=reject artifact=reject
+  why: source rejects: the datum changed (pool_in_datum == pool_out_datum, pool_validation.ak:378)
+  arg-sha: 0e2b761ffc3653aaaf7c255f5722b40987b780bf8dfdb9c58d216e3e084483bd
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-address-changed  expect=reject artifact=reject
+  why: source rejects: the output address stake part changed (pool_in_address == pool_out_address, pool_validation.ak:376)
+  arg-sha: ee4c6d84b8dfcc80b6ee5474a1978d0f4b24c4a2d5fc7269b63110978e189e10
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-extra-token-in-output  expect=reject artifact=reject
+  why: source rejects: the output carries an unrelated token, so the value differs from the expected value (pool_validation.ak:421)
+  arg-sha: 16bd3d0d748abc0f4e10a4c18d2b5cebf6ff37e6dcd19b2c0509e27f06cdb447
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-nft-missing  expect=reject artifact=reject
+  why: source rejects: the pool input holds no MSP token (pool_validation.ak:379-383)
+  arg-sha: 568227161e1d9bee63bdc9a4ddab0aa518c7d8a18e330ecbad7421c26d8dec33
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-not-taker  expect=reject artifact=reject
+  why: source rejects: the fee sharing taker did not sign (pool_validator.ak:115-120)
+  arg-sha: fb9a0604d9f8439e1c3a297cb4cb8a39e3f06f39e9bc3b0b8a4c2d608ade5b0b
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-mint-nonzero  expect=reject artifact=reject
+  why: source rejects: the redeemer mints nothing (pool_validator.ak:128)
+  arg-sha: 4bc975b2f1fe3b3e544b7f7fa320649ab7585bb7f37f5a3b753f3bddc34e2a95
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wfs-other-script-input  expect=reject artifact=reject
+  why: source rejects: a script input other than the pool and the author (pool_validator.ak:122-126)
+  arg-sha: 6a030bc7e055c53332d55bd7efa4afd27101662b9e419b7bbf424c7bbdfa592d
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row datum-wrong-tag  expect=reject artifact=reject
+  why: source rejects: PoolDatum is Constr 0 (types.ak:28-50), Constr 1 fails the typed decode
+  arg-sha: 5b00532d4f83bfd414802f479741feeec73beb3982b8f20f308bb61cbc52d92e
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row datum-fewer-field  expect=reject artifact=reject
+  why: source rejects: PoolDatum has ten fields (types.ak:28-50), a nine-field Constr 0 fails the typed decode
+  arg-sha: e54763cabd8954bb55b40ff29c3504bd0a572a69ceca9733b5029e8746aa3559
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wrong-purpose-minting  expect=reject artifact=reject
+  why: source rejects: validate_pool expects Spend (expect ScriptContext { transaction, purpose: Spend(pool_input_ref) }, pool_validator.ak:31-32)
+  arg-sha: d5256082c47efb98cf7722f0e904dc0057d9489c95a51bbf7b09d3762cd46e6b
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+row wrong-purpose-rewarding  expect=reject artifact=reject
+  why: source rejects: this spending validator expects Spend (pool_validator.ak:31-32); the file's own rewarding validator is a separate script, not modelled
+  arg-sha: d3680581b2da0d112a91c65e776092a442122ba13596f93ce49959d98d8b0fc3
+  default=reject o1=reject OK
+  encode: validate_pool (pool_validator.ak:22-139): PoolDatum Constr 0 [pool_batching_stake_credential, asset_a, asset_b, total_liquidity, reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator, fee_sharing_numerator_opt, allow_dynamic_fee] (types.ak:28-50); PoolRedeemer Batching Constr 0, UpdatePoolParameters Constr 1 [action], WithdrawFeeSharing Constr 2 (types.ak:58-62); def: pub type PoolDatum { pool_batching_stake_credential: StakeCredential, asset_a: Asset, asset_b: Asset, total_liquidity: Int, reserve_a: Int, reserve_b: Int, base_fee_a_numerator: Int, base_fee_b_numerator: Int, fee_sharing_numerator_opt: Option<Int>, allow_dynamic_fee: Bool } (types.ak:28-50)
+rows_tested=54 accepts_matched=11 rejects_matched=43
 
 RESULT: CLAIM-VERIFIED

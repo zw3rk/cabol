@@ -33,10 +33,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 142, column 5-line 142, column 37: unknown function `SingletonBurnQuantityMatchesMint`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed with the frozen w3f karda executable
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- Wave 3f battery: 25-row, 12 original accepts, 13 original rejects, 25 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-159-cardano-open-oracle-protocol.log). Example accept row acc-burn-single-token; example reject row rej-burn-too-few. Verdicts were derived from Plutus.hs:39-43 and Aux.hs:419-453, not from the artifact.
+- (retired form, superseded w3f) the earlier exit 1 / KARD-E2905 refusal record is withdrawn.
 
 ## cardalog
 

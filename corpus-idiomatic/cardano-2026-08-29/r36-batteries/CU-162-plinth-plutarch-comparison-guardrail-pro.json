@@ -1,6 +1,6 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.karda",
-  "claim": "PARTIAL",
+  "claim": "FAITHFUL",
   "corpus_row": "CC-0162",
   "expect_compiles": true,
   "oracle": {
@@ -13,7 +13,7 @@
   },
   "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-162-plinth-plutarch-comparison-guardrail-pro.params.json",
   "purpose": "proposing",
-  "reason": "Wave 3e PARTIAL: proposing[data; logic] with the guardrail configuration as a deployment parameter: ProposingScript only, the ScriptInfo governance action dispatched by constructor index (0 scans the changed map, 2 passes, else fails), strictly ascending changed ids each named by a configuration entry, ParamInteger/ParamRational/ParamList/ParamAny validation with unrolled ParamList nesting; 73 of 77 rows match, 4 disclosed fail-closed DIFFs for ParamList shapes beyond the static unrolling bounds",
+  "reason": "Wave 3f FAITHFUL: proposing[data; logic] with the guardrail configuration as a deployment parameter: ProposingScript only, the ScriptInfo governance action dispatched by constructor index (0 scans the changed map, 2 passes, else fails), strictly ascending changed ids each named by a configuration entry, ParamInteger/ParamRational/ParamList/ParamAny validation with the pairwise walk at every level reading all positions under PlutusV3.forRange (bound 64) and five unrolled ParamList levels; 77 of 77 rows match, 0 disclosed DIFFs.",
   "rows": [
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [], Constr 1 []]]]]))",
@@ -602,39 +602,39 @@
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, List [I 1, I 2, I 3])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, List [I 1, I 2, I 3])], Constr 1 []]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "encoder": "ScriptInfo ProposingScript Constr 5 [I index, ProposalProcedure Constr 0 [I deposit, returnAddress, governanceAction]] with ParameterChange Constr 0 [prevAction, changedParams Map, guardrail] and TreasuryWithdrawals Constr 2 [...] (ConstitutionSorted.hs:245-266); config entry PConfigEntry Constr 0 [I paramId, ParamValue], ParamValue Constr 0 [IntPred list] | Constr 1 [RatPred list] | Constr 2 [list of ParamValue] | Constr 3 [], PredKey Constr 0 | 1 | 2 [] (ConstitutionConfig.hs:140-147, ConstitutionConfig.hs:158-164); def: data PConfigEntry (s :: S) = PConfigEntry { pceParamId :: Term s (PAsData PInteger) , pceParamValue :: Term s (PAsData PParamValue) } (ConstitutionConfig.hs:158-164)",
       "expect": "accept",
       "name": "diff-list-three-elements-over-bound",
       "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-162-wide.params.json",
-      "why": "source accepts: a configured three-element ParamList of ParamAny entries validates a three-element list, the recursion has no length bound (ConstitutionSorted.hs:167-187) // artifact rejects: the level-0 walk reads positions 0..1 only, so a longer configured list fails closed (wide deployment sidecar)"
+      "why": "source accepts: a configured three-element ParamList of ParamAny entries validates a three-element list, the recursion has no length bound (ConstitutionSorted.hs:167-187) // artifact accepts: every level walks all positions under PlutusV3.forRange (wide deployment sidecar)"
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 5, List [List [I 1, I 2, I 3]])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 5, List [List [I 1, I 2, I 3]])], Constr 1 []]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "encoder": "ScriptInfo ProposingScript Constr 5 [I index, ProposalProcedure Constr 0 [I deposit, returnAddress, governanceAction]] with ParameterChange Constr 0 [prevAction, changedParams Map, guardrail] and TreasuryWithdrawals Constr 2 [...] (ConstitutionSorted.hs:245-266); config entry PConfigEntry Constr 0 [I paramId, ParamValue], ParamValue Constr 0 [IntPred list] | Constr 1 [RatPred list] | Constr 2 [list of ParamValue] | Constr 3 [], PredKey Constr 0 | 1 | 2 [] (ConstitutionConfig.hs:140-147, ConstitutionConfig.hs:158-164); def: data PConfigEntry (s :: S) = PConfigEntry { pceParamId :: Term s (PAsData PInteger) , pceParamValue :: Term s (PAsData PParamValue) } (ConstitutionConfig.hs:158-164)",
       "expect": "accept",
       "name": "diff-inner-list-three-elements-over-bound",
       "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-162-wide.params.json",
-      "why": "source accepts: a nested three-element ParamList of ParamAny entries validates [[1,2,3]] (ConstitutionSorted.hs:167-187) // artifact rejects: the level-1 walk reads positions 0..1 only, so a longer nested list fails closed (wide deployment sidecar)"
+      "why": "source accepts: a nested three-element ParamList of ParamAny entries validates [[1,2,3]] (ConstitutionSorted.hs:167-187) // artifact accepts: every level walks all positions under PlutusV3.forRange (wide deployment sidecar)"
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 6, List [List [List [List [I 5]]]])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 6, List [List [List [List [I 5]]]])], Constr 1 []]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "encoder": "ScriptInfo ProposingScript Constr 5 [I index, ProposalProcedure Constr 0 [I deposit, returnAddress, governanceAction]] with ParameterChange Constr 0 [prevAction, changedParams Map, guardrail] and TreasuryWithdrawals Constr 2 [...] (ConstitutionSorted.hs:245-266); config entry PConfigEntry Constr 0 [I paramId, ParamValue], ParamValue Constr 0 [IntPred list] | Constr 1 [RatPred list] | Constr 2 [list of ParamValue] | Constr 3 [], PredKey Constr 0 | 1 | 2 [] (ConstitutionConfig.hs:140-147, ConstitutionConfig.hs:158-164); def: data PConfigEntry (s :: S) = PConfigEntry { pceParamId :: Term s (PAsData PInteger) , pceParamValue :: Term s (PAsData PParamValue) } (ConstitutionConfig.hs:158-164)",
       "expect": "accept",
       "name": "diff-four-nested-list-levels",
       "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-162-wide.params.json",
-      "why": "source accepts: four nested ParamList levels around ParamInteger Min 0 validate [[[[5]]]] by unbounded recursion (ConstitutionSorted.hs:167-186, ConstitutionSorted.hs:160-161) // artifact rejects: the fourth ParamList level is the static unrolling bound and fails closed (wide deployment sidecar)"
+      "why": "source accepts: four nested ParamList levels around ParamInteger Min 0 validate [[[[5]]]] by unbounded recursion (ConstitutionSorted.hs:167-186, ConstitutionSorted.hs:160-161) // artifact accepts: the unrolling covers five levels (configured plus four nested); a fifth nested ParamList is the static bound and fails closed (wide deployment sidecar)"
     },
     {
       "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 7, List [List [List [I 1, I 2]]])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 7, List [List [List [I 1, I 2]]])], Constr 1 []]]]]))",
-      "artifact": "reject",
+      "artifact": "accept",
       "encoder": "ScriptInfo ProposingScript Constr 5 [I index, ProposalProcedure Constr 0 [I deposit, returnAddress, governanceAction]] with ParameterChange Constr 0 [prevAction, changedParams Map, guardrail] and TreasuryWithdrawals Constr 2 [...] (ConstitutionSorted.hs:245-266); config entry PConfigEntry Constr 0 [I paramId, ParamValue], ParamValue Constr 0 [IntPred list] | Constr 1 [RatPred list] | Constr 2 [list of ParamValue] | Constr 3 [], PredKey Constr 0 | 1 | 2 [] (ConstitutionConfig.hs:140-147, ConstitutionConfig.hs:158-164); def: data PConfigEntry (s :: S) = PConfigEntry { pceParamId :: Term s (PAsData PInteger) , pceParamValue :: Term s (PAsData PParamValue) } (ConstitutionConfig.hs:158-164)",
       "expect": "accept",
       "name": "diff-third-level-list-two-elements",
       "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-162-wide.params.json",
-      "why": "source accepts: a two-element ParamList nested under two ParamList levels validates [[[1,2]]] (ConstitutionSorted.hs:167-187) // artifact rejects: the level-2 walk reads position 0 only, so a longer list at that depth fails closed (wide deployment sidecar)"
+      "why": "source accepts: a two-element ParamList nested under two ParamList levels validates [[[1,2]]] (ConstitutionSorted.hs:167-187) // artifact accepts: every level walks all positions under PlutusV3.forRange (wide deployment sidecar)"
     }
   ],
   "unit": "CU-162-plinth-plutarch-comparison-guardrail-pro",
