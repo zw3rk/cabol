@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-114-cabol, 2026-12-09): artifact byte-identical (reject-all by policy). Battery extended 2 -> 6 rows, all verified with the approved pluc at default and -O1 (12/12 observed == expect_cabol: 0 accept, 4 reject/reject, 1 gap, 1 purpose). The 4 new wire REJECT rows pin the datum gate, the redeemer dispatch, and the keyed arm rejects. Class stays RECORDED GAP.
+
 - Reject-all posture: every arm ends in a keyed fail-closed REJECT and no ACCEPT path exists by policy (the CU-051 shape); net acceptance strictly stronger — accepts nothing where the source conditionally accepts.
 - Redeemer index fields (old/new state, old/new stake, producing-holder ref, stake_index_in_holder_list) are bound but unverified: runtime-indexed input/output/datum resolution has no probe (CBL-25); the census==1 proxy is weaker on the index legs, stronger on the census pinning.
 - StakeChainV1State/CoreChainState/ProducerState constructor tags and all StakeChainParams field indices are unpinned (types.py): state datum left opaque; every params-dependent leg keyed out (stakeholder_auth_nft, auth_nft, stake_coin, register_fee, fraction_per_block, genesis_time, slot_length, slot_leader_interval, max_holders, num_slot_leaders, upgrade_approval, stakeholder_address).

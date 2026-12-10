@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-055-cabol, 2026-12-09): artifact byte-identical (reject-all behind approval/beacon legs with no probe spelling). Battery extended 2 -> 8 rows, all verified with the approved pluc at default and -O1 (16/16 observed == expect_cabol: 0 accept, 6 reject/reject, 1 gap, 1 purpose). The 6 new wire REJECT rows pin the datum gate, the redeemer dispatch, and the keyed fail-closed legs on fully-formed ProposalDatum/ActiveDatum shapes. Class stays RECORDED GAP.
+
 - Subject selection: only options_script (spending) rendered; address_observer_script, active_beacon_script and proposal_beacon_script are recorded in the banner and reject at the boundary decode (one LINKAGE = one ScriptInfo constructor, LD-C3; CU-050 convention).
 - Beacon-name derivation (sha2_256, core.ak 127-167) and contract-id hashing (core.ak 196-203) live in the companion disciplines; not rendered.
 - Redeemers-map equality checks (dict.get(redeemers, Mint(policy)), lines 99-108/135-143/169-184; script_executed_with_redeemer utils.ak 126-141) inexpressible — no redeemers-map introspection (CBL-25).

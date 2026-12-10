@@ -8,10 +8,11 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `_build/default/src/cabol.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.cabol | Contract: CU-171-MARLOWE-CONTRACT-FOR-DIFFERENCE | Author: W6-CU-0171-CABOL
+- Wave 3f-A battery (Stage-A author, 2026-12-09): `python3 /tmp/w3f-A/verify_CU-171.py --uid CU-171` (mirrors scripts/run_cabol_corpus_batteries.py: compile default and -O1 with --params CU-171-marlowe-example-contract-for-difference.params.json; pluc verdict rc 0 = ACCEPT, rc 6 = REJECT; PASS = observed == expect_cabol): rows 12 (6 per level: s0-close A/A wire ACCEPT, party-deposit A/R gap REJECT, counter-before-party R/R wire REJECT, c4-close A/R gap REJECT, deposit A/R gap REJECT, minting-purpose R/R purpose REJECT), failures 0, RESULT PASS at both levels. Compiled UPLC sha256 (default): 62e96a9eb1edd91060037d88e09fc9ad19b4e8acdc916f98b8ed7a94c40266b2 (-O1): d1f90ed5c6d7e29ecbf536bd13d785df985f7070359e0e8a2c3813eff55db36b.
 
 ## pascard
 

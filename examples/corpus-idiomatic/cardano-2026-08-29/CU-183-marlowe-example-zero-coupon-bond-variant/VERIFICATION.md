@@ -8,10 +8,11 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `_build/default/src/cabol.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.cabol | Contract: CU-183-MARLOWE-ZERO-COUPON-BOND-VARIANT | Author: W6-CU-0183-CABOL
+- Wave 3f-A battery (Stage-A author, 2026-12-09): `python3 /tmp/w3f-A/verify_CU-183.py --uid CU-183` (mirrors scripts/run_cabol_corpus_batteries.py: compile default and -O1 with --params CU-183-marlowe-example-zero-coupon-bond-variant.params.json; pluc verdict rc 0 = ACCEPT, rc 6 = REJECT; PASS = observed == expect_cabol): rows 12 (6 per level: s0-close A/A wire ACCEPT, s1-close A/A wire ACCEPT, lender-deposit A/R gap REJECT, repay-before-loan R/R wire REJECT, close-shaped A/R gap REJECT, minting-purpose R/R purpose REJECT), failures 0, RESULT PASS at both levels. Compiled UPLC sha256 (default): 0af671f9ba688a92fa2c00c76996b92212b67d860f61c1525b3c289b46122739 (-O1): ba182af7c8bdc20f9d4a83538c4b58b042bbe89e64bd68a5664e824d89397a55.
 
 ## pascard
 

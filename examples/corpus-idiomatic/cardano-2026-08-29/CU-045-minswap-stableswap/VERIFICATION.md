@@ -8,10 +8,12 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-045-minswap-stableswap/CU-045-minswap-stableswap.cabol | Contract: CU-045-MINSWAP-STABLESWAP | Author: W7-CU-0045-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-045-minswap-stableswap` (compile default and -O1, pinned pluc per row, rc 0 = ACCEPT / rc 6 = REJECT)
+- exit: 0, failures: 0
+- rows: 2 per level (0 ACCEPT, 2 REJECT), expect_cabol == expect_original on every row
+- uplc sha256 default: b7647ff2a05944e18eadf328048d74d26bf5cea53f3abfb3c6fdcfefbf5aff54
+- uplc sha256 -O1: 66bb453719e4152f3fa0f138b924cd79950217a9a501f6d3d2fecb1aec6b2d2d
+- artifact byte-identical (RECORDED GAP as recorded; no .cabol change this wave)
 
 ## pascard
 

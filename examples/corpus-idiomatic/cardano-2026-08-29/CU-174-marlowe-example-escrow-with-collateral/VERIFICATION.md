@@ -8,10 +8,11 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `_build/default/src/cabol.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-174-marlowe-example-escrow-with-collateral/CU-174-marlowe-example-escrow-with-collateral.cabol | Contract: CU-174-MARLOWE-ESCROW-WITH-COLLATERAL | Author: W6-CU-0174-CABOL
+- Wave 3f-A battery (Stage-A author, 2026-12-09): `python3 /tmp/w3f-A/verify_CU-174.py --uid CU-174` (mirrors scripts/run_cabol_corpus_batteries.py: compile default and -O1 with --params CU-174-marlowe-example-escrow-with-collateral.params.json; pluc verdict rc 0 = ACCEPT, rc 6 = REJECT; PASS = observed == expect_cabol): rows 10 (5 per level: s0-close A/A wire ACCEPT, s1-close A/R gap REJECT, seller-deposit A/R gap REJECT, buyer-before-seller R/R wire REJECT, minting-purpose R/R purpose REJECT), failures 0, RESULT PASS at both levels. Compiled UPLC sha256 (default): ccf4b08b8c132faa015848e0d877c9e3c9dec78e67c7ef5d2997402d56a602f9 (-O1): e14e4929ea2095c79c03cf3931d3de77171c691c095cab169be3807115da3c60.
 
 - controller r1 gate note: 2026-09-30 r1 gate: header pins (source-path, source-sha256) were wrapped across two lines; joined onto the token lines — joined values verified equal to units.jsonl of record, digests re-taken post-fix (coverage controller_fix).
 

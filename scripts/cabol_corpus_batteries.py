@@ -905,7 +905,9 @@ def _cu026_rows():
 BATTERIES['CU-026-cardano-foundation-template-payment-spli'] = _cu026_rows()
 
 
-# --- CU-055 cardano-options (spending; all five arms fail closed) -----------
+# --- CU-055-cardano-options (Wave 3f Cluster C1; GAP: gate/dispatch/keyed rejects) ---
+_C1055__D13 = C.Constr(0, tuple([C.b(b"x")] * 13))
+_C1055__D14 = C.Constr(1, tuple([C.b(b"x")] * 14))
 BATTERIES["CU-055-cardano-options"] = [
     row("proposal-close-shaped",
         spend(datum=C.Constr(0, ()),
@@ -917,6 +919,36 @@ BATTERIES["CU-055-cardano-options"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
+    row("datum-missing",
+        spend(redeemer=C.Constr(0, ())),
+        "REJECT", "REJECT", "wire",
+        "every arm gates on the spending datum (56-59, 93-97, "
+        "129-133, 163-167, 204-207)"),
+    row("unknown-redeemer-tag",
+        spend(datum=C.Constr(0, ()), redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "no OptionsRedeemer arm for tag 9 (redeemers.ak 4-20)"),
+    row("purchase-no-beacon",
+        spend(datum=_C1055__D13, redeemer=C.Constr(1, (C.i(0),))),
+        "REJECT", "REJECT", "wire",
+        "PurchaseContract without the beacon-script minting "
+        "execution (99-108); arm keyed reject"),
+    row("execute-no-beacon",
+        spend(datum=_C1055__D14, redeemer=C.Constr(2, ())),
+        "REJECT", "REJECT", "wire",
+        "ExecuteContract without the beacon-script minting "
+        "execution (135-143); arm keyed reject"),
+    row("close-expired-no-approval",
+        spend(datum=_C1055__D14, redeemer=C.Constr(3, ())),
+        "REJECT", "REJECT", "wire",
+        "CloseExpiredContract without writer approval (171-175); "
+        "arm keyed reject"),
+    row("update-address-no-approval",
+        spend(datum=_C1055__D14,
+              redeemer=C.Constr(4, (C.b(b"a"), C.i(0)))),
+        "REJECT", "REJECT", "wire",
+        "UpdatePaymentAddress without approval and observer "
+        "execution (209-221); arm keyed reject"),
 ]
 
 # --- CU-059 charli3 oracle (spending; every arm rejects, placeholders) ------
@@ -4831,27 +4863,52 @@ BATTERIES["CU-144-plutus-apps-use-case-multisig"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
-# --- CU-012 crowdfund-scalus (spending; WITHDRAW core exact) ----------------
-_CU012_DATUM = C.Constr(
+# --- CU-012-cardano-foundation-template-crowdfund-sc (Wave 3f Cluster C1; PARTIAL: full DONATE implemented) ---
+_C1012__CU012_DATUM = C.Constr(
     0, (C.i(1000), C.i(1000), C.b(K_ALICE), C.i(1000), C.i(0),
         C.b(POLICY_P)))
-_CU012_WD = C.Constr(2, (C.i(0), C.i(0), C.i(0), C.i(0)))
+_C1012__CU012_WD = C.Constr(2, (C.i(0), C.i(0), C.i(0), C.i(0)))
+_C1012__SCRIPT = script_address(K_SCRIPT)
+_C1012__CAMP_OUT_OK = C.Constr(
+    0, (C.i(1100), C.i(1000), C.b(K_ALICE), C.i(1000), C.i(0),
+        C.b(POLICY_P)))
+_C1012__CAMP_OUT_STALE = _C1012__CU012_DATUM
+_C1012__DON_OUT_OK = C.Constr(0, (C.b(K_BOB), C.i(100)))
+def _C1012__donate_ctx(out0_datum=_C1012__CAMP_OUT_OK, lower=None, mint=True):
+    own = tx_in_value(TXID_A, 0, K_VAULT, val(2000), _C1012__CU012_DATUM,
+                      _C1012__SCRIPT)
+    out0 = tx_out_value(K_VAULT, val(2000), out0_datum, _C1012__SCRIPT)
+    out1 = tx_out_value(K_VAULT, val(100, [(POLICY_P, b"", 1)]),
+                        _C1012__DON_OUT_OK, _C1012__SCRIPT)
+    kw = dict(datum=_C1012__CU012_DATUM,
+              redeemer=C.Constr(1, (C.i(100), C.i(0), C.i(0),
+                                    C.i(1))),
+              signatories=(K_BOB,),
+              inputs=(own,), outputs=(out0, out1),
+              mint=C.mint_value(POLICY_P, b"", 1))
+    if lower is None:
+        kw["validity"] = C.interval_half_open(0, 999)
+    else:
+        kw["lower"] = lower
+    if not mint:
+        del kw["mint"]
+    return spend(**kw)
 BATTERIES["CU-012-cardano-foundation-template-crowdfund-sc"] = [
     row("valid-withdraw",
-        spend(datum=_CU012_DATUM, redeemer=_CU012_WD,
+        spend(datum=_C1012__CU012_DATUM, redeemer=_C1012__CU012_WD,
               signatories=(K_ALICE,), lower=2000,
-              inputs=(own_input(val(1000), _CU012_DATUM),)),
+              inputs=(own_input(val(1000), _C1012__CU012_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "post-deadline, goal met, recipient signs: conjunction exact"),
     row("goal-unmet-withdraw",
         spend(datum=C.Constr(
             0, (C.i(500), C.i(1000), C.b(K_ALICE), C.i(1000), C.i(0),
                 C.b(POLICY_P))),
-              redeemer=_CU012_WD, signatories=(K_ALICE,), lower=2000),
+              redeemer=_C1012__CU012_WD, signatories=(K_ALICE,), lower=2000),
         "REJECT", "REJECT", "wire",
         "funding goal not reached"),
     row("valid-donate-fail-closed",
-        spend(datum=_CU012_DATUM,
+        spend(datum=_C1012__CU012_DATUM,
               redeemer=C.Constr(1, (C.i(100), C.i(0), C.i(0), C.i(0))),
               validity=C.interval_half_open(0, 999),
               mint=C.mint_value(POLICY_P, b"", 1)),
@@ -4862,6 +4919,25 @@ BATTERIES["CU-012-cardano-foundation-template-crowdfund-sc"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: CREATE rejects at TAG 1 boundary"),
+    row("valid-donate",
+        _C1012__donate_ctx(),
+        "ACCEPT", "ACCEPT", "wire",
+        "full donate: indexed own input, continuing datum "
+        "totalSum+amount, donation output legs, mint == 1"),
+    row("donate-stale-continuation",
+        _C1012__donate_ctx(out0_datum=_C1012__CAMP_OUT_STALE),
+        "REJECT", "REJECT", "wire",
+        "continuation datum without totalSum+amount: source "
+        "whole-record equality fails (385-399)"),
+    row("donate-after-deadline",
+        _C1012__donate_ctx(lower=2000),
+        "REJECT", "REJECT", "wire",
+        "validity starts after the deadline: before-fence fails "
+        "(376-378)"),
+    row("donate-no-mint",
+        _C1012__donate_ctx(mint=False),
+        "REJECT", "REJECT", "wire",
+        "donation token not minted: quantityOf leg fails (414-416)"),
 ]
 
 # --- CU-014 decentralize-scalus (spend + mint; Wave 3e-1 full wire battery) ---
@@ -5695,18 +5771,32 @@ def _cu024_rows():
 
 BATTERIES["CU-024-cardano-foundation-template-lottery-scal"] = _cu024_rows()
 
-# --- CU-056 cardano-swaps (spending; WS-OWN-HASH placeholder fail-closed) ---
-_CU056_DATUM = C.Constr(
+# --- CU-056-cardano-swaps (Wave 3f Cluster C1; GAP: SpendWithMint/Stake keyed; datum gate) ---
+_C1056__CU056_DATUM = C.Constr(
     0, tuple([C.i(0)] * 6 + [C.b(bytes(28))] * 3 + [C.i(0)] * 3))
+_C1056__B1 = bytes.fromhex("33" * 28)
+_C1056__PB = bytes.fromhex("34" * 32)
+_C1056__P1 = bytes.fromhex("11" * 28)
+_C1056__N1 = b"A1" + bytes(30)
+_C1056__G1 = bytes.fromhex("51" * 32)
+_C1056__P2 = bytes.fromhex("22" * 28)
+_C1056__N2 = b"A2" + bytes(30)
+_C1056__G2 = bytes.fromhex("52" * 32)
+_C1056__PRICE1 = C.Constr(0, (C.i(2), C.i(1)))
+_C1056__PRICE2 = C.Constr(0, (C.i(1), C.i(2)))
+_C1056__NONE = C.Constr(1, ())
+_C1056__FULL_DATUM = C.Constr(
+    0, (C.b(_C1056__B1), C.b(_C1056__PB), C.b(_C1056__P1), C.b(_C1056__N1), C.b(_C1056__G1), C.b(_C1056__P2),
+        C.b(_C1056__N2), C.b(_C1056__G2), _C1056__PRICE1, _C1056__PRICE2, _C1056__NONE, _C1056__NONE))
 BATTERIES["CU-056-cardano-swaps"] = [
     row("valid-take-asset1",
-        spend(datum=_CU056_DATUM, redeemer=C.Constr(2, ()),
+        spend(datum=_C1056__CU056_DATUM, redeemer=C.Constr(2, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
         "correct-price TakeAsset1: approval/census legs need "
         "WS-OWN-HASH so the arm rejects as-shipped"),
     row("wrong-price",
-        spend(datum=_CU056_DATUM, redeemer=C.Constr(2, ()),
+        spend(datum=_C1056__CU056_DATUM, redeemer=C.Constr(2, ()),
               signatories=(K_ALICE,)),
         "REJECT", "REJECT", "wire",
         "price-flux leg rejects regardless of placeholder state"),
@@ -5714,6 +5804,25 @@ BATTERIES["CU-056-cardano-swaps"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
+    row("spend-with-mint-shaped",
+        spend(datum=_C1056__FULL_DATUM, redeemer=C.Constr(0, ()),
+              mint=C.mint_value(_C1056__B1, _C1056__PB, 1)),
+        "REJECT", "REJECT", "wire",
+        "beacon execution present but the address staking "
+        "approval is missing (30-34); arm keyed reject"),
+    row("spend-with-stake-shaped",
+        spend(datum=_C1056__FULL_DATUM, redeemer=C.Constr(1, ())),
+        "REJECT", "REJECT", "wire",
+        "restake needs the approval and the beacon staking "
+        "execution (52-62); arm keyed reject"),
+    row("unknown-redeemer-tag",
+        spend(datum=_C1056__FULL_DATUM, redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "no SwapRedeemer arm for tag 9 (types.ak 22-27)"),
+    row("datum-missing",
+        spend(datum=None, redeemer=C.Constr(2, ())),
+        "REJECT", "REJECT", "wire",
+        "every arm expects Some(SwapDatum) (28, 50, 94, 160)"),
 ]
 
 # --- CU-061 upgradable-multisig (mint + spend; whole validator) ----------------
@@ -7057,33 +7166,79 @@ def _cu082_rows():
 
 BATTERIES['CU-082-wingriders-parsing-comparison'] = _cu082_rows()
 
-# --- CU-083 withdraw-zero-stake (spending; coupled-hash placeholder) ---------
+# --- CU-083-withdraw-zero-stake-validator (Wave 3f Cluster B; PARTIAL: indexed arm accepts; purpose-key fail-open gap) ---
+_B083_H = bytes.fromhex("83" * 28)
+_B083_TX = bytes.fromhex("11" * 32)
+def _B083_script_cred(h):
+    """Bare Credential Script(h), the withdrawals-key shape (banner)."""
+    return C.Constr(1, (C.b(h),))
+def _B083_withdraw_purpose(h):
+    """Withdraw(Script(h)): ScriptPurpose tag 2, credential field 0."""
+    return C.Constr(2, (_B083_script_cred(h),))
+def _B083_minting_purpose_key(h):
+    """Minting(h): a well-formed non-Withdraw ScriptPurpose."""
+    return C.Constr(0, (C.b(h),))
+def _B083_sctx(reds, wdrl, redeemer):
+    info = C.tx_info(withdrawals=wdrl, redeemers=reds, tx_id=_B083_TX)
+    return C.script_context(
+        info, redeemer, C.spending_script_info(_B083_TX, 0, None))
+_B083_GOOD_REDS = C.Map(((_B083_withdraw_purpose(_B083_H), C.i(0)),))
+_B083_GOOD_WDRL = C.Map(((_B083_script_cred(_B083_H), C.i(2000000)),))
+_B083_IDX00 = C.Constr(0, (C.i(0), C.i(0)))
 BATTERIES["CU-083-withdraw-zero-stake-validator"] = [
     row("indexed-present",
-        spend(datum=None, redeemer=C.Constr(0, (C.i(0), C.i(0)))),
-        "ACCEPT", "REJECT", "gap",
-        "indexed redeemer + Script(coupled-hash) withdrawal: source "
-        "accepts; WS-WITHDRAW-SCRIPT-HASH unpinned so the arm "
-        "rejects as-shipped"),
+        _B083_sctx(_B083_GOOD_REDS, _B083_GOOD_WDRL, _B083_IDX00),
+        "ACCEPT", "ACCEPT", "wire",
+        "stake-validator.ak:54/59/61: indexed redeemer + "
+        "Script(H83) withdrawal at position 0; source accepts "
+        "(accepting callback)"),
+    row("wrong-purpose-entry",
+        _B083_sctx(C.Map(((_B083_minting_purpose_key(_B083_H), C.i(0)),)),
+             _B083_GOOD_WDRL, _B083_IDX00),
+        "REJECT", "ACCEPT", "gap",
+        "stake-validator.ak:57: redeemer entry at index 0 carries "
+        "a Minting purpose; source rejects, purpose leg unchecked "
+        "here (LIMITATIONS purpose-key bullet)"),
+    row("negative-index",
+        _B083_sctx(_B083_GOOD_REDS, _B083_GOOD_WDRL, C.Constr(0, (C.i(-1), C.i(0)))),
+        "REJECT", "REJECT", "wire",
+        "negative redeemer index: authored guard rejects; "
+        "source list.at bottoms out (None)"),
+    row("missing-withdrawal-entry",
+        _B083_sctx(_B083_GOOD_REDS, _B083_GOOD_WDRL, C.Constr(0, (C.i(0), C.i(1)))),
+        "REJECT", "REJECT", "wire",
+        "withdrawal index 1 with a single-entry map: both fail "
+        "the positional expect (:59)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
 ]
 
-# --- CU-084 tx-level minting (spending; coupled-policy placeholder) ---------
+# --- CU-084-transaction-level-minting (Wave 3f Cluster B; FAITHFUL on validate_mint_minimal) ---
 BATTERIES["CU-084-transaction-level-minting"] = [
     row("coupled-mint-present",
         spend(datum=None, redeemer=C.i(0),
               mint=C.mint_value(POLICY_P, b"t", 1)),
-        "ACCEPT", "REJECT", "gap",
-        "coupled-policy mint present: source accepts; placeholder "
-        "policy id unpinned so the probe rejects as-shipped"),
+        "ACCEPT", "ACCEPT", "wire",
+        "validate_mint_minimal: mint carries the coupled policy; "
+        "source accepts"),
+    row("coupled-burn-present",
+        spend(datum=None, redeemer=C.i(0),
+              mint=C.mint_value(POLICY_P, b"t", -1)),
+        "ACCEPT", "ACCEPT", "wire",
+        "burn under the coupled policy: the code checks key "
+        "presence (source prose says non-zero, code checks "
+        "non-empty); source accepts"),
     row("no-coupled-mint",
         spend(datum=None, redeemer=C.i(0),
               mint=C.mint_value(bytes(28), b"t", 1)),
         "REJECT", "REJECT", "wire",
         "mint lacks the coupled-policy key on both"),
+    row("empty-mint",
+        spend(datum=None, redeemer=C.i(0)),
+        "REJECT", "REJECT", "wire",
+        "empty mint: dict.is_empty holds; both reject"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -7095,48 +7250,275 @@ BATTERIES["CU-084-transaction-level-minting"] = [
 # artifact is refused by the locked route (see UNCOMPILABLE).
 # Recorded as RECORDED GAP with artifact sha and no batteries.
 
-# --- CU-086 parameter validation (spending; param-hash placeholder) ---------
+# --- CU-086-parameter-validation (Wave 3f Cluster B; FAITHFUL on wrapper) ---
 BATTERIES["CU-086-parameter-validation"] = [
     row("hash-match",
         spend(datum=None,
               redeemer=C.Constr(0, (C.b(b"param"), C.i(0)))),
-        "ACCEPT", "REJECT", "gap",
-        "digest(param) equals deployed hash: source accepts; "
-        "WS-PARAM-HASH unpinned so the gate rejects as-shipped"),
+        "ACCEPT", "ACCEPT", "wire",
+        "parameter-validation.ak:186: digest(serialise(param)) "
+        "equals the deployed hash; source accepts (accepting "
+        "validator_function)"),
     row("hash-mismatch",
         spend(datum=None,
               redeemer=C.Constr(0, (C.b(b"other"), C.i(0)))),
         "REJECT", "REJECT", "wire",
         "digest mismatch rejects on both"),
+    row("hash-match-inner-variant",
+        spend(datum=None,
+              redeemer=C.Constr(0, (C.b(b"param"), C.Constr(1, ())))),
+        "ACCEPT", "ACCEPT", "wire",
+        "inner redeemer is opaque to the gate (CU-019 spelling); "
+        "source accepts (accepting validator_function)"),
+    row("bad-redeemer-shape",
+        spend(datum=None, redeemer=C.i(0)),
+        "REJECT", "REJECT", "wire",
+        "non-Constr outer redeemer: WHEN OTHER rejects; source "
+        "ParameterizedRedeemer expect fails"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
 ]
 
-# --- CU-143 plutus governance (spending; prefix-then-reject arms) -----------
-_CU143_DATUM = C.Constr(
-    0, (C.i(0), C.b(bytes(28)), C.Constr(1, ())))
+# --- CU-143-plutus-apps-use-case-governance (Wave 3f Stage-A; original-wire-shape battery) ---
+def _w3f_cu143_rows():
+    MPH = POLICY_P
+    H = bytes.fromhex("5c" * 28)
+    LAW0 = C.Constr(0, (C.b(b"law0"),))
+    LAW1 = C.Constr(0, (C.b(b"law1"),))
+    TN = b"vote"
+    DEADLINE = 2000
+    TRUE = C.Constr(0, ())
+    FALSE = C.Constr(1, ())
 
 
-def _cu143_row(name, redeemer, eo, ec, kind, note):
-    return row(name,
-               spend(datum=_CU143_DATUM, redeemer=redeemer,
-                     signatories=(K_ALICE,)),
-               eo, ec, kind, note)
+    def _proposal(law=LAW1, tn=TN, dl=DEADLINE):
+        return C.Constr(0, (law, C.b(tn), C.i(dl)))
 
 
-BATTERIES["CU-143-plutus-apps-use-case-governance"] = [
-    _cu143_row("mint-step", C.Constr(0, ()), "ACCEPT", "REJECT", "gap",
-               "MINT arm enforces expressible prefix then rejects "
-               "(strictly stronger)"),
-    row("minting-purpose",
-        wrong_purpose("minting", currency=POLICY_P),
-        "REJECT", "REJECT", "purpose",
-        "non-spending rejects at TAG 1"),
-]
+    def _votes(pairs):
+        return C.Map(tuple((C.b(k), v) for k, v in pairs))
 
-# --- CU-145 multisig state machine (spending; prefix-then-reject) ------------
+
+    def _gov_closed(law=LAW0):
+        return C.Constr(0, (law, C.b(MPH), C.Constr(1, ())))
+
+
+    def _gov_open(vmap, law=LAW0, prop=None):
+        if prop is None:
+            prop = _proposal()
+        return C.Constr(
+            0, (law, C.b(MPH), C.Constr(0, (C.Constr(0, (prop, vmap)),))))
+
+
+    def _owner():
+        return C.ledger_address(K_ALICE)
+
+
+    def _own_in(datum):
+        return tx_in_value(TXID_A, 0, K_VAULT, val(2000000), datum,
+                           addr=script_address(H))
+
+
+    def _cont(datum, lovelace=2000000):
+        return tx_out_value(K_VAULT, val(lovelace), datum,
+                            addr=script_address(H))
+
+
+    def _token_out(tn=TN, to=K_ALICE, lovelace=2000000, qty=1):
+        return tx_out_value(to, val(lovelace, ((MPH, tn, qty),)))
+
+
+    def _vote_validity():
+        return C.interval_half_open(0, 1000)
+
+
+    P = _proposal()
+    V0 = _votes(())
+    V1 = _votes(((b"t1", TRUE),))
+    V2 = _votes(((b"t1", TRUE), (b"t2", TRUE)))
+    V1F = _votes(((b"t1", TRUE), (b"t2", FALSE)))
+    V1_OVER = _votes(((b"t2", TRUE),))
+    V1_T2F = _votes(((b"t2", FALSE),))
+
+    ROWS = [
+        # Unchanged recorded-gap row: MintTokens over a redeemer list; the
+        # L9 per-asset mint equalities and the zipped holder payments are
+        # inexpressible (banner §6) so the arm fails closed.
+        row("mint-step",
+            spend(datum=C.Constr(0, (C.i(0), C.b(bytes(28)),
+                                     C.Constr(1, ()))),
+                  redeemer=C.Constr(0, ()),
+                  signatories=(K_ALICE,)),
+            "ACCEPT", "REJECT", "gap",
+            "MINT arm enforces expressible prefix then rejects "
+            "(strictly stronger)"),
+        # PROPOSE: closed state, token delivered, continuation opens voting
+        # with the same proposal and an empty votes map (source 193-195).
+        row("propose-accept",
+            spend(datum=_gov_closed(),
+                  redeemer=C.Constr(1, (_owner(), P)),
+                  signatories=(K_ALICE,),
+                  inputs=(_own_in(_gov_closed()),),
+                  outputs=(_cont(_gov_open(V0)), _token_out())),
+            "ACCEPT", "ACCEPT", "wire",
+            "source accepts: closed state, (mph, tn) to proposer, "
+            "continuation opens voting with empty votes; artifact accepts"),
+        row("propose-nonempty-votes",
+            spend(datum=_gov_closed(),
+                  redeemer=C.Constr(1, (_owner(), P)),
+                  signatories=(K_ALICE,),
+                  inputs=(_own_in(_gov_closed()),),
+                  outputs=(_cont(_gov_open(V1)), _token_out())),
+            "REJECT", "REJECT", "wire",
+            "source rejects: continuation votes not AssocMap.empty "
+            "(195); artifact rejects on the entry count"),
+        row("propose-no-token",
+            spend(datum=_gov_closed(),
+                  redeemer=C.Constr(1, (_owner(), P)),
+                  signatories=(K_ALICE,),
+                  inputs=(_own_in(_gov_closed()),),
+                  outputs=(_cont(_gov_open(V0)),)),
+            "REJECT", "REJECT", "wire",
+            "source rejects: ownsVotingToken unpaid (194); artifact "
+            "rejects on the delivery leg"),
+        row("propose-wrong-proposal",
+            spend(datum=_gov_closed(),
+                  redeemer=C.Constr(1, (_owner(), P)),
+                  signatories=(K_ALICE,),
+                  inputs=(_own_in(_gov_closed()),),
+                  outputs=(_cont(_gov_open(
+                      V0, prop=_proposal(tn=b"other"))), _token_out())),
+            "REJECT", "REJECT", "wire",
+            "source rejects: continuation proposal differs (195); "
+            "artifact rejects on proposal equality"),
+        # VOTE: open state, fence holds, token to voter, continuation
+        # votes = insert (source 197-202).
+        row("vote-accept",
+            spend(datum=_gov_open(V1),
+                  redeemer=C.Constr(2, (_owner(), C.b(b"t2"), TRUE)),
+                  signatories=(K_ALICE,),
+                  validity=_vote_validity(),
+                  inputs=(_own_in(_gov_open(V1)),),
+                  outputs=(_cont(_gov_open(V2)),
+                           _token_out(tn=b"t2"))),
+            "ACCEPT", "ACCEPT", "wire",
+            "source accepts: in-fence vote adds t2=True; artifact "
+            "accepts on the insert-equivalence legs"),
+        row("vote-overwrite",
+            spend(datum=_gov_open(V1_T2F),
+                  redeemer=C.Constr(2, (_owner(), C.b(b"t2"), TRUE)),
+                  signatories=(K_ALICE,),
+                  validity=_vote_validity(),
+                  inputs=(_own_in(_gov_open(V1_T2F)),),
+                  outputs=(_cont(_gov_open(V1_OVER)),
+                           _token_out(tn=b"t2"))),
+            "ACCEPT", "ACCEPT", "wire",
+            "source accepts: insert overwrites t2 False->True, count "
+            "unchanged (198); artifact accepts"),
+        row("vote-bad-insert",
+            spend(datum=_gov_open(V1),
+                  redeemer=C.Constr(2, (_owner(), C.b(b"t2"), TRUE)),
+                  signatories=(K_ALICE,),
+                  validity=_vote_validity(),
+                  inputs=(_own_in(_gov_open(V1)),),
+                  outputs=(_cont(_gov_open(V1_OVER)),
+                           _token_out(tn=b"t2"))),
+            "REJECT", "REJECT", "wire",
+            "source rejects: continuation drops t1, not insert "
+            "(202); artifact rejects on preservation"),
+        row("vote-stale-proposal",
+            spend(datum=_gov_open(V1),
+                  redeemer=C.Constr(2, (_owner(), C.b(b"t2"), TRUE)),
+                  signatories=(K_ALICE,),
+                  validity=_vote_validity(),
+                  inputs=(_own_in(_gov_open(V1)),),
+                  outputs=(_cont(_gov_open(
+                      V2, prop=_proposal(tn=b"other"))),
+                           _token_out(tn=b"t2"))),
+            "REJECT", "REJECT", "wire",
+            "source rejects: continuation proposal differs (202); "
+            "artifact rejects on proposal equality"),
+        row("vote-late",
+            spend(datum=_gov_open(V1),
+                  redeemer=C.Constr(2, (_owner(), C.b(b"t2"), TRUE)),
+                  signatories=(K_ALICE,),
+                  validity=C.interval_half_open(0, 5000),
+                  inputs=(_own_in(_gov_open(V1)),),
+                  outputs=(_cont(_gov_open(V2)),
+                           _token_out(tn=b"t2"))),
+            "REJECT", "REJECT", "wire",
+            "source rejects: validity range past deadline-1 (199); "
+            "artifact rejects on the fence"),
+        row("vote-wrong-value",
+            spend(datum=_gov_open(V1),
+                  redeemer=C.Constr(2, (_owner(), C.b(b"t2"), TRUE)),
+                  signatories=(K_ALICE,),
+                  validity=_vote_validity(),
+                  inputs=(_own_in(_gov_open(V1)),),
+                  outputs=(_cont(_gov_open(V1F)),
+                           _token_out(tn=b"t2"))),
+            "REJECT", "REJECT", "wire",
+            "source rejects: continuation carries t2=False, not the "
+            "voted True (202); artifact rejects on vote equality"),
+        # FINISH: tally against the REQUIRED-VOTES test instance (2);
+        # continuation closes voting with the decided law (204-206).
+        row("finish-ayes",
+            spend(datum=_gov_open(V2),
+                  redeemer=C.Constr(3, ()),
+                  signatories=(K_ALICE,),
+                  inputs=(_own_in(_gov_open(V2)),),
+                  outputs=(_cont(_gov_closed(LAW1)),)),
+            "ACCEPT", "ACCEPT", "wire",
+            "source accepts: ayes=2>=2, law becomes newLaw, voting "
+            "closes; artifact accepts"),
+        row("finish-nayes",
+            spend(datum=_gov_open(V1F),
+                  redeemer=C.Constr(3, ()),
+                  signatories=(K_ALICE,),
+                  inputs=(_own_in(_gov_open(V1F)),),
+                  outputs=(_cont(_gov_closed(LAW0)),)),
+            "ACCEPT", "ACCEPT", "wire",
+            "source accepts: ayes=1<2, old law kept, voting closes; "
+            "artifact accepts"),
+        row("finish-wrong-law-ayes",
+            spend(datum=_gov_open(V2),
+                  redeemer=C.Constr(3, ()),
+                  signatories=(K_ALICE,),
+                  inputs=(_own_in(_gov_open(V2)),),
+                  outputs=(_cont(_gov_closed(LAW0)),)),
+            "REJECT", "REJECT", "wire",
+            "source rejects: ayes=2 demands newLaw (206); artifact "
+            "rejects on the law leg"),
+        row("finish-wrong-law-nayes",
+            spend(datum=_gov_open(V1F),
+                  redeemer=C.Constr(3, ()),
+                  signatories=(K_ALICE,),
+                  inputs=(_own_in(_gov_open(V1F)),),
+                  outputs=(_cont(_gov_closed(LAW1)),)),
+            "REJECT", "REJECT", "wire",
+            "source rejects: ayes=1 keeps the old law (206); artifact "
+            "rejects on the law leg"),
+        row("finish-voting-open",
+            spend(datum=_gov_open(V2),
+                  redeemer=C.Constr(3, ()),
+                  signatories=(K_ALICE,),
+                  inputs=(_own_in(_gov_open(V2)),),
+                  outputs=(_cont(_gov_open(V2, law=LAW1)),)),
+            "REJECT", "REJECT", "wire",
+            "source rejects: voting not reset to Nothing (206); "
+            "artifact rejects on the reset tag"),
+        row("minting-purpose",
+            wrong_purpose("minting", currency=POLICY_P),
+            "REJECT", "REJECT", "purpose",
+            "non-spending rejects at TAG 1"),
+    ]
+    return ROWS
+
+
+BATTERIES["CU-143-plutus-apps-use-case-governance"] = _w3f_cu143_rows()
+# --- CU-145-plutus-apps-use-case-multisig-state-mach (Wave 3f Cluster C1; GAP: inner/outer dispatch) ---
 BATTERIES["CU-145-plutus-apps-use-case-multisig-state-mach"] = [
     row("pay-step",
         spend(datum=C.Constr(0, ()),
@@ -7149,9 +7531,30 @@ BATTERIES["CU-145-plutus-apps-use-case-multisig-state-mach"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "non-spending rejects at TAG 1"),
+    row("datum-missing",
+        spend(redeemer=C.Constr(3, ())),
+        "REJECT", "REJECT", "wire",
+        "the multisig state datum is required (typed validator "
+        "decodes the spending datum before policy)"),
+    row("unknown-inner-input",
+        spend(datum=C.Constr(0, ()), redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "no state-machine input arm for tag 9 (transition "
+        "function leaves it undefined)"),
+    row("unknown-outer-state",
+        spend(datum=C.Constr(9, ()), redeemer=C.Constr(3, ())),
+        "REJECT", "REJECT", "wire",
+        "no state-machine state arm for tag 9 (state decode "
+        "fails)"),
 ]
 
-# --- CU-149 sealed-bid auction (spending; payout admits, rest reject) -------
+# --- CU-149-plutus-apps-use-case-sealed-bid-auction (Wave 3f Cluster C1; PARTIAL: transition table pinned) ---
+_C1149__ONGOING_EMPTY = C.Constr(0, (C.List(()),))
+_C1149__PAYOUT = C.Constr(2, ())
+_C1149__SEALED = C.Constr(0, (C.b(b"digest"), C.b(K_BOB)))
+_C1149__PLACE = C.Constr(0, (_C1149__SEALED,))
+_C1149__HIGHEST = C.Constr(0, (C.i(10), C.b(K_BOB)))
+_C1149__AWAITING = C.Constr(1, (_C1149__HIGHEST, C.List(())))
 BATTERIES["CU-149-plutus-apps-use-case-sealed-bid-auction"] = [
     row("no-bid-payout",
         spend(datum=C.Constr(0, (C.List(()),)),
@@ -7173,9 +7576,50 @@ BATTERIES["CU-149-plutus-apps-use-case-sealed-bid-auction"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
+    row("finished-payout",
+        spend(datum=C.Constr(2, ()), redeemer=_C1149__PAYOUT),
+        "REJECT", "REJECT", "wire",
+        "Finished state: no input is valid from the settled "
+        "state (S6, source 240)"),
+    row("unknown-redeemer-tag",
+        spend(datum=_C1149__ONGOING_EMPTY, redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "no AuctionInput arm for tag 9 (S6)"),
+    row("integer-redeemer",
+        spend(datum=_C1149__ONGOING_EMPTY, redeemer=C.i(0)),
+        "REJECT", "REJECT", "wire",
+        "non-Constr redeemer fails the AuctionInput decode (S6)"),
+    row("malformed-state-tag",
+        spend(datum=C.Constr(5, ()), redeemer=_C1149__PAYOUT),
+        "REJECT", "REJECT", "wire",
+        "no AuctionState arm for tag 5 (S6)"),
+    row("datum-missing",
+        spend(datum=None, redeemer=_C1149__PAYOUT),
+        "REJECT", "REJECT", "wire",
+        "the typed validator requires the spending datum (S6)"),
+    row("awaiting-place-bid",
+        spend(datum=_C1149__AWAITING, redeemer=_C1149__PLACE),
+        "REJECT", "REJECT", "wire",
+        "PlaceBid is undefined from AwaitingPayout (S6, "
+        "source 240)"),
+    row("outbid-not-exceeding",
+        spend(datum=_C1149__AWAITING,
+              redeemer=C.Constr(
+                  1, (C.Constr(0, (C.i(5), C.b(K_ALICE))),))),
+        "REJECT", "REJECT", "wire",
+        "the revealed bid must strictly exceed the standing "
+        "highest bid (source 215)"),
+    row("first-reveal-bad-seal",
+        spend(datum=_C1149__ONGOING_EMPTY,
+              redeemer=C.Constr(
+                  1, (C.Constr(0, (C.i(7), C.b(K_ALICE))),))),
+        "REJECT", "REJECT", "wire",
+        "the committed digest check fails (source 191, 216)"),
 ]
 
-# --- CU-150 stablecoin (spending; prefix-then-reject arms) ------------------
+# --- CU-150-plutus-apps-use-case-stablecoin (Wave 3f Cluster C1; GAP: bank-state/input/action dispatch) ---
+_C1150__DG = C.Constr(0, (C.i(1000), C.i(0), C.i(0), C.b(POLICY_P)))
+_C1150__RG = C.Constr(0, (C.i(0), C.i(0)))
 BATTERIES["CU-150-plutus-apps-use-case-stablecoin"] = [
     row("mint-step",
         spend(datum=C.Constr(
@@ -7189,6 +7633,26 @@ BATTERIES["CU-150-plutus-apps-use-case-stablecoin"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "non-spending rejects at TAG 1"),
+    row("datum-missing",
+        spend(redeemer=_C1150__RG),
+        "REJECT", "REJECT", "wire",
+        "the bank state datum is required (typed validator "
+        "decodes the spending datum before policy)"),
+    row("unknown-bank-state",
+        spend(datum=C.Constr(9, ()), redeemer=_C1150__RG),
+        "REJECT", "REJECT", "wire",
+        "no BankState arm for tag 9 (state decode fails)"),
+    row("unknown-stables-input",
+        spend(datum=_C1150__DG, redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "no stablecoin input arm for tag 9 (transition function "
+        "leaves it undefined, OnChain.hs S6)"),
+    row("unknown-action",
+        spend(datum=_C1150__DG,
+              redeemer=C.Constr(0, (C.Constr(9, ()), C.List(())))),
+        "REJECT", "REJECT", "wire",
+        "no stablecoin action arm for tag 9 (transition function "
+        "leaves it undefined)"),
 ]
 
 # --- CU-157 anastasia yield farming (spending; batcher params via sidecar; Wave 3e-1) ---
@@ -7379,7 +7843,7 @@ def _cu157_rows():
 
 BATTERIES["CU-157-anastasia-yield-farming"] = _cu157_rows()
 
-# --- CU-159 open-oracle platform (minting; both arms fail-closed) -----------
+# --- CU-159-cardano-open-oracle-protocol (Wave 3f Cluster C1; GAP: dispatch + mint-entry presence) ---
 BATTERIES["CU-159-cardano-open-oracle-protocol"] = [
     row("mint-shaped",
         mint(redeemer=C.Constr(1, ()),
@@ -7392,9 +7856,21 @@ BATTERIES["CU-159-cardano-open-oracle-protocol"] = [
         wrong_purpose("spending"),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose minting boundary"),
+    row("unknown-redeemer-tag",
+        mint(redeemer=C.Constr(9, ()),
+             mint=C.mint_value(POLICY_P, b"fs", 1),
+             currency=POLICY_P),
+        "REJECT", "REJECT", "wire",
+        "no Fs redeemer arm for tag 9 (mkFsMp 51-53)"),
+    row("burn-zero-mint",
+        mint(redeemer=C.Constr(0, ()),
+             currency=POLICY_P),
+        "REJECT", "REJECT", "wire",
+        "pmustMintCurrency errors with no entry under the own "
+        "symbol (Aux.hs 70-77, 96, 246-256)"),
 ]
 
-# --- CU-160 wsc programmable token (spending; fail-closed) ------------------
+# --- CU-160-wsc-programmable-token-proof-of-concept (Wave 3f Cluster C1; GAP: redeemer dispatch) ---
 BATTERIES["CU-160-wsc-programmable-token-proof-of-concept"] = [
     row("spend-via-global",
         spend(datum=None, redeemer=C.Constr(0, (C.i(0),))),
@@ -7404,6 +7880,15 @@ BATTERIES["CU-160-wsc-programmable-token-proof-of-concept"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
+    row("unknown-redeemer-tag",
+        spend(datum=None, redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "no validator arm for tag 9 (typed redeemer decode "
+        "fails)"),
+    row("integer-redeemer",
+        spend(datum=None, redeemer=C.i(0)),
+        "REJECT", "REJECT", "wire",
+        "non-Constr redeemer fails the typed decode"),
 ]
 
 # --- CU-115-teddyswap-uada (Wave 3e-1 re-expression; wire battery ported from the sibling oracle rows) ---
@@ -7952,6 +8437,7 @@ def _marlowe_row(name, state, redeemer, eo, ec, kind, note,
 def _mstate(tag, *fields):
     return C.Constr(tag, fields)
 
+# --- CU-169-marlowe-example-zero-coupon-bond (Wave 3f Cluster A; PARTIAL: closes exact; deposit arms keyed) ---
 BATTERIES["CU-169-marlowe-example-zero-coupon-bond"] = [
     _marlowe_row("s0-timeout-close", _mstate(0, C.i(1000)),
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
@@ -7974,24 +8460,71 @@ BATTERIES["CU-169-marlowe-example-zero-coupon-bond"] = [
     _marlowe_row("lender-deposit", _mstate(0, C.i(1000)),
                  C.Constr(0, (C.i(1), C.b(K_ALICE), C.i(50))),
                  "ACCEPT", "REJECT", "gap",
-                 "Lender-deposit fail-closed after expressible prefix: role-payout pin continuation tag unreadable"),
+                 "Lender-deposit fail-closed after expressible prefix: the principal payout pin at the role-payout validator stays keyed (CU-142 output-probe gap); the continuation tag is expressed since Wave 3f-A"),
+    _marlowe_row("borrower-deposit", _mstate(1, C.i(1000)),
+                 C.Constr(1, (C.Constr(1, (C.b(b"BorrowerRoleToken"),)),
+                               C.Constr(1, (C.b(b"BorrowerRoleToken"),)),
+                               C.Constr(0, (C.b(b""), C.b(b""))),
+                               C.i(53000000))),
+                 "ACCEPT", "REJECT", "gap",
+                 "Borrower-deposit fail-closed: in-window, deposit equality holds, but no 0x72-role token travels with the tx so the live role leg rejects; the 53 ADA repayment payout pin stays keyed",
+                 validity=C.interval_half_open(1000, 2000)),
+    _marlowe_row("repay-before-loan", _mstate(0, C.i(1000)),
+                 C.Constr(1, (C.Constr(1, (C.b(b"BorrowerRoleToken"),)),
+                               C.Constr(1, (C.b(b"BorrowerRoleToken"),)),
+                               C.Constr(0, (C.b(b""), C.b(b""))),
+                               C.i(53000000))),
+                 "REJECT", "REJECT", "wire",
+                 "Cross-arm redeemer from the lending state: the source errors a non-applying input (ApplyNoMatchError); the dispatch rejects it as not-a-transition before any value leg"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
 ]
 
+# --- CU-170-marlowe-example-escrow (Wave 3f Cluster A; GAP: closes need own-identity census) ---
+_A170__S1 = _mstate(0, C.i(1))
 BATTERIES["CU-170-marlowe-example-escrow"] = [
     _marlowe_row("case-close", _mstate(0, C.i(1000)),
                  C.Constr(0, ()), "ACCEPT", "REJECT", "gap",
                  "as-shipped every arm rejects (strictly stronger)"),
+    _marlowe_row("buyer-deposit", _A170__S1,
+                 C.Constr(0, (C.i(50000000),)),
+                 "ACCEPT", "REJECT", "gap",
+                 "Buyer-deposit fail-closed: in-window, but no 0x72-role token travels with the tx so the live role leg rejects; the own-identity census (SUB-PARAM-1 residual) would stop it next",
+                 validity=C.interval_half_open(1000, 2000)),
+    _marlowe_row("choice-at-stage-1", _A170__S1,
+                 C.Constr(1, (C.i(0), C.i(0))),
+                 "REJECT", "REJECT", "wire",
+                 "Cross-arm redeemer from the deposit stage: the source errors a non-applying input (ApplyNoMatchError); the dispatch rejects it as not-applicable before any value leg"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
 ]
 
+# --- CU-171-marlowe-example-contract-for-difference (Wave 3f Cluster A; PARTIAL: tags expressed; settlement legs keyed) ---
+_A171__T0 = 1929587625000
+def _A171__deposit(tag, role, qty):
+    return C.Constr(tag, (C.Constr(1, (C.b(role),)),
+                         C.Constr(1, (C.b(role),)),
+                         C.Constr(0, (C.b(b""), C.b(b""))),
+                         C.i(qty)))
 BATTERIES["CU-171-marlowe-example-contract-for-difference"] = [
+    _marlowe_row("s0-close", _mstate(0, C.i(1000)),
+                 C.Constr(4, ()), "ACCEPT", "ACCEPT", "wire",
+                 "S0 close decision-exact (valid-from at WS-DEPOSIT-BY; timeout <= startTime fires; accounts empty so no refund pin exists; finite close window, the locked tx-valid-to probe requires a Finite upper bound)",
+                 lower=_A171__T0,
+                 validity=C.interval_half_open(_A171__T0, _A171__T0 + 1000)),
+    _marlowe_row("party-deposit", _mstate(0, C.i(1000)),
+                 _A171__deposit(0, b"PartyRoleToken", 20000000),
+                 "ACCEPT", "REJECT", "gap",
+                 "Party-deposit fail-closed: in-window, deposit equality holds, but no 0x72-role token travels with the tx so the live role leg rejects; the own-identity census (SUB-PARAM-1 residual) would stop it next",
+                 validity=C.interval_half_open(1000, 2000)),
+    _marlowe_row("counter-before-party", _mstate(0, C.i(1000)),
+                 _A171__deposit(1, b"CounterpartyRoleToken", 30000000),
+                 "REJECT", "REJECT", "wire",
+                 "Cross-arm redeemer from the party-margin state: the source errors a non-applying input (ApplyNoMatchError); the dispatch rejects it as not-a-transition before any value leg"),
     _marlowe_row("c4-close", _mstate(3, C.i(1000), C.i(100)),
                  C.Constr(4, ()), "ACCEPT", "REJECT", "gap",
                  "S3 close: source refunds both margins; the "
@@ -8007,8 +8540,15 @@ BATTERIES["CU-171-marlowe-example-contract-for-difference"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
+# --- CU-172-marlowe-example-atomic-swap (Wave 3f Cluster A; PARTIAL: stage-1 close exact; swap keyed) ---
+_A172__S1 = C.Constr(0, (C.i(1), C.i(1000)))
+def _A172__offer(tag, role, qty):
+    return C.Constr(tag, (C.Constr(1, (C.b(role),)),
+                         C.Constr(1, (C.b(role),)),
+                         C.Constr(0, (C.b(b""), C.b(b""))),
+                         C.i(qty)))
 BATTERIES["CU-172-marlowe-example-atomic-swap"] = [
-    _marlowe_row("stage1-close", C.Constr(0, (C.i(1), C.i(1000))),
+    _marlowe_row("stage1-close", _A172__S1,
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
                  "stage-1 close exact (state tag 0 carries "
                  "stage+minTime; valid-from at WS-OFFER-BY; "
@@ -8017,6 +8557,15 @@ BATTERIES["CU-172-marlowe-example-atomic-swap"] = [
                  lower=1929587625000,
                  validity=C.interval_half_open(1929587625000,
                                                1929587626000)),
+    _marlowe_row("offer-deposit", _A172__S1,
+                 _A172__offer(0, b"Ada provider", 30000000),
+                 "ACCEPT", "REJECT", "gap",
+                 "Offer-deposit fail-closed: in-window, deposit equality holds, but no 0x72-role token travels with the tx so the live role leg rejects; the own-identity census (SUB-PARAM-1 residual) would stop it next",
+                 validity=C.interval_half_open(1000, 2000)),
+    _marlowe_row("counter-before-offer", _A172__S1,
+                 _A172__offer(1, b"Other provider", 25000000),
+                 "REJECT", "REJECT", "wire",
+                 "Cross-arm redeemer from the offer state: the source errors a non-applying input (ApplyNoMatchError); the dispatch rejects it as not-a-transition before any value leg"),
     _marlowe_row("swap-step", _mstate(0, C.i(1000)),
                  C.Constr(0, ()), "ACCEPT", "REJECT", "gap",
                  "swap/stage-2 strictly stronger"),
@@ -8026,10 +8575,34 @@ BATTERIES["CU-172-marlowe-example-atomic-swap"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
+# --- CU-174-marlowe-example-escrow-with-collateral (Wave 3f Cluster A; PARTIAL: tags expressed in 4 arms; payout keyed) ---
+_A174__T1 = 1929587625000
+def _A174__deposit(tag, role, qty):
+    return C.Constr(tag, (C.Constr(1, (C.b(role),)),
+                         C.Constr(1, (C.b(role),)),
+                         C.Constr(0, (C.b(b""), C.b(b""))),
+                         C.i(qty)))
 BATTERIES["CU-174-marlowe-example-escrow-with-collateral"] = [
+    _marlowe_row("s0-close", _mstate(0, C.i(1000)),
+                 C.Constr(7, ()), "ACCEPT", "ACCEPT", "wire",
+                 "S1 empty-accounts close decision-exact (valid-from at "
+                 "WS-T1; timeout <= startTime fires; accounts empty so no "
+                 "refund pin exists; finite close window, the locked "
+                 "tx-valid-to probe requires a Finite upper bound)",
+                 lower=_A174__T1,
+                 validity=C.interval_half_open(_A174__T1, _A174__T1 + 1000)),
     _marlowe_row("s1-close", _mstate(1, C.i(1000)),
                  C.Constr(7, ()), "ACCEPT", "REJECT", "gap",
-                 "S1 close: continuation state tag unreadable; payout datum pin per-payee split unreadable"),
+                 "S2 close: seller-collateral refund delivery to the role payout and its per-payee datum/split pins stay keyed (CBL-28(b)), so the arm rejects as-shipped"),
+    _marlowe_row("seller-deposit", _mstate(0, C.i(1000)),
+                 _A174__deposit(0, b"SellerRoleToken", 10000000),
+                 "ACCEPT", "REJECT", "gap",
+                 "Seller-deposit fail-closed: in-window, deposit equality holds, but no 0x72-role token travels with the tx so the live role leg rejects; the own-identity census (SUB-PARAM-1 residual) would stop it next",
+                 validity=C.interval_half_open(1000, 2000)),
+    _marlowe_row("buyer-before-seller", _mstate(0, C.i(1000)),
+                 _A174__deposit(1, b"BuyerRoleToken", 10000000),
+                 "REJECT", "REJECT", "wire",
+                 "Cross-arm redeemer from the opening state: the source errors a non-applying input (ApplyNoMatchError); the dispatch rejects it as not-a-transition before any value leg"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -8052,21 +8625,35 @@ BATTERIES["CU-175-marlowe-example-guaranteed-coupon-bond"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
-# S0 party-margin deposit: account/party carry the Party role, token is
-# ADA, quantity is the 20 ADA margin (yaml 51-61); the validity window
-# closes before WS-DEPOSIT-BY so the When still stands.
-_CU176_DEPOSIT = C.Constr(0, (C.Constr(1, (C.b(b"PartyRoleToken"),)),
+# --- CU-176-marlowe-example-cfd-with-oracle (Wave 3f Cluster A; PARTIAL: s0-close exact; margin legs keyed) ---
+_A176__T0 = 1929587625000
+_A176__CU176_DEPOSIT = C.Constr(0, (C.Constr(1, (C.b(b"PartyRoleToken"),)),
                               C.Constr(1, (C.b(b"PartyRoleToken"),)),
                               C.Constr(0, (C.b(b""), C.b(b""))),
                               C.i(20000000)))
+def _A176__deposit(tag, role, qty):
+    return C.Constr(tag, (C.Constr(1, (C.b(role),)),
+                         C.Constr(1, (C.b(role),)),
+                         C.Constr(0, (C.b(b""), C.b(b""))),
+                         C.i(qty)))
 BATTERIES["CU-176-marlowe-example-cfd-with-oracle"] = [
+    _marlowe_row("s0-close", _mstate(0, C.i(1000)),
+                 C.Constr(4, ()), "ACCEPT", "ACCEPT", "wire",
+                 "S0 close decision-exact (valid-from at WS-DEPOSIT-BY; timeout <= startTime fires; accounts empty so no refund pin exists; finite close window, the locked tx-valid-to probe requires a Finite upper bound)",
+                 lower=_A176__T0,
+                 validity=C.interval_half_open(_A176__T0, _A176__T0 + 1000)),
     _marlowe_row("s0-step", _mstate(0, C.i(1000)),
-                 _CU176_DEPOSIT, "ACCEPT", "REJECT", "gap",
+                 _A176__CU176_DEPOSIT, "ACCEPT", "REJECT", "gap",
                  "S0 party-deposit: source funds the margin; the "
                  "advancing arm rejects fail-closed after its "
-                 "expressible prefix (party role-token "
-                 "authorization unfilled as-shipped)",
+                 "expressible prefix (the own-identity census, "
+                 "SUB-PARAM-1 residual, stops it even with the live "
+                 "role leg)",
                  validity=C.interval_half_open(1000, 2000)),
+    _marlowe_row("counter-before-party", _mstate(0, C.i(1000)),
+                 _A176__deposit(1, b"CounterpartyRoleToken", 30000000),
+                 "REJECT", "REJECT", "wire",
+                 "Cross-arm redeemer from the party-margin state: the source errors a non-applying input (ApplyNoMatchError); the dispatch rejects it as not-a-transition before any value leg"),
     _marlowe_row("later-step", _mstate(3, C.i(1000), C.i(100)),
                  C.Constr(4, ()), "ACCEPT", "REJECT", "gap",
                  "later steps strictly stronger as-shipped"),
@@ -8076,19 +8663,37 @@ BATTERIES["CU-176-marlowe-example-cfd-with-oracle"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
+# --- CU-181-marlowe-example (Wave 3f Cluster A; GAP: tag/barrier/builder follow-up) ---
+_A181__S0 = C.Constr(0, (C.i(1000), C.i(0)))
+def _A181__redeposit(tag):
+    return C.Constr(tag, (C.Constr(1, (C.b(b"Investor"),)),
+                         C.Constr(1, (C.b(b"Investor"),)),
+                         C.Constr(0, (C.b(b""), C.b(b""))),
+                         C.i(0)))
 BATTERIES["CU-181-marlowe-example"] = [
     _marlowe_row("close-shaped",
                  _mstate(0, C.i(1000)), C.Constr(2, ()),
                  "ACCEPT", "REJECT", "gap",
                  "strictly stronger: rejects every tx"),
+    _marlowe_row("repay-before-premium", _A181__S0,
+                 _A181__redeposit(1),
+                 "REJECT", "REJECT", "wire",
+                 "Cross-arm redeemer from the premium state (variant 0): the source errors a non-applying input (ApplyNoMatchError); the dispatch rejects it as not-a-transition before any fence or value leg"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
 ]
 
+# --- CU-182-marlowe-example-financial-swap (Wave 3f Cluster A; PARTIAL: stage-1 close exact; notify keyed) ---
+_A182__S1 = C.Constr(0, (C.i(1), C.i(1000)))
+def _A182__offer(tag, role, qty):
+    return C.Constr(tag, (C.Constr(1, (C.b(role),)),
+                         C.Constr(1, (C.b(role),)),
+                         C.Constr(0, (C.b(b""), C.b(b""))),
+                         C.i(qty)))
 BATTERIES["CU-182-marlowe-example-financial-swap"] = [
-    _marlowe_row("stage1-close", C.Constr(0, (C.i(1), C.i(1000))),
+    _marlowe_row("stage1-close", _A182__S1,
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
                  "twin of CU-172 stage-1 close (state tag 0 "
                  "carries stage+minTime; valid-from at "
@@ -8098,6 +8703,15 @@ BATTERIES["CU-182-marlowe-example-financial-swap"] = [
                  lower=1929587625000,
                  validity=C.interval_half_open(1929587625000,
                                                1929587626000)),
+    _marlowe_row("offer-deposit", _A182__S1,
+                 _A182__offer(0, b"Ada provider", 30000000),
+                 "ACCEPT", "REJECT", "gap",
+                 "Offer-deposit fail-closed: in-window, deposit equality holds, but no 0x72-role token travels with the tx so the live role leg rejects; the own-identity census (SUB-PARAM-1 residual) would stop it next",
+                 validity=C.interval_half_open(1000, 2000)),
+    _marlowe_row("counter-before-offer", _A182__S1,
+                 _A182__offer(1, b"Other provider", 25000000),
+                 "REJECT", "REJECT", "wire",
+                 "Cross-arm redeemer from the offer state: the source errors a non-applying input (ApplyNoMatchError); the dispatch rejects it as not-a-transition before any value leg"),
     _marlowe_row("notify-corner", _mstate(0, C.i(1000)),
                  C.Constr(0, ()), "ACCEPT", "REJECT", "gap",
                  "INotify corner strictly stronger"),
@@ -8107,11 +8721,39 @@ BATTERIES["CU-182-marlowe-example-financial-swap"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
+# --- CU-183-marlowe-example-zero-coupon-bond-variant (Wave 3f Cluster A; PARTIAL: s0/s1 closes exact; lender leg keyed) ---
+_A183__DL = 2000
+def _A183__dl_state(tag):
+    return _mstate(tag, C.i(1000), C.i(_A183__DL))
+def _A183__deposit(tag, role, qty):
+    return C.Constr(tag, (C.Constr(1, (C.b(role),)),
+                         C.Constr(1, (C.b(role),)),
+                         C.Constr(0, (C.b(b""), C.b(b""))),
+                         C.i(qty)))
 BATTERIES["CU-183-marlowe-example-zero-coupon-bond-variant"] = [
+    _marlowe_row("s0-close", _A183__dl_state(0),
+                 C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
+                 "S0 delayed close decision-exact (valid-from at the datum-carried deadline; timeout <= startTime fires; accounts empty so no refund pin exists; finite close window, the locked tx-valid-to probe requires a Finite upper bound)",
+                 lower=_A183__DL,
+                 validity=C.interval_half_open(_A183__DL, _A183__DL + 100)),
+    _marlowe_row("s1-close", _A183__dl_state(1),
+                 C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
+                 "S1 delayed close decision-exact (same datum-driven fence against the repayment deadline; the scenario's Sleep/close pair exercises exactly this path)",
+                 lower=_A183__DL,
+                 validity=C.interval_half_open(_A183__DL, _A183__DL + 100)),
+    _marlowe_row("lender-deposit", _A183__dl_state(0),
+                 _A183__deposit(0, b"LenderRoleToken", 50000000),
+                 "ACCEPT", "REJECT", "gap",
+                 "Lender-deposit fail-closed: in-window against the datum deadline, deposit equality holds, but no 0x72-role token travels with the tx so the live role leg rejects; the principal payout pin stays keyed",
+                 validity=C.interval_half_open(1000, 1500)),
+    _marlowe_row("repay-before-loan", _A183__dl_state(0),
+                 _A183__deposit(1, b"BorrowerRoleToken", 53000000),
+                 "REJECT", "REJECT", "wire",
+                 "Cross-arm redeemer from the lending state: the source errors a non-applying input (ApplyNoMatchError); the dispatch rejects it as not-a-transition before any value leg"),
     _marlowe_row("close-shaped",
                  _mstate(0, C.i(1000), C.i(2000)), C.Constr(1, ()),
                  "ACCEPT", "REJECT", "gap",
-                 "close-shaped: payout delivery to the role-payout validator not re-expressed (the read-output-datum CALL now ships, so the continuation tag leg is expressible; unit not re-derived in Wave 3e)"),
+                 "close-shaped: payout delivery to the role-payout validator not re-expressed (the continuation tag leg is expressed since Wave 3f-A via CALL read-output-datum; the payout-delivery pin stays keyed)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -9064,7 +9706,9 @@ def _cu212_rows():
 
 BATTERIES["CU-212-pebble-two-party-escrow"] = _cu212_rows()
 
-# --- CU-213 masterpiece (mint+spend; mint weaker, spend closed) --------------
+# --- CU-213-cardano-masterpiece (Wave 3f Cluster C1; GAP: state/redeemer dispatch) ---
+_C1213__DG = C.Constr(0, (C.b(b"state"),))
+_C1213__RG = C.Constr(0, ())
 BATTERIES["CU-213-cardano-masterpiece"] = [
     row("spend-shaped",
         spend(datum=C.Constr(0, (C.b(b"state"),)),
@@ -9076,6 +9720,21 @@ BATTERIES["CU-213-cardano-masterpiece"] = [
         wrong_purpose("spending"),
         "REJECT", "REJECT", "purpose",
         "mint entry rejects spending invocations"),
+    row("datum-missing",
+        spend(redeemer=_C1213__RG, signatories=(K_ALICE,)),
+        "REJECT", "REJECT", "wire",
+        "the state datum is required (typed validator decodes "
+        "the spending datum before policy)"),
+    row("unknown-outer-state",
+        spend(datum=C.Constr(9, ()), redeemer=_C1213__RG,
+              signatories=(K_ALICE,)),
+        "REJECT", "REJECT", "wire",
+        "no state arm for tag 9 (state decode fails)"),
+    row("unknown-inner-redeemer",
+        spend(datum=_C1213__DG, redeemer=C.Constr(9, ()),
+              signatories=(K_ALICE,)),
+        "REJECT", "REJECT", "wire",
+        "no spend redeemer arm for tag 9 (redeemer decode fails)"),
 ]
 
 # --- CU-214-reward-governance-votes (Wave 3e-1 re-expression; wire battery ported from the sibling oracle rows) ---
@@ -9319,42 +9978,109 @@ def _cu214_rows():
 
 BATTERIES['CU-214-reward-governance-votes'] = _cu214_rows()
 
-# --- CU-087 utxo-indexer (spending; empty-index accepts as-shipped) ----------
+# --- CU-087-utxo-indexer (Wave 3f Cluster B; PARTIAL: empty-index accepts; position legs gap) ---
+_B087_H = bytes.fromhex("87" * 28)
+_B087_TXA = bytes.fromhex("11" * 32)
+_B087_TXB = bytes.fromhex("22" * 32)
+_B087_K = bytes.fromhex("aa" * 28)
+def _B087_script_addr(h):
+    """Enterprise address with a script credential (no staking)."""
+    return C.Constr(0, (C.Constr(1, (C.b(h),)), C.nothing()))
+def _B087_script_in(txid, idx, h, lovelace=2000000):
+    out = C.Constr(0, (_B087_script_addr(h), C.ada_value(lovelace),
+                       C.Constr(0, ()), C.nothing()))
+    return C.Constr(0, (C.tx_out_ref(txid, idx), out))
+def _B087_sctx(inputs, outputs, redeemer):
+    info = C.tx_info(inputs=inputs, outputs=outputs, tx_id=_B087_TXA)
+    return C.script_context(
+        info, redeemer, C.spending_script_info(_B087_TXA, 0, None))
+def _B087_pair(a, b):
+    return C.Constr(0, (C.i(a), C.i(b)))
 BATTERIES["CU-087-utxo-indexer"] = [
     row("empty-index",
-        spend(datum=None,
-              redeemer=C.List(())),
+        _B087_sctx((), (), C.List(())),
         "ACCEPT", "ACCEPT", "wire",
-        "empty Pairs list: count+ascent legs exact"),
+        "empty Pairs list: count+ascent legs exact "
+        "(multi-utxo-indexer.ak:31/54)"),
     row("ascending-pairs",
-        spend(datum=None,
-              redeemer=C.List((C.Constr(0, (C.i(0), C.i(1))),
-                               C.Constr(0, (C.i(2), C.i(3)))))),
-        "ACCEPT", "REJECT", "gap",
-        "ascending pairs: validation_logic legs need WS-OWN-HASH; "
-        "only empty-index accepts as-shipped"),
+        _B087_sctx((_B087_script_in(_B087_TXA, 0, _B087_H), _B087_script_in(_B087_TXA, 1, _B087_H)),
+             (C.tx_out(_B087_K, 1000000), C.tx_out(_B087_K, 1000000)),
+             C.List((_B087_pair(0, 0), _B087_pair(1, 1)))),
+        "ACCEPT", "ACCEPT", "wire",
+        "multi-utxo-indexer.ak:31-54: two script inputs consume "
+        "pairs (0,0),(1,1) in order; positions match, outputs "
+        "exist; source accepts (accepting validation_logic)"),
+    row("position-mismatch",
+        _B087_sctx((C.tx_in(_B087_TXB, 0, _B087_K, 1000000), _B087_script_in(_B087_TXA, 0, _B087_H)),
+             (C.tx_out(_B087_K, 1000000),),
+             C.List((_B087_pair(0, 0),))),
+        "REJECT", "ACCEPT", "gap",
+        "multi-utxo-indexer.ak:38: the script input sits at list "
+        "position 1 but declares in1 0; source rejects, the i==in1 "
+        "leg is unchecked here (LIMITATIONS position bullet)"),
+    row("missing-output",
+        _B087_sctx((_B087_script_in(_B087_TXA, 0, _B087_H),), (),
+             C.List((_B087_pair(0, 5),))),
+        "REJECT", "ACCEPT", "gap",
+        "multi-utxo-indexer.ak:39: outputs[5] does not exist; "
+        "source rejects, output existence is unchecked here "
+        "(LIMITATIONS outputs bullet)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
 ]
 
-# --- CU-088 linked list (spending; fixed legs exact, gaps disclosed) ---------
-_CU088_ELEM = C.Constr(0, (C.i(5), C.Constr(1, ())))
-_CU088_DATUM = _CU088_ELEM
+# --- CU-088-linked-list (Wave 3f Cluster B; PARTIAL: fixed legs exact; callbacks gap) ---
+_B088_H = bytes.fromhex("88" * 28)
+_B088_RK = bytes.fromhex("88" * 32)
+_B088_TX = bytes.fromhex("11" * 32)
+_B088_K2 = bytes.fromhex("ee" * 28)
+_B088_ELEM = C.Constr(0, (C.Constr(0, (C.b(b"rootdata"),)), C.Constr(1, ())))
+def _B088_script_addr(h, stake=None):
+    if stake is None:
+        return C.Constr(0, (C.Constr(1, (C.b(h),)), C.nothing()))
+    return C.Constr(
+        0, (C.Constr(1, (C.b(h),)),
+            C.just(C.Constr(0, (C.Constr(0, (C.b(stake),)),)))))
+def _B088_elem_value(lovelace=2000000):
+    return val(lovelace, [(POLICY_P, _B088_RK, 1)])
+def _B088_tx_out_at(addr, value, inline_datum):
+    return C.Constr(0, (addr, value, C.Constr(2, (inline_datum,)),
+                        C.nothing()))
+def _B088_own_in(addr=None):
+    out = _B088_tx_out_at(_B088_script_addr(_B088_H) if addr is None else addr,
+                    _B088_elem_value(), _B088_ELEM)
+    return C.Constr(0, (C.tx_out_ref(_B088_TX, 0), out))
+def _B088_cont_out(addr=None):
+    return _B088_tx_out_at(_B088_script_addr(_B088_H) if addr is None else addr,
+                     _B088_elem_value(), _B088_ELEM)
+def _B088_sctx(inputs, outputs, redeemer, datum, mint=None):
+    info = C.tx_info(inputs=inputs, outputs=outputs, mint=mint,
+                     tx_id=_B088_TX)
+    return C.script_context(
+        info, redeemer, C.spending_script_info(_B088_TX, 0, datum))
 BATTERIES["CU-088-linked-list"] = [
     row("no-mint-update",
-        spend(datum=_CU088_DATUM, redeemer=C.Constr(1, ()),
-              outputs=(tx_out_inline(K_VAULT, 1000, _CU088_ELEM),)),
-        "ACCEPT", "REJECT", "gap",
-        "no-mint update with preserved element: source accepts; the "
-        "list-credential census at the unresolved WS-LIST-SCRIPT "
-        "placeholder reads 0 so the arm rejects as-shipped"),
+        _B088_sctx((_B088_own_in(),), (_B088_cont_out(),), C.Constr(1, ()), _B088_ELEM),
+        "ACCEPT", "ACCEPT", "wire",
+        "linked-list.ak:1216-1314: no mint under the policy, the "
+        "spent Root element continues with role+link preserved "
+        "and the root NFT at 1 -> 1; source accepts"),
     row("add-step",
-        spend(datum=_CU088_DATUM, redeemer=C.Constr(0, ())),
-        "ACCEPT", "REJECT", "gap",
-        "AddOrRemove: credential legs need WS-LIST-SCRIPT/WS-LIST-"
-        "POLICY so the arm rejects as-shipped"),
+        _B088_sctx((), (), C.Constr(0, ()), None,
+             mint=C.mint_value(POLICY_P, b"t", 1)),
+        "ACCEPT", "ACCEPT", "wire",
+        "linked-list.ak:1193-1198: structural spend with a mint "
+        "under the list policy; the spend-side gate accepts"),
+    row("staking-divergence",
+        _B088_sctx((_B088_own_in(),), (_B088_cont_out(addr=_B088_script_addr(_B088_H, stake=_B088_K2)),),
+             C.Constr(1, ()), _B088_ELEM),
+        "REJECT", "ACCEPT", "gap",
+        "linked-list.ak:1969: continuation output carries a "
+        "staking part; source full-address equality rejects, "
+        "payment-credential probes pass here (LIMITATIONS "
+        "address bullet)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -9796,7 +10522,8 @@ BATTERIES["CU-097-mesh-swap"] = [
         "swap.ak:50 ab before a is not ascending"),
 ]
 
-# --- CU-103 opshin liquidity pool (spending; total rejection) -----------------
+# --- CU-103-opshin-example-liquidity-pool (Wave 3f Cluster C1; GAP: three sign guards mirror source) ---
+_C1103__DG = C.Constr(0, (C.i(0), C.i(0), C.i(0), C.i(0)))
 BATTERIES["CU-103-opshin-example-liquidity-pool"] = [
     row("swap-shaped",
         spend(datum=C.Constr(
@@ -9809,6 +10536,33 @@ BATTERIES["CU-103-opshin-example-liquidity-pool"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
+    row("datum-missing",
+        spend(redeemer=C.Constr(1, ())),
+        "REJECT", "REJECT", "wire",
+        "the pool datum is required (own_datum_unsafe, "
+        "liquidity_pool.py:618)"),
+    row("unknown-redeemer-tag",
+        spend(datum=_C1103__DG, redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "the source asserts 'Unknown redeemer' (626-643)"),
+    row("add-nonpositive",
+        spend(datum=_C1103__DG,
+              redeemer=C.Constr(2, (C.i(0), C.i(0), C.i(0), C.i(0)))),
+        "REJECT", "REJECT", "wire",
+        "deposit must be positive on both (check_change_liquidity "
+        "sign guard, 364)"),
+    row("remove-nonnegative",
+        spend(datum=_C1103__DG,
+              redeemer=C.Constr(3, (C.i(0), C.i(0), C.i(0), C.i(0)))),
+        "REJECT", "REJECT", "wire",
+        "burn amount must be negative on both (383)"),
+    row("swap-nonpositive",
+        spend(datum=_C1103__DG,
+              redeemer=C.Constr(
+                  1, (C.i(0), C.i(0), C.i(0), C.b(b"t"), C.i(0)))),
+        "REJECT", "REJECT", "wire",
+        "swap amount must be positive on both (check_swap sign "
+        "guard, 454)"),
 ]
 
 # --- CU-104 opshin LP minting (minting; SCRIPT-PARAMETERS pool NFT) ---------
@@ -11516,7 +12270,9 @@ BATTERIES["CU-152-plutus-apps-use-case-token-account"] = [
         "non-spending rejects at TAG 1"),
 ]
 
-# --- CU-153 uniswap (spending; swap ~exact, factory legs stronger) -----------
+# --- CU-153-plutus-apps-use-case-uniswap (Wave 3f Cluster C1; GAP: dispatch both pools) ---
+_C1153__DS = C.Constr(1, (C.b(POLICY_P), C.i(1000)))
+_C1153__DF = C.Constr(0, (C.b(POLICY_P),))
 BATTERIES["CU-153-plutus-apps-use-case-uniswap"] = [
     row("swap-shaped",
         spend(datum=C.Constr(
@@ -11534,6 +12290,23 @@ BATTERIES["CU-153-plutus-apps-use-case-uniswap"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "minting rejects at TAG 1"),
+    row("datum-missing",
+        spend(redeemer=C.Constr(2, ())),
+        "REJECT", "REJECT", "wire",
+        "the uniswap datum is required (typed validator decodes "
+        "the spending datum before policy)"),
+    row("unknown-outer-datum",
+        spend(datum=C.Constr(9, ()), redeemer=C.Constr(2, ())),
+        "REJECT", "REJECT", "wire",
+        "no uniswap datum arm for tag 9 (datum decode fails)"),
+    row("swap-unknown-inner",
+        spend(datum=_C1153__DS, redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "no swap input arm for tag 9 (redeemer decode fails)"),
+    row("factory-unknown-inner",
+        spend(datum=_C1153__DF, redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "no factory input arm for tag 9 (redeemer decode fails)"),
 ]
 
 # --- CU-154 plutus-apps vesting (spending; full original-shaped wire battery, Wave 3e-1) ---
@@ -11659,7 +12432,8 @@ def _cu154_rows():
 
 BATTERIES["CU-154-plutus-apps-use-case-vesting"] = _cu154_rows()
 
-# --- CU-161 smart tokens (any purpose; N-spend legs necessary) ---------------
+# --- CU-161-plinth-plutarch-comparison-smart-tokens- (Wave 3f Cluster C1; GAP: dispatch/arity/SeizeAct) ---
+_C1161__T = C.Constr(0, (C.List(()), C.Map(())))
 BATTERIES["CU-161-plinth-plutarch-comparison-smart-tokens-"] = [
     row("transfer-shaped",
         spend(datum=None,
@@ -11672,6 +12446,22 @@ BATTERIES["CU-161-plinth-plutarch-comparison-smart-tokens-"] = [
         spend(datum=None, redeemer=C.Constr(5, ())),
         "REJECT", "REJECT", "wire",
         "unknown union arm rejects on both"),
+    row("unknown-redeemer-tag",
+        spend(datum=None, redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "no global redeemer arm for tag 9 (union decode fails)"),
+    row("transfer-wrong-arity",
+        spend(datum=None, redeemer=C.Constr(0, ())),
+        "REJECT", "REJECT", "wire",
+        "TransferAct arity-exact: proofs pair missing (decode "
+        "fails)"),
+    row("seize-shaped",
+        spend(datum=None,
+              redeemer=C.Constr(
+                  1, (C.i(0), C.List(()), C.i(0), C.i(0)))),
+        "REJECT", "REJECT", "wire",
+        "SeizeAct on a bare context: directory proofs missing "
+        "(strictly stronger as-shipped)"),
 ]
 
 # --- CU-162 plutarch constitution guardrail (proposing; merge-join over a SCRIPT-PARAMETERS config) ---
@@ -12429,7 +13219,7 @@ def _cu164_rows():
 
 BATTERIES["CU-164-plinth-plutarch-comparison-vesting-spend"] = _cu164_rows()
 
-# --- CU-165 sundaeswap comparison (minting; placeholder fail-closed) ---------
+# --- CU-165-plinth-plutarch-comparison-sundaeswap-nf (Wave 3f Cluster C1; GAP: mint tally + settings legs) ---
 BATTERIES["CU-165-plinth-plutarch-comparison-sundaeswap-nf"] = [
     row("mint-shaped",
         mint(redeemer=C.i(0),
@@ -12442,6 +13232,19 @@ BATTERIES["CU-165-plinth-plutarch-comparison-sundaeswap-nf"] = [
         wrong_purpose("spending"),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose minting boundary"),
+    row("zero-mint",
+        mint(redeemer=C.i(0),
+             currency=POLICY_P),
+        "REJECT", "REJECT", "wire",
+        "no settings token minted under the own policy "
+        "(Settings.hs 329-358, 384-388)"),
+    row("wrong-token-name",
+        mint(redeemer=C.i(0),
+             mint=C.mint_value(POLICY_P, b"other", 1),
+             currency=POLICY_P),
+        "REJECT", "REJECT", "wire",
+        "the mint value must be exactly {(settings, 1)} "
+        "(Settings.hs 329-358, 384-388)"),
 ]
 
 # --- CU-166 certifying comparison (certifying; integer redeemer) -------------
@@ -12676,7 +13479,8 @@ BATTERIES["CU-225-hydrozoa"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
-# --- CU-226 bifrost bridge (minting; oracle placeholder) --------------------
+# --- CU-226-bifrost-bridge (Wave 3f Cluster C1; PARTIAL: entry-free empty-mint ACCEPT) ---
+_C1226__RG = C.Constr(0, tuple([C.i(0)] * 7))
 BATTERIES["CU-226-bifrost-bridge"] = [
     row("peg-in-shaped",
         mint(redeemer=C.Constr(0, tuple([C.i(0)] * 7)),
@@ -12689,6 +13493,21 @@ BATTERIES["CU-226-bifrost-bridge"] = [
         wrong_purpose("spending"),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose minting boundary"),
+    row("entry-free-accept",
+        mint(redeemer=_C1226__RG,
+             currency=POLICY_P),
+        "ACCEPT", "ACCEPT", "wire",
+        "empty mint under the policy: the source answers True "
+        "(peg-in.ak 115) and the artifact skips to ACCEPT; "
+        "vacuous on-chain since an empty mint never triggers "
+        "the script"),
+    row("unknown-redeemer-tag",
+        mint(redeemer=C.Constr(9, ()),
+             mint=C.mint_value(POLICY_P, b"peg", 1),
+             currency=POLICY_P),
+        "REJECT", "REJECT", "wire",
+        "no peg-in mint redeemer arm for tag 9 (redeemer decode "
+        "fails)"),
 ]
 
 # --- CU-227 scalus starter hello-cardano (minting; MintingConfig param) ------
@@ -12784,36 +13603,183 @@ def _cu227_rows():
 
 BATTERIES["CU-227-scalus-starter-hello-cardano"] = _cu227_rows()
 
-# --- CU-228 scalus merkle tree (spending; root placeholder) ------------------
-BATTERIES["CU-228-scalus-merkle-tree"] = [
-    row("member-proof",
-        spend(datum=None,
-              redeemer=C.Constr(
-                  0, (C.b(b"elem"), C.List(()),))),
-        "ACCEPT", "REJECT", "gap",
-        "member-proof: root deployment-time VALUE SPACES placeholder; datum relocation rejected as trust-model change"),
-    row("minting-purpose",
-        wrong_purpose("minting", currency=POLICY_P),
-        "REJECT", "REJECT", "purpose",
-        "LD-C3: single-purpose spending boundary"),
-]
+# --- CU-228 scalus merkle tree (spending; root as SCRIPT-PARAMETERS) ---------
+# Deployment instance (sidecar ROOT): the 2-level root
+#   l1 = blake2b_256(blake2b_256("elem") ++ S1)       (direction 0)
+#   root = blake2b_256(S2 ++ l1)                       (direction != 0)
+# MerkleTree.scala verifyMembership 30-36 / merkleUp 42-55.
+def _cu228_rows():
+    import hashlib
 
-# --- CU-230 bilinear accumulators (spending; mode placeholder) ---------------
-BATTERIES["CU-230-scalus-bilinear-accumulators"] = [
-    row("verify-shaped",
-        spend(datum=None,
-              redeemer=C.Constr(
-                  0, (C.i(0), C.List(()), C.b(bytes(48)),
-                      C.b(bytes(48)), C.i(1), C.List(()),
-                      C.List(()),))),
-        "ACCEPT", "REJECT", "gap",
-        "honest in-capacity verify: WS-VERIFY-MODE unfilled so "
-        "the arm rejects as-shipped"),
-    row("minting-purpose",
+    def h(x):
+        return hashlib.blake2b(x, digest_size=32).digest()
+    s1 = bytes(range(32))
+    s2 = bytes(range(32, 64))
+    good = b"\x00" + s1 + b"\x01" + s2
+
+    def ctx(elem, proof):
+        return spend(datum=None,
+                     redeemer=C.Constr(0, (C.b(elem), C.b(proof))))
+    src = "MerkleTree.scala:"
+    return [
+        row("member-two-levels", ctx(b"elem", good),
+            "ACCEPT", "ACCEPT", "wire",
+            src + "30-36 verifyMembership walks both levels "
+            "(direction 0 then 1) to the deployment root"),
+        row("member-direction-byte-nonzero", ctx(
+            b"elem", b"\x00" + s1 + b"\x07" + s2),
+            "ACCEPT", "ACCEPT", "wire",
+            src + "46-52 any non-zero direction byte takes the right "
+            "branch"),
+        row("direction-flipped-level-0", ctx(
+            b"elem", b"\x01" + s1 + b"\x01" + s2),
+            "REJECT", "REJECT", "wire",
+            src + "35 computed root differs (level-0 order swapped)"),
+        row("direction-flipped-level-1", ctx(
+            b"elem", b"\x00" + s1 + b"\x00" + s2),
+            "REJECT", "REJECT", "wire",
+            src + "35 computed root differs (level-1 order swapped)"),
+        row("wrong-element", ctx(b"other", good),
+            "REJECT", "REJECT", "wire",
+            src + "35 leaf hash differs, root differs"),
+        row("short-proof-one-level", ctx(b"elem", b"\x00" + s1),
+            "REJECT", "REJECT", "wire",
+            src + "35 one level computes l1, not the 2-level root"),
+        row("empty-proof", ctx(b"elem", b""),
+            "REJECT", "REJECT", "wire",
+            src + "53-55 empty proof returns the bare leaf hash, "
+            "not the root"),
+        row("malformed-proof-length", ctx(b"elem", good[:-1]),
+            "REJECT", "REJECT", "wire",
+            src + "33 require proof length mod 33 == 0"),
+        row("tampered-sibling", ctx(
+            b"elem", b"\x00" + s1[:-1] + b"\xff" + b"\x01" + s2),
+            "REJECT", "REJECT", "wire",
+            src + "35 a changed sibling changes the root"),
+        row("redeemer-not-constr0", spend(datum=None,
+                                          redeemer=C.i(0)),
+            "REJECT", "REJECT", "wire",
+            "source takes typed (element, proof); a non-Constr "
+            "redeemer fails the unlift"),
+        row("minting-purpose",
+            wrong_purpose("minting", currency=POLICY_P),
+            "REJECT", "REJECT", "purpose",
+            "LD-C3: single-purpose spending boundary"),
+    ]
+
+
+BATTERIES["CU-228-scalus-merkle-tree"] = _cu228_rows()
+
+# --- CU-230 bilinear accumulators (spending; membership + non-membership) --
+# G1Accumulator.scala verifyMembership 35-45 / verifyNonMembership 65-78 over
+# Poly.getG2Commitment (Poly.scala 62-71). The library carries no root; setup,
+# acc, subset and proofs ride the disclosed redeemer
+# Constr 0 [mode, setup, acc, g1, n, scalars, proofA, proofB]. Vectors are
+# baked literals from a known-tau setup (tau = 5, k = 7) produced by
+# scripts/gen_cabol_cu230_vectors.py with py_ecc; expect_original is computed
+# there from the SOURCE equations with py_ecc pairings, never from the
+# artifact (pure-Python pairings take minutes, hence the literals).
+_CU230_SETUP = (
+    "93e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8",
+    "80fb837804dba8213329db46608b6c121d973363c1234a86dd183baff112709cf97096c5e9a1a770ee9d7dc641a894d60411a5de6730ffece671a9f21d65028cc0f1102378de124562cb1ff49db6f004fcd14d683024b0548eff3d1468df2688",
+    "8d3577c713fcbc0648ca8fbdda0a0bf83c726a6205ee04d2d34cacff92b58725ca3c9766206e22d0791cb232fa8a9bc316cad7807d761f2c0c6ff11e786a9ed296442de8acc50f72a87139b9f1eb7c168e1c2f0b2a1ad7f9579e1e922d0eb309",
+    "93b1054fdc1d37d7cc84fe002083c6be24d320e92fd4b1c168b1b94a023a55622dc32e08aea1082bb5495c889a6910d20bc64d3ca2763150c1ca9e6664e35f2a169cd405a8491e51c80691a6306211fff48eaa2be8c139988f9af02609dc0e12",
+    "b1911fa9d8530db4ce51ab0100e099008b7fd9b187c74136a15bddeabf501f4c093a15eca4b3fe57d6d04d9507e3a1ab0025ee404a4e2cdcc4a9a1dbda80ce41008fb787614bcdb46810a084e157b13d33c6b449788c6c3176f34e20913ffd7e",
+    "a412a79e9398c0124e5d5147672e49c44e5eb68c08f0326fce75920badf222288bc3e5cc9b65e2b5dd09944cacb40f9200f2d8d877e7f3174b4548c16eec2701a75939f47c688d870c56510babaec9b1c7bfcd8546cec36b0b8d8f2757bda86e",
+    "81f9fca931d9a8a6cb96efa06bef5a3f13c41d0179706379ea202a99618e13d5ef0ba0ac7398cf912c37be98db4f852c13196fddbb83dc36260c1e30fdc1e75fc7fb69871bb06d0bd11575ca41f97ef8ea8e8f40fffe8511e98586d262107c63",
+    "8263dd3733ed67c53a90cc97560659f4fd7687be86c6046838c189119fce0ddf0d81ef3a1fa8c5af007868270c52684003bb6615eeecd8a9e391ba5c74ea30c6b1aa3d3a99c44334024b3bfea66e74200bff0e37bf1232cd367b2fbadbaf4c7e",
+    "ad30c0f7c13fa9bd2d15e3db34df90bd7263b30a37903da8ab395be9e15bd49d8665a154abd80dfd19abb079f0c685f710c3bc49f86fec34c84b4cea7efa3f97752d5ea1a2f5630d4dde89d4ecb57bff57ceaf2320d81e645a304e5caf80b299",
+    "a0e9e3a54e95590bf26cfebb2cf4eb75d6e8619b54ac1c303ccbe38544fa6accfe410abbd9d8da19e0c4e6944978fc64023685284914191b6e4e5e7feef66e5e5ae99ab0ac5a4b1e1ec2f1606095a5af416f145d35fec2c82263d6f240e0a107",
+    "88d215ecdcea92fe5b3e4019988d808ab40209b1255430b0dee227eb009d007389566be6212971930943735b7cda1d65182b11ff50b086a41da06e2c1cd2af3bde6f2d90314d4516285994a82ea021df96d39cbb3cafeba85e749a6c20f311b8",
+    "877b75c2e7e6e3232300ea75528f2664d985b164a6f382f554368efc64cf2c987e0f466770e01b9eeee64f86cfdb2e700b57f56f30a2ddb1f0a667beb2e7eba25c9db5d064c0a5a887511b5232730dfa8e2fbd21ec8be285c86169d370dfe396",
+    "b1f5778d71eb92fd1028414cc7c4ffecc249ee2b3bd12abfb16a173358800a9e16a55baf47311d18c52ead76c1ea0bcf0631b16eae01fe10fe125465518c311a6a150e9332429ad34d859df3e31d97722ef68499d826f1ce553ffe81921f9cc3",
+    "a43423e48924887cc1a4d4ca2d07fd460b464af4a0d9cba8b11e9cdb0f9cd73652c49579460303264c6dbe0381a1f0fe01efd4f7f5cf73d8a0fa9a9a067723bc5c30d0943d53105750a6e0c6ed4365cf1e6d858b419a05a9bdc057a968ee02de",
+    "b0b4f0538ae0f395b5b9be695563aa233d67c52ae4626b2d7417df00341101118d4d03f36178d94d1a63ef36fd9f84850cff0123431198f966b99ce6e217bf94232e811d70e3c0b06fadc879ae9315f68d445e7d99bf8cc61d100bebda1df065",
+    "af221bb77bd12b376c12af6c8565c4f68f1824d0135d969d900dcb44a321e10725512cc910fc937f63b23149aa4172c10101aa7ec862fc1e78756537cb2e9a6ac3abe30f403a662a84d806fbb24cc3f4236bc96f68da45e539dd13a7110d88c4",
+    "a65057f6a1a4e2346af01098d21de8b899aa15736bb345d45e933242d3a01e384bfd4d5f0c5d83d57c5d3c99d564093d178d5ed9bfd710c971d4550374a034af792d83aec2f52f03613717dde77bded2bda988e0ee83b6d8f9cfae75cc654898",
+    "a980dfa4ab41a1edabdbff0cbc19aa5533a24619371ae122ad1505db33901fab9615bf000320d85c02a01c8e0b30f0ec0e23b8cfb640af9f5efca43877fc432b0102c4584bd892f33245f78e00b5dc3f475e7bc92dbf1d4a8e953eee9793fdd0",
+    "99d43e1a0f81aa674a84541e45b68bfa6e7cd3409667922794ad389a443b27a58ec7d3cebfe35c51e4002297b5d1e71b0ae34d947dbad832cb20b6c39110c4a3e8a1dedc1ab917f553ae6f34242e31ae1314a08eac60b87d055cef912a081108",
+    "aa2915c1dba646eaca8863cdd861437fc8d8890ecb4516d5af02dcded866929cca21c6db96ba607df0675768ef389e1212f13d849b751e34a8ceef4e1ed92ed0a09771a94dc3cfb469d670b2b7dc996c3a7aaf2f38e2b827d4ceac7a11ae2767",
+    "9136fe6bd852b3815714f79afc07289ba7f7ed1ff1d8b1603443906feacfd84f837e8dd0c8911a6ecd1f54ff7f667f8405408fff7523e78c22552829b3ec466d63d5e022373e1e9e1eed61caea4f67c1aaaebf2bbe7a4702a1b44338e5e0bf01",
+    "abab72cdffd5c01f4138412cdfe94ba985de0f45afcb2d063e46ed916229669be440b45e7c0f387777fdfc7de94f622c11fa2b86820144d8d78a8430499e46bf6356ed12b239c90f3f902725e3fdd8274624d2c8a1926562942b6c6abbce905b",
+    "a8258014bde7b0fab8dbb598ab2f0557f623ff123d0ffdd6d072301f4ff7dccf8948a313eb66d80a7117dd83fd0d943f17e98fa0b25b03836fc906b83099dedd18c98956735bb1ccf2de1a8b6a81514aeea936926393b6e638ab2b5dfd611985",
+    "a7472e512b050d3cdb373306df4a9cf4d48c0abc361119f0f16d6d3ab88dbd0129d87b66745789a1a44d3f731db8acdb0206e4b0a21d0b9a87ef81084d0143ffe0a953cc35f3a7eeb3735a378175504df219a8548327d8a816930e2197b87e97",
+    "85a1a9ea37d82771d5c9573c5714b7189b3363d6de4c2b562c80181efd7480b9fc20cd100c3dc50a24e3a1b7715981bd0c6a393d5c9cedb37752b5a8562916fa3467d734c749d639dd360a9db87df008485174eddd29f5a5d3d95d2341ec8341",
+    "b63000daa336e9ded1cbd5de0ce0b147a35bea811535f0cd228128049c4b22137fc8398a96a7dd4d60186ef440965332084d9d5e1518dc19e60af27f1e93f6eb6d4bbf0618d717c43f08a97d520251bc21a250b0754338f27c61cbdc765d708f",
+    "959e4e57f27444bbc8db0d98c665b2a0dbfa87626b35b001639b1c6ef4fa7d952838a03ab3955986eb400d1f9037655b171426fc2438965e6bf22396352e26a2e687d7b8a3bffd76cd1de31c4be7911474a17c131574a476d38648867d6a3461",
+    "93a275740a7e6078805f31eb579f5903f9da7f4529b4b60feb11e6106ea93a875304b5e6f48b51850abb966d4699c15e11c1322bab7f6e75576696d919c0e019d5dff319f438804e6d834dc8ef10135d5651aa44767c7a002a64055241c06508",
+    "92da805b6319af073231f67c59570f9f62ff819bf0dd7ccc260de34249ca7927297322e92f23f6cc2798de62398f941a18d7e4b5f890df31f0433b4d2394853e912294c7f84d160943fde43f0d093b13ed0c77fbce2c0e1155f76d5d6aad2862",
+    "987be52f963c316af54b5ea16876989fc597c7820d88df46ffd39a55bd9570614134fec4d27829f40a12a3823fdf92a41739cac84fd054bbf5e7152dff30b08589e99948ca249de956a3b5b444c3338edf6621bbba70f684e361acb4c52b361e",
+    "b4cf2e21bf432788d2e0c2040afc543027f09a05175102758de893363a9d9475e54f2209342a843a1fe4647791ec438303bf93fce0d888c8102bdbbcc3c350a0e41f673f1972b89a73391c27b462d5ae2f5c40e35d9284ea6d5648292f0168b0",
+    "ac1205ba17dd108e095de3e8f6fa3d32fc800c2ce3103a077877ca0a710661e3023a2c4ea36ef2ae121d26f74aab9796128efe21227df6bca1b42997583aef5724544b967d8a6263f1b2ad28204537b980b61f01b81ce3b45b6152719665261f",
+    "ab2f90ea46716061a6623ece41057d4c9c1d17f1a8257ab82230230138c76b6d849289132af9289288bd779a1c366bfa0651aa6a7445078b8a775e035b32fc2d2d4ebfd28a7d83e58ca03c32775928bf381fd1c3fd57a3486a9120308e849b80",
+    "98bb451e4510fb19c9be134d2579abd1a5247355ae528da8d3434dd727a16db8273be6aa8783977aac220f9b83148acd18313370e50f7f0052da023fd2ac66d733a32f1d153d91a8b28835783a4ca0c9c9d1ddd99539d6046c2471270df99cc3",
+)
+_CU230_G1 = "97f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb"
+_CU230_ROWS = (
+    ('member-empty-subset', 0, "b928f3beb93519eecf0145da903b40a4c97dca00b21f12ac0df3be9116ef2ef27b2ae6bcd4c5bc2d54ef5a70627efcb7", [],
+     "b928f3beb93519eecf0145da903b40a4c97dca00b21f12ac0df3be9116ef2ef27b2ae6bcd4c5bc2d54ef5a70627efcb7", "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     'ACCEPT', 'ACCEPT', 'wire',
+     'G1Accumulator.scala:35-45 empty subset: commit = setup !! 0, acc == proof holds'),
+    ('member-one-element', 0, "951f3707389db5012848b67ab77b63da2a73118b7df60f087fa9972d8f7fef33ed93e5f25268d4237c2987f032cd613f", [3],
+     "b928f3beb93519eecf0145da903b40a4c97dca00b21f12ac0df3be9116ef2ef27b2ae6bcd4c5bc2d54ef5a70627efcb7", "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     'ACCEPT', 'ACCEPT', 'wire',
+     'G1Accumulator.scala:35-45 subset [3]: acc = k.(tau+3).g1, proof = k.g1'),
+    ('member-two-elements', 0, "99f06dc083b2f762b74c78f588f44aee6755459c08b5a9a3af95d1abc1a1bddd7865afebd660332343d60a66faaa33ae", [3, 4],
+     "b928f3beb93519eecf0145da903b40a4c97dca00b21f12ac0df3be9116ef2ef27b2ae6bcd4c5bc2d54ef5a70627efcb7", "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     'ACCEPT', 'ACCEPT', 'wire',
+     'G1Accumulator.scala:35-45 subset [3,4]: degree-2 coefficient fold'),
+    ('member-wrong-scalar', 0, "951f3707389db5012848b67ab77b63da2a73118b7df60f087fa9972d8f7fef33ed93e5f25268d4237c2987f032cd613f", [4],
+     "b928f3beb93519eecf0145da903b40a4c97dca00b21f12ac0df3be9116ef2ef27b2ae6bcd4c5bc2d54ef5a70627efcb7", "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     'REJECT', 'REJECT', 'wire',
+     'G1Accumulator.scala:35-45 subset [4] against an accumulator over [3]'),
+    ('member-tampered-acc', 0, "80fd75ebcc0a21649e3177bcce15426da0e4f25d6828fbf4038d4d7ed3bd4421de3ef61d70f794687b12b2d571971a55", [3],
+     "b928f3beb93519eecf0145da903b40a4c97dca00b21f12ac0df3be9116ef2ef27b2ae6bcd4c5bc2d54ef5a70627efcb7", "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     'REJECT', 'REJECT', 'wire',
+     'G1Accumulator.scala:35-45 accumulator not bound to the subset'),
+    ('member-wrong-proof', 0, "951f3707389db5012848b67ab77b63da2a73118b7df60f087fa9972d8f7fef33ed93e5f25268d4237c2987f032cd613f", [3],
+     "a85ae765588126f5e860d019c0e26235f567a9c0c0b2d8ff30f3e8d436b1082596e5e7462d20f5be3764fd473e57f9cf", "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     'REJECT', 'REJECT', 'wire',
+     'G1Accumulator.scala:35-45 proof does not match the witness'),
+    ('nonmember-disjoint', 1, "a85ae765588126f5e860d019c0e26235f567a9c0c0b2d8ff30f3e8d436b1082596e5e7462d20f5be3764fd473e57f9cf", [4],
+     "b3e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8", "97f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb",
+     'ACCEPT', 'ACCEPT', 'wire',
+     'G1Accumulator.scala:65-78 disjoint {4} against [3], extended-GCD pair S = -g2, T = g1'),
+    ('nonmember-overlapping', 1, "a85ae765588126f5e860d019c0e26235f567a9c0c0b2d8ff30f3e8d436b1082596e5e7462d20f5be3764fd473e57f9cf", [3],
+     "b3e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8", "97f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb",
+     'REJECT', 'REJECT', 'wire',
+     'G1Accumulator.scala:65-78 the same witness cannot prove a set that overlaps the accumulator'),
+    ('mode-unrecognised', 2, "b928f3beb93519eecf0145da903b40a4c97dca00b21f12ac0df3be9116ef2ef27b2ae6bcd4c5bc2d54ef5a70627efcb7", [],
+     "b928f3beb93519eecf0145da903b40a4c97dca00b21f12ac0df3be9116ef2ef27b2ae6bcd4c5bc2d54ef5a70627efcb7", "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     'REJECT', 'REJECT', 'wire',
+     'carrier selector outside {0,1}: no export to run'),
+    ('member-32-elements-over-capacity', 0, "9212234ed5c2f02b1fdf52ed44a25016fa760de1cab2eb1656c600f2842cf97d662177472704b43ff5b239d39ebb26b8", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32],
+     "b928f3beb93519eecf0145da903b40a4c97dca00b21f12ac0df3be9116ef2ef27b2ae6bcd4c5bc2d54ef5a70627efcb7", "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     'ACCEPT', 'REJECT', 'gap',
+     "G1Accumulator.scala:35-45 32-element subset verifies in the source; the artifact's OCCURS 32 coefficient table bounds proven sets at 31"),
+)
+
+
+def _cu230_rows():
+    setup = tuple(C.b(bytes.fromhex(x)) for x in _CU230_SETUP)
+    rows = []
+    for (name, mode, acc, scalars, pa, pb, eo, ec, kind, note) in _CU230_ROWS:
+        red = C.Constr(0, (
+            C.i(mode), C.List(setup), C.b(bytes.fromhex(acc)),
+            C.b(bytes.fromhex(_CU230_G1)), C.i(len(scalars)),
+            C.List(tuple(C.i(x) for x in scalars)),
+            C.b(bytes.fromhex(pa)), C.b(bytes.fromhex(pb))))
+        rows.append(row(name, spend(datum=None, redeemer=red), eo, ec,
+                        kind, note))
+    rows.append(row(
+        "minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
-        "LD-C3: single-purpose spending boundary"),
-]
+        "LD-C3: single-purpose spending boundary"))
+    return rows
+
+
+BATTERIES["CU-230-scalus-bilinear-accumulators"] = _cu230_rows()
 
 # --- CU-232 purus example (SCRIPT-PURPOSE ANY; raw-bytes signer scan) --------
 # Source: Validator.purs. validateIfSignedBy pkh _ _ cxt (:42-48) =
@@ -14175,7 +15141,7 @@ def _cu113_rows():
 
 BATTERIES["CU-113-opshin-example-wrapped-token"] = _cu113_rows()
 
-# --- CU-114 steak protocol (spending; placeholder fail-closed) ----------------
+# --- CU-114-steak-protocol (Wave 3f Cluster C1; GAP: gate/dispatch/keyed rejects) ---
 BATTERIES["CU-114-steak-protocol"] = [
     row("step-shaped",
         spend(datum=None, redeemer=C.Constr(2, ())),
@@ -14185,6 +15151,26 @@ BATTERIES["CU-114-steak-protocol"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
+    row("datum-missing-upgrade",
+        spend(datum=None, redeemer=C.Constr(6, ())),
+        "REJECT", "REJECT", "wire",
+        "the chain state datum is required (typed validator "
+        "decodes the spending datum before policy)"),
+    row("unknown-redeemer-tag",
+        spend(datum=C.Constr(0, ()), redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "the source asserts 'Invalid redeemer' (729-730)"),
+    row("upgrade-shaped",
+        spend(datum=C.Constr(0, ()), redeemer=C.Constr(6, ())),
+        "REJECT", "REJECT", "wire",
+        "UpgradeProtocol on a bare context: no state "
+        "continuation exists (56-58, 538-541)"),
+    row("register-shaped",
+        spend(datum=C.Constr(0, ()),
+              redeemer=C.Constr(2, (C.i(0), C.i(0), C.i(0)))),
+        "REJECT", "REJECT", "wire",
+        "RegisterStake on a bare context: no state input or "
+        "continuation output (15-19, 560-603)"),
 ]
 
 # --- CU-053 CIP-113 blacklist mint (minting; params, linked-list nodes) ------
@@ -16261,20 +17247,109 @@ def _cu127_rows():
 BATTERIES['CU-127-muesliswap-order-book-contracts'] = _cu127_rows()
 
 
-# --- CU-128 pool contracts (spending; placeholder fail-closed) ---------------
-BATTERIES["CU-128-muesliswap-pool-contracts"] = [
-    row("swap-shaped",
-        spend(datum=C.Constr(
-            0, (C.i(0), C.i(0), C.i(1000), C.i(30))),
-              redeemer=C.Constr(1, (C.i(100), C.i(90)))),
-        "ACCEPT", "REJECT", "gap",
-        "ApplyPool fails closed at dispatch: pairwise order walk batcher-signature mint-delta datum-immutability unrendered"),
-    row("minting-purpose",
-        wrong_purpose("minting", currency=POLICY_P),
-        "REJECT", "REJECT", "purpose",
-        "LD-C3: single-purpose spending boundary"),
-]
+# --- CU-128-muesliswap-pool-contracts (Wave 3f Stage-A; original-wire-shape battery) ---
+def _w3f_cu128_rows():
+    H = bytes.fromhex("5c" * 28)
+    NP = bytes.fromhex("11" * 28)
+    NN = b"poolnft1"
+    LP = bytes.fromhex("22" * 28)
+    FP = bytes.fromhex("33" * 28)
+    AP = bytes.fromhex("a0" * 28)
+    BP = bytes.fromhex("b0" * 28)
+    LIC = bytes.fromhex("cc" * 28)
+    FACTNAME = b"MuesliSwap_AMM"
+    FEE = 30
+    LIQ = 500
 
+
+    def _coin(pol, name):
+        return C.Constr(0, (C.b(pol), C.b(name)))
+
+
+    def _datum(coin_a=None, liq=LIQ, fee=FEE):
+        return C.Constr(0, (_coin(AP, b"A") if coin_a is None else coin_a,
+                            _coin(BP, b"B"), C.i(liq), C.i(fee)))
+
+
+    def _pool_assets(a, b, lp=LIQ):
+        return ((NP, NN, 1), (FP, FACTNAME, 1), (LP, NN, lp),
+                (AP, b"A", a), (BP, b"B", b))
+
+
+    def _own_in(datum, a=1000, b=1000):
+        return tx_in_value(TXID_A, 0, K_VAULT,
+                           val(2000000, _pool_assets(a, b)), datum,
+                           addr=script_address(H))
+
+
+    def _cont_out(datum, a=1100, b=1000, lp=LIQ):
+        return tx_out_value(K_VAULT, val(2000000, _pool_assets(a, b, lp)),
+                            datum, addr=script_address(H))
+
+
+    def _license_in(idx=1):
+        return tx_in_value(TXID_B, idx, K_BOB,
+                           val(2000000, ((LIC, b"\x64", 1),)))
+
+
+    def _directswap(a=1100, b=1000, lp=LIQ, cont=None, idx=1,
+                    lower=1000):
+        d = _datum()
+        c = d if cont is None else cont
+        return spend(datum=d, redeemer=C.Constr(1, (C.i(idx),)),
+                     signatories=(K_ALICE,), lower=lower,
+                     inputs=(_own_in(d), _license_in(idx)),
+                     outputs=(_cont_out(c, a, b, lp),))
+
+
+    ROWS = [
+        # Unchanged recorded-gap row: ApplyPool-shaped invocation fails
+        # closed at dispatch (pairwise order walk unrendered).
+        row("swap-shaped",
+            spend(datum=C.Constr(
+                0, (C.i(0), C.i(0), C.i(1000), C.i(30))),
+                  redeemer=C.Constr(1, (C.i(100), C.i(90)))),
+            "ACCEPT", "REJECT", "gap",
+            "ApplyPool fails closed at dispatch: pairwise order walk batcher-signature mint-delta datum-immutability unrendered"),
+        # DirectSwap: one-sided reserve increase passes the fee curve
+        # (source 207-227); license input carries deadline 100 under the
+        # validity lower bound 1000 (source 88-97, CBL-27 strict-after);
+        # pool output carries the 6-entry lovelace+LP shape the
+        # assertPoolValue census accepts (OnChainUtils 29-43).
+        row("directswap-accept",
+            _directswap(),
+            "ACCEPT", "ACCEPT", "wire",
+            "source accepts: fee curve holds, license deadline "
+            "satisfied, NFT/factory unity, LP conserved, datum "
+            "continuous; artifact accepts"),
+        row("directswap-curve-violation",
+            _directswap(a=1100, b=800),
+            "REJECT", "REJECT", "wire",
+            "source rejects: fee curve violated (210-211); artifact "
+            "rejects"),
+        row("directswap-lp-changed",
+            _directswap(lp=LIQ + 1),
+            "REJECT", "REJECT", "wire",
+            "source rejects: LP not conserved (233); artifact rejects"),
+        row("directswap-reserve-drained",
+            _directswap(a=0),
+            "REJECT", "REJECT", "wire",
+            "source rejects: reserves must stay positive (209); "
+            "artifact rejects"),
+        row("directswap-datum-changed",
+            _directswap(cont=_datum(coin_a=_coin(AP, b"Z"))),
+            "REJECT", "REJECT", "wire",
+            "source rejects: continuation coinA differs (236); "
+            "artifact rejects on coin continuity"),
+        row("minting-purpose",
+            wrong_purpose("minting", currency=POLICY_P),
+            "REJECT", "REJECT", "purpose",
+            "LD-C3: single-purpose spending boundary"),
+    ]
+    return ROWS
+
+
+BATTERIES["CU-128-muesliswap-pool-contracts"] = _w3f_cu128_rows()
 # --- CU-129 myield (minting; singleton gate, owner + deadline, whole oracle) ---
 def _cu129_rows():
 
@@ -17057,8 +18132,8 @@ def _cu131_rows():
 
 BATTERIES["CU-131-littercoin"] = _cu131_rows()
 
-# --- CU-132 catalyst options (spending; placeholder fail-closed) -------------
-_CU132_DATUM = C.Constr(
+# --- CU-132-cardano-options-catalyst-milestone (Wave 3f Cluster C1; GAP: gate/dispatch/Retrieve/Cancel legs) ---
+_C1132__D = C.Constr(
     0, (C.Constr(0, (C.b(TXID_A), C.i(0))),
         C.Constr(0, (C.b(POLICY_P), C.b(b"tok"))),
         C.i(100), C.i(200), C.i(150),
@@ -17066,14 +18141,40 @@ _CU132_DATUM = C.Constr(
         C.Constr(0, (C.i(1), C.i(1))), C.b(K_ALICE)))
 BATTERIES["CU-132-cardano-options-catalyst-milestone"] = [
     row("execute-shaped",
-        spend(datum=_CU132_DATUM,
+        spend(datum=C.Constr(
+            0, (C.Constr(0, (C.b(TXID_A), C.i(0))),
+                C.Constr(0, (C.b(POLICY_P), C.b(b"tok"))),
+                C.i(100), C.i(200), C.i(150),
+                C.Constr(0, ()), C.Constr(0, ()),
+                C.Constr(0, (C.i(1), C.i(1))), C.b(K_ALICE))),
               redeemer=C.Constr(0, (C.i(100),))),
         "ACCEPT", "REJECT", "gap",
-        "Execute-shaped: own input by oref census strengthening; WS-FEE-REF-HASH address-keyed read"),
+        "Execute-shaped: own input by oref census strengthening; "
+        "WS-FEE-REF-HASH address-keyed read"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
+    row("datum-missing",
+        spend(redeemer=C.Constr(0, (C.i(100),))),
+        "REJECT", "REJECT", "wire",
+        "the option datum is required (typed validator decodes "
+        "the spending datum before policy)"),
+    row("unknown-redeemer-tag",
+        spend(datum=_C1132__D, redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "no catalyst-options arm for tag 9 (Execute/Retrieve/"
+        "Cancel only)"),
+    row("retrieve-shaped",
+        spend(datum=_C1132__D, redeemer=C.Constr(1, ())),
+        "REJECT", "REJECT", "wire",
+        "Retrieve on a bare context: no option input, no NFT "
+        "burn (source legs fail)"),
+    row("cancel-shaped",
+        spend(datum=_C1132__D, redeemer=C.Constr(2, ())),
+        "REJECT", "REJECT", "wire",
+        "Cancel on a bare context: no option input, no NFT "
+        "burn (source legs fail)"),
 ]
 
 
@@ -20164,7 +21265,9 @@ def _cu048_rows():
 BATTERIES['CU-048-nebula'] = _cu048_rows()
 
 
-# --- CU-050 whirlpool (spending; owner + NFT legs) ----------------------------------
+# --- CU-050-projected-nft-whirlpool (Wave 3f Cluster C1; GAP: gate/dispatch/keyed rejects) ---
+_C1050__D = C.Constr(0, (C.b(K_ALICE), C.i(0)))
+_C1050__R = C.Constr(0, ())
 BATTERIES["CU-050-projected-nft-whirlpool"] = [
     row("owner-shaped",
         spend(datum=C.Constr(
@@ -20189,6 +21292,22 @@ BATTERIES["CU-050-projected-nft-whirlpool"] = [
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
+    row("datum-missing",
+        spend(redeemer=_C1050__R),
+        "REJECT", "REJECT", "wire",
+        "the whirlpool datum is required (spending datum gate)"),
+    row("unknown-redeemer-tag",
+        spend(datum=_C1050__D, redeemer=C.Constr(9, ())),
+        "REJECT", "REJECT", "wire",
+        "Redeem tag must be 0 (59-64); no other arm exists"),
+    row("wrong-datum-tag",
+        spend(datum=C.Constr(9, ()), redeemer=_C1050__R),
+        "REJECT", "REJECT", "wire",
+        "whirlpool datum decode fails on a tag-9 datum"),
+    row("nonconstr-redeemer",
+        spend(datum=_C1050__D, redeemer=C.i(0)),
+        "REJECT", "REJECT", "wire",
+        "integer redeemer fails the Redeem decode (59-64)"),
 ]
 
 # --- CU-051 encoins (spending; beacon/census reject-all) -----------------------------

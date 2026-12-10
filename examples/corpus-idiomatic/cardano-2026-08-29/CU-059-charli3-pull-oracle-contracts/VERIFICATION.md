@@ -8,10 +8,12 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-059-charli3-pull-oracle-contracts/CU-059-charli3-pull-oracle-contracts.cabol | Contract: CU-059-CHARLI3-PULL-ORACLE | Author: W7-CU-0059-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-059-charli3-pull-oracle-contracts` (compile default and -O1, pinned pluc per row, rc 0 = ACCEPT / rc 6 = REJECT)
+- exit: 0, failures: 0
+- rows: 2 per level (0 ACCEPT, 2 REJECT), expect_cabol == expect_original on every row
+- uplc sha256 default: 14aa6d1c1d802e191ce8b3ea48ca580f9db6b8e51acb22bacf865b287c8243f6
+- uplc sha256 -O1: e5589e20e19c3065eb428df72ebb94bbb9c808d651cef4971e6a05d9df899b5f
+- artifact byte-identical (RECORDED GAP as recorded; no .cabol change this wave)
 
 ## pascard
 

@@ -8,12 +8,12 @@
       * purpose: spending/minting
       * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
       * date: 2026-09-24
-      * lane: w2-cu-012-cabol
+      * lane: w3f-cu-012-cabol
       * reviewer: queued (a senior review is pending; you never self-accept)
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CU-012-CROWDFUND.
-       AUTHOR. "W2-CU-012-CABOL".
-       DATE-WRITTEN. "2026-09-24".
+       AUTHOR. "W3F-CU-012-CABOL".
+       DATE-WRITTEN. "2026-12-09".
       *
       * CABOL implementation of the Cardano Foundation Scalus
       * crowdfund template (Crowdfunding.scala): all-or-nothing
@@ -70,20 +70,19 @@
       * 517-519) per STYLE-GUIDE CBL-27 (CU-008 grounding, same
       * template family).
       *
-      * Expressibility basis (CU-040 round-1 F-1): the shipped
-      * "V3 ScriptContext probes" CALL table (compiler sources,
-      * src/cps/transform.ml dispatch table at the base pin) is
-      * the shipped intrinsic catalogue. The per-index probes
-      * take a compile-time integer literal index (transform.ml
-      * 2610, 2645), so the source's redeemer-index-driven
-      * input/output access (the txInfo.inputs.at(idx) /
-      * outputs.at(idx) pattern, 183, 228, 263, 291, 330, 385,
-      * 402, 465, 470, 554, 566, 590) is inexpressible, as is
-      * every fold over the redeemer's index lists (CBL-25: no
-      * list-length intrinsic, no list fold). The mint probe
-      * value-of-mint-asset (transform.ml 2672) is exact for the
-      * quantityOf leg (414-416): keyed to the datum's
-      * donationPolicyId with the empty token name.
+      * Expressibility basis (Wave 3f): redeemer-index-driven
+      * input/output selection is the CU-011 loop-compare idiom
+      * (PERFORM VARYING over TX-INPUTS/TX-OUTPUTS with a 0-based
+      * index guard; subscripts stay 1-based). Whole-record
+      * output datum equality is a CONSTR-DATA rebuild with
+      * I-DATA/B-DATA conversions plus data-equals (exact,
+      * arity included). The mint probe value-of-mint-asset is
+      * exact for the quantityOf leg (414-416): keyed to the
+      * datum's donationPolicyId with the empty token name.
+      * Folds over the redeemer's donation-index lists stay
+      * inexpressible (CBL-25: no list-length intrinsic, no
+      * list fold), which keeps WITHDRAW's per-input fold and
+      * RECLAIM's refund fold gapped.
       *
       * Boundary/instance note: this validator runs once per
       * script input spent. Donation UTxOs sit at the same
@@ -102,17 +101,17 @@
       * Posture (CBL-28):
       *   - CREATE in the spend entry: exact reject ("Create
       *     action is only valid for minting", 363-364).
-      *   - DONATE fails closed (CBL-28(b), CU-040 DEPOSIT
-      *     shape): the continuing campaign output carrying the
+      *   - DONATE is decided leg for leg (Wave 3f): the
+      *     continuing campaign output carrying the
       *     totalSum+amount datum (385-399, whole-record
       *     equality over six fields) and the donation-output
       *     legs (402-431: script address, lovelace >= amount,
       *     token in output, inline DonationDatum equality) are
-      *     all index-driven; without them the time+amount+mint
-      *     residue would let anyone consume the campaign UTxO
-      *     with no continuation, so the arm rejects after
-      *     spelling its expressible diagnostics (time fence,
-      *     amount > 0, mint == 1).
+      *     decided leg for leg (Wave 3f). The donor field is
+      *     read as the single signatory: the source names no
+      *     other donor origin for the (amount, indices)
+      *     redeemer, so this is exact under that reading and
+      *     strictly stronger otherwise (disclosed).
       *   - WITHDRAW expresses its authorization core: after
       *     the deadline (443-445), goal reached (449-451), the
       *     recipient's signature (455-457). Gapped (CBL-25/
@@ -145,18 +144,20 @@
       * placeholder.
       *
       * Net acceptance relation (CBL-28): CREATE-in-spend
-      * accepts nothing, exactly as the source; DONATE and
-      * RECLAIM accept nothing where the source conditionally
-      * accepts compliant donations/reclaims (strictly
-      * stronger); WITHDRAW accepts exactly the campaign
-      * instance's time+goal+recipient-signature conjunction,
-      * weaker than the source on the gapped accounting/burn/
-      * payout legs and strictly stronger on donation-instance
-      * spends (boundary-rejected); every minting invocation
-      * rejects at the TAG 1 boundary where the source
-      * conditionally accepts (campaign creation, donation
-      * mint/burn); unknown redeemer tags, non-campaign datums
-      * and non-spending purposes reject.
+      * accepts nothing, exactly as the source; DONATE accepts
+      * exactly the compliant donations (decision-exact modulo
+      * the disclosed donor-as-signatory reading); RECLAIM
+      * accepts nothing where the source conditionally accepts
+      * compliant reclaims (strictly stronger); WITHDRAW accepts
+      * exactly the campaign instance's
+      * time+goal+recipient-signature conjunction, weaker than
+      * the source on the gapped accounting/burn/payout legs
+      * and strictly stronger on donation-instance spends
+      * (boundary-rejected); every minting invocation rejects at
+      * the TAG 1 boundary where the source conditionally
+      * accepts (campaign creation, donation mint/burn);
+      * unknown redeemer tags, non-campaign datums and
+      * non-spending purposes reject.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -193,20 +194,58 @@
           05 WS-DON-NAME        PIC X(1) VALUE x"".
        01 WS-MINT.
           05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-SEARCH.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Z               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WANT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FLAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOK-QTY         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOT-NEW         USAGE INTEGER.
+       01 WS-CAP-C.
+          05 WS-C-ADDR          USAGE DATA.
+          05 WS-C-VAL           USAGE DATA.
+          05 WS-C-OD            USAGE DATA.
+          05 WS-C-DAT           USAGE DATA.
+       01 WS-CAP-D.
+          05 WS-D-ADDR          USAGE DATA.
+          05 WS-D-VAL           USAGE DATA.
+          05 WS-D-OD            USAGE DATA.
+          05 WS-D-DAT           USAGE DATA.
+          05 WS-D-LOVE          PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-REBUILD.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-EXPECT          USAGE DATA.
+          05 WS-D0              USAGE DATA.
+          05 WS-D1              USAGE DATA.
+          05 WS-D2              USAGE DATA.
+          05 WS-D3              USAGE DATA.
+          05 WS-D4              USAGE DATA.
+          05 WS-D5              USAGE DATA.
+          05 WS-AMT-DATA        USAGE DATA.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-SCRATCH         USAGE DATA.
+          05 WS-OWN-ADDR        USAGE DATA.
+          05 WS-Q-INNER         USAGE DATA.
+          05 WS-Q-D             USAGE DATA.
+          05 WS-Q-HAS           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EMPTY-D         USAGE DATA.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
+             03 TX-INPUTS      USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs
+             03 TX-OUTPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint (probe read)
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
              03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
-             03 SIGNATORY
+             03 TX-SIGNERS
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> redeemers
@@ -260,15 +299,21 @@
                           "CREATE ACTION IS ONLY VALID FOR MINTING"
                    WHEN CONSTR 1 (DN-AMOUNT, DN-CAMP-IN-IDX,
                           DN-CAMP-OUT-IDX, DN-DON-OUT-IDX)
-      *    DONATE (handleDonateSpend, 367-431). Expressible
-      *    diagnostics: the validity range ends before the
-      *    deadline (376-378, strict), the amount is positive
-      *    (381-382), and exactly one empty-name donation token
-      *    is minted under the campaign's declared policy
-      *    (414-416). The continuation legs (385-431) are
-      *    index-driven and gapped; accepting without them
-      *    would let anyone consume the campaign UTxO with no
-      *    continuing output (CBL-28(b)).
+      *    DONATE (handleDonateSpend, 367-431). Full decision:
+      *    the validity range ends before the deadline
+      *    (376-378, strict), the amount is positive (381-382),
+      *    exactly one empty-name donation token is minted under
+      *    the campaign's declared policy (414-416), the indexed
+      *    spent input agrees with the spending out-ref (264),
+      *    the indexed campaign output carries the whole-record
+      *    datum equality with totalSum + amount (385-399), and
+      *    the indexed donation output sits at the script
+      *    address with lovelace >= amount, the minted token and
+      *    the inline DonationDatum (402-431). Index selection
+      *    is the CU-011 loop-compare idiom (redeemer indices
+      *    are 0-based, OCCURS subscripts 1-based). The donor
+      *    field is read as the single signatory (402-431; see
+      *    banner).
                        VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
                            IS BEFORE DEADLINE OF CAMPAIGN-DATUM
                        IF DN-AMOUNT IS NOT GREATER THAN 0
@@ -282,8 +327,15 @@
                            REJECT BECAUSE
                               "DONATION TOKEN MUST BE MINTED"
                        END-IF
-                       REJECT BECAUSE
-                          "DONATION CONTINUATION NOT EXPRESSIBLE"
+                       MOVE FUNCTION B-DATA(WS-DON-NAME) TO WS-EMPTY-D
+                       MOVE DN-CAMP-IN-IDX TO WS-WANT
+                       PERFORM FIND-INPUT-AT-INDEX
+                       MOVE DN-CAMP-OUT-IDX TO WS-WANT
+                       PERFORM FIND-CAMP-OUTPUT
+                       MOVE DN-DON-OUT-IDX TO WS-WANT
+                       PERFORM FIND-DON-OUTPUT
+                       PERFORM CHECK-CAMP-DATUM
+                       PERFORM CHECK-DON-OUTPUT
                    WHEN CONSTR 2 (WD-CAMP-IN-IDX, WD-CAMP-OUT-IDX,
                           WD-RECIP-OUT-IDX, WD-DON-INDICES)
       *    WITHDRAW (handleWithdrawSpend, 434-505). Expressible
@@ -330,5 +382,195 @@
                ACCEPT
            ELSE
                REJECT BECAUSE "CAMPAIGN MUST HAVE INLINE DATUM"
+           END-IF.
+      *
+       FIND-INPUT-AT-INDEX.
+      *    The spent input at the 0-based WS-WANT index must be
+      *    the own input (264): its out-ref agrees with the
+      *    spending out-ref. Captures the own address for the
+      *    output address legs.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               COMPUTE WS-Z = WS-IDX - 1
+               IF WS-Z IS EQUAL TO WS-WANT
+                   CALL "data-constr-field-data"
+                       USING TX-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+                   CALL "data-constr-field-data"
+                       USING TX-INPUTS(WS-IDX) 1 RETURNING WS-SCRATCH
+                   CALL "data-constr-field-data"
+                       USING WS-SCRATCH 0 RETURNING WS-OWN-ADDR
+                   MOVE 1 TO WS-FOUND
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "INDEXED INPUT NOT FOUND"
+           END-IF
+           MOVE FUNCTION B-DATA(TX-ID OF SPENDING-REF)
+               TO WS-D0
+           MOVE FUNCTION I-DATA(TX-INDEX OF SPENDING-REF)
+               TO WS-D1
+           MOVE FUNCTION LIST-DATA(WS-D0, WS-D1) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-EXPECT
+           CALL "data-equals"
+               USING WS-IN-REF WS-EXPECT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "INDEXED INPUT IS NOT THE OWN INPUT"
+           END-IF.
+      *
+       FIND-CAMP-OUTPUT.
+      *    Capture the indexed continuing campaign output and
+      *    require an inline datum.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               COMPUTE WS-Z = WS-IDX - 1
+               IF WS-Z IS EQUAL TO WS-WANT
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 0
+                          RETURNING WS-C-ADDR
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 1 RETURNING WS-C-VAL
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 2 RETURNING WS-C-OD
+                   MOVE 1 TO WS-FOUND
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "CAMPAIGN OUTPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-tag"
+               USING WS-C-OD RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "CAMPAIGN OUTPUT NEEDS INLINE DATUM"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-C-OD 0 RETURNING WS-C-DAT.
+      *
+       FIND-DON-OUTPUT.
+      *    Capture the indexed donation output and require an
+      *    inline datum.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF TX-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               COMPUTE WS-Z = WS-IDX - 1
+               IF WS-Z IS EQUAL TO WS-WANT
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 0
+                          RETURNING WS-D-ADDR
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 1 RETURNING WS-D-VAL
+                   CALL "data-constr-field-data"
+                       USING TX-OUTPUTS(WS-IDX) 2 RETURNING WS-D-OD
+                   MOVE 1 TO WS-FOUND
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "DONATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-tag"
+               USING WS-D-OD RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "DONATION OUTPUT NEEDS INLINE DATUM"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-D-OD 0 RETURNING WS-D-DAT.
+      *
+       CHECK-CAMP-DATUM.
+      *    Whole-record equality (385-399): totalSum + amount
+      *    with every other field unchanged.
+           COMPUTE WS-TOT-NEW =
+               TOTAL-SUM OF CAMPAIGN-DATUM + DN-AMOUNT
+           MOVE FUNCTION I-DATA(WS-TOT-NEW) TO WS-D0
+           MOVE FUNCTION I-DATA(GOAL OF CAMPAIGN-DATUM) TO WS-D1
+           MOVE FUNCTION B-DATA(RECIPIENT OF CAMPAIGN-DATUM)
+               TO WS-D2
+           MOVE FUNCTION I-DATA(DEADLINE OF CAMPAIGN-DATUM)
+               TO WS-D3
+           MOVE FUNCTION I-DATA(WITHDRAWN OF CAMPAIGN-DATUM)
+               TO WS-D4
+           MOVE FUNCTION B-DATA(DONATION-POLICY OF CAMPAIGN-DATUM)
+               TO WS-D5
+           MOVE FUNCTION LIST-DATA(WS-D0, WS-D1, WS-D2, WS-D3,
+               WS-D4, WS-D5) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-EXPECT
+           CALL "data-equals"
+               USING WS-C-DAT WS-EXPECT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "CAMPAIGN CONTINUATION DATUM MISMATCH"
+           END-IF
+           CALL "data-equals"
+               USING WS-C-ADDR WS-OWN-ADDR RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "CAMPAIGN OUTPUT MUST STAY AT THE SCRIPT"
+           END-IF.
+      *
+       CHECK-DON-OUTPUT.
+      *    Donation output legs (402-431): the script address,
+      *    lovelace >= amount, the minted token, and the inline
+      *    DonationDatum (donor, amount).
+           CALL "data-equals"
+               USING WS-D-ADDR WS-OWN-ADDR RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "DONATION OUTPUT MUST BE AT THE SCRIPT"
+           END-IF
+           MOVE WS-D-VAL TO WS-C-VAL
+           PERFORM LOVELACE-OF-D
+           IF WS-D-LOVE IS LESS THAN DN-AMOUNT
+               REJECT BECAUSE
+                  "DONATION OUTPUT LOVELACE BELOW AMOUNT"
+           END-IF
+           MOVE FUNCTION B-DATA(DONATION-POLICY OF CAMPAIGN-DATUM)
+               TO WS-D5
+           CALL "map-contains-key"
+               USING WS-D-VAL WS-D5 RETURNING WS-Q-HAS
+           IF WS-Q-HAS IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "DONATION TOKEN MISSING FROM OUTPUT"
+           END-IF
+           CALL "map-value-of-key"
+               USING WS-D-VAL WS-D5 RETURNING WS-Q-INNER
+           CALL "map-value-of-key"
+               USING WS-Q-INNER WS-EMPTY-D RETURNING WS-Q-D
+           CALL "data-as-integer"
+               USING WS-Q-D RETURNING WS-TOK-QTY
+           IF WS-TOK-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "DONATION OUTPUT MUST CARRY THE TOKEN"
+           END-IF
+           MOVE FUNCTION I-DATA(DN-AMOUNT) TO WS-AMT-DATA
+           MOVE FUNCTION LIST-DATA(TX-SIGNERS(1), WS-AMT-DATA)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-EXPECT
+           CALL "data-equals"
+               USING WS-D-DAT WS-EXPECT RETURNING WS-FLAG
+           IF WS-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "DONATION DATUM MISMATCH"
+           END-IF.
+      *
+       LOVELACE-OF-D.
+      *    Lovelace of WS-C-VAL (a Value) into WS-D-LOVE;
+      *    missing entry reads 0 (CU-011 LOVELACE-OF idiom).
+           MOVE 0 TO WS-D-LOVE
+           CALL "map-contains-key"
+               USING WS-C-VAL WS-EMPTY-D RETURNING WS-Q-HAS
+           IF WS-Q-HAS IS EQUAL TO 1
+               CALL "map-value-of-key"
+                   USING WS-C-VAL WS-EMPTY-D RETURNING WS-Q-INNER
+               CALL "map-contains-key"
+                   USING WS-Q-INNER WS-EMPTY-D RETURNING WS-Q-HAS
+               IF WS-Q-HAS IS EQUAL TO 1
+                   CALL "map-value-of-key"
+                       USING WS-Q-INNER WS-EMPTY-D
+                          RETURNING WS-Q-D
+                   CALL "data-as-integer"
+                       USING WS-Q-D RETURNING WS-D-LOVE
+               END-IF
            END-IF.
        END CONTRACT CU-012-CROWDFUND.

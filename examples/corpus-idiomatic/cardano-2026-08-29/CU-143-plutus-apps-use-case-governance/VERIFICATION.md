@@ -8,10 +8,12 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-143-plutus-apps-use-case-governance/CU-143-plutus-apps-use-case-governance.cabol | Contract: CU-143-GOVERNANCE | Author: W5-CU-0143-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-143-plutus-apps-use-case-governance` (compile default and -O1 with --params, pinned pluc per row, rc 0 = ACCEPT / rc 6 = REJECT)
+- exit: 0, failures: 0
+- rows: 17 per level (5 ACCEPT, 10 wire REJECT, 1 gap, 1 purpose), expect_cabol == expect_original on every row
+- uplc sha256 default: 0d36460d3a79168369fdfe8862d44599af6ca8bd72ccea07a275440cb41e8443
+- uplc sha256 -O1: 1483c0b29c5c379f8b97e691a4ed3d58d3338a724e63042297eda7a28f2a8055
+- sidecar: CU-143-plutus-apps-use-case-governance.params.json (REQUIRED-VOTES = 2)
 
 ## pascard
 

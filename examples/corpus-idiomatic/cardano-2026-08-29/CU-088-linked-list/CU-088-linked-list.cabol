@@ -75,22 +75,20 @@
       *     helpers are finalized by callers with
       *     run_*_with constants (407-443); there are no
       *     parameterized subroutines here (CBL-25), so the two
-      *     constants become disclosed deployment placeholders:
-      *     WS-LIST-POLICY (the list NFT minting policy id) and
-      *     WS-LIST-SCRIPT (this spend validator's own script
-      *     hash — the payment credential that locks every
-      *     authenticated element, usage guideline 24-26 and
-      *     515-518). VALUE SPACES defers initialization to
-      *     deployment (the compiler rejects a VALUE literal
-      *     narrower than the PIC X(28) width, #151; the CU-084 /
-      *     CU-053 / CU-213 idiom).
-      *   - root_key (125): a deployer choice, at most 32 bytes,
-      *     "the usual low-budget setup is an empty root key"
-      *     (110-112). WS-ROOT-KEY PIC X(32) VALUE SPACES is the
-      *     disclosed placeholder; the deployer substitutes the
-      *     chosen root asset name. Unresolved, the root custody
-      *     legs never pass (fail-closed). Relocating it to a
-      *     placeholder (rather than the datum) preserves the
+      *     constants are pinned at compile time from the
+      *     deployment sidecar (CBL-41 SCRIPT-PARAMETERS):
+      *     LIST-POLICY (the list NFT minting policy id;
+      *     Stage-A instance POLICY_P) and LIST-SCRIPT (this
+      *     spend validator's own script hash — the payment
+      *     credential that locks every authenticated element,
+      *     usage guideline 24-26 and 515-518; Stage-A instance
+      *     H88 = 88*28). The pre-3f VALUE SPACES posture is
+      *     history — see SCRIPT-PARAMETERS SECTION.
+      *   - root_key (125): a deployer choice, at most 32 bytes
+      *     ("the usual low-budget setup is an empty root key"
+      *     (110-112); the Stage-A instance pins the 32-byte
+      *     name RK88 = 88*32). Pinning it as a sidecar
+      *     parameter (rather than the datum) preserves the
       *     source's trust model: the root key is a fixed
       *     namespace constant, not attacker-reachable data.
       *   - The redeemer shape is an artifact instantiation: the
@@ -197,10 +195,28 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
-       WORKING-STORAGE SECTION.
+       SCRIPT-PARAMETERS SECTION.
       *    The linked-list wiring constants (banner,
-      *    Instantiations). Disclosed placeholders (CBL-30(3));
-      *    VALUE SPACES defers initialization to deployment.
+      *    Instantiations), pinned at compile time (CBL-41
+      *    SCRIPT-PARAMETERS, R4-P1; values from the `cabol
+      *    compile --params` deployment sidecar, SUB-PARAM-1):
+      *    LIST-SCRIPT (this spend validator's own script hash),
+      *    LIST-POLICY (the list NFT minting policy id) and
+      *    ROOT-KEY (the deployer-chosen root asset name), each
+      *    Plutus Data CBOR from the CU-088-*.params.json
+      *    sidecar. Stage-A instance: LIST-SCRIPT H88 = 88*28,
+      *    LIST-POLICY POLICY_P, ROOT-KEY RK88 = 88*32. The
+      *    bridge CALLs below decode them to bytes (the CU-019
+      *    MARKER-POLICY idiom). A sidecar value configures what
+      *    the policy checks, never what the script IS.
+       05 LIST-SCRIPT      USAGE DATA.
+       05 LIST-POLICY      USAGE DATA.
+       05 ROOT-KEY         USAGE DATA.
+       WORKING-STORAGE SECTION.
+      *
+      *    Decoded deployment values (bridge CALLs at procedure
+      *    start). VALUE SPACES is only the pre-bridge initial;
+      *    the bridges overwrite every item before any read.
        01 WS-LIST-CONFIG.
           05 WS-LIST-SCRIPT     PIC X(28) VALUE SPACES.
           05 WS-LIST-POLICY     PIC X(28) VALUE SPACES.
@@ -285,6 +301,17 @@
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-LIST-SPEND.
       *
+      *    0. Decode the deployment parameters to bytes (the
+      *       CU-019 MARKER-POLICY bridge idiom): LIST-SCRIPT,
+      *       LIST-POLICY and ROOT-KEY arrive as Plutus Data
+      *       (CBOR bytes) from the sidecar.
+           CALL "data-as-bytestring" USING LIST-SCRIPT
+               RETURNING WS-LIST-SCRIPT
+           CALL "data-as-bytestring" USING LIST-POLICY
+               RETURNING WS-LIST-POLICY
+           CALL "data-as-bytestring" USING ROOT-KEY
+               RETURNING WS-ROOT-KEY
+      *
       *    Shared mint census under the list NFT policy: the
       *    structural arm requires at least one entry
       *    (spend_for_adding_or_removing_an_element, 1193-1198),
@@ -293,7 +320,7 @@
       *    CU-084 note), so an entry present means minted or burnt.
            INSPECT MINT-VALUE
                TALLYING WS-MINT-HITS FOR ANY ASSET
-                   OF WS-LIST-POLICY.
+                   OF LIST-POLICY.
       *
       *    The mandated two-branch spend split (usage guideline
       *    33-35): structural spends vs non-structural updates.

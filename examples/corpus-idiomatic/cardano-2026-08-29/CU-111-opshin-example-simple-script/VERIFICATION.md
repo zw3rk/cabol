@@ -18,6 +18,13 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.cabol | Contract: CU-111-SIMPLE-SCRIPT | Author: W1-CU-111-CABOL
+- Wave 3f Stage-A (2026-12-09, lane Cluster-D): `cabol compile`
+  exits 0 at default (O3) and -O1 (uplc sha256 c4c17b2c / b51300d1
+  …); 5-row PARTIAL sidecar battery (sig-present / sig-absent wire +
+  allof-tree-fail-closed + missing-datum gaps + minting-purpose)
+  PASS 10/10 at both levels with the pinned pluc
+  (`scripts/run_cabol_corpus_batteries.py --unit
+  CU-111-opshin-example-simple-script`).
 
 ## cardalog
 

@@ -192,7 +192,13 @@
       *     Marlowe deployment triple (rolesCurrency,
       *     Semantics.hs:430; the own script credential; the
       *     role-payout address, X(57), the CU-170/CU-174
-      *     spelling).
+      *     spelling). WS-ROLE-CURRENCY is a compile-time
+      *     SCRIPT-PARAMETERS binder (USAGE DATA) since Wave 3f-A,
+      *     whose deployment instance travels in the <uid>.params.json
+      *     sidecar (CBL-41; SUB-PARAM-1); converted once at
+      *     VALIDATE-STRUCTURED-PRODUCT into WS-ROLE-CUR-B (the
+      *     CU-104 spelling). WS-OWN-HASH stays identity (SUB-PARAM-1,
+      *     residual own-identity FAM-2).
       * Instance pinnings disclosed (each narrows the source's
       * parameter space; none is a silent simplification):
       *   the investor and the price-feed owner are rendered as
@@ -482,6 +488,8 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 WS-ROLE-CURRENCY   USAGE DATA.
        WORKING-STORAGE SECTION.
       *    Instance constants (StructuredProducts.hs:71-175 with
       *    ZeroCouponBond.hs:60-68 and Options.hs:88-189, 310-366):
@@ -513,7 +521,7 @@
           05 WS-FEED-NAME       PIC X(28) VALUE SPACES.
       *    Deployment placeholders (CBL-30(3)); see banner.
        01 WS-DEAL-PARAMS.
-          05 WS-ROLE-CURRENCY   PIC X(28) VALUE SPACES.
+          05 WS-ROLE-CUR-B      PIC X(28) VALUE SPACES.
           05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
           05 WS-PAYOUT-ADDR     PIC X(57) VALUE SPACES.
       *    The currency and underlying tokens (the builders' Token
@@ -643,6 +651,11 @@
       *
            CALL "tx-valid-from" RETURNING WS-FROM
            CALL "tx-valid-to" RETURNING WS-TO
+      *    The role currency is deployment configuration
+      *    (SCRIPT-PARAMETERS sidecar, CBL-41); convert once for
+      *    the value probes (the CU-104 data-as-bytestring idiom).
+           CALL "data-as-bytestring" USING WS-ROLE-CURRENCY
+              RETURNING WS-ROLE-CUR-B
            EVALUATE MATCHING RC-STATE
               WHEN CONSTR 0 (WS-MIN-TIME, WS-VARIANT)
       *    Awaiting the premium deposit (accounts empty; both
@@ -1465,7 +1478,7 @@
       *
        CHECK-ROLE-INVESTOR.
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-INVESTOR-ROLE
+              USING WS-ROLE-CUR-B WS-INVESTOR-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "INVESTOR ROLE TOKEN NOT SPENT"
@@ -1473,7 +1486,7 @@
       *
        CHECK-ROLE-BOND-PROVIDER.
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-BOND-PROVIDER
+              USING WS-ROLE-CUR-B WS-BOND-PROVIDER
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "BOND PROVIDER ROLE TOKEN NOT SPENT"
@@ -1481,7 +1494,7 @@
       *
        CHECK-ROLE-OPTION-CP.
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-OPTION-CP
+              USING WS-ROLE-CUR-B WS-OPTION-CP
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "OPTION COUNTERPARTY ROLE TOKEN NOT SPENT"
@@ -1489,7 +1502,7 @@
       *
        CHECK-ROLE-FEED.
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-FEED-OWNER-ROLE
+              USING WS-ROLE-CUR-B WS-FEED-OWNER-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "PRICE FEED OWNER ROLE TOKEN NOT SPENT"

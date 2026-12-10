@@ -163,25 +163,57 @@
       * continuation-tag gap the payload fields are checkable
       * field-wise via the destructuring probes.
       *
-      * Params disposition (CBL-30(3); CU-145 convention). All
-      * three params have consumers only inside gapped legs, so
-      * none is relocated and no placeholder is declared (a
-      * placeholder needs an expressible consumer - the CU-145
-      * mspRequiredSigs law; the CU-060 pyth_id convention):
-      * baseTokenName (126-127) feeds only the off-chain
-      * mkTokenName generation (171-172, 225); initialHolders
-      * (128-129) feeds only the MINT zip payments (gapped,
-      * below); requiredVotes (130-131) feeds only the FINISH
-      * threshold (gapped, below). WS-OWN-HASH is this
-      * validator's own script hash: a spending validator has no
-      * self-hash binding, so the CU-084/CU-040 disclosed-
-      * placeholder spelling (VALUE SPACES defers initialization
-      * because the compiler rejects a VALUE literal narrower
-      * than the PIC width) defers to deployment; if unresolved,
-      * the censuses read 0 and every arm rejects.
+      * Params disposition (CBL-30(3), CBL-41). requiredVotes
+      * (130-131) is relocated as the SCRIPT-PARAMETERS entry
+      * REQUIRED-VOTES: its only consumer is the FINISH tally
+      * (live, below). baseTokenName (126-127) feeds only the
+      * off-chain mkTokenName generation (171-172, 225) and
+      * initialHolders (128-129) feeds only the MINT zip
+      * payments (gapped, below); neither is relocated and no
+      * placeholder is declared for them (a placeholder needs
+      * an expressible consumer - the CU-145 mspRequiredSigs
+      * law; the CU-060 pyth_id convention).
       *
-      * Keyed fail-closed legs (CBL-28(b)), each after the arm's
-      * full expressible prefix:
+      * Own identity (Wave 3e-1 unlocks). WS-OWN-HASH is resolved
+      * at runtime by CALL "own-script-hash" from the spending
+      * ScriptInfo - no deployer placeholder (the old CU-084/
+      * CU-040 disclosed-placeholder spelling is removed). The
+      * census and value legs are re-keyed to the hash-free
+      * probes: count-tx-inputs-at-own-address (whole-address
+      * match against the resolved own address),
+      * count-tx-outputs-at-own-script, value-spent-of-asset
+      * and value-paid-to-own-script. The hash-keyed
+      * read-output-datum-field-* probes consume the resolved
+      * hash and read live.
+      *
+      * Rendered map legs (Wave 3e unlocks, §5):
+      *   PROPOSE - the continuation's empty votes map (195,
+      *     AssocMap.empty): map-entry-count over the drilled
+      *     votes field is 0. Exact: AssocMap.empty is the empty
+      *     map. The Just tag, the proposal payload, the delivery,
+      *     the census and the ada legs are checked - the arm is
+      *     fully live.
+      *   VOTE - the continuation's votes map = insert tn vote
+      *     oldMap (198, 202): the entry-count arithmetic (same
+      *     count when the name was present, one more otherwise),
+      *     the new tn entry against the redeemer's vote, and
+      *     the per-entry preservation walk over the old map
+      *     (skipping tn) are jointly exact for AssocMap.insert,
+      *     which overwrites (no double-vote guard exists in the
+      *     source). Malformed maps fault the probes and reject
+      *     where the source's datum decode rejects. The fence,
+      *     delivery, census and ada legs are checked - the arm
+      *     is fully live.
+      *   FINISH - ayes = foldMap Sum over the votes map (205):
+      *     the PERFORM VARYING MAP fold adds one per tag-0
+      *     (True) entry - exact, the fold commutes. requiredVotes
+      *     rides the SCRIPT-PARAMETERS entry as an integer and
+      *     the continuation law is newLaw p (the proposal's
+      *     law) iff ayes >= requiredVotes else the old law
+      *     (206). The mph, voting-reset and ada legs are
+      *     checked - the arm is fully live.
+      *
+      * Remaining keyed fail-closed leg (CBL-28(b)):
       *   MINT - (a) the L9 per-asset mint equalities run over
       *     the redeemer's token-name list: a runtime Data list
       *     has no length, element or construction primitive
@@ -192,30 +224,17 @@
       *     pair a (gapped, undeclared) params holder table with
       *     the same redeemer list, and mustPayToAddress has no
       *     probe for a runtime arbitrary Address (value-paid-
-      *     to-pubkey matches PubKeyCredential only).
-      *   PROPOSE - the continuation's empty votes map (195,
-      *     AssocMap.empty): no probe asserts a map's emptiness
-      *     (the CU-137 map-decomposition gap class). The Just
-      *     tag and the proposal payload ARE checked.
-      *   VOTE - the continuation's votes map = insert vote
-      *     oldMap (198, 202): no map read, write or
-      *     construction primitive (the CU-137 map gap); the
-      *     redeemer's vote Bool and token name are bound for
-      *     the arm's shape, and their consuming legs are this
-      *     gap.
-      *   FINISH - ayes = foldMap Sum over the votes map (205;
-      *     no map scan), requiredVotes rides on it (206), and
-      *     the conditional law update (206: newLaw p vs oldLaw)
-      *     turns on that comparison, so the continuation's law
-      *     field is uncheckable - the mph and voting-reset
-      *     checks ARE decision-exact.
+      *     to-pubkey matches PubKeyCredential only). The arm
+      *     enforces its expressible prefix (census, continuation
+      *     presence and equality, ada) then rejects.
       *
       * Recorded strengthenings / narrowings (CBL-26, disclosed,
       * none silent):
-      *   - The == 1 input census scopes the sum probes to a
-      *     single state UTxO where the source reads findOwnInput
-      *     per validation (OnChain.hs 118; the CU-040/CU-142/
-      *     CU-145 census note).
+      *   - The == 1 input census counts whole-address matches
+      *     against the resolved own address where the source
+      *     reads findOwnInput per validation (OnChain.hs 118;
+      *     the CU-040/CU-142/CU-145 census note); an extra input
+      *     at the same address rejects here (strengthening).
       *   - read-output-datum-field-* reads the FIRST output at
       *     the script; the source's S5 own-output check accepts
       *     the restatement at any output to the own address
@@ -231,35 +250,56 @@
       *     fields of the unchanged state, which is decision-
       *     exact (State s, 191); no weaker whole-datum form is
       *     claimed.
+      *   - The vote-fold counts tag-0 entries; a non-Constr vote
+      *     value faults the tag probe and rejects where the
+      *     source's AssocMap Bool decode rejects (fail-closed).
       *
       * Surface compositions flagged for review: EVALUATE MATCHING
       * nested inside WHEN branches on the OPTIONAL datum and its
       * Just payload, each Constr binding exactly its
       * constructor's field count, with the redeemer dispatches
       * hoisted into PERFORM'd paragraphs under the WHEN arms;
-      * data-constr-tag on a
-      * probe-returned Data value
+      * CALL "own-script-hash" feeding the hash-keyed datum
+      * probes (first use in the corpus - reviewer should confirm
+      * the resolution against the spending ScriptInfo);
+      * data-constr-tag on a probe-returned Data value
       * (read-output-datum-field-data feeding data-constr-tag for
       * the Just/Nothing resets - CU-142 recorded the whole-datum
       * gap while the field-level tag read is this cell's
       * composition); chained data-constr-field-data drills (the
-      * CU-088 chaining shape) and data-constr-field-{bytes,int}
-      * on EVALUATE MATCHING bind targets; USAGE DATA bind targets
-      * for the Law/Proposal/Voting/map/list/Address/Bool
-      * payloads; a nominal PIC X(64) width for arbitrary token
-      * names (the bind unwrap keeps the full bytestring; the PIC
-      * selects the unwrap only - the CU-142 guess idiom,
-      * transform semantics at the base pin); VALIDATE TIME-RANGE
-      * IS BEFORE on a WORKING-STORAGE operand (the CU-145
-      * Pay-arm idiom).
+      * CU-088 chaining shape), including drills RETURNING into
+      * MAP-OF-declared scratch (the CU-052 shape), and
+      * data-constr-field-{bytes,int} on EVALUATE MATCHING bind
+      * targets; MOVE from a MATCHING-bound map into MAP-OF
+      * scratch ahead of PERFORM VARYING MAP folds with REJECT
+      * inside the loop body (the CU-025/CU-135 shape); USAGE DATA
+      * bind targets for the Law/Proposal/Voting/map/list/
+      * Address/Bool payloads; a nominal PIC X(64) width for
+      * arbitrary token names (the bind unwrap keeps the full
+      * bytestring; the PIC selects the unwrap only - the CU-142
+      * guess idiom, transform semantics at the base pin);
+      * VALIDATE TIME-RANGE IS BEFORE on a WORKING-STORAGE
+      * operand (the CU-145 Pay-arm idiom); data-as-integer on
+      * the SCRIPT-PARAMETERS threshold (the CU-014 channel).
       *
-      * Net acceptance relation (CBL-28): every arm enforces its
-      * full expressible prefix decision-for-decision and then
-      * rejects on the keyed gaps, so the artifact accepts
-      * nothing where the source conditionally accepts -
-      * strictly stronger. Non-spending purposes reject at the
-      * TAG 1 boundary decode (LD-C3; no SCRIPT-PURPOSE on the
-      * locked tagged LINKAGE, CBL-04; purpose recorded above).
+      * Net acceptance relation (CBL-28): PROPOSE, VOTE and
+      * FINISH render their source legs decision-for-decision;
+      * the MINT arm enforces its expressible prefix then
+      * rejects on the keyed gap, so the artifact is exact on
+      * three arms and strictly stronger on MINT. Neither
+      * uniformly weaker nor stronger than the source overall:
+      * weaker nowhere on the live arms (modulo the disclosed
+      * strengthenings above), stronger on MINT and on the
+      * census/pinning corners. Non-spending purposes reject at
+      * the TAG 1 boundary decode (LD-C3; no SCRIPT-PURPOSE on
+      * the locked tagged LINKAGE, CBL-04; purpose recorded
+      * above).
+      *
+      * Test instance (§7): REQUIRED-VOTES pins 2 in the
+      * deployment sidecar; the wire battery is derived for
+      * that instance (finish-ayes/nayes at the threshold).
+      * A redeployed instance with a different threshold keeps
+      * the same decision shape.
       *
       * Off-chain scope dropped per the campaign's on-chain
       * subject rule, disclosed not silenced: the endpoint schema
@@ -282,13 +322,20 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+      *    REQUIRED-VOTES is the deployment's Params requiredVotes
+      *    (source 130-131), supplied at compile time from
+      *    CU-143-*.params.json as Plutus Data (CBL-41). The test
+      *    instance pins 2; battery rows are derived for that
+      *    instance (banner §7).
+       05 REQUIRED-VOTES        USAGE DATA.
        WORKING-STORAGE SECTION.
-      *    WS-OWN-HASH is this validator's own script hash: the
-      *    deployer substitutes the 28-byte hash for the FC04-
-      *    style TO_BE_FILLED_BY_COMPILER placeholder at
-      *    deployment (CBL-30(3); banner note).
+      *    WS-OWN-HASH is this validator's own script hash,
+      *    resolved at runtime from the spending ScriptInfo (CALL
+      *    "own-script-hash"); no deployer placeholder is needed
+      *    and none is declared.
        01 WS-OWN-SCRIPT.
-          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+          05 WS-OWN-HASH        PIC X(28).
       *    ADA operands for the value probes: empty bytestrings
       *    select lovelace (CU-040/CU-135 idiom).
        01 WS-ADA.
@@ -314,8 +361,9 @@
       *    Law constructor Data, WS-MPH the 28-byte policy hash
       *    (banner encoding note), WS-VOTING the whole Maybe,
       *    WS-VOTING-P the opened Voting constructor, and
-      *    WS-PROPOSAL/WS-VOTES its payload (the votes map
-      *    opaque Data; no map probe exists, CBL-25 - banner).
+      *    WS-PROPOSAL/WS-VOTES its payload. The votes map is
+      *    folded and probed through the MAP-OF scratch below
+      *    (banner §5).
        01 WS-BIND-STATE.
           05 WS-LAW             USAGE DATA.
           05 WS-MPH             PIC X(28).
@@ -323,6 +371,28 @@
           05 WS-VOTING-P        USAGE DATA.
           05 WS-PROPOSAL        USAGE DATA.
           05 WS-VOTES           USAGE DATA.
+      *    Map-iteration scratch (PERFORM VARYING MAP / map probes
+      *    need MAP-OF declarations; the MATCHING binds above stay
+      *    plain DATA and MOVE here). WS-OLD-VOTES is the in-state
+      *    votes map, WS-NEW-VOTES the continuation's; WS-VK/WS-VV
+      *    and WS-FK/WS-FV are the VOTE / FINISH loop binders.
+       01 WS-VOTE-MAP.
+          05 WS-OLD-VOTES       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-NEW-VOTES       USAGE DATA MAP-OF DATA TO DATA.
+          05 WS-VK              USAGE DATA.
+          05 WS-VV              USAGE DATA.
+          05 WS-FK              USAGE DATA.
+          05 WS-FV              USAGE DATA.
+          05 WS-OLD-N           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-N           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-VOTEVAL     USAGE DATA.
+      *    FINISH tally scratch: WS-AYES counts True votes,
+      *    WS-REQ the integer threshold, WS-NEW-LAW the
+      *    proposal's new law.
+       01 WS-FINISH.
+          05 WS-AYES            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REQ             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-LAW         USAGE DATA.
       *    Redeemer bind targets: WS-TOKENS the MINT-TOKENS list
       *    (opaque; its consuming legs are the MINT gap),
       *    WS-OWNER the PROPOSE-CHANGE / ADD-VOTE address,
@@ -353,6 +423,7 @@
           05 WS-C-VOTING        USAGE DATA.
           05 WS-C-VOTING-P      USAGE DATA.
           05 WS-C-PROP          USAGE DATA.
+          05 WS-C-VOTES         USAGE DATA.
           05 WS-PROP-TN         PIC X(64).
       *
        LINKAGE SECTION.
@@ -405,6 +476,11 @@
       *    source's transition function leaves undefined rejects
       *    (transition _, 208; OnChain.hs S6, 140).
       *
+      *    Own-identity prologue: the script hash resolves from
+      *    the spending ScriptInfo at runtime, so every
+      *    hash-keyed census, sum and datum probe below reads
+      *    live (banner §5).
+           CALL "own-script-hash" RETURNING WS-OWN-HASH
            IF GOV-STATE IS NOT OMITTED
                EVALUATE MATCHING GOV-STATE
                   WHEN CONSTR 0 (WS-LAW, WS-MPH, WS-VOTING)
@@ -519,13 +595,13 @@
       *    105-107; no runtime list scan, CBL-25) and the
       *    zip(initialHolders, tns) payments (188-190).
       *
-           CALL "count-tx-inputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           CALL "count-tx-inputs-at-own-address"
+              RETURNING WS-IN-COUNT
            IF WS-IN-COUNT IS NOT EQUAL TO 1
                REJECT BECAUSE "STATE INPUT NOT FOUND"
            END-IF
-           CALL "count-tx-outputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           CALL "count-tx-outputs-at-own-script"
+              RETURNING WS-OUT-COUNT
            IF WS-OUT-COUNT IS LESS THAN 1
                REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
            END-IF
@@ -549,11 +625,11 @@
            IF WS-EQ IS NOT EQUAL TO 1
                REJECT BECAUSE "CONTINUATION VOTING STATE CHANGED"
            END-IF
-           CALL "sum-input-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+           CALL "value-spent-of-asset"
+              USING WS-ADA-POL WS-ADA-NAME
                  RETURNING WS-IN-LOVELACE
-           CALL "sum-output-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+           CALL "value-paid-to-own-script"
+              USING WS-ADA-POL WS-ADA-NAME
                  RETURNING WS-OUT-LOVELACE
            IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
                REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
@@ -584,12 +660,12 @@
       *    5. La ada leg (V2.hs 108-125): the outputs at the
       *       script pay back at least the input's lovelace
       *       (stateValue unchanged, 195).
-      *    The arm then fails closed keyed to the inexpressible
-      *    payload leg (banner): the continuation's empty votes
-      *    map (195, AssocMap.empty).
+      *    6. The continuation's empty votes map (195,
+      *       AssocMap.empty): the entry count is 0 (banner §5).
+      *    The arm is fully live and accepts.
       *
-           CALL "count-tx-inputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           CALL "count-tx-inputs-at-own-address"
+              RETURNING WS-IN-COUNT
            IF WS-IN-COUNT IS NOT EQUAL TO 1
                REJECT BECAUSE "STATE INPUT NOT FOUND"
            END-IF
@@ -617,8 +693,8 @@
                  REJECT BECAUSE
                      "OWNER ADDRESS SHAPE NOT RECOGNISED"
            END-EVALUATE
-           CALL "count-tx-outputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           CALL "count-tx-outputs-at-own-script"
+              RETURNING WS-OUT-COUNT
            IF WS-OUT-COUNT IS LESS THAN 1
                REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
            END-IF
@@ -654,17 +730,28 @@
       *    5. La ada leg (V2.hs 108-125): the outputs at the
       *       script pay back at least the input's lovelace
       *       (stateValue unchanged, 195).
-           CALL "sum-input-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+           CALL "value-spent-of-asset"
+              USING WS-ADA-POL WS-ADA-NAME
                  RETURNING WS-IN-LOVELACE
-           CALL "sum-output-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+           CALL "value-paid-to-own-script"
+              USING WS-ADA-POL WS-ADA-NAME
                  RETURNING WS-OUT-LOVELACE
            IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
                REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
            END-IF
-           REJECT BECAUSE
-               "EMPTY CONTINUATION VOTE MAP NOT EXPRESSIBLE".
+      *    6. The continuation opens voting with an EMPTY votes
+      *       map (195, AssocMap.empty): the entry count of the
+      *       drilled map is 0 (banner §5). A malformed (non-map)
+      *       payload faults the entry-count probe and rejects
+      *       where the source's datum decode also rejects.
+           CALL "data-constr-field-data"
+              USING WS-C-VOTING-P 1 RETURNING WS-C-VOTES
+           CALL "map-entry-count" USING WS-C-VOTES
+              RETURNING WS-NEW-N
+           IF WS-NEW-N IS NOT EQUAL TO 0
+               REJECT BECAUSE "CONTINUATION VOTES NOT EMPTY"
+           END-IF
+           ACCEPT.
       *
        VALIDATE-VOTE.
       *
@@ -693,12 +780,13 @@
       *    5. La ada leg (V2.hs 108-125): the outputs at the
       *       script pay back at least the input's lovelace
       *       (stateValue unchanged, 202).
-      *    The arm then fails closed keyed to the inexpressible
-      *    payload leg (banner): the continuation's votes map =
-      *    insert vote oldMap (198, 202; no map read or write).
+      *    6. The continuation's votes map = insert tn vote
+      *       oldMap (198, 202): count arithmetic, new-entry
+      *       check and preservation walk (banner §5).
+      *    The arm is fully live and accepts.
       *
-           CALL "count-tx-inputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           CALL "count-tx-inputs-at-own-address"
+              RETURNING WS-IN-COUNT
            IF WS-IN-COUNT IS NOT EQUAL TO 1
                REJECT BECAUSE "STATE INPUT NOT FOUND"
            END-IF
@@ -730,8 +818,8 @@
                  REJECT BECAUSE
                      "OWNER ADDRESS SHAPE NOT RECOGNISED"
            END-EVALUATE
-           CALL "count-tx-outputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           CALL "count-tx-outputs-at-own-script"
+              RETURNING WS-OUT-COUNT
            IF WS-OUT-COUNT IS LESS THAN 1
                REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
            END-IF
@@ -767,17 +855,72 @@
       *    5. La ada leg (V2.hs 108-125): the outputs at the
       *       script pay back at least the input's lovelace
       *       (stateValue unchanged, 202).
-           CALL "sum-input-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+           CALL "value-spent-of-asset"
+              USING WS-ADA-POL WS-ADA-NAME
                  RETURNING WS-IN-LOVELACE
-           CALL "sum-output-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+           CALL "value-paid-to-own-script"
+              USING WS-ADA-POL WS-ADA-NAME
                  RETURNING WS-OUT-LOVELACE
            IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
                REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
            END-IF
-           REJECT BECAUSE
-               "CONTINUATION VOTE MAP UPDATE NOT EXPRESSIBLE".
+      *    6. The continuation's votes map is insert tn vote
+      *       oldMap (198, 202; AssocMap.insert overwrites, so no
+      *       double-vote guard exists in the source): the new map
+      *       holds the voter's entry with the redeemer's vote, the
+      *       entry count is exact (same count when the name was
+      *       present, one more otherwise), and every other old
+      *       entry is preserved byte-exact (banner §5). A
+      *       malformed (non-map) payload faults the probes and
+      *       rejects where the source's datum decode rejects.
+           MOVE WS-VOTES TO WS-OLD-VOTES
+           CALL "data-constr-field-data"
+              USING WS-C-VOTING-P 1 RETURNING WS-NEW-VOTES
+           CALL "map-contains-key"
+              USING WS-NEW-VOTES WS-V-TN RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION VOTE FOR THE VOTER MISSING"
+           END-IF
+           CALL "map-value-of-key"
+              USING WS-NEW-VOTES WS-V-TN RETURNING WS-NEW-VOTEVAL
+           CALL "data-equals"
+              USING WS-NEW-VOTEVAL WS-V-VOTE RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION VOTE VALUE CHANGED"
+           END-IF
+           CALL "map-entry-count" USING WS-OLD-VOTES
+              RETURNING WS-OLD-N
+           CALL "map-entry-count" USING WS-NEW-VOTES
+              RETURNING WS-NEW-N
+           CALL "map-contains-key"
+              USING WS-OLD-VOTES WS-V-TN RETURNING WS-EQ
+           IF WS-EQ IS EQUAL TO 1
+               MOVE WS-OLD-N TO WS-TAG
+           ELSE
+               COMPUTE WS-TAG = WS-OLD-N + 1
+           END-IF
+           IF WS-NEW-N IS NOT EQUAL TO WS-TAG
+               REJECT BECAUSE "CONTINUATION VOTE COUNT CHANGED"
+           END-IF
+           PERFORM VARYING WS-VK, WS-VV IN WS-OLD-VOTES
+               CALL "data-equals"
+                  USING WS-VK WS-V-TN RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   CALL "map-contains-key"
+                      USING WS-NEW-VOTES WS-VK RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "CONTINUATION DROPPED A VOTE"
+                   END-IF
+                   CALL "map-value-of-key"
+                      USING WS-NEW-VOTES WS-VK RETURNING WS-NEW-VOTEVAL
+                   CALL "data-equals"
+                      USING WS-NEW-VOTEVAL WS-VV RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "CONTINUATION CHANGED A VOTE"
+                   END-IF
+               END-IF
+           END-PERFORM
+           ACCEPT.
       *
        VALIDATE-FINISH.
       *
@@ -793,20 +936,19 @@
       *    5. La ada leg (V2.hs 108-125): the outputs at the
       *       script pay back at least the input's lovelace
       *       (stateValue unchanged, 206).
-      *    The arm then fails closed keyed to the inexpressible
-      *    legs (banner): ayes = foldMap Sum over the votes map
-      *    (205; no map scan), requiredVotes rides on it (130-131,
-      *    206), and the conditional law update (newLaw p vs
-      *    oldLaw, 206) turns on that comparison, so the
-      *    continuation's law field is uncheckable.
+      *    6. ayes = the tag-0 fold over the votes map (205),
+      *       requiredVotes from SCRIPT-PARAMETERS (130-131),
+      *       and the conditional law update (newLaw p vs oldLaw,
+      *       206): the continuation's decided law is checked.
+      *    The arm is fully live and accepts.
       *
-           CALL "count-tx-inputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           CALL "count-tx-inputs-at-own-address"
+              RETURNING WS-IN-COUNT
            IF WS-IN-COUNT IS NOT EQUAL TO 1
                REJECT BECAUSE "STATE INPUT NOT FOUND"
            END-IF
-           CALL "count-tx-outputs-at-script"
-              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           CALL "count-tx-outputs-at-own-script"
+              RETURNING WS-OUT-COUNT
            IF WS-OUT-COUNT IS LESS THAN 1
                REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
            END-IF
@@ -823,16 +965,52 @@
            IF WS-TAG IS NOT EQUAL TO 1
                REJECT BECAUSE "CONTINUATION VOTING NOT CLOSED"
            END-IF
-           CALL "sum-input-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+           CALL "value-spent-of-asset"
+              USING WS-ADA-POL WS-ADA-NAME
                  RETURNING WS-IN-LOVELACE
-           CALL "sum-output-value-at-script"
-              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+           CALL "value-paid-to-own-script"
+              USING WS-ADA-POL WS-ADA-NAME
                  RETURNING WS-OUT-LOVELACE
            IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
                REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
            END-IF
-           REJECT BECAUSE
-               "VOTE THRESHOLD AND LAW UPDATE NOT EXPRESSIBLE".
+      *    6. ayes = the count of True votes in the votes map
+      *       (205, foldMap Sum; True = Constr 0): the fold below
+      *       adds one per tag-0 entry (banner §5). requiredVotes
+      *       (130-131) rides the SCRIPT-PARAMETERS entry; the
+      *       continuation law is newLaw p (the proposal's law,
+      *       field 0) iff ayes >= requiredVotes else the old law
+      *       (206). A malformed votes map faults the fold and
+      *       rejects where the source's datum decode rejects; a
+      *       non-integer threshold faults the integer probe and
+      *       rejects (deployment misconfiguration).
+           MOVE WS-VOTES TO WS-OLD-VOTES
+           MOVE 0 TO WS-AYES
+           PERFORM VARYING WS-FK, WS-FV IN WS-OLD-VOTES
+               CALL "data-constr-tag" USING WS-FV RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 0
+                   ADD 1 TO WS-AYES
+               END-IF
+           END-PERFORM
+           CALL "data-as-integer" USING REQUIRED-VOTES
+              RETURNING WS-REQ
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-C-LAW
+           IF WS-AYES IS NOT LESS THAN WS-REQ
+               CALL "data-constr-field-data"
+                  USING WS-PROPOSAL 0 RETURNING WS-NEW-LAW
+               CALL "data-equals"
+                  USING WS-C-LAW WS-NEW-LAW RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "CONTINUATION LAW NOT UPDATED"
+               END-IF
+           ELSE
+               CALL "data-equals"
+                  USING WS-C-LAW WS-LAW RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "CONTINUATION LAW CHANGED"
+               END-IF
+           END-IF
+           ACCEPT.
       *
        END CONTRACT CU-143-GOVERNANCE.

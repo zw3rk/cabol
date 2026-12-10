@@ -6,16 +6,17 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Continuation state tag unreadable (no probe returns an output's whole inline datum): all four advancing arms end REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE" (CBL-28(b)).
+- Continuation state tags EXPRESSED since Wave 3f-A (CALL "read-output-datum" + Constr 1/2/3/4 match in the seller/buyer/price/report arms; the CU-142 whole-datum gap retired for these arms) - the three deposit arms and the report arm are decision-exact and ACCEPT with the deployment hash substituted.
+- WS-ROLE-CURRENCY is a CBL-41 SCRIPT-PARAMETERS binder since Wave 3f-A (CU-174-marlowe-example-escrow-with-collateral.params.json sidecar; converted via CALL "data-as-bytestring" into WS-ROLE-CUR-B). WS-OWN-HASH stays a VALUE SPACES identity placeholder (SUB-PARAM-1, residual own-identity FAM-2); as shipped the advancing arms still reject on its census.
 - Payout datum pin (rolesCurrency, role), Run.hs:775-781: no by-address datum read in the CALL table; wrong role datum at the payout passes the token-presence legs.
 - Per-payee ADA split at the shared role-payout address unreadable (sums only): wrong split of the right total passes.
 - Delivery legs are one-directional (>=): over-delivery passes where the source's exact refunds would reject.
-- Marlowe multi-input transactions collapsed to one redeemer input per tx: batched inputs reject (stronger, disclosed).
+- Marlowe multi-input transactions are outside the one-redeemer-per-transaction model (the choreography never batches: one Prepare input per step, yaml 177-294).
 - Probes read the lovelace component only (CU-040 ADA-only class); the state UTxO min-ADA overhead is not asserted.
 - No mediator role-authorization paragraph: the mediator owns no input in this term (faithful omission, disclosed in-source).
 - Off-chain scope: CreateWallet/Mint/Prepare/AutoRun/CheckBalance/Withdraw choreography dropped, disclosed (CBL-29); no minting policy rendered (role currency is MarloweParams.rolesCurrency).
 
-Lane uncertainties for the reviewer: No parser/build/parse was run - the ask forbids it; the controller verifies, and locked-surface forms are expected to diagnose pending-route anyway (style guide A6). Deliberate, banner-flagged divergence: siblings CU-169/CU-171 left the payout delivery legs keyed fail-closed claiming no probe reads a non-own output; I verified sum-output-value-at-address exists in the CALL table (transform.ml:3623 dispatch, 1544-1562 guard) and took the CBL-28(a) expressed route (CU-170/CU-132 precedent), recording the datum-pin/split/>= residues as gaps. The unit's two delivery stories need review reconciliation. All Semantics.hs/Types.hs/Run.hs/transform.ml cites were read at the pin this session. As shipped (VALUE SPACES placeholders) every arm rejects except the stage-1 timeout close, which is decision-exact.
+Lane uncertainties for the reviewer: Deliberate, banner-flagged divergence: siblings CU-169/CU-171 left the payout delivery legs keyed fail-closed claiming no probe reads a non-own output; I verified sum-output-value-at-address exists in the CALL table (transform.ml:3623 dispatch, 1544-1562 guard) and took the CBL-28(a) expressed route (CU-170/CU-132 precedent), recording the datum-pin/split/>= residues as gaps. The unit's two delivery stories need review reconciliation. All Semantics.hs/Types.hs/Run.hs/transform.ml cites were read at the pin this session. Wave 3f-A (Stage-A author): role currency moved to the SCRIPT-PARAMETERS sidecar, continuation tags expressed in the four advancing arms (which now ACCEPT with the deployment hash substituted), battery extended (s0-close wire ACCEPT, seller-deposit gap, buyer-before-seller wire REJECT); verifier PASS 10/10 rows at default and -O1 (see VERIFICATION.md).
 
 ## pascard
 - Lane l88 r27 (batch E4, verified centrally):

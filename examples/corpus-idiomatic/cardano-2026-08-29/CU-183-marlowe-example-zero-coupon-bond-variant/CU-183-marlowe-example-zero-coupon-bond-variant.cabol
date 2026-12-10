@@ -189,35 +189,44 @@
       * width):
       *   WS-ROLE-CURRENCY - MarloweParams{rolesCurrency}
       *     (Semantics.hs:430), minted by the scenario's Mint step
-      *     (yaml 21-27); as shipped (28 space bytes) the role
-      *     probes read 0 and both deposit arms reject fail-closed.
+      *     (yaml 21-27) - a compile-time SCRIPT-PARAMETERS binder
+      *     (USAGE DATA) since Wave 3f-A, whose deployment instance
+      *     travels in the <uid>.params.json sidecar (CBL-41;
+      *     SUB-PARAM-1). Converted once at VALIDATE-BOND via CALL
+      *     "data-as-bytestring" (the CU-104 spelling) into
+      *     WS-ROLE-CUR-B for the value probes; with the sidecar
+      *     supplied both deposit arms' role legs are live.
       *   WS-OWN-HASH - this validator's own script credential hash;
       *     no self-hash binding on this surface (the CU-040/CU-212
-      *     spelling); as shipped the census reads 0, so the lender
-      *     arm rejects "STATE INPUT NOT FOUND" at leg 4 (its legs
-      *     1-3 reject earlier as shipped: the role probe reads 0)
-      *     while the close arms' count-zero leg reads 0 and passes
-      *     - the close arms are decision-exact even as shipped,
-      *     including the delayed close this variant exercises (the
-      *     fence is datum-driven, no constant involved).
+      *     spelling) and genuinely identity, not parameterizable
+      *     (SUB-PARAM-1/CBL-41): as shipped the census and
+      *     continuation reads see no output at the placeholder
+      *     hash, so the lender arm rejects "STATE INPUT NOT FOUND"
+      *     at leg 4 while the close arms' count-zero leg reads 0
+      *     and passes - the close arms are decision-exact even as
+      *     shipped, including the delayed close this variant
+      *     exercises (the fence is datum-driven, no constant
+      *     involved). Named residual: own-identity (FAM-2).
       * The bond's deadlines are NOT placeholders: they ride the
       * state datum (see the relocation note).
       *
       * Keyed fail-closed legs (CBL-28(b)), after the full
       * expressible prefix:
-      *   lender-deposit arm - (a) the principal payout pin: the 50
-      *     ADA must sit at the role-payout validator with datum
+      *   lender-deposit arm - the principal payout pin: the 50 ADA
+      *     must sit at the role-payout validator with datum
       *     (rolesCurrency, BorrowerRoleToken); no probe reads an
       *     output at a non-own script address or its datum (the
       *     CU-142/CU-212 output-probe gap), and without the pin a
-      *     deposit could route the principal anywhere; (b) the
-      *     continuation datum's state tag: Constr 0 and Constr 1
-      *     share the [minTime, deadline] shape and no probe returns
-      *     an output's whole inline datum for data-constr-tag (the
-      *     CU-142 gap), so a forged Constr 0 continuation passes
-      *     the minTime restatement and deadline-carry reads - the
-      *     carry leg narrows the CU-169 gap class (the deadline
-      *     value is pinned) but the tag itself stays unprobeable.
+      *     deposit could route the principal anywhere. The
+      *     continuation datum's state tag, formerly keyed here
+      *     alongside the pin (the CU-142 whole-datum gap), is NOW
+      *     EXPRESSED (Wave 3f-A): the arm reads the continuation
+      *     output's whole inline datum via CALL "read-output-datum"
+      *     and matches Constr 1 [minTime, deadline] before the
+      *     payout pin, so a forged Constr 0 continuation rejects
+      *     on the tag (this retires the CAP-03 probe gap for this
+      *     arm; the deadline-carry leg had already narrowed the
+      *     CU-169 gap class by pinning the deadline value).
       *   borrower-deposit arm - the repayment payout pin (same gap
       *     class): without it the borrower could reclaim the 53 ADA
       *     and leave the lender unpaid - accepting would authorize
@@ -283,6 +292,8 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 WS-ROLE-CURRENCY   USAGE DATA.
        WORKING-STORAGE SECTION.
       *    Contract constants (yaml 36-87): principal, interest and
       *    repayment (AddValue folded by evalValue,
@@ -299,7 +310,7 @@
           05 WS-BORROWER-ROLE   PIC X(17) VALUE "BorrowerRoleToken".
       *    Deployment placeholders (CBL-30(3)); see banner.
        01 WS-BOND-PARAMS.
-          05 WS-ROLE-CURRENCY   PIC X(28) VALUE SPACES.
+          05 WS-ROLE-CUR-B      PIC X(28) VALUE SPACES.
           05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
       *    ADA operands for the value probes: the source's own
       *    Token "" "" is ada (yaml 41-43).
@@ -328,6 +339,9 @@
           05 WS-DEADLINE        PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-OUT-MIN         PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-OUT-DEADLINE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-DATA       USAGE DATA.
+          05 WS-CONT-MIN        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-DEADLINE   PIC S9(18) USAGE COMP-5 VALUE 0.
        01 WS-BIND-LEND.
           05 WS-D0-ACC          USAGE DATA.
           05 WS-D0-PARTY        USAGE DATA.
@@ -401,6 +415,11 @@
       *
            CALL "tx-valid-from" RETURNING WS-FROM
            CALL "tx-valid-to" RETURNING WS-TO
+      *    The role currency is deployment configuration
+      *    (SCRIPT-PARAMETERS sidecar, CBL-41); convert once for
+      *    the value probes (the CU-104 data-as-bytestring idiom).
+           CALL "data-as-bytestring" USING WS-ROLE-CURRENCY
+              RETURNING WS-ROLE-CUR-B
            EVALUATE MATCHING BOND-STATE
               WHEN CONSTR 0 (WS-MIN-TIME, WS-DEADLINE)
       *    Awaiting the lender deposit.
@@ -520,7 +539,7 @@
       *    1095; see banner).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-LENDER-ROLE
+              USING WS-ROLE-CUR-B WS-LENDER-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "LENDER ROLE TOKEN NOT PRESENT IN TX INPUTS"
@@ -568,6 +587,30 @@
                REJECT BECAUSE "CONTINUATION DEADLINE NOT CARRIED"
            END-IF
       *
+      *    5b. The continuation datum's state tag (Wave 3f-A): the
+      *    whole inline datum of the continuation output must be
+      *    Constr 1 [minTime, deadline] - the borrower-deposit
+      *    state entered by this arm; a forged Constr 0
+      *    continuation rejects here (this retires the CAP-03 probe
+      *    gap for this arm).
+      *
+           CALL "read-output-datum"
+              USING WS-OWN-HASH RETURNING WS-CONT-DATA
+           EVALUATE MATCHING WS-CONT-DATA
+              WHEN CONSTR 1 (WS-CONT-MIN, WS-CONT-DEADLINE)
+                 IF WS-CONT-MIN IS NOT EQUAL TO WS-OUT-MIN
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+                 IF WS-CONT-DEADLINE IS NOT EQUAL TO WS-OUT-DEADLINE
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "CONTINUATION STATE IS NOT THE BORROWER STATE"
+           END-EVALUATE
+      *
       *    6. Conservation: the deposit adds 50000000 and the Pay
       *    to Party (Role borrower) removes it in the same step
       *    (giveMoney, Semantics.hs:576-581), so the contract's own
@@ -583,8 +626,9 @@
                REJECT BECAUSE "CONTRACT LOVELACE NOT CONSERVED"
            END-IF
       *
-      *    7. Keyed fail-closed legs (CBL-28(b)); see banner: the
-      *    principal payout pin and the continuation state tag.
+      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    principal payout pin (the continuation tag above is now
+      *    expressed).
       *
            REJECT BECAUSE "LOAN PAYOUT DELIVERY NOT EXPRESSIBLE".
       *
@@ -658,7 +702,7 @@
       *    (Run.hs:1069-1075, 1095).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-BORROWER-ROLE
+              USING WS-ROLE-CUR-B WS-BORROWER-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE

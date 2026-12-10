@@ -20,6 +20,14 @@
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.cabol | Contract: CU-086-PARAMETER-VALIDATION | Author: W1-CU-0086-CABOL
 
+- Wave-3f Stage-A (2026-12-09, cluster B): re-expressed with CBL-41 SCRIPT-PARAMETERS (PARAM-HASH) + CU-086-*.params.json sidecar (raw-CBOR digest; padding probe: raw accepts, padded rejects).
+- command: `_build/default/src/cabol.exe compile <artifact> -o <workdir>/cu086.<level>.uplc --params <sidecar>` (levels default, -O1)
+- exit: 0 both levels
+- uplc_sha256 default: 366b14243db54afc28298cbe5d1bd9e04e6c6247757dc1f342a6b9959d610bd8
+- uplc_sha256 O1: d3b83b7a0db22c57055ac98c853763c99168c2ca35307a9f967b1cd2e8f827e1
+- battery: /tmp/w3f-B/batteries_CU086.py (5 rows) via /tmp/w3f-B/verify_CU086.py (mirrors run_cabol_corpus_batteries.py): hash-match ACCEPT/ACCEPT wire, hash-match-inner-variant ACCEPT/ACCEPT wire, hash-mismatch REJECT/REJECT wire, bad-redeemer-shape REJECT/REJECT wire, minting-purpose REJECT/REJECT purpose — verifier PASS default and -O1 (10/10 rows)
+- class: FAITHFUL (2 wire ACCEPTs + 3 wire REJECTs, zero gap rows; delegation residual disclosed in LIMITATIONS for reviewer adjudication)
+
 ## cardalog
 
 - command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1] --params CU-086-parameter-validation.params.json` (test/cardalog/corpus_batteries/)

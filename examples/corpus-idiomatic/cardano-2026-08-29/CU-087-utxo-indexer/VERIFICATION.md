@@ -13,6 +13,14 @@
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.cabol | Contract: CU-087-UTXO-INDEXER | Author: W4-CU-0087-CABOL
 
+- Wave-3f Stage-A (2026-12-09, cluster B): re-expressed with CBL-41 SCRIPT-PARAMETERS (OWN-HASH) + CU-087-*.params.json sidecar.
+- command: `_build/default/src/cabol.exe compile <artifact> -o <workdir>/cu087.<level>.uplc --params <sidecar>` (levels default, -O1)
+- exit: 0 both levels
+- uplc_sha256 default: c63e01e4a797dfa1c87f7cc6c765417bfb14cbbcb70c183c9284baafecfef09e
+- uplc_sha256 O1: e0ab7a12a451949c6aa5ed8f18df18f9ff9f2edba82d0da27c6c929ef7a17b67
+- battery: /tmp/w3f-B/batteries_CU087.py (5 rows) via /tmp/w3f-B/verify_CU087.py (mirrors run_cabol_corpus_batteries.py): empty-index ACCEPT/ACCEPT wire, ascending-pairs ACCEPT/ACCEPT wire, position-mismatch REJECT/ACCEPT gap, missing-output REJECT/ACCEPT gap, minting-purpose REJECT/REJECT purpose — verifier PASS default and -O1 (10/10 rows)
+- class: PARTIAL (2 preserved wire ACCEPTs + 2 bound gap rows)
+
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)

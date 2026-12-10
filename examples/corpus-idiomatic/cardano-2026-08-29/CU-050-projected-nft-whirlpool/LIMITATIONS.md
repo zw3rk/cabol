@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-050-cabol, 2026-12-09): artifact byte-identical. Battery extended 3 -> 7 rows, all verified with the approved pluc at default and -O1 (14/14 observed == expect_cabol: 0 accept, 5 reject/reject, 1 gap, 1 purpose). The 4 new wire REJECT rows pin the datum gate, the Redeem tag gate, and the typed decode failures. Runtime-hash unblocking unavailable in this compiler (see CU-056 NEEDS-SRC). Class stays RECORDED GAP.
+
 - Mint endpoint (hololocker.ak 203-247) dropped: one tagged LINKAGE = one purpose (LD-C3); mint invocations reject at the boundary decode; the arm has no expressible leg (no cbor-serialise, no Data construction, no mint-map enumeration — CBL-25).
 - Consequence: receipt-owner flows (claim burn 142; rotation burn+mint 142/150) require mint executions this artifact does not render — they reject at the mint endpoint until a companion mint entry exists.
 - Partial withdraw arm fail-closed (CBL-28b; source 181-183, 266-325): the remainder output's legs (inline State datum status==Locked 283-286, adjacency 271, value split 309/313-322) are position-blind on this surface; an unchecked remainder stamped Unlocking{for_how_long:0} would claim immediately.

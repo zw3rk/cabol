@@ -13,6 +13,14 @@
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.cabol | Contract: CU-083-WITHDRAW-ZERO-STAKE-VALIDATOR | Author: W7-CU-0083-CABOL
 
+- Wave-3f Stage-A (2026-12-09, cluster B): re-expressed with CBL-41 SCRIPT-PARAMETERS (WITHDRAW-SCRIPT-HASH) + CU-083-*.params.json sidecar.
+- command: `_build/default/src/cabol.exe compile <artifact> -o <workdir>/cu083.<level>.uplc --params <sidecar>` (levels default, -O1)
+- exit: 0 both levels
+- uplc_sha256 default: 9228eea545fc0c11a6c8951f10be9ea0906374b6c7c121fe18bb3ffe011a9
+- uplc_sha256 O1: cf98d851fb8c563059035cf74055be9521d021469e3599e6fe9749a
+- battery: /tmp/w3f-B/batteries_CU083.py (5 rows) via /tmp/w3f-B/verify_CU083.py (mirrors run_cabol_corpus_batteries.py): indexed-present ACCEPT/ACCEPT wire, wrong-purpose-entry REJECT/ACCEPT gap, negative-index REJECT/REJECT wire, missing-withdrawal-entry REJECT/REJECT wire, minting-purpose REJECT/REJECT purpose — verifier PASS default and -O1 (10/10 rows)
+- class: PARTIAL (1 preserved wire ACCEPT + 1 bound gap row)
+
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)

@@ -14,10 +14,10 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `_build/default/src/cabol.exe compile <artifact> -o <workdir>/CU-012....uplc` (default and `-O 1`; no --params sidecar) and per-row `pluc --timeout 60 <uplc> --arg <rendered ctx>` (Wave 3f lane w3f-cu-012-cabol, 2026-12-09; harness /tmp/w3f-C1/verify_CU012.py mirrors scripts/run_cabol_corpus_batteries.py)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.cabol | Contract: CU-012-CROWDFUND | Author: W2-CU-012-CABOL
+- mechanical state: compiled clean at default and -O1; 8-row battery PASS at both levels (16/16 observed == expect_cabol: 2 accept/accept, 5 reject/reject, 1 gap, 1 purpose)
+- diagnostic: Wrote <outpath> (compile) | Contract: CU-012-CROWDFUND | Author: W3F-CU-012-CABOL
 
 ## cardalog
 

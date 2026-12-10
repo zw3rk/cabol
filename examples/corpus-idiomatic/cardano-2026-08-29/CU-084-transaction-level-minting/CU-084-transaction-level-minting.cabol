@@ -27,8 +27,13 @@
       * not (assets.tokens(mint, mint_script_hash) is empty). The
       * mint field is read through the compiler's MAP-OF surface.
       * The redeemer-position variant validate_mint and its
-      * mint_validator callback have no parameterized-subroutine
-      * equivalent on this surface and are recorded as a gap.
+      * mint_validator callback are the recorded dropped
+      * alternative (CBL-29 subject selection; no
+      * parameterized-subroutine equivalent on this surface —
+      * see LIMITATIONS). The rendered subject,
+      * validate_mint_minimal, takes no callback and is rendered
+      * exactly (key presence = non-empty under the serializer
+      * invariant, as the source code checks).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -36,18 +41,28 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+      *    The pattern's mint_script_hash (CBL-41
+      *    SCRIPT-PARAMETERS, R4-P1; values from the `cabol
+      *    compile --params` deployment sidecar, SUB-PARAM-1): the
+      *    hash of this very script, which serves as the minting
+      *    policy id of the coupled endpoint. A spending validator
+      *    has no CURRENT-POLICY-ID binding, and CBL-04 bans
+      *    fabricated policy-id literals, so the coupled policy's
+      *    28-byte hash arrives from the CU-084-*.params.json
+      *    deployment sidecar (COUPLED-POLICY, Plutus Data CBOR of
+      *    the 28-byte policy id). The Wave-3f Stage-A deployment
+      *    instance pins it to POLICY_P (70*28, the corpus policy
+      *    constant); the bridge CALL below decodes it to bytes
+      *    (the CU-019 MARKER-POLICY idiom).
+       05 COUPLED-POLICY   USAGE DATA.
        WORKING-STORAGE SECTION.
        01 WS-COUPLED-POLICY.
-      *    The pattern's mint_script_hash: the hash of this very
-      *    script, which serves as the minting policy id of the
-      *    coupled endpoint. A spending validator has no
-      *    CURRENT-POLICY-ID binding, so the deployer substitutes
-      *    the coupled policy's 28-byte hash for the FC04-style
-      *    TO_BE_FILLED_BY_COMPILER placeholder at deployment.
-      *    VALUE SPACES defers initialization: the compiler
-      *    rejects a VALUE literal narrower than the PIC X(28)
-      *    width (#151 VALUE-width check), and the policy id is
-      *    28 bytes (CBL-22).
+      *    Decoded deployment value (bridge CALL at procedure
+      *    start): the 28-byte coupled policy id the mint scan
+      *    compares against (CBL-22). VALUE SPACES is only the
+      *    pre-bridge initial; the bridge overwrites it on every
+      *    invocation before any read.
           05 WS-COUPLED-POLICY-ID PIC X(28) VALUE SPACES.
        01 WS-MINT-COUNTERS.
           05 WS-MINT-POLICY       PIC X(28).
@@ -90,6 +105,12 @@
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        ENSURE-MINT-EXECUTES.
+      *
+      *    0. Decode the deployment parameter to bytes (the CU-019
+      *       MARKER-POLICY bridge idiom): COUPLED-POLICY arrives
+      *       as Plutus Data (CBOR bytes) from the sidecar.
+           CALL "data-as-bytestring" USING COUPLED-POLICY
+               RETURNING WS-COUPLED-POLICY-ID
       *
       *    1. Scan the mint field for the coupled policy id
       *       (Aiken: mint |> assets.tokens(mint_script_hash)).

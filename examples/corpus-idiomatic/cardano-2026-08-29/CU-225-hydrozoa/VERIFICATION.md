@@ -8,10 +8,12 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.cabol | Contract: CU-225-HYDROZOA | Author: W4-CU-0225-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-225-hydrozoa` (compile default and -O1, pinned pluc per row, rc 0 = ACCEPT / rc 6 = REJECT)
+- exit: 0, failures: 0
+- rows: 3 per level (0 ACCEPT, 3 REJECT), expect_cabol == expect_original on every row
+- uplc sha256 default: 03b93e90bcbe7a009ee8fd5ebe5c2d1c376c66a9735044b9a9bfc7f990728baa
+- uplc sha256 -O1: 2a7be9f4fd52169deb602a8dfd92c2e5089d210ec52f060d79fe565cb77baf87
+- artifact byte-identical (RECORDED GAP as recorded; no .cabol change this wave)
 
 ## pascard
 

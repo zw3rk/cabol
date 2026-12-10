@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-165-cabol, 2026-12-09): artifact byte-identical (settings-output probes placeholder-gated). Battery extended 2 -> 4 rows, all verified with the approved pluc at default and -O1 (8/8 observed == expect_cabol: 0 accept, 2 reject/reject, 1 gap, 1 purpose). The 2 new wire REJECT rows pin the mint tally and settings-name quantity legs. Class stays RECORDED GAP.
+
 - Cross-policy mint entries unconstrained: the source's outer pelimList (Settings.hs 333-357) rejects any second mint entry; the census counts only under CURRENT-POLICY-ID (no whole-map census on this surface) — net weaker on that half.
 - Spending arm dropped (LD-C3 dual-purpose rule): psettingsValidator (294-323) rejects at the boundary decode, realizing the source's else perror (422); its legs are unrendered.
 - pmultisigSatisfied (80-129) unrenderable: pfix recursion, no list-length intrinsic (CBL-25), raw interval-bound/inclusive-flag access and withdrawals-map probing are all absent (CBL-16/CBL-25).

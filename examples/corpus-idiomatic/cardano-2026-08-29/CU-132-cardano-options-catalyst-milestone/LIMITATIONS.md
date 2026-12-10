@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-132-cabol, 2026-12-09): artifact byte-identical (Execute arm fail-closed behind oref census strengthening and the WS-FEE-REF-HASH address-keyed read). Battery extended 2 -> 6 rows, all verified with the approved pluc at default and -O1 (12/12 observed == expect_cabol: 0 accept, 4 reject/reject, 1 gap, 1 purpose). The 4 new wire REJECT rows pin the datum gate, the redeemer dispatch, and the Retrieve/Cancel arm legs. Class stays RECORDED GAP.
+
 - option_mint (option.ak 351-429) not rendered: one purpose per locked TAG 1 boundary; minting invocations reject at the boundary decode; its policy is summarized in the banner (CU-050/CU-055 convention)
 - Own input by oref (option.ak 159-162) has no oref-keyed probe; spelled as count-tx-inputs-at-script==1 census, strengthening the two-own-inputs corner the source's per-oref lookup tolerates (CU-007:100-102 convention)
 - find_fee_config NFT-membership keying (option.ak 79-98) replaced by address-keyed WS-FEE-REF-HASH read-reference-input-datum-field-* probe: a reference input at that address WITHOUT the fee NFT is read where the source fails (fail-open corner; fee arithmetic exact)

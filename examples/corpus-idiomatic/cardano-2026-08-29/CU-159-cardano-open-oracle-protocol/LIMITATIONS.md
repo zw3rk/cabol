@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-159-cabol, 2026-12-09): artifact byte-identical (Mint arm keyed fail-closed after its prefix). Battery extended 2 -> 4 rows, all verified with the approved pluc at default and -O1 (8/8 observed == expect_cabol: 0 accept, 2 reject/reject, 1 gap, 1 purpose). The 2 new wire REJECT rows pin the redeemer dispatch and the mint-entry presence leg. Class stays RECORDED GAP.
+
 - Burn per-input fold: only the first FsV-keyed input is probe-readable; own-token inputs at non-FsV addresses are unreachable (disclosed narrowing).
 - Exact burn equality mint == -(total own spent) inexpressible (no Value decomposition, CU-137 gap class); spelled as presence check only.
 - pdatumFromTxOut's datum-hash route narrowed to inline-only probes.

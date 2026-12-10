@@ -8,10 +8,11 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- command: `_build/default/src/cabol.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.cabol | Contract: CU-176-MARLOWE-CFD-WITH-ORACLE | Author: W6-CU-0176-CABOL
+- Wave 3f-A battery (Stage-A author, 2026-12-09): `python3 /tmp/w3f-A/verify_CU-176.py --uid CU-176` (mirrors scripts/run_cabol_corpus_batteries.py: compile default and -O1 with --params CU-176-marlowe-example-cfd-with-oracle.params.json; pluc verdict rc 0 = ACCEPT, rc 6 = REJECT; PASS = observed == expect_cabol): rows 10 (5 per level: s0-close A/A wire ACCEPT, s0-step A/R gap REJECT, counter-before-party R/R wire REJECT, later-step A/R gap REJECT, minting-purpose R/R purpose REJECT), failures 0, RESULT PASS at both levels. Compiled UPLC sha256 (default): e11b621879f7c6e087d045b27d3323ad97cc8cecc8f8bb462f0c8db74a6c5ecd (-O1): b708e008a5c8fd65f106000c1be0adfdc1665e4f1875a26cb48c43d0130ad51a.
 
 - controller r1 gate note: 2026-09-30 r1 gate: header source-path was wrapped across two lines; joined onto the token line — joined value verified equal to units.jsonl of record, digest re-taken post-fix (coverage controller_fix).
 

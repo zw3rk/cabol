@@ -72,17 +72,21 @@
       *     validator-parameter construct; relocation to the datum
       *     would change the policy (the gate exists precisely to
       *     keep the parameter out of attacker-reachable data), so
-      *     the disclosed-placeholder spelling applies (CBL-30(3),
-      *     CU-084 convention): WS-PARAM-HASH PIC X(28) VALUE
-      *     SPACES. The deployer substitutes the instance's
-      *     28-byte blake2b_224 digest at deployment; until then
-      *     no invocation matches and the entry rejects all.
+      *     the compile-time parameter spelling applies (CBL-41,
+      *     CU-084 convention): PARAM-HASH from the deployment
+      *     sidecar, decoded by the bridge CALL to WS-PARAM-HASH
+      *     PIC X(28) (see SCRIPT-PARAMETERS SECTION).
       *   - The parameter and inner redeemer are carried opaque
       *     (USAGE DATA bind targets, CU-019 spelling) and the
       *     parameter is serialised whole, so any Data-typed
       *     parameter works. The WS-PARAM-CBOR carrier is fixed at
-      *     30 bytes = CBOR of the doc's lead 28-byte wallet
-      *     parameter; no variable-length PIC exists (CBL-25).
+      *     30 bytes; no variable-length PIC exists (CBL-25).
+      *     Probed Wave-3f (default and -O1, approved pluc): the
+      *     6-byte CBOR of the battery parameter b"param" hashes
+      *     exactly — MOVE stores the serialisation byte-exact
+      *     with no space padding (the raw-CBOR digest accepts,
+      *     the padded-carrier digest rejects). Serialisations
+      *     longer than 30 bytes are unexercised by any row.
       *
       * validator_function (the inner validator the wrapper
       * delegates to, source line 187) is a parameter of the
@@ -106,8 +110,10 @@
       * hash gate, and validator_function is delegated caller
       * policy. Against any concrete deployment instantiation
       * (wrapper plus a real inner validator) it is weaker: the
-      * inner validator's legs are not rendered. As shipped
-      * (WS-PARAM-HASH = SPACES) it accepts nothing.
+      * inner validator's legs are not rendered. As deployed
+      * (PARAM-HASH pinned) the hash gate accepts matching
+      * parameters; the pre-3f as-shipped posture (accepts
+      * nothing) is history.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -115,14 +121,31 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+      *    The parameter hash baked into this script instance at
+      *    apply time (source hashed_parameter), pinned at
+      *    compile time (CBL-41 SCRIPT-PARAMETERS, R4-P1; values
+      *    from the `cabol compile --params` deployment sidecar,
+      *    SUB-PARAM-1): datum relocation would change the policy
+      *    (the gate exists precisely to keep the parameter out
+      *    of attacker-reachable data — the exact policy-change-
+      *    refusal case), so PARAM-HASH arrives from the
+      *    CU-086-*.params.json sidecar (Plutus Data CBOR of the
+      *    28-byte blake2b_224 digest). The Wave-3f Stage-A
+      *    instance pins the digest for the battery parameter
+      *    b"param" as computed over the WS-PARAM-CBOR carrier
+      *    (see PROCEDURE step 2 and the LIMITATIONS carrier
+      *    bullet); the bridge CALL below decodes it to bytes
+      *    (the CU-019 MARKER-POLICY idiom). This is the
+      *    sanctioned spelling the R4-P2 lane note calls for.
+       05 PARAM-HASH       USAGE DATA.
        WORKING-STORAGE SECTION.
       *
-      *    The parameter hash baked into this script instance at
-      *    apply time (source hashed_parameter). Deployment
-      *    placeholder per CBL-30(3): VALUE SPACES defers
-      *    initialization (the compiler rejects a VALUE literal
-      *    narrower than the PIC X(28) width), and the deployer
-      *    substitutes the instance's 28-byte blake2b_224 digest.
+      *    Decoded deployment value (bridge CALL at procedure
+      *    start): the instance's 28-byte blake2b_224 digest the
+      *    computed hash compares against. VALUE SPACES is only
+      *    the pre-bridge initial; the bridge overwrites it on
+      *    every invocation before any read.
        01 WS-PARAM-VALIDATION.
           05 WS-PARAM-HASH     PIC X(28) VALUE SPACES.
       *
@@ -177,6 +200,12 @@
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-PARAMETER.
+      *
+      *    0. Decode the deployment parameter to bytes (the CU-019
+      *       MARKER-POLICY bridge idiom): PARAM-HASH arrives as
+      *       Plutus Data (CBOR bytes) from the sidecar.
+           CALL "data-as-bytestring" USING PARAM-HASH
+               RETURNING WS-PARAM-HASH
       *
       *    1. The outer redeemer must be the ParameterizedRedeemer
       *       record: Constr 0 [param, redeemer] (single-

@@ -81,8 +81,8 @@
       * conserved. poolNFTOf (ConstantProductPoolNFT/Utils.hs:
       * 14-20) discovers the NFT as the single quantity-1 token
       * under the NFT policy and lpCoin's name is that NFT's name
-      * (OnChain.hs:195); the artifact pins one disclosed
-      * placeholder name serving both (below). Leg 6 mint ==
+      * (OnChain.hs:195); the artifact pins one
+      * SCRIPT-PARAMETERS name serving both (below). Leg 6 mint ==
       * mempty (234): no enumeration of mint entries exists;
       * restated partially as mint == 0 on the three pool-owned
       * assets (LP, NFT, factory) — the state-bearing direction —
@@ -130,20 +130,21 @@
       *     passes here where the source rejects — fail-open.
       *   - NFT discovery (poolNFTOf): the source errors on a
       *     missing or non-unity token under the NFT policy; the
-      *     placeholder name checks quantities of ONE configured
-      *     name — a value carrying two different quantity-1
-      *     tokens under the NFT policy passes here where the
-      *     source errors — fail-open corner.
+      *     SCRIPT-PARAMETERS name checks quantities of ONE
+      *     configured name — a value carrying two different
+      *     quantity-1 tokens under the NFT policy passes here
+      *     where the source errors — fail-open corner.
       *   - Own input/output identification: findOwnInputV2
       *     (Utils.hs:94-102) keys the input on the purpose's
       *     TxOutRef and ownOutput (180-186) is the single output
       *     at the own address holding exactly one NFT; the
-      *     artifact pins both by the script-credential census
-      *     == 1 (the CU-110/CU-213 census-then-probe idiom) —
-      *     outputs at the credential without the NFT reject here
-      *     where the source filters them out (stronger), and
-      *     payment-credential matching admits different staking
-      *     credentials (the CU-116 corner).
+      *     artifact pins both by the own-identity census == 1
+      *     (the CU-110/CU-213 census-then-probe idiom, re-keyed
+      *     to the hash-free probes) — outputs at the own script
+      *     without the NFT reject here where the source filters
+      *     them out (stronger); whole-address matching is
+      *     exact on the address (the CU-116 staking corner is
+      *     retired: only the identical address matches).
       *   - mustFindScriptDatum (OnChainUtils.hs:56-63) also
       *     resolves hash-witnessed datums via findDatum; the
       *     LINKAGE OPTIONAL decode and the read-output-datum-
@@ -163,8 +164,7 @@
       *     such quantities read 0 and the positivity leg rejects
       *     (fail-closed corner for ADA pools).
       *
-      * Net acceptance relation (CBL-28): with WS-POOL-HASH and
-      * the placeholder parameters resolved, the artifact is exact
+      * Net acceptance relation (CBL-28): the artifact is exact
       * on the rendered DirectSwap legs (the two censuses, NFT and
       * factory unity 1 -> 1, LP conservation, the positivity and
       * fee-curve legs, and the coinA/coinB/totalLiquidity
@@ -174,10 +174,14 @@
       * and the NFT-discovery corner; stronger on the census
       * == 1 pinnings, the inline-only datum reads, and total
       * (reject) on the whole ApplyPool subject where the source
-      * conditionally accepts. While WS-POOL-HASH or any
-      * placeholder is unresolved the censuses read 0 and every
-      * invocation rejects (fail-closed). Neither uniformly weaker
-      * nor stronger than the source.
+      * conditionally accepts. Neither uniformly weaker nor
+      * stronger than the source.
+      *
+      * Test instance (§7): PoolParams identities pin the
+      * deployment sidecar (NFT-POLICY 0x11*28, NFT-NAME
+      * "poolnft1", LP-POLICY 0x22*28, FACTORY-POLICY 0x33*28);
+      * the wire battery is derived for that instance. The pool
+      * hash is runtime-resolved, so no hash instance is pinned.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -185,32 +189,33 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+      *    PoolParams asset identities (Types.hs:53-59) as
+      *    deployment parameters (CBL-41; the CU-060 pyth_id
+      *    convention): the pool NFT policy (mkNFTSymbol), the
+      *    NFT/LP token name (runtime-discovered by poolNFTOf and
+      *    shared by the LP coin, OnChain.hs:195 — one entry
+      *    serves both), the LP policy (mkLiquiditySymbol) and
+      *    the factory policy. The test instance pins the
+      *    sidecar values (banner §7); battery rows are derived
+      *    for that instance.
+       05 WS-NFT-POLICY        USAGE DATA.
+       05 WS-NFT-NAME          USAGE DATA.
+       05 WS-LP-POLICY         USAGE DATA.
+       05 WS-FACTORY-POLICY    USAGE DATA.
        WORKING-STORAGE SECTION.
       *    Probe key: this pool validator's own script hash — the
       *    payment credential of the pool address (the source keys
       *    own input/output on the spent ref and the own address,
-      *    171-186). Disclosed deployment placeholder (CBL-30(3);
-      *    the CU-110 WS-OWN-HASH spelling): a spending validator
-      *    has no self-hash binding, VALUE SPACES defers
-      *    initialization, and unresolved every census reads 0
-      *    (fail-closed).
+      *    171-186). Resolved at runtime by CALL "own-script-hash"
+      *    from the spending ScriptInfo (Wave 3e-1 unlock); no
+      *    deployer placeholder is needed and none is declared.
        01 WS-POOL-IDENTITY.
-          05 WS-POOL-HASH      PIC X(28) VALUE SPACES.
-      *    PoolParams (Types.hs:53-59): the pool NFT policy
-      *    (mkNFTSymbol), the LP policy (mkLiquiditySymbol), the
-      *    factory policy and its token name. The NFT policy, LP
-      *    policy and factory policy are script-hash constants —
-      *    disclosed placeholders. The factory token name is the
-      *    source literal (Factory/OnChain.hs:65-66, hex
-      *    4d7565736c69537761705f414d4d). The pool NFT's token
-      *    name is runtime-discovered by poolNFTOf and is also
-      *    the LP token's name (OnChain.hs:195), so one
-      *    placeholder serves both; deployer substitutes it.
+          05 WS-POOL-HASH      PIC X(28).
+      *    The factory token name is the source literal
+      *    (Factory/OnChain.hs:65-66, hex
+      *    4d7565736c69537761705f414d4d).
        01 WS-POOL-PARAMS.
-          05 WS-NFT-POLICY     PIC X(28) VALUE SPACES.
-          05 WS-NFT-NAME       PIC X(32) VALUE SPACES.
-          05 WS-LP-POLICY      PIC X(28) VALUE SPACES.
-          05 WS-FACTORY-POLICY PIC X(28) VALUE SPACES.
           05 WS-FACTORY-NAME   PIC X(14) VALUE "MuesliSwap_AMM".
       *    checkSwap fee terms (207-227): feeDen = 10000 (224),
       *    feeNum = the datum swapFee.
@@ -343,6 +348,11 @@
       *    state (121: unsafeFromBuiltinData @PoolDatum; the
       *    decode covers the INLINE datum — banner).
       *
+      *    Own-identity prologue (Wave 3e-1 unlock): the script
+      *    hash resolves from the spending ScriptInfo, so every
+      *    hash-keyed census, sum and datum probe below reads
+      *    live (banner §5).
+           CALL "own-script-hash" RETURNING WS-POOL-HASH
            IF POOL-DATUM IS OMITTED
                REJECT BECAUSE "POOL DATUM MISSING"
            END-IF
@@ -375,13 +385,13 @@
       *    source's own input and own output (the CU-110/CU-213
       *    census-then-probe idiom; keying deviations in banner).
       *
-           CALL "count-tx-inputs-at-script"
-              USING WS-POOL-HASH RETURNING WS-IN-COUNT
+           CALL "count-tx-inputs-at-own-address"
+              RETURNING WS-IN-COUNT
            IF WS-IN-COUNT IS NOT EQUAL TO 1
               REJECT BECAUSE "POOL INPUT NOT ISOLATED"
            END-IF
-           CALL "count-tx-outputs-at-script"
-              USING WS-POOL-HASH RETURNING WS-OUT-COUNT
+           CALL "count-tx-outputs-at-own-script"
+              RETURNING WS-OUT-COUNT
            IF WS-OUT-COUNT IS LESS THAN 1
               REJECT BECAUSE "POOL OUTPUT NOT FOUND"
            END-IF
@@ -426,26 +436,26 @@
       *    nftCoinInOutput, each unity) and the factory coin
       *    (quantity 1 on both sides).
       *
-           CALL "sum-input-value-at-script"
-              USING WS-POOL-HASH WS-NFT-POLICY WS-NFT-NAME
+           CALL "value-spent-of-asset"
+              USING WS-NFT-POLICY WS-NFT-NAME
                  RETURNING WS-NFT-IN
            IF WS-NFT-IN IS NOT EQUAL TO 1
               REJECT BECAUSE "POOL NFT MISSING FROM INPUT"
            END-IF
-           CALL "sum-output-value-at-script"
-              USING WS-POOL-HASH WS-NFT-POLICY WS-NFT-NAME
+           CALL "value-paid-to-own-script"
+              USING WS-NFT-POLICY WS-NFT-NAME
                  RETURNING WS-NFT-OUT
            IF WS-NFT-OUT IS NOT EQUAL TO 1
               REJECT BECAUSE "POOL NFT MISSING FROM OUTPUT"
            END-IF
-           CALL "sum-input-value-at-script"
-              USING WS-POOL-HASH WS-FACTORY-POLICY
+           CALL "value-spent-of-asset"
+              USING WS-FACTORY-POLICY
                  WS-FACTORY-NAME RETURNING WS-FACT-IN
            IF WS-FACT-IN IS NOT EQUAL TO 1
               REJECT BECAUSE "FACTORY COIN MISSING FROM INPUT"
            END-IF
-           CALL "sum-output-value-at-script"
-              USING WS-POOL-HASH WS-FACTORY-POLICY
+           CALL "value-paid-to-own-script"
+              USING WS-FACTORY-POLICY
                  WS-FACTORY-NAME RETURNING WS-FACT-OUT
            IF WS-FACT-OUT IS NOT EQUAL TO 1
               REJECT BECAUSE "FACTORY COIN MISSING FROM OUTPUT"
@@ -456,11 +466,11 @@
       *    195). The source permits a no-LP pool (banner, leg 1):
       *    0 == 0 conserves and passes, as in the source.
       *
-           CALL "sum-input-value-at-script"
-              USING WS-POOL-HASH WS-LP-POLICY WS-NFT-NAME
+           CALL "value-spent-of-asset"
+              USING WS-LP-POLICY WS-NFT-NAME
                  RETURNING WS-LP-IN
-           CALL "sum-output-value-at-script"
-              USING WS-POOL-HASH WS-LP-POLICY WS-NFT-NAME
+           CALL "value-paid-to-own-script"
+              USING WS-LP-POLICY WS-NFT-NAME
                  RETURNING WS-LP-OUT
            IF WS-LP-IN IS NOT EQUAL TO WS-LP-OUT
               REJECT BECAUSE "LP TOKENS NOT CONSERVED"
@@ -521,17 +531,17 @@
       *    input and own output (exact under the census). Leg 1
       *    (assertPoolValue, 229) is the recorded gap (banner).
       *
-           CALL "sum-input-value-at-script"
-              USING WS-POOL-HASH WS-A-SYM WS-A-NAME
+           CALL "value-spent-of-asset"
+              USING WS-A-SYM WS-A-NAME
                  RETURNING WS-IN-A
-           CALL "sum-input-value-at-script"
-              USING WS-POOL-HASH WS-B-SYM WS-B-NAME
+           CALL "value-spent-of-asset"
+              USING WS-B-SYM WS-B-NAME
                  RETURNING WS-IN-B
-           CALL "sum-output-value-at-script"
-              USING WS-POOL-HASH WS-A-SYM WS-A-NAME
+           CALL "value-paid-to-own-script"
+              USING WS-A-SYM WS-A-NAME
                  RETURNING WS-OUT-A
-           CALL "sum-output-value-at-script"
-              USING WS-POOL-HASH WS-B-SYM WS-B-NAME
+           CALL "value-paid-to-own-script"
+              USING WS-B-SYM WS-B-NAME
                  RETURNING WS-OUT-B
       *
       *    Leg 7, positivity (209): all four reserves stay

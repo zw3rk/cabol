@@ -6,16 +6,14 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- MINT arm fails closed: L9 per-asset mint equalities over the redeemer token-name list and zip(initialHolders, tns) holder payments are inexpressible (no runtime list scan, CBL-25; no arbitrary-Address payment probe)
-- PROPOSE arm fails closed on the continuation's empty votes map (source 195)
-- VOTE arm fails closed on the continuation's insert-vote map update (198, 202; CU-137 map gap)
-- FINISH arm fails closed on the ayes count, requiredVotes threshold and conditional law update (205-206); continuation law field unchecked
-- Token delivery expressed for PubKeyCredential recipients only; ScriptCredential rejects and staking credential is ignored (recorded strengthening vs mustPayToAddress 181)
-- == 1 input census and FIRST-output datum reads are recorded strengthenings vs findOwnInput/any-output S5 semantics (OnChain.hs 118, V2.hs 63-74)
-- Off-chain scope (schema/endpoints/contract/proposalContract/client/mkTokenName/GovError/covIdx) dropped per the on-chain subject rule
-- Net acceptance relation: strictly stronger - every arm enforces its expressible prefix then rejects; non-spending purposes reject at the TAG 1 boundary
-
-Lane uncertainties for the reviewer: 1. MintingPolicyHash's ToData instance lives in Plutus.V1.Ledger.Scripts, not vendored in the corpus tree (searched IntersectMBO/plutus@ c3077e3665ff and plutus-apps@ dbafa0ff) - the datum's mph field is read as raw 28 bytes per the accepted CU-142/CU-145 same-repo convention; under a Constr-wrapped encoding the bytes probes error and arms reject (fail-closed either way). TokenName/POSIXTime transparency was verified directly (vendored V1/Value.hs 154-170, V1/Time.hs 62-68). 2. Probe CALL table verified at working-tree HEAD (src/cps/transform.ml 3555-3658, helpers 994-1011), not the campaign base pin 2c2700dcc. 3. Parse NOT run - the work order forbids parsers/compilers; accepted-pending-route per A6; byte-level self-checks (no tabs, no trailing WS, ASCII-only, 9/9 EVALUATE, 28/28 IF, balanced bind arities, all CALL names in the dispatch table, single ACCEPT path, line-length ceiling matching CU-145's 76) ran and passed.
+- Lane w3f-cu-143-cabol (PARTIAL, Stage A): PROPOSE, VOTE and FINISH render their source legs decision-for-decision; MINT enforces its expressible prefix then fails closed on the inexpressible mint/zip legs (CBL-28(b)).
+- Own identity from Wave 3e-1 unlocks: CALL "own-script-hash" resolves the script hash from the spending ScriptInfo at runtime (no deployer placeholder); census/value legs re-keyed to count-tx-inputs-at-own-address, count-tx-outputs-at-own-script, value-spent-of-asset, value-paid-to-own-script; the hash-keyed read-output-datum-field-* probes consume the resolved hash.
+- REQUIRED-VOTES relocated as the SCRIPT-PARAMETERS entry (CBL-41); test instance pins 2 (sidecar CU-143-*.params.json, Data int). baseTokenName/initialHolders unrelocated (consumers off-chain/gapped).
+- PROPOSE (193-195): continuation votes map entry count 0 (AssocMap.empty exact); VOTE (197-202): insert-equivalence via count arithmetic + new-entry check + preservation walk (exact for overwriting AssocMap.insert); FINISH (204-206): tag-0 fold ayes + threshold + decided-law check (exact).
+- MINT gap (187-191): L9 per-asset mint equalities over the runtime redeemer token list (no list length/element primitive, CBL-25) and zip(initialHolders, tns) payments to runtime arbitrary Addresses (no address probe; value-paid-to-pubkey is PubKeyCredential-only).
+- Recorded strengthenings: == 1 whole-address input census (extra same-address input rejects); FIRST-output-at-script datum reads; PubKeyCredential-only delivery (staking credential ignored); Script-Credential recipients reject; non-Constr vote values fault fail-closed.
+- Value battery (pinned pluc, default and -O1): 17 rows, 5 ACCEPT and 12 REJECT, expect_cabol equal to expect_original on every row, 1 gap row (mint-step) + 1 purpose row.
+- Verdicts read off the Governance.hs text at dbafa0ff (the Aiken/Haskell original was not executed); non-canonical Data encodings of GovState; off-chain driver code out of scope (banner).
 
 ## pascard
 

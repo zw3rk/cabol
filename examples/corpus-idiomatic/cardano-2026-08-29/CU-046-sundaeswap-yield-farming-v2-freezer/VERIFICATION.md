@@ -8,10 +8,12 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.cabol | Contract: CU-046-SUNDAESWAP-YIELD-FARMING-V2-FREEZER | Author: W7-CU-0046-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-046-sundaeswap-yield-farming-v2-freezer` (compile default and -O1, pinned pluc per row, rc 0 = ACCEPT / rc 6 = REJECT)
+- exit: 0, failures: 0
+- rows: 2 per level (0 ACCEPT, 2 REJECT), expect_cabol == expect_original on every row
+- uplc sha256 default: 89ff8e1089426d0f49945c58254a0e4f1a0de85cc9af03787b6584b6a1ed2ea2
+- uplc sha256 -O1: 90ba4f2137f61b89d3071ab63964736415d88a155dfacd23be7a5f57721c21e3
+- artifact byte-identical (RECORDED GAP as recorded; no .cabol change this wave)
 
 ## pascard
 

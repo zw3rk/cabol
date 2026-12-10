@@ -12,6 +12,9 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.cabol | Contract: CU-228-SCALUS-MERKLE-TREE | Author: W5-CU-228-CABOL
+- Wave 3f Stage-A (2026-12-09): `scripts/run_cabol_corpus_batteries.py --unit CU-228-scalus-merkle-tree`: 11 rows x 2 levels, 0 failures; expect_cabol == expect_original on every row (pinned pluc, `--params` sidecar).
+- uplc sha256 default: e0c603808a3ab2c4f6863c424c8dd60d4414cdbba24110f0e61d31faafdebaa6
+- uplc sha256 -O1: 62e5dbaa983ab3adb90b377273d07290266196d054ae092b100a5b45171d269e
 
 ## pascard
 

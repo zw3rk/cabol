@@ -12,6 +12,9 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.cabol | Contract: CU-230-SCALUS-BILINEAR-ACCUMULATORS | Author: W5-CU-230-CABOL
+- Wave 3f Stage-A (2026-12-09): `scripts/run_cabol_corpus_batteries.py --unit CU-230-scalus-bilinear-accumulators`: 11 rows x 2 levels, 0 failures; 9 wire rows agree, 1 gap row (member-32-elements-over-capacity: source ACCEPT, artifact REJECT), 1 purpose row.
+- uplc sha256 default: d75e136b92ad4a0b3dfe8e2736da52c3dff4e0801b6b2a22015ecbbd43ed40a1
+- uplc sha256 -O1: 52014a1a3f1125ed49889c51e611c2de674c1f38da3fc90d9fc348b78456d7c9
 
 ## pascard
 

@@ -64,12 +64,12 @@
       * dex, out-index]; every element must be a well-formed pair
       * (source line 37's Pair destructure). spending_script_hash
       * is this validator's own script hash: a spending validator
-      * has no self-hash binding, so the CU-084 r2 / CU-011
-      * disclosed-placeholder spelling applies (WS-OWN-HASH VALUE
-      * SPACES; the deployer substitutes the instance hash at
-      * deployment). An unresolved placeholder makes the census
-      * read 0: any non-empty index list rejects (fail closed)
-      * and only the degenerate empty-index transaction accepts.
+      * has no self-hash binding, so the instance hash is pinned
+      * at compile time (CBL-41 SCRIPT-PARAMETERS; the Wave-3f
+      * Stage-A instance H87 = 87*28 — see SCRIPT-PARAMETERS
+      * SECTION). As deployed the census counts the instance's
+      * inputs; the pre-3f unresolved-placeholder degenerate
+      * (census 0, only empty-index accepts) is history.
       *
       * Rendered discipline (CBL-28(a) expressible-subset
       * default):
@@ -126,9 +126,9 @@
       * Against the library row as a whole no acceptance
       * relation exists to compare (pure library; disclosed
       * subject choice renders helper 1 on a spending
-      * boundary). As shipped (WS-OWN-HASH = SPACES) the
-      * census reads 0, so only the empty-index degenerate
-      * accepts.
+      * boundary). As deployed (OWN-HASH = H87) the count and
+      * ascent arms accept well-formed index lists; the three
+      * recorded gaps stay fail-open corners (PARTIAL posture).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -136,14 +136,27 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+      *    This validator's own script hash (= the rendered
+      *    helper's spending_script_hash), pinned at compile time
+      *    (CBL-41 SCRIPT-PARAMETERS, R4-P1; values from the
+      *    `cabol compile --params` deployment sidecar,
+      *    SUB-PARAM-1): a spending validator has no self-hash
+      *    binding, so the instance hash arrives from the
+      *    CU-087-*.params.json sidecar (OWN-HASH, Plutus Data
+      *    CBOR of the 28-byte hash; Stage-A instance H87 =
+      *    87*28). The pre-3f VALUE SPACES posture is history.
+      *    The bridge CALL below decodes it to bytes (the CU-019
+      *    MARKER-POLICY idiom). A sidecar value configures what
+      *    the policy checks, never what the script IS.
+       05 OWN-HASH          USAGE DATA.
        WORKING-STORAGE SECTION.
       *
-      *    This validator's own script hash (= the rendered
-      *    helper's spending_script_hash). Disclosed placeholder
-      *    (CBL-30(3)): VALUE SPACES defers initialization (the
-      *    compiler rejects a VALUE literal narrower than the
-      *    PIC X(28) width); the deployer substitutes the
-      *    instance hash.
+      *    Decoded deployment value (bridge CALL at procedure
+      *    start): the instance hash the census counts inputs
+      *    against. VALUE SPACES is only the pre-bridge initial;
+      *    the bridge overwrites it on every invocation before
+      *    any read.
        01 WS-OWN-SCRIPT.
           05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
       *
@@ -207,6 +220,12 @@
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-ONE-TO-ONE.
+      *
+      *    0. Decode the deployment parameter to bytes (the CU-019
+      *       MARKER-POLICY bridge idiom): OWN-HASH arrives as
+      *       Plutus Data (CBOR bytes) from the sidecar.
+           CALL "data-as-bytestring" USING OWN-HASH
+               RETURNING WS-OWN-HASH
       *
       *    1. The census keys the count law: WS-IN-COUNT is the
       *       number of inputs whose payment credential is the

@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-160-cabol, 2026-12-09): artifact byte-identical (fail-closed behind global/seize script-hash placeholders). Battery extended 2 -> 4 rows, all verified with the approved pluc at default and -O1 (8/8 observed == expect_cabol: 0 accept, 2 reject/reject, 1 gap, 1 purpose). The 2 new wire REJECT rows pin the redeemer dispatch. Class stays RECORDED GAP.
+
 - mkProgrammableLogicGlobal (1283-1389) dropped at the one-boundary purpose law; TransferAct legs — params decode (912-926), input aggregation (374-519), transfer proofs (947-1039), mint proofs (1073-1123), output containment (597-752) — inexpressible, recorded not rendered.
 - mkProgrammableSeize (1405-1446) dropped likewise: corresponding-pair walk and one-policy delta law (1555-1689, 1832-1947), issuer withdrawal witness (1441-1443), remaining-output containment all outside the surface.
 - Parameters globalCred/seizeCred relocated to WS- VALUE SPACES placeholders (CBL-30(3)); as shipped the artifact accepts nothing (fail-closed). — R4-P2 (2026-10-13): the compile-time parameter channel now exists (CBL-41 SCRIPT-PARAMETERS SECTION, R4-P1; values from the `cabol compile --params` deployment sidecar, SUB-PARAM-1) and is the sanctioned spelling for this deployment-configuration placeholder — a sidecar value configures what the policy checks, never what the script IS — GLOBAL-CRED/SEIZE-CRED as declared leading Data binders with the two authority credentials applied from the sidecar (external parties' credentials are configuration, not owning identity); the accepted artifact keeps its VALUE SPACES posture as history (goal §0.7; accepted-row artifacts are byte-frozen this wave — no re-expression).

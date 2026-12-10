@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-226-cabol, 2026-12-09): artifact byte-identical. Battery extended 2 -> 4 rows, all verified with the approved pluc at default and -O1 (8/8 observed == expect_cabol: 1 accept/accept, 1 reject/reject, 1 gap, 1 purpose). The new wire ACCEPT row pins the entry-free accept (empty mint -> True, peg-in.ak 115); the new wire REJECT row pins the redeemer dispatch. Class moves RECORDED GAP -> PARTIAL.
+
 - Withdrawal purpose dropped (LD-C3 one-purpose rule, CU-062 disclosure): Close NeverSwept/Duplicate and CompletePegIn reject at the MINTING-INFO TAG 0 boundary decode; their mpf.has/mpf.miss/mpf.insert, bip322.verify_keypath and config-NFT-gate legs have no locked spelling.
 - Spend handler dropped: the withdrawal-forcing stub (peg-in.ak 499-519) has no withdrawal-enumeration probe; boundary-decode reject.
 - Positive-mint filter inexpressible: the census counts entries, not signs — all-negative burn-only mints (including the real [CPI-8]/[CLR-10] burns) reject where the source's mint handler accepts; the artifact accepts only census==0, keeping its global acceptance a subset of the source's.

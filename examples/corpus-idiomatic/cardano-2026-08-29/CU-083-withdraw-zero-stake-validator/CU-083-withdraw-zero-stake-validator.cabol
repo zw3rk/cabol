@@ -49,16 +49,17 @@
       * consumer treatment). The source's doc names spending
       * validation as the helpers' application (lines 19-23).
       *
-      * Relocated parameters (CBL-30(3)):
+      * Relocated parameters (CBL-30(3), CBL-41):
       *   - withdraw_script_hash (a validator parameter with no
-      *     baked-in-constant construct on this surface) becomes
-      *     WS-WITHDRAW-SCRIPT-HASH VALUE SPACES: the deployer
-      *     substitutes the coupled stake script's 28-byte hash at
-      *     deployment (the CU-084/CU-086 spelling; VALUE SPACES
-      *     defers initialization because the compiler rejects a
-      *     VALUE literal narrower than the PIC X(28) width). As
-      *     shipped the credential equality can never hold, so the
-      *     entry rejects all transactions (fail closed).
+      *     baked-in-constant construct on this surface) arrives
+      *     from the CU-083-*.params.json deployment sidecar
+      *     (WITHDRAW-SCRIPT-HASH, decoded by the bridge CALL to
+      *     WS-WITHDRAW-SCRIPT-HASH): the deployer pins the
+      *     coupled stake script's 28-byte hash at compile time
+      *     (the CU-019/CU-084 spelling; the pre-3f VALUE SPACES
+      *     posture is history — see SCRIPT-PARAMETERS SECTION).
+      *     As deployed (H83) the credential leg fires; positions
+      *     still fail closed on missing entries.
       *   - withdraw_redeemer_index / withdrawal_index relocate to
       *     the REDEEMER as Constr 0 [withdraw_redeemer_index,
       *     withdrawal_index] — the consumer's own
@@ -132,9 +133,10 @@
       * additionally transactions the source rejects on the
       * purpose-key leg (line 57) or the callback verdict (line 63)
       * are accepted here because those legs are unchecked. As
-      * shipped (WS-WITHDRAW-SCRIPT-HASH = SPACES) it accepts
-      * nothing. Against validate_withdraw_minimal it is strictly
-      * STRONGER (the redeemer-entry existence leg is additional).
+      * deployed (WITHDRAW-SCRIPT-HASH = H83) the indexed arm
+      * accepts; only the positional/credential legs fail closed.
+      * Against validate_withdraw_minimal it is strictly STRONGER
+      * (the redeemer-entry existence leg is additional).
       *
       * Flagged for review (unexercised compositions of attested
       * forms): MAP-OF DATA key typing (parser.mly map_type DATA;
@@ -149,17 +151,31 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+      *    The pattern's withdraw_script_hash (CBL-41
+      *    SCRIPT-PARAMETERS, R4-P1; values from the `cabol
+      *    compile --params` deployment sidecar, SUB-PARAM-1): the
+      *    hash of the coupled withdrawal (staking) script whose
+      *    redeemer entry and withdrawals entry the spend requires.
+      *    A validator parameter with no baked-in-constant
+      *    construct on this surface, so the coupled stake script's
+      *    28-byte hash arrives from the CU-083-*.params.json
+      *    deployment sidecar (WITHDRAW-SCRIPT-HASH, Plutus Data
+      *    CBOR of the 28-byte hash). The Wave-3f Stage-A
+      *    deployment instance pins it to H83 (83*28); the bridge
+      *    CALL below decodes it to bytes (the CU-019
+      *    MARKER-POLICY idiom). This is the sanctioned spelling
+      *    the R4-P2 lane note calls for: a sidecar value
+      *    configures what the policy checks, never what the
+      *    script IS.
+       05 WITHDRAW-SCRIPT-HASH USAGE DATA.
        WORKING-STORAGE SECTION.
       *
-      *    The pattern's withdraw_script_hash: the hash of the
-      *    coupled withdrawal (staking) script whose redeemer entry
-      *    and withdrawals entry the spend requires. Disclosed
-      *    placeholder (CBL-30(3), the CU-084/CU-086 spelling):
-      *    VALUE SPACES defers initialization (the compiler rejects
-      *    a VALUE literal narrower than the PIC X(28) width); the
-      *    deployer substitutes the stake script's 28-byte hash at
-      *    deployment. As shipped the credential equality can never
-      *    hold and the entry rejects all (fail closed).
+      *    Decoded deployment value (bridge CALL at procedure
+      *    start): the coupled stake script's hash the credential
+      *    leg compares against. VALUE SPACES is only the
+      *    pre-bridge initial; the bridge overwrites it on every
+      *    invocation before any read.
        01 WS-COUPLED-STAKE.
           05 WS-WITHDRAW-SCRIPT-HASH PIC X(28) VALUE SPACES.
       *
@@ -235,6 +251,12 @@
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-WITHDRAW-WITH-AMOUNT.
+      *
+      *    0. Decode the deployment parameter to bytes (the CU-019
+      *       MARKER-POLICY bridge idiom): WITHDRAW-SCRIPT-HASH
+      *       arrives as Plutus Data (CBOR bytes) from the sidecar.
+           CALL "data-as-bytestring" USING WITHDRAW-SCRIPT-HASH
+               RETURNING WS-WITHDRAW-SCRIPT-HASH
       *
       *    1. Decode the relocated indices: the boundary REDEEMER
       *       is the consumer's ExampleSpendRedeemer record, Constr

@@ -8,10 +8,12 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.cabol | Contract: CU-128-MUESLISWAP-POOL | Author: W7-CU-0128-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-128-muesliswap-pool-contracts` (compile default and -O1 with --params, pinned pluc per row, rc 0 = ACCEPT / rc 6 = REJECT)
+- exit: 0, failures: 0
+- rows: 7 per level (1 ACCEPT, 4 wire REJECT, 1 gap, 1 purpose), expect_cabol == expect_original on every row
+- uplc sha256 default: a20836f4194c91efb970cd3c48da3abe03d5776a66b5dc7aaa3a4ea4723a2cfb
+- uplc sha256 -O1: 743c6b5d7a2a7d7a58b7a1064915f536396517f780b20f24b263f02f42ee481d
+- sidecar: CU-128-muesliswap-pool-contracts.params.json (NFT-POLICY 0x11*28, NFT-NAME "poolnft1", LP-POLICY 0x22*28, FACTORY-POLICY 0x33*28)
 
 ## pascard
 

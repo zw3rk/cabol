@@ -196,21 +196,28 @@
       * outputs, Run.hs 1088-1094) - so no value leg can pin the
       * payee; the identity lives in the payout output's datum.
       *
-      * Deployment placeholders (CBL-30(3), CU-084/CU-169/CU-170
-      * convention; VALUE SPACES defers initialisation because the
-      * compiler rejects a VALUE literal narrower than the PIC
-      * width):
+      * Deployment configuration (CBL-30(3); CBL-41
+      * SCRIPT-PARAMETERS, Wave 3f-A):
       *   WS-ROLE-CURRENCY - MarloweParams{rolesCurrency}
       *     (Semantics.hs 427-430), minted by the scenario's Mint
-      *     step (yaml 21-27); as shipped (28 space bytes) the role
-      *     probes read 0 and both deposit arms reject fail-closed.
+      *     step (yaml 21-27) - a compile-time SCRIPT-PARAMETERS
+      *     binder (USAGE DATA) whose deployment instance travels
+      *     in the <uid>.params.json sidecar (CBL-41; SUB-PARAM-1:
+      *     a sidecar value configures what the policy checks,
+      *     never what the script IS). Converted once at
+      *     VALIDATE-SWAP via CALL "data-as-bytestring" (the CU-104
+      *     spelling) into WS-ROLE-CUR-B for the value probes;
+      *     with the sidecar supplied both deposit arms' role legs
+      *     are live.
       *   WS-OWN-HASH - this validator's own script credential
       *     hash; no self-hash binding on this surface (the
-      *     CU-040/CU-169 spelling); as shipped the census reads 0,
-      *     so the advancing arms reject "STATE INPUT NOT FOUND"
-      *     while the stage-1 close's count == 0 leg reads 0 and
-      *     passes - the stage-1 close is decision-exact even as
-      *     shipped.
+      *     CU-040/CU-169 spelling) and genuinely identity, not
+      *     parameterizable (SUB-PARAM-1/CBL-41): the census and
+      *     continuation reads see no output at the placeholder
+      *     hash, so the advancing arms reject "STATE INPUT NOT
+      *     FOUND" while the stage-1 close's count == 0 leg reads 0
+      *     and passes - the stage-1 close is decision-exact even
+      *     as shipped. Named residual: own-identity (FAM-2).
       *   WS-PAYOUT-ADDR - the role-payout script address for this
       *     deployment (full address bytes; X(57) covers both
       *     payment-credential forms, the CU-170 spelling); as
@@ -323,6 +330,8 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 WS-ROLE-CURRENCY   USAGE DATA.
        WORKING-STORAGE SECTION.
       *    Contract constants (yaml 36-89): the two offers (yaml
       *    40-42, 53-55, multiplied out by evalValue,
@@ -340,9 +349,12 @@
        01 WS-ROLES.
           05 WS-ADA-ROLE        PIC X(12) VALUE "Ada provider".
           05 WS-OTHER-ROLE      PIC X(14) VALUE "Other provider".
-      *    Deployment placeholders (CBL-30(3)); see banner.
+      *    Deployment addresses (CBL-30(3)); see banner. The role
+      *    currency arrives via SCRIPT-PARAMETERS (converted to
+      *    WS-ROLE-CUR-B at VALIDATE-SWAP); only the own-hash stays
+      *    a VALUE SPACES placeholder (identity, SUB-PARAM-1).
        01 WS-SWAP-PARAMS.
-          05 WS-ROLE-CURRENCY   PIC X(28) VALUE SPACES.
+          05 WS-ROLE-CUR-B      PIC X(28) VALUE SPACES.
           05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
           05 WS-PAYOUT-ADDR     PIC X(57) VALUE SPACES.
       *    ADA operands for the value probes: the source's own
@@ -442,6 +454,11 @@
       *
            CALL "tx-valid-from" RETURNING WS-VALID-FROM
            CALL "tx-valid-to" RETURNING WS-VALID-TO
+      *    The role currency is deployment configuration
+      *    (SCRIPT-PARAMETERS sidecar, CBL-41); convert once for
+      *    the value probes (the CU-104 data-as-bytestring idiom).
+           CALL "data-as-bytestring" USING WS-ROLE-CURRENCY
+              RETURNING WS-ROLE-CUR-B
       *
       *    fixInterval errors the transaction when the interval
       *    ends before the state minimum time (IntervalInPastError,
@@ -580,7 +597,7 @@
       *    (Run.hs 1069-1075, 1088-1094; see banner).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-ADA-ROLE
+              USING WS-ROLE-CUR-B WS-ADA-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "ADA PROVIDER ROLE TOKEN NOT IN TX INPUTS"
@@ -705,7 +722,7 @@
       *    (Run.hs 1069-1075, 1088-1094).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-OTHER-ROLE
+              USING WS-ROLE-CUR-B WS-OTHER-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "OTHER PROVIDER ROLE TOKEN NOT IN TX INPUTS"

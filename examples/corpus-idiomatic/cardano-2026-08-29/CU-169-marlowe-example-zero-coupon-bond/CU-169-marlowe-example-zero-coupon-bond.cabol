@@ -137,35 +137,45 @@
       * refunds accounts per refundOne, Semantics.hs:594-601 -
       * empty here).
       *
-      * Deployment placeholders (CBL-30(3), CU-084/CU-212/CU-142
-      * convention; VALUE SPACES defers initialisation because the
-      * compiler rejects a VALUE literal narrower than the PIC
-      * width):
+      * Deployment configuration (CBL-30(3), CU-084/CU-212/CU-142
+      * convention; CBL-41 SCRIPT-PARAMETERS, Wave 3f-A):
       *   WS-ROLE-CURRENCY - MarloweParams{rolesCurrency}
       *     (Semantics.hs:430), minted by the scenario's Mint step
-      *     (yaml 19-25); as shipped (28 space bytes) the role
-      *     probes read 0 and both deposit arms reject fail-closed.
+      *     (yaml 19-25) - a compile-time SCRIPT-PARAMETERS binder
+      *     (USAGE DATA) whose deployment instance travels in the
+      *     <uid>.params.json sidecar (CBL-41; SUB-PARAM-1: a
+      *     sidecar value configures what the policy checks, never
+      *     what the script IS). Converted once at VALIDATE-BOND
+      *     via CALL "data-as-bytestring" (the CU-104 spelling)
+      *     into WS-ROLE-CUR-B for the value probes. With the
+      *     sidecar supplied, both deposit arms' role legs are live;
+      *     without it the compile itself refuses the unit.
       *   WS-OWN-HASH - this validator's own script credential hash;
       *     no self-hash binding on this surface (the CU-040/CU-212
-      *     spelling); as shipped the census reads 0, so the lender
-      *     arm rejects "STATE INPUT NOT FOUND" at leg 4 (its legs
-      *     1-3 reject earlier as shipped: the role probe reads 0)
-      *     while the close arms' count-zero leg reads 0 and passes
-      *     - the close arms are decision-exact even as shipped.
+      *     spelling) and genuinely identity, not parameterizable
+      *     (SUB-PARAM-1/CBL-41 forbid the parameter channel
+      *     standing in for the owning-policy identity): as shipped
+      *     the census and continuation reads see no output at the
+      *     placeholder hash, so the lender arm rejects
+      *     "STATE INPUT NOT FOUND" at leg 4 while the close arms'
+      *     count-zero leg reads 0 and passes - the close arms are
+      *     decision-exact even as shipped. Named residual:
+      *     own-identity (FAM-2).
       *
       * Keyed fail-closed legs (CBL-28(b)), after the full
       * expressible prefix:
-      *   lender-deposit arm - (a) the principal payout pin: the 50
-      *     ADA must sit at the role-payout validator with datum
+      *   lender-deposit arm - the principal payout pin: the 50 ADA
+      *     must sit at the role-payout validator with datum
       *     (rolesCurrency, BorrowerRoleToken); no probe reads an
       *     output at a non-own script address or its datum (the
       *     CU-142/CU-212 output-probe gap), and without the pin a
-      *     deposit could route the principal anywhere; (b) the
-      *     continuation datum's state tag: Constr 0 and Constr 1
-      *     share the [minTime] shape and no probe returns an
-      *     output's whole inline datum for data-constr-tag (the
-      *     CU-142 gap), so a forged Constr 0 continuation passes
-      *     the minTime restatement read.
+      *     deposit could route the principal anywhere. The
+      *     continuation datum's state tag, formerly keyed here
+      *     alongside the pin (the CU-142 whole-datum gap), is NOW
+      *     EXPRESSED (Wave 3f-A): the arm reads the continuation
+      *     output's whole inline datum via CALL "read-output-datum"
+      *     and matches Constr 1 [minTime] before the payout pin, so
+      *     a forged Constr 0 continuation rejects on the tag.
       *   borrower-deposit arm - the repayment payout pin (same gap
       *     class): without it the borrower could reclaim the 53 ADA
       *     and leave the lender unpaid - accepting would authorize
@@ -222,6 +232,8 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 WS-ROLE-CURRENCY   USAGE DATA.
        WORKING-STORAGE SECTION.
       *    Contract constants (yaml 34-83): principal, interest,
       *    repayment (AddValue folded by evalValue,
@@ -236,9 +248,12 @@
        01 WS-ROLES.
           05 WS-LENDER-ROLE     PIC X(15) VALUE "LenderRoleToken".
           05 WS-BORROWER-ROLE   PIC X(17) VALUE "BorrowerRoleToken".
-      *    Deployment placeholders (CBL-30(3)); see banner.
+      *    Deployment addresses (CBL-30(3)); see banner. The role
+      *    currency arrives via SCRIPT-PARAMETERS (converted to
+      *    WS-ROLE-CUR-B at VALIDATE-BOND); only the own-hash stays
+      *    a VALUE SPACES placeholder (identity, SUB-PARAM-1).
        01 WS-BOND-PARAMS.
-          05 WS-ROLE-CURRENCY   PIC X(28) VALUE SPACES.
+          05 WS-ROLE-CUR-B      PIC X(28) VALUE SPACES.
           05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
       *    ADA operands for the value probes: the source's own
       *    Token "" "" is ada (yaml 39-41).
@@ -262,6 +277,8 @@
        01 WS-BIND-STATE.
           05 WS-MIN-TIME        PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-OUT-MIN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-DATA       USAGE DATA.
+          05 WS-CONT-MIN        PIC S9(18) USAGE COMP-5 VALUE 0.
        01 WS-BIND-LEND.
           05 WS-D0-ACC          USAGE DATA.
           05 WS-D0-PARTY        USAGE DATA.
@@ -334,6 +351,11 @@
       *
            CALL "tx-valid-from" RETURNING WS-FROM
            CALL "tx-valid-to" RETURNING WS-TO
+      *    The role currency is deployment configuration
+      *    (SCRIPT-PARAMETERS sidecar, CBL-41); convert once for
+      *    the value probes (the CU-104 data-as-bytestring idiom).
+           CALL "data-as-bytestring" USING WS-ROLE-CURRENCY
+              RETURNING WS-ROLE-CUR-B
            EVALUATE MATCHING BOND-STATE
               WHEN CONSTR 0 (WS-MIN-TIME)
       *    Awaiting the lender deposit.
@@ -451,7 +473,7 @@
       *    1092; see banner).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-LENDER-ROLE
+              USING WS-ROLE-CUR-B WS-LENDER-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "LENDER ROLE TOKEN NOT PRESENT IN TX INPUTS"
@@ -489,6 +511,26 @@
                END-IF
            END-IF
       *
+      *    5b. The continuation datum's state tag (Wave 3f-A): the
+      *    whole inline datum of the continuation output must be
+      *    Constr 1 [minTime] - the borrower-deposit state entered
+      *    by this arm. A forged Constr 0 continuation (same
+      *    [minTime] shape, tag unchecked by the field read above)
+      *    rejects here instead of passing the restatement.
+      *
+           CALL "read-output-datum"
+              USING WS-OWN-HASH RETURNING WS-CONT-DATA
+           EVALUATE MATCHING WS-CONT-DATA
+              WHEN CONSTR 1 (WS-CONT-MIN)
+                 IF WS-CONT-MIN IS NOT EQUAL TO WS-OUT-MIN
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "CONTINUATION STATE IS NOT THE BORROWER STATE"
+           END-EVALUATE
+      *
       *    6. Conservation: the deposit adds 50000000 and the Pay
       *    to Party (Role borrower) removes it in the same step
       *    (giveMoney, Semantics.hs:577-582), so the contract's own
@@ -504,8 +546,9 @@
                REJECT BECAUSE "CONTRACT LOVELACE NOT CONSERVED"
            END-IF
       *
-      *    7. Keyed fail-closed legs (CBL-28(b)); see banner: the
-      *    principal payout pin and the continuation state tag.
+      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    principal payout pin (the continuation tag above is now
+      *    expressed).
       *
            REJECT BECAUSE "LOAN PAYOUT DELIVERY NOT EXPRESSIBLE".
       *
@@ -577,7 +620,7 @@
       *    (Run.hs:1070-1076, 1092).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-BORROWER-ROLE
+              USING WS-ROLE-CUR-B WS-BORROWER-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE

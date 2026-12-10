@@ -12,6 +12,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.cabol | Contract: CU-103-LIQUIDITY-POOL | Author: W4-CU-0103-CABOL
+- Wave 3f (lane w3f-cu-103-cabol, 2026-12-09): artifact byte-identical; `_build/default/src/cabol.exe compile <artifact>` exit 0 at default and `-O 1`, and per-row `pluc --timeout 60 <uplc> --arg <rendered ctx>` over the 7 proposed rows gives 14/14 observed == expect_cabol (harness /tmp/w3f-C1/verify_CU103.py mirrors scripts/run_cabol_corpus_batteries.py)
 
 ## pascard
 

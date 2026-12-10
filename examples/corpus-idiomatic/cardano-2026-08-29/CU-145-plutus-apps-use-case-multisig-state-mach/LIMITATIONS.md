@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-145-cabol, 2026-12-09): artifact byte-identical (Pay arm fail-closed behind keyed gaps). Battery extended 2 -> 5 rows, all verified with the approved pluc at default and -O1 (10/10 observed == expect_cabol: 0 accept, 3 reject/reject, 1 gap, 1 purpose). The 3 new wire REJECT rows pin the datum gate and the inner/outer dispatch. Class stays RECORDED GAP.
+
 - Net acceptance relation (CBL-28): every arm enforces its full expressible prefix decision-for-decision then rejects on the keyed gaps - the artifact accepts nothing the source conditionally accepts (strictly stronger); non-spending purposes reject at the TAG 1 boundary (LD-C3, CBL-04).
 - isValidProposal (source 164-165) untranslated: the redeemer-borne amount Value has no decomposition probe - keyed fail-closed reject in VALIDATE-PROPOSE.
 - not (containsPk pk pks) double-sign guard (206) untranslated: datum-borne list Data has no scan/length primitive (CBL-25) - keyed reject in VALIDATE-ADD-SIGNATURE.

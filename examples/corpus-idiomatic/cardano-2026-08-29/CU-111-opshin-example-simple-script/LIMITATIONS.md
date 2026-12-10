@@ -32,6 +32,15 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: WHEN CONSTR binds arity semantics (must a clause bind every field?) unverifiable without the parser (lane-forbidden); mitigated by binding all fields, list fields opaque (CU-017:68 precedent). IS AT OR AFTER + unqualified WS bound combines attested halves (LOCK:50-51; CU-039:151) not attested verbatim. IS BEFORE assumed strict on the effective upper bound (verb attested CU-005:128; strictness mirrors the pinned lower-bound rule). purpose=spending rests on the flag evidence above; if the controller rules the bare two-param default (minting) governs the token, it needs its ruling. TAG-less USAGE DATA OPTIONAL sum-payload spelling (SIMPLE-SCRIPT, artifact :135-138): the open decision recorded above — undefined at the base commit, needs a grammar-gate ruling; its route behaviour is unattested and unverifiable by this lane (parse forbidden). Parser not run (forbidden): locked forms are expected to be rejected by today's pre-lock route (style-guide A6) — controller verifies. reviewer token written 'queued (a senior review is pending)' matching W1 siblings CU-017/CU-039; ask's trailing clause read as instruction, not value.
 
+- Wave 3f Stage-A (2026-12-09, lane Cluster-D): compiled clean at
+  default (O3) and -O1; the TAG-less OPTIONAL sum-payload spelling,
+  the IS AT OR AFTER / IS BEFORE bound verbs and the full WHEN CONSTR
+  dispatch are exercised by a passing 5-row PARTIAL battery (2 wire
+  ACCEPTs + allof/missing-datum gaps + purpose) at both levels with
+  the pinned pluc. Bounded-depth traversal stays inexpressible
+  (CBL-25) — no new leg attempted beyond the recorded fail-closed
+  arms; class stays PARTIAL.
+
 ## cardalog
 
 - Wave 3d-3 re-expression (ADDENDUM 13(3)): authentic Prolog Horn clauses over the Phase 3d-1 surface; the retired v0.1.0 closed-world dialect is gone. PARTIAL on the 69-row original-shaped battery at -O3 and -O1 (26 accept/accept, 37 reject/reject, 6 disclosed fail-closed rows).

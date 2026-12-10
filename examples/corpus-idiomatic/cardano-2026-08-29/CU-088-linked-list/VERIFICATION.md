@@ -13,6 +13,14 @@
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.cabol | Contract: CU-088-LINKED-LIST | Author: W4-CU-0088-CABOL
 
+- Wave-3f Stage-A (2026-12-09, cluster B): re-expressed with CBL-41 SCRIPT-PARAMETERS (LIST-SCRIPT/LIST-POLICY/ROOT-KEY) + CU-088-*.params.json sidecar; INSPECT `OF` operand corrected to the DATA param (probed).
+- command: `_build/default/src/cabol.exe compile <artifact> -o <workdir>/cu088.<level>.uplc --params <sidecar>` (levels default, -O1)
+- exit: 0 both levels
+- uplc_sha256 default: 99b3e289335f820edfe520c1a11714ac68927c30357036307440d5227d07f94b
+- uplc_sha256 O1: 60e5daadbf2f15d020e81ffad1e02cbfd0f4bf608d8d86b8899efb799b342487
+- battery: /tmp/w3f-B/batteries_CU088.py (4 rows) via /tmp/w3f-B/verify_CU088.py (mirrors run_cabol_corpus_batteries.py): no-mint-update ACCEPT/ACCEPT wire, add-step ACCEPT/ACCEPT wire, staking-divergence REJECT/ACCEPT gap, minting-purpose REJECT/REJECT purpose — verifier PASS default and -O1 (8/8 rows)
+- class: PARTIAL (2 preserved wire ACCEPTs + 1 bound gap row)
+
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)

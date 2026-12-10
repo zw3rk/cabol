@@ -8,10 +8,12 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.cabol | Contract: CU-043-SUNDAESWAP-V3-CONTRACTS | Author: W7-CU-0043-CABOL
+- command: `python3 scripts/run_cabol_corpus_batteries.py --cabol _build/default/src/cabol.exe --unit CU-043-sundaeswap-v3-contracts` (compile default and -O1, pinned pluc per row, rc 0 = ACCEPT / rc 6 = REJECT)
+- exit: 0, failures: 0
+- rows: 2 per level (0 ACCEPT, 2 REJECT), expect_cabol == expect_original on every row
+- uplc sha256 default: 6a26ac470b57ea250ac09ab6749fe2df0d843af2457e18e4aaa0b0befa525d52
+- uplc sha256 -O1: 6769bef72f967deeb17c7452e0533ff552a7e0284e64daea834d9eee78ed82ee
+- artifact byte-identical (RECORDED GAP as recorded; no .cabol change this wave)
 
 ## pascard
 

@@ -204,9 +204,14 @@
       * width):
       *   WS-ROLE-CURRENCY - MarloweParams{rolesCurrency}
       *     (Semantics.hs:430), minted by the scenario's Mint
-      *     step (yaml 25-32); as shipped (28 space bytes) the role
-      *     probes read 0 and every margin/price arm rejects
-      *     fail-closed.
+      *     step (yaml 25-32) - a compile-time SCRIPT-PARAMETERS
+      *     binder (USAGE DATA) since Wave 3f-A, whose deployment
+      *     instance travels in the <uid>.params.json sidecar
+      *     (CBL-41; SUB-PARAM-1). Converted once at VALIDATE-CFD
+      *     via CALL "data-as-bytestring" (the CU-104 spelling)
+      *     into WS-ROLE-CUR-B for the value probes; with the
+      *     sidecar supplied every margin/price arm's role leg is
+      *     live.
       *   WS-OWN-HASH - this validator's own script credential
       *     hash; no self-hash binding on this surface (the
       *     CU-040/CU-169 spelling); as shipped the censuses read
@@ -214,21 +219,23 @@
       *     while the S0 close's count == 0 leg reads 0 and passes
       *     - the S0 close is decision-exact even as shipped.
       *
-      * Keyed fail-closed legs (CBL-28(b)), after the full
+      * Expressed continuation tags (Wave 3f-A), after the full
       * expressible prefix:
-      *   party-margin arm - the continuation state tag: Constr 0,
-      *     Constr 1 and Constr 2 share the [minTime] shape and no
-      *     probe returns an output's whole inline datum for
-      *     data-constr-tag (the CU-142/CU-169 gap), so a forged
-      *     skip-ahead continuation (state Constr 2 carrying only
-      *     the party margin) passes the minTime restatement read.
-      *     Accepting would authorize an unverified state
-      *     transition, so the arm rejects.
-      *   counterparty-margin arm - the same continuation-tag gap.
-      *   first-price arm - the same continuation-tag gap (a forged
-      *     differently-tagged 2-field continuation would strand
-      *     the state - no arm accepts an unrecognised state - but
-      *     the transition itself would still be unverified).
+      *   party-margin arm - the continuation state tag, EXPRESSED:
+      *     Constr 0, Constr 1 and Constr 2 share the [minTime]
+      *     shape; the arm reads the continuation output's whole
+      *     inline datum via CALL "read-output-datum" and matches
+      *     Constr 1 [minTime], so a forged skip-ahead continuation
+      *     (state Constr 2 carrying only the party margin) rejects
+      *     on the tag instead of passing the minTime restatement
+      *     read (the CU-142/CU-169 gap retired for this arm). The
+      *     arm is decision-exact and ACCEPTS with the deployment
+      *     hash substituted.
+      *   counterparty-margin, first-price arms - the continuation
+      *     tags, EXPRESSED since Wave 3f-A (CALL "read-output-datum"
+      *     + Constr 2 / Constr 3 match; the CU-142 whole-datum gap
+      *     retired for these arms): each arm is decision-exact and
+      *     ACCEPTS with the deployment hash substituted.
       *   second-price arm - the settlement payout pin: the
       *     settlement payment and the refunds must sit at the
       *     role-payout validator (see the settlement mapping);
@@ -248,12 +255,10 @@
       *     arm's continuation reads.
       *
       * Multi-input disclosure: a Marlowe transaction carries a
-      * list of inputs (Semantics.hs:758-790); any source-accepted
-      * multi-input transaction for this contract must include at
-      * least one margin deposit or price choice, so it lands in
-      * an arm that rejects on its keyed leg - the model's
-      * one-redeemer-per-transaction pinning does not weaken the
-      * relation below.
+      * list of inputs (Semantics.hs:758-790); the model pins one
+      * redeemer input per transaction and each modeled single
+      * input is decided exactly by its arm. Batched multi-input
+      * executions are outside the model.
       *
       * ADA-only value note: the conservation and margin probes
       * read the lovelace component (the CU-040 ADA-only gap
@@ -266,19 +271,24 @@
       * span and the pre-timeout useless-transaction error
       * (Semantics.hs:821-822) both rejecting, and the accounts
       * empty so no refund pin exists - neither weaker nor
-      * stronger. Every other arm enforces its expressible prefix
-      * decision-for-decision and then rejects on its keyed leg,
-      * so with the deployment constants substituted the artifact
-      * is strictly stronger than the source: it accepts nothing
-      * the source conditionally accepts, and never accepts a
-      * transaction the source rejects. As shipped (placeholder
-      * values) the advancing arms and the funded closes reject
-      * fail-closed and the S0 close stays exact. In every
-      * configuration the artifact is never weaker than the
-      * source: a present-but-malformed state or redeemer
-      * additionally rejects at the LINKAGE boundary (LD-C3 atomic
-      * decode) where Marlowe's decoder would fail the transaction
-      * equivalently.
+      * stronger. The two margin arms and the first-price arm are
+      * decision-exact (fence, input/choice equality and bounds,
+      * role presence, census, continuation tag + restatement,
+      * conservation) and ACCEPT with the deployment hash
+      * substituted. The second-price arm and the funded closes
+      * enforce their expressible prefix decision-for-decision and
+      * then reject on their keyed settlement/refund pins, so with
+      * the deployment constants substituted the artifact accepts
+      * nothing the source rejects on any expressed comparison,
+      * and is weaker only where the source's exactness is not
+      * readable in this pin (settlement/refund delivery datum and
+      * exactness). As shipped (own-hash placeholder) the
+      * advancing arms reject fail-closed on the census and the S0
+      * close stays exact. In every configuration the artifact is
+      * never weaker than the source: a present-but-malformed
+      * state or redeemer additionally rejects at the LINKAGE
+      * boundary (LD-C3 atomic decode) where Marlowe's decoder
+      * would fail the transaction equivalently.
       *
       * Surface compositions flagged for review: EVALUATE MATCHING
       * nested inside WHEN branches and applied to the REDEEMER
@@ -298,6 +308,8 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 WS-ROLE-CURRENCY   USAGE DATA.
        WORKING-STORAGE SECTION.
       *    Contract constants (yaml 41-182): the two margins
       *    (yaml 45, 56), the shared choice bounds (yaml 68-70,
@@ -326,7 +338,7 @@
           05 WS-SECOND-NAME     PIC X(22) VALUE "Price in second window".
       *    Deployment placeholders (CBL-30(3)); see banner.
        01 WS-CFD-PARAMS.
-          05 WS-ROLE-CURRENCY   PIC X(28) VALUE SPACES.
+          05 WS-ROLE-CUR-B      PIC X(28) VALUE SPACES.
           05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
       *    ADA operands for the value probes: the source's own
       *    Token "" "" is ada (yaml 46-49, 57-60, 122-124,
@@ -356,6 +368,9 @@
           05 WS-FIRST-PRICE     PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-OUT-MIN         PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-OUT-PRICE       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-DATA       USAGE DATA.
+          05 WS-CONT-MIN        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-PRICE      PIC S9(18) USAGE COMP-5 VALUE 0.
        01 WS-BIND-DEP-A.
           05 WS-A-ACC           USAGE DATA.
           05 WS-A-PARTY         USAGE DATA.
@@ -444,6 +459,11 @@
       *
            CALL "tx-valid-from" RETURNING WS-FROM
            CALL "tx-valid-to" RETURNING WS-TO
+      *    The role currency is deployment configuration
+      *    (SCRIPT-PARAMETERS sidecar, CBL-41); convert once for
+      *    the value probes (the CU-104 data-as-bytestring idiom).
+           CALL "data-as-bytestring" USING WS-ROLE-CURRENCY
+              RETURNING WS-ROLE-CUR-B
            EVALUATE MATCHING CFD-STATE
               WHEN CONSTR 0 (WS-MIN-TIME)
       *    Awaiting the party margin.
@@ -618,7 +638,7 @@
       *    1090-1093; see banner).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-PARTY-ROLE
+              USING WS-ROLE-CUR-B WS-PARTY-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "PARTY ROLE TOKEN NOT PRESENT IN TX INPUTS"
@@ -672,10 +692,23 @@
                REJECT BECAUSE "MARGIN DEPOSIT NOT CARRIED BY THE SCRIPT"
            END-IF
       *
-      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
-      *    continuation state tag.
+      *    7. The continuation datum's state tag (Wave 3f-A): the
+      *    whole inline datum of the continuation output must be
+      *    Constr 1 [minTime] - the counterparty-margin state
+      *    entered by this arm.
       *
-           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+           CALL "read-output-datum"
+              USING WS-OWN-HASH RETURNING WS-CONT-DATA
+           EVALUATE MATCHING WS-CONT-DATA
+              WHEN CONSTR 1 (WS-CONT-MIN)
+                 IF WS-CONT-MIN IS NOT EQUAL TO WS-OUT-MIN
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "CONTINUATION STATE IS NOT THE COUNTERPARTY STATE"
+           END-EVALUATE.
       *
        CHECK-COUNTERPARTY-DEPOSIT.
       *
@@ -741,7 +774,7 @@
       *    (Run.hs:1069-1076, 1090-1093).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-CP-ROLE
+              USING WS-ROLE-CUR-B WS-CP-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE
@@ -794,10 +827,23 @@
                REJECT BECAUSE "MARGIN DEPOSIT NOT CARRIED BY THE SCRIPT"
            END-IF
       *
-      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
-      *    continuation state tag.
+      *    7. The continuation datum's state tag (Wave 3f-A): the
+      *    whole inline datum of the continuation output must be
+      *    Constr 2 [minTime] - the first-price state entered by
+      *    this arm.
       *
-           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+           CALL "read-output-datum"
+              USING WS-OWN-HASH RETURNING WS-CONT-DATA
+           EVALUATE MATCHING WS-CONT-DATA
+              WHEN CONSTR 2 (WS-CONT-MIN)
+                 IF WS-CONT-MIN IS NOT EQUAL TO WS-OUT-MIN
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "CONTINUATION STATE IS NOT THE FIRST-PRICE STATE"
+           END-EVALUATE.
       *
        CHECK-FIRST-PRICE.
       *
@@ -863,7 +909,7 @@
       *    (Run.hs:1069-1076, 1090-1093).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-ORACLE-ROLE
+              USING WS-ROLE-CUR-B WS-ORACLE-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "ORACLE ROLE TOKEN NOT PRESENT IN TX INPUTS"
@@ -920,10 +966,27 @@
                REJECT BECAUSE "CHOICE MUST NOT MOVE CONTRACT VALUE"
            END-IF
       *
-      *    8. Keyed fail-closed leg (CBL-28(b)); see banner: the
-      *    continuation state tag.
+      *    8. The continuation datum's state tag (Wave 3f-A): the
+      *    whole inline datum of the continuation output must be
+      *    Constr 3 [minTime, firstPrice] - the second-price state
+      *    entered by this arm, carrying the just-chosen price.
       *
-           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+           CALL "read-output-datum"
+              USING WS-OWN-HASH RETURNING WS-CONT-DATA
+           EVALUATE MATCHING WS-CONT-DATA
+              WHEN CONSTR 3 (WS-CONT-MIN, WS-CONT-PRICE)
+                 IF WS-CONT-MIN IS NOT EQUAL TO WS-OUT-MIN
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+                 IF WS-CONT-PRICE IS NOT EQUAL TO WS-OUT-PRICE
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "CONTINUATION STATE IS NOT THE SECOND-PRICE STATE"
+           END-EVALUATE.
       *
        CHECK-SECOND-PRICE.
       *
@@ -981,7 +1044,7 @@
       *    1069-1076, 1090-1093).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-ORACLE-ROLE
+              USING WS-ROLE-CUR-B WS-ORACLE-ROLE
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "ORACLE ROLE TOKEN NOT PRESENT IN TX INPUTS"

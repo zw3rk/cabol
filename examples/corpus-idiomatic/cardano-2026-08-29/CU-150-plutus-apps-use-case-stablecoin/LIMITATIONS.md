@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-150-cabol, 2026-12-09): artifact byte-identical (prefix-then-reject arms). Battery extended 2 -> 6 rows, all verified with the approved pluc at default and -O1 (12/12 observed == expect_cabol: 0 accept, 4 reject/reject, 1 gap, 1 purpose). The 4 new wire REJECT rows pin the datum gate and the bank-state/input/action dispatch. Class stays RECORDED GAP.
+
 - Rational reserve accounting inexpressible (CBL-25 integers-only): reserves update round(fees+price*amount) 297/303, calcFees 252-260, nominal prices 227-243, liabilities 171-179, equity 181-190, min/max reserve band 342-348 — fail-closed (CBL-28(b)); no integer approximation restated (A2, the CU-104 sum-substitute reasoning)
 - Keyed-gap consumers riding the rational gap: NegativeReserves/NegativeLiabilities/NegativeEquity 337-340, the La continuation value leg (valuePaidTo >= assetClassValue base newReserves, V2.hs:109-125), and the continuation datum's reserves field 0
 - Continuation-datum constr tag not checkable: read-output-datum-field-* indexes payload fields positionally without checking the tag (transform_v3_helpers.ml:4699-4772), so a non-Constr-0 forgery with matching field positions would pass where the source's whole-datum equality (V2.hs:119-120) rejects — the CU-142 tag-gap class; fail-closed

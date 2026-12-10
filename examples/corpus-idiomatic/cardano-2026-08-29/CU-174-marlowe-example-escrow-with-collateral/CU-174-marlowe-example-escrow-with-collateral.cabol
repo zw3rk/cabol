@@ -246,20 +246,27 @@
       * refunds the full 10000000/20000000/70000000 the state
       * holds.
       *
-      * Deployment placeholders (CBL-30(3), CU-084/CU-146/CU-169
-      * convention; VALUE SPACES defers initialisation because the
-      * compiler rejects a VALUE literal narrower than the PIC
-      * width):
+      * Deployment configuration (CBL-30(3); CBL-41
+      * SCRIPT-PARAMETERS, Wave 3f-A):
       *   WS-ROLE-CURRENCY - MarloweParams{rolesCurrency}
       *     (Semantics.hs:430), minted by the scenario's Mint step
-      *     (yaml 25-32); as shipped (28 space bytes) the role
-      *     probes read 0 and every deposit/choice arm rejects
-      *     fail-closed.
+      *     (yaml 25-32) - a compile-time SCRIPT-PARAMETERS binder
+      *     (USAGE DATA) whose deployment instance travels in the
+      *     <uid>.params.json sidecar (CBL-41; SUB-PARAM-1: a
+      *     sidecar value configures what the policy checks, never
+      *     what the script IS). Converted once at VALIDATE-ESCROW
+      *     via CALL "data-as-bytestring" (the CU-104 spelling)
+      *     into WS-ROLE-CUR-B for the value probes; with the
+      *     sidecar supplied every deposit/choice arm's role leg is
+      *     live.
       *   WS-OWN-HASH - this validator's own script credential
       *     hash; no self-hash binding on this surface (the
-      *     CU-040/CU-169 spelling); as shipped the censuses read
-      *     0, so the advancing arms reject "STATE INPUT NOT FOUND"
-      *     while the close arms' count-zero leg reads 0 and passes.
+      *     CU-040/CU-169 spelling) and genuinely identity, not
+      *     parameterizable (SUB-PARAM-1/CBL-41): as shipped the
+      *     censuses read 0, so the advancing arms reject "STATE
+      *     INPUT NOT FOUND" while the close arms' count-zero leg
+      *     reads 0 and passes. Named residual: own-identity
+      *     (FAM-2).
       *   WS-PAYOUT-ADDR - the role-payout script address for
       *     this deployment (full address bytes; X(57) covers both
       *     payment-credential forms, the CU-170 spelling); as
@@ -296,17 +303,17 @@
       * should reconcile the two delivery stories (CBL-29
       * cross-language consistency) at review.
       *
-      * Keyed fail-closed legs (CBL-28(b)), after the full
-      * expressible prefix:
-      *   seller-collateral, buyer-collateral, price and report
-      *     arms - the continuation state tag: the five states
-      *     share the [minTime] shape and no probe returns an
-      *     output's whole inline datum for data-constr-tag (the
-      *     CU-142/CU-169 gap), so a forged skip-ahead continuation
-      *     (state Constr 2 carrying only the seller collateral)
-      *     passes the minTime restatement read. Accepting would
-      *     authorize an unverified state transition, so each arm
-      *     rejects.
+      * Continuation state tags, EXPRESSED (Wave 3f-A): the
+      * five states share the [minTime] shape, but each advancing
+      * arm now reads the continuation output's whole inline datum
+      * via CALL "read-output-datum" and matches its Constr tag
+      * (1/2/3 for the three deposits, 4 for the report step) - a
+      * forged skip-ahead continuation (state Constr 2 carrying
+      * only the seller collateral) rejects on the tag instead of
+      * passing the minTime restatement read (the CU-142 whole-datum
+      * gap retired for these arms). The funded closes and the
+      * choice-close payout legs keep their keyed attribution pins
+      * (CBL-28(b)); see the delivery section.
       *   Recorded narrowing (disclosed, not silent): the
       *     count/read-output probes are instance-blind over
       *     outputs at this script (the CU-142 first-output
@@ -314,13 +321,11 @@
       *     arm's continuation reads.
       *
       * Multi-input disclosure: a Marlowe transaction carries a
-      * list of inputs (Semantics.hs:758-790); any source-accepted
-      * multi-input transaction for this contract must include at
-      * least one deposit or choice, so it lands in an arm that
-      * rejects on its keyed leg - the model's
-      * one-redeemer-per-transaction pinning does not weaken the
-      * relation below. (The choreography itself never batches:
-      * one Prepare input per step, yaml 177-294.)
+      * list of inputs (Semantics.hs:758-790); the model pins one
+      * redeemer input per transaction and each modeled single
+      * input is decided exactly by its arm. Batched multi-input
+      * executions are outside the model (the choreography itself
+      * never batches: one Prepare input per step, yaml 177-294).
       *
       * ADA-only value note: the conservation and payout probes
       * read the lovelace component (the CU-040 ADA-only gap
@@ -332,27 +337,29 @@
       * CU-169/CU-171 spelling) and the closing arms pin absolute
       * totals only as >= (disclosed above).
       *
-      * Net acceptance relation (CBL-28): as shipped (placeholder
-      * SPACES) every arm rejects except the stage-1 timeout close,
-      * which is decision-exact - strictly stronger overall. With
-      * the deployment constants substituted: the stage-1 close is
+      * Net acceptance relation (CBL-28): as shipped (own-hash
+      * placeholder) every arm rejects except the stage-1 timeout
+      * close, which is decision-exact - strictly stronger overall.
+      * With the deployment hash substituted: the stage-1 close is
       * decision-exact against the semantics (fences exact per
       * Types.hs:154-155 + Semantics.hs:620-630, accounts empty so
-      * no refund pin exists) - neither weaker nor stronger. Every
-      * other arm enforces its expressible prefix
-      * decision-for-decision (fence, input equality, bounds,
-      * role presence, census, continuation restatement,
-      * conservation) and then rejects on its keyed leg (advancing
-      * arms) or accepts on the one-directional delivery legs
-      * (funded closes) - so it never accepts a transaction the
-      * source rejects on any expressed comparison, and is weaker
-      * only where the source's exactness is not readable in this
-      * pin (payout datum, ADA split, refund exactness). A
+      * no refund pin exists) - neither weaker nor stronger. The
+      * three deposit arms and the report arm are decision-exact
+      * (fence, input equality, bounds, role presence, census,
+      * continuation tag + minTime restatement, conservation) and
+      * ACCEPT - neither weaker nor stronger. The funded closes
+      * and the choice closes enforce their expressible prefix
+      * decision-for-decision and accept on the one-directional
+      * delivery legs - so the artifact never accepts a transaction
+      * the source rejects on any expressed comparison, and is
+      * weaker only where the source's exactness is not readable in
+      * this pin (payout datum, ADA split, refund exactness). A
       * present-but-malformed state or redeemer additionally
       * rejects at the LINKAGE boundary (LD-C3 atomic decode)
       * where Marlowe's decoder would fail the transaction
-      * equivalently. Batched multi-input transactions reject
-      * here where the source accepts them (stronger there).
+      * equivalently. Batched multi-input transactions are outside
+      * the one-redeemer-per-transaction model (the choreography
+      * never batches: one Prepare input per step, yaml 177-294).
       *
       * Surface compositions flagged for review: EVALUATE MATCHING
       * nested inside WHEN branches and applied to the REDEEMER
@@ -376,6 +383,8 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 WS-ROLE-CURRENCY   USAGE DATA.
        WORKING-STORAGE SECTION.
       *    Contract constants (yaml 39-149): the collaterals
       *    (yaml 43, 54), the price (yaml 65), the dispute fee
@@ -418,9 +427,12 @@
           05 WS-REPORT-NAME     PIC X(14) VALUE "Report problem".
           05 WS-CONFIRM-NAME    PIC X(15) VALUE "Confirm problem".
           05 WS-DISPUTE-NAME    PIC X(15) VALUE "Dispute problem".
-      *    Deployment placeholders (CBL-30(3)); see banner.
+      *    Deployment addresses (CBL-30(3)); see banner. The role
+      *    currency arrives via SCRIPT-PARAMETERS (converted to
+      *    WS-ROLE-CUR-B at VALIDATE-ESCROW); only the own-hash
+      *    stays a VALUE SPACES placeholder (identity, SUB-PARAM-1).
        01 WS-ESCROW-PARAMS.
-          05 WS-ROLE-CURRENCY   PIC X(28) VALUE SPACES.
+          05 WS-ROLE-CUR-B      PIC X(28) VALUE SPACES.
           05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
           05 WS-PAYOUT-ADDR     PIC X(57) VALUE SPACES.
       *    ADA operands for the value probes: the source's own
@@ -438,6 +450,8 @@
           05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-OUT-MIN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-DATA       USAGE DATA.
+          05 WS-CONT-MIN        PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-EXPECTED        PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-PAYOUT-ADA      PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-PAYOUT-TOKEN    PIC S9(18) USAGE COMP-5 VALUE 0.
@@ -562,6 +576,11 @@
       *
            CALL "tx-valid-from" RETURNING WS-FROM
            CALL "tx-valid-to" RETURNING WS-TO
+      *    The role currency is deployment configuration
+      *    (SCRIPT-PARAMETERS sidecar, CBL-41); convert once for
+      *    the value probes (the CU-104 data-as-bytestring idiom).
+           CALL "data-as-bytestring" USING WS-ROLE-CURRENCY
+              RETURNING WS-ROLE-CUR-B
            EVALUATE MATCHING ESCROW-STATE
               WHEN CONSTR 0 (WS-MIN-TIME)
       *    Awaiting the seller collateral (accounts empty).
@@ -839,10 +858,23 @@
                REJECT BECAUSE "COLLATERAL DEPOSIT NOT CARRIED BY THE SCRIPT"
            END-IF
       *
-      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
-      *    continuation state tag.
+      *    7. The continuation datum's state tag (Wave 3f-A): the
+      *    whole inline datum of the continuation output must be
+      *    Constr 1 [minTime] - the buyer-collateral state entered
+      *    by this arm; the minTime payload was restated above.
       *
-           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+           CALL "read-output-datum"
+              USING WS-OWN-HASH RETURNING WS-CONT-DATA
+           EVALUATE MATCHING WS-CONT-DATA
+              WHEN CONSTR 1 (WS-CONT-MIN)
+                 IF WS-CONT-MIN IS NOT EQUAL TO WS-OUT-MIN
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "CONTINUATION STATE IS NOT THE BUYER STATE"
+           END-EVALUATE.
       *
        CHECK-BUYER-COLLATERAL.
       *
@@ -926,10 +958,23 @@
                REJECT BECAUSE "COLLATERAL DEPOSIT NOT CARRIED BY THE SCRIPT"
            END-IF
       *
-      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
-      *    continuation state tag.
+      *    7. The continuation datum's state tag (Wave 3f-A): the
+      *    whole inline datum of the continuation output must be
+      *    Constr 2 [minTime] - the price state entered by this arm;
+      *    the minTime payload was restated above.
       *
-           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+           CALL "read-output-datum"
+              USING WS-OWN-HASH RETURNING WS-CONT-DATA
+           EVALUATE MATCHING WS-CONT-DATA
+              WHEN CONSTR 2 (WS-CONT-MIN)
+                 IF WS-CONT-MIN IS NOT EQUAL TO WS-OUT-MIN
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "CONTINUATION STATE IS NOT THE PRICE STATE"
+           END-EVALUATE.
       *
        CHECK-PRICE-DEPOSIT.
       *
@@ -1017,10 +1062,23 @@
                REJECT BECAUSE "PRICE DEPOSIT NOT CARRIED BY THE SCRIPT"
            END-IF
       *
-      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
-      *    continuation state tag.
+      *    7. The continuation datum's state tag (Wave 3f-A): the
+      *    whole inline datum of the continuation output must be
+      *    Constr 3 [minTime] - the notice state entered by this
+      *    arm; the minTime payload was restated above.
       *
-           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+           CALL "read-output-datum"
+              USING WS-OWN-HASH RETURNING WS-CONT-DATA
+           EVALUATE MATCHING WS-CONT-DATA
+              WHEN CONSTR 3 (WS-CONT-MIN)
+                 IF WS-CONT-MIN IS NOT EQUAL TO WS-OUT-MIN
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "CONTINUATION STATE IS NOT THE NOTICE STATE"
+           END-EVALUATE.
       *
        CHECK-ALRIGHT.
       *
@@ -1077,13 +1135,13 @@
                REJECT BECAUSE "REFUND TOTAL SHORT AT THE ROLE PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-SELLER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-SELLER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "SELLER ROLE TOKEN NOT AT PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-BUYER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-BUYER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "BUYER ROLE TOKEN NOT AT PAYOUT"
@@ -1136,10 +1194,23 @@
                REJECT BECAUSE "INTERNAL PAY MUST NOT MOVE ESCROW VALUE"
            END-IF
       *
-      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
-      *    continuation state tag.
+      *    7. The continuation datum's state tag (Wave 3f-A): the
+      *    whole inline datum of the continuation output must be
+      *    Constr 4 [minTime] - the response state entered by this
+      *    arm; the minTime payload was restated above.
       *
-           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+           CALL "read-output-datum"
+              USING WS-OWN-HASH RETURNING WS-CONT-DATA
+           EVALUATE MATCHING WS-CONT-DATA
+              WHEN CONSTR 4 (WS-CONT-MIN)
+                 IF WS-CONT-MIN IS NOT EQUAL TO WS-OUT-MIN
+                     REJECT BECAUSE
+                         "CONTINUATION DATUM FIELDS DISAGREE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "CONTINUATION STATE IS NOT THE RESPONSE STATE"
+           END-EVALUATE.
       *
        CHECK-CONFIRM.
       *
@@ -1181,13 +1252,13 @@
                REJECT BECAUSE "REFUND TOTAL SHORT AT THE ROLE PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-SELLER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-SELLER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "SELLER ROLE TOKEN NOT AT PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-BUYER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-BUYER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "BUYER ROLE TOKEN NOT AT PAYOUT"
@@ -1242,13 +1313,13 @@
                REJECT BECAUSE "DISPUTE DELIVERY SHORT AT THE ROLE PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-MEDIATOR-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-MEDIATOR-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "MEDIATOR ROLE TOKEN NOT AT PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-BUYER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-BUYER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "BUYER ROLE TOKEN NOT AT PAYOUT"
@@ -1307,7 +1378,7 @@
                REJECT BECAUSE "REFUND TOTAL SHORT AT THE ROLE PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-SELLER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-SELLER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "SELLER ROLE TOKEN NOT AT PAYOUT"
@@ -1339,13 +1410,13 @@
                REJECT BECAUSE "REFUND TOTAL SHORT AT THE ROLE PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-SELLER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-SELLER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "SELLER ROLE TOKEN NOT AT PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-BUYER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-BUYER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "BUYER ROLE TOKEN NOT AT PAYOUT"
@@ -1377,13 +1448,13 @@
                REJECT BECAUSE "REFUND TOTAL SHORT AT THE ROLE PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-SELLER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-SELLER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "SELLER ROLE TOKEN NOT AT PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-BUYER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-BUYER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "BUYER ROLE TOKEN NOT AT PAYOUT"
@@ -1418,13 +1489,13 @@
                REJECT BECAUSE "REFUND TOTAL SHORT AT THE ROLE PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-SELLER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-SELLER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "SELLER ROLE TOKEN NOT AT PAYOUT"
            END-IF
            CALL "sum-output-value-at-address"
-              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-BUYER-TOKEN
+              USING WS-PAYOUT-ADDR WS-ROLE-CUR-B WS-BUYER-TOKEN
                  RETURNING WS-PAYOUT-TOKEN
            IF WS-PAYOUT-TOKEN IS LESS THAN 1
                REJECT BECAUSE "BUYER ROLE TOKEN NOT AT PAYOUT"
@@ -1589,7 +1660,7 @@
       *    be among the spent inputs (Run.hs:1069-1076, 1090-1093).
       *
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-BUYER-TOKEN
+              USING WS-ROLE-CUR-B WS-BUYER-TOKEN
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "BUYER ROLE TOKEN NOT SPENT"
@@ -1597,7 +1668,7 @@
       *
        CHECK-ROLE-SELLER.
            CALL "value-spent-of-asset"
-              USING WS-ROLE-CURRENCY WS-SELLER-TOKEN
+              USING WS-ROLE-CUR-B WS-SELLER-TOKEN
                  RETURNING WS-ROLE-QTY
            IF WS-ROLE-QTY IS LESS THAN 1
                REJECT BECAUSE "SELLER ROLE TOKEN NOT SPENT"

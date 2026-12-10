@@ -47,17 +47,17 @@
       *
       * Instantiations on the locked surface (CBL-30(3)):
       *   - root (the expected 32-byte tree root) is the
-      *     baked-in constant of a deployment. Relocating it
-      *     to the datum would let the datum owner retarget
-      *     the accepted set (a trust-model change; the
-      *     CU-085 argument), so the disclosed-placeholder
-      *     spelling applies: WS-ROOT-HASH PIC X(32) VALUE
-      *     SPACES defers initialization to deployment (the
-      *     compiler rejects a VALUE literal narrower than the
-      *     PIC width, #151). The deployer substitutes the
-      *     tree root; until then the entry rejects all but a
-      *     computationally infeasible blake2b_256 collision
-      *     with 32 space bytes (fail closed).
+      *     validator-instance parameter of the source (the
+      *     class is constructed with its root): it is declared
+      *     as the SCRIPT-PARAMETERS entry ROOT (CBL-41) and
+      *     supplied at compile time from the deployment
+      *     sidecar CU-228-*.params.json (Plutus Data CBOR, a
+      *     32-byte ByteString). Relocating it to the datum
+      *     would let the datum owner retarget the accepted set
+      *     (a trust-model change; the CU-085 argument), so it
+      *     stays a compile-time constant of the deployment —
+      *     it configures what the script checks, never what
+      *     the script is.
       *   - element and proof (the caller's runtime inputs)
       *     relocate to the REDEEMER (the CU-087 indices
       *     precedent). The source defines no redeemer type
@@ -133,9 +133,8 @@
       * D + 1 blake2b_256 calls and the root equality are
       * reproduced exactly, and an empty proof computes the
       * bare leaf hash exactly as merkleUp's base case does.
-      * As shipped (WS-ROOT-HASH = SPACES) it accepts nothing
-      * (fail closed) until the deployer substitutes the
-      * root.
+      * With the sidecar root the artifact is exactly that
+      * instantiation.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -143,15 +142,15 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 ROOT USAGE DATA.
        WORKING-STORAGE SECTION.
       *
       *    The expected 32-byte tree root (source root
-      *    parameter). Deployment placeholder per CBL-30(3):
-      *    VALUE SPACES defers initialization (#151
-      *    VALUE-width check); the deployer substitutes the
-      *    tree root at deployment.
+      *    parameter), unwrapped from the SCRIPT-PARAMETERS
+      *    entry ROOT.
        01 WS-MERKLE-ROOT.
-          05 WS-ROOT-HASH      PIC X(32) VALUE SPACES.
+          05 WS-ROOT-HASH      PIC X(32).
       *
       *    Redeemer bind targets (see banner): Constr 0
       *    [element, proof]. Nominal-width byte carriers (the
@@ -225,6 +224,8 @@
       *    4. the computed root must equal the deployment
       *       root (source require, line 35).
       *
+           CALL "data-as-bytestring" USING ROOT
+               RETURNING WS-ROOT-HASH
            EVALUATE MATCHING REDEEMER
               WHEN CONSTR 0 (WS-ELEMENT, WS-PROOF)
                  MOVE FUNCTION BLAKE2B-256(WS-ELEMENT)

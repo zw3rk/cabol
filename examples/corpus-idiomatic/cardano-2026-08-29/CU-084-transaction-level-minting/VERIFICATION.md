@@ -20,6 +20,14 @@
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.cabol | Contract: CU-084-TX-LEVEL-MINTING | Author: PILOT-CU-0084-CABOL
 
+- Wave-3f Stage-A (2026-12-09, cluster B): re-expressed with CBL-41 SCRIPT-PARAMETERS (COUPLED-POLICY) + CU-084-*.params.json sidecar.
+- command: `_build/default/src/cabol.exe compile <artifact> -o <workdir>/cu084.<level>.uplc --params <sidecar>` (levels default, -O1)
+- exit: 0 both levels
+- uplc_sha256 default: b83206a74a5245e56e6b23ff6ac3437bc9b434b8faeb0f1ee5fb6868c12f
+- uplc_sha256 O1: 990f2c35dc15e525ff25aa80ad7dfdcc10bcfed2e029be2db5ff58e4c
+- battery: /tmp/w3f-B/batteries_CU084.py (5 rows) via /tmp/w3f-B/verify_CU084.py (mirrors run_cabol_corpus_batteries.py): coupled-mint-present ACCEPT/ACCEPT wire, coupled-burn-present ACCEPT/ACCEPT wire, no-coupled-mint REJECT/REJECT wire, empty-mint REJECT/REJECT wire, minting-purpose REJECT/REJECT purpose — verifier PASS default and -O1 (10/10 rows)
+- class: FAITHFUL (2 wire ACCEPTs + 3 wire REJECTs, zero gap rows)
+
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)

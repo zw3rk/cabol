@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-213-cabol, 2026-12-09): artifact byte-identical (genesis legs at the LD-C3 boundary). Battery extended 2 -> 5 rows, all verified with the approved pluc at default and -O1 (10/10 observed == expect_cabol: 0 accept, 3 reject/reject, 1 gap, 1 purpose). The 3 new wire REJECT rows pin the datum gate and the state/redeemer dispatch. Class stays RECORDED GAP.
+
 - Mint entry (init) unrenderable at the LD-C3 purpose boundary — all genesis legs (exact-mint equality 111-117, nursery/root output shapes 124-140, genesis CID honesty 146-152, ver/metadata pins 154-158) dropped; every mint rejects at boundary decode.
 - State-token custody (source 186/191-193/274/278-282/356/365-368/373/383) IS enforced: sum-input-value-at-script / sum-output-value-at-script (registered at the campaign base commit; current tree src/cps/transform.ml 3617/3625; the CU-007/CU-131 idiom) fold the (policy, name) amount across all inputs/outputs at the script address — == 1 for the spent root (186) and leaf (274) markers and their continuing outputs (191-193, 278-282), == remaining for the nursery input (356), and == remaining on hatch outputs (373's ==1 + 383's ==remaining-1 restated only as the conservation sum 1 + (remaining-1), not per output). Remaining custody gap: the reference-input value probe (218) is genuinely absent from the registry, so the leaves commit REFERENCES are not custody-checked.
 - commit's leaf-sync legs (source 204-235): redeemer-carried ref indices vs compile-time-literal probe indices, the missing reference-input value probe (218), and the strict-ascending position discipline are not restated; the redeemer payload is bound but feeds no probe (CU-024 convention).

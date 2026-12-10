@@ -12,6 +12,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.cabol | Contract: CU-114-STEAK-PROTOCOL | Author: W7-CU-0114-CABOL
+- Wave 3f (lane w3f-cu-114-cabol, 2026-12-09): artifact byte-identical; `_build/default/src/cabol.exe compile <artifact>` exit 0 at default and `-O 1`, and per-row `pluc --timeout 60 <uplc> --arg <rendered ctx>` over the 6 proposed rows gives 12/12 observed == expect_cabol (harness /tmp/w3f-C1/verify_CU114.py mirrors scripts/run_cabol_corpus_batteries.py)
 
 ## pascard
 

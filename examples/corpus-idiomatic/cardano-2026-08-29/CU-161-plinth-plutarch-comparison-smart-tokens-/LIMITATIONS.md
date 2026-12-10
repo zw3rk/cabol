@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- Wave 3f (lane w3f-cu-161-cabol, 2026-12-09): artifact byte-identical (TransferAct necessary-conditions only; SeizeAct keyed). Battery extended 2 -> 5 rows, all verified with the approved pluc at default and -O1 (10/10 observed == expect_cabol: 0 accept, 3 reject/reject, 1 gap, 1 purpose). The 3 new wire REJECT rows pin the global dispatch and the SeizeAct arm. Class stays RECORDED GAP.
+
 - mkProgrammableLogicBase (source:1037-1058) not rendered — dropped subject per CBL-29, disclosed in banner; one entry per artifact (CBL-01/CBL-24)
 - findReferenceInputByCS params locator (650-667) unrendered — first-non-Ada-CS read from a Value map has no construct; params datum fields directoryNodeCS/progLogicCred unavailable; VALUE SPACES relocation rejected as a trust-model change (disclosed)
 - valueFromCred (487-531) incl. staking-credential signature/invocation legs unrendered — unbounded inputs exhaustion walk (no list-length intrinsic, CBL-25) plus value accumulation
