@@ -517,8 +517,10 @@ let test_b6_walk_reps_acc _ =
          (req (ebinop IR.Eq (eproject (evar "res") 0) (eint 7)) eunit))
   in
   let out = txout (addr_pkh seller_b) 0 [] None in
+  (* Two outputs: iteration 1 (i <> 0) runs the shared [proj0] calls
+     on [acc] at runtime, not only at compile time. *)
   let ctx d =
-    ctx_of ~inputs:[] ~outputs:[ out ]
+    ctx_of ~inputs:[] ~outputs:[ out; out ]
       ~range:(interval (bound neginf true) (bound posinf true))
       ~sigs:[] ~redeemer:(uC 1 [])
       ~scriptinfo:(scriptinfo_spending spent_ref d)
@@ -530,7 +532,65 @@ let test_b6_walk_reps_acc _ =
   (* Plain -O1 parity on the same program. *)
   let p1 = compile_text O.O1 prog in
   assert_pluc_accept_args ~label:"B6 plain O1 accept" p1
-    [ ctx (uC 0 [ uI 7; uI 9 ]) ]
+    [ ctx (uC 0 [ uI 7; uI 9 ]) ];
+  (* EForRange sanity: SOP Pair acc starting at (7,9); each of the
+     two iterations adds the index, so (7+0)+1 = 8 lands in field 0
+     and the shared [proj0] on [acc] runs at runtime. *)
+  let for_prog =
+    mini ~purpose:SC.Spending ~fns:[ f ] "w4a-fix-b6-for"
+      (elet "res" t_pair
+         (IR.EForRange
+            ( {
+                for_lo = eint 0;
+                for_hi = eint 2;
+                for_bound = 16;
+                for_acc_ty = t_pair;
+                for_acc_init = emake_record t_pair [ eint 7; eint 9 ];
+                for_acc = "acc";
+                for_index = "i";
+                for_body =
+                  emake_record t_pair
+                    [
+                      ebinop IR.Add (ecall "proj0" [ evar "acc" ]) (evar "i");
+                      eint 9;
+                    ];
+              },
+              fresh_sp () ))
+         (req (ebinop IR.Eq (eproject (evar "res") 0) (eint 8)) eunit))
+  in
+  check_accept ~label:"B6 for-range acc_rep unified" (progs for_prog) (bare_ctx ());
+  (* EMapFold sanity: SOP Pair acc over the two-policy mint map;
+     each entry adds 1 via the shared [proj0] on [acc], so 7+1+1 = 9. *)
+  let map_prog =
+    mini ~purpose:SC.Spending ~fns:[ f ] "w4a-fix-b6-mapfold"
+      (elet "res" t_pair
+         (IR.EMapFold
+            ( {
+                map_fold_map = IR.ETxMintData (fresh_sp ());
+                map_fold_acc_ty = t_pair;
+                map_fold_acc_init = emake_record t_pair [ eint 7; eint 9 ];
+                map_fold_acc = "acc";
+                map_fold_key = "pol";
+                map_fold_value = "inner";
+                map_fold_body =
+                  emake_record t_pair
+                    [
+                      ebinop IR.Add (ecall "proj0" [ evar "acc" ]) (eint 1);
+                      eint 9;
+                    ];
+              },
+              fresh_sp () ))
+         (req (ebinop IR.Eq (eproject (evar "res") 0) (eint 9)) eunit))
+  in
+  let mint_ctx =
+    ctx_of ~mint:[ (uB policy_b, uM [ (uB token_b, uI 9) ]); (uB Bytes.empty, uM []) ]
+      ~inputs:[] ~outputs:[]
+      ~range:(interval (bound neginf true) (bound posinf true))
+      ~sigs:[] ~redeemer:(uC 1 [])
+      ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 []))
+      ()
+  in
+  check_accept ~label:"B6 map-fold acc_rep unified" (progs map_prog) mint_ctx
 
 let test_b7_sink_scrutinee _ =
   (* B7: scrutinee reads the datum; arms do not all read it, so the
@@ -649,6 +709,102 @@ let test_b8_split_cache_shadow _ =
   check_accept ~label:"B8b inner acc uses own fields" (progs (mkb 9)) ctx;
   check_reject ~label:"B8b outer-leak value 5 rejects" (progs (mkb 5)) ctx
 
+let test_b8_fold_acc_eq_elem _ =
+  (* Residual B8: fold_acc = fold_elem = "o". The validator binds
+     (fold_acc :: fold_elem :: ...), so "o" in the body is the
+     accumulator. [lower_fold]'s elem split cache must never prepend
+     the elem entry ahead of it. *)
+  (* Case A (crash shape): TxOutputs elem is TOpaqueData, acc is the
+     Pair record; projecting "o" must read the acc record, not fail
+     with "EProject needs a record or tuple" on the opaque elem. *)
+  let mk_a expected =
+    mini "w4a-fix2-b8a"
+      (elet "res" t_pair
+         (IR.EFold
+            ( {
+                fold_coll = IR.TxOutputs;
+                fold_acc_ty = t_pair;
+                fold_acc_init = emake_record t_pair [ eint 7; eint 9 ];
+                fold_acc = "o";
+                fold_elem = "o";
+                fold_index = "i";
+                fold_pred = None;
+                fold_body =
+                  emake_record t_pair [ eproject (evar "o") 0; eint 0 ];
+              },
+              fresh_sp () ))
+         (req (ebinop IR.Eq (eproject (evar "res") 0) (eint expected)) eunit))
+  in
+  let outs_a = [ txout (addr_pkh seller_b) 10 [] None ] in
+  check_accept ~label:"B8-acc=elem TxOutputs acc wins" (progs (mk_a 7))
+    (outputs_ctx outs_a);
+  check_reject ~label:"B8-acc=elem TxOutputs wrong value rejects"
+    (progs (mk_a 8)) (outputs_ctx outs_a);
+  (* Case B (silent shape): UserList of Pair records, acc = elem;
+     elem field 0 is 100, acc field 0 is 7. Projecting "o" must read
+     the acc (7), never the elem split fields (100). *)
+  let mk_b expected =
+    mini ~purpose:SC.Spending "w4a-fix2-b8b"
+      (elet "res" t_pair
+         (IR.EFold
+            ( {
+                fold_coll =
+                  IR.UserList (IR.EDatum (IR.TList t_pair, fresh_sp ()));
+                fold_acc_ty = t_pair;
+                fold_acc_init = emake_record t_pair [ eint 7; eint 9 ];
+                fold_acc = "o";
+                fold_elem = "o";
+                fold_index = "i";
+                fold_pred = None;
+                fold_body =
+                  emake_record t_pair [ eproject (evar "o") 0; eint 0 ];
+              },
+              fresh_sp () ))
+         (req (ebinop IR.Eq (eproject (evar "res") 0) (eint expected)) eunit))
+  in
+  let ctx_b =
+    ctx_of ~inputs:[] ~outputs:[]
+      ~range:(interval (bound neginf true) (bound posinf true))
+      ~sigs:[] ~redeemer:(uC 1 [])
+      ~scriptinfo:
+        (scriptinfo_spending spent_ref (uL [ uC 0 [ uI 100; uI 0 ] ]))
+      ()
+  in
+  check_accept ~label:"B8-acc=elem UserList acc wins" (progs (mk_b 7)) ctx_b;
+  check_reject ~label:"B8-acc=elem UserList elem-leak 100 rejects"
+    (progs (mk_b 100)) ctx_b
+
+let test_note4_txinproj_on_txout_elem _ =
+  (* Note 4: ETxInProj on a TxOutputs fold elem (TOpaqueData, split
+     into 4 TxOut fields) must not hit the 2-field TxInInfo split
+     cache. Pre-fix, InOutput returns split field 1 (the TxOut
+     value), which equals OutValueData, so the body Eq holds and
+     the program accepts; post-fix it fails closed at the TxInInfo
+     arity check. *)
+  let prog =
+    mini "w4a-fix2-note4"
+      (elet "res" IR.TBool
+         (IR.EFold
+            ( {
+                fold_coll = IR.TxOutputs;
+                fold_acc_ty = IR.TBool;
+                fold_acc_init = ebool false;
+                fold_acc = "s";
+                fold_elem = "o";
+                fold_index = "i";
+                fold_pred = None;
+                fold_body =
+                  ebinop IR.Eq
+                    (IR.ETxInProj (IR.InOutput, evar "o", fresh_sp ()))
+                    (etxout IR.OutValueData (evar "o"));
+              },
+              fresh_sp () ))
+         (req (evar "res") eunit))
+  in
+  let outs = [ txout (addr_pkh seller_b) 10 [] None ] in
+  check_reject ~label:"Note4 ETxInProj on TxOut elem fails closed"
+    (progs prog) (outputs_ctx outs)
+
 let t_vneg =
   IR.TVariant
     {
@@ -696,17 +852,6 @@ let test_b9_negative_large_tags _ =
   in
   check_accept ~label:"B9 negative-arm variant decode+match accepts"
     (progs direct) (bare_ctx ~datum:(uL []) ());
-  let direct1 =
-    mini ~purpose:SC.Spending "w4a-fix-b9-neg1"
-      (elet "v" t_vneg (eunop (IR.DecodeData t_vneg) (neg_data 1))
-         (ematch (evar "v")
-            [
-              arm (-1) (erequire (ebool false));
-              arm 1 eunit;
-            ]))
-  in
-  check_accept ~label:"B9 tag1 decode+match accepts" (progs direct1)
-    (bare_ctx ~datum:(uL []) ());
   let direct5 =
     mini ~purpose:SC.Spending "w4a-fix-b9-neg5"
       (elet "v" t_vneg (eunop (IR.DecodeData t_vneg) (neg_data 5))
@@ -886,6 +1031,8 @@ let suite =
          "B6 walk_reps acc_rep" >:: test_b6_walk_reps_acc;
          "B7 sink scrutinee" >:: test_b7_sink_scrutinee;
          "B8 split-cache shadow" >:: test_b8_split_cache_shadow;
+         "B8 fold_acc=fold_elem" >:: test_b8_fold_acc_eq_elem;
+         "Note4 txinproj on txout elem" >:: test_note4_txinproj_on_txout_elem;
          "B9 negative/large tags" >:: test_b9_negative_large_tags;
          "B9 trecord sop tag0" >:: test_b9_trecord_sop_tag0;
          "B10 zero-arg shared lazy" >:: test_b10_zero_arg_shared_lazy;

@@ -1882,15 +1882,18 @@ let decode_as cx sp ty d k =
       with_constr_parts cx sp dv (fun tagv fields ->
           if not cx.debug_labels then
             (* Pillar 1E: [Case] over the bool tag (0=false, 1=true);
-               out-of-range tags trap in Case (fail closed). *)
-            let branch b =
-              bind_prim cx sp C.PNullList [ B.var sp fields ]
-                (fresh cx "isnull") (fun z ->
-                  B.if_ sp (B.var sp z)
-                    (B.cont_app sp k [ B.bool sp b ])
-                    (cerr cx sp "cir: bad bool arity"))
-            in
-            B.case_ sp (B.var sp tagv) [ branch false; branch true ]
+               out-of-range tags trap in Case (fail closed). Both
+               branches jump to [k], so route them through a join
+               (Note 1: covers every [decode_as TBool] call site). *)
+            join cx sp k (fun jk ->
+                let branch b =
+                  bind_prim cx sp C.PNullList [ B.var sp fields ]
+                    (fresh cx "isnull") (fun z ->
+                      B.if_ sp (B.var sp z)
+                        (B.cont_app sp jk [ B.bool sp b ])
+                        (cerr cx sp "cir: bad bool arity"))
+                in
+                B.case_ sp (B.var sp tagv) [ branch false; branch true ])
           else
           bind_prim cx sp C.PNullList [ B.var sp fields ] (fresh cx "isnull")
             (fun z ->
@@ -2002,18 +2005,24 @@ let rec encode_sop_fields cx sp tag tys fvs k =
     tag), [data_tag] the canonical [Data] tag to emit. Gap indices
     (unreachable for constructed SOP values) fail closed. *)
 and encode_sop cx sp v branches k =
-  let max_idx =
-    List.fold_left (fun m (i, _, _) -> max m i) 0 branches
+  let go k =
+    let max_idx =
+      List.fold_left (fun m (i, _, _) -> max m i) 0 branches
+    in
+    let branch_of i =
+      match List.find_opt (fun (ci, _, _) -> ci = i) branches with
+      | None -> cerr cx sp "cir: bad SOP tag"
+      | Some (_, dtag, tys) ->
+          let fvs = List.map (fun _ -> fresh cx "sf") tys in
+          lam_wrap fvs (encode_sop_fields cx sp dtag tys fvs k)
+    in
+    B.case_ sp (B.var sp v)
+      (List.init (max_idx + 1) branch_of)
   in
-  let branch_of i =
-    match List.find_opt (fun (ci, _, _) -> ci = i) branches with
-    | None -> cerr cx sp "cir: bad SOP tag"
-    | Some (_, dtag, tys) ->
-        let fvs = List.map (fun _ -> fresh cx "sf") tys in
-        lam_wrap fvs (encode_sop_fields cx sp dtag tys fvs k)
-  in
-  B.case_ sp (B.var sp v)
-    (List.init (max_idx + 1) branch_of)
+  (* Note 1: multi-arm SOP encodes jump to [k] from every branch;
+     route them through a join so nested multi-arm fields (e.g. in
+     a TRecord) cannot duplicate the continuation. *)
+  if List.length branches > 1 then join cx sp k go else go k
 
 (** Rep-aware encode (Pillar 1D): [Rep_sop] values encode to canonical
     [Data] (the [Constr] wrapper plus per-field encodings); [Rep_data]
@@ -3532,10 +3541,14 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
       (* Pillar 1C split cache: split a projected fold element once
          per iteration (TxOut / TxInInfo / record / tuple). *)
       let projects_elem =
-        expr_projects_on s.IR.fold_elem s.IR.fold_body
-        || (match s.IR.fold_pred with
-            | Some p -> expr_projects_on s.IR.fold_elem p
-            | None -> false)
+        (* Residual B8: when [fold_acc = fold_elem] the accumulator
+           shadows the element (see [env'] above), so projecting the
+           name reads the accumulator; never prepend elem splits. *)
+        s.IR.fold_acc <> s.IR.fold_elem
+        && (expr_projects_on s.IR.fold_elem s.IR.fold_body
+            || (match s.IR.fold_pred with
+                | Some p -> expr_projects_on s.IR.fold_elem p
+                | None -> false))
       in
       let add_elem_fields env_acc fvs _ftys =
         (* B8: shadow the fold-elem entry with one carrying [fvs] as
@@ -4116,8 +4129,11 @@ let lower_txin_proj (lower : lower_fn) (ltv : ltv_fn) cx env sp proj txin
   let cached =
     match txin with
     | IR.EVar (x, _) -> (
-        match (split_field env x 0, split_field env x 1) with
-        | Some refv, Some outv -> Some (refv, outv)
+        (* Note 4: only an exact 2-field TxInInfo split may hit this
+           cache; a 4-field TxOut split must fall through to the
+           arity-checked split below and fail closed. *)
+        match List.assoc_opt x env with
+        | Some (_, _, _, [ refv; outv ]) -> Some (refv, outv)
         | _ -> None)
     | _ -> None
   in
