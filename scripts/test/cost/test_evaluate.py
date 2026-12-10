@@ -69,6 +69,15 @@ class ClassifyFailureTest(unittest.TestCase):
         self.assertEqual(verdict, "reject")
         self.assertEqual(kind, "evaluator")
 
+    def test_case_out_of_bounds_is_a_rejection(self) -> None:
+        # PV11 [Case] traps on out-of-range untrusted tags print a bare
+        # diagnostic (no "Evaluation error:" prefix); fail-closed.
+        verdict, kind, _, _ = classify(
+            6, "", "Case out of bounds: Invalid case on builtin constant"
+        )
+        self.assertEqual(verdict, "reject")
+        self.assertEqual(kind, "evaluator")
+
     def test_unknown_exit_is_an_error(self) -> None:
         verdict, category, _, _ = classify(7, "", "compiler blew up")
         self.assertEqual(verdict, "error")

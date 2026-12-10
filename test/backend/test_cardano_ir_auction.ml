@@ -703,7 +703,10 @@ let count_tlets name prog =
         if x = name then incr n;
         go e;
         go body
-    | TLetCont (_, _, body, rest) ->
+    | TLetCont (_, params, body, rest) ->
+        (* Pillar 1C: TxInfo fields bind via [bind_prim] continuation
+           parameters, which are binding sites just like [TLet]. *)
+        if List.mem name params then incr n;
         go body;
         go rest
     | TApp (f, args) ->

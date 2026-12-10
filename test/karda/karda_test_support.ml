@@ -232,8 +232,16 @@ let assert_pluc_reject_args ?expect ~label program datas =
        label (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0
     && (includes output "Encountered error term"
-       || includes output "empty list")
-    && not (includes output "Type mismatch:"));
+       || includes output "empty list"
+       || includes output "Case out of bounds"
+       || (includes output "Type mismatch:"
+           && List.exists (includes output)
+            [ "unIData("; "unBData("; "unListData("; "unMapData(";
+              "unConstrData(" ]))
+    && (not (includes output "Type mismatch:")
+        || List.exists (includes output)
+            [ "unIData("; "unBData("; "unListData("; "unMapData(";
+              "unConstrData(" ]));
   match expect with
   | None -> ()
   | Some want ->

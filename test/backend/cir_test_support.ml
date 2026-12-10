@@ -245,20 +245,33 @@ let assert_pluc_accept_args ~label program datas =
 
 (** A reject is a fail-closed script failure: the explicit error term, or
     a builtin that fails closed on a short list ([headList]/[tailList] of
-    an empty list). A type mismatch is a compiler bug, never a reject.
+    an empty list), or a PV11 [Case] trap on an out-of-range untrusted tag
+    (Pillar 1E integer/list dispatch), or a [Data] unwrap builtin
+    ([unIData]/[unBData]/[unListData]/[unMapData]/[unConstrData]) failing
+    on malformed wire [Data] (Pillar 1B: the [chooseData] guard is elided
+    in non-debug builds and the unwrap is the rejection). Any other type
+    mismatch is a compiler bug, never a reject.
     With [expect], the program must be a [~debug_labels:true] -O1 build
     and the [--trace] output must be exactly the expected label, so a
     reject that fires at the wrong check (or fires several) fails. *)
 let assert_pluc_reject_args ?expect ~label program datas =
   let result = pluc_run_args ~trace:(expect <> None) ~label program datas in
   let output = pluc_blob result in
+  let unwrap_mismatch =
+    includes output "Type mismatch:"
+    && List.exists (includes output)
+         [ "unIData("; "unBData("; "unListData("; "unMapData(";
+           "unConstrData(" ]
+  in
   assert_bool
     (Printf.sprintf "%s: expected a fail-closed script failure, output %s"
        label (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0
     && (includes output "Encountered error term"
-       || includes output "empty list")
-    && not (includes output "Type mismatch:"));
+        || includes output "empty list"
+        || includes output "Case out of bounds"
+        || unwrap_mismatch)
+    && (not (includes output "Type mismatch:") || unwrap_mismatch));
   match expect with
   | None -> ()
   | Some want ->

@@ -330,7 +330,11 @@ def classify(returncode: int, stdout: str, stderr: str) -> tuple[str, Optional[s
         return "error", "parse", None, None
     if "Encountered error term" in blob:
         return "reject", "check", None, None
-    if "Type mismatch:" in blob or "Evaluation error:" in blob:
+    if (
+        "Type mismatch:" in blob
+        or "Evaluation error:" in blob
+        or "Case out of bounds" in blob
+    ):
         return "reject", "evaluator", None, None
     return "error", "unknown_exit", None, None
 

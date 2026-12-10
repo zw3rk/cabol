@@ -262,9 +262,9 @@
 ; pinned pluc.
 (tests
  (names test_cardano_ir_auction test_cardano_ir_blockers test_cardano_ir_unlocks
-   test_cardano_ir_wave3d)
+   test_cardano_ir_wave3d test_wave4a2_soundness)
  (modules cir_test_support test_cardano_ir_auction test_cardano_ir_blockers
-   test_cardano_ir_unlocks test_cardano_ir_wave3d)
+   test_cardano_ir_unlocks test_cardano_ir_wave3d test_wave4a2_soundness)
  (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
             ounit2 unix zarith))
 

@@ -32,7 +32,84 @@ let fail_l (sp : IR.span) code msg =
     [cir_] prefix, so a user name can never capture a preamble/ledger view
     nor another binder. The source name and span survive in the Source Map
     v3 [loc_map] ({!source_map_locs_of}). *)
-type env = (string * (IR.ty * string)) list
+type needs = {
+  mutable n_inputs : bool;
+  mutable n_refinputs : bool;
+  mutable n_outputs : bool;
+  mutable n_signatories : bool;
+  mutable n_range : bool;
+  mutable n_lo : bool;  (** a lower-bound fence is used *)
+  mutable n_hi : bool;  (** an upper-bound fence is used *)
+  mutable n_mint : bool;
+  mutable n_mintflat : bool;
+  mutable n_certs : bool;
+  mutable n_wdrl : bool;
+  mutable n_votes : bool;
+  mutable n_props : bool;
+  mutable n_fee : bool;
+  mutable n_txid : bool;
+  mutable n_datums : bool;
+  mutable n_redeemers : bool;
+  mutable n_redeemer : bool;
+  mutable n_scriptinfo : bool;
+  mutable n_ownref : bool;
+  mutable n_datum : bool;
+}
+
+let blank_needs () =
+  {
+    n_inputs = false;
+    n_refinputs = false;
+    n_outputs = false;
+    n_signatories = false;
+    n_range = false;
+    n_lo = false;
+    n_hi = false;
+    n_mint = false;
+    n_mintflat = false;
+    n_certs = false;
+    n_wdrl = false;
+    n_votes = false;
+    n_props = false;
+    n_fee = false;
+    n_txid = false;
+    n_datums = false;
+    n_redeemers = false;
+    n_redeemer = false;
+    n_scriptinfo = false;
+    n_ownref = false;
+    n_datum = false;
+  }
+
+
+(** Pillar 1D value representation, tracked statically per binder:
+    [Rep_native] — primitives ([TUnit]/[TBool]/[TInt]/[TPosixTime]/
+    bytes/hashes/BLS) as native UPLC values; [Rep_sop] — native CIP-85
+    [Constr] values (records, variants, options, synthetic joins and
+    loop accumulators produced by this lowering, containing no wire
+    [Data]); [Rep_data] — wire Plutus [BuiltinData] (ledger views,
+    shallowly decoded [EDatum]/[ERedeemer]/[DecodeData], opaque data).
+    [Rep_sop] coerces to [Rep_data] only at real [Data] boundaries. *)
+type val_rep =
+  | Rep_native
+  | Rep_sop
+  | Rep_data
+
+type env = (string * (IR.ty * val_rep * string)) list
+
+(** Pillar 1A helper plan: [fp_hidden] are the pre-existing CPS global
+    variable names (ledger views, arm-bound vars, decoded script
+    parameters) the helper body reads transitively; a shared lambda
+    takes them as hidden trailing parameters so it has no free
+    variables and works across every [EDispatch] arm. *)
+type fn_plan = {
+  fp_decl : IR.fn_decl;
+  fp_shared : bool;
+  fp_cv : string option;
+  fp_hidden : string list;
+  fp_param_reps : val_rep list;  (** Unified per-parameter reps (1D). *)
+  fp_return_rep : val_rep option;  (** Unified return rep (1D). *)
+}
 
 type ctx = {
   prog : IR.program;
@@ -44,6 +121,28 @@ type ctx = {
   mutable penv : env;  (** Decoded script parameters (helper/body scope). *)
   mutable bound : (string * Cabol_common.Ast.loc) list;
       (** Renamed CPS binder → source span, newest first. *)
+  mutable fns : fn_plan list;  (** Pillar 1A helper plan. *)
+  mutable rt_asset_qty : bool;  (** [cir_rt_asset_qty] prelude bound *)
+  mutable rt_lookup : bool;  (** [cir_rt_lookup_map] prelude bound *)
+  mutable rt_pays : bool;  (** [cir_rt_pays] prelude bound *)
+  mutable rt_ada : bool;  (** [cir_ada_bdata] prelude bound *)
+  mutable sink_match_arms : IR.match_arm list option;
+      (** Pillar 1C: top-level [EMatchVariant] arms receiving sunk binds. *)
+  mutable sink_dispatch_arms : IR.dispatch_arm list option;
+      (** Pillar 1C: top-level [EDispatch] arms receiving sunk binds. *)
+  mutable sink_needs : needs list;
+      (** Per-top-arm ledger needs (index-aligned with the target arms). *)
+  mutable sunk : needs;  (** Flags sunk from the global preamble. *)
+  mutable apply_sunk :
+    (Diagnostic.loc -> needs -> Cabol_cps.Cps_ast.term -> Cabol_cps.Cps_ast.term)
+    option;
+      (** Sunk-bind wrapper, installed by [lower_with_locs] once the
+          preamble helpers are in scope (they sit below the match and
+          dispatch lowerings in this file). *)
+  mutable rep_returns : (string * val_rep) list;
+      (** Helper return reps computed by [analyze_fns] (Pillar 1D). *)
+  mutable rep_phase : int;
+      (** 0 = param unification, 1 = return computation, 2 = lowering. *)
 }
 
 let mk_ctx ?(debug_labels = false) prog =
@@ -57,6 +156,18 @@ let mk_ctx ?(debug_labels = false) prog =
     debug_labels;
     penv = [];
     bound = [];
+    fns = [];
+    rt_asset_qty = false;
+    rt_lookup = false;
+    rt_pays = false;
+    rt_ada = false;
+    sink_match_arms = None;
+    sink_dispatch_arms = None;
+    sink_needs = [];
+    sunk = blank_needs ();
+    apply_sunk = None;
+    rep_returns = [];
+    rep_phase = 2;
   }
 
 let fresh cx base =
@@ -110,7 +221,7 @@ let cerr cx (sp : IR.span) msg =
       (B.if_ sp (B.var sp t) (B.error sp msg) (B.unit sp))
       (B.prim sp C.PTrace [ B.string sp label; B.bool sp true ] k)
 
-let tenv_of env = List.map (fun (n, (t, _)) -> (n, t)) env
+let tenv_of env = List.map (fun (n, (t, _, _)) -> (n, t)) env
 
 let tyof cx env e =
   match IR.typeof_expr cx.prog (tenv_of env) e with
@@ -119,61 +230,479 @@ let tyof cx env e =
 
 let lookup_var _cx sp env x =
   match List.assoc_opt x env with
-  | Some (_, cv) -> cv
+  | Some (_, _, cv) -> cv
   | None -> fail_l sp "CIR-E-LOWER" ("unbound variable '" ^ x ^ "'")
+
+let plan_of cx f =
+  List.find_opt (fun (p : fn_plan) -> p.fp_decl.IR.fn_name = f) cx.fns
+
+let findi_opt p xs =
+  let rec go i = function
+    | [] -> None
+    | x :: rest -> if p i x then Some i else go (i + 1) rest
+  in
+  go 0 xs
+
+(** Pillar 1C: per-arm needs for a top-level sink-target match arm
+    (physical identity on the arms list and the arm body). *)
+let sink_match_nd cx arms body =
+  match cx.sink_match_arms with
+  | Some target when target == arms ->
+      let idx = findi_opt (fun _ (a : IR.match_arm) -> a.IR.arm_body == body) arms in
+      (match idx with Some i -> List.nth_opt cx.sink_needs i | None -> None)
+  | _ -> None
+
+(** Pillar 1C: per-arm needs for a top-level sink-target dispatch arm. *)
+let sink_dispatch_nd cx arms idx =
+  match cx.sink_dispatch_arms with
+  | Some target when target == arms -> List.nth_opt cx.sink_needs idx
+  | _ -> None
+
+(** Wrap [term] with sunk binds for [arm_nd] when a sink plan applies. *)
+let sunk_wrap_term cx sp arm_nd_opt term =
+  match (cx.apply_sunk, arm_nd_opt) with
+  | Some f, Some arm_nd -> f sp arm_nd term
+  | _ -> term
+
+(** Pillar 1C split-cache evidence: does [e] project (record field,
+    TxOut or TxIn) the variable [x], respecting shadowing binders? *)
+let expr_projects_on x e =
+  let rec go shadowed e =
+    if shadowed then false
+    else
+      match e with
+      | IR.EVar _ | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _
+      | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
+      | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+      | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
+      | IR.EValidTime _ | IR.EReject _ ->
+          false
+      | IR.EProject (IR.EVar (y, _), _, _) -> y = x
+      | IR.ETxOutProj (_, IR.EVar (y, _), _) -> y = x
+      | IR.ETxInProj (_, IR.EVar (y, _), _) -> y = x
+      | IR.EProject (r, _, _) -> go false r
+      | IR.ETxOutProj (p, r, _) ->
+          go false r || List.exists (go false) (IR.txout_payloads p)
+      | IR.ETxInProj (p, r, _) ->
+          let extra =
+            match p with IR.InTxOut q -> IR.txout_payloads q | _ -> []
+          in
+          go false r || List.exists (go false) extra
+      | IR.ELet (y, _, b, body, _) ->
+          go false b || go (y = x) body
+      | IR.ECall (_, args, _) -> List.exists (go false) args
+      | IR.EUnop (_, a, _) -> go false a
+      | IR.EBinop (_, a, b, _) -> go false a || go false b
+      | IR.ETernop (_, a, b, c, _) -> go false a || go false b || go false c
+      | IR.EIf (c, t, f, _) -> go false c || go false t || go false f
+      | IR.EMakeRecord (_, fs, _) -> List.exists (go false) fs
+      | IR.EMakeVariant (_, _, fs, _) -> List.exists (go false) fs
+      | IR.EMatchVariant (s, arms, _) ->
+          go false s
+          || List.exists
+               (fun a ->
+                 go (List.mem x (List.map fst a.IR.binders)) a.IR.arm_body)
+               arms
+      | IR.EDispatch (arms, _) ->
+          List.exists (fun (a : IR.dispatch_arm) -> go false a.IR.dispatch_body) arms
+      | IR.EFence (_, d, _) -> go false d
+      | IR.ETxDatumLookup (h, _) | IR.ETxRedeemerLookup (h, _)
+      | IR.EMapKeys (h, _) | IR.EMapEntries (h, _) | IR.EWithdrawOf (h, _)
+      | IR.EListLen (h, _) | IR.ERequire (h, _) ->
+          go false h
+      | IR.EMintQty (a, b, _) | IR.EListMem (a, b, _) ->
+          go false a || go false b
+      | IR.EFold (s, _) ->
+          let user =
+            match s.IR.fold_coll with IR.UserList r -> go false r | _ -> false
+          in
+          let sh = s.IR.fold_elem = x || s.IR.fold_acc = x || s.IR.fold_index = x in
+          user || go false s.IR.fold_acc_init
+          || (match s.IR.fold_pred with Some p -> go sh p | None -> false)
+          || go sh s.IR.fold_body
+      | IR.EFindUnique (s, _) ->
+          let user =
+            match s.IR.find_coll with IR.UserList r -> go false r | _ -> false
+          in
+          let sh = s.IR.find_elem = x || s.IR.find_index = x in
+          user || go sh s.IR.find_pred || go sh s.IR.find_body
+      | IR.EMapLookup (m, key, _) -> go false m || go false key
+      | IR.EForRange (s, _) ->
+          let sh = s.IR.for_acc = x || s.IR.for_index = x in
+          go false s.IR.for_lo || go false s.IR.for_hi
+          || go false s.IR.for_acc_init || go sh s.IR.for_body
+      | IR.EMapFold (s, _) ->
+          let sh =
+            s.IR.map_fold_acc = x || s.IR.map_fold_key = x
+            || s.IR.map_fold_value = x
+          in
+          go false s.IR.map_fold_map || go false s.IR.map_fold_acc_init
+          || go sh s.IR.map_fold_body
+      | IR.EValueQty (v, a, b, _) -> go false v || go false a || go false b
+      | IR.EValueLovelace (v, _) -> go false v
+  in
+  go false e
+
+let expr_mentions_var x e =
+  let rec go shadowed e =
+    if shadowed then false
+    else
+      match e with
+      | IR.EVar (y, _) -> y = x
+      | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _
+      | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
+      | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+      | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
+      | IR.EValidTime _ | IR.EReject _ ->
+          false
+      | IR.EProject (r, _, _) -> go false r
+      | IR.ETxOutProj (p, r, _) ->
+          go false r || List.exists (go false) (IR.txout_payloads p)
+      | IR.ETxInProj (p, r, _) ->
+          let extra =
+            match p with IR.InTxOut q -> IR.txout_payloads q | _ -> []
+          in
+          go false r || List.exists (go false) extra
+      | IR.ELet (y, _, b, body, _) ->
+          go false b || go (y = x) body
+      | IR.ECall (_, args, _) -> List.exists (go false) args
+      | IR.EUnop (_, a, _) -> go false a
+      | IR.EBinop (_, a, b, _) -> go false a || go false b
+      | IR.ETernop (_, a, b, c, _) -> go false a || go false b || go false c
+      | IR.EIf (c, t, f, _) -> go false c || go false t || go false f
+      | IR.EMakeRecord (_, fs, _) -> List.exists (go false) fs
+      | IR.EMakeVariant (_, _, fs, _) -> List.exists (go false) fs
+      | IR.EMatchVariant (s, arms, _) ->
+          go false s
+          || List.exists
+               (fun a ->
+                 go (List.mem x (List.map fst a.IR.binders)) a.IR.arm_body)
+               arms
+      | IR.EDispatch (arms, _) ->
+          List.exists (fun (a : IR.dispatch_arm) -> go false a.IR.dispatch_body) arms
+      | IR.EFence (_, d, _) -> go false d
+      | IR.ETxDatumLookup (h, _) | IR.ETxRedeemerLookup (h, _)
+      | IR.EMapKeys (h, _) | IR.EMapEntries (h, _) | IR.EWithdrawOf (h, _)
+      | IR.EListLen (h, _) | IR.ERequire (h, _) ->
+          go false h
+      | IR.EMintQty (a, b, _) | IR.EListMem (a, b, _) ->
+          go false a || go false b
+      | IR.EFold (s, _) ->
+          let user =
+            match s.IR.fold_coll with IR.UserList r -> go false r | _ -> false
+          in
+          let sh = s.IR.fold_elem = x || s.IR.fold_acc = x || s.IR.fold_index = x in
+          user || go false s.IR.fold_acc_init
+          || (match s.IR.fold_pred with Some p -> go sh p | None -> false)
+          || go sh s.IR.fold_body
+      | IR.EFindUnique (s, _) ->
+          let user =
+            match s.IR.find_coll with IR.UserList r -> go false r | _ -> false
+          in
+          let sh = s.IR.find_elem = x || s.IR.find_index = x in
+          user || go sh s.IR.find_pred || go sh s.IR.find_body
+      | IR.EMapLookup (m, key, _) -> go false m || go false key
+      | IR.EForRange (s, _) ->
+          let sh = s.IR.for_acc = x || s.IR.for_index = x in
+          go false s.IR.for_lo || go false s.IR.for_hi
+          || go false s.IR.for_acc_init || go sh s.IR.for_body
+      | IR.EMapFold (s, _) ->
+          let sh =
+            s.IR.map_fold_acc = x || s.IR.map_fold_key = x
+            || s.IR.map_fold_value = x
+          in
+          go false s.IR.map_fold_map || go false s.IR.map_fold_acc_init
+          || go sh s.IR.map_fold_body
+      | IR.EValueQty (v, a, b, _) -> go false v || go false a || go false b
+      | IR.EValueLovelace (v, _) -> go false v
+  in
+  go false e
+
+
+(** Split-cache pseudo-field name for source variable [x], field [i]. *)
+let split_field_name x i = x ^ "#" ^ string_of_int i
+
+let split_field env x i =
+  match List.assoc_opt (split_field_name x i) env with
+  | Some (_, _, fv) -> Some fv
+  | None -> None
+
+(* ------------------------------------------------------------------ *)
+(* Pillar 1D: static representation computation.                      *)
+(* ------------------------------------------------------------------ *)
+
+let is_prim_ty = function
+  | IR.TUnit | IR.TBool | IR.TInt | IR.TPosixTime | IR.TBytes | IR.THash28
+  | IR.THash32 | IR.TAssetName | IR.TBlsG1 | IR.TBlsG2 | IR.TBlsMlResult ->
+      true
+  | _ -> false
+
+(** Rep of a value freshly [decode_as]-ed from wire [Data]: primitives
+    native, everything else shallow [Rep_data]. *)
+let rep_of_decoded_ty ty =
+  if is_prim_ty ty then Rep_native else Rep_data
+
+let default_rep ty = rep_of_decoded_ty ty
+
+(** Join of two branch reps: equal reps pass; anything mixed unifies
+    to [Rep_data] (the [Rep_sop] side coerces at the join). *)
+let unify_rep a b = if a = b then a else Rep_data
+
+(** Binder rep for a field extracted from a [Rep_sop] scrutinee. *)
+let sop_binder_rep ty =
+  if is_prim_ty ty then Rep_native
+  else
+    match ty with
+    | IR.TRecord _ | IR.TVariant _ | IR.TOption _ -> Rep_sop
+    | _ -> Rep_data
+
+(** Pillar 1D SOP-construction condition: every field whose binder
+    rep would be [Rep_sop]/[Rep_native] must be produced non-[Rep_data];
+    fields whose binder rep is [Rep_data] (opaque/list/map/tuple) may
+    hold wire [Data] inside the SOP [Constr]. *)
+let sop_fields_ok tys reps =
+  List.length tys = List.length reps
+  && List.for_all2
+       (fun ty r -> r <> Rep_data || sop_binder_rep ty = Rep_data)
+       tys reps
+
+(** Rep of a fold/find element variable for a collection. *)
+let fold_elem_rep cx env coll =
+  match coll with
+  | IR.TxSignatories -> Rep_native
+  | IR.UserList e -> (
+      match tyof cx env e with
+      | IR.TList t -> rep_of_decoded_ty t
+      | IR.TMap _ -> Rep_data
+      | IR.TOpaqueData -> Rep_data
+      | _ -> Rep_data)
+  | _ -> Rep_data
+
+let txout_proj_rep = function
+  | IR.OutPaymentPkh | IR.OutScriptHash | IR.OutPaysPkh _ | IR.OutPaysScript _
+  | IR.OutLovelace | IR.OutAsset _ | IR.OutDatumHash | IR.OutHasInlineDatum ->
+      Rep_native
+  | IR.OutAddressData | IR.OutInlineDatum | IR.OutValueData -> Rep_data
+
+(** Static [val_rep] of an expression in [env] (Pillar 1D). Purely a
+    compile-time property of the lowering's own construction: [Rep_sop]
+    is claimed only for values built by [EMakeRecord]/[EMakeVariant]
+    (all fields non-[Rep_data]), SOP options from [EMapLookup] over a
+    primitive element type, variables bound to such values, and joins
+    whose producers are all [Rep_sop]. Everything wire-sourced stays
+    [Rep_data], so [EDatum]/[ERedeemer]/[DecodeData] remain shallow. *)
+let rec rep_of_expr cx env e =
+  let tyof_e env x = tyof cx env x in
+  let rec go env e =
+    match e with
+    | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ -> Rep_native
+    | IR.EVar (x, _) -> (
+        match List.assoc_opt x env with
+        | Some (_, r, _) -> r
+        | None ->
+            fail_l (IR.span_of_expr e) "CIR-E-LOWER"
+              ("unbound variable '" ^ x ^ "' in rep analysis"))
+    | IR.ELet (x, ty, b, body, _) ->
+        go ((x, (ty, go env b, "")) :: env) body
+    | IR.ECall (f, args, _) ->
+        let arg_reps = List.map (go env) args in
+        let shared =
+          match plan_of cx f with Some p -> p.fp_shared | None -> false
+        in
+        if shared then
+          match List.assoc_opt f cx.rep_returns with
+          | Some r -> r
+          | None -> default_rep (tyof_e env e)
+        else if cx.rep_phase = 1 then
+          match List.assoc_opt f cx.rep_returns with
+          | Some r -> r
+          | None -> (
+              match IR.find_fn cx.prog f with
+              | None -> default_rep (tyof_e env e)
+              | Some decl ->
+                  let env' =
+                    List.fold_left2
+                      (fun acc (pn, pt) pr -> (pn, (pt, pr, "")) :: acc)
+                      cx.penv decl.IR.fn_params arg_reps
+                  in
+                  go env' decl.IR.fn_body)
+        else (
+          match IR.find_fn cx.prog f with
+          | None -> default_rep (tyof_e env e)
+          | Some decl ->
+              let env' =
+                List.fold_left2
+                  (fun acc (pn, pt) pr -> (pn, (pt, pr, "")) :: acc)
+                  cx.penv decl.IR.fn_params arg_reps
+              in
+              go env' decl.IR.fn_body)
+    | IR.EUnop (op, _, _) -> (
+        match op with
+        | IR.EncodeData _ | IR.IData | IR.BData | IR.ListData | IR.MapData
+        | IR.UnConstrFields | IR.UnListData | IR.UnMapData ->
+            Rep_data
+        | IR.DecodeData t -> rep_of_decoded_ty t
+        | _ -> Rep_native)
+    | IR.EBinop (op, _, _, _) -> (
+        match op with IR.ConstrData -> Rep_data | _ -> Rep_native)
+    | IR.ETernop (_, _, _, _, _) -> Rep_native
+    | IR.EIf (_, t, f, _) -> unify_rep (go env t) (go env f)
+    | IR.EMakeRecord (ty, fs, _) ->
+        let tys =
+          match ty with
+          | IR.TRecord { fields = rfields; _ } -> List.map snd rfields
+          | _ -> []
+        in
+        if sop_fields_ok tys (List.map (go env) fs) then Rep_sop
+        else Rep_data
+    | IR.EProject (r, i, _) -> (
+        let rt = tyof_e env r in
+        let ft =
+          match rt with
+          | IR.TRecord { fields = rfields; _ } -> (
+              match List.nth_opt rfields i with
+              | Some (_, t) -> t
+              | None -> IR.TOpaqueData)
+          | IR.TTuple ts -> (
+              match List.nth_opt ts i with Some t -> t | None -> IR.TOpaqueData)
+          | _ -> IR.TOpaqueData
+        in
+        if go env r = Rep_sop then sop_binder_rep ft
+        else rep_of_decoded_ty ft)
+    | IR.EMakeVariant (ty, tag, fs, _) ->
+        let tys =
+          match ty with
+          | IR.TVariant { arms = varms; _ } -> (
+              match
+                List.find_opt
+                  (fun (a : IR.variant_arm) -> a.arm_tag = tag) varms
+              with
+              | Some arm -> List.map snd arm.arm_fields
+              | None -> [])
+          | _ -> []
+        in
+        if sop_fields_ok tys (List.map (go env) fs) then Rep_sop
+        else Rep_data
+    | IR.EMatchVariant (s, arms, _) ->
+        let sr = go env s in
+        let binder_rep t =
+          if sr = Rep_sop then sop_binder_rep t else rep_of_decoded_ty t
+        in
+        List.fold_left
+          (fun acc (a : IR.match_arm) ->
+            let env' =
+              List.fold_left
+                (fun acc2 (bn, bt) -> (bn, (bt, binder_rep bt, "")) :: acc2)
+                env a.IR.binders
+            in
+            unify_rep acc (go env' a.IR.arm_body))
+          (match arms with
+          | [] -> Rep_native
+          | a :: _ ->
+              let env' =
+                List.fold_left
+                  (fun acc2 (bn, bt) -> (bn, (bt, binder_rep bt, "")) :: acc2)
+                  env a.IR.binders
+              in
+              go env' a.IR.arm_body)
+          (match arms with [] -> [] | _ :: rest -> rest)
+    | IR.EDispatch (arms, _) ->
+        List.fold_left
+          (fun acc (a : IR.dispatch_arm) ->
+            unify_rep acc (go env a.IR.dispatch_body))
+          (match arms with
+          | [] -> Rep_native
+          | a :: _ -> go env a.IR.dispatch_body)
+          (match arms with [] -> [] | _ :: rest -> rest)
+    | IR.EOwnTxOutRef _ -> Rep_data
+    | IR.EOwnScriptHash _ -> Rep_native
+    | IR.EDatum (t, _) | IR.ERedeemer (t, _) -> rep_of_decoded_ty t
+    | IR.EScriptSubject _ | IR.EScriptInfoArg _ -> Rep_data
+    | IR.ETxFee _ | IR.ETxId _ -> Rep_native
+    | IR.ETxDatumLookup _ | IR.ETxRedeemerLookup _ -> Rep_data
+    | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _ ->
+        Rep_data
+    | IR.EMapKeys _ | IR.EMapEntries _ -> Rep_data
+    | IR.EWithdrawOf _ | IR.EMintQty _ | IR.EValueQty _ | IR.EValueLovelace _
+    | IR.EListLen _ | IR.EListMem _ ->
+        Rep_native
+    | IR.EValidTime _ -> Rep_data
+    | IR.EFence _ -> Rep_native
+    | IR.ETxOutProj (p, _, _) -> txout_proj_rep p
+    | IR.ETxInProj (p, _, _) -> (
+        match p with
+        | IR.InOutRef | IR.InOutput -> Rep_data
+        | IR.InTxOut q -> txout_proj_rep q
+        | IR.InOutRefTxId | IR.InOutRefIdx -> Rep_native)
+    | IR.EFold (s, _) ->
+        let init_rep = go env s.IR.fold_acc_init in
+        let erep = fold_elem_rep cx env s.IR.fold_coll in
+        let env' =
+          (s.IR.fold_acc, (s.IR.fold_acc_ty, init_rep, ""))
+          :: (s.IR.fold_elem, (fold_elem_ty_of cx env s, erep, ""))
+          :: (s.IR.fold_index, (IR.TInt, Rep_native, ""))
+          :: env
+        in
+        unify_rep init_rep (go env' s.IR.fold_body)
+    | IR.EFindUnique (s, _) ->
+        let erep = fold_elem_rep cx env s.IR.find_coll in
+        let env' =
+          (s.IR.find_elem, (fold_elem_ty_of_find cx env s, erep, ""))
+          :: (s.IR.find_index, (IR.TInt, Rep_native, ""))
+          :: env
+        in
+        go env' s.IR.find_body
+    | IR.EMapLookup (m, _, _) -> (
+        match tyof_e env m with
+        | IR.TMap { value; _ } ->
+            if is_prim_ty value then Rep_sop else Rep_data
+        | _ -> Rep_data)
+    | IR.EForRange (s, _) ->
+        let init_rep = go env s.IR.for_acc_init in
+        let env' =
+          (s.IR.for_acc, (s.IR.for_acc_ty, init_rep, ""))
+          :: (s.IR.for_index, (IR.TInt, Rep_native, ""))
+          :: env
+        in
+        unify_rep init_rep (go env' s.IR.for_body)
+    | IR.EMapFold (s, _) ->
+        let kt, vt =
+          match tyof_e env s.IR.map_fold_map with
+          | IR.TMap { key = kt; value = vt } -> (kt, vt)
+          | _ -> (IR.TOpaqueData, IR.TOpaqueData)
+        in
+        let init_rep = go env s.IR.map_fold_acc_init in
+        let env' =
+          (s.IR.map_fold_acc, (s.IR.map_fold_acc_ty, init_rep, ""))
+          :: (s.IR.map_fold_key, (kt, rep_of_decoded_ty kt, ""))
+          :: (s.IR.map_fold_value, (vt, rep_of_decoded_ty vt, ""))
+          :: env
+        in
+        unify_rep init_rep (go env' s.IR.map_fold_body)
+    | IR.ERequire _ -> Rep_native
+    | IR.EReject (t, _, _) -> rep_of_decoded_ty t
+  in
+  go env e
+
+and fold_elem_ty_of cx env s =
+  fold_elem_ty_of_coll cx env s.IR.fold_coll
+
+and fold_elem_ty_of_find cx env s =
+  fold_elem_ty_of_coll cx env s.IR.find_coll
+
+and fold_elem_ty_of_coll cx env coll =
+  match coll with
+  | IR.UserList e -> (
+      match tyof cx env e with
+      | IR.TList t -> t
+      | IR.TMap { key; value } -> IR.TTuple [ key; value ]
+      | IR.TOpaqueData -> IR.TOpaqueData
+      | _ -> IR.TOpaqueData)
+  | c -> IR.collection_elem_ty c
 
 (* ------------------------------------------------------------------ *)
 (* Needs analysis (decode-once preamble).                             *)
 (* ------------------------------------------------------------------ *)
-
-type needs = {
-  mutable n_inputs : bool;
-  mutable n_refinputs : bool;
-  mutable n_outputs : bool;
-  mutable n_signatories : bool;
-  mutable n_range : bool;
-  mutable n_lo : bool;  (** a lower-bound fence is used *)
-  mutable n_hi : bool;  (** an upper-bound fence is used *)
-  mutable n_mint : bool;
-  mutable n_mintflat : bool;
-  mutable n_certs : bool;
-  mutable n_wdrl : bool;
-  mutable n_votes : bool;
-  mutable n_props : bool;
-  mutable n_fee : bool;
-  mutable n_txid : bool;
-  mutable n_datums : bool;
-  mutable n_redeemers : bool;
-  mutable n_redeemer : bool;
-  mutable n_scriptinfo : bool;
-  mutable n_ownref : bool;
-  mutable n_datum : bool;
-}
-
-let blank_needs () =
-  {
-    n_inputs = false;
-    n_refinputs = false;
-    n_outputs = false;
-    n_signatories = false;
-    n_range = false;
-    n_lo = false;
-    n_hi = false;
-    n_mint = false;
-    n_mintflat = false;
-    n_certs = false;
-    n_wdrl = false;
-    n_votes = false;
-    n_props = false;
-    n_fee = false;
-    n_txid = false;
-    n_datums = false;
-    n_redeemers = false;
-    n_redeemer = false;
-    n_scriptinfo = false;
-    n_ownref = false;
-    n_datum = false;
-  }
 
 let need_coll nd = function
   | IR.TxInputs -> nd.n_inputs <- true
@@ -335,6 +864,707 @@ let needed_txinfo_fields prog =
   List.sort compare !acc
 
 (* ------------------------------------------------------------------ *)
+(* Pillar 1A: helper reachability / call-count / hidden-global scan.  *)
+(* ------------------------------------------------------------------ *)
+
+type scan = {
+  sc_calls : string list;
+  sc_globals : string list;
+  sc_nodes : int;
+}
+
+let scan_expr penv e =
+  let coll_global = function
+    | IR.TxInputs -> [ "cir_inputs" ]
+    | IR.TxRefInputs -> [ "cir_refinputs" ]
+    | IR.TxOutputs -> [ "cir_outputs" ]
+    | IR.TxSignatories -> [ "cir_signatories" ]
+    | IR.TxMintFlattened -> [ "cir_mint_flat" ]
+    | IR.TxWithdrawals -> [ "cir_tx_6" ]
+    | IR.TxCerts -> [ "cir_certs" ]
+    | IR.TxVotes -> [ "cir_tx_12" ]
+    | IR.TxProposals -> [ "cir_proposals" ]
+    | IR.UserList _ -> []
+  in
+  let rec go e =
+    let sub es =
+      List.fold_left
+        (fun acc x ->
+          let s = go x in
+          {
+            sc_calls = s.sc_calls @ acc.sc_calls;
+            sc_globals = s.sc_globals @ acc.sc_globals;
+            sc_nodes = s.sc_nodes + acc.sc_nodes;
+          })
+        { sc_calls = []; sc_globals = []; sc_nodes = 0 }
+        es
+    in
+    let one s g = { s with sc_globals = g @ s.sc_globals; sc_nodes = s.sc_nodes + 1 } in
+    match e with
+    | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ -> one (sub []) []
+    | IR.EVar (x, _) ->
+        let g =
+          match List.assoc_opt x penv with Some (_, _, cv) -> [ cv ] | None -> []
+        in
+        one (sub []) g
+    | IR.ELet (_, _, b, body, _) -> one (sub [ b; body ]) []
+    | IR.ECall (f, args, _) ->
+        let s = sub args in
+        { s with sc_calls = f :: s.sc_calls; sc_nodes = s.sc_nodes + 1 }
+    | IR.EUnop (_, a, _) -> one (sub [ a ]) []
+    | IR.EBinop (_, a, b, _) -> one (sub [ a; b ]) []
+    | IR.ETernop (_, a, b, c, _) -> one (sub [ a; b; c ]) []
+    | IR.EIf (c, t, f, _) -> one (sub [ c; t; f ]) []
+    | IR.EMakeRecord (_, fs, _) -> one (sub fs) []
+    | IR.EProject (r, _, _) -> one (sub [ r ]) []
+    | IR.EMakeVariant (_, _, fs, _) -> one (sub fs) []
+    | IR.EMatchVariant (s, arms, _) ->
+        one (sub (s :: List.map (fun a -> a.IR.arm_body) arms)) []
+    | IR.EOwnTxOutRef _ -> one (sub []) [ "cir_ownref" ]
+    | IR.EOwnScriptHash _ -> one (sub []) [ "cir_ownref"; "cir_inputs" ]
+    | IR.EDatum _ -> one (sub []) [ "cir_datum_raw" ]
+    | IR.ERedeemer _ -> one (sub []) [ "cir_redeemer_raw" ]
+    | IR.EScriptSubject _ -> one (sub []) [ "cir_subject" ]
+    | IR.EScriptInfoArg _ -> one (sub []) [ "cir_scriptinfo" ]
+    | IR.ETxFee _ -> one (sub []) [ "cir_tx_3" ]
+    | IR.ETxId _ -> one (sub []) [ "cir_tx_11" ]
+    | IR.ETxDatumLookup (h, _) -> one (sub [ h ]) [ "cir_tx_10" ]
+    | IR.ETxRedeemerLookup (p, _) -> one (sub [ p ]) [ "cir_tx_9" ]
+    | IR.ETxCerts _ -> one (sub []) [ "cir_tx_5" ]
+    | IR.ETxVotes _ -> one (sub []) [ "cir_tx_12" ]
+    | IR.ETxProposals _ -> one (sub []) [ "cir_tx_13" ]
+    | IR.ETxMintData _ -> one (sub []) [ "cir_tx_4" ]
+    | IR.EMapKeys (m, _) | IR.EMapEntries (m, _) -> one (sub [ m ]) []
+    | IR.EWithdrawOf (c, _) -> one (sub [ c ]) [ "cir_tx_6" ]
+    | IR.EMintQty (a, b, _) -> one (sub [ a; b ]) [ "cir_tx_4" ]
+    | IR.EListLen (x, _) -> one (sub [ x ]) []
+    | IR.EListMem (a, b, _) -> one (sub [ a; b ]) []
+    | IR.EDispatch (arms, _) ->
+        one
+          (sub (List.map (fun (a : IR.dispatch_arm) -> a.IR.dispatch_body) arms))
+          [ "cir_scriptinfo" ]
+    | IR.EValidTime _ -> one (sub []) [ "cir_tx_7" ]
+    | IR.EFence (fence, d, _) ->
+        let g =
+          match fence with
+          | IR.StartsAtOrAfter | IR.StartsAfter -> [ "cir_lo"; "cir_lo_fin" ]
+          | IR.EndsBefore | IR.EndsAtOrBefore -> [ "cir_hi"; "cir_hi_fin" ]
+        in
+        one (sub [ d ]) g
+    | IR.ETxOutProj (p, x, _) -> one (sub (x :: IR.txout_payloads p)) []
+    | IR.ETxInProj (p, x, _) -> (
+        let extra =
+          match p with
+          | IR.InTxOut q -> IR.txout_payloads q
+          | _ -> []
+        in
+        one (sub (x :: extra)) [])
+    | IR.EFold (s, _) ->
+        let user =
+          match s.IR.fold_coll with IR.UserList x -> [ x ] | _ -> []
+        in
+        let pre = match s.IR.fold_pred with Some p -> [ p ] | None -> [] in
+        one
+          (sub (user @ s.IR.fold_acc_init :: pre @ [ s.IR.fold_body ]))
+          (coll_global s.IR.fold_coll)
+    | IR.EFindUnique (s, _) ->
+        let user =
+          match s.IR.find_coll with IR.UserList x -> [ x ] | _ -> []
+        in
+        one
+          (sub (user @ [ s.IR.find_pred; s.IR.find_body ]))
+          (coll_global s.IR.find_coll)
+    | IR.EMapLookup (m, key, _) -> one (sub [ m; key ]) []
+    | IR.EForRange (s, _) ->
+        one (sub [ s.IR.for_lo; s.IR.for_hi; s.IR.for_acc_init; s.IR.for_body ]) []
+    | IR.EMapFold (s, _) ->
+        one (sub [ s.IR.map_fold_map; s.IR.map_fold_acc_init; s.IR.map_fold_body ]) []
+    | IR.EValueQty (v, a, b, _) -> one (sub [ v; a; b ]) []
+    | IR.EValueLovelace (v, _) -> one (sub [ v ]) []
+    | IR.ERequire (x, _) -> one (sub [ x ]) []
+    | IR.EReject _ -> one (sub []) []
+  in
+  go e
+
+let dedup_stable xs =
+  let seen = ref [] in
+  List.filter
+    (fun x ->
+      if List.mem x !seen then false
+      else (seen := x :: !seen; true))
+    xs
+
+(* Lexical walker threading [env] (for [rep_of_expr] at call sites)
+   and visiting every [ECall] with its argument list. Used by the
+   Pillar 1D parameter-rep unification in [analyze_fns]. *)
+let rec walk_reps cx env e visit =
+  let w env' x = walk_reps cx env' x visit in
+  match e with
+  | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
+  | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
+  | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+  | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
+  | IR.EValidTime _ | IR.EReject _ ->
+      ()
+  | IR.ELet (x, ty, b, body, _) ->
+      w env b;
+      w ((x, (ty, rep_of_expr cx env b, "")) :: env) body
+  | IR.ECall (f, args, _) ->
+      visit env f args;
+      List.iter (w env) args
+  | IR.EUnop (_, a, _) -> w env a
+  | IR.EBinop (_, a, b, _) -> w env a; w env b
+  | IR.ETernop (_, a, b, c, _) -> w env a; w env b; w env c
+  | IR.EIf (c, t, f, _) -> w env c; w env t; w env f
+  | IR.EMakeRecord (_, fs, _) -> List.iter (w env) fs
+  | IR.EProject (r, _, _) -> w env r
+  | IR.EMakeVariant (_, _, fs, _) -> List.iter (w env) fs
+  | IR.EMatchVariant (s, arms, _) ->
+      w env s;
+      let sr = rep_of_expr cx env s in
+      List.iter
+        (fun (a : IR.match_arm) ->
+          let env' =
+            List.fold_left
+              (fun acc (bn, bt) ->
+                ( bn,
+                  ( bt,
+                    (if sr = Rep_sop then sop_binder_rep bt
+                     else rep_of_decoded_ty bt),
+                    "" ) )
+                :: acc)
+              env a.IR.binders
+          in
+          w env' a.IR.arm_body)
+        arms
+  | IR.EDispatch (arms, _) ->
+      List.iter (fun (a : IR.dispatch_arm) -> w env a.IR.dispatch_body) arms
+  | IR.ETxDatumLookup (h, _) | IR.ETxRedeemerLookup (h, _)
+  | IR.EMapKeys (h, _) | IR.EMapEntries (h, _) | IR.EWithdrawOf (h, _)
+  | IR.EListLen (h, _) | IR.ERequire (h, _) ->
+      w env h
+  | IR.EMintQty (a, b, _) | IR.EListMem (a, b, _) | IR.EMapLookup (a, b, _) ->
+      w env a; w env b
+  | IR.EFence (_, d, _) -> w env d
+  | IR.ETxOutProj (p, r, _) ->
+      w env r;
+      List.iter (w env) (IR.txout_payloads p)
+  | IR.ETxInProj (p, r, _) ->
+      w env r;
+      (match p with
+      | IR.InTxOut q -> List.iter (w env) (IR.txout_payloads q)
+      | _ -> ())
+  | IR.EFold (s, _) ->
+      (match s.IR.fold_coll with IR.UserList r -> w env r | _ -> ());
+      w env s.IR.fold_acc_init;
+      let env' =
+        (s.IR.fold_acc, (s.IR.fold_acc_ty, rep_of_expr cx env s.IR.fold_acc_init, ""))
+        :: (s.IR.fold_elem,
+            (fold_elem_ty_of_coll cx env s.IR.fold_coll,
+             fold_elem_rep cx env s.IR.fold_coll, ""))
+        :: (s.IR.fold_index, (IR.TInt, Rep_native, "")) :: env
+      in
+      (match s.IR.fold_pred with Some p -> w env' p | None -> ());
+      w env' s.IR.fold_body
+  | IR.EFindUnique (s, _) ->
+      (match s.IR.find_coll with IR.UserList r -> w env r | _ -> ());
+      let env' =
+        (s.IR.find_elem,
+         (fold_elem_ty_of_coll cx env s.IR.find_coll,
+          fold_elem_rep cx env s.IR.find_coll, ""))
+        :: (s.IR.find_index, (IR.TInt, Rep_native, "")) :: env
+      in
+      w env' s.IR.find_pred;
+      w env' s.IR.find_body
+  | IR.EForRange (s, _) ->
+      w env s.IR.for_lo;
+      w env s.IR.for_hi;
+      w env s.IR.for_acc_init;
+      let env' =
+        (s.IR.for_acc, (s.IR.for_acc_ty, rep_of_expr cx env s.IR.for_acc_init, ""))
+        :: (s.IR.for_index, (IR.TInt, Rep_native, "")) :: env
+      in
+      w env' s.IR.for_body
+  | IR.EMapFold (s, _) ->
+      w env s.IR.map_fold_map;
+      w env s.IR.map_fold_acc_init;
+      let kt, vt =
+        match tyof cx env s.IR.map_fold_map with
+        | IR.TMap { key = kt; value = vt } -> (kt, vt)
+        | _ -> (IR.TOpaqueData, IR.TOpaqueData)
+      in
+      let env' =
+        (s.IR.map_fold_acc,
+         (s.IR.map_fold_acc_ty, rep_of_expr cx env s.IR.map_fold_acc_init, ""))
+        :: (s.IR.map_fold_key, (kt, rep_of_decoded_ty kt, ""))
+        :: (s.IR.map_fold_value, (vt, rep_of_decoded_ty vt, ""))
+        :: env
+      in
+      w env' s.IR.map_fold_body
+  | IR.EValueQty (v, a, b, _) -> w env v; w env a; w env b
+  | IR.EValueLovelace (v, _) -> w env v
+
+(** Pillar 1A analysis: reachable helpers only ([calls = 0] dropped),
+    transitive call counts, IR size, topo order (callees first), and
+    the transitive hidden-global closure per helper. Shared iff
+    [calls >= 2 || ir_size > 16]. *)
+let analyze_fns cx prog penv =
+  let scans = Hashtbl.create 16 in
+  List.iter
+    (fun f -> Hashtbl.replace scans f.IR.fn_name (scan_expr penv f.IR.fn_body))
+    prog.IR.fns;
+  let body_scan = scan_expr penv prog.IR.body in
+  (* Reachable fixpoint from the main body. *)
+  let reachable = Hashtbl.create 16 in
+  let queue = Queue.create () in
+  List.iter (fun f -> Queue.add f queue) body_scan.sc_calls;
+  while not (Queue.is_empty queue) do
+    let f = Queue.pop queue in
+    if not (Hashtbl.mem reachable f) then (
+      Hashtbl.add reachable f ();
+      match Hashtbl.find_opt scans f with
+      | Some s -> List.iter (fun g -> Queue.add g queue) s.sc_calls
+      | None -> ())
+  done;
+  let calls_tbl = Hashtbl.create 16 in
+  let bump f =
+    let n = match Hashtbl.find_opt calls_tbl f with Some n -> n | None -> 0 in
+    Hashtbl.replace calls_tbl f (n + 1)
+  in
+  List.iter bump body_scan.sc_calls;
+  Hashtbl.iter
+    (fun f _ ->
+      match Hashtbl.find_opt scans f with
+      | Some s -> List.iter bump s.sc_calls
+      | None -> ())
+    reachable;
+  let calls_of f =
+    match Hashtbl.find_opt calls_tbl f with Some n -> n | None -> 0
+  in
+  let size_of f =
+    match Hashtbl.find_opt scans f with
+    | Some s -> s.sc_nodes
+    | None -> 0
+  in
+  let hidden_memo = Hashtbl.create 16 in
+  let rec hidden_of seen f =
+    match Hashtbl.find_opt hidden_memo f with
+    | Some h -> h
+    | None ->
+        if List.mem f seen then []
+        else
+          let s =
+            match Hashtbl.find_opt scans f with
+            | Some s -> s
+            | None -> { sc_calls = []; sc_globals = []; sc_nodes = 0 }
+          in
+          let from_callees =
+            List.concat_map (hidden_of (f :: seen)) s.sc_calls
+          in
+          let h = dedup_stable (s.sc_globals @ from_callees) in
+          Hashtbl.replace hidden_memo f h;
+          h
+  in
+  (* Topo order over reachable helpers: post-order DFS (callee first). *)
+  let order = ref [] in
+  let visited = Hashtbl.create 16 in
+  let rec visit f =
+    if Hashtbl.mem visited f then ()
+    else (
+      Hashtbl.add visited f ();
+      (match Hashtbl.find_opt scans f with
+      | Some s -> List.iter visit s.sc_calls
+      | None -> ());
+      order := f :: !order)
+  in
+  List.iter visit body_scan.sc_calls;
+  let order = List.rev !order in
+  let sanitize =
+    String.map (fun c ->
+        if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+           || (c >= '0' && c <= '9') || c = '_'
+        then c
+        else '_')
+  in
+  let skeleton =
+    List.filter_map
+      (fun f ->
+        if not (Hashtbl.mem reachable f) then None
+        else
+          match IR.find_fn prog f with
+          | None -> None
+          | Some decl ->
+              let shared = calls_of f >= 2 || size_of f > 16 in
+              Some
+                {
+                  fp_decl = decl;
+                  fp_shared = shared;
+                  fp_cv =
+                    (if shared then Some (fresh cx ("fn_" ^ sanitize f))
+                     else None);
+                  fp_hidden = hidden_of [] f;
+                  fp_param_reps =
+                    List.map (fun (_, t) -> default_rep t) decl.IR.fn_params;
+                  fp_return_rep = None;
+                })
+      order
+  in
+  cx.fns <- skeleton;
+  (* Pillar 1D pass 1 (caller-first): unify parameter reps over all
+     call sites. [Rep_sop] survives only when every site passes
+     [Rep_sop]; anything else unifies to [Rep_data]. *)
+  let param_tbl : (string, val_rep option array) Hashtbl.t = Hashtbl.create 16 in
+  List.iter
+    (fun (pl : fn_plan) ->
+      Hashtbl.replace param_tbl pl.fp_decl.IR.fn_name
+        (Array.make (List.length pl.fp_decl.IR.fn_params) None))
+    skeleton;
+  let unify_param env f args =
+    match Hashtbl.find_opt param_tbl f with
+    | None -> ()
+    | Some arr ->
+        List.iteri
+          (fun i a ->
+            if i < Array.length arr then (
+              let r = rep_of_expr cx env a in
+              arr.(i) <-
+                Some
+                  (match arr.(i) with
+                  | None -> r
+                  | Some Rep_sop when r = Rep_sop -> Rep_sop
+                  | Some Rep_native when r = Rep_native -> Rep_native
+                  | Some _ -> Rep_data)))
+          args
+  in
+  let env_of_params (pl : fn_plan) =
+    let arr =
+      match Hashtbl.find_opt param_tbl pl.fp_decl.IR.fn_name with
+      | Some a -> a
+      | None -> [||]
+    in
+    List.fold_left
+      (fun acc ((pn, pt), i) ->
+        let r =
+          if i < Array.length arr then
+            match arr.(i) with Some r -> r | None -> default_rep pt
+          else default_rep pt
+        in
+        (pn, (pt, r, "")) :: acc)
+      penv
+      (List.mapi (fun i p -> (p, i)) pl.fp_decl.IR.fn_params)
+  in
+  cx.rep_phase <- 0;
+  walk_reps cx penv prog.IR.body unify_param;
+  List.iter
+    (fun (pl : fn_plan) ->
+      if Hashtbl.mem reachable pl.fp_decl.IR.fn_name then
+        walk_reps cx (env_of_params pl) pl.fp_decl.IR.fn_body unify_param)
+    (List.rev skeleton);
+  (* Pillar 1D pass 2 (callee-first): return reps. *)
+  cx.rep_phase <- 1;
+  let returns : (string, val_rep) Hashtbl.t = Hashtbl.create 16 in
+  List.iter
+    (fun (pl : fn_plan) ->
+      let r = rep_of_expr cx (env_of_params pl) pl.fp_decl.IR.fn_body in
+      Hashtbl.replace returns pl.fp_decl.IR.fn_name r;
+      cx.rep_returns <- (pl.fp_decl.IR.fn_name, r) :: cx.rep_returns)
+    skeleton;
+  cx.rep_phase <- 2;
+  List.map
+    (fun (pl : fn_plan) ->
+      let arr =
+        match Hashtbl.find_opt param_tbl pl.fp_decl.IR.fn_name with
+        | Some a -> a
+        | None -> [||]
+      in
+      {
+        pl with
+        fp_param_reps =
+          List.mapi
+            (fun i (_, t) ->
+              if i < Array.length arr then
+                match arr.(i) with Some r -> r | None -> default_rep t
+              else default_rep t)
+            pl.fp_decl.IR.fn_params;
+        fp_return_rep =
+          Some
+            (match Hashtbl.find_opt returns pl.fp_decl.IR.fn_name with
+            | Some r -> r
+            | None -> Rep_native);
+      })
+    skeleton
+
+(** Demand counts for the shared runtime prelude: a combinator is
+    bound once when its use sites number >= 2, or >= 1 inside a loop
+    body (weight 2). Sites are counted in the main body and each
+    helper body once (shared bodies are emitted once). *)
+let compute_rt_needs prog =
+  let asset = ref 0 and lookup = ref 0 and pays = ref 0 and ada = ref 0 in
+  let bump r in_loop = r := !r + (if in_loop then 2 else 1) in
+  let rec go in_loop e =
+    let w es = List.iter (go in_loop) es in
+    match e with
+    | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
+    | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
+    | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+    | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
+    | IR.EValidTime _ | IR.EReject _ ->
+        ()
+    | IR.ELet (_, _, b, body, _) -> w [ b; body ]
+    | IR.ECall (_, args, _) -> w args
+    | IR.EUnop (_, a, _) -> w [ a ]
+    | IR.EBinop (_, a, b, _) -> w [ a; b ]
+    | IR.ETernop (_, a, b, c, _) -> w [ a; b; c ]
+    | IR.EIf (c, t, f, _) -> w [ c; t; f ]
+    | IR.EMakeRecord (_, fs, _) -> w fs
+    | IR.EProject (r, _, _) -> w [ r ]
+    | IR.EMakeVariant (_, _, fs, _) -> w fs
+    | IR.EMatchVariant (s, arms, _) ->
+        w (s :: List.map (fun a -> a.IR.arm_body) arms)
+    | IR.EDispatch (arms, _) ->
+        List.iter (fun (a : IR.dispatch_arm) -> go in_loop a.IR.dispatch_body) arms
+    | IR.EFence (_, d, _) -> w [ d ]
+    | IR.ETxOutProj (p, x, _) -> (
+        (match p with
+        | IR.OutLovelace ->
+            bump asset in_loop;
+            bump ada in_loop
+        | IR.OutAsset _ -> bump asset in_loop
+        | IR.OutPaysPkh _ | IR.OutPaysScript _ -> bump pays in_loop
+        | _ -> ());
+        w (x :: IR.txout_payloads p))
+    | IR.ETxInProj (p, x, _) -> (
+        (match p with
+        | IR.InTxOut (IR.OutLovelace | IR.OutAsset _) -> bump asset in_loop
+        | IR.InTxOut (IR.OutPaysPkh _ | IR.OutPaysScript _) -> bump pays in_loop
+        | _ -> ());
+        let extra =
+          match p with IR.InTxOut q -> IR.txout_payloads q | _ -> []
+        in
+        w (x :: extra))
+    | IR.ETxDatumLookup (h, _) -> bump lookup in_loop; w [ h ]
+    | IR.ETxRedeemerLookup (p, _) -> bump lookup in_loop; w [ p ]
+    | IR.EMapKeys (m, _) | IR.EMapEntries (m, _) -> w [ m ]
+    | IR.EWithdrawOf (c, _) -> w [ c ]
+    | IR.EMintQty (a, b, _) -> bump asset in_loop; w [ a; b ]
+    | IR.EListLen (x, _) -> w [ x ]
+    | IR.EListMem (a, b, _) -> w [ a; b ]
+    | IR.EFold (s, _) ->
+        (match s.IR.fold_coll with IR.UserList x -> go in_loop x | _ -> ());
+        go in_loop s.IR.fold_acc_init;
+        (match s.IR.fold_pred with Some p -> go true p | None -> ());
+        go true s.IR.fold_body
+    | IR.EFindUnique (s, _) ->
+        (match s.IR.find_coll with IR.UserList x -> go in_loop x | _ -> ());
+        go true s.IR.find_pred;
+        go true s.IR.find_body
+    | IR.EMapLookup (m, key, _) -> bump lookup in_loop; w [ m; key ]
+    | IR.EForRange (s, _) ->
+        w [ s.IR.for_lo; s.IR.for_hi; s.IR.for_acc_init ];
+        go true s.IR.for_body
+    | IR.EMapFold (s, _) ->
+        w [ s.IR.map_fold_map; s.IR.map_fold_acc_init ];
+        go true s.IR.map_fold_body
+    | IR.EValueQty (v, a, b, _) -> bump asset in_loop; w [ v; a; b ]
+    | IR.EValueLovelace (v, _) -> bump asset in_loop; bump ada in_loop; w [ v ]
+    | IR.ERequire (x, _) -> w [ x ]
+  in
+  go false prog.IR.body;
+  List.iter (fun f -> go false f.IR.fn_body) prog.IR.fns;
+  (!asset >= 2, !lookup >= 2, !pays >= 2, !ada >= 1)
+
+(* ------------------------------------------------------------------ *)
+(* Pillar 1C: per-arm ledger needs, branch sinking, TxInfo fields.    *)
+(* ------------------------------------------------------------------ *)
+
+let clone_needs nd =
+  let c = blank_needs () in
+  c.n_inputs <- nd.n_inputs;
+  c.n_refinputs <- nd.n_refinputs;
+  c.n_outputs <- nd.n_outputs;
+  c.n_signatories <- nd.n_signatories;
+  c.n_range <- nd.n_range;
+  c.n_lo <- nd.n_lo;
+  c.n_hi <- nd.n_hi;
+  c.n_mint <- nd.n_mint;
+  c.n_mintflat <- nd.n_mintflat;
+  c.n_certs <- nd.n_certs;
+  c.n_wdrl <- nd.n_wdrl;
+  c.n_votes <- nd.n_votes;
+  c.n_props <- nd.n_props;
+  c.n_fee <- nd.n_fee;
+  c.n_txid <- nd.n_txid;
+  c.n_datums <- nd.n_datums;
+  c.n_redeemers <- nd.n_redeemers;
+  c.n_redeemer <- nd.n_redeemer;
+  c.n_scriptinfo <- nd.n_scriptinfo;
+  c.n_ownref <- nd.n_ownref;
+  c.n_datum <- nd.n_datum;
+  c
+
+(** Sinkable ledger flags, with get/set by key. *)
+let sinkable_keys =
+  [ "inputs"; "refinputs"; "outputs"; "signatories"; "lo"; "hi"; "mintflat"; "datum" ]
+
+let needs_flag nd = function
+  | "inputs" -> nd.n_inputs
+  | "refinputs" -> nd.n_refinputs
+  | "outputs" -> nd.n_outputs
+  | "signatories" -> nd.n_signatories
+  | "lo" -> nd.n_lo
+  | "hi" -> nd.n_hi
+  | "mintflat" -> nd.n_mintflat
+  | "datum" -> nd.n_datum
+  | _ -> false
+
+let set_needs_flag nd key v =
+  match key with
+  | "inputs" -> nd.n_inputs <- v
+  | "refinputs" -> nd.n_refinputs <- v
+  | "outputs" -> nd.n_outputs <- v
+  | "signatories" -> nd.n_signatories <- v
+  | "lo" -> nd.n_lo <- v
+  | "hi" -> nd.n_hi <- v
+  | "mintflat" -> nd.n_mintflat <- v
+  | "datum" -> nd.n_datum <- v
+  | _ -> ()
+
+(** Transitive global-variable names read by [e] (through helper
+    calls), mapped to ledger [needs] flags. *)
+let arm_needs_of prog e =
+  let nd = blank_needs () in
+  let apply_global g =
+    match g with
+    | "cir_inputs" -> nd.n_inputs <- true
+    | "cir_refinputs" -> nd.n_refinputs <- true
+    | "cir_outputs" -> nd.n_outputs <- true
+    | "cir_signatories" -> nd.n_signatories <- true
+    | "cir_certs" -> nd.n_certs <- true
+    | "cir_proposals" -> nd.n_props <- true
+    | "cir_mint_flat" ->
+        nd.n_mintflat <- true;
+        nd.n_mint <- true
+    | "cir_tx_0" -> nd.n_inputs <- true
+    | "cir_tx_1" -> nd.n_refinputs <- true
+    | "cir_tx_2" -> nd.n_outputs <- true
+    | "cir_tx_3" -> nd.n_fee <- true
+    | "cir_tx_4" -> nd.n_mint <- true
+    | "cir_tx_5" -> nd.n_certs <- true
+    | "cir_tx_6" -> nd.n_wdrl <- true
+    | "cir_tx_7" -> nd.n_range <- true
+    | "cir_tx_8" -> nd.n_signatories <- true
+    | "cir_tx_9" -> nd.n_redeemers <- true
+    | "cir_tx_10" -> nd.n_datums <- true
+    | "cir_tx_11" -> nd.n_txid <- true
+    | "cir_tx_12" -> nd.n_votes <- true
+    | "cir_tx_13" -> nd.n_props <- true
+    | "cir_lo" | "cir_lo_fin" -> nd.n_lo <- true
+    | "cir_hi" | "cir_hi_fin" -> nd.n_hi <- true
+    | "cir_datum_raw" -> nd.n_datum <- true
+    | "cir_ownref" -> nd.n_ownref <- true
+    | "cir_redeemer_raw" -> nd.n_redeemer <- true
+    | "cir_scriptinfo" | "cir_subject" -> nd.n_scriptinfo <- true
+    | _ -> ()
+  in
+  let seen = Hashtbl.create 8 in
+  let rec go_expr x =
+    let s = scan_expr [] x in
+    List.iter apply_global s.sc_globals;
+    List.iter go_fn s.sc_calls
+  and go_fn f =
+    if not (Hashtbl.mem seen f) then (
+      Hashtbl.add seen f ();
+      match IR.find_fn prog f with
+      | Some d -> go_expr d.IR.fn_body
+      | None -> ())
+  in
+  go_expr e;
+  nd
+
+(** TxInfo field indices to project for a [needs] record (ascending). *)
+let fields_of_needs nd =
+  let acc = ref [] in
+  let add b i = if b then acc := i :: !acc in
+  add nd.n_inputs 0;
+  add nd.n_refinputs 1;
+  add nd.n_outputs 2;
+  add nd.n_fee 3;
+  add nd.n_mint 4;
+  add nd.n_certs 5;
+  add nd.n_wdrl 6;
+  add (nd.n_range || nd.n_lo || nd.n_hi) 7;
+  add nd.n_signatories 8;
+  add nd.n_redeemers 9;
+  add nd.n_datums 10;
+  add nd.n_txid 11;
+  add nd.n_votes 12;
+  add nd.n_props 13;
+  List.sort compare !acc
+
+(** Compute the Pillar 1C sink plan. Returns the global [needs] (sunk
+    flags cleared) and records the target arms in [cx]. A flag sinks
+    iff it is needed globally, not needed by every top-level arm, and
+    not needed by the peeled [ELet] prefix evaluated before the arms. *)
+let compute_sink_plan cx prog nd_all =
+  let rec peel bounds e =
+    match e with
+    | IR.ELet (_, _, b, body, _) -> peel (b :: bounds) body
+    | _ -> (List.rev bounds, e)
+  in
+  let bounds, final = peel [] prog.IR.body in
+  let arms_bodies =
+    match final with
+    | IR.EMatchVariant (_, arms, _) ->
+        Some (List.map (fun a -> a.IR.arm_body) arms)
+    | IR.EDispatch (arms, _) ->
+        Some (List.map (fun (a : IR.dispatch_arm) -> a.IR.dispatch_body) arms)
+    | _ -> None
+  in
+  match arms_bodies with
+  | None -> nd_all
+  | Some bodies ->
+      let is_dispatch =
+        match final with IR.EDispatch _ -> true | _ -> false
+      in
+      let arm_nds = List.map (arm_needs_of prog) bodies in
+      let prefix_nd = blank_needs () in
+      List.iter
+        (fun b ->
+          let pnd = arm_needs_of prog b in
+          List.iter
+            (fun key ->
+              if needs_flag pnd key then set_needs_flag prefix_nd key true)
+            sinkable_keys)
+        bounds;
+      let sunk = blank_needs () in
+      List.iter
+        (fun key ->
+          let global = needs_flag nd_all key in
+          let all_arms =
+            List.for_all (fun a -> needs_flag a key) arm_nds
+          in
+          let in_prefix = needs_flag prefix_nd key in
+          let eligible =
+            global && (not all_arms) && (not in_prefix)
+            && (key <> "datum" || not is_dispatch)
+          in
+          if eligible then set_needs_flag sunk key true)
+        sinkable_keys;
+      (match final with
+      | IR.EMatchVariant (_, arms, _) -> cx.sink_match_arms <- Some arms
+      | IR.EDispatch (arms, _) -> cx.sink_dispatch_arms <- Some arms
+      | _ -> ());
+      cx.sink_needs <- arm_nds;
+      cx.sunk <- sunk;
+      let global = clone_needs nd_all in
+      List.iter
+        (fun key ->
+          if needs_flag sunk key then set_needs_flag global key false)
+        sinkable_keys;
+      (* [n_range] stays: sunk fence sides still read [cir_tx_7]. *)
+      global
+
+(* ------------------------------------------------------------------ *)
 (* Small CPS builders (no expression recursion here).                 *)
 (* ------------------------------------------------------------------ *)
 
@@ -347,16 +1577,37 @@ let bind_prim cx sp op (args : C.term list) x next =
   B.letcont sp k [ x ] (next x) (B.prim sp op args k)
 
 (** Kind test: [chooseData d] must select branch [want]
-    (0 constr, 1 map, 2 list, 3 int, 4 bytes); else [TError]. *)
+    (0 constr, 1 map, 2 list, 3 int, 4 bytes); else [TError].
+
+    Pillar 1B: when [not cx.debug_labels], the guard is skipped and
+    [next ()] runs directly — every call site except the three
+    validated-not-unwrapped ones ([decode_as] [TList]/[TMap] and the
+    [UnListData] unop, which use [probe_kind]) immediately unwraps
+    with a partial builtin ([unIData]/[unBData]/[unListData]/
+    [unMapData]/[unConstrData]) that already fails closed on the
+    wrong constructor, so the [chooseData] test is redundant. Under
+    [debug_labels] the guard stays, keeping discriminating-reject
+    trace labels exact. *)
 let expect_kind cx sp (d : C.term) want err_msg next =
-  let k = fresh cx "kok" in
-  let ok = fresh cx "ok" in
-  let branch i = B.bool sp (i = want) in
-  B.letcont sp k [ ok ]
-    (B.if_ sp (B.var sp ok) (next ()) (cerr cx sp err_msg))
-    (B.prim sp C.PChooseData
-       [ d; branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
-       k)
+  if not cx.debug_labels then next ()
+  else
+    let k = fresh cx "kok" in
+    let ok = fresh cx "ok" in
+    let branch i = B.bool sp (i = want) in
+    B.letcont sp k [ ok ]
+      (B.if_ sp (B.var sp ok) (next ()) (cerr cx sp err_msg))
+      (B.prim sp C.PChooseData
+         [ d; branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
+         k)
+
+(** Validated-not-unwrapped kind probe (Pillar 1B): one discarded
+    unwrap builtin replaces the 7-argument [chooseData] guard when
+    [not cx.debug_labels]; it fails closed on the wrong constructor.
+    Under [debug_labels], delegates to [expect_kind]. *)
+let probe_kind cx sp (d : C.term) op want err_msg next =
+  if not cx.debug_labels then
+    bind_prim cx sp op [ d ] (fresh cx "probe") (fun _ -> next ())
+  else expect_kind cx sp d want err_msg next
 
 (** Split a [Data] constr: check the tag equals [want], bind [fields]. *)
 let split_constr cx sp (d : C.term) want err_msg next =
@@ -378,10 +1629,18 @@ let split_constr cx sp (d : C.term) want err_msg next =
        (B.prim sp C.PFstPair [ B.var sp pair ] k_tag))
     (B.prim sp C.PUnConstrData [ d ] k_pair)
 
+(** Raw (unlocated) CPS lambda scaffolding — see [bind_shared_fns]. *)
+let lam_wrap params body =
+  List.fold_right
+    (fun param b ->
+      C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar param; b ]))
+    params body
+
 (** Take the first [n] head cells of list var [lst]. Unguarded: [headList]
     / [tailList] fail closed on a short list. When [exact], the tail after
     the [n]-th cell must be null (one [nullList]); otherwise the last tail
     is never computed. *)
+
 let take_fields cx sp lst n exact next =
   let rec go cur i acc =
     if i = n then
@@ -392,6 +1651,16 @@ let take_fields cx sp lst n exact next =
               (next (List.rev acc))
               (cerr cx sp "cir: exact arity mismatch (non-null tail)"))
       else next (List.rev acc)
+    else if not cx.debug_labels then
+      (* Pillar 1E: one 1-arm list [Case] per cell (empty fails). *)
+      let hd = fresh cx "hd" in
+      let tl = fresh cx "tl" in
+      B.case_ sp (B.var sp cur)
+        [
+          lam_wrap [ hd; tl ]
+            (if i = n - 1 && not exact then go tl (i + 1) (hd :: acc)
+             else go tl (i + 1) (hd :: acc));
+        ]
     else
       bind_prim cx sp C.PHeadList [ B.var sp cur ] (fresh cx "hd")
         (fun hd ->
@@ -409,6 +1678,11 @@ let nth_field cx sp lst idx next =
   let rec go cur i =
     if i = idx then
       bind_prim cx sp C.PHeadList [ B.var sp cur ] (fresh cx "hd") next
+    else if not cx.debug_labels then
+      let hd = fresh cx "hd" in
+      let tl = fresh cx "tl" in
+      ignore hd;
+      B.case_ sp (B.var sp cur) [ lam_wrap [ hd; tl ] (go tl (i + 1)) ]
     else
       bind_prim cx sp C.PTailList [ B.var sp cur ] (fresh cx "tl")
         (fun tl -> go tl (i + 1))
@@ -525,7 +1799,17 @@ let check_tag_arity cx sp cases tagv fields err_msg next =
   let ok = fresh cx "ok" in
   B.letcont sp kok [ ok ]
     (B.if_ sp (B.var sp ok) (next ()) (cerr cx sp err_msg))
-    (let rec go = function
+    (if not cx.debug_labels then
+       (* Pillar 1E: one PV11 [Case] over the tag integer; gap tags
+          jump to the false join, out-of-range tags trap in Case. *)
+       let max_tag = List.fold_left (fun m (t, _) -> max m t) 0 cases in
+       B.case_ sp (B.var sp tagv)
+         (List.init (max_tag + 1) (fun i ->
+              match List.find_opt (fun (t, _) -> t = i) cases with
+              | None -> B.cont_app sp kok [ B.bool sp false ]
+              | Some (_, n) -> len_is cx sp fields n kok))
+     else
+     let rec go = function
        | [] -> B.cont_app sp kok [ B.bool sp false ]
        | (tag, n) :: rest ->
            bind_prim cx sp C.PEq
@@ -551,6 +1835,18 @@ let decode_as cx sp ty d k =
               B.cont_app sp k [ B.unit sp ]))
   | IR.TBool ->
       with_constr_parts cx sp dv (fun tagv fields ->
+          if not cx.debug_labels then
+            (* Pillar 1E: [Case] over the bool tag (0=false, 1=true);
+               out-of-range tags trap in Case (fail closed). *)
+            let branch b =
+              bind_prim cx sp C.PNullList [ B.var sp fields ]
+                (fresh cx "isnull") (fun z ->
+                  B.if_ sp (B.var sp z)
+                    (B.cont_app sp k [ B.bool sp b ])
+                    (cerr cx sp "cir: bad bool arity"))
+            in
+            B.case_ sp (B.var sp tagv) [ branch false; branch true ]
+          else
           bind_prim cx sp C.PNullList [ B.var sp fields ] (fresh cx "isnull")
             (fun z ->
               B.if_ sp (B.var sp z)
@@ -582,10 +1878,10 @@ let decode_as cx sp ty d k =
             tagv fields "cir: bad option shape" (fun () ->
               B.cont_app sp k [ dv ]))
   | IR.TList _ ->
-      expect_kind cx sp dv 2 "cir: expected list Data" (fun () ->
+      probe_kind cx sp dv C.PUnListData 2 "cir: expected list Data" (fun () ->
           B.cont_app sp k [ dv ])
   | IR.TMap _ ->
-      expect_kind cx sp dv 1 "cir: expected map Data" (fun () ->
+      probe_kind cx sp dv C.PUnMapData 1 "cir: expected map Data" (fun () ->
           B.cont_app sp k [ dv ])
   | IR.TTuple ts ->
       expect_kind cx sp dv 2 "cir: expected tuple Data" (fun () ->
@@ -636,47 +1932,224 @@ and encode_as cx sp ty v k =
         "BLS values have no Data encoding (validate rejects Data \
          conversions over them)"
 
+(** Encode a list of SOP field variables (types [tys]) to Data cells
+    and build [ConstrData tag], targeting [k]. Field reps are the SOP
+    invariant reps: primitive fields native, data-shaped fields SOP. *)
+let rec encode_sop_fields cx sp tag tys fvs k =
+  let rec go tys fvs acc =
+    match (tys, fvs) with
+    | [], [] -> constr_data cx sp tag (List.rev acc) k
+    | ty :: trest, fv :: frest ->
+        let k2 = fresh cx "kenc" in
+        let dv = fresh cx "dv" in
+        let frep = if is_prim_ty ty then Rep_native else Rep_sop in
+        B.letcont sp k2 [ dv ]
+          (go trest frest (B.var sp dv :: acc))
+          (encode_as_rep cx sp ty frep fv k2)
+    | _ -> fail_l sp "CIR-E-LOWER" "SOP field drift"
+  in
+  go tys fvs []
+
+(** Encode the SOP value in variable [rep]s source [v] … (see
+    [encode_as_rep]). Branches are [(case_idx, data_tag, field_tys)]
+    over a PV11 [Case]: [case_idx] is the SOP [Constr] index this
+    lowering assigns (record tag / variant spec position / option
+    tag), [data_tag] the canonical [Data] tag to emit. Gap indices
+    (unreachable for constructed SOP values) fail closed. *)
+and encode_sop cx sp v branches k =
+  let max_idx =
+    List.fold_left (fun m (i, _, _) -> max m i) 0 branches
+  in
+  let branch_of i =
+    match List.find_opt (fun (ci, _, _) -> ci = i) branches with
+    | None -> cerr cx sp "cir: bad SOP tag"
+    | Some (_, dtag, tys) ->
+        let fvs = List.map (fun _ -> fresh cx "sf") tys in
+        lam_wrap fvs (encode_sop_fields cx sp dtag tys fvs k)
+  in
+  B.case_ sp (B.var sp v)
+    (List.init (max_idx + 1) branch_of)
+
+(** Rep-aware encode (Pillar 1D): [Rep_sop] values encode to canonical
+    [Data] (the [Constr] wrapper plus per-field encodings); [Rep_data]
+    and [Rep_native] values follow the plain [encode_as] path. *)
+and encode_as_rep cx sp ty rep v k =
+  match rep with
+  | Rep_sop -> (
+      match ty with
+      | IR.TRecord { constr_tag = ctag; fields = rfields; _ } ->
+          encode_sop cx sp v [ (ctag, ctag, List.map snd rfields) ] k
+      | IR.TVariant { arms = varms; _ } ->
+          encode_sop cx sp v
+            (List.mapi
+               (fun pos (a : IR.variant_arm) ->
+                 (pos, a.arm_tag, List.map snd a.arm_fields))
+               varms)
+            k
+      | IR.TOption { some_tag = stag; none_tag = ntag; elem; _ } ->
+          encode_sop cx sp v [ (stag, stag, [ elem ]); (ntag, ntag, []) ] k
+      | _ -> encode_as cx sp ty v k)
+  | _ -> encode_as cx sp ty v k
+
+(** Rep-aware decode (Pillar 1D): a [Rep_sop] source first coerces to
+    [Data], then takes the ordinary shallow [decode_as] path. *)
+let decode_as_rep cx sp ty rep v k =
+  match rep with
+  | Rep_sop ->
+      let kd = fresh cx "kd" in
+      let dv = fresh cx "dv" in
+      B.letcont sp kd [ dv ]
+        (decode_as cx sp ty dv k)
+        (encode_as_rep cx sp ty Rep_sop v kd)
+  | _ -> decode_as cx sp ty v k
+
 (* ------------------------------------------------------------------ *)
 (* Expression lowering: calls, control, pure operators.               *)
 (* ------------------------------------------------------------------ *)
 
-(** Inline a helper call. All arguments are lowered to fresh temporaries
+(* Inline a helper call. All arguments are lowered to fresh temporaries
     FIRST, in order; only then are the helper parameters bound (to fresh
     CPS names). The helper body sees its parameters and the script
     parameters only, so a caller variable can neither be captured by an
     earlier parameter binding nor leak into the body. Helpers are acyclic
     (validated), so inlining terminates. *)
+(* Bind every shared helper (callees first, topo order) as a CPS
+    lambda around [rest]: [(lam fn_cv ... rest) (lam p1 ... body)].
+    The lambda takes its declared parameters, then the hidden globals
+    it transitively reads ([fp_hidden]: arm-bound [cir_subject] /
+    [cir_ownref] / [cir_datum_raw], ledger views, decoded script
+    parameters), so one lambda serves every call site and every
+    [EDispatch] arm with zero free variables. The body returns through
+    an identity continuation ([letcont kret [r] = halt r]), i.e.
+    direct style; call sites bind the application to a fresh variable. *)
+let bind_shared_fns (lower : lower_fn) cx sp0 rest =
+  let shared = List.filter (fun (p : fn_plan) -> p.fp_shared) cx.fns in
+  List.fold_right
+    (fun (p : fn_plan) rest ->
+      match p.fp_cv with
+      | None -> rest
+      | Some fn_cv ->
+          let decl = p.fp_decl in
+          let param_cvs =
+            List.map (fun (name, _) -> user_var cx decl.IR.fn_span name) decl.IR.fn_params
+          in
+          let env_body =
+            List.fold_left
+              (fun acc (((name, ty), pr), cv) ->
+                (name, (ty, pr, cv)) :: acc)
+              cx.penv
+              (List.combine
+                 (List.combine decl.IR.fn_params p.fp_param_reps)
+                 param_cvs)
+          in
+          let kret = fresh cx "kret" in
+          let r = fresh cx "r" in
+          let body =
+            B.letcont sp0 kret [ r ] (B.halt sp0 (B.var sp0 r))
+              (lower cx env_body decl.IR.fn_body kret)
+          in
+          let params = param_cvs @ p.fp_hidden in
+          (* Raw (unlocated) lambda scaffolding, like [fix_app]: the CPS
+             validator recognizes only the bare
+             [TApp (TValue (VBuiltin "lambda"), [TVar p; body])] pattern
+             and treats [p] as a binder; located wrappers would make
+             every parameter a free-variable error. *)
+          let lam =
+            List.fold_right
+              (fun param b ->
+                C.TApp
+                  ( C.TValue (C.VBuiltin "lambda"),
+                    [ C.TVar param; b ] ))
+              params body
+          in
+          B.let_ sp0 fn_cv lam rest)
+    shared rest
+
 let lower_call (lower : lower_fn) (ltv : ltv_fn) cx env sp f args k =
   match IR.find_fn cx.prog f with
   | None -> fail_l sp "CIR-E-LOWER" ("unknown helper '" ^ f ^ "'")
-  | Some decl ->
+  | Some decl -> (
       let rec eval_args args acc next =
         match args with
         | [] -> next (List.rev acc)
         | a :: rest ->
             ltv cx env a (fun av -> eval_args rest (av :: acc) next)
       in
-      eval_args args [] (fun avs ->
-          let rec bind ps avs env_acc =
-            match (ps, avs) with
-            | [], [] -> lower cx env_acc decl.IR.fn_body k
-            | (p, pt) :: ps', av :: avs' ->
-                let cv = user_var cx decl.IR.fn_span p in
-                B.let_ sp cv (B.var sp av)
-                  (bind ps' avs' ((p, (pt, cv)) :: env_acc))
-            | _ -> fail_l sp "CIR-E-LOWER" "helper arity drift after validate"
-          in
-          bind decl.IR.fn_params avs cx.penv)
+      match plan_of cx f with
+      | Some
+          ({ fp_shared = true; fp_cv = Some fn_cv; fp_hidden; fp_param_reps; _ }
+            : fn_plan) ->
+          eval_args args [] (fun avs ->
+              (* Coerce [Rep_sop] arguments to [Rep_data] where the
+                 unified parameter rep is [Rep_data] (Pillar 1D). *)
+              let arg_reps0 = List.map (rep_of_expr cx env) args in
+              let rec coerce idx avs reps next =
+                match avs with
+                | [] -> next []
+                | av :: rest ->
+                    let pr = List.nth fp_param_reps idx in
+                    let ar = List.hd reps in
+                    let aty = snd (List.nth decl.IR.fn_params idx) in
+                    coerce (idx + 1) rest (List.tl reps) (fun rest_vars ->
+                        match (pr, ar) with
+                        | Rep_data, Rep_sop ->
+                            let kd = fresh cx "karg" in
+                            let dv = fresh cx "darg" in
+                            B.letcont sp kd [ dv ]
+                              (next (dv :: rest_vars))
+                              (encode_as_rep cx sp aty Rep_sop av kd)
+                        | Rep_sop, Rep_data ->
+                            fail_l sp "CIR-E-LOWER"
+                              "rep drift at shared call"
+                        | _ -> next (av :: rest_vars))
+              in
+              coerce 0 avs arg_reps0 (fun avs2 ->
+                  let res = fresh cx "callres" in
+                  let all_args =
+                    List.map (fun av -> B.var sp av) avs2
+                    @ List.map (fun hv -> B.var sp hv) fp_hidden
+                  in
+                  B.let_ sp res (B.app sp (B.var sp fn_cv) all_args)
+                    (B.cont_app sp k [ B.var sp res ])))
+      | _ ->
+          eval_args args [] (fun avs ->
+              let arg_reps = List.map (rep_of_expr cx env) args in
+              let rec bind ps avs reps env_acc =
+                match (ps, avs, reps) with
+                | [], [], [] -> lower cx env_acc decl.IR.fn_body k
+                | (p, pt) :: ps', av :: avs', pr :: reps' ->
+                    let cv = user_var cx decl.IR.fn_span p in
+                    B.let_ sp cv (B.var sp av)
+                      (bind ps' avs' reps' ((p, (pt, pr, cv)) :: env_acc))
+                | _ ->
+                    fail_l sp "CIR-E-LOWER" "helper arity drift after validate"
+              in
+              bind decl.IR.fn_params avs arg_reps cx.penv))
 
 let lower_if (lower : lower_fn) (ltv : ltv_fn) cx env sp c t f k =
   ltv cx env c (fun cv ->
       join cx sp k (fun jk ->
-          B.if_ sp (B.var sp cv) (lower cx env t jk) (lower cx env f jk)))
+          let rt = rep_of_expr cx env t in
+          let rf = rep_of_expr cx env f in
+          let result = unify_rep rt rf in
+          let ty = tyof cx env t in
+          let branch rep b =
+            if rep = Rep_sop && result = Rep_data then
+              let kd = fresh cx "kjoin" in
+              let vv = fresh cx "jv" in
+              B.letcont sp kd [ vv ]
+                (encode_as_rep cx sp ty Rep_sop vv jk)
+                (lower cx env b kd)
+            else lower cx env b jk
+          in
+          B.if_ sp (B.var sp cv) (branch rt t) (branch rf f)))
 
 (** Equality targeting [k]: type-directed (Data → equalsData,
     bytes → equalsByteString, int → PEq, BLS points → their ledger
     equality builtins, bool via case split). *)
-let lower_eq cx sp ta a_term tb b_term k =
+let lower_eq cx sp ta ra av tb rb bv k =
+  let a_term = B.var sp av in
+  let b_term = B.var sp bv in
   if ta = IR.TBlsG1 && tb = IR.TBlsG1 then
     bind_prim cx sp C.PBls12_381_G1_equal [ a_term; b_term ]
       (fresh cx "eq") (fun eq -> B.cont_app sp k [ B.var sp eq ])
@@ -684,8 +2157,36 @@ let lower_eq cx sp ta a_term tb b_term k =
     bind_prim cx sp C.PBls12_381_G2_equal [ a_term; b_term ]
       (fresh cx "eq") (fun eq -> B.cont_app sp k [ B.var sp eq ])
   else if IR.is_data_ty ta && IR.is_data_ty tb then
-    bind_prim cx sp C.PEqualsData [ a_term; b_term ] (fresh cx "eq")
-      (fun eq -> B.cont_app sp k [ B.var sp eq ])
+    (* Pillar 1D: encode any [Rep_sop] side to [Data] first (once). *)
+    (match (ra, rb) with
+    | Rep_sop, Rep_data ->
+        let kd = fresh cx "keqa" in
+        let dv = fresh cx "eqa" in
+        B.letcont sp kd [ dv ]
+          (bind_prim cx sp C.PEqualsData [ B.var sp dv; b_term ]
+             (fresh cx "eq") (fun eq -> B.cont_app sp k [ B.var sp eq ]))
+          (encode_as_rep cx sp ta Rep_sop av kd)
+    | Rep_data, Rep_sop ->
+        let kd = fresh cx "keqb" in
+        let dv = fresh cx "eqb" in
+        B.letcont sp kd [ dv ]
+          (bind_prim cx sp C.PEqualsData [ a_term; B.var sp dv ]
+             (fresh cx "eq") (fun eq -> B.cont_app sp k [ B.var sp eq ]))
+          (encode_as_rep cx sp tb Rep_sop bv kd)
+    | Rep_sop, Rep_sop ->
+        let kd1 = fresh cx "keqa" in
+        let d1 = fresh cx "eqa" in
+        let kd2 = fresh cx "keqb" in
+        let d2 = fresh cx "eqb" in
+        B.letcont sp kd1 [ d1 ]
+          (B.letcont sp kd2 [ d2 ]
+             (bind_prim cx sp C.PEqualsData [ B.var sp d1; B.var sp d2 ]
+                (fresh cx "eq") (fun eq -> B.cont_app sp k [ B.var sp eq ]))
+             (encode_as_rep cx sp tb Rep_sop bv kd2))
+          (encode_as_rep cx sp ta Rep_sop av kd1)
+    | _ ->
+        bind_prim cx sp C.PEqualsData [ a_term; b_term ] (fresh cx "eq")
+          (fun eq -> B.cont_app sp k [ B.var sp eq ]))
   else if IR.is_bytes_like ta && IR.is_bytes_like tb then
     bind_prim cx sp C.PEqualsByteString [ a_term; b_term ] (fresh cx "eq")
       (fun eq -> B.cont_app sp k [ B.var sp eq ])
@@ -728,7 +2229,48 @@ let lower_map_data _lower ltv cx env sp arg k =
               let xsv = fresh cx "lxs" in
               let accv = fresh cx "acc" in
               let walk =
-                bind_prim cx sp C.PNullList [ B.var sp xsv ]
+                (if not cx.debug_labels then
+      let hdv = fresh cx "hd" in
+      let tlv = fresh cx "tl" in
+      B.case_ sp (B.var sp xsv)
+        [ lam_wrap [ hdv; tlv ] (expect_kind cx sp (B.var sp hdv) 2
+                                 "cir: bad MapData entry" (fun () ->
+                                   bind_prim cx sp C.PUnListData
+                                     [ B.var sp hdv ] (fresh cx "kv")
+                                     (fun kv ->
+                                       take_fields cx sp kv 2 true
+                                         (fun taken ->
+                                           match taken with
+                                           | [ kvk; kvv ] ->
+                                               bind_prim cx sp
+                                                 C.PMkPairData
+                                                 [
+                                                   B.var sp kvk;
+                                                   B.var sp kvv;
+                                                 ]
+                                                 (fresh cx "pr")
+                                                 (fun pr ->
+                                                   bind_prim cx sp
+                                                     C.PMkCons
+                                                     [
+                                                       B.var sp pr;
+                                                       B.var sp accv;
+                                                     ]
+                                                     (fresh cx "acc2")
+                                                     (fun acc2 ->
+                                                       C.TApp
+                                                         ( C.TVar self,
+                                                           [
+                                                             B.var sp tlv;
+                                                             B.var sp acc2;
+                                                           ] )))
+                                           | _ ->
+                                               fail_l sp "CIR-E-LOWER"
+                                                 "MapData entry drift")))); (bind_prim cx sp C.PMapData [ B.var sp accv ]
+                         (fresh cx "m") (fun m ->
+                           B.cont_app sp k [ B.var sp m ])) ]
+    else
+    bind_prim cx sp C.PNullList [ B.var sp xsv ]
                   (fresh cx "isnil") (fun isnil ->
                     B.if_ sp (B.var sp isnil)
                       (bind_prim cx sp C.PMapData [ B.var sp accv ]
@@ -771,7 +2313,7 @@ let lower_map_data _lower ltv cx env sp arg k =
                                                            ] )))
                                            | _ ->
                                                fail_l sp "CIR-E-LOWER"
-                                                 "MapData entry drift")))))))
+                                                 "MapData entry drift"))))))))
               in
               let loop_fn = fix_app self [ xsv; accv ] walk in
               let loopv = fresh cx "loop" in
@@ -791,6 +2333,23 @@ let walk_pairs_cons cx sp pairs_var mk_elem k =
   let xsv = fresh cx "lxs" in
   let accv = fresh cx "acc" in
   let walk =
+    (if not cx.debug_labels then
+      let hdv = fresh cx "hd" in
+      let tlv = fresh cx "tl" in
+      B.case_ sp (B.var sp xsv)
+        [ lam_wrap [ hdv; tlv ] (bind_prim cx sp C.PFstPair [ B.var sp hdv ]
+                     (fresh cx "pk") (fun pk ->
+                       bind_prim cx sp C.PSndPair [ B.var sp hdv ]
+                         (fresh cx "pv") (fun pv ->
+                           mk_elem pk pv (fun elem ->
+                               bind_prim cx sp C.PMkCons
+                                 [ B.var sp elem; B.var sp accv ]
+                                 (fresh cx "acc2") (fun acc2 ->
+                                   C.TApp
+                                     ( C.TVar self,
+                                       [ B.var sp tlv; B.var sp acc2 ] )))))); (bind_prim cx sp C.PListData [ B.var sp accv ] (fresh cx "d")
+             (fun d -> B.cont_app sp k [ B.var sp d ])) ]
+    else
     bind_prim cx sp C.PNullList [ B.var sp xsv ] (fresh cx "isnil")
       (fun isnil ->
         B.if_ sp (B.var sp isnil)
@@ -810,7 +2369,7 @@ let walk_pairs_cons cx sp pairs_var mk_elem k =
                                  (fresh cx "acc2") (fun acc2 ->
                                    C.TApp
                                      ( C.TVar self,
-                                       [ B.var sp tlv; B.var sp acc2 ] )))))))))
+                                       [ B.var sp tlv; B.var sp acc2 ] ))))))))))
   in
   let loop_fn = fix_app self [ xsv; accv ] walk in
   let loopv = fresh cx "loop" in
@@ -911,13 +2470,73 @@ let lower_unop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
   | IR.MapData -> lower_map_data lower ltv cx env sp a k
   | IR.UnConstrTag ->
       ltv cx env a (fun av ->
-          with_constr_parts cx sp (B.var sp av) (fun tagv _ ->
-              B.cont_app sp k [ B.var sp tagv ]))
+          if rep_of_expr cx env a = Rep_sop then
+            (* SOP tag: branch index over the variant/record tags. *)
+            let tags =
+              match tyof cx env a with
+              | IR.TRecord { constr_tag = ctag; _ } -> [ (ctag, ctag) ]
+              | IR.TVariant { arms = varms; _ } ->
+                  List.mapi
+                    (fun pos (x : IR.variant_arm) -> (pos, x.arm_tag)) varms
+              | IR.TOption { some_tag = st; none_tag = nt; _ } ->
+                  [ (st, st); (nt, nt) ]
+              | _ -> fail_l sp "CIR-E-LOWER" "UnConstrTag needs a constr type"
+            in
+            let max_idx = List.fold_left (fun m (i, _) -> max m i) 0 tags in
+            B.case_ sp (B.var sp av)
+              (List.init (max_idx + 1) (fun i ->
+                   match List.find_opt (fun (ci, _) -> ci = i) tags with
+                   | Some (_, dtag) -> B.cont_app sp k [ B.int sp dtag ]
+                   | None -> cerr cx sp "cir: bad SOP tag"))
+          else
+            with_constr_parts cx sp (B.var sp av) (fun tagv _ ->
+                B.cont_app sp k [ B.var sp tagv ]))
   | IR.UnConstrFields ->
       ltv cx env a (fun av ->
-          with_constr_parts cx sp (B.var sp av) (fun _ fields ->
-              bind_prim cx sp C.PListData [ B.var sp fields ]
-                (fresh cx "d") (fun d -> B.cont_app sp k [ B.var sp d ])))
+          if rep_of_expr cx env a = Rep_sop then
+            let branches =
+              match tyof cx env a with
+              | IR.TRecord { constr_tag = ctag; fields = rfields; _ } ->
+                  [ (ctag, List.map snd rfields) ]
+              | IR.TVariant { arms = varms; _ } ->
+                  List.mapi
+                    (fun pos (x : IR.variant_arm) ->
+                      (pos, List.map snd x.arm_fields))
+                    varms
+              | IR.TOption { some_tag = st; none_tag = nt; elem; _ } ->
+                  [ (st, [ elem ]); (nt, []) ]
+              | _ ->
+                  fail_l sp "CIR-E-LOWER" "UnConstrFields needs a constr type"
+            in
+            let max_tag =
+              List.fold_left (fun m (t, _) -> max m t) 0 branches
+            in
+            B.case_ sp (B.var sp av)
+              (List.init (max_tag + 1) (fun i ->
+                   match List.find_opt (fun (t, _) -> t = i) branches with
+                   | None -> cerr cx sp "cir: bad SOP tag"
+                   | Some (_, tys) ->
+                       let fvs = List.map (fun _ -> fresh cx "sf") tys in
+                       let rec go tys fvs acc =
+                         match (tys, fvs) with
+                         | [], [] -> list_of_terms cx sp (List.rev acc) k
+                         | ty :: trest, fv :: frest ->
+                             let k2 = fresh cx "kenc" in
+                             let dv = fresh cx "dv" in
+                             let frep =
+                               if is_prim_ty ty then Rep_native else Rep_sop
+                             in
+                             B.letcont sp k2 [ dv ]
+                               (go trest frest (B.var sp dv :: acc))
+                               (encode_as_rep cx sp ty frep fv k2)
+                         | _ ->
+                             fail_l sp "CIR-E-LOWER" "SOP field drift"
+                       in
+                       lam_wrap fvs (go tys fvs [])))
+          else
+            with_constr_parts cx sp (B.var sp av) (fun _ fields ->
+                bind_prim cx sp C.PListData [ B.var sp fields ]
+                  (fresh cx "d") (fun d -> B.cont_app sp k [ B.var sp d ])))
   | IR.UnIData ->
       ltv cx env a (fun av ->
           bind_prim cx sp C.PUnIData [ B.var sp av ] (fresh cx "n")
@@ -928,7 +2547,8 @@ let lower_unop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
             (fun bs -> B.cont_app sp k [ B.var sp bs ]))
   | IR.UnListData ->
       ltv cx env a (fun av ->
-          expect_kind cx sp (B.var sp av) 2 "cir: UnListData needs a list"
+          probe_kind cx sp (B.var sp av) C.PUnListData 2
+            "cir: UnListData needs a list"
             (fun () -> B.cont_app sp k [ B.var sp av ]))
   | IR.UnMapData -> lower_unmap_data lower ltv cx env sp a k
   | IR.BlsG1Neg ->
@@ -956,13 +2576,24 @@ let lower_unop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
           bind_prim cx sp C.PBls12_381_G2_uncompress [ B.var sp av ]
             (fresh cx "p") (fun p -> B.cont_app sp k [ B.var sp p ]))
   | IR.EncodeData ty ->
-      ltv cx env a (fun av -> encode_as cx sp ty av k)
+      ltv cx env a (fun av ->
+          encode_as_rep cx sp ty (rep_of_expr cx env a) av k)
   | IR.DecodeData ty ->
-      ltv cx env a (fun av -> decode_as cx sp ty av k)
+      ltv cx env a (fun av ->
+          decode_as_rep cx sp ty (rep_of_expr cx env a) av k)
   | IR.SerialiseData ->
       ltv cx env a (fun av ->
-          bind_prim cx sp C.PSerialiseData [ B.var sp av ] (fresh cx "s")
-            (fun s -> B.cont_app sp k [ B.var sp s ]))
+          if rep_of_expr cx env a = Rep_sop then
+            let kd = fresh cx "ksr" in
+            let dv = fresh cx "sr" in
+            let ty = tyof cx env a in
+            B.letcont sp kd [ dv ]
+              (bind_prim cx sp C.PSerialiseData [ B.var sp dv ]
+                 (fresh cx "s") (fun s -> B.cont_app sp k [ B.var sp s ]))
+              (encode_as_rep cx sp ty Rep_sop av kd)
+          else
+            bind_prim cx sp C.PSerialiseData [ B.var sp av ] (fresh cx "s")
+              (fun s -> B.cont_app sp k [ B.var sp s ]))
 
 (** Comparisons are single native builtins ([lessThanInteger] /
     [lessThanEqualsInteger]); no branching, one use of [k]. *)
@@ -996,7 +2627,8 @@ let lower_binop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b k =
       let tb = tyof cx env b in
       ltv cx env a (fun av ->
           ltv cx env b (fun bv ->
-              lower_eq cx sp ta (B.var sp av) tb (B.var sp bv) k))
+              lower_eq cx sp ta (rep_of_expr cx env a) av tb
+                (rep_of_expr cx env b) bv k))
   | IR.Neq ->
       let ta = tyof cx env a in
       let tb = tyof cx env b in
@@ -1009,7 +2641,8 @@ let lower_binop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b k =
                     (B.if_ sp (B.var sp eqv)
                        (B.cont_app sp jk [ B.bool sp false ])
                        (B.cont_app sp jk [ B.bool sp true ]))
-                    (lower_eq cx sp ta (B.var sp av) tb (B.var sp bv) k_eq))))
+                    (lower_eq cx sp ta (rep_of_expr cx env a) av tb
+                       (rep_of_expr cx env b) bv k_eq))))
   | IR.Lt | IR.Lte | IR.Gt | IR.Gte ->
       let cmp =
         match op with
@@ -1190,7 +2823,31 @@ let lower_write_bits _lower ltv cx env sp bs indices flag k =
                       let xsv = fresh cx "lxs" in
                       let accv = fresh cx "acc" in
                       let walk =
-                        bind_prim cx sp C.PNullList [ B.var sp xsv ]
+                        (if not cx.debug_labels then
+      let hdv = fresh cx "hd" in
+      let tlv = fresh cx "tl" in
+      B.case_ sp (B.var sp xsv)
+        [ lam_wrap [ hdv; tlv ] (bind_prim cx sp C.PUnIData
+                                         [ B.var sp hdv ] (fresh cx "i")
+                                         (fun i ->
+                                           bind_prim cx sp C.PMkCons
+                                             [ B.var sp i; B.var sp accv ]
+                                             (fresh cx "acc2") (fun acc2 ->
+                                               C.TApp
+                                                 ( C.TVar self,
+                                                   [
+                                                     B.var sp tlv;
+                                                     B.var sp acc2;
+                                                   ] )))); (bind_prim cx sp C.PWriteBitByteString
+                                 [
+                                   B.var sp bsv;
+                                   B.var sp accv;
+                                   B.var sp fv;
+                                 ]
+                                 (fresh cx "bs2") (fun bs2 ->
+                                   B.cont_app sp k [ B.var sp bs2 ])) ]
+    else
+    bind_prim cx sp C.PNullList [ B.var sp xsv ]
                           (fresh cx "isnil") (fun isnil ->
                             B.if_ sp (B.var sp isnil)
                               (bind_prim cx sp C.PWriteBitByteString
@@ -1218,7 +2875,7 @@ let lower_write_bits _lower ltv cx env sp bs indices flag k =
                                                    [
                                                      B.var sp tlv;
                                                      B.var sp acc2;
-                                                   ] )))))))
+                                                   ] ))))))))
                       in
                       let loop_fn = fix_app self [ xsv; accv ] walk in
                       let loopv = fresh cx "loop" in
@@ -1299,7 +2956,7 @@ let rec bind_decoded_fields cx sp fvs tys binders env next =
       let cv = user_var cx sp bn in
       B.letcont sp kd [ dv ]
         (B.let_ sp cv (B.var sp dv)
-           (bind_decoded_fields cx sp fs ts bs ((bn, (ft, cv)) :: env) next))
+           (bind_decoded_fields cx sp fs ts bs ((bn, (ft, rep_of_decoded_ty ft, cv)) :: env) next))
         (decode_as cx sp ft fv kd)
   | _ -> fail_l sp "CIR-E-LOWER" "arm binder drift after validate"
 
@@ -1308,20 +2965,34 @@ let lower_make_record (lower : lower_fn) (ltv : ltv_fn) cx env sp ty fields
   ignore lower;
   match ty with
   | IR.TRecord ({ constr_tag = ctag; fields = rfields; _ } as _r) ->
-      let rec go tys exprs acc next =
-        match (tys, exprs) with
-        | [], [] -> next (List.rev acc)
-        | (_, ft) :: ts, e :: es ->
-            ltv cx env e (fun ev ->
-                let ke = fresh cx "ke" in
-                let ed = fresh cx "ed" in
-                B.letcont sp ke [ ed ]
-                  (go ts es (B.var sp ed :: acc) next)
-                  (encode_as cx sp ft ev ke))
-        | _ -> fail_l sp "CIR-E-LOWER" "record arity drift after validate"
-      in
-      go rfields fields []
-        (fun cells -> constr_data cx sp ctag cells k)
+      let field_reps = List.map (rep_of_expr cx env) fields in
+      if sop_fields_ok (List.map snd rfields) field_reps then
+        (* Pillar 1D: native SOP record — zero Data encoding. *)
+        let rec go exprs acc next =
+          match exprs with
+          | [] -> next (List.rev acc)
+          | e :: es ->
+              ltv cx env e (fun ev -> go es (ev :: acc) next)
+        in
+        go fields []
+          (fun cells ->
+            B.cont_app sp k
+              [ B.constr sp ctag (List.map (B.var sp) cells) ])
+      else
+        let rec go tys exprs reps acc next =
+          match (tys, exprs, reps) with
+          | [], [], [] -> next (List.rev acc)
+          | (_, ft) :: ts, e :: es, fr :: reps' ->
+              ltv cx env e (fun ev ->
+                  let ke = fresh cx "ke" in
+                  let ed = fresh cx "ed" in
+                  B.letcont sp ke [ ed ]
+                    (go ts es reps' (B.var sp ed :: acc) next)
+                    (encode_as_rep cx sp ft fr ev ke))
+          | _ -> fail_l sp "CIR-E-LOWER" "record arity drift after validate"
+        in
+        go rfields fields field_reps []
+          (fun cells -> constr_data cx sp ctag cells k)
   | _ -> fail_l sp "CIR-E-LOWER" "EMakeRecord needs a record type"
 
 let lower_project (lower : lower_fn) (ltv : ltv_fn) cx env sp r i k =
@@ -1347,6 +3018,36 @@ let lower_project (lower : lower_fn) (ltv : ltv_fn) cx env sp r i k =
       (decode_as cx sp ft dv k)
       (B.cont_app sp kd [ B.var sp fv ])
   in
+  (* Pillar 1D: project a native SOP record with one [Case]. *)
+  let sop_case =
+    if rep_of_expr cx env r = Rep_sop then
+      match rt with
+      | IR.TRecord { constr_tag = ctag; fields = rfields; _ } ->
+          Some (ctag, List.length rfields)
+      | _ -> None
+    else None
+  in
+  match sop_case with
+  | Some (ctag, nf) ->
+      ltv cx env r (fun rv ->
+          let fvs = List.init nf (fun _ -> fresh cx "sf") in
+          let fv_i = List.nth fvs i in
+          B.case_ sp (B.var sp rv)
+            (List.init (ctag + 1) (fun j ->
+                 if j = ctag then
+                   lam_wrap fvs (B.cont_app sp k [ B.var sp fv_i ])
+                 else cerr cx sp "cir: bad record project")))
+  | None ->
+  (* Pillar 1C split cache: a lexical [x#i] entry means the record /
+     tuple in [x] was already split once in this scope. *)
+  let cached =
+    match r with
+    | IR.EVar (x, _) -> split_field env x i
+    | _ -> None
+  in
+  match cached with
+  | Some fv -> decode_field fv
+  | None ->
   ltv cx env r (fun rv ->
       match tag_opt with
       | Some tag ->
@@ -1368,29 +3069,154 @@ let lower_make_variant (lower : lower_fn) (ltv : ltv_fn) cx env sp ty tag
       with
       | None -> fail_l sp "CIR-E-LOWER" "variant tag drift after validate"
       | Some arm ->
-          let rec go tys exprs acc next =
-            match (tys, exprs) with
-            | [], [] -> next (List.rev acc)
-            | (_, ft) :: ts, e :: es ->
-                ltv cx env e (fun ev ->
-                    let ke = fresh cx "ke" in
-                    let ed = fresh cx "ed" in
-                    B.letcont sp ke [ ed ]
-                      (go ts es (B.var sp ed :: acc) next)
-                      (encode_as cx sp ft ev ke))
-            | _ ->
-                fail_l sp "CIR-E-LOWER"
-                  "variant arity drift after validate"
-          in
-          go arm.IR.arm_fields args []
-            (fun cells -> constr_data cx sp tag cells k))
+          let arg_reps = List.map (rep_of_expr cx env) args in
+          if sop_fields_ok (List.map snd arm.IR.arm_fields) arg_reps then
+            (* Pillar 1D: native SOP variant at the arm's spec index. *)
+            let arm_idx =
+              findi_opt
+                (fun _ (x : IR.variant_arm) -> x.arm_tag = tag) varms
+            in
+            let idx =
+              match arm_idx with
+              | Some i -> i
+              | None -> fail_l sp "CIR-E-LOWER" "variant tag drift"
+            in
+            let rec go exprs acc next =
+              match exprs with
+              | [] -> next (List.rev acc)
+              | e :: es -> ltv cx env e (fun ev -> go es (ev :: acc) next)
+            in
+            go args []
+              (fun cells ->
+                B.cont_app sp k
+                  [ B.constr sp idx (List.map (B.var sp) cells) ])
+          else
+            let rec go tys exprs reps acc next =
+              match (tys, exprs, reps) with
+              | [], [], [] -> next (List.rev acc)
+              | (_, ft) :: ts, e :: es, fr :: reps' ->
+                  ltv cx env e (fun ev ->
+                      let ke = fresh cx "ke" in
+                      let ed = fresh cx "ed" in
+                      B.letcont sp ke [ ed ]
+                        (go ts es reps' (B.var sp ed :: acc) next)
+                        (encode_as_rep cx sp ft fr ev ke))
+              | _ ->
+                  fail_l sp "CIR-E-LOWER"
+                    "variant arity drift after validate"
+            in
+            go arm.IR.arm_fields args arg_reps []
+              (fun cells -> constr_data cx sp tag cells k))
   | _ -> fail_l sp "CIR-E-LOWER" "EMakeVariant needs a variant type"
 
 let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
   let st = tyof cx env s in
+  let scrut_rep = rep_of_expr cx env s in
+  let binder_rep_of bt =
+    if scrut_rep = Rep_sop then sop_binder_rep bt
+    else rep_of_decoded_ty bt
+  in
+  let arm_rep (a : IR.match_arm) =
+    let env' =
+      List.fold_left
+        (fun acc (bn, bt) -> (bn, (bt, binder_rep_of bt, "")) :: acc)
+        env a.IR.binders
+    in
+    rep_of_expr cx env' a.IR.arm_body
+  in
+  let match_rep =
+    match arms with
+    | [] -> Rep_native
+    | a :: rest ->
+        List.fold_left (fun acc x -> unify_rep acc (arm_rep x)) (arm_rep a) rest
+  in
+  (* Lower arm [a] in [env'], coercing a [Rep_sop] result to [Rep_data]
+     when the joined match result is [Rep_data] (Pillar 1D). *)
+  let arm_term env' (a : IR.match_arm) k =
+    if arm_rep a = Rep_sop && match_rep = Rep_data then
+      let kd = fresh cx "kmjoin" in
+      let vv = fresh cx "mjv" in
+      B.letcont sp kd [ vv ]
+        (encode_as_rep cx sp st Rep_sop vv k)
+        (lower cx env' a.IR.arm_body kd)
+    else lower cx env' a.IR.arm_body k
+  in
   ltv cx env s (fun sv ->
       join cx sp k0 (fun k ->
-      with_constr_parts cx sp (B.var sp sv) (fun tagv fields ->
+      if scrut_rep = Rep_sop then
+        (* Pillar 1D: native [Case] dispatch over the SOP scrutinee. *)
+        (match st with
+        | IR.TVariant { arms = varms; _ } ->
+            B.case_ sp (B.var sp sv)
+              (List.init (List.length varms) (fun j ->
+                   let spec = List.nth varms j in
+                   match
+                     List.find_opt
+                       (fun (a : IR.match_arm) -> a.IR.arm_tag = spec.arm_tag)
+                       arms
+                   with
+                   | None -> cerr cx sp "cir: match failure"
+                   | Some a ->
+                       let cvs =
+                         List.map
+                           (fun (bn, _) -> user_var cx sp bn) a.IR.binders
+                       in
+                       let env' =
+                         List.fold_left2
+                           (fun acc (bn, bt) cv ->
+                             (bn, (bt, binder_rep_of bt, cv)) :: acc)
+                           env a.IR.binders cvs
+                       in
+                       lam_wrap cvs
+                         (sunk_wrap_term cx sp
+                            (sink_match_nd cx arms a.IR.arm_body)
+                            (arm_term env' a k))))
+        | IR.TOption { some_tag = stag; none_tag = ntag; elem = _; _ } ->
+            let arm_of tag =
+              List.find_opt (fun (a : IR.match_arm) -> a.IR.arm_tag = tag) arms
+            in
+            let max_tag = max stag ntag in
+            B.case_ sp (B.var sp sv)
+              (List.init (max_tag + 1) (fun j ->
+                   if j = stag then
+                     match arm_of stag with
+                     | None -> cerr cx sp "cir: match failure"
+                     | Some a ->
+                         let cv =
+                           match a.IR.binders with
+                           | [ (bn, _) ] -> user_var cx sp bn
+                           | _ ->
+                               fail_l sp "CIR-E-LOWER"
+                                 "option Some binder drift"
+                         in
+                         let bt =
+                           match a.IR.binders with
+                           | [ (_, bt) ] -> bt
+                           | _ -> IR.TOpaqueData
+                         in
+                         let bn2 =
+                           match a.IR.binders with
+                           | [ (bn, _) ] -> bn
+                           | _ -> ""
+                         in
+                         let env' =
+                           (bn2, (bt, binder_rep_of bt, cv)) :: env
+                         in
+                         lam_wrap [ cv ]
+                           (sunk_wrap_term cx sp
+                              (sink_match_nd cx arms a.IR.arm_body)
+                              (arm_term env' a k))
+                   else if j = ntag then
+                     match arm_of ntag with
+                     | None -> cerr cx sp "cir: match failure"
+                     | Some a ->
+                         sunk_wrap_term cx sp
+                           (sink_match_nd cx arms a.IR.arm_body)
+                           (arm_term env a k)
+                   else cerr cx sp "cir: match failure"))
+        | _ -> fail_l sp "CIR-E-LOWER" "match drift after validate")
+      else
+        with_constr_parts cx sp (B.var sp sv) (fun tagv fields ->
           match st with
           | IR.TVariant ({ arms = varms; _ } as _v) ->
               let specs =
@@ -1410,24 +3236,39 @@ let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
                     (a.IR.arm_tag, fcount, a))
                   arms
               in
-              let rec go_specs = function
-                | [] -> cerr cx sp "cir: match failure"
-                | (wtag, fcount, arm) :: rest ->
-                    bind_prim cx sp C.PEq
-                      [ B.var sp tagv; B.int sp wtag ]
-                      (fresh cx "ism") (fun is_m ->
-                        B.if_ sp (B.var sp is_m)
-                          (take_fields cx sp fields fcount false
-                             (fun taken ->
-                               bind_decoded_fields cx sp taken
-                                 (List.map
-                                    (fun (n, t) -> (n, t))
-                                    arm.IR.binders)
-                                 arm.IR.binders env (fun env' ->
-                                   lower cx env' arm.IR.arm_body k)))
-                          (go_specs rest))
+              let arm_branch (wtag, fcount, arm) =
+                ignore wtag;
+                take_fields cx sp fields fcount false (fun taken ->
+                    bind_decoded_fields cx sp taken
+                      (List.map (fun (n, t) -> (n, t)) arm.IR.binders)
+                      arm.IR.binders env (fun env' ->
+                        sunk_wrap_term cx sp
+                          (sink_match_nd cx arms arm.IR.arm_body)
+                          (arm_term env' arm k)))
               in
-              go_specs specs
+              let max_tag =
+                List.fold_left (fun m (t, _, _) -> max m t) 0 specs
+              in
+              if not cx.debug_labels && max_tag < 32 then
+                (* Pillar 1E: one PV11 [Case] over the tag integer;
+                   gap tags fail closed, out-of-range tags trap. *)
+                B.case_ sp (B.var sp tagv)
+                  (List.init (max_tag + 1) (fun i ->
+                       match List.find_opt (fun (t, _, _) -> t = i) specs with
+                       | None -> cerr cx sp "cir: match failure"
+                       | Some spec_i -> arm_branch spec_i))
+              else
+                let rec go_specs = function
+                  | [] -> cerr cx sp "cir: match failure"
+                  | (wtag, fcount, arm) :: rest ->
+                      bind_prim cx sp C.PEq
+                        [ B.var sp tagv; B.int sp wtag ]
+                        (fresh cx "ism") (fun is_m ->
+                          B.if_ sp (B.var sp is_m)
+                            (arm_branch (wtag, fcount, arm))
+                            (go_specs rest))
+                in
+                go_specs specs
           | IR.TOption { some_tag = stag; none_tag = ntag; elem = ety; _ } ->
               let arm_some =
                 match
@@ -1462,15 +3303,20 @@ let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
                          bind_decoded_fields cx sp taken
                            [ ("some_elem", ety) ]
                            [ some_binder ] env (fun env' ->
-                             lower cx env' arm_some.IR.arm_body k)))
+                             sunk_wrap_term cx sp
+                               (sink_match_nd cx arms arm_some.IR.arm_body)
+                               (arm_term env' arm_some k))))
                     (bind_prim cx sp C.PEq
                        [ B.var sp tagv; B.int sp ntag ]
                        (fresh cx "isnone") (fun is_none ->
                          B.if_ sp (B.var sp is_none)
                            (take_fields cx sp fields 0 true (fun _ ->
-                                lower cx env arm_none.IR.arm_body k))
+                                sunk_wrap_term cx sp
+                                  (sink_match_nd cx arms arm_none.IR.arm_body)
+                                  (arm_term env arm_none k)))
                            (cerr cx sp "cir: bad option tag"))))
           | _ -> fail_l sp "CIR-E-LOWER" "match drift after validate")))
+
 
 (* ------------------------------------------------------------------ *)
 (* Expression lowering: single-pass tail-recursive folds.              *)
@@ -1567,21 +3413,140 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
       let accv = fresh cx "lacc" in
       let iv = fresh cx "li" in
       let evv = fresh cx "elem" in
-      let env' =
-        (s.IR.fold_acc, (s.IR.fold_acc_ty, accv))
-        :: (s.IR.fold_elem, (elem_ty, evv))
-        :: (s.IR.fold_index, (IR.TInt, iv))
+      let init_rep0 = rep_of_expr cx env s.IR.fold_acc_init in
+      let elem_rep0 = fold_elem_rep cx env s.IR.fold_coll in
+      let env'_init =
+        (s.IR.fold_acc, (s.IR.fold_acc_ty, init_rep0, accv))
+        :: (s.IR.fold_elem, (elem_ty, elem_rep0, evv))
+        :: (s.IR.fold_index, (IR.TInt, Rep_native, iv))
         :: env
       in
+      let body_rep0 = rep_of_expr cx env'_init s.IR.fold_body in
+      let acc_rep = unify_rep init_rep0 body_rep0 in
+      (* Pillar 1D: coerce SOP init/body results when the unified
+         accumulator rep is [Rep_data]. *)
+      let coerce_init a0 k =
+        if init_rep0 = Rep_sop && acc_rep = Rep_data then
+          let kd = fresh cx "kacc0" in
+          let dv = fresh cx "acc0d" in
+          B.letcont sp kd [ dv ]
+            (k dv)
+            (encode_as_rep cx sp s.IR.fold_acc_ty Rep_sop a0 kd)
+        else k a0
+      in
+      let coerce_body envp kk =
+        if body_rep0 = Rep_sop && acc_rep = Rep_data then
+          let kd = fresh cx "kaccb" in
+          let vv = fresh cx "accbv" in
+          B.letcont sp kd [ vv ]
+            (encode_as_rep cx sp s.IR.fold_acc_ty Rep_sop vv kk)
+            (lower cx envp s.IR.fold_body kd)
+        else lower cx envp s.IR.fold_body kk
+      in
+      let env' =
+        (s.IR.fold_acc, (s.IR.fold_acc_ty, acc_rep, accv))
+        :: (s.IR.fold_elem, (elem_ty, elem_rep0, evv))
+        :: (s.IR.fold_index, (IR.TInt, Rep_native, iv))
+        :: env
+      in
+      (* Pillar 1E: elide the loop index when pred/body never read it. *)
+      let use_index =
+        expr_mentions_var s.IR.fold_index s.IR.fold_body
+        || (match s.IR.fold_pred with
+            | Some p -> expr_mentions_var s.IR.fold_index p
+            | None -> false)
+      in
       let rec_step tl_term acc_term =
-        bind_prim cx sp C.PAdd [ B.var sp iv; B.int sp 1 ] (fresh cx "i2")
-          (fun i2 ->
-            C.TApp
-              ( C.TVar self,
-                [ B.var sp tl_term; acc_term; B.var sp i2 ] ))
+        if use_index then
+          bind_prim cx sp C.PAdd [ B.var sp iv; B.int sp 1 ] (fresh cx "i2")
+            (fun i2 ->
+              C.TApp
+                ( C.TVar self,
+                  [ B.var sp tl_term; acc_term; B.var sp i2 ] ))
+        else
+          C.TApp (C.TVar self, [ B.var sp tl_term; acc_term ])
+      in
+      (* Pillar 1C split cache: split a projected fold element once
+         per iteration (TxOut / TxInInfo / record / tuple). *)
+      let projects_elem =
+        expr_projects_on s.IR.fold_elem s.IR.fold_body
+        || (match s.IR.fold_pred with
+            | Some p -> expr_projects_on s.IR.fold_elem p
+            | None -> false)
+      in
+      let add_elem_fields env_acc fvs ftys =
+        List.fold_left
+          (fun acc (i, (fv, ft)) ->
+            (split_field_name s.IR.fold_elem i, (ft, Rep_data, fv)) :: acc)
+          env_acc
+          (List.combine (List.init (List.length fvs) (fun i -> i))
+             (List.combine fvs ftys))
+      in
+      let with_elem_split builder =
+        if not projects_elem then builder env'
+        else
+          match (s.IR.fold_coll, elem_ty) with
+          | IR.TxOutputs, _ ->
+              split_constr cx sp (B.var sp evv) 0 "cir: bad TxOut"
+                (fun fields_var ->
+                  take_fields cx sp fields_var 4 true (fun fvs ->
+                      builder
+                        (add_elem_fields env' fvs
+                           [ IR.TOpaqueData; IR.TOpaqueData; IR.TOpaqueData;
+                             IR.TOpaqueData ])))
+          | IR.TxInputs, _ | IR.TxRefInputs, _ ->
+              split_constr cx sp (B.var sp evv) 0 "cir: bad TxInInfo"
+                (fun fields_var ->
+                  take_fields cx sp fields_var 2 true (fun fvs ->
+                      builder
+                        (add_elem_fields env' fvs
+                           [ IR.TOpaqueData; IR.TOpaqueData ])))
+          | _, IR.TRecord { constr_tag = ctag; fields = rfields; arity; _ } ->
+              split_constr cx sp (B.var sp evv) ctag
+                "cir: bad record split" (fun fields_var ->
+                  take_fields cx sp fields_var (List.length rfields)
+                    (arity = IR.Exact_arity) (fun fvs ->
+                      builder
+                        (add_elem_fields env' fvs (List.map snd rfields))))
+          | _, IR.TTuple ts ->
+              (match shape with
+              | Decoded _ ->
+                  bind_prim cx sp C.PUnListData [ B.var sp evv ]
+                    (fresh cx "xs") (fun xs ->
+                      take_fields cx sp xs (List.length ts) true (fun fvs ->
+                          builder (add_elem_fields env' fvs ts)))
+              | _ -> builder env')
+          | _ -> builder env'
       in
       let walk =
-        bind_prim cx sp C.PNullList [ B.var sp xsv ] (fresh cx "isnil")
+        (if not cx.debug_labels then
+      let hdv = fresh cx "hd" in
+      let tlv = fresh cx "tl" in
+      B.case_ sp (B.var sp xsv)
+        [ lam_wrap [ hdv; tlv ] (bind_fold_elem cx sp shape hdv evv
+                         (fun () ->
+                           with_elem_split (fun envp ->
+                               match s.IR.fold_pred with
+                               | None ->
+                                   let kacc = fresh cx "kacc" in
+                                   let acc2 = fresh cx "acc2" in
+                                   B.letcont sp kacc [ acc2 ]
+                                     (rec_step tlv (B.var sp acc2))
+                                     (coerce_body envp kacc)
+                               | Some p ->
+                                   let kf = fresh cx "kf" in
+                                   let flt = fresh cx "flt" in
+                                   B.letcont sp kf [ flt ]
+                                     (B.if_ sp (B.var sp flt)
+                                        (let kacc = fresh cx "kacc" in
+                                         let acc2 = fresh cx "acc2" in
+                                         B.letcont sp kacc [ acc2 ]
+                                           (rec_step tlv (B.var sp acc2))
+                                           (coerce_body envp kacc))
+                                        (rec_step tlv (B.var sp accv)))
+                                     (lower cx envp p kf)))); (B.cont_app sp k [ B.var sp accv ]) ]
+    else
+    bind_prim cx sp C.PNullList [ B.var sp xsv ] (fresh cx "isnil")
           (fun isnil ->
             B.if_ sp (B.var sp isnil)
               (B.cont_app sp k [ B.var sp accv ])
@@ -1591,37 +3556,48 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
                      (fresh cx "tl") (fun tlv ->
                        bind_fold_elem cx sp shape hdv evv
                          (fun () ->
-                           match s.IR.fold_pred with
-                           | None ->
-                               let kacc = fresh cx "kacc" in
-                               let acc2 = fresh cx "acc2" in
-                               B.letcont sp kacc [ acc2 ]
-                                 (rec_step tlv (B.var sp acc2))
-                                 (lower cx env' s.IR.fold_body kacc)
-                           | Some p ->
-                               let kf = fresh cx "kf" in
-                               let flt = fresh cx "flt" in
-                               B.letcont sp kf [ flt ]
-                                 (B.if_ sp (B.var sp flt)
-                                    (let kacc = fresh cx "kacc" in
-                                     let acc2 = fresh cx "acc2" in
-                                     B.letcont sp kacc [ acc2 ]
-                                       (rec_step tlv (B.var sp acc2))
-                                       (lower cx env' s.IR.fold_body kacc))
-                                    (rec_step tlv (B.var sp accv)))
-                                 (lower cx env' p kf))))))
+                           with_elem_split (fun envp ->
+                               match s.IR.fold_pred with
+                               | None ->
+                                   let kacc = fresh cx "kacc" in
+                                   let acc2 = fresh cx "acc2" in
+                                   B.letcont sp kacc [ acc2 ]
+                                     (rec_step tlv (B.var sp acc2))
+                                     (coerce_body envp kacc)
+                               | Some p ->
+                                   let kf = fresh cx "kf" in
+                                   let flt = fresh cx "flt" in
+                                   B.letcont sp kf [ flt ]
+                                     (B.if_ sp (B.var sp flt)
+                                        (let kacc = fresh cx "kacc" in
+                                         let acc2 = fresh cx "acc2" in
+                                         B.letcont sp kacc [ acc2 ]
+                                           (rec_step tlv (B.var sp acc2))
+                                           (coerce_body envp kacc))
+                                        (rec_step tlv (B.var sp accv)))
+                                     (lower cx envp p kf))))))))
       in
-      let loop_fn = fix_app self [ xsv; accv; iv ] walk in
+      let loop_fn =
+        fix_app self (if use_index then [ xsv; accv; iv ] else [ xsv; accv ]) walk
+      in
       let loopv = fresh cx "loop" in
       ltv cx env s.IR.fold_acc_init (fun a0 ->
           B.let_ sp loopv loop_fn
-            (C.TApp
-               ( C.TVar loopv,
-                 [
-                   B.var sp xs_list;
-                   B.var sp a0;
-                   B.int sp 0;
-                 ] ))))
+            (coerce_init a0 (fun a0v ->
+                 let app =
+                   if use_index then
+                     C.TApp
+                       ( C.TVar loopv,
+                         [
+                           B.var sp xs_list;
+                           B.var sp a0v;
+                           B.int sp 0;
+                         ] )
+                   else
+                     C.TApp
+                       ( C.TVar loopv, [ B.var sp xs_list; B.var sp a0v ] )
+                 in
+                 if use_index then app else B.let_ sp iv (B.int sp 0) app))))
 
 let lower_find_unique (lower : lower_fn) (ltv : ltv_fn) cx env sp
     (s : IR.find_spec) k =
@@ -1635,14 +3611,15 @@ let lower_find_unique (lower : lower_fn) (ltv : ltv_fn) cx env sp
       let fiv = fresh cx "fidx" in
       let iv = fresh cx "li" in
       let evv = fresh cx "elem" in
+      let elem_rep0 = fold_elem_rep cx env s.IR.find_coll in
       let env_pred =
-        (s.IR.find_elem, (elem_ty, evv))
-        :: (s.IR.find_index, (IR.TInt, iv))
+        (s.IR.find_elem, (elem_ty, elem_rep0, evv))
+        :: (s.IR.find_index, (IR.TInt, Rep_native, iv))
         :: env
       in
       let env_body =
-        (s.IR.find_elem, (elem_ty, fev))
-        :: (s.IR.find_index, (IR.TInt, fiv))
+        (s.IR.find_elem, (elem_ty, elem_rep0, fev))
+        :: (s.IR.find_index, (IR.TInt, Rep_native, fiv))
         :: env
       in
       let rec_step tl_term cnt_term fe_term fi_term =
@@ -1659,7 +3636,35 @@ let lower_find_unique (lower : lower_fn) (ltv : ltv_fn) cx env sp
                 ] ))
       in
       let walk =
-        bind_prim cx sp C.PNullList [ B.var sp xsv ] (fresh cx "isnil")
+        (if not cx.debug_labels then
+      let hdv = fresh cx "hd" in
+      let tlv = fresh cx "tl" in
+      B.case_ sp (B.var sp xsv)
+        [ lam_wrap [ hdv; tlv ] (bind_fold_elem cx sp shape hdv evv
+                         (fun () ->
+                           let kf = fresh cx "kf" in
+                           let flt = fresh cx "flt" in
+                           B.letcont sp kf [ flt ]
+                             (B.if_ sp (B.var sp flt)
+                                (bind_prim cx sp C.PAdd
+                                   [ B.var sp cntv; B.int sp 1 ]
+                                   (fresh cx "cnt2") (fun cnt2 ->
+                                     rec_step tlv (B.var sp cnt2)
+                                       (B.var sp evv) (B.var sp iv)))
+                                (rec_step tlv (B.var sp cntv)
+                                   (B.var sp fev) (B.var sp fiv)))
+                             (lower cx env_pred s.IR.find_pred kf))); (bind_prim cx sp C.PEq [ B.var sp cntv; B.int sp 1 ]
+                 (fresh cx "one") (fun one ->
+                   B.if_ sp (B.var sp one)
+                     (lower cx env_body s.IR.find_body k)
+                     (bind_prim cx sp C.PEq
+                        [ B.var sp cntv; B.int sp 0 ]
+                        (fresh cx "zero") (fun zero ->
+                          B.if_ sp (B.var sp zero)
+                            (cerr cx sp "cir: findUnique: no match")
+                            (cerr cx sp "cir: findUnique: not unique"))))) ]
+    else
+    bind_prim cx sp C.PNullList [ B.var sp xsv ] (fresh cx "isnil")
           (fun isnil ->
             B.if_ sp (B.var sp isnil)
               (bind_prim cx sp C.PEq [ B.var sp cntv; B.int sp 1 ]
@@ -1689,7 +3694,7 @@ let lower_find_unique (lower : lower_fn) (ltv : ltv_fn) cx env sp
                                        (B.var sp evv) (B.var sp iv)))
                                 (rec_step tlv (B.var sp cntv)
                                    (B.var sp fev) (B.var sp fiv)))
-                             (lower cx env_pred s.IR.find_pred kf))))))
+                             (lower cx env_pred s.IR.find_pred kf)))))))
       in
       let loop_fn = fix_app self [ xsv; cntv; fev; fiv; iv ] walk in
       let loopv = fresh cx "loop" in
@@ -1718,6 +3723,22 @@ let lookup_map cx sp pairs_var key_term found_k absent =
   let self = fresh cx "self" in
   let xsv = fresh cx "lxs" in
   let walk =
+    (if not cx.debug_labels then
+      let hdv = fresh cx "hd" in
+      let tlv = fresh cx "tl" in
+      B.case_ sp (B.var sp xsv)
+        [ lam_wrap [ hdv; tlv ] (bind_prim cx sp C.PFstPair [ B.var sp hdv ]
+                     (fresh cx "ky") (fun ky ->
+                       bind_prim cx sp C.PEqualsData
+                         [ B.var sp ky; key_term ]
+                         (fresh cx "eq") (fun eq ->
+                           B.if_ sp (B.var sp eq)
+                             (bind_prim cx sp C.PSndPair [ B.var sp hdv ]
+                                (fresh cx "vl") (fun vl -> found_k vl))
+                             (C.TApp
+                                ( C.TVar self,
+                                  [ B.var sp tlv ] ))))); (absent ()) ]
+    else
     bind_prim cx sp C.PNullList [ B.var sp xsv ] (fresh cx "isnil")
       (fun isnil ->
         B.if_ sp (B.var sp isnil) (absent ())
@@ -1735,17 +3756,21 @@ let lookup_map cx sp pairs_var key_term found_k absent =
                                 (fresh cx "vl") (fun vl -> found_k vl))
                              (C.TApp
                                 ( C.TVar self,
-                                  [ B.var sp tlv ] ))))))))
+                                  [ B.var sp tlv ] )))))))))
   in
   let loop_fn = fix_app self [ xsv ] walk in
   let loopv = fresh cx "loop" in
   B.let_ sp loopv loop_fn (C.TApp (C.TVar loopv, [ B.var sp pairs_var ]))
 
-(** Build a [BData] constant for a map key, then continue with its term. *)
+(** Build a [BData] constant for a map key, then continue with its term.
+    The empty-bytes Ada key reuses the shared [cir_ada_bdata] prelude
+    binding when bound. *)
 let with_bdata_const cx sp bytes next =
-  bind_prim cx sp C.PBData
-    [ B.value sp (C.VByteString bytes) ]
-    (fresh cx "kbd") (fun kbd -> next (B.var sp kbd))
+  if bytes = Bytes.empty && cx.rt_ada then next (B.var sp "cir_ada_bdata")
+  else
+    bind_prim cx sp C.PBData
+      [ B.value sp (C.VByteString bytes) ]
+      (fresh cx "kbd") (fun kbd -> next (B.var sp kbd))
 
 (** Quantity of [(policy, token)] in a Value Map Data; missing = 0.
     [pol_d]/[tok_d] are [BData] key terms; the quantity (an integer var or
@@ -1769,15 +3794,37 @@ let with_asset_qty cx sp value_var pol_d tok_d jk =
                         (fun () -> B.cont_app sp jk [ B.int sp 0 ]))))
             (fun () -> B.cont_app sp jk [ B.int sp 0 ])))
 
+(** Call the shared [cir_rt_asset_qty] combinator when bound; else run
+    [fallback] (the inline [with_asset_qty] expansion). *)
+let call_rt_asset_qty cx sp value_term pol_term tok_term k fallback =
+  if cx.rt_asset_qty then
+    let res = fresh cx "rtqty" in
+    B.let_ sp res
+      (B.app sp (B.var sp "cir_rt_asset_qty")
+         [ value_term; pol_term; tok_term ])
+      (B.cont_app sp k [ B.var sp res ])
+  else fallback ()
+
+(** Call the shared [cir_rt_lookup_map] combinator (option-valued)
+    when bound; else run [fallback]. *)
+let call_rt_lookup_option cx sp pairs_var key_term k fallback =
+  if cx.rt_lookup then
+    let res = fresh cx "rtlk" in
+    B.let_ sp res
+      (B.app sp (B.var sp "cir_rt_lookup_map")
+         [ B.var sp pairs_var; key_term ])
+      (B.cont_app sp k [ B.var sp res ])
+  else fallback ()
+
 (** [EMapLookup]: first-match lookup in a user [TMap]. The key is encoded
     to [Data] and compared with [equalsData]; the result is the
     [TOption {some_tag = 0; none_tag = 1}] [Data] value ([Constr 0 [v]] on
     a hit, [Constr 1 []] on a miss). *)
 let lower_map_lookup (lower : lower_fn) (ltv : ltv_fn) cx env sp m key k =
   ignore lower;
-  let kt =
+  let kt, vt =
     match tyof cx env m with
-    | IR.TMap { key = kt; _ } -> kt
+    | IR.TMap { key = kt; value = vt } -> (kt, vt)
     | _ -> fail_l sp "CIR-E-LOWER" "EMapLookup needs a TMap"
   in
   ltv cx env m (fun mv ->
@@ -1789,12 +3836,29 @@ let lower_map_lookup (lower : lower_fn) (ltv : ltv_fn) cx env sp m key k =
                (fun () ->
                  bind_prim cx sp C.PUnMapData [ B.var sp mv ]
                    (fresh cx "pairs") (fun pairs ->
-                     join cx sp k (fun jk ->
-                         lookup_map cx sp pairs (B.var sp kdv)
-                           (fun vl ->
-                             constr_data cx sp 0 [ B.var sp vl ] jk)
-                           (fun () -> constr_data cx sp 1 [] jk)))))
-            (encode_as cx sp kt keyv kd)))
+                     if is_prim_ty vt then
+                       (* Pillar 1D: SOP option over a decoded primitive. *)
+                       join cx sp k (fun jk ->
+                           lookup_map cx sp pairs (B.var sp kdv)
+                             (fun vl ->
+                               let kd2 = fresh cx "kvl" in
+                               let dv2 = fresh cx "vld" in
+                               B.letcont sp kd2 [ dv2 ]
+                                 (B.cont_app sp jk
+                                    [ B.constr sp 0 [ B.var sp dv2 ] ])
+                                 (decode_as cx sp vt vl kd2))
+                             (fun () ->
+                               B.cont_app sp jk [ B.constr sp 1 [] ]))
+                     else
+                       call_rt_lookup_option cx sp pairs (B.var sp kdv) k
+                         (fun () ->
+                           join cx sp k (fun jk ->
+                               lookup_map cx sp pairs (B.var sp kdv)
+                                 (fun vl ->
+                                   constr_data cx sp 0 [ B.var sp vl ] jk)
+                                 (fun () ->
+                                   constr_data cx sp 1 [] jk))))))
+            (encode_as_rep cx sp kt (rep_of_expr cx env key) keyv kd)))
 
 (** Plutus V3 [Address = Constr 0 [Credential; Maybe StakingCredential]] and
     [Credential = PubKey (Constr 0 [hash]) | Script (Constr 1 [hash])].
@@ -1816,7 +3880,7 @@ let with_credential_hash cx sp addr cred_tag err_msg next =
 
 (** [OutPaysPkh]/[OutPaysScript]: total credential test. A credential of
     the other kind is [false]; a malformed address fails closed. *)
-let lower_pays cx sp addr want who k =
+let lower_pays cx sp addr want_term who k =
   join cx sp k (fun jk ->
       split_constr cx sp (B.var sp addr) 0 "cir: bad Address" (fun afields ->
           take_fields cx sp afields 2 true (fun at ->
@@ -1824,7 +3888,7 @@ let lower_pays cx sp addr want who k =
               | [ cred; _stake ] ->
                   with_constr_parts cx sp (B.var sp cred) (fun ctag cfields ->
                       bind_prim cx sp C.PEq
-                        [ B.var sp ctag; B.int sp want ]
+                        [ B.var sp ctag; want_term ]
                         (fresh cx "kindok") (fun kind_ok ->
                           B.if_ sp (B.var sp kind_ok)
                             (take_fields cx sp cfields 1 true (fun ct ->
@@ -1844,112 +3908,172 @@ let lower_pays cx sp addr want who k =
                             (B.cont_app sp jk [ B.bool sp false ])))
               | _ -> fail_l sp "CIR-E-LOWER" "address drift")))
 
+(** Core [TxOut] projection over already-split field variables
+    [addr; value; datum; _refscript] (see [lower_txout_proj_var]);
+    reused by [ETxInProj (InTxOut _)] and the Pillar 1C split cache. *)
+let lower_txout_proj_fields (lower : lower_fn) (ltv : ltv_fn) cx env sp proj
+    addr value datum k =
+  ignore lower;
+  match proj with
+  | IR.OutPaymentPkh ->
+      with_credential_hash cx sp addr 0 "cir: not a key address"
+        (fun pkh -> decode_as cx sp IR.TBytes pkh k)
+  | IR.OutScriptHash ->
+      with_credential_hash cx sp addr 1
+        "cir: not a script address" (fun h ->
+          decode_as cx sp IR.THash28 h k)
+  | IR.OutPaysPkh who ->
+      ltv cx env who (fun wv ->
+          if cx.rt_pays then
+            let res = fresh cx "rtpay" in
+            B.let_ sp res
+              (B.app sp (B.var sp "cir_rt_pays")
+                 [ B.var sp addr; B.int sp 0; B.var sp wv ])
+              (B.cont_app sp k [ B.var sp res ])
+          else lower_pays cx sp addr (B.int sp 0) wv k)
+  | IR.OutPaysScript who ->
+      ltv cx env who (fun wv ->
+          if cx.rt_pays then
+            let res = fresh cx "rtpay" in
+            B.let_ sp res
+              (B.app sp (B.var sp "cir_rt_pays")
+                 [ B.var sp addr; B.int sp 1; B.var sp wv ])
+              (B.cont_app sp k [ B.var sp res ])
+          else lower_pays cx sp addr (B.int sp 1) wv k)
+  | IR.OutAddressData -> B.cont_app sp k [ B.var sp addr ]
+  | IR.OutLovelace ->
+      with_bdata_const cx sp Bytes.empty (fun ada ->
+          call_rt_asset_qty cx sp (B.var sp value) ada ada k (fun () ->
+              join cx sp k (fun jk ->
+                  with_asset_qty cx sp value ada ada jk)))
+  | IR.OutAsset { policy; token } ->
+      ltv cx env policy (fun pv ->
+          ltv cx env token (fun tv ->
+              bind_prim cx sp C.PBData [ B.var sp pv ]
+                (fresh cx "pkd") (fun pkd ->
+                  bind_prim cx sp C.PBData [ B.var sp tv ]
+                    (fresh cx "tkd") (fun tkd ->
+                      call_rt_asset_qty cx sp (B.var sp value)
+                        (B.var sp pkd) (B.var sp tkd) k (fun () ->
+                          join cx sp k (fun jk ->
+                              with_asset_qty cx sp value
+                                (B.var sp pkd) (B.var sp tkd)
+                                jk))))))
+  | IR.OutInlineDatum ->
+      split_constr cx sp (B.var sp datum) 2 "cir: no inline datum"
+        (fun dfields ->
+          take_fields cx sp dfields 1 true (fun taken2 ->
+              match taken2 with
+              | [ d ] -> B.cont_app sp k [ B.var sp d ]
+              | _ -> fail_l sp "CIR-E-LOWER" "datum drift"))
+  | IR.OutDatumHash ->
+      split_constr cx sp (B.var sp datum) 1
+        "cir: no datum hash" (fun hfields ->
+          take_fields cx sp hfields 1 true (fun taken2 ->
+              match taken2 with
+              | [ h ] -> decode_as cx sp IR.THash32 h k
+              | _ -> fail_l sp "CIR-E-LOWER" "datum hash drift"))
+  | IR.OutValueData -> B.cont_app sp k [ B.var sp value ]
+  | IR.OutHasInlineDatum ->
+      with_constr_parts cx sp (B.var sp datum)
+        (fun dtag _dfields ->
+          bind_prim cx sp C.PEq
+            [ B.var sp dtag; B.int sp 2 ]
+            (fresh cx "isinline") (fun is_inline ->
+              B.cont_app sp k [ B.var sp is_inline ]))
+
 (** Core [TxOut] projection over an already-bound [TxOut] Data variable
     [txv] (see [lower_txout_proj]); reused by [ETxInProj (InTxOut _)]. *)
 let lower_txout_proj_var (lower : lower_fn) (ltv : ltv_fn) cx env sp proj
     txv k =
-  ignore lower;
   split_constr cx sp (B.var sp txv) 0 "cir: bad TxOut" (fun fields ->
       take_fields cx sp fields 4 true (fun taken ->
           match taken with
-          | [ addr; value; datum; _refscript ] -> (
-              match proj with
-              | IR.OutPaymentPkh ->
-                  with_credential_hash cx sp addr 0 "cir: not a key address"
-                    (fun pkh -> decode_as cx sp IR.TBytes pkh k)
-              | IR.OutScriptHash ->
-                  with_credential_hash cx sp addr 1
-                    "cir: not a script address" (fun h ->
-                      decode_as cx sp IR.THash28 h k)
-              | IR.OutPaysPkh who ->
-                  ltv cx env who (fun wv -> lower_pays cx sp addr 0 wv k)
-              | IR.OutPaysScript who ->
-                  ltv cx env who (fun wv -> lower_pays cx sp addr 1 wv k)
-              | IR.OutAddressData -> B.cont_app sp k [ B.var sp addr ]
-              | IR.OutLovelace ->
-                  with_bdata_const cx sp Bytes.empty (fun ada ->
-                      join cx sp k (fun jk ->
-                          with_asset_qty cx sp value ada ada jk))
-              | IR.OutAsset { policy; token } ->
-                  ltv cx env policy (fun pv ->
-                      ltv cx env token (fun tv ->
-                          bind_prim cx sp C.PBData [ B.var sp pv ]
-                            (fresh cx "pkd") (fun pkd ->
-                              bind_prim cx sp C.PBData [ B.var sp tv ]
-                                (fresh cx "tkd") (fun tkd ->
-                                  join cx sp k (fun jk ->
-                                      with_asset_qty cx sp value
-                                        (B.var sp pkd) (B.var sp tkd)
-                                        jk)))))
-              | IR.OutInlineDatum ->
-                  split_constr cx sp (B.var sp datum) 2 "cir: no inline datum"
-                    (fun dfields ->
-                      take_fields cx sp dfields 1 true (fun taken2 ->
-                          match taken2 with
-                          | [ d ] -> B.cont_app sp k [ B.var sp d ]
-                          | _ -> fail_l sp "CIR-E-LOWER" "datum drift"))
-              | IR.OutDatumHash ->
-                  split_constr cx sp (B.var sp datum) 1
-                    "cir: no datum hash" (fun hfields ->
-                      take_fields cx sp hfields 1 true (fun taken2 ->
-                          match taken2 with
-                          | [ h ] -> decode_as cx sp IR.THash32 h k
-                          | _ -> fail_l sp "CIR-E-LOWER" "datum hash drift"))
-              | IR.OutValueData -> B.cont_app sp k [ B.var sp value ]
-              | IR.OutHasInlineDatum ->
-                  with_constr_parts cx sp (B.var sp datum)
-                    (fun dtag _dfields ->
-                      bind_prim cx sp C.PEq
-                        [ B.var sp dtag; B.int sp 2 ]
-                        (fresh cx "isinline") (fun is_inline ->
-                          B.cont_app sp k [ B.var sp is_inline ])))
+          | [ addr; value; datum; _refscript ] ->
+              lower_txout_proj_fields lower ltv cx env sp proj addr value
+                datum k
           | _ -> fail_l sp "CIR-E-LOWER" "TxOut shape drift"))
 
 let lower_txout_proj (lower : lower_fn) (ltv : ltv_fn) cx env sp proj txout
     k =
-  ltv cx env txout (fun txv ->
-      lower_txout_proj_var lower ltv cx env sp proj txv k)
+  (* Pillar 1C split cache: reuse the lexical [TxOut] split of [txout]. *)
+  let cached =
+    match txout with
+    | IR.EVar (x, _) -> (
+        match
+          ( split_field env x 0,
+            split_field env x 1,
+            split_field env x 2,
+            split_field env x 3 )
+        with
+        | Some addr, Some value, Some datum, Some _ ->
+            Some (addr, value, datum)
+        | _ -> None)
+    | _ -> None
+  in
+  match cached with
+  | Some (addr, value, datum) ->
+      lower_txout_proj_fields lower ltv cx env sp proj addr value datum k
+  | None ->
+      ltv cx env txout (fun txv ->
+          lower_txout_proj_var lower ltv cx env sp proj txv k)
+
+(** Core [TxInInfo] projection over already-split [refv; outv]. *)
+let lower_txin_proj_fields (lower : lower_fn) (ltv : ltv_fn) cx env sp proj
+    refv outv k =
+  match proj with
+  | IR.InOutRef -> B.cont_app sp k [ B.var sp refv ]
+  | IR.InOutRefTxId ->
+      split_constr cx sp (B.var sp refv) 0
+        "cir: bad TxOutRef" (fun rfields ->
+          take_fields cx sp rfields 2 true (fun rtaken ->
+              match rtaken with
+              | [ txid; _ ] ->
+                  decode_as cx sp IR.THash32 txid k
+              | _ -> fail_l sp "CIR-E-LOWER" "TxOutRef drift"))
+  | IR.InOutRefIdx ->
+      split_constr cx sp (B.var sp refv) 0
+        "cir: bad TxOutRef" (fun rfields ->
+          take_fields cx sp rfields 2 true (fun rtaken ->
+              match rtaken with
+              | [ _; idx ] ->
+                  expect_kind cx sp (B.var sp idx) 3
+                    "cir: bad TxOutRef index" (fun () ->
+                      bind_prim cx sp C.PUnIData
+                        [ B.var sp idx ] (fresh cx "n")
+                        (fun n -> B.cont_app sp k [ B.var sp n ]))
+              | _ -> fail_l sp "CIR-E-LOWER" "TxOutRef drift"))
+  | IR.InOutput -> B.cont_app sp k [ B.var sp outv ]
+  | IR.InTxOut q ->
+      lower_txout_proj_var lower ltv cx env sp q outv k
 
 (** [ETxInProj]: split a [TxInInfo] ([Constr 0 [outRef; resolved]]) and
     project the out-ref, its fields, the resolved output, or a [TxOut]
     convenience over the resolved output. *)
 let lower_txin_proj (lower : lower_fn) (ltv : ltv_fn) cx env sp proj txin
     k =
-  ltv cx env txin (fun tiv ->
-      split_constr cx sp (B.var sp tiv) 0 "cir: bad TxInInfo"
-        (fun ifields ->
-          take_fields cx sp ifields 2 true (fun taken ->
-              match taken with
-              | [ refv; outv ] -> (
-                  match proj with
-                  | IR.InOutRef -> B.cont_app sp k [ B.var sp refv ]
-                  | IR.InOutRefTxId ->
-                      split_constr cx sp (B.var sp refv) 0
-                        "cir: bad TxOutRef" (fun rfields ->
-                          take_fields cx sp rfields 2 true (fun rtaken ->
-                              match rtaken with
-                              | [ txid; _ ] ->
-                                  decode_as cx sp IR.THash32 txid k
-                              | _ ->
-                                  fail_l sp "CIR-E-LOWER" "TxOutRef drift"))
-                  | IR.InOutRefIdx ->
-                      split_constr cx sp (B.var sp refv) 0
-                        "cir: bad TxOutRef" (fun rfields ->
-                          take_fields cx sp rfields 2 true (fun rtaken ->
-                              match rtaken with
-                              | [ _; idx ] ->
-                                  expect_kind cx sp (B.var sp idx) 3
-                                    "cir: bad TxOutRef index" (fun () ->
-                                      bind_prim cx sp C.PUnIData
-                                        [ B.var sp idx ] (fresh cx "n")
-                                        (fun n ->
-                                          B.cont_app sp k [ B.var sp n ]))
-                              | _ ->
-                                  fail_l sp "CIR-E-LOWER" "TxOutRef drift"))
-                  | IR.InOutput -> B.cont_app sp k [ B.var sp outv ]
-                  | IR.InTxOut q ->
-                      lower_txout_proj_var lower ltv cx env sp q outv k)
-              | _ -> fail_l sp "CIR-E-LOWER" "TxInInfo shape drift")))
+  (* Pillar 1C split cache: reuse the lexical [TxInInfo] split. *)
+  let cached =
+    match txin with
+    | IR.EVar (x, _) -> (
+        match (split_field env x 0, split_field env x 1) with
+        | Some refv, Some outv -> Some (refv, outv)
+        | _ -> None)
+    | _ -> None
+  in
+  match cached with
+  | Some (refv, outv) ->
+      lower_txin_proj_fields lower ltv cx env sp proj refv outv k
+  | None ->
+      ltv cx env txin (fun tiv ->
+          split_constr cx sp (B.var sp tiv) 0 "cir: bad TxInInfo"
+            (fun ifields ->
+              take_fields cx sp ifields 2 true (fun taken ->
+                  match taken with
+                  | [ refv; outv ] ->
+                      lower_txin_proj_fields lower ltv cx env sp proj refv
+                        outv k
+                  | _ -> fail_l sp "CIR-E-LOWER" "TxInInfo shape drift")))
 
 (** [EScriptInfoArg]: fail-closed purpose-payload projection. [SICert]
     ([TxCert]) and [SIProposal] ([ProposalProcedure]) read field 1;
@@ -2021,10 +4145,12 @@ let lower_tx_datum_lookup (lower : lower_fn) (ltv : ltv_fn) cx env sp h k =
             (fun () ->
               bind_prim cx sp C.PUnMapData [ B.var sp "cir_tx_10" ]
                 (fresh cx "pairs") (fun pairs ->
-                  join cx sp k (fun jk ->
-                      lookup_map cx sp pairs (B.var sp kbd)
-                        (fun vl -> constr_data cx sp 0 [ B.var sp vl ] jk)
-                        (fun () -> constr_data cx sp 1 [] jk))))))
+                  call_rt_lookup_option cx sp pairs (B.var sp kbd) k
+                    (fun () ->
+                      join cx sp k (fun jk ->
+                          lookup_map cx sp pairs (B.var sp kbd)
+                            (fun vl -> constr_data cx sp 0 [ B.var sp vl ] jk)
+                            (fun () -> constr_data cx sp 1 [] jk)))))))
 
 (** [ETxRedeemerLookup]: first-match lookup of a script-purpose [Data]
     value in [TxInfo] field 9 ([redeemers]), same option shape. *)
@@ -2036,10 +4162,11 @@ let lower_tx_redeemer_lookup (lower : lower_fn) (ltv : ltv_fn) cx env sp p k
         (fun () ->
           bind_prim cx sp C.PUnMapData [ B.var sp "cir_tx_9" ]
             (fresh cx "pairs") (fun pairs ->
-              join cx sp k (fun jk ->
-                  lookup_map cx sp pairs (B.var sp pv)
-                    (fun vl -> constr_data cx sp 0 [ B.var sp vl ] jk)
-                    (fun () -> constr_data cx sp 1 [] jk)))))
+              call_rt_lookup_option cx sp pairs (B.var sp pv) k (fun () ->
+                  join cx sp k (fun jk ->
+                      lookup_map cx sp pairs (B.var sp pv)
+                        (fun vl -> constr_data cx sp 0 [ B.var sp vl ] jk)
+                        (fun () -> constr_data cx sp 1 [] jk))))))
 
 (** [EMapKeys]: the keys of a [TMap] as a [TList], reverse map order
     (see the [EMapKeys] contract). *)
@@ -2068,9 +4195,11 @@ let lower_mint_qty (lower : lower_fn) (ltv : ltv_fn) cx env sp pol tok k =
             (fun pkd ->
               bind_prim cx sp C.PBData [ B.var sp tv ] (fresh cx "tkd")
                 (fun tkd ->
-                  join cx sp k (fun jk ->
-                      with_asset_qty cx sp "cir_tx_4" (B.var sp pkd)
-                        (B.var sp tkd) jk)))))
+                  call_rt_asset_qty cx sp (B.var sp "cir_tx_4")
+                    (B.var sp pkd) (B.var sp tkd) k (fun () ->
+                      join cx sp k (fun jk ->
+                          with_asset_qty cx sp "cir_tx_4" (B.var sp pkd)
+                            (B.var sp tkd) jk))))))
 
 (** [EForRange]: bounded index loop. The range width ([hi - lo],
     clamped at 0 for an empty range) must fit in the static
@@ -2097,9 +4226,21 @@ let lower_for_range (lower : lower_fn) (ltv : ltv_fn) cx env sp
                         let accv = fresh cx "acc" in
                         let ivv = fresh cx "idx" in
                         let accvv = fresh cx "accv" in
+                        let init_rep0 =
+                          rep_of_expr cx env s.IR.for_acc_init
+                        in
+                        let env'_init =
+                          (s.IR.for_acc, (s.IR.for_acc_ty, init_rep0, accvv))
+                          :: (s.IR.for_index, (IR.TInt, Rep_native, ivv))
+                          :: env
+                        in
+                        let body_rep0 =
+                          rep_of_expr cx env'_init s.IR.for_body
+                        in
+                        let acc_rep = unify_rep init_rep0 body_rep0 in
                         let env' =
-                          (s.IR.for_acc, (s.IR.for_acc_ty, accvv))
-                          :: (s.IR.for_index, (IR.TInt, ivv))
+                          (s.IR.for_acc, (s.IR.for_acc_ty, acc_rep, accvv))
+                          :: (s.IR.for_index, (IR.TInt, Rep_native, ivv))
                           :: env
                         in
                         let walk =
@@ -2113,23 +4254,46 @@ let lower_for_range (lower : lower_fn) (ltv : ltv_fn) cx env sp
                                       (let kacc = fresh cx "kacc" in
                                        let acc2 = fresh cx "acc2" in
                                        B.letcont sp kacc [ acc2 ]
-                                         (bind_prim cx sp C.PAdd
-                                            [ B.var sp iv; B.int sp 1 ]
-                                            (fresh cx "i2") (fun i2 ->
-                                              C.TApp
-                                                ( C.TVar self,
-                                                  [
-                                                    B.var sp i2;
-                                                    B.var sp acc2;
-                                                  ] )))
+                                         (let step_term accv2 =
+                                            bind_prim cx sp C.PAdd
+                                              [ B.var sp iv; B.int sp 1 ]
+                                              (fresh cx "i2") (fun i2 ->
+                                                C.TApp
+                                                  ( C.TVar self,
+                                                    [
+                                                      B.var sp i2;
+                                                      B.var sp accv2;
+                                                    ] ))
+                                          in
+                                          if body_rep0 = Rep_sop
+                                             && acc_rep = Rep_data
+                                          then
+                                            let kd = fresh cx "kaccb" in
+                                            let enc = fresh cx "accenc" in
+                                            B.letcont sp kd [ enc ]
+                                              (step_term enc)
+                                              (encode_as_rep cx sp
+                                                 s.IR.for_acc_ty Rep_sop
+                                                 acc2 kd)
+                                          else step_term acc2)
                                          (lower cx env' s.IR.for_body kacc)))))
                         in
                         let loop_fn = fix_app self [ iv; accv ] walk in
                         let loopv = fresh cx "loop" in
                         B.let_ sp loopv loop_fn
-                          (C.TApp
-                             ( C.TVar loopv,
-                               [ B.var sp lov; B.var sp a0 ] )))
+                          (if init_rep0 = Rep_sop && acc_rep = Rep_data then
+                             let kd = fresh cx "kacc0" in
+                             let dv = fresh cx "acc0d" in
+                             B.letcont sp kd [ dv ]
+                               (C.TApp
+                                  ( C.TVar loopv,
+                                    [ B.var sp lov; B.var sp dv ] ))
+                               (encode_as_rep cx sp s.IR.for_acc_ty
+                                  Rep_sop a0 kd)
+                           else
+                             C.TApp
+                               ( C.TVar loopv,
+                                 [ B.var sp lov; B.var sp a0 ] )))
                        (cerr cx sp "cir: for-range exceeds static bound")))
                 (bind_prim cx sp C.PSub
                    [ B.var sp hiv; B.var sp lov ]
@@ -2165,10 +4329,23 @@ let lower_map_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
                   let kvv = fresh cx "key" in
                   let vvv = fresh cx "val" in
                   let accvv = fresh cx "accv" in
+                  let init_rep0 =
+                    rep_of_expr cx env s.IR.map_fold_acc_init
+                  in
+                  let env'_init =
+                    (s.IR.map_fold_acc, (s.IR.map_fold_acc_ty, init_rep0, accvv))
+                    :: (s.IR.map_fold_key, (kt, rep_of_decoded_ty kt, kvv))
+                    :: (s.IR.map_fold_value, (vt, rep_of_decoded_ty vt, vvv))
+                    :: env
+                  in
+                  let body_rep0 =
+                    rep_of_expr cx env'_init s.IR.map_fold_body
+                  in
+                  let acc_rep = unify_rep init_rep0 body_rep0 in
                   let env' =
-                    (s.IR.map_fold_acc, (s.IR.map_fold_acc_ty, accvv))
-                    :: (s.IR.map_fold_key, (kt, kvv))
-                    :: (s.IR.map_fold_value, (vt, vvv))
+                    (s.IR.map_fold_acc, (s.IR.map_fold_acc_ty, acc_rep, accvv))
+                    :: (s.IR.map_fold_key, (kt, rep_of_decoded_ty kt, kvv))
+                    :: (s.IR.map_fold_value, (vt, rep_of_decoded_ty vt, vvv))
                     :: env
                   in
                   let rec_step tl_term acc_term =
@@ -2177,7 +4354,60 @@ let lower_map_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
                         [ B.var sp tl_term; acc_term ] )
                   in
                   let walk =
-                    bind_prim cx sp C.PNullList [ B.var sp xsv ]
+                    (if not cx.debug_labels then
+      let hdv = fresh cx "hd" in
+      let tlv = fresh cx "tl" in
+      B.case_ sp (B.var sp xsv)
+        [ lam_wrap [ hdv; tlv ] (bind_prim cx sp C.PFstPair
+                                     [ B.var sp hdv ]
+                                     (fresh cx "ky") (fun ky ->
+                                       bind_prim cx sp C.PSndPair
+                                         [ B.var sp hdv ]
+                                         (fresh cx "vl") (fun vl ->
+                                           let kk = fresh cx "kk" in
+                                           let kd = fresh cx "kd" in
+                                           B.letcont sp kk [ kvv ]
+                                             (B.letcont sp kd [ vvv ]
+                                                (B.let_ sp accvv
+                                                   (B.var sp accv)
+                                                   (let kacc =
+                                                      fresh cx "kacc"
+                                                    in
+                                                    let acc2 =
+                                                      fresh cx "acc2"
+                                                    in
+                                                    B.letcont sp kacc
+                                                      [ acc2 ]
+                                                      (if body_rep0 = Rep_sop
+                                                         && acc_rep = Rep_data
+                                                       then
+                                                         let kd2 =
+                                                           fresh cx "kaccb"
+                                                         in
+                                                         let enc =
+                                                           fresh cx "accenc"
+                                                         in
+                                                         B.letcont sp kd2
+                                                           [ enc ]
+                                                           (rec_step tlv
+                                                              (B.var sp enc))
+                                                           (encode_as_rep cx
+                                                              sp
+                                                              s.IR
+                                                               .map_fold_acc_ty
+                                                              Rep_sop acc2
+                                                              kd2)
+                                                       else
+                                                         rec_step tlv
+                                                           (B.var sp acc2))
+                                                      (lower cx env'
+                                                         s.IR
+                                                          .map_fold_body
+                                                         kacc)))
+                                                (decode_as cx sp vt vl kd))
+                                             (decode_as cx sp kt ky kk)))); (B.cont_app sp k [ B.var sp accv ]) ]
+    else
+    bind_prim cx sp C.PNullList [ B.var sp xsv ]
                       (fresh cx "isnil") (fun isnil ->
                         B.if_ sp (B.var sp isnil)
                           (B.cont_app sp k [ B.var sp accv ])
@@ -2205,21 +4435,51 @@ let lower_map_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
                                                     in
                                                     B.letcont sp kacc
                                                       [ acc2 ]
-                                                      (rec_step tlv
-                                                         (B.var sp acc2))
+                                                      (if body_rep0 = Rep_sop
+                                                         && acc_rep = Rep_data
+                                                       then
+                                                         let kd2 =
+                                                           fresh cx "kaccb"
+                                                         in
+                                                         let enc =
+                                                           fresh cx "accenc"
+                                                         in
+                                                         B.letcont sp kd2
+                                                           [ enc ]
+                                                           (rec_step tlv
+                                                              (B.var sp enc))
+                                                           (encode_as_rep cx
+                                                              sp
+                                                              s.IR
+                                                               .map_fold_acc_ty
+                                                              Rep_sop acc2
+                                                              kd2)
+                                                       else
+                                                         rec_step tlv
+                                                           (B.var sp acc2))
                                                       (lower cx env'
                                                          s.IR
                                                           .map_fold_body
                                                          kacc)))
                                                 (decode_as cx sp vt vl kd))
-                                             (decode_as cx sp kt ky kk)))))))
+                                             (decode_as cx sp kt ky kk))))))))
                   in
                   let loop_fn = fix_app self [ xsv; accv ] walk in
                   let loopv = fresh cx "loop" in
                   B.let_ sp loopv loop_fn
-                    (C.TApp
-                       ( C.TVar loopv,
-                         [ B.var sp pairs; B.var sp a0 ] ))))))
+                    (if init_rep0 = Rep_sop && acc_rep = Rep_data then
+                       let kd0 = fresh cx "kacc0" in
+                       let dv0 = fresh cx "acc0d" in
+                       B.letcont sp kd0 [ dv0 ]
+                         (C.TApp
+                            ( C.TVar loopv,
+                              [ B.var sp pairs; B.var sp dv0 ] ))
+                         (encode_as_rep cx sp s.IR.map_fold_acc_ty
+                            Rep_sop a0 kd0)
+                     else
+                       C.TApp
+                         ( C.TVar loopv,
+                           [ B.var sp pairs; B.var sp a0 ] ))))))
 
 (** [EValueQty]: quantity of [(policy, token)] in an arbitrary [Value]
     map (missing = 0). Shares [with_asset_qty] with [EMintQty]. *)
@@ -2233,9 +4493,11 @@ let lower_value_qty (lower : lower_fn) (ltv : ltv_fn) cx env sp v pol tok k
                 (fun pkd ->
                   bind_prim cx sp C.PBData [ B.var sp tv ] (fresh cx "tkd")
                     (fun tkd ->
-                      join cx sp k (fun jk ->
-                          with_asset_qty cx sp vv (B.var sp pkd)
-                            (B.var sp tkd) jk))))))
+                      call_rt_asset_qty cx sp (B.var sp vv) (B.var sp pkd)
+                        (B.var sp tkd) k (fun () ->
+                          join cx sp k (fun jk ->
+                              with_asset_qty cx sp vv (B.var sp pkd)
+                                (B.var sp tkd) jk)))))))
 
 (** [EValueLovelace]: lovelace in an arbitrary [Value] map
     (missing = 0). *)
@@ -2244,8 +4506,9 @@ let lower_value_lovelace (lower : lower_fn) (ltv : ltv_fn) cx env sp v k =
   ltv cx env v (fun vv ->
       with_bdata_const cx sp Bytes.empty (fun pol_d ->
           with_bdata_const cx sp Bytes.empty (fun tok_d ->
-              join cx sp k (fun jk ->
-                  with_asset_qty cx sp vv pol_d tok_d jk))))
+              call_rt_asset_qty cx sp (B.var sp vv) pol_d tok_d k (fun () ->
+                  join cx sp k (fun jk ->
+                      with_asset_qty cx sp vv pol_d tok_d jk)))))
 
 (** [EListLen]: length of a [TList]/[Data] list value (single tail walk). *)
 let lower_list_len (lower : lower_fn) (ltv : ltv_fn) cx env sp e k =
@@ -2258,6 +4521,22 @@ let lower_list_len (lower : lower_fn) (ltv : ltv_fn) cx env sp e k =
               let xsv = fresh cx "lxs" in
               let accv = fresh cx "n" in
               let walk =
+                if not cx.debug_labels then
+                  let hdv = fresh cx "hd" in
+                  let tlv = fresh cx "tl" in
+                  ignore hdv;
+                  B.case_ sp (B.var sp xsv)
+                    [
+                      lam_wrap [ hdv; tlv ]
+                        (bind_prim cx sp C.PAdd
+                           [ B.var sp accv; B.int sp 1 ]
+                           (fresh cx "n2") (fun n2 ->
+                             C.TApp
+                               ( C.TVar self,
+                                 [ B.var sp tlv; B.var sp n2 ] )));
+                      B.cont_app sp k [ B.var sp accv ];
+                    ]
+                else
                 bind_prim cx sp C.PNullList [ B.var sp xsv ]
                   (fresh cx "isnil") (fun isnil ->
                     B.if_ sp (B.var sp isnil)
@@ -2293,7 +4572,21 @@ let lower_list_mem (lower : lower_fn) (ltv : ltv_fn) cx env sp elem e k =
                      let self = fresh cx "self" in
                      let xsv = fresh cx "lxs" in
                      let walk =
-                       bind_prim cx sp C.PNullList [ B.var sp xsv ]
+                       (if not cx.debug_labels then
+      let hdv = fresh cx "hd" in
+      let tlv = fresh cx "tl" in
+      B.case_ sp (B.var sp xsv)
+        [ lam_wrap [ hdv; tlv ] (bind_prim cx sp C.PEqualsData
+                                        [ B.var sp hdv; B.var sp dv ]
+                                        (fresh cx "eq") (fun eq ->
+                                          B.if_ sp (B.var sp eq)
+                                            (B.cont_app sp k
+                                               [ B.bool sp true ])
+                                            (C.TApp
+                                               ( C.TVar self,
+                                                 [ B.var sp tlv ] )))); (B.cont_app sp k [ B.bool sp false ]) ]
+    else
+    bind_prim cx sp C.PNullList [ B.var sp xsv ]
                          (fresh cx "isnil") (fun isnil ->
                            B.if_ sp (B.var sp isnil)
                              (B.cont_app sp k [ B.bool sp false ])
@@ -2310,13 +4603,13 @@ let lower_list_mem (lower : lower_fn) (ltv : ltv_fn) cx env sp elem e k =
                                                [ B.bool sp true ])
                                             (C.TApp
                                                ( C.TVar self,
-                                                 [ B.var sp tlv ] )))))))
+                                                 [ B.var sp tlv ] ))))))))
                      in
                      let loop_fn = fix_app self [ xsv ] walk in
                      let loopv = fresh cx "loop" in
                      B.let_ sp loopv loop_fn
                        (C.TApp (C.TVar loopv, [ B.var sp xs ])))))
-            (encode_as cx sp te evv kd)))
+            (encode_as_rep cx sp te (rep_of_expr cx env elem) evv kd)))
 
 (** Per-dispatch-arm ledger needs: whether the arm body (through helper
     calls; validated programs are acyclic so the scan terminates) reads
@@ -2449,7 +4742,44 @@ let lower_dispatch (lower : lower_fn) (ltv : ltv_fn) cx env sp arms k =
   join cx sp k (fun jk ->
       with_constr_parts cx sp (B.var sp "cir_scriptinfo")
         (fun tagv sifields ->
-          let rec go = function
+          if not cx.debug_labels then
+            (* Pillar 1E: [Case] over the ScriptInfo tag integer. *)
+            let max_tag =
+              List.fold_left
+                (fun m (a : IR.dispatch_arm) ->
+                  max m (SC.script_info_tag a.IR.dispatch_purpose))
+                0 arms
+            in
+            B.case_ sp (B.var sp tagv)
+              (List.init (max_tag + 1) (fun i ->
+                   match
+                     List.find_opt
+                       (fun (a : IR.dispatch_arm) ->
+                         SC.script_info_tag a.IR.dispatch_purpose = i)
+                       arms
+                   with
+                   | None -> cerr cx sp "cir: unhandled purpose"
+                   | Some a ->
+                       let need_ownref, need_datum =
+                         arm_needs cx.prog a.IR.dispatch_body
+                       in
+                       let idx =
+                         match
+                           findi_opt
+                             (fun _ (x : IR.dispatch_arm) ->
+                               x.IR.dispatch_purpose = a.IR.dispatch_purpose)
+                             arms
+                         with
+                         | Some i2 -> i2
+                         | None -> 0
+                       in
+                       bind_arm_fields cx sp a.IR.dispatch_purpose sifields
+                         need_ownref need_datum (fun () ->
+                           sunk_wrap_term cx sp
+                             (sink_dispatch_nd cx arms idx)
+                             (lower cx env a.IR.dispatch_body jk))))
+          else
+          let rec go idx = function
             | [] -> cerr cx sp "cir: unhandled purpose"
             | (a : IR.dispatch_arm) :: rest ->
                 bind_prim cx sp C.PEq
@@ -2462,10 +4792,12 @@ let lower_dispatch (lower : lower_fn) (ltv : ltv_fn) cx env sp arms k =
                        in
                        bind_arm_fields cx sp a.IR.dispatch_purpose sifields
                          need_ownref need_datum (fun () ->
-                           lower cx env a.IR.dispatch_body jk))
-                      (go rest))
+                           sunk_wrap_term cx sp
+                             (sink_dispatch_nd cx arms idx)
+                             (lower cx env a.IR.dispatch_body jk)))
+                      (go (idx + 1) rest))
           in
-          go arms))
+          go 0 arms))
 
 (** Resolve the own script hash: first input whose out-ref equalsData the
     own ref must pay to a script credential (fail closed otherwise). *)
@@ -2475,6 +4807,61 @@ let lower_own_script_hash cx sp k =
   let foundv = fresh cx "found" in
   let hashv = fresh cx "hash" in
   let walk =
+    (if not cx.debug_labels then
+      let hdv = fresh cx "hd" in
+      let tlv = fresh cx "tl" in
+      B.case_ sp (B.var sp xsv)
+        [ lam_wrap [ hdv; tlv ] (split_constr cx sp (B.var sp hdv) 0 "cir: bad TxInInfo"
+                     (fun ifields ->
+                       take_fields cx sp ifields 2 true (fun taken ->
+                           match taken with
+                           | [ ref2; out2 ] ->
+                               bind_prim cx sp C.PEqualsData
+                                 [ B.var sp ref2; B.var sp "cir_ownref" ]
+                                 (fresh cx "eq") (fun eq ->
+                                   B.if_ sp (B.var sp eq)
+                                     (split_constr cx sp (B.var sp out2) 0
+                                        "cir: bad loop TxOut"
+                                        (fun ofields ->
+                                          take_fields cx sp ofields 4 true
+                                            (fun otaken ->
+                                              match otaken with
+                                              | addr2 :: _ ->
+                                                  with_credential_hash cx
+                                                    sp addr2 1
+                                                    "cir: own output is \
+                                                     not script-locked"
+                                                    (fun h2 ->
+                                                      let kh =
+                                                        fresh cx "kh"
+                                                      in
+                                                      let hv2 =
+                                                        fresh cx "hv2"
+                                                      in
+                                                      B.letcont sp kh [ hv2 ]
+                                                        (C.TApp
+                                                           ( C.TVar self,
+                                                             [
+                                                               B.var sp tlv;
+                                                               B.bool sp true;
+                                                               B.var sp hv2;
+                                                             ] ))
+                                                        (decode_as cx sp
+                                                           IR.THash28 h2 kh))
+                                              | [] ->
+                                                  fail_l sp "CIR-E-LOWER"
+                                                    "TxOut drift")))
+                                     (C.TApp
+                                        ( C.TVar self,
+                                          [
+                                            B.var sp tlv;
+                                            B.var sp foundv;
+                                            B.var sp hashv;
+                                          ] )))
+                           | _ -> fail_l sp "CIR-E-LOWER" "TxIn drift"))); (B.if_ sp (B.var sp foundv)
+             (B.cont_app sp k [ B.var sp hashv ])
+             (cerr cx sp "cir: own input not found")) ]
+    else
     bind_prim cx sp C.PNullList [ B.var sp xsv ] (fresh cx "isnil")
       (fun isnil ->
         B.if_ sp (B.var sp isnil)
@@ -2532,7 +4919,7 @@ let lower_own_script_hash cx sp k =
                                             B.var sp foundv;
                                             B.var sp hashv;
                                           ] )))
-                           | _ -> fail_l sp "CIR-E-LOWER" "TxIn drift"))))))
+                           | _ -> fail_l sp "CIR-E-LOWER" "TxIn drift")))))))
   in
   let loop_fn = fix_app self [ xsv; foundv; hashv ] walk in
   let loopv = fresh cx "loop" in
@@ -2553,32 +4940,44 @@ let lower_require (lower : lower_fn) (ltv : ltv_fn) cx env sp c k =
 
 let fence_extended cx sp ~lower jn ext is_closed =
   with_constr_parts cx sp (B.var sp ext) (fun etag efields ->
-      bind_prim cx sp C.PEq [ B.var sp etag; B.int sp 1 ] (fresh cx "isfin")
-        (fun is_fin ->
-          B.if_ sp (B.var sp is_fin)
-            (take_fields cx sp efields 1 true (fun taken ->
-                 match taken with
-                 | [ tdv ] ->
-                     bind_prim cx sp C.PUnIData [ B.var sp tdv ]
-                       (fresh cx "t") (fun t ->
-                         B.if_ sp (B.var sp is_closed)
-                           (B.cont_app sp jn [ B.bool sp true; B.var sp t ])
-                           (bind_prim cx sp
-                              (if lower then C.PAdd else C.PSub)
-                              [ B.var sp t; B.int sp 1 ]
-                              (fresh cx "t1") (fun t1 ->
-                                B.cont_app sp jn
-                                  [ B.bool sp true; B.var sp t1 ])))
-                 | _ -> fail_l sp "CIR-E-LOWER" "finite drift"))
-            (bind_prim cx sp C.PEq [ B.var sp etag; B.int sp 0 ]
-               (fresh cx "isneg") (fun is_neg ->
-                 B.if_ sp (B.var sp is_neg)
-                   (B.cont_app sp jn [ B.bool sp false; B.int sp 0 ])
-                   (bind_prim cx sp C.PEq [ B.var sp etag; B.int sp 2 ]
-                      (fresh cx "ispos") (fun is_pos ->
-                        B.if_ sp (B.var sp is_pos)
-                          (B.cont_app sp jn [ B.bool sp false; B.int sp 0 ])
-                          (cerr cx sp "cir: bad extended")))))))
+      let fin_branch =
+        take_fields cx sp efields 1 true (fun taken ->
+            match taken with
+            | [ tdv ] ->
+                bind_prim cx sp C.PUnIData [ B.var sp tdv ]
+                  (fresh cx "t") (fun t ->
+                    B.if_ sp is_closed
+                      (B.cont_app sp jn [ B.bool sp true; B.var sp t ])
+                      (bind_prim cx sp
+                         (if lower then C.PAdd else C.PSub)
+                         [ B.var sp t; B.int sp 1 ]
+                         (fresh cx "t1") (fun t1 ->
+                           B.cont_app sp jn
+                             [ B.bool sp true; B.var sp t1 ])))
+            | _ -> fail_l sp "CIR-E-LOWER" "finite drift")
+      in
+      if not cx.debug_labels then
+        (* Pillar 1E: [Case] over the extended tag (0/1/2). *)
+        B.case_ sp (B.var sp etag)
+          [
+            B.cont_app sp jn [ B.bool sp false; B.int sp 0 ];
+            fin_branch;
+            B.cont_app sp jn [ B.bool sp false; B.int sp 0 ];
+          ]
+      else
+        bind_prim cx sp C.PEq [ B.var sp etag; B.int sp 1 ] (fresh cx "isfin")
+          (fun is_fin ->
+            B.if_ sp (B.var sp is_fin) fin_branch
+              (bind_prim cx sp C.PEq [ B.var sp etag; B.int sp 0 ]
+                 (fresh cx "isneg") (fun is_neg ->
+                   B.if_ sp (B.var sp is_neg)
+                     (B.cont_app sp jn [ B.bool sp false; B.int sp 0 ])
+                     (bind_prim cx sp C.PEq [ B.var sp etag; B.int sp 2 ]
+                        (fresh cx "ispos") (fun is_pos ->
+                          B.if_ sp (B.var sp is_pos)
+                            (B.cont_app sp jn [ B.bool sp false; B.int sp 0 ])
+                            (cerr cx sp "cir: bad extended")))))))
+
 
 (** Normalize one side of the validity range once, in the preamble.
     [bound] is the [IntervalBound] [Data] var ([Constr 0 [extended;
@@ -2600,6 +4999,17 @@ let bind_fence_side cx sp ~lower bound fin_var val_var inner =
              | [ ext; clo ] ->
                  with_constr_parts cx sp (B.var sp clo) (fun ctag cfields ->
                      take_fields cx sp cfields 0 true (fun _ ->
+                         if not cx.debug_labels then
+                           (* Pillar 1E: [Case] over the closure tag
+                              (0=open, 1=closed); out-of-range traps. *)
+                           B.case_ sp (B.var sp ctag)
+                             [
+                               fence_extended cx sp ~lower jn ext
+                                 (B.bool sp false);
+                               fence_extended cx sp ~lower jn ext
+                                 (B.bool sp true);
+                             ]
+                         else
                          (* closure tag must be 0 (open) or 1 (closed). *)
                          bind_prim cx sp C.PLte
                            [ B.var sp ctag; B.int sp 1 ] (fresh cx "le1")
@@ -2614,7 +5024,7 @@ let bind_fence_side cx sp ~lower bound fin_var val_var inner =
                                          (fresh cx "isclosed")
                                          (fun is_closed ->
                                            fence_extended cx sp ~lower jn ext
-                                             is_closed))
+                                             (B.var sp is_closed)))
                                       (cerr cx sp "cir: bad closure flag")))
                                (cerr cx sp "cir: bad closure flag"))))
              | _ -> fail_l sp "CIR-E-LOWER" "bound drift")))
@@ -2685,7 +5095,37 @@ let bind_mint_flat cx sp next =
           let poli = fresh cx "pol" in
           let polv = fresh cx "pol" in
           let inner_walk =
-            bind_prim cx sp C.PNullList [ B.var sp ixs ] (fresh cx "isnil")
+            (if not cx.debug_labels then
+      let ihd = fresh cx "hd" in
+      let itl = fresh cx "tl" in
+      B.case_ sp (B.var sp ixs)
+        [ lam_wrap [ ihd; itl ] (bind_prim cx sp C.PFstPair [ B.var sp ihd ]
+                             (fresh cx "tok") (fun tokv ->
+                               bind_prim cx sp C.PSndPair [ B.var sp ihd ]
+                                 (fresh cx "qty") (fun qtyv ->
+                                   let k3 = fresh cx "k3" in
+                                   let tr = fresh cx "tr" in
+                                   let acc3 = fresh cx "acc3" in
+                                   B.letcont sp k3 [ tr ]
+                                     (bind_prim cx sp C.PMkCons
+                                        [ B.var sp tr; B.var sp iacc ]
+                                        acc3 (fun _ ->
+                                          C.TApp
+                                            ( C.TVar inner,
+                                              [
+                                                B.var sp itl;
+                                                B.var sp acc3;
+                                                B.var sp poli;
+                                              ] )))
+                                     (constr_data cx sp 0
+                                        [
+                                          B.var sp poli;
+                                          B.var sp tokv;
+                                          B.var sp qtyv;
+                                        ]
+                                        k3)))); (C.TVar iacc) ]
+    else
+    bind_prim cx sp C.PNullList [ B.var sp ixs ] (fresh cx "isnil")
               (fun isnil ->
                 B.if_ sp (B.var sp isnil) (C.TVar iacc)
                   (bind_prim cx sp C.PHeadList [ B.var sp ixs ]
@@ -2716,11 +5156,49 @@ let bind_mint_flat cx sp next =
                                           B.var sp tokv;
                                           B.var sp qtyv;
                                         ]
-                                        k3)))))))
+                                        k3))))))))
           in
           let inner_loopv = fresh cx "inner" in
           let outer_walk =
-            bind_prim cx sp C.PNullList [ B.var sp oxs ] (fresh cx "isnil")
+            (if not cx.debug_labels then
+      let ohd = fresh cx "hd" in
+      let otl = fresh cx "tl" in
+      B.case_ sp (B.var sp oxs)
+        [ lam_wrap [ ohd; otl ] (bind_prim cx sp C.PFstPair [ B.var sp ohd ] polv
+                             (fun _ ->
+                               bind_prim cx sp C.PSndPair [ B.var sp ohd ]
+                                 (fresh cx "innermap") (fun innermap ->
+                                   expect_kind cx sp (B.var sp innermap) 1
+                                     "cir: bad mint inner" (fun () ->
+                                       bind_prim cx sp C.PUnMapData
+                                         [ B.var sp innermap ]
+                                         (fresh cx "ips") (fun ips ->
+                                           (* The inner walk RETURNS its
+                                              accumulator (a value call, like
+                                              [cir_mint_flat] below); bind it
+                                              and continue the outer walk. A
+                                              [letcont] here is never entered
+                                              and silently drops every policy
+                                              after the first. *)
+                                           let acc_mid =
+                                             fresh cx "accmid"
+                                           in
+                                           B.let_ sp acc_mid
+                                             (C.TApp
+                                                ( C.TVar inner_loopv,
+                                                  [
+                                                    B.var sp ips;
+                                                    B.var sp oacc;
+                                                    B.var sp polv;
+                                                  ] ))
+                                             (C.TApp
+                                                ( C.TVar outer,
+                                                  [
+                                                    B.var sp otl;
+                                                    B.var sp acc_mid;
+                                                  ] ))))))); (C.TVar oacc) ]
+    else
+    bind_prim cx sp C.PNullList [ B.var sp oxs ] (fresh cx "isnil")
               (fun isnil ->
                 B.if_ sp (B.var sp isnil) (C.TVar oacc)
                   (bind_prim cx sp C.PHeadList [ B.var sp oxs ]
@@ -2759,7 +5237,7 @@ let bind_mint_flat cx sp next =
                                                   [
                                                     B.var sp otl;
                                                     B.var sp acc_mid;
-                                                  ] ))))))))))
+                                                  ] )))))))))))
           in
           let outer_loopv = fresh cx "outer" in
           let nilv = fresh cx "nil" in
@@ -2774,8 +5252,169 @@ let bind_mint_flat cx sp next =
                            [ B.var sp mps; B.var sp nilv ] ))
                       (next ()))))))
 
-(** Wrap [body] with the decode-once preamble. *)
-let with_preamble cx sp nd body =
+(** Pillar 1A demand-driven runtime prelude: bind each demanded
+    combinator once around [rest] as a shared CPS lambda returning
+    through an identity continuation. [cir_rt_lookup_map] returns the
+    [TOption] [Data] value ([Constr 0 [v]] / [Constr 1 []]); Pillar 1D
+    switches it to the native SOP option. *)
+let bind_rt_prelude cx sp rest =
+  let rest =
+    if cx.rt_lookup then
+      let pv = fresh cx "rtpairs" in
+      let kv = fresh cx "rtkey" in
+      let kret = fresh cx "kret" in
+      let r = fresh cx "r" in
+      let body =
+        B.letcont sp kret [ r ]
+          (B.halt sp (B.var sp r))
+          (lookup_map cx sp pv (B.var sp kv)
+             (fun vl -> constr_data cx sp 0 [ B.var sp vl ] kret)
+             (fun () -> constr_data cx sp 1 [] kret))
+      in
+      B.let_ sp "cir_rt_lookup_map" (lam_wrap [ pv; kv ] body) rest
+    else rest
+  in
+  let rest =
+    if cx.rt_asset_qty then
+      let vv = fresh cx "rtval" in
+      let pv = fresh cx "rtpol" in
+      let tv = fresh cx "rttok" in
+      let kret = fresh cx "kret" in
+      let r = fresh cx "r" in
+      let body =
+        B.letcont sp kret [ r ]
+          (B.halt sp (B.var sp r))
+          (with_asset_qty cx sp vv (B.var sp pv) (B.var sp tv) kret)
+      in
+      B.let_ sp "cir_rt_asset_qty" (lam_wrap [ vv; pv; tv ] body) rest
+    else rest
+  in
+  let rest =
+    if cx.rt_pays then
+      let av = fresh cx "rtaddr" in
+      let tv = fresh cx "rttag" in
+      let wv = fresh cx "rtwho" in
+      let kret = fresh cx "kret" in
+      let r = fresh cx "r" in
+      let body =
+        B.letcont sp kret [ r ]
+          (B.halt sp (B.var sp r))
+          (lower_pays cx sp av (B.var sp tv) wv kret)
+      in
+      B.let_ sp "cir_rt_pays" (lam_wrap [ av; tv; wv ] body) rest
+    else rest
+  in
+  if cx.rt_ada then
+    bind_prim cx sp C.PBData
+      [ B.value sp (C.VByteString Bytes.empty) ]
+      "cir_ada_bdata" (fun _ -> rest)
+  else rest
+
+(** Bind [cir_datum_raw] from ScriptInfo field 1 ([Just datum]);
+    shared by the global preamble and sunk per-arm binds. *)
+let bind_datum_raw cx sp inner =
+  nth_of cx sp "cir_si_fields" 1 "cir_datum_maybe" (fun () ->
+      split_constr cx sp (B.var sp "cir_datum_maybe") 0
+        "cir: missing datum" (fun dmfields ->
+          take_fields cx sp dmfields 1 true (fun taken ->
+              match taken with
+              | [ d ] -> B.let_ sp "cir_datum_raw" (B.var sp d) inner
+              | _ -> fail_l sp "CIR-E-LOWER" "datum field drift")))
+
+(** Bind the requested normalized fence sides from [cir_tx_7]. *)
+let bind_range_sides cx sp need_lo need_hi inner =
+  split_constr cx sp (B.var sp "cir_tx_7") 0 "cir: bad interval"
+    (fun bounds ->
+      take_fields cx sp bounds 2 true (fun taken ->
+          match taken with
+          | [ lb; ub ] ->
+              let inner =
+                if need_hi then
+                  bind_fence_side cx sp ~lower:false ub "cir_hi_fin"
+                    "cir_hi" inner
+                else inner
+              in
+              if need_lo then
+                bind_fence_side cx sp ~lower:true lb "cir_lo_fin"
+                  "cir_lo" inner
+              else inner
+          | _ -> fail_l sp "CIR-E-LOWER" "interval drift"))
+
+(** Pillar 1C branch-dominator sinking: wrap an arm body term with
+    the ledger binds that were sunk from the global preamble and
+    that this arm needs. *)
+let apply_sunk_binds cx sp arm_nd inner =
+  let t = ref inner in
+  let wrap f = t := f !t in
+  if cx.sunk.n_datum && arm_nd.n_datum then
+    wrap (fun body -> bind_datum_raw cx sp body);
+  if cx.sunk.n_mintflat && arm_nd.n_mintflat then
+    wrap (fun body -> bind_mint_flat cx sp (fun () -> body));
+  let maybe_list flag idx name =
+    if flag then
+      wrap (fun body -> bind_list_of cx sp (tx_field_var idx) name (fun () -> body))
+  in
+  maybe_list (cx.sunk.n_certs && arm_nd.n_certs) 5 "cir_certs";
+  maybe_list (cx.sunk.n_props && arm_nd.n_props) 13 "cir_proposals";
+  maybe_list (cx.sunk.n_signatories && arm_nd.n_signatories) 8 "cir_signatories";
+  maybe_list (cx.sunk.n_refinputs && arm_nd.n_refinputs) 1 "cir_refinputs";
+  maybe_list (cx.sunk.n_outputs && arm_nd.n_outputs) 2 "cir_outputs";
+  maybe_list (cx.sunk.n_inputs && arm_nd.n_inputs) 0 "cir_inputs";
+  let need_lo = cx.sunk.n_lo && arm_nd.n_lo in
+  let need_hi = cx.sunk.n_hi && arm_nd.n_hi in
+  if need_lo || need_hi then
+    wrap (fun body -> bind_range_sides cx sp need_lo need_hi body);
+  !t
+
+(** Pillar 1C incremental TxInfo projection: walk the needed field
+    indices once from index 0 — [tailList] for delta 1, double tail
+    for delta 2, one [dropList] for delta >= 3 — binding each
+    [cir_tx_<idx>] with [headList], or one 1-arm list [Case] fusing
+    head+tail when consecutive indices are both needed. Short lists
+    fail closed: [dropList] yields [], on which [headList] / the
+    1-arm [Case] immediately errors. *)
+let bind_txinfo_fields_incremental cx sp idxs body =
+  let advance cur delta next =
+    if delta <= 0 then next cur
+    else if delta = 1 then
+      bind_prim cx sp C.PTailList [ B.var sp cur ] (fresh cx "tl")
+        (fun tl -> next tl)
+    else if delta = 2 then
+      bind_prim cx sp C.PTailList [ B.var sp cur ] (fresh cx "tl")
+        (fun tl ->
+          bind_prim cx sp C.PTailList [ B.var sp tl ] (fresh cx "tl2")
+            (fun tl2 -> next tl2))
+    else
+      bind_prim cx sp C.PDropList [ B.int sp delta; B.var sp cur ]
+        (fresh cx "dropped") (fun tl -> next tl)
+  in
+  let rec go cur cur_idx = function
+    | [] -> body
+    | idx :: rest ->
+        advance cur (idx - cur_idx) (fun lst ->
+            match rest with
+            | next_idx :: rest2
+              when next_idx = idx + 1 && not cx.debug_labels ->
+                let hd = fresh cx "txhd" in
+                let tl = fresh cx "txtl" in
+                let branch =
+                  lam_wrap [ hd; tl ]
+                    (B.let_ sp (tx_field_var idx) (B.var sp hd)
+                       (bind_prim cx sp C.PHeadList [ B.var sp tl ]
+                          (tx_field_var next_idx)
+                          (fun _ -> go tl (idx + 1) rest2)))
+                in
+                B.case_ sp (B.var sp lst) [ branch ]
+            | _ ->
+                bind_prim cx sp C.PHeadList [ B.var sp lst ]
+                  (tx_field_var idx)
+                  (fun _ -> go lst idx rest))
+  in
+  go "cir_txinfo_fields" 0 idxs
+
+(** Wrap [body] with the decode-once preamble. [nd] is the global
+    (post-sinking) needs; [nd_all] drives raw TxInfo projection. *)
+let with_preamble cx sp nd nd_all body =
   let t = ref body in
   let wrap f = t := f !t in
   (* Innermost: purpose-subject / own-ref / datum (need si fields). *)
@@ -2786,16 +5425,7 @@ let with_preamble cx sp nd body =
              B.let_ sp "cir_subject" (B.var sp "cir_scriptinfo") inner)
      | Some _ ->
          if nd.n_datum then
-           wrap (fun inner ->
-               nth_of cx sp "cir_si_fields" 1 "cir_datum_maybe" (fun () ->
-                   split_constr cx sp (B.var sp "cir_datum_maybe") 0
-                     "cir: missing datum" (fun dmfields ->
-                       take_fields cx sp dmfields 1 true (fun taken ->
-                           match taken with
-                           | [ d ] ->
-                               B.let_ sp "cir_datum_raw" (B.var sp d) inner
-                           | _ ->
-                               fail_l sp "CIR-E-LOWER" "datum field drift"))));
+           wrap (fun inner -> bind_datum_raw cx sp inner);
          if nd.n_ownref then
            wrap (fun inner ->
                nth_of cx sp "cir_si_fields" 0 "cir_ownref" (fun () -> inner));
@@ -2835,46 +5465,13 @@ let with_preamble cx sp nd body =
   maybe_list nd.n_inputs 0 "cir_inputs";
   (* Normalized validity-range bounds (need cir_tx_7), bound once. *)
   (if nd.n_lo || nd.n_hi then
-     wrap (fun inner ->
-         split_constr cx sp (B.var sp "cir_tx_7") 0 "cir: bad interval"
-           (fun bounds ->
-             take_fields cx sp bounds 2 true (fun taken ->
-                 match taken with
-                 | [ lb; ub ] ->
-                     let inner =
-                       if nd.n_hi then
-                         bind_fence_side cx sp ~lower:false ub "cir_hi_fin"
-                           "cir_hi" inner
-                       else inner
-                     in
-                     if nd.n_lo then
-                       bind_fence_side cx sp ~lower:true lb "cir_lo_fin"
-                         "cir_lo" inner
-                     else inner
-                 | _ -> fail_l sp "CIR-E-LOWER" "interval drift"))));
-  (* Raw tx field Datas (need txinfo fields). *)
-  let need_field flag idx =
-    if flag then
-      wrap (fun inner ->
-          nth_of cx sp "cir_txinfo_fields" idx (tx_field_var idx)
-            (fun () -> inner))
-  in
-  need_field nd.n_props 13;
-  need_field nd.n_votes 12;
-  need_field nd.n_txid 11;
-  need_field nd.n_datums 10;
-  need_field nd.n_redeemers 9;
-  need_field nd.n_signatories 8;
-  need_field nd.n_range 7;
-  need_field nd.n_wdrl 6;
-  need_field nd.n_certs 5;
-  need_field nd.n_mint 4;
-  need_field nd.n_fee 3;
-  need_field nd.n_outputs 2;
-  need_field nd.n_refinputs 1;
-  need_field nd.n_inputs 0;
+     wrap (fun inner -> bind_range_sides cx sp nd.n_lo nd.n_hi inner));
+  (* Raw tx field Datas: one incremental spine walk (Pillar 1C). *)
+  (let idxs = fields_of_needs nd_all in
+   if idxs <> [] then
+     wrap (fun inner -> bind_txinfo_fields_incremental cx sp idxs inner));
   (* TxInfo split (needs txinfo). *)
-  if any_tx nd then
+  if any_tx nd_all then
     wrap (fun inner ->
         split_constr cx sp (B.var sp "cir_txinfo") 0 "cir: bad TxInfo"
           (fun txfields ->
@@ -2897,7 +5494,7 @@ let with_preamble cx sp nd body =
                     else inner
                   in
                   let inner =
-                    if any_tx nd || nd.n_scriptinfo then
+                    if any_tx nd_all || nd.n_scriptinfo then
                       B.let_ sp "cir_txinfo" (B.var sp txinfo) inner
                     else inner
                   in
@@ -2908,7 +5505,7 @@ let with_preamble cx sp nd body =
   List.iter
     (fun (name, ty) ->
       match List.assoc_opt name cx.penv with
-      | Some (_, cv) ->
+      | Some (_, _, cv) ->
           wrap (fun inner ->
               let kd = fresh cx "kd" in
               let dv = fresh cx "dv" in
@@ -2923,6 +5520,37 @@ let with_preamble cx sp nd body =
 (* Top-level expression dispatch and program assembly.                 *)
 (* ------------------------------------------------------------------ *)
 
+(** Pillar 1E: does [e]'s lowering jump to its continuation normally
+    more than once (so a plain [letcont] pass-through would duplicate
+    the continuation body's sharing)? Multi-jump forms keep the join
+    path in [lower_to_var]; everything else passes [k] straight
+    through. [ECall] looks through inlining; shared calls are a
+    single application. *)
+let rec may_multi_jump cx e =
+  match e with
+  | IR.EIf _ | IR.EMatchVariant _ | IR.EDispatch _ | IR.EFence _ -> true
+  | IR.EBinop ((IR.And | IR.Or | IR.Neq), _, _, _) -> true
+  | IR.EMapLookup _ | IR.ETxDatumLookup _ | IR.ETxRedeemerLookup _ -> true
+  | IR.EValueQty _ | IR.EValueLovelace _ | IR.EMintQty _ | IR.EWithdrawOf _ ->
+      true
+  | IR.ETxOutProj
+      ((IR.OutPaysPkh _ | IR.OutPaysScript _ | IR.OutLovelace | IR.OutAsset _),
+       _, _) ->
+      true
+  | IR.ETxInProj (IR.InTxOut _, _, _) -> true
+  | IR.ELet (_, _, b, body, _) ->
+      may_multi_jump cx b || may_multi_jump cx body
+  | IR.ECall (f, args, _) ->
+      List.exists (may_multi_jump cx) args
+      || (match plan_of cx f with
+          | Some ({ fp_shared = true; _ } : fn_plan) -> false
+          | _ -> (
+              match IR.find_fn cx.prog f with
+              | Some decl -> may_multi_jump cx decl.IR.fn_body
+              | None -> true))
+  | _ -> false
+
+
 let rec lower_expr cx env e k =
   let sp = IR.span_of_expr e in
   match e with
@@ -2934,8 +5562,35 @@ let rec lower_expr cx env e k =
   | IR.ELet (x, ty, bound, body, _) ->
       lower_to_var cx env bound (fun bv ->
           let cv = user_var cx sp x in
+          let brep = rep_of_expr cx env bound in
+          let env1 = (x, (ty, brep, cv)) :: env in
           B.let_ sp cv (B.var sp bv)
-            (lower_expr cx ((x, (ty, cv)) :: env) body k))
+            (let projects = expr_projects_on x body in
+             (* Pillar 1C split cache: split a projected record/tuple
+                once at its binding; projections reuse [x#i] fields. *)
+             let add_fields env_acc fvs ftys =
+               List.fold_left
+                 (fun acc (i, (fv, ft)) ->
+                   (split_field_name x i, (ft, Rep_data, fv)) :: acc)
+                 env_acc
+                 (List.combine (List.init (List.length fvs) (fun i -> i))
+                    (List.combine fvs ftys))
+             in
+             match (projects && brep = Rep_data, ty) with
+             | true, IR.TRecord { constr_tag = ctag; fields = rfields; arity; _ } ->
+                 split_constr cx sp (B.var sp cv) ctag
+                   "cir: bad record split" (fun fields_var ->
+                     take_fields cx sp fields_var (List.length rfields)
+                       (arity = IR.Exact_arity) (fun fvs ->
+                         lower_expr cx
+                           (add_fields env1 fvs (List.map snd rfields))
+                           body k))
+             | true, IR.TTuple ts ->
+                 bind_prim cx sp C.PUnListData [ B.var sp cv ]
+                   (fresh cx "xs") (fun xs ->
+                     take_fields cx sp xs (List.length ts) true (fun fvs ->
+                         lower_expr cx (add_fields env1 fvs ts) body k))
+             | _ -> lower_expr cx env1 body k))
   | IR.ECall (f, args, _) ->
       lower_call lower_expr lower_to_var cx env sp f args k
   | IR.EUnop (op, a, _) -> lower_unop lower_expr lower_to_var cx env sp op a k
@@ -3016,8 +5671,10 @@ and lower_to_var cx env e next =
   | _ ->
       let k = fresh cx "kv" in
       let x = fresh cx "v" in
-      B.letcont sp k [ x ] (next x)
-        (join cx sp k (fun jk -> lower_expr cx env e jk))
+      if may_multi_jump cx e then
+        B.letcont sp k [ x ] (next x)
+          (join cx sp k (fun jk -> lower_expr cx env e jk))
+      else B.letcont sp k [ x ] (next x) (lower_expr cx env e k)
 
 (** Binder evidence for Source Map v3: every user-level name with the
     span that introduced it. *)
@@ -3171,10 +5828,18 @@ let lower_with_locs ?debug_labels prog =
            (Apply_params contract); the decoded value gets a fresh name. *)
         let env0 =
           List.map
-            (fun (n, t) -> (n, (t, user_var cx sp0 n)))
+            (fun (n, t) -> (n, (t, rep_of_decoded_ty t, user_var cx sp0 n)))
             prog.IR.script_params
         in
         cx.penv <- env0;
+        cx.fns <- analyze_fns cx prog env0;
+        let rt_asset, rt_lookup, rt_pays, rt_ada = compute_rt_needs prog in
+        cx.rt_asset_qty <- rt_asset;
+        cx.rt_lookup <- rt_lookup;
+        cx.rt_pays <- rt_pays;
+        cx.rt_ada <- rt_ada;
+        let nd_global = compute_sink_plan cx prog nd in
+        cx.apply_sunk <- Some (fun sp arm_nd inner -> apply_sunk_binds cx sp arm_nd inner);
         let kf = fresh cx "kfinal" in
         let uv = fresh cx "u" in
         let body_cps =
@@ -3182,7 +5847,10 @@ let lower_with_locs ?debug_labels prog =
             (B.halt sp0 (B.unit sp0))
             (lower_expr cx env0 prog.IR.body kf)
         in
-        let full = with_preamble cx sp0 nd body_cps in
+        let core =
+          bind_rt_prelude cx sp0 (bind_shared_fns lower_expr cx sp0 body_cps)
+        in
+        let full = with_preamble cx sp0 nd_global nd core in
         let params = List.map fst prog.IR.script_params @ [ "cir_ctx" ] in
         Ok (B.program ~name:prog.IR.prog_name ~params ~body:full (), cx.bound)
       with Lower_error d -> Error [ d ])
