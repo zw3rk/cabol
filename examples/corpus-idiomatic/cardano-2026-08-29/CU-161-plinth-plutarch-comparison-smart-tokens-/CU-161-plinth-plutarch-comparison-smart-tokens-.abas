@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): rewarding transfer/seize proofs need withdrawals/mint/inputs/outputs/reference-inputs (ProgrammableLogicBase.hs; shell is spending, CU-201 precedent); the surface refuses the projection below.
 ' unit-id: CU-161-plinth-plutarch-comparison-smart-tokens-
 ' corpus-row: CC-0161
 ' source-repo: seungheonoh/plinth-plutarch-comparison
@@ -6,31 +5,45 @@
 ' source-path: src/SmartTokens/Contracts/ProgrammableLogicBase.hs
 ' source-sha256: 3720864b9d9365504baab5e9c40d5dadb6bd7d03df059811a951343f3a91d6a0
 ' license: BSD-3-Clause
-' purpose: rewarding (no spending purpose in source; the rewarding validators are unshipped REJECT records on a spending shell; nothing ships)
+' purpose: rewarding
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w7-cu-0161-adabasic
+' date: 2026-12-09
+' lane: w3f-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+'
+' Open-world Structured BASIC (Wave 3f re-expression, ADDENDUM 13(3)).
+' The source module hosts two rewarding validators: the base stake
+' check mkProgrammableLogicBase (ProgrammableLogicBase.hs:1037-1058)
+' and the global validator mkProgrammableLogicGlobal with its
+' TransferAct and SeizeAct arms (ProgrammableLogicBase.hs:1064-1161,
+' the TransferAct arm requiring the rewarding ScriptInfo constructor 2
+' via isRewardingScriptInfo, ProgrammableLogicBase.hs:455,1125). This
+' artifact renders the base validator exactly: the spend is authorized
+' iff some withdrawal entry's credential equals the applied stake
+' credential (hasCred, ProgrammableLogicBase.hs:1043-1058). The global
+' validator is the disclosed dropped alternative: its params-datum
+' location scan, mini-ledger value algebra, proof verification and
+' redeemer-map legs are not rendered in this artifact (authoring scope, not a missing capability). The rewarding purpose is the
+' CASE REWARDING arm; every other purpose rejects.
+'
+' Honest narrowings (stated here, recorded in LIMITATIONS.md). The
+' redeemer and datum are never read (ProgrammableLogicBase.hs:1037);
+' the battery feeds the unit carrier. An empty withdrawals map matches
+' nothing and rejects, exactly as the source's phead failure does. The
+' stake credential is a deployment-applied parameter bound at compile
+' time.
 CONTRACT FamilyProgrammableLogicGlobal
-TARGET PlutusV3
+TARGET Cardano.PlutusV3
 
-TYPE TransferAct AS CONSTR 0 ()
-TYPE SeizeAct AS CONSTR 1 ()
-
-VALIDATOR ProgrammableLogicGlobal
-    SPENDING CONTEXT Ctx
-    DIM RewardInputs AS Integer = Ctx.Inputs
-
-    SELECT CASE REDEEMER
-        CASE TransferAct
-            REJECT "transfer act cannot be verified on this surface"
-        CASE SeizeAct
-            REJECT "seize act cannot be verified on this surface"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+VALIDATOR ProgrammableLogicBase REWARDING CONTEXT Ctx
+  PARAMETER StakeCred AS Data
+  DIM Hit AS Boolean = FALSE
+  FOR EACH W IN Ctx.Withdrawals
+    IF W.Credential = StakeCred THEN
+      Hit = TRUE
+    END IF
+  NEXT W
+  REQUIRE Hit
+  ACCEPT
 END VALIDATOR
 END CONTRACT

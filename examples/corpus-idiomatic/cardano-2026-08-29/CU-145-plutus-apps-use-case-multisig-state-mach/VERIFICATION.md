@@ -25,10 +25,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-145-plutus-apps-use-case-multisig-state-mach.abas:20:21: error: [ABAS-E2103]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact> --params <sidecar>` (battery CU-145, default and -O1) plus `python3 test/adabasic/corpus_batteries/CU-145-plutus-apps-use-case-multisig-state-mach_battery.py`
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 46-row wire battery PASS with the approved pluc (12 accept/accept, 34 reject/reject, 0 disclosed; Wave 3f re-expression)
 
 ## karda
 

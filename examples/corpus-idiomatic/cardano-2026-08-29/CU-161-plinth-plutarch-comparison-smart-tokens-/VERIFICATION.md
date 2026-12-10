@@ -30,10 +30,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-161-plinth-plutarch-comparison-smart-tokens-.abas:20:18: error: [ABAS-E2103]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact> --param ...` (battery CU-161, default and -O1) plus `python3 test/adabasic/corpus_batteries/CU-161-plinth-plutarch-comparison-smart-tokens-_battery.py`
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 9-row wire battery PASS with the approved pluc (2 accept/accept, 7 reject/reject, 0 disclosed; Wave 3f re-expression)
 
 ## karda
 

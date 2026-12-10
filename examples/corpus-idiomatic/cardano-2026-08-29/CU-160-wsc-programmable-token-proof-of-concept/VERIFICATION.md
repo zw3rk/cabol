@@ -30,10 +30,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-160-wsc-programmable-token-proof-of-concept.abas:20:21: error: [ABAS-E2103]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact> --param ...` (battery CU-160, default and -O1) plus `python3 test/adabasic/corpus_batteries/CU-160-wsc-programmable-token-proof-of-concept_battery.py`
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 13-row wire battery PASS with the approved pluc (3 accept/accept, 10 reject/reject, 0 disclosed; Wave 3f re-expression)
 
 ## karda
 

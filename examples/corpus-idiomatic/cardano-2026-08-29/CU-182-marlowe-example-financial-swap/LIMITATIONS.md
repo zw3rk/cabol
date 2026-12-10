@@ -40,10 +40,9 @@ Lane uncertainties for the reviewer: Parse gate not run — the ask forbids pars
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-182-marlowe-example-financial-swap.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-182-marlowe-example-financial-swap.abas:20:17 (expected end of line, found 'AS').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-infile-type.abas (ABA-20), ABA-20-or-and.abas (ABA-20).
-
+- Wave 3f open-world re-expression (FAITHFUL): the retired v0.1.0 closed-world spelling is replaced by the open-world Structured BASIC validator in CU-182-marlowe-example-financial-swap.abas, which checks and compiles at default and -O1. Measured battery test/adabasic/corpus_batteries/CU-182-marlowe-example-financial-swap_battery.py: 19 original-shaped rows, 6 honored accepts, 13 honored rejects, 0 disclosed, default and -O1 agree (approved pluc).
+- The artifact pins the Ada provider deposit of multiply 1000000 times 30 (swap-of-ada-for-ada.yaml:37-42), the Other provider deposit of multiply 1000000 times 25 (swap-of-ada-for-ada.yaml:50-55), the cross-pays (swap-of-ada-for-ada.yaml:62-84), the timeouts 1929587625000 and 1961123625000 (swap-of-ada-for-ada.yaml:86-88), the one-token-per-wallet distribution (swap-of-ada-for-ada.yaml:21-25) and the scenario deposit steps (swap-of-ada-for-ada.yaml:113-124, swap-of-ada-for-ada.yaml:140-151).
+- One input applies per transaction and Constr numbering follows the model mirror in the artifact header. Role custody is the role token spent in a wallet input under the deployment role currency (PARAMETER RoleCurrency, compile-time sidecar). Payout routing and continuation outputs stay outside the checked surface; the measured relation is exact on the checked dispatch, timing, quantity, bounds and custody axes.
 ## karda
 
 - No redeemer carrier on the locked surface (KRD-15(4)): the IDeposit/IChoice/INotify dispatch is unexpressible; one redeemer-blind body serves all arms.

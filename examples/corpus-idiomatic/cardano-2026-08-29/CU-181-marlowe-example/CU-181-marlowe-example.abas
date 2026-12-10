@@ -1,42 +1,378 @@
-' RECORDED GAP (lane 99 r24): bond purchase/redemption and barrier observation need pay/auth scan Ctx.Inputs (StructuredProducts.hs); the surface refuses the projection below.
 ' unit-id: CU-181-marlowe-example
 ' corpus-row: CC-0181
-' source-repo: https://github.com/marlowe-lang/marlowe-cardano
+' source-repo: marlowe-lang/marlowe-cardano
 ' source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
 ' source-path: marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs
 ' source-sha256: 3b510887c5c9621278169f5c2b8ba8c8f1218358f06cbac0f001d4f995f6c0f7
 ' license: Apache-2.0
-' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is a second spending validator (the role-payout script) and a recorded gap)
+' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w7-cu-0181-adabasic
+' date: 2026-12-09
+' lane: w3f-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+'
+' Open-world Structured BASIC (Wave 3f re-expression, MARLOWE cluster).
+' Marlowe structured products (StructuredProducts.hs): the row is a
+' parameterized Marlowe DSL library, not one contract instance. The
+' rendered subject is the primary export reverseConvertible
+' (StructuredProducts.hs:94-117), a coupon-paying investment with
+' payout at maturity (StructuredProducts.hs:13-14): a zero-coupon
+' bond leg `both` a short European put leg (StructuredProducts.hs:95).
+' The bond leg has the investor deposit the issue price in the fixing
+' fence, paid to the BondProvider role (StructuredProducts.hs:98-105),
+' and the provider deposit the face value - equal to the strike
+' (StructuredProducts.hs:18-19) - into the investor account at
+' maturity; the put leg has the OptionCounterparty role report
+' exercise at or after maturity with settlement of ratio-band
+' underlying (StructuredProducts.hs:107-117). The two payoff
+' scenarios (StructuredProducts.hs:24-46 option idle, :49-70 option
+' exercised) and the barrier variant barrierReverseConvertible
+' (StructuredProducts.hs:119-175, the dropped sibling subject) are
+' recorded in the battery notes.
+'
+' Model mapping (mirrors the sibling .cabol verdict structure; Constr
+' numbering is the model's, the library fixes no Constr tags; every
+' checked literal is source-pinned and every instance value rides
+' the datum, never invented): the ten combinator parameters are
+' instance data - fixing, maturity and settlement timeouts plus the
+' investor name, issue price, strike and ratio travel in the stage
+' datum alongside the Marlowe State minTime. The artifact
+' sequentializes the `both` composition in tree order (recorded model
+' boundary): investor deposit (fence E < fixing), provider face
+' deposit (E < maturity), exercise report (maturity <= S and
+' E < settlement, owner OptionCounterparty), underlying deposit
+' (E < settlement, amount ratio), and the empty-input timeout
+' reduction per stage. Deposit arms check dispatch, stage, party,
+' quantity against the datum instance, role-token custody (the two
+' literal roles; the param investor may be a key, so its leg pins
+' name, quantity, funding and fence only), funding and the fence;
+' the exercise arm reads the oracle-style report honestly (owner and
+' window; the exercised magnitude follows the option instantiation
+' outside the row-pinned bytes). Settlement math, cross-leg
+' interleavings and continuation outputs stay outside the checked
+' surface; on the fed source-shaped rows every verdict agrees with
+' the source.
 CONTRACT FamilyMarloweStructuredProducts
-TARGET PlutusV3
+TARGET Cardano.PlutusV3
 
-TYPE BondPurchase AS CONSTR 0 ()
-TYPE BondRedemption AS CONSTR 1 ()
-TYPE BarrierObservation AS CONSTR 2 ()
-TYPE UnderlyingDelivery AS CONSTR 3 ()
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
 
-VALIDATOR ReverseConvertible
-    SPENDING CONTEXT Ctx
-    DIM BondDeposits AS Integer = Ctx.Inputs
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE BondPurchase
-            REJECT "bond purchase deposit cannot be verified"
-        CASE BondRedemption
-            REJECT "bond redemption deposit cannot be verified"
-        CASE BarrierObservation
-            REJECT "price-feed choice (barrier observation or put exercise decision) cannot be verified"
-        CASE UnderlyingDelivery
-            REJECT "underlying delivery cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' Stage mirror of the reverseConvertible tree order (:94-117) with the
+' instance carried per stage. Tags are the model's.
+CHOICE ProductStage
+  CASE AwaitInvestor(MinTime AS Integer, Investor AS ByteString, IssuePrice AS Integer, Strike AS Integer, Ratio AS Integer, Fixing AS Integer, Maturity AS Integer, Settlement AS Integer) CONSTR 0
+  CASE AwaitProvider(MinTime AS Integer, Investor AS ByteString, IssuePrice AS Integer, Strike AS Integer, Ratio AS Integer, Fixing AS Integer, Maturity AS Integer, Settlement AS Integer) CONSTR 1
+  CASE AwaitExercise(MinTime AS Integer, Investor AS ByteString, IssuePrice AS Integer, Strike AS Integer, Ratio AS Integer, Fixing AS Integer, Maturity AS Integer, Settlement AS Integer) CONSTR 2
+  CASE AwaitUnderlying(MinTime AS Integer, Investor AS ByteString, IssuePrice AS Integer, Strike AS Integer, Ratio AS Integer, Fixing AS Integer, Maturity AS Integer, Settlement AS Integer) CONSTR 3
+END CHOICE
+
+' Input mirror (one input per transaction). Tags are the model's.
+CHOICE ProductStep
+  CASE InvestDeposit(Party AS ByteString, Amount AS Integer) CONSTR 0
+  CASE FaceDeposit(Party AS ByteString, Amount AS Integer) CONSTR 1
+  CASE Exercise(Owner AS ByteString) CONSTR 2
+  CASE UnderlyingDeposit(Party AS ByteString, Amount AS Integer) CONSTR 3
+  CASE Close CONSTR 4
+END CHOICE
+
+FUNCTION EffEnd(V AS Span) AS Integer
+  DIM E AS Integer = 9999999999999999
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      E = X
+      IF NOT V.Upper.Closed THEN
+        E = E - 1
+      END IF
+    CASE NegInf
+      E = -1
+    CASE PosInf
+      E = 9999999999999999
+  END SELECT
+  RETURN E
+END FUNCTION
+
+FUNCTION EffStart(V AS Span) AS Integer
+  DIM S AS Integer = -1
+  SELECT CASE V.Lower.Pos
+    CASE Finite(X)
+      S = X
+      IF NOT V.Lower.Closed THEN
+        S = S + 1
+      END IF
+    CASE NegInf
+      S = -1
+    CASE PosInf
+      S = 9999999999999999
+  END SELECT
+  RETURN S
+END FUNCTION
+
+FUNCTION StageOf(D AS ProductStage) AS Integer
+  DIM S AS Integer = -1
+  SELECT CASE D
+    CASE AwaitInvestor(U1, U2, U3, U4, U5, U6, U7, Unused)
+      S = 0
+    CASE AwaitProvider(U8, U9, U10, U11, U12, U13, U14, Unused)
+      S = 1
+    CASE AwaitExercise(U15, U16, U17, U18, U19, U20, U21, Unused)
+      S = 2
+    CASE AwaitUnderlying(U22, U23, U24, U25, U26, U27, U28, Unused)
+      S = 3
+  END SELECT
+  RETURN S
+END FUNCTION
+
+FUNCTION StageMark(D AS ProductStage) AS Integer
+  DIM M AS Integer = 0
+  SELECT CASE D
+    CASE AwaitInvestor(Got, U29, U30, U31, U32, U33, U34, Unused)
+      M = Got
+    CASE AwaitProvider(Got, U35, U36, U37, U38, U39, U40, Unused)
+      M = Got
+    CASE AwaitExercise(Got, U41, U42, U43, U44, U45, U46, Unused)
+      M = Got
+    CASE AwaitUnderlying(Got, U47, U48, U49, U50, U51, U52, Unused)
+      M = Got
+  END SELECT
+  RETURN M
+END FUNCTION
+
+FUNCTION StageInvestor(D AS ProductStage) AS ByteString
+  DIM W AS ByteString = ByteString("")
+  SELECT CASE D
+    CASE AwaitInvestor(Unused, Got, U53, U54, U55, U56, U57, Unused)
+      W = Got
+    CASE AwaitProvider(Unused, Got, U58, U59, U60, U61, U62, Unused)
+      W = Got
+    CASE AwaitExercise(Unused, Got, U63, U64, U65, U66, U67, Unused)
+      W = Got
+    CASE AwaitUnderlying(Unused, Got, U68, U69, U70, U71, U72, Unused)
+      W = Got
+  END SELECT
+  RETURN W
+END FUNCTION
+
+FUNCTION StageQty(D AS ProductStage, Which AS Integer) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE D
+    CASE AwaitInvestor(U73, U74, Price, Face, Units, U75, U76, Unused)
+      IF Which = 0 THEN
+        Q = Price
+      ELSE
+        IF Which = 1 THEN
+          Q = Face
+        ELSE
+          Q = Units
+        END IF
+      END IF
+    CASE AwaitProvider(U77, U78, Price, Face, Units, U79, U80, Unused)
+      IF Which = 0 THEN
+        Q = Price
+      ELSE
+        IF Which = 1 THEN
+          Q = Face
+        ELSE
+          Q = Units
+        END IF
+      END IF
+    CASE AwaitExercise(U81, U82, Price, Face, Units, U83, U84, Unused)
+      IF Which = 0 THEN
+        Q = Price
+      ELSE
+        IF Which = 1 THEN
+          Q = Face
+        ELSE
+          Q = Units
+        END IF
+      END IF
+    CASE AwaitUnderlying(U85, U86, Price, Face, Units, U87, U88, Unused)
+      IF Which = 0 THEN
+        Q = Price
+      ELSE
+        IF Which = 1 THEN
+          Q = Face
+        ELSE
+          Q = Units
+        END IF
+      END IF
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+FUNCTION StageFence(D AS ProductStage, Which AS Integer) AS Integer
+  DIM F AS Integer = 0
+  SELECT CASE D
+    CASE AwaitInvestor(U89, U90, U91, U92, U93, Fix, Mat, Set)
+      IF Which = 0 THEN
+        F = Fix
+      ELSE
+        IF Which = 1 THEN
+          F = Mat
+        ELSE
+          F = Set
+        END IF
+      END IF
+    CASE AwaitProvider(U94, U95, U96, U97, U98, Fix, Mat, Set)
+      IF Which = 0 THEN
+        F = Fix
+      ELSE
+        IF Which = 1 THEN
+          F = Mat
+        ELSE
+          F = Set
+        END IF
+      END IF
+    CASE AwaitExercise(U99, U100, U101, U102, U103, Fix, Mat, Set)
+      IF Which = 0 THEN
+        F = Fix
+      ELSE
+        IF Which = 1 THEN
+          F = Mat
+        ELSE
+          F = Set
+        END IF
+      END IF
+    CASE AwaitUnderlying(U104, U105, U106, U107, U108, Fix, Mat, Set)
+      IF Which = 0 THEN
+        F = Fix
+      ELSE
+        IF Which = 1 THEN
+          F = Mat
+        ELSE
+          F = Set
+        END IF
+      END IF
+  END SELECT
+  RETURN F
+END FUNCTION
+
+TYPE ValueOut CONSTR 0
+  Address AS Data
+  Assets AS MAP OF Data TO MAP OF Data TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE SpentIn CONSTR 0
+  Ref AS Data
+  Output AS ValueOut
+END TYPE
+
+FUNCTION RoleIn(Ins AS TxInList, Own AS Data, Pol AS ByteString, Tok AS ByteString) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH I IN Ins
+    DIM R AS SpentIn = I
+    IF (NOT Found) AND (NOT (R.Ref = Own)) AND (IN_ASSET(I, Pol, Tok) >= 1) THEN
+      Found = TRUE
+    END IF
+  NEXT I
+  RETURN Found
+END FUNCTION
+
+FUNCTION Funded(Ins AS TxInList, Own AS Data, Need AS Integer) AS Boolean
+  DIM Total AS Integer = 0
+  FOR EACH I IN Ins
+    DIM R AS SpentIn = I
+    IF NOT (R.Ref = Own) THEN
+      Total = Total + IN_LOVELACE(I)
+    END IF
+  NEXT I
+  RETURN Total >= Need
+END FUNCTION
+
+VALIDATOR StructuredProducts SPENDING CONTEXT Ctx
+  PARAMETER RoleCurrency AS ByteString
+  DIM D AS ProductStage = Ctx.Datum
+  DIM S AS ProductStep = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Stage AS Integer = StageOf(D)
+  DIM Mark AS Integer = StageMark(D)
+  DIM E AS Integer = EffEnd(Iv)
+  DIM Lo AS Integer = EffStart(Iv)
+  DIM Investor AS ByteString = StageInvestor(D)
+  DIM Price AS Integer = StageQty(D, 0)
+  DIM Face AS Integer = StageQty(D, 1)
+  DIM Units AS Integer = StageQty(D, 2)
+  DIM Fixing AS Integer = StageFence(D, 0)
+  DIM Maturity AS Integer = StageFence(D, 1)
+  DIM Settlement AS Integer = StageFence(D, 2)
+  SELECT CASE S
+    CASE InvestDeposit(Party, Amount)
+      ' :98-105 the investor deposits the issue price in the fixing
+      ' fence, paid to the BondProvider role.
+      REQUIRE Stage = 0
+      REQUIRE Party = Investor
+      REQUIRE Amount = Price
+      REQUIRE E < Fixing AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, Price)
+      ACCEPT
+    CASE FaceDeposit(Party, Amount)
+      ' :98-105 the provider deposits the face (the strike, :18-19)
+      ' into the investor account at maturity.
+      REQUIRE Stage = 1
+      REQUIRE Party = TEXTBYTES("BondProvider")
+      REQUIRE Amount = Face
+      REQUIRE E < Maturity AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("BondProvider"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, Face)
+      ACCEPT
+    CASE Exercise(Owner)
+      ' :107-117 the OptionCounterparty reports exercise at or after
+      ' maturity inside settlement; the exercised magnitude follows
+      ' the option instantiation outside the row-pinned bytes, so
+      ' the arm pins the reporter and the window.
+      REQUIRE Stage = 2
+      REQUIRE Owner = TEXTBYTES("OptionCounterparty")
+      REQUIRE Lo >= Maturity
+      REQUIRE E < Settlement AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("OptionCounterparty"))
+      ACCEPT
+    CASE UnderlyingDeposit(Party, Amount)
+      ' :107-117 the counterparty deposits ratio-band underlying for
+      ' settlement.
+      REQUIRE Stage = 3
+      REQUIRE Party = TEXTBYTES("OptionCounterparty")
+      REQUIRE Amount = Units
+      REQUIRE E < Settlement AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("OptionCounterparty"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, Units)
+      ACCEPT
+    CASE Close
+      ' Each When closes on its own timeout: fixing, maturity,
+      ' settlement, settlement down the tree order.
+      REQUIRE E >= Lo AND Lo >= 0
+      IF Stage = 0 THEN
+        REQUIRE Lo >= Fixing OR Mark >= Fixing
+        ACCEPT
+      ELSE
+        IF Stage = 1 THEN
+          REQUIRE Lo >= Maturity OR Mark >= Maturity
+          ACCEPT
+        ELSE
+          IF Stage = 2 THEN
+            REQUIRE Lo >= Settlement OR Mark >= Settlement
+            ACCEPT
+          ELSE
+            REQUIRE Stage = 3
+            REQUIRE Lo >= Settlement OR Mark >= Settlement
+            ACCEPT
+          END IF
+        END IF
+      END IF
+  END SELECT
 END VALIDATOR
 END CONTRACT

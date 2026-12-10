@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): five When stages need deposit/pay input scan Ctx.Inputs (escrow-with-collateral.yaml:39-149); the surface refuses the projection below.
 ' unit-id: CU-174-marlowe-example-escrow-with-collateral
 ' corpus-row: CC-0174
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -8,32 +7,272 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w6-cu-0174-adabasic
+' date: 2026-12-09
+' lane: w3f-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyMarloweEscrowWithCollateral
-TARGET PlutusV3
+'
+' Open-world Structured BASIC (Wave 3f re-expression, MARLOWE cluster).
+' Marlowe escrow with collateral (escrow-with-collateral.yaml): the
+' seller posts 10 ADA collateral (yaml:40-43, deposits: 10000000),
+' the buyer posts 10 ADA collateral (yaml:51-54), then the buyer pays
+' the 50 ADA price (yaml:62-65, deposits: 50000000); the buyer notice
+' is Everything is alright 0/0 (yaml:73-80) closing, or Report problem
+' 1/1 (yaml:82-89) paying 50 ADA to the buyer account (yaml:91-99);
+' the seller answers Confirm problem 1/1 (yaml:102-109) closing, or
+' Dispute problem 0/0 (yaml:111-118) paying 10 ADA of each collateral
+' to the mediator party (yaml:120-138). Timeouts gate each When
+' (yaml:140-148, seller-response 2055731625000, buyer-notice
+' 2024195625000, price 1992659625000, buyer-collateral 1961123625000,
+' seller-collateral 1929587625000).
+'
+' Model mapping (mirrors the sibling .cabol verdict structure; Constr
+' numbering is the model's, the yaml fixes no Constr tags; every
+' checked constant is source-pinned): five stage datums carry the
+' Marlowe State minTime; one input applies per transaction (deposits
+' carry the IDeposit party and quantity, notices carry the IChoice
+' owner and chosen value, Close is the empty-input timeout
+' reduction). Per arm the artifact checks dispatch, stage, name,
+' quantity or singleton bounds, role-token custody, funding for
+' deposits and the strict upper fence (deposits and choices) or the
+' stage timeout at or below the interval start (closes). Collateral
+' release pays and continuation outputs stay outside the checked
+' surface (recorded model boundary, same as the sibling lanes); on
+' the fed source-shaped rows every verdict agrees with the source.
+CONTRACT FamilyMarloweEscrowCollateral
+TARGET Cardano.PlutusV3
 
-TYPE IDeposit AS CONSTR 0 ()
-TYPE IChoice AS CONSTR 3 ()
-TYPE INotify AS CONSTR 7 ()
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
 
-VALIDATOR EscrowWithCollateral
-    SPENDING CONTEXT Ctx
-    DIM EscrowDeposits AS Integer = Ctx.Inputs
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE IDeposit
-            REJECT "escrow deposit cannot be verified"
-        CASE IChoice
-            REJECT "escrow choice cannot be verified"
-        CASE INotify
-            REJECT "escrow notification cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' Stage mirror of the When nesting (yaml:38-148). Tags are the model's.
+CHOICE CollateralStage
+  CASE AwaitSellerCollateral(MinTime AS Integer) CONSTR 0
+  CASE AwaitBuyerCollateral(MinTime AS Integer) CONSTR 1
+  CASE AwaitPrice(MinTime AS Integer) CONSTR 2
+  CASE AwaitNotice(MinTime AS Integer) CONSTR 3
+  CASE AwaitResponse(MinTime AS Integer) CONSTR 4
+END CHOICE
+
+' Input mirror (one input per transaction). Tags are the model's.
+CHOICE CollateralStep
+  CASE SellerCollateral(Party AS ByteString, Amount AS Integer) CONSTR 0
+  CASE BuyerCollateral(Party AS ByteString, Amount AS Integer) CONSTR 1
+  CASE Price(Party AS ByteString, Amount AS Integer) CONSTR 2
+  CASE Alright(Owner AS ByteString, Value AS Integer) CONSTR 3
+  CASE Report(Owner AS ByteString, Value AS Integer) CONSTR 4
+  CASE Confirm(Owner AS ByteString, Value AS Integer) CONSTR 5
+  CASE Dispute(Owner AS ByteString, Value AS Integer) CONSTR 6
+  CASE Close CONSTR 7
+END CHOICE
+
+FUNCTION EffEnd(V AS Span) AS Integer
+  DIM E AS Integer = 9999999999999999
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      E = X
+      IF NOT V.Upper.Closed THEN
+        E = E - 1
+      END IF
+    CASE NegInf
+      E = -1
+    CASE PosInf
+      E = 9999999999999999
+  END SELECT
+  RETURN E
+END FUNCTION
+
+FUNCTION EffStart(V AS Span) AS Integer
+  DIM S AS Integer = -1
+  SELECT CASE V.Lower.Pos
+    CASE Finite(X)
+      S = X
+      IF NOT V.Lower.Closed THEN
+        S = S + 1
+      END IF
+    CASE NegInf
+      S = -1
+    CASE PosInf
+      S = 9999999999999999
+  END SELECT
+  RETURN S
+END FUNCTION
+
+FUNCTION StageOf(D AS CollateralStage) AS Integer
+  DIM S AS Integer = -1
+  SELECT CASE D
+    CASE AwaitSellerCollateral(Unused)
+      S = 0
+    CASE AwaitBuyerCollateral(Unused)
+      S = 1
+    CASE AwaitPrice(Unused)
+      S = 2
+    CASE AwaitNotice(Unused)
+      S = 3
+    CASE AwaitResponse(Unused)
+      S = 4
+  END SELECT
+  RETURN S
+END FUNCTION
+
+FUNCTION StageMark(D AS CollateralStage) AS Integer
+  DIM M AS Integer = 0
+  SELECT CASE D
+    CASE AwaitSellerCollateral(Got)
+      M = Got
+    CASE AwaitBuyerCollateral(Got)
+      M = Got
+    CASE AwaitPrice(Got)
+      M = Got
+    CASE AwaitNotice(Got)
+      M = Got
+    CASE AwaitResponse(Got)
+      M = Got
+  END SELECT
+  RETURN M
+END FUNCTION
+
+TYPE ValueOut CONSTR 0
+  Address AS Data
+  Assets AS MAP OF Data TO MAP OF Data TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE SpentIn CONSTR 0
+  Ref AS Data
+  Output AS ValueOut
+END TYPE
+
+FUNCTION RoleIn(Ins AS TxInList, Own AS Data, Pol AS ByteString, Tok AS ByteString) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH I IN Ins
+    DIM R AS SpentIn = I
+    IF (NOT Found) AND (NOT (R.Ref = Own)) AND (IN_ASSET(I, Pol, Tok) >= 1) THEN
+      Found = TRUE
+    END IF
+  NEXT I
+  RETURN Found
+END FUNCTION
+
+FUNCTION Funded(Ins AS TxInList, Own AS Data, Need AS Integer) AS Boolean
+  DIM Total AS Integer = 0
+  FOR EACH I IN Ins
+    DIM R AS SpentIn = I
+    IF NOT (R.Ref = Own) THEN
+      Total = Total + IN_LOVELACE(I)
+    END IF
+  NEXT I
+  RETURN Total >= Need
+END FUNCTION
+
+VALIDATOR EscrowCollateral SPENDING CONTEXT Ctx
+  PARAMETER RoleCurrency AS ByteString
+  DIM D AS CollateralStage = Ctx.Datum
+  DIM S AS CollateralStep = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Stage AS Integer = StageOf(D)
+  DIM Mark AS Integer = StageMark(D)
+  DIM E AS Integer = EffEnd(Iv)
+  DIM Lo AS Integer = EffStart(Iv)
+  SELECT CASE S
+    CASE SellerCollateral(Party, Amount)
+      ' yaml:40-43 seller posts 10000000 before 1929587625000.
+      REQUIRE Stage = 0
+      REQUIRE Party = TEXTBYTES("SellerRoleToken")
+      REQUIRE Amount = 10000000
+      REQUIRE E < 1929587625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("SellerRoleToken"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, 10000000)
+      ACCEPT
+    CASE BuyerCollateral(Party, Amount)
+      ' yaml:51-54 buyer posts 10000000 before 1961123625000.
+      REQUIRE Stage = 1
+      REQUIRE Party = TEXTBYTES("BuyerRoleToken")
+      REQUIRE Amount = 10000000
+      REQUIRE E < 1961123625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("BuyerRoleToken"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, 10000000)
+      ACCEPT
+    CASE Price(Party, Amount)
+      ' yaml:62-65 buyer pays 50000000 before 1992659625000.
+      REQUIRE Stage = 2
+      REQUIRE Party = TEXTBYTES("BuyerRoleToken")
+      REQUIRE Amount = 50000000
+      REQUIRE E < 1992659625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("BuyerRoleToken"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, 50000000)
+      ACCEPT
+    CASE Alright(Owner, Value)
+      ' yaml:73-80 buyer Everything is alright 0/0 before 2024195625000.
+      REQUIRE Stage = 3
+      REQUIRE Owner = TEXTBYTES("BuyerRoleToken")
+      REQUIRE Value >= 0 AND Value <= 0
+      REQUIRE E < 2024195625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("BuyerRoleToken"))
+      ACCEPT
+    CASE Report(Owner, Value)
+      ' yaml:82-89 buyer Report problem 1/1 before 2024195625000.
+      REQUIRE Stage = 3
+      REQUIRE Owner = TEXTBYTES("BuyerRoleToken")
+      REQUIRE Value >= 1 AND Value <= 1
+      REQUIRE E < 2024195625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("BuyerRoleToken"))
+      ACCEPT
+    CASE Confirm(Owner, Value)
+      ' yaml:102-109 seller Confirm problem 1/1 before 2055731625000.
+      REQUIRE Stage = 4
+      REQUIRE Owner = TEXTBYTES("SellerRoleToken")
+      REQUIRE Value >= 1 AND Value <= 1
+      REQUIRE E < 2055731625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("SellerRoleToken"))
+      ACCEPT
+    CASE Dispute(Owner, Value)
+      ' yaml:111-118 seller Dispute problem 0/0 before 2055731625000.
+      REQUIRE Stage = 4
+      REQUIRE Owner = TEXTBYTES("SellerRoleToken")
+      REQUIRE Value >= 0 AND Value <= 0
+      REQUIRE E < 2055731625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("SellerRoleToken"))
+      ACCEPT
+    CASE Close
+      ' yaml:140-148 each When closes on its own timeout.
+      REQUIRE E >= Lo AND Lo >= 0
+      IF Stage = 0 THEN
+        REQUIRE Lo >= 1929587625000 OR Mark >= 1929587625000
+        ACCEPT
+      ELSE
+        IF Stage = 1 THEN
+          REQUIRE Lo >= 1961123625000 OR Mark >= 1961123625000
+          ACCEPT
+        ELSE
+          IF Stage = 2 THEN
+            REQUIRE Lo >= 1992659625000 OR Mark >= 1992659625000
+            ACCEPT
+          ELSE
+            IF Stage = 3 THEN
+              REQUIRE Lo >= 2024195625000 OR Mark >= 2024195625000
+              ACCEPT
+            ELSE
+              REQUIRE Stage = 4
+              REQUIRE Lo >= 2055731625000 OR Mark >= 2055731625000
+              ACCEPT
+            END IF
+          END IF
+        END IF
+      END IF
+  END SELECT
 END VALIDATOR
 END CONTRACT

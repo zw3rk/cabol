@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): 50/53 ADA role deposits before T1/T2 need role-auth + exact-match + payouts (zero-coupon-bond.yaml; Semantics.hs:684-694); the surface refuses the projection below.
 ' unit-id: CU-169-marlowe-example-zero-coupon-bond
 ' corpus-row: CC-0169
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -6,31 +5,207 @@
 ' source-path: marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml
 ' source-sha256: f805644888afc632519762767d1f8db6135593b85ca4f26decb4e95132fa7d6a
 ' license: Apache-2.0
-' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is a second spending validator (the role-payout script) and a recorded gap)
+' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w6-cu-0169-adabasic
+' date: 2026-12-09
+' lane: w3f-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+'
+' Open-world Structured BASIC (Wave 3f re-expression, MARLOWE cluster).
+' Marlowe zero-coupon bond (zero-coupon-bond.yaml): the lender deposits
+' 50 ADA principal (yaml:35-38, deposits: 50000000), paid on to the
+' borrower (yaml:45-53, pay: 50000000); the borrower deposits 53 ADA of
+' principal plus interest (yaml:58-63, add: 50000000 and: 3000000), paid
+' back to the lender (yaml:70-78); each When closes on its timeout
+' (yaml:80-83, 1961123625000 inner, 1929587625000 outer).
+'
+' Model mapping (mirrors the sibling .cabol verdict structure; the tag
+' numbering below is this model's, the yaml fixes no Constr tags, and
+' every checked constant is source-pinned): the two When stages ride a
+' stage datum (AwaitLend = lender leg open, AwaitRepay = borrower leg
+' open) carrying the Marlowe State minTime; one input applies per
+' transaction (Lend / Repay carry the IDeposit party and quantity,
+' Close is the empty-input timeout reduction). Per arm the artifact
+' checks the dispatch tag, the stage, the party name bytes, the exact
+' quantity, the role token spent in a wallet input (the scenario keeps
+' exactly one per wallet, yaml:19-25, retained as change after each
+' step, yaml:124-128), wallet funding covering the deposit, and the
+' Marlowe timing fence (deposit: interval end strictly below the
+' timeout; close: timeout at or below the interval start, read off
+' either the validity start or the datum minTime per fixInterval).
+' Payout routing and continuation outputs stay outside the checked
+' surface (recorded model boundary, same as the sibling lanes): on the
+' fed source-shaped rows every verdict below agrees with the source,
+' and the net relation is exact on the checked axes.
 CONTRACT FamilyMarloweZeroCouponBond
-TARGET PlutusV3
+TARGET Cardano.PlutusV3
 
-TYPE Lend AS CONSTR 0 ()
-TYPE Repay AS CONSTR 1 ()
+' Raw validity interval decode (same shape as the CU-138 Span carrier).
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
 
-VALIDATOR ZeroCouponBond
-    SPENDING CONTEXT Ctx
-    DIM BondInputs AS Integer = Ctx.Inputs
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Lend
-            REJECT "loan deposit cannot be verified"
-        CASE Repay
-            REJECT "loan repayment cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' Stage mirror of the When tree (yaml:33-83). Tags are the model's.
+CHOICE BondStage
+  CASE AwaitLend(MinTime AS Integer) CONSTR 0
+  CASE AwaitRepay(MinTime AS Integer) CONSTR 1
+END CHOICE
+
+' Input mirror (one input per transaction, yaml:105-118 Prepare shape).
+CHOICE BondStep
+  CASE Lend(Party AS ByteString, Amount AS Integer) CONSTR 0
+  CASE Repay(Party AS ByteString, Amount AS Integer) CONSTR 1
+  CASE Close CONSTR 2
+END CHOICE
+
+' Effective interval end: open upper X reads as X - 1 (integer time).
+FUNCTION EffEnd(V AS Span) AS Integer
+  DIM E AS Integer = 9999999999999999
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      E = X
+      IF NOT V.Upper.Closed THEN
+        E = E - 1
+      END IF
+    CASE NegInf
+      E = -1
+    CASE PosInf
+      E = 9999999999999999
+  END SELECT
+  RETURN E
+END FUNCTION
+
+' Effective interval start: open lower X reads as X + 1.
+FUNCTION EffStart(V AS Span) AS Integer
+  DIM S AS Integer = -1
+  SELECT CASE V.Lower.Pos
+    CASE Finite(X)
+      S = X
+      IF NOT V.Lower.Closed THEN
+        S = S + 1
+      END IF
+    CASE NegInf
+      S = -1
+    CASE PosInf
+      S = 9999999999999999
+  END SELECT
+  RETURN S
+END FUNCTION
+
+FUNCTION StageOf(D AS BondStage) AS Integer
+  DIM S AS Integer = -1
+  SELECT CASE D
+    CASE AwaitLend(Unused)
+      S = 0
+    CASE AwaitRepay(Unused)
+      S = 1
+  END SELECT
+  RETURN S
+END FUNCTION
+
+FUNCTION StageMark(D AS BondStage) AS Integer
+  DIM M AS Integer = 0
+  SELECT CASE D
+    CASE AwaitLend(Got)
+      M = Got
+    CASE AwaitRepay(Got)
+      M = Got
+  END SELECT
+  RETURN M
+END FUNCTION
+
+' Spent-input wire (TxInInfo Constr 0 [outRef, output], output a
+' TxOut Constr 0 [address, value, datum, refScript]).
+TYPE ValueOut CONSTR 0
+  Address AS Data
+  Assets AS MAP OF Data TO MAP OF Data TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE SpentIn CONSTR 0
+  Ref AS Data
+  Output AS ValueOut
+END TYPE
+
+' Role custody: the acting role token is spent in a wallet input (the
+' own script input is skipped via Ctx.OwnRef, the CU-001 pattern).
+FUNCTION RoleIn(Ins AS TxInList, Own AS Data, Pol AS ByteString, Tok AS ByteString) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH I IN Ins
+    DIM R AS SpentIn = I
+    IF (NOT Found) AND (NOT (R.Ref = Own)) AND (IN_ASSET(I, Pol, Tok) >= 1) THEN
+      Found = TRUE
+    END IF
+  NEXT I
+  RETURN Found
+END FUNCTION
+
+' Wallet funding covers the deposit (own input excluded as above).
+FUNCTION Funded(Ins AS TxInList, Own AS Data, Need AS Integer) AS Boolean
+  DIM Total AS Integer = 0
+  FOR EACH I IN Ins
+    DIM R AS SpentIn = I
+    IF NOT (R.Ref = Own) THEN
+      Total = Total + IN_LOVELACE(I)
+    END IF
+  NEXT I
+  RETURN Total >= Need
+END FUNCTION
+
+VALIDATOR ZeroCouponBond SPENDING CONTEXT Ctx
+  PARAMETER RoleCurrency AS ByteString
+  DIM D AS BondStage = Ctx.Datum
+  DIM S AS BondStep = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Stage AS Integer = StageOf(D)
+  DIM Mark AS Integer = StageMark(D)
+  DIM E AS Integer = EffEnd(Iv)
+  DIM Lo AS Integer = EffStart(Iv)
+  SELECT CASE S
+    CASE Lend(Party, Amount)
+      ' yaml:35-38 lender deposits 50000000 before 1929587625000.
+      REQUIRE Stage = 0
+      REQUIRE Party = TEXTBYTES("LenderRoleToken")
+      REQUIRE Amount = 50000000
+      REQUIRE E < 1929587625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("LenderRoleToken"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, 50000000)
+      ACCEPT
+    CASE Repay(Party, Amount)
+      ' yaml:58-61 borrower deposits add 50000000 and 3000000 before
+      ' 1961123625000.
+      REQUIRE Stage = 1
+      REQUIRE Party = TEXTBYTES("BorrowerRoleToken")
+      REQUIRE Amount = 53000000
+      REQUIRE E < 1961123625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("BorrowerRoleToken"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, 53000000)
+      ACCEPT
+    CASE Close
+      ' yaml:80-83 timeout_continuation close: the open When's own
+      ' timeout gates its stage (T1 lender, T2 borrower).
+      REQUIRE E >= Lo AND Lo >= 0
+      IF Stage = 0 THEN
+        REQUIRE Lo >= 1929587625000 OR Mark >= 1929587625000
+        ACCEPT
+      ELSE
+        REQUIRE Stage = 1
+        REQUIRE Lo >= 1961123625000 OR Mark >= 1961123625000
+        ACCEPT
+      END IF
+  END SELECT
 END VALIDATOR
 END CONTRACT

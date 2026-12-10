@@ -5,35 +5,299 @@
 ' source-path: aiken/options/validators/option.ak
 ' source-sha256: fd2a8709ea08b739f701849fb6f2481b5747d279778ec2f82d596f98688db25b
 ' license: Apache-2.0
-' purpose: spending/minting (only the spending validator renders)
+' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-28
-' lane: w4-cu-0132-adabasic
-' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyCardanoOptionsCatalyst
-TARGET PlutusV3
-USES OptionDatumV1
+' date: 2026-12-09
+' lane: w3f-adabasic
+' reviewer: queued
+'
+' Open-world Structured BASIC (Wave 3f re-expression, ADDENDUM 13(3)).
+' The file holds two validators: option_spend (option.ak:131-333) and
+' option_mint (option.ak:351-427). This artifact renders option_spend, the
+' whole spend handler with its three redeemer arms (Execute, Retrieve,
+' CancelEarly) and the failing fallback `else` handler (option.ak:330-332,
+' every other purpose rejects). option_mint is a separate script with its
+' own parameters (option.ak:351) and is the disclosed dropped alternative.
+' Datum OptionDatum = Constr 0 [ref, token, start, end, cancel_cutoff,
+' deposit, payment, price, seller_key]; redeemer OptionRedeemer = Execute
+' Constr 0 [amount] | Retrieve Constr 1 [] | CancelEarly Constr 2 []; the
+' fee config read from a reference input is Constr 0 [signatories,
+' req_signatories, fee_address, numerator, denominator]
+' (geniusyield/options/types.ak, same commit).
+'
+' Honest narrowings (stated here, recorded in LIMITATIONS.md). The two
+' deployment parameters are nft_policy_id and the fee_config_nft asset class
+' (option.ak:131); the asset class is applied as its two fields
+' FeeNftPolicy and FeeNftName. Integer division `/` is floor division
+' (divideInteger).
+CONTRACT FamilyCardanoOptionsSpend
+TARGET Cardano.PlutusV3
 
-VALIDATOR OptionSpend
-    SPENDING CONTEXT Ctx
-    DIM ContractDatum AS OptionDatum = Ctx.Datum
+' Raw validity interval (Ctx.RawValidity): Constr 0 [LowerBound, UpperBound],
+' each Constr 0 [Extended, closure]. Extended = NegInf 0 | Finite t 1 | PosInf 2.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE Execute
-            REQUIRE Ctx.ValidityStart >= ContractDatum.Start
-            REJECT "option execution burn, deposit, payment, and fee checks cannot be verified"
-        CASE Retrieve
-            REQUIRE ContractDatum.SellerKey IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart >= ContractDatum.EndBy
-            REJECT "option retrieval nft burn and seller payout cannot be verified"
-        CASE CancelEarly
-            REQUIRE ContractDatum.SellerKey IN Ctx.Signers
-            REJECT "option early-cancel cutoff and burn checks cannot be verified"
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+TYPE OutRef CONSTR 0
+  TxHash AS ByteString
+  Index AS Integer
+END TYPE
+
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE InlineDatum(D AS Data) CONSTR 2
+END CHOICE
+
+' A resolved ledger output; the address stays whole Data (address equality
+' in the source is structural).
+TYPE Resolved CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE InFull CONSTR 0
+  Ref AS OutRef
+  Out AS Resolved
+END TYPE
+
+CHOICE OwnSlot
+  CASE Own(Out AS Resolved) CONSTR 0
+  CASE NoOwn CONSTR 1
+END CHOICE
+
+CHOICE DepSlot
+  CASE Dep(Out AS Resolved) CONSTR 0
+  CASE NoDep CONSTR 1
+END CHOICE
+
+' geniusyield/options/types.ak.
+TYPE AssetClassT CONSTR 0
+  Pol AS ByteString
+  Tok AS ByteString
+END TYPE
+
+TYPE RationalT CONSTR 0
+  Numerator AS Integer
+  Denominator AS Integer
+END TYPE
+
+TYPE OptionDatumT CONSTR 0
+  Ref AS OutRef
+  Token AS AssetClassT
+  StartAt AS Integer
+  EndAt AS Integer
+  CancelCutoff AS Integer
+  Deposit AS AssetClassT
+  Payment AS AssetClassT
+  Price AS RationalT
+  SellerKey AS ByteString
+END TYPE
+
+TYPE FeeConfigT CONSTR 0
+  Signatories AS LIST OF ByteString
+  ReqSignatories AS Integer
+  FeeAddress AS Data
+  Numerator AS Integer
+  Denominator AS Integer
+END TYPE
+
+CHOICE OptionRedeemer
+  CASE Execute(Amount AS Integer) CONSTR 0
+  CASE Retrieve CONSTR 1
+  CASE CancelEarly CONSTR 2
+END CHOICE
+
+' list.find (fn(i) { i.output_reference == oref }) over the spent inputs.
+FUNCTION FindOwn(Ins AS TxInList, Me AS OutRef) AS OwnSlot
+  DIM Slot AS OwnSlot = NoOwn
+  DIM Done AS Boolean = FALSE
+  FOR EACH Raw IN Ins
+    DIM Full AS InFull = Raw
+    IF (NOT Done) AND (Full.Ref = Me) THEN
+      Slot = Own(Full.Out)
+      Done = TRUE
+    END IF
+  NEXT Raw
+  RETURN Slot
+END FUNCTION
+
+' find_deposit (option.ak:71-76): exactly one output at the own address.
+FUNCTION FindDeposit(Outs AS TxOutList, Addr AS Data) AS DepSlot
+  DIM Slot AS DepSlot = NoDep
+  DIM Count AS Integer = 0
+  FOR EACH Raw IN Outs
+    DIM R AS Resolved = Raw
+    IF R.Address = Addr THEN
+      Count = Count + 1
+      Slot = Dep(R)
+    END IF
+  NEXT Raw
+  IF Count <> 1 THEN
+    Slot = NoDep
+  END IF
+  RETURN Slot
+END FUNCTION
+
+' assets.quantity_of over the policy/token maps; a missing entry is zero.
+FUNCTION Qty(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, Pol)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, Tok)
+        CASE Some(N)
+          Q = N
         CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+          Q = 0
+      END SELECT
+    CASE ELSE
+      Q = 0
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+' valid_from_at_least (option.ak:55-60): the lower bound is a finite value >= t
+' (the closure flag is not read).
+FUNCTION FromAtLeast(V AS Span, T AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(X)
+      Ok = X >= T
+    CASE ELSE
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' valid_until_at_most (option.ak:63-68): the upper bound is a finite value <= t.
+FUNCTION UntilAtMost(V AS Span, T AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      Ok = X <= T
+    CASE ELSE
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR OptionSpend SPENDING CONTEXT Ctx
+  PARAMETER NftPolicyId AS ByteString
+  PARAMETER FeeNftPolicy AS ByteString
+  PARAMETER FeeNftName AS ByteString
+  DIM D AS OptionDatumT = Ctx.Datum
+  DIM Rd AS OptionRedeemer = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Me AS OutRef = Ctx.OwnRef
+  DIM NftName AS ByteString = SHA2_256(CONS_BYTE(D.Ref.Index, D.Ref.TxHash))
+  SELECT CASE FindOwn(Ctx.Inputs, Me)
+    CASE NoOwn
+      REJECT "own input not found"
+    CASE Own(Cur)
+      SELECT CASE Rd
+        CASE Execute(Amount)
+          SELECT CASE FindDeposit(Ctx.Outputs, Cur.Address)
+            CASE NoDep
+              REJECT "expected exactly one deposit output"
+            CASE Dep(Dp)
+              REQUIRE FromAtLeast(Iv, D.StartAt)
+              REQUIRE UntilAtMost(Iv, D.EndAt)
+              REQUIRE MINT_QTY(D.Token.Pol, D.Token.Tok) = (0 - Amount)
+              REQUIRE Qty(Dp.Value, NftPolicyId, NftName) = 1
+              SELECT CASE Dp.Datum
+                CASE InlineDatum(Raw)
+                  DIM Od AS OptionDatumT = Raw
+                  REQUIRE Od = D
+                CASE ELSE
+                  REJECT "deposit datum must be inline"
+              END SELECT
+              DIM DepositTaken AS Integer = Qty(Cur.Value, D.Deposit.Pol, D.Deposit.Tok) - Qty(Dp.Value, D.Deposit.Pol, D.Deposit.Tok)
+              DIM AdaTaken AS Integer = Qty(Cur.Value, ByteString(""), ByteString("")) - Qty(Dp.Value, ByteString(""), ByteString(""))
+              DIM IsAdaDeposit AS Boolean = (LENGTH(D.Deposit.Pol) = 0) AND (LENGTH(D.Deposit.Tok) = 0)
+              DIM IsAdaPayment AS Boolean = (LENGTH(D.Payment.Pol) = 0) AND (LENGTH(D.Payment.Tok) = 0)
+              REQUIRE DepositTaken <= Amount
+              REQUIRE (AdaTaken <= 0) OR IsAdaDeposit OR IsAdaPayment
+              DIM ActualPayment AS Integer = Qty(Dp.Value, D.Payment.Pol, D.Payment.Tok) - Qty(Cur.Value, D.Payment.Pol, D.Payment.Tok)
+              REQUIRE (ActualPayment * D.Price.Denominator) >= (D.Price.Numerator * Amount)
+              DIM FeeOk AS Boolean = TRUE
+              IF NOT ((LENGTH(FeeNftPolicy) = 0) AND (LENGTH(FeeNftName) = 0)) THEN
+                DIM Found AS Boolean = FALSE
+                DIM BadCfg AS Boolean = FALSE
+                DIM FeeNum AS Integer = 0
+                DIM FeeDen AS Integer = 1
+                DIM FeeAddr AS Data = Cur.Address
+                FOR EACH Rin IN Ctx.RefInputs
+                  DIM RiFull AS InFull = Rin
+                  IF (NOT Found) AND (Qty(RiFull.Out.Value, FeeNftPolicy, FeeNftName) = 1) THEN
+                    Found = TRUE
+                    SELECT CASE RiFull.Out.Datum
+                      CASE InlineDatum(Rawcfg)
+                        DIM Cfg AS FeeConfigT = Rawcfg
+                        FeeNum = Cfg.Numerator
+                        FeeDen = Cfg.Denominator
+                        FeeAddr = Cfg.FeeAddress
+                      CASE ELSE
+                        BadCfg = TRUE
+                    END SELECT
+                  END IF
+                NEXT Rin
+                REQUIRE Found
+                REQUIRE NOT BadCfg
+                IF FeeNum > 0 THEN
+                  DIM FeeDue AS Integer = FLOORDIV(ActualPayment * FeeNum, FeeDen)
+                  DIM FeePaid AS Integer = 0
+                  FOR EACH Raw2 IN Ctx.Outputs
+                    DIM R2 AS Resolved = Raw2
+                    IF R2.Address = FeeAddr THEN
+                      FeePaid = FeePaid + Qty(R2.Value, D.Payment.Pol, D.Payment.Tok)
+                    END IF
+                  NEXT Raw2
+                  IF FeePaid < FeeDue THEN
+                    FeeOk = FALSE
+                  END IF
+                END IF
+              END IF
+              REQUIRE FeeOk
+              ACCEPT
+          END SELECT
+        CASE Retrieve
+          REQUIRE MINT_QTY(NftPolicyId, NftName) = (0 - 1)
+          REQUIRE D.SellerKey IN Ctx.Signers
+          REQUIRE FromAtLeast(Iv, D.EndAt)
+          DIM PaidSeller AS Boolean = FALSE
+          FOR EACH Raw3 IN Ctx.Outputs
+            IF OUTPUT_PAYS_PKH(Raw3, D.SellerKey) THEN
+              PaidSeller = TRUE
+            END IF
+          NEXT Raw3
+          REQUIRE PaidSeller
+          ACCEPT
+        CASE CancelEarly
+          REQUIRE D.SellerKey IN Ctx.Signers
+          REQUIRE UntilAtMost(Iv, D.CancelCutoff - 1)
+          DIM Remaining AS Integer = Qty(Cur.Value, D.Deposit.Pol, D.Deposit.Tok)
+          IF (LENGTH(D.Deposit.Pol) = 0) AND (LENGTH(D.Deposit.Tok) = 0) THEN
+            Remaining = Qty(Cur.Value, ByteString(""), ByteString("")) - 3000000
+          END IF
+          REQUIRE MINT_QTY(D.Token.Pol, D.Token.Tok) = (0 - Remaining)
+          REQUIRE MINT_QTY(NftPolicyId, NftName) = (0 - 1)
+          ACCEPT
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

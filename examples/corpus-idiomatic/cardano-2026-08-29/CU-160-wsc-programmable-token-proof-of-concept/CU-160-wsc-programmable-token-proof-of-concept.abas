@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): withdrawal-index delegation needs withdrawals map + credential legs (ProgrammableLogicBase.hs:802-821); the surface refuses the projection below.
 ' unit-id: CU-160-wsc-programmable-token-proof-of-concept
 ' corpus-row: CC-0160
 ' source-repo: input-output-hk/wsc-poc
@@ -6,31 +5,78 @@
 ' source-path: src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs
 ' source-sha256: 99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e
 ' license: unknown
-' purpose: spending/rewarding (three validators; the global transfer and seize validators are withdraw-zero rewarding, only the base spend renders)
+' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w7-cu-0160-adabasic
-' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+' date: 2026-12-09
+' lane: w3f-adabasic
+' reviewer: queued
+'
+' Open-world Structured BASIC (Wave 3f re-expression, ADDENDUM 13(3)).
+' The source module hosts three validators: the base spend
+' mkProgrammableLogicBase (ProgrammableLogicBase.hs:793-821) plus the
+' two withdraw-zero rewarding stake validators mkProgrammableLogicGlobal
+' (ProgrammableLogicBase.hs:1283-1389, TransferAct) and
+' mkProgrammableSeize (ProgrammableLogicBase.hs:1405-1446, SeizeAct
+' clawback). This artifact renders the base spend validator exactly:
+' the spend witnesses WHICH of the two stake validators it delegates to
+' and at WHICH withdrawal index
+' (BaseSpendRedeemer, ProgrammableLogicBase.hs:786-791:
+' SpendViaGlobal Integer = Constr 0 [idx] | SpendViaSeize Integer =
+' Constr 1 [idx]); the witnessed entry's credential must equal the
+' claimed arm's credential
+' (ProgrammableLogicBase.hs:818-821). The global and seize validators
+' are the disclosed dropped alternatives (the CU-083/CU-161 rule):
+' their mini-ledger value algebra, proof verification and reference
+' index walks are not rendered in this artifact (authoring scope, not a missing capability). Other purposes reject.
+'
+' Honest narrowings (stated here, recorded in LIMITATIONS.md). The
+' datum is never read (ProgrammableLogicBase.hs:793-802 reads the
+' txInfo only). A negative or out-of-range witnessed index matches
+' nothing and rejects, exactly as the source's dropList/phead failure
+' does. The two stake credentials are deployment-applied parameters
+' bound at compile time. A malformed redeemer tag or a non-integer
+' index field rejects on decode, as the source's case does.
 CONTRACT FamilyProgrammableLogicBase
-TARGET PlutusV3
+TARGET Cardano.PlutusV3
 
-TYPE SpendViaGlobal AS CONSTR 0 ()
-TYPE SpendViaSeize AS CONSTR 1 ()
+CHOICE BaseRedeemer
+  CASE SpendViaGlobal(Idx AS Integer) CONSTR 0
+  CASE SpendViaSeize(Idx AS Integer) CONSTR 1
+END CHOICE
 
-VALIDATOR BaseSpend
-    SPENDING CONTEXT Ctx
-    DIM DelegationInputs AS Integer = Ctx.Inputs
-
-    SELECT CASE REDEEMER
-        CASE SpendViaGlobal
-            REJECT "global transfer delegation cannot be verified"
-        CASE SpendViaSeize
-            REJECT "seize delegation cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+VALIDATOR BaseSpend SPENDING CONTEXT Ctx
+  PARAMETER GlobalCred AS Data
+  PARAMETER SeizeCred AS Data
+  DIM R AS BaseRedeemer = Ctx.Redeemer
+  DIM Idx AS Integer = 0
+  DIM IsGlobal AS Boolean = TRUE
+  SELECT CASE R
+    CASE SpendViaGlobal(I)
+      Idx = I
+      IsGlobal = TRUE
+    CASE SpendViaSeize(I)
+      Idx = I
+      IsGlobal = FALSE
+    CASE ELSE
+      REJECT "unsupported redeemer"
+  END SELECT
+  DIM Pos AS Integer = 0
+  DIM Wit AS Data = GlobalCred
+  DIM Hit AS Boolean = FALSE
+  FOR EACH W IN Ctx.Withdrawals
+    IF Pos = Idx THEN
+      Wit = W.Credential
+      Hit = TRUE
+    END IF
+    Pos = Pos + 1
+  NEXT W
+  REQUIRE Hit
+  IF IsGlobal THEN
+    REQUIRE Wit = GlobalCred
+  END IF
+  IF NOT IsGlobal THEN
+    REQUIRE Wit = SeizeCred
+  END IF
+  ACCEPT
 END VALIDATOR
 END CONTRACT

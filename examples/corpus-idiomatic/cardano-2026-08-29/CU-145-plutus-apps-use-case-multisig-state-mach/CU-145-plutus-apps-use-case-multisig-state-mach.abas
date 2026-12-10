@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24) ProposePayment leg needs the machine locked value for Value.leq (MultiSigStateMachine.hs:164-165,197-204); the surface refuses the projection below.
 ' unit-id: CU-145-plutus-apps-use-case-multisig-state-mach
 ' corpus-row: CC-0145
 ' source-repo: IntersectMBO/plutus-apps
@@ -8,35 +7,363 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-28
-' lane: w4-cu-0145-adabasic
-' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+' date: 2026-12-09
+' lane: w3f-adabasic
+' reviewer: queued
+'
+' Open-world Structured BASIC (Wave 3f re-expression, ADDENDUM 13(3)).
+' The source is one spending state machine: mkValidator = SM.mkValidator
+' (machine params) (MultiSigStateMachine.hs:248-250) over the transition
+' function (MultiSigStateMachine.hs:195-238). The generic state-machine
+' validator it calls (Plutus.Contract.StateMachine.OnChain.mkValidator,
+' pinned at the same plutus-apps commit, OnChain.hs:114-141) and the
+' constraint checker (Ledger.Tx.Constraints.OnChain.V2.checkScriptContext)
+' are rendered here, because they decide the deployed script:
+'   * the datum is MSState (MultiSigStateMachine.hs:95-105): Holding
+'     Constr 0 [], CollectingSignatures Constr 1 [Payment, [pkh]],
+'     Finished Constr 2 []; Payment is Constr 0 [Value, Address, POSIXTime]
+'     (MultiSigStateMachine.hs:71-78);
+'   * the redeemer is Input (MultiSigStateMachine.hs:114-128):
+'     ProposePayment Constr 0 [Payment], AddSignature Constr 1 [pkh],
+'     Cancel Constr 2 [], Pay Constr 3 [];
+'   * the four transition arms with their guards, in source order;
+'   * a non-final successor state needs an own-address payment of at
+'     least its value (valuePaidTo, summed over every output at the own
+'     address) and some output with the inline datum equal to the new
+'     state (OnChain.hs:137, checkOwnOutputConstraint, La); a final state
+'     needs a zero new value (OnChain.hs:130);
+'   * the constraints mustBeSignedBy, mustValidateInTimeRange (the
+'     interval must contain the transaction range, read raw) and
+'     mustPayToAddress (valuePaidTo of the recipient covers the amount).
+' The dead helpers proposalExpired, valuePreserved and valuePaid are
+' defined and unused (MultiSigStateMachine.hs:167-171, 181-192); the PAB
+' contract (MultiSigStateMachine.hs:259-275) is off-chain.
+'
+' Honest narrowings (stated here, recorded in LIMITATIONS.md). The
+' signatories and the required count are deployment parameters bound at
+' compile time (MultiSigStateMachine.hs:87-92). Value maps are read as
+' ledger maps without duplicate keys; the new-state datum comparison is
+' exact Data equality through the canonical serialisation of the datum.
 CONTRACT FamilyMultiSigStateMachine
-TARGET PlutusV3
+TARGET Cardano.PlutusV3
 
-TYPE ProposePayment AS CONSTR 0 ()
-TYPE AddSignature AS CONSTR 1 ()
-TYPE Cancel AS CONSTR 2 ()
-TYPE Pay AS CONSTR 3 ()
+' Raw validity interval (Ctx.RawValidity): Constr 0 [LowerBound, UpperBound],
+' each Constr 0 [Extended, closure]. Extended = NegInf 0 | Finite t 1 | PosInf 2.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
 
-VALIDATOR Machine
-    SPENDING CONTEXT Ctx
-    DIM LockedFunds AS Integer = Ctx.Inputs
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE ProposePayment
-            REJECT "payment proposal cannot be verified"
-        CASE AddSignature
-            REJECT "signature addition cannot be verified"
-        CASE Cancel
-            REJECT "proposal cancellation cannot be verified"
-        CASE Pay
-            REJECT "payment cannot be verified"
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+TYPE OutRef CONSTR 0
+  TxHash AS ByteString
+  Index AS Integer
+END TYPE
+
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE InlineDatum(D AS Data) CONSTR 2
+END CHOICE
+
+' A resolved ledger output; the address stays whole Data (valuePaidTo
+' compares full addresses, credential and staking part).
+TYPE Resolved CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE InFull CONSTR 0
+  Ref AS OutRef
+  Out AS Resolved
+END TYPE
+
+CHOICE OwnSlot
+  CASE Own(Out AS Resolved) CONSTR 0
+  CASE NoOwn CONSTR 1
+END CHOICE
+
+' Payment (MultiSigStateMachine.hs:71-78).
+TYPE PaymentT CONSTR 0
+  Amount AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Recipient AS Data
+  Deadline AS Integer
+END TYPE
+
+' MSState (MultiSigStateMachine.hs:95-105).
+CHOICE MSState
+  CASE Holding CONSTR 0
+  CASE Collecting(Pmt AS PaymentT, Pks AS LIST OF ByteString) CONSTR 1
+  CASE Finished CONSTR 2
+END CHOICE
+
+' Input (MultiSigStateMachine.hs:114-128).
+CHOICE InputT
+  CASE ProposePayment(Pm AS PaymentT) CONSTR 0
+  CASE AddSignature(Pk AS ByteString) CONSTR 1
+  CASE Cancel CONSTR 2
+  CASE Pay CONSTR 3
+END CHOICE
+
+' findOwnInput (OnChain.hs:118): the spent input whose reference is ours.
+FUNCTION FindOwn(Ins AS TxInList, Me AS OutRef) AS OwnSlot
+  DIM Slot AS OwnSlot = NoOwn
+  FOR EACH Raw IN Ins
+    DIM Full AS InFull = Raw
+    IF Full.Ref = Me THEN
+      Slot = Own(Full.Out)
+    END IF
+  NEXT Raw
+  RETURN Slot
+END FUNCTION
+
+' Value.valueOf over the policy/token maps; a missing entry is zero.
+FUNCTION Qty(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, Pol)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, Tok)
+        CASE Some(N)
+          Q = N
         CASE ELSE
-            REJECT "unsupported redeemer"
+          Q = 0
+      END SELECT
+    CASE ELSE
+      Q = 0
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+' Value.leq (MultiSigStateMachine.hs:165): every wanted entry is covered.
+' The other direction (an entry only on the right) holds for ledger values.
+FUNCTION LeqValue(Want AS MAP OF ByteString TO MAP OF ByteString TO Integer, Have AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Want
+    DIM PolKey AS ByteString = P.Key
+    FOR EACH T IN P.Value
+      DIM Need AS Integer = T.Value
+      IF Qty(Have, PolKey, T.Key) < Need THEN
+        Ok = FALSE
+      END IF
+    NEXT T
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+' valuePaidTo (OnChain.V2): one asset summed over every output at Addr.
+FUNCTION PaidQty(Outs AS TxOutList, Addr AS Data, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH Raw IN Outs
+    DIM R AS Resolved = Raw
+    IF R.Address = Addr THEN
+      Total = Total + Qty(R.Value, Pol, Tok)
+    END IF
+  NEXT Raw
+  RETURN Total
+END FUNCTION
+
+' vl `leq` valuePaidTo addr: every entry of vl is covered by the payments to addr.
+FUNCTION PaidCovers(Outs AS TxOutList, Addr AS Data, Want AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Want
+    DIM PolKey AS ByteString = P.Key
+    FOR EACH T IN P.Value
+      DIM Need AS Integer = T.Value
+      IF PaidQty(Outs, Addr, PolKey, T.Key) < Need THEN
+        Ok = FALSE
+      END IF
+    NEXT T
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+' (Cv - Amt) `leq` valuePaidTo addr (the continuing payment after a Pay that
+' leaves value): checked over the keys of Cv and the keys of Amt.
+FUNCTION RestPaidCovers(Outs AS TxOutList, Addr AS Data, Cv AS MAP OF ByteString TO MAP OF ByteString TO Integer, Amt AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Cv
+    DIM PolKey AS ByteString = P.Key
+    FOR EACH T IN P.Value
+      DIM Rest AS Integer = Qty(Cv, PolKey, T.Key) - Qty(Amt, PolKey, T.Key)
+      IF PaidQty(Outs, Addr, PolKey, T.Key) < Rest THEN
+        Ok = FALSE
+      END IF
+    NEXT T
+  NEXT P
+  FOR EACH P2 IN Amt
+    DIM PolKey2 AS ByteString = P2.Key
+    FOR EACH T2 IN P2.Value
+      DIM Rest2 AS Integer = Qty(Cv, PolKey2, T2.Key) - Qty(Amt, PolKey2, T2.Key)
+      IF PaidQty(Outs, Addr, PolKey2, T2.Key) < Rest2 THEN
+        Ok = FALSE
+      END IF
+    NEXT T2
+  NEXT P2
+  RETURN Ok
+END FUNCTION
+
+' Value.isZero (Cv - Amt) (OnChain.hs:130): every entry of the difference is zero.
+FUNCTION RestIsZero(Cv AS MAP OF ByteString TO MAP OF ByteString TO Integer, Amt AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Cv
+    DIM PolKey AS ByteString = P.Key
+    FOR EACH T IN P.Value
+      IF NOT (Qty(Cv, PolKey, T.Key) = Qty(Amt, PolKey, T.Key)) THEN
+        Ok = FALSE
+      END IF
+    NEXT T
+  NEXT P
+  FOR EACH P2 IN Amt
+    DIM PolKey2 AS ByteString = P2.Key
+    FOR EACH T2 IN P2.Value
+      IF NOT (Qty(Cv, PolKey2, T2.Key) = Qty(Amt, PolKey2, T2.Key)) THEN
+        Ok = FALSE
+      END IF
+    NEXT T2
+  NEXT P2
+  RETURN Ok
+END FUNCTION
+
+' Canonical serialisation of the signature list's elements, in order.
+FUNCTION PksInner(Pks AS LIST OF ByteString) AS ByteString
+  DIM Acc AS ByteString = ByteString("")
+  FOR EACH K IN Pks
+    DIM Kb AS ByteString = K
+    Acc = APPEND_BYTES(Acc, SERIALISE_DATA(Kb))
+  NEXT K
+  RETURN Acc
+END FUNCTION
+
+' Serialisation of the datum Constr 1 [payment, pks] (CollectingSignatures):
+' tag 1, then the fields as an indefinite list; Inner is the serialised
+' signature list (0x80 when empty, otherwise indefinite list).
+FUNCTION CollectingBytes(Pmt AS PaymentT, ListBytes AS ByteString) AS ByteString
+  RETURN APPEND_BYTES(APPEND_BYTES(ByteString("d87a9f"), SERIALISE_DATA(Pmt)), APPEND_BYTES(ListBytes, ByteString("ff")))
+END FUNCTION
+
+' checkOutput (TxOutDatumInline dv) (La): some output carries exactly the
+' inline datum dv (compared through its canonical serialisation, which is
+' injective on Data).
+FUNCTION HasInlineDatum(Outs AS TxOutList, Expected AS ByteString) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH Raw IN Outs
+    DIM R AS Resolved = Raw
+    SELECT CASE R.Datum
+      CASE InlineDatum(D)
+        IF SERIALISE_DATA(D) = Expected THEN
+          Ok = TRUE
+        END IF
+      CASE ELSE
+        Ok = Ok
     END SELECT
+  NEXT Raw
+  RETURN Ok
+END FUNCTION
+
+' deadline `after` the range (Interval contains [-inf, d) : the upper bound
+' must lie below d): NegInf passes, PosInf fails, a closed finite e passes
+' when e < d, an open finite e passes when e <= d.
+FUNCTION UpperBelow(V AS Span, D AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      Ok = (X < D) OR ((X = D) AND (NOT V.Upper.Closed))
+    CASE NegInf
+      Ok = TRUE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' [d, +inf) contains the range: the lower bound is a finite point >= d
+' (closure ignored: the interval's own bound is closed), PosInf passes,
+' NegInf fails.
+FUNCTION LowerAtLeast(V AS Span, D AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(X)
+      Ok = X >= D
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = TRUE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR MultiSigStateMachine SPENDING CONTEXT Ctx
+  PARAMETER Signatories AS LIST OF ByteString
+  PARAMETER NumReq AS Integer
+  DIM St AS MSState = Ctx.Datum
+  DIM Inp AS InputT = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Me AS OutRef = Ctx.OwnRef
+  SELECT CASE FindOwn(Ctx.Inputs, Me)
+    CASE NoOwn
+      REJECT "S0: own input not found"
+    CASE Own(Cur)
+      SELECT CASE St
+        CASE Holding
+          SELECT CASE Inp
+            CASE ProposePayment(Pm)
+              REQUIRE LeqValue(Pm.Amount, Cur.Value)
+              REQUIRE PaidCovers(Ctx.Outputs, Cur.Address, Cur.Value)
+              REQUIRE HasInlineDatum(Ctx.Outputs, CollectingBytes(Pm, ByteString("80")))
+              ACCEPT
+            CASE ELSE
+              REJECT "S6: no transition from Holding"
+          END SELECT
+        CASE Collecting(Pmt, Pks)
+          SELECT CASE Inp
+            CASE AddSignature(Pk)
+              REQUIRE Pk IN Signatories
+              REQUIRE NOT (Pk IN Pks)
+              REQUIRE Pk IN Ctx.Signers
+              REQUIRE PaidCovers(Ctx.Outputs, Cur.Address, Cur.Value)
+              DIM Grown AS ByteString = APPEND_BYTES(ByteString("9f"), APPEND_BYTES(SERIALISE_DATA(Pk), APPEND_BYTES(PksInner(Pks), ByteString("ff"))))
+              REQUIRE HasInlineDatum(Ctx.Outputs, CollectingBytes(Pmt, Grown))
+              ACCEPT
+            CASE Cancel
+              REQUIRE LowerAtLeast(Iv, Pmt.Deadline)
+              REQUIRE PaidCovers(Ctx.Outputs, Cur.Address, Cur.Value)
+              REQUIRE HasInlineDatum(Ctx.Outputs, ByteString("d87980"))
+              ACCEPT
+            CASE Pay
+              DIM Signed AS Integer = 0
+              FOR EACH S IN Signatories
+                IF S IN Pks THEN
+                  Signed = Signed + 1
+                END IF
+              NEXT S
+              REQUIRE Signed >= NumReq
+              REQUIRE UpperBelow(Iv, Pmt.Deadline - 1)
+              REQUIRE PaidCovers(Ctx.Outputs, Pmt.Recipient, Pmt.Amount)
+              IF (Qty(Cur.Value, ByteString(""), ByteString("")) - Qty(Pmt.Amount, ByteString(""), ByteString(""))) = 0 THEN
+                REQUIRE RestIsZero(Cur.Value, Pmt.Amount)
+              ELSE
+                REQUIRE RestPaidCovers(Ctx.Outputs, Cur.Address, Cur.Value, Pmt.Amount)
+                REQUIRE HasInlineDatum(Ctx.Outputs, ByteString("d87980"))
+              END IF
+              ACCEPT
+            CASE ELSE
+              REJECT "S6: no transition from CollectingSignatures"
+          END SELECT
+        CASE Finished
+          REJECT "S6: no transition from Finished"
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

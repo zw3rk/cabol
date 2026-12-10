@@ -1,36 +1,70 @@
-' RECORDED GAP (lane 99 r24): settings/treasury multisig + continuation-output/datum/value envelope unspellable (Settings.hs:198-288); the surface refuses the projection below.
 ' unit-id: CU-165-plinth-plutarch-comparison-sundaeswap-nf
 ' corpus-row: CC-0165
-' source-repo: https://github.com/seungheonoh/plinth-plutarch-comparison
+' source-repo: seungheonoh/plinth-plutarch-comparison
 ' source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
 ' source-path: src/Settings/Contracts/Settings.hs
 ' source-sha256: b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34
 ' license: BSD-3-Clause
-' purpose: spending/minting (dual-purpose; built as spending)
+' purpose: minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w7-cu-0165-adabasic
-' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilySettings
-TARGET PlutusV3
+' date: 2026-12-09
+' lane: w3f-adabasic
+' reviewer: queued
+'
+' Open-world Structured BASIC (Wave 3f re-expression, ADDENDUM 13(3)).
+' The source entry mkSettingsValidator (Settings.hs:408-422) dispatches
+' on ScriptInfo: the PMintingScript arm runs psettingsMintValidator
+' (Settings.hs:382-402) and the PSpendingScript arm runs
+' psettingsValidator (Settings.hs:294-323). This artifact renders the
+' minting entry, the row's authorizing-NFT mint: exactly one settings
+' token is minted at +1 under the own policy
+' (pmintsExactlyOneToken, Settings.hs:329-358), the boot UTxO is
+' consumed (spendsBootUtxo, Settings.hs:389-396) and some output pays to
+' the settings script carrying an inline datum (pfindSettingsOutput,
+' Settings.hs:360-380). The spending arm is the disclosed dropped
+' alternative (the CU-092/CU-062 dual-purpose rule): its value-equality
+' and whole-address legs are not rendered in this artifact (authoring scope, not a missing capability). Other purposes reject.
+'
+' Honest narrowings (stated here, recorded in LIMITATIONS.md). The mint
+' redeemer is never read (Settings.hs:419-421); the fed unit value is
+' the battery's carrier. The settings output needs any inline datum:
+' the source coerces without inspecting it (Settings.hs:370-373), so no
+' datum-shape check is rendered either. The boot reference is two
+' deployment-applied parameters bound at compile time. Per-asset mint
+' lookups are exact; no sum stands in place of a per-entry equality.
+CONTRACT FamilySundaeSettings
+TARGET Cardano.PlutusV3
 
-TYPE SettingsAdminUpdate AS CONSTR 0 ()
-TYPE TreasuryAdminUpdate AS CONSTR 1 ()
+CONST SettingsName AS AssetName = AssetName("73657474696e6773")
 
-VALIDATOR Settings
-    SPENDING CONTEXT Ctx
-    DIM SettingsInputs AS Integer = Ctx.Inputs
-
-    SELECT CASE REDEEMER
-        CASE SettingsAdminUpdate
-            REJECT "settings admin update cannot be verified"
-        CASE TreasuryAdminUpdate
-            REJECT "treasury admin update cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+VALIDATOR SettingsMint MINTING CONTEXT Ctx
+  PARAMETER BootTxId AS TxId
+  PARAMETER BootIdx AS Integer
+  DIM OwnSym AS PolicyId = Ctx.Subject
+  DIM Entries AS Integer = 0
+  DIM TokOk AS Boolean = FALSE
+  FOR EACH M IN Ctx.Mint
+    Entries = Entries + 1
+    IF (M.Policy = OwnSym) AND (M.Token = SettingsName) AND (M.Quantity = 1) THEN
+      TokOk = TRUE
+    END IF
+  NEXT M
+  REQUIRE Entries = 1
+  REQUIRE TokOk
+  DIM BootFound AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    IF (IN_TXID(I) = BootTxId) AND (IN_INDEX(I) = BootIdx) THEN
+      BootFound = TRUE
+    END IF
+  NEXT I
+  REQUIRE BootFound
+  DIM SettingsFound AS Boolean = FALSE
+  FOR EACH O IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(O, OwnSym) AND OUTPUT_HAS_INLINE_DATUM(O) THEN
+      SettingsFound = TRUE
+    END IF
+  NEXT O
+  REQUIRE SettingsFound
+  ACCEPT
 END VALIDATOR
 END CONTRACT

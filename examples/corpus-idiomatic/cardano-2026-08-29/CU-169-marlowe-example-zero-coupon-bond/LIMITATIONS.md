@@ -39,10 +39,9 @@ Lane uncertainties for the reviewer: Auth judgment: SignedBy on relocated datum 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(lender), SignedBy(borrower); 2-arm constr dispatch. Verdict battery pairs-4.json CU-169 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 20 contexts.
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-169-marlowe-example-zero-coupon-bond.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-169-marlowe-example-zero-coupon-bond.abas:20:11 (expected end of line, found 'AS').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-value-predicate.abas (ABA-20).
-
+- Wave 3f open-world re-expression (FAITHFUL): the retired v0.1.0 closed-world spelling is replaced by the open-world Structured BASIC validator in CU-169-marlowe-example-zero-coupon-bond.abas, which checks and compiles at default and -O1. Measured battery test/adabasic/corpus_batteries/CU-169-marlowe-example-zero-coupon-bond_battery.py: 22 original-shaped rows, 7 honored accepts, 15 honored rejects, 0 disclosed, default and -O1 agree (approved pluc).
+- The artifact pins the lender deposit of 50000000 (zero-coupon-bond.yaml:35-38), the borrower deposit of add 50000000 and 3000000 (zero-coupon-bond.yaml:58-63), the timeouts 1929587625000 and 1961123625000 (zero-coupon-bond.yaml:80-83), the one-token-per-wallet distribution (zero-coupon-bond.yaml:19-25) and the scenario deposit steps (zero-coupon-bond.yaml:105-118, zero-coupon-bond.yaml:160-173).
+- One input applies per transaction and Constr numbering follows the model mirror in the artifact header. Role custody is the role token spent in a wallet input under the deployment role currency (PARAMETER RoleCurrency, compile-time sidecar). Payout routing and continuation outputs stay outside the checked surface; the measured relation is exact on the checked dispatch, timing, quantity, bounds and custody axes.
 ## karda
 
 - No input/redeemer dispatch on the locked surface (KRD-15(4)): the three-way arm semantics collapse to one redeemer-blind body.

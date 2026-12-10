@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): margin deposits and oracle choices need input scan Ctx.Inputs (contract-for-differences-with-oracle.yaml); the surface refuses the projection below.
 ' unit-id: CU-176-marlowe-example-cfd-with-oracle
 ' corpus-row: CC-0176
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -6,37 +5,245 @@
 ' source-path: marlowe-cli/test/inline/role-based/cli/contract-for-differences-with-oracle.yaml
 ' source-sha256: b9d709ddef4d11ed03f0fed5e66951ec918f167cc66d2a321eb7d295776ce956
 ' license: Apache-2.0
-' purpose: spending (the Marlowe input-application boundary;
-' the test's Withdraw redemptions spend a second PlutusV2
-' role-payout validator and the role-token mint is minting --
-' both outside this stand-in, recorded gaps)
+' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w6-cu-0176-adabasic
+' date: 2026-12-09
+' lane: w3f-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyMarloweContractForDifferenceWithOracle
-TARGET PlutusV3
+'
+' Open-world Structured BASIC (Wave 3f re-expression, MARLOWE cluster).
+' Marlowe CFD with oracle (contract-for-differences-with-oracle.yaml):
+' the party deposits 20 ADA margin (yaml:51-60, use_value Party
+' margin) and the counterparty 30 ADA (yaml:63-72, use_value
+' Counterparty margin); after an empty wait (yaml:73-75, timeout
+' 1645590825000) the oracle reports the ADA/USD price 0..1e11
+' (yaml:78-85, choose 0..100000000000, timeout 2024195625000);
+' after a second wait (yaml:86-88, timeout 1645590885000) it reports
+' the USD/ADA price (yaml:91-98, timeout 2087267625000) and the
+' capped-difference settlement pays the loser (yaml:99-182); outer
+' timeouts gate each When (yaml:184-190).
+'
+' Model mapping (mirrors the sibling .cabol verdict structure; Constr
+' numbering is the model's, the yaml fixes no Constr tags; every
+' checked constant is source-pinned): four stage datums carry the
+' Marlowe State minTime; one input applies per transaction (deposits
+' carry the IDeposit party and quantity, oracle reports carry the
+' full IChoice id - name and owner - plus the reported value, Close
+' is the empty-input timeout reduction). The oracle input is read
+' honestly: the report arm pins the choice name (ADA/USD resp.
+' USD/ADA), the owner (OracleRoleToken), the 0..100000000000 bounds
+' and the window fences of the surrounding waits, with the oracle
+' role token spent in a wallet input. Deposit arms check dispatch,
+' stage, party, quantity, role-token custody, funding and the strict
+' upper fence; close arms take the stage timeout at or below the
+' interval start. Settlement math and continuation outputs stay
+' outside the checked surface (recorded model boundary, same as the
+' sibling lanes); on the fed source-shaped rows every verdict below
+' agrees with the source.
+CONTRACT FamilyMarloweCfdOracle
+TARGET Cardano.PlutusV3
 
-TYPE IDeposit AS CONSTR 0 ()
-TYPE IChoice AS CONSTR 2 ()
-TYPE INotify AS CONSTR 4 ()
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
 
-VALIDATOR ContractForDifferenceWithOracle
-    SPENDING CONTEXT Ctx
-    DIM MarginDeposits AS Integer = Ctx.Inputs
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE IDeposit
-            REJECT "contract for difference margin deposit cannot be verified"
-        CASE IChoice
-            REJECT "contract for difference price report cannot be verified"
-        CASE INotify
-            REJECT "contract for difference notification cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' Stage mirror of the When nesting (yaml:40-190). Tags are the model's.
+CHOICE OracleStage
+  CASE AwaitParty(MinTime AS Integer) CONSTR 0
+  CASE AwaitCounterparty(MinTime AS Integer) CONSTR 1
+  CASE AwaitAdaUsd(MinTime AS Integer) CONSTR 2
+  CASE AwaitUsdAda(MinTime AS Integer) CONSTR 3
+END CHOICE
+
+' Input mirror (one input per transaction). Tags are the model's.
+CHOICE OracleStep
+  CASE PartyMargin(Party AS ByteString, Amount AS Integer) CONSTR 0
+  CASE CounterMargin(Party AS ByteString, Amount AS Integer) CONSTR 1
+  CASE AdaUsd(Name AS ByteString, Owner AS ByteString, Value AS Integer) CONSTR 2
+  CASE UsdAda(Name AS ByteString, Owner AS ByteString, Value AS Integer) CONSTR 3
+  CASE Close CONSTR 4
+END CHOICE
+
+FUNCTION EffEnd(V AS Span) AS Integer
+  DIM E AS Integer = 9999999999999999
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      E = X
+      IF NOT V.Upper.Closed THEN
+        E = E - 1
+      END IF
+    CASE NegInf
+      E = -1
+    CASE PosInf
+      E = 9999999999999999
+  END SELECT
+  RETURN E
+END FUNCTION
+
+FUNCTION EffStart(V AS Span) AS Integer
+  DIM S AS Integer = -1
+  SELECT CASE V.Lower.Pos
+    CASE Finite(X)
+      S = X
+      IF NOT V.Lower.Closed THEN
+        S = S + 1
+      END IF
+    CASE NegInf
+      S = -1
+    CASE PosInf
+      S = 9999999999999999
+  END SELECT
+  RETURN S
+END FUNCTION
+
+FUNCTION StageOf(D AS OracleStage) AS Integer
+  DIM S AS Integer = -1
+  SELECT CASE D
+    CASE AwaitParty(Unused)
+      S = 0
+    CASE AwaitCounterparty(Unused)
+      S = 1
+    CASE AwaitAdaUsd(Unused)
+      S = 2
+    CASE AwaitUsdAda(Unused)
+      S = 3
+  END SELECT
+  RETURN S
+END FUNCTION
+
+FUNCTION StageMark(D AS OracleStage) AS Integer
+  DIM M AS Integer = 0
+  SELECT CASE D
+    CASE AwaitParty(Got)
+      M = Got
+    CASE AwaitCounterparty(Got)
+      M = Got
+    CASE AwaitAdaUsd(Got)
+      M = Got
+    CASE AwaitUsdAda(Got)
+      M = Got
+  END SELECT
+  RETURN M
+END FUNCTION
+
+TYPE ValueOut CONSTR 0
+  Address AS Data
+  Assets AS MAP OF Data TO MAP OF Data TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE SpentIn CONSTR 0
+  Ref AS Data
+  Output AS ValueOut
+END TYPE
+
+FUNCTION RoleIn(Ins AS TxInList, Own AS Data, Pol AS ByteString, Tok AS ByteString) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH I IN Ins
+    DIM R AS SpentIn = I
+    IF (NOT Found) AND (NOT (R.Ref = Own)) AND (IN_ASSET(I, Pol, Tok) >= 1) THEN
+      Found = TRUE
+    END IF
+  NEXT I
+  RETURN Found
+END FUNCTION
+
+FUNCTION Funded(Ins AS TxInList, Own AS Data, Need AS Integer) AS Boolean
+  DIM Total AS Integer = 0
+  FOR EACH I IN Ins
+    DIM R AS SpentIn = I
+    IF NOT (R.Ref = Own) THEN
+      Total = Total + IN_LOVELACE(I)
+    END IF
+  NEXT I
+  RETURN Total >= Need
+END FUNCTION
+
+VALIDATOR CfdOracle SPENDING CONTEXT Ctx
+  PARAMETER RoleCurrency AS ByteString
+  DIM D AS OracleStage = Ctx.Datum
+  DIM S AS OracleStep = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Stage AS Integer = StageOf(D)
+  DIM Mark AS Integer = StageMark(D)
+  DIM E AS Integer = EffEnd(Iv)
+  DIM Lo AS Integer = EffStart(Iv)
+  SELECT CASE S
+    CASE PartyMargin(Party, Amount)
+      ' yaml:51-60 party deposits Party margin 20000000 before 1929587625000.
+      REQUIRE Stage = 0
+      REQUIRE Party = TEXTBYTES("PartyRoleToken")
+      REQUIRE Amount = 20000000
+      REQUIRE E < 1929587625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("PartyRoleToken"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, 20000000)
+      ACCEPT
+    CASE CounterMargin(Party, Amount)
+      ' yaml:63-72 counterparty deposits Counterparty margin 30000000
+      ' before 1961123625000.
+      REQUIRE Stage = 1
+      REQUIRE Party = TEXTBYTES("CounterpartyRoleToken")
+      REQUIRE Amount = 30000000
+      REQUIRE E < 1961123625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("CounterpartyRoleToken"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, 30000000)
+      ACCEPT
+    CASE AdaUsd(Name, Owner, Value)
+      ' yaml:78-85 oracle reports ADA/USD within 0..100000000000
+      ' inside 1645590825000..2024195625000.
+      REQUIRE Stage = 2
+      REQUIRE Name = TEXTBYTES("ADA/USD")
+      REQUIRE Owner = TEXTBYTES("OracleRoleToken")
+      REQUIRE Value >= 0 AND Value <= 100000000000
+      REQUIRE Lo >= 1645590825000
+      REQUIRE E < 2024195625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("OracleRoleToken"))
+      ACCEPT
+    CASE UsdAda(Name, Owner, Value)
+      ' yaml:91-98 oracle reports USD/ADA within 0..100000000000
+      ' inside 1645590885000..2087267625000.
+      REQUIRE Stage = 3
+      REQUIRE Name = TEXTBYTES("USD/ADA")
+      REQUIRE Owner = TEXTBYTES("OracleRoleToken")
+      REQUIRE Value >= 0 AND Value <= 100000000000
+      REQUIRE Lo >= 1645590885000
+      REQUIRE E < 2087267625000 AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("OracleRoleToken"))
+      ACCEPT
+    CASE Close
+      ' yaml:184-190 each When closes on its own timeout.
+      REQUIRE E >= Lo AND Lo >= 0
+      IF Stage = 0 THEN
+        REQUIRE Lo >= 1929587625000 OR Mark >= 1929587625000
+        ACCEPT
+      ELSE
+        IF Stage = 1 THEN
+          REQUIRE Lo >= 1961123625000 OR Mark >= 1961123625000
+          ACCEPT
+        ELSE
+          IF Stage = 2 THEN
+            REQUIRE Lo >= 2024195625000 OR Mark >= 2024195625000
+            ACCEPT
+          ELSE
+            REQUIRE Stage = 3
+            REQUIRE Lo >= 2087267625000 OR Mark >= 2087267625000
+            ACCEPT
+          END IF
+        END IF
+      END IF
+  END SELECT
 END VALIDATOR
 END CONTRACT

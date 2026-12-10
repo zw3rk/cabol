@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): lend/repay and relative +240s fences need deposit scan Ctx.Inputs (zero-coupon-bond-delayed-timeout.yaml); the surface refuses the projection below.
 ' unit-id: CU-183-marlowe-example-zero-coupon-bond-variant
 ' corpus-row: CC-0183
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -6,31 +5,215 @@
 ' source-path: marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml
 ' source-sha256: 0c35e640030c169cdbba9276e763bc204a6cda57afdbd72b62f0c274572dec1f
 ' license: Apache-2.0
-' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is a second spending validator (the role-payout script) and the role-token mint is minting -- both recorded gaps)
+' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-30
-' lane: w6-cu-0183-adabasic
+' date: 2026-12-09
+' lane: w3f-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyMarloweZeroCouponBondVariant
-TARGET PlutusV3
+'
+' Open-world Structured BASIC (Wave 3f re-expression, MARLOWE cluster).
+' Marlowe zero-coupon bond variant (zero-coupon-bond-delayed-timeout.yaml):
+' the lender deposits 50 ADA (yaml:37-40, deposits: 50000000), paid on to
+' the borrower (yaml:47-55, pay: 50000000); the borrower deposits 53 ADA
+' (yaml:58-63, add: 50000000 and: 3000000), paid back (yaml:70-80);
+' both When timeouts are relative: 240 (yaml:82-86); the driver resolves
+' them into absolute deadlines at initialization. The scenario
+' exercises the timeout path: a pre-fence empty close fails
+' (yaml:162-170, ShouldFail), then after Sleep 240 (yaml:175) the
+' post-fence close succeeds (yaml:177-186).
+'
+' Model mapping (mirrors the sibling .cabol verdict structure; Constr
+' numbering is the model's, the yaml fixes no Constr tags; every
+' checked constant is source-pinned): two stage datums carry the
+' Marlowe State minTime plus the resolved absolute deadline (the
+' relative: 240 is driver-resolved at initialization, so the fence
+' reads the datum deadline carrying that resolution, the CBL-30 relocation
+' the sibling records); one input applies per transaction (Lend /
+' Repay carry the IDeposit party and quantity, Close is the
+' empty-input timeout reduction). Deposit arms check dispatch, stage,
+' party, quantity, role-token custody, funding and the strict upper
+' fence against the datum deadline; close arms take the datum
+' deadline at or below the interval start. Payout routing and
+' continuation outputs stay outside the checked surface (recorded
+' model boundary, same as the sibling lanes); on the fed
+' source-shaped rows every verdict below agrees with the source, in
+' particular the ShouldFail/pre-fence reject and the post-Sleep
+' accept.
+CONTRACT FamilyMarloweZcbDelayed
+TARGET Cardano.PlutusV3
 
-TYPE Lend AS CONSTR 0 ()
-TYPE Repay AS CONSTR 1 ()
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
 
-VALIDATOR ZeroCouponBondVariant
-    SPENDING CONTEXT Ctx
-    DIM LoanDeposits AS Integer = Ctx.Inputs
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Lend
-            REJECT "loan deposit cannot be verified"
-        CASE Repay
-            REJECT "loan repayment cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+' Stage mirror of the When tree (yaml:35-86) with the resolved
+' deadline per stage (yaml:82-86). Tags are the model's.
+CHOICE DelayedStage
+  CASE AwaitLend(MinTime AS Integer, Deadline AS Integer) CONSTR 0
+  CASE AwaitRepay(MinTime AS Integer, Deadline AS Integer) CONSTR 1
+END CHOICE
+
+' Input mirror (one input per transaction). Tags are the model's.
+CHOICE DelayedStep
+  CASE Lend(Party AS ByteString, Amount AS Integer) CONSTR 0
+  CASE Repay(Party AS ByteString, Amount AS Integer) CONSTR 1
+  CASE Close CONSTR 2
+END CHOICE
+
+FUNCTION EffEnd(V AS Span) AS Integer
+  DIM E AS Integer = 9999999999999999
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      E = X
+      IF NOT V.Upper.Closed THEN
+        E = E - 1
+      END IF
+    CASE NegInf
+      E = -1
+    CASE PosInf
+      E = 9999999999999999
+  END SELECT
+  RETURN E
+END FUNCTION
+
+FUNCTION EffStart(V AS Span) AS Integer
+  DIM S AS Integer = -1
+  SELECT CASE V.Lower.Pos
+    CASE Finite(X)
+      S = X
+      IF NOT V.Lower.Closed THEN
+        S = S + 1
+      END IF
+    CASE NegInf
+      S = -1
+    CASE PosInf
+      S = 9999999999999999
+  END SELECT
+  RETURN S
+END FUNCTION
+
+FUNCTION StageOf(D AS DelayedStage) AS Integer
+  DIM S AS Integer = -1
+  SELECT CASE D
+    CASE AwaitLend(UnusedA, UnusedB)
+      S = 0
+    CASE AwaitRepay(UnusedA, UnusedB)
+      S = 1
+  END SELECT
+  RETURN S
+END FUNCTION
+
+FUNCTION StageMark(D AS DelayedStage) AS Integer
+  DIM M AS Integer = 0
+  SELECT CASE D
+    CASE AwaitLend(Got, Unused)
+      M = Got
+    CASE AwaitRepay(Got, Unused)
+      M = Got
+  END SELECT
+  RETURN M
+END FUNCTION
+
+FUNCTION StageDeadline(D AS DelayedStage) AS Integer
+  DIM T AS Integer = 0
+  SELECT CASE D
+    CASE AwaitLend(Unused, Got)
+      T = Got
+    CASE AwaitRepay(Unused, Got)
+      T = Got
+  END SELECT
+  RETURN T
+END FUNCTION
+
+TYPE ValueOut CONSTR 0
+  Address AS Data
+  Assets AS MAP OF Data TO MAP OF Data TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE SpentIn CONSTR 0
+  Ref AS Data
+  Output AS ValueOut
+END TYPE
+
+FUNCTION RoleIn(Ins AS TxInList, Own AS Data, Pol AS ByteString, Tok AS ByteString) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH I IN Ins
+    DIM R AS SpentIn = I
+    IF (NOT Found) AND (NOT (R.Ref = Own)) AND (IN_ASSET(I, Pol, Tok) >= 1) THEN
+      Found = TRUE
+    END IF
+  NEXT I
+  RETURN Found
+END FUNCTION
+
+FUNCTION Funded(Ins AS TxInList, Own AS Data, Need AS Integer) AS Boolean
+  DIM Total AS Integer = 0
+  FOR EACH I IN Ins
+    DIM R AS SpentIn = I
+    IF NOT (R.Ref = Own) THEN
+      Total = Total + IN_LOVELACE(I)
+    END IF
+  NEXT I
+  RETURN Total >= Need
+END FUNCTION
+
+VALIDATOR DelayedBond SPENDING CONTEXT Ctx
+  PARAMETER RoleCurrency AS ByteString
+  DIM D AS DelayedStage = Ctx.Datum
+  DIM S AS DelayedStep = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Stage AS Integer = StageOf(D)
+  DIM Mark AS Integer = StageMark(D)
+  DIM Deadline AS Integer = StageDeadline(D)
+  DIM E AS Integer = EffEnd(Iv)
+  DIM Lo AS Integer = EffStart(Iv)
+  SELECT CASE S
+    CASE Lend(Party, Amount)
+      ' yaml:37-40 lender deposits 50000000 before the resolved fence.
+      REQUIRE Stage = 0
+      REQUIRE Party = TEXTBYTES("LenderRoleToken")
+      REQUIRE Amount = 50000000
+      REQUIRE E < Deadline AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("LenderRoleToken"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, 50000000)
+      ACCEPT
+    CASE Repay(Party, Amount)
+      ' yaml:58-63 borrower deposits add 50000000 and 3000000 before
+      ' the resolved fence.
+      REQUIRE Stage = 1
+      REQUIRE Party = TEXTBYTES("BorrowerRoleToken")
+      REQUIRE Amount = 53000000
+      REQUIRE E < Deadline AND E >= Lo AND E >= 0 AND Lo >= 0
+      REQUIRE RoleIn(Ctx.Inputs, Ctx.OwnRef, RoleCurrency, TEXTBYTES("BorrowerRoleToken"))
+      REQUIRE Funded(Ctx.Inputs, Ctx.OwnRef, 53000000)
+      ACCEPT
+    CASE Close
+      ' yaml:82-86 timeout_continuation close; yaml:162-170 the
+      ' pre-fence close fails, yaml:177-186 the post-fence close
+      ' succeeds.
+      REQUIRE E >= Lo AND Lo >= 0
+      IF Stage = 0 THEN
+        REQUIRE Lo >= Deadline OR Mark >= Deadline
+        ACCEPT
+      ELSE
+        REQUIRE Stage = 1
+        REQUIRE Lo >= Deadline OR Mark >= Deadline
+        ACCEPT
+      END IF
+  END SELECT
 END VALIDATOR
 END CONTRACT

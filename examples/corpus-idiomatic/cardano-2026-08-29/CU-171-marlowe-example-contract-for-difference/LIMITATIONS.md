@@ -35,10 +35,9 @@ Lane uncertainties for the reviewer: 1) Lane id spelled wave-cu-0171-pascard per
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-171-marlowe-example-contract-for-difference.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-171-marlowe-example-contract-for-difference.abas:20:15 (expected end of line, found 'AS').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-infile-type.abas (ABA-20), ABA-20-or-and.abas (ABA-20).
-
+- Wave 3f open-world re-expression (FAITHFUL): the retired v0.1.0 closed-world spelling is replaced by the open-world Structured BASIC validator in CU-171-marlowe-example-contract-for-difference.abas, which checks and compiles at default and -O1. Measured battery test/adabasic/corpus_batteries/CU-171-marlowe-example-contract-for-difference_battery.py: 23 original-shaped rows, 8 honored accepts, 15 honored rejects, 0 disclosed, default and -O1 agree (approved pluc).
+- The artifact pins the margins 20000000 and 30000000 (contract-for-differences.yaml:42-45, contract-for-differences.yaml:53-56), the waits (contract-for-differences.yaml:62-64, contract-for-differences.yaml:75-77), the oracle windows 0..1000000000 with fences 1645590825000..2024195625000 and 1645590885000..2087267625000 (contract-for-differences.yaml:67-74, contract-for-differences.yaml:80-87), the timeouts (contract-for-differences.yaml:175-181), the one-token-per-wallet distribution (contract-for-differences.yaml:25-29) and the scenario deposit and report steps (contract-for-differences.yaml:213-223, contract-for-differences.yaml:240-250, contract-for-differences.yaml:267-274, contract-for-differences.yaml:291-298).
+- One input applies per transaction and Constr numbering follows the model mirror in the artifact header. Role custody is the role token spent in a wallet input under the deployment role currency (PARAMETER RoleCurrency, compile-time sidecar). Payout routing and continuation outputs stay outside the checked surface; the measured relation is exact on the checked dispatch, timing, quantity, bounds and custody axes.
 ## karda
 
 - No redeemer/action dispatch on the locked surface (KRD-15(4)) - one body serves all arms, redeemer-blind soundness rule applied

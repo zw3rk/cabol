@@ -25,10 +25,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-159-cardano-open-oracle-protocol.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact> --param ...` (battery CU-159, default and -O1) plus `python3 test/adabasic/corpus_batteries/CU-159-cardano-open-oracle-protocol_battery.py`
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 24-row wire battery PASS with the approved pluc (6 accept/accept, 18 reject/reject, 0 disclosed; Wave 3f re-expression)
 
 ## karda
 

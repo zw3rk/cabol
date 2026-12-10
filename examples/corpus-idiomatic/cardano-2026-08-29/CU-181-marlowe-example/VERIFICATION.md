@@ -29,11 +29,10 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-181-marlowe-example.abas:20:19: error: [ABAS-E2103]
-
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile --params <sidecar> [-O 1] <artifact>` (battery cu181, default and -O1)
+- exit: 0
+- mechanical state: 24-row wire battery PASS with the approved pluc at default and -O1 (8 accept/accept, 16 reject/reject, 0 disclosed, dflt_o1_agree)
+- diagnostic: historical closed-world refusal [ABAS-E2103] (superseded by the open-world re-expression)
 ## karda
 
 - command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)

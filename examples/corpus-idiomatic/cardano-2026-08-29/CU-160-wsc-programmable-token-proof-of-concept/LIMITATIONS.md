@@ -43,9 +43,10 @@ Lane uncertainties for the reviewer: Unit is a W7 user-ruling promotion; the cor
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-160-wsc-programmable-token-proof-of-concept.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-160-wsc-programmable-token-proof-of-concept.abas:20:21 (expected end of line, found 'AS').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-rewarding.abas (ABA-20).
+- Wave 3f re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR BaseSpend SPENDING CONTEXT Ctx` for mkProgrammableLogicBase) compiled through the shared `Cardano_ir` lowering; the retired v0.1.0 closed-world spelling and its recorded refusal are replaced. Result: FAITHFUL, 13 battery rows (3 accept/accept, 10 reject/reject, 0 disclosed; approved pluc, default and -O1 agree).
+- Redeemer: BaseSpendRedeemer is SpendViaGlobal Integer = Constr 0 [idx] | SpendViaSeize Integer = Constr 1 [idx] (ProgrammableLogicBase.hs:786-791, dispatched ProgrammableLogicBase.hs:811-819); the datum is never read (ProgrammableLogicBase.hs:793-802). The spend witnesses which stake validator it delegates to and at which withdrawal index; the witnessed entry's credential must equal the claimed arm's credential (ProgrammableLogicBase.hs:818-821). A negative or out-of-range index matches nothing and rejects, as the source's dropList/phead failure does.
+- The global and seize validators (ProgrammableLogicBase.hs:1283-1446) are the disclosed dropped alternatives; their mini-ledger value algebra, proof verification and reference index walks are not rendered in this artifact (authoring scope, not a missing capability). Other purposes reject.
+- Stated limits, none battery-witnessed: the two stake credentials are deployment-applied PARAMETERs bound at compile time as credential CBOR. Fail-open audit: no battery row where the original rejects and the artifact accepts.
 
 ## karda
 

@@ -30,10 +30,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-150-plutus-apps-use-case-stablecoin.abas:20:12: error: [ABAS-E2103]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact> --param ...` (battery CU-150, default and -O1) plus `python3 test/adabasic/corpus_batteries/CU-150-plutus-apps-use-case-stablecoin_battery.py`
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 20-row wire battery PASS with the approved pluc (7 accept/accept, 13 reject/reject, 0 disclosed; Wave 3f re-expression)
 
 ## karda
 

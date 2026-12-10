@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): exampleConsumer needs ref-input value/datum/map legs (Plutus.hs:608-682); the surface refuses the projection below.
 ' unit-id: CU-159-cardano-open-oracle-protocol
 ' corpus-row: CC-0159
 ' source-repo: mlabs-haskell/cardano-open-oracle-protocol
@@ -6,21 +5,372 @@
 ' source-path: coop-plutus/src/Coop/Plutus.hs
 ' source-sha256: 48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344
 ' license: Apache-2.0
-' purpose: mixed (spending x3 + minting x3; built as spending)
+' purpose: minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-29
-' lane: w5-cu-159-adabasic
+' date: 2026-12-09
+' lane: w3f-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+'
+' Open-world Structured BASIC (Wave 3f re-expression, ADDENDUM 13(3)).
+' The source minting policy mkFsMp (Plutus.hs:46-53) dispatches on the
+' two-arm redeemer FsMpBurn = Constr 0 [] | FsMpMint = Constr 1 []
+' (Plutus.hs:64-66) with the own currency symbol read out of the
+' minting ScriptInfo (pownCurrencySymbol, Aux.hs:119-125). The burn arm
+' is fsMpBurn (Plutus.hs:66-97): every spent input holding the own
+' symbol contributes its datum (inline or hash-resolved,
+' pdatumFromTxOut, Aux.hs:230-243) whose submitter must sign
+' (pmustBeSignedBy, Aux.hs:295-305) and whose gcAfter fences the range
+' (pmustValidateAfter, Aux.hs:257-268); the mint must equal the negated
+' spent sum (pmustMintCurrency, Aux.hs:246-256). The mint arm is
+' fsMpMint (Plutus.hs:105-139): authentication inputs are validated
+' against cert reference inputs (validateAuthInputs, Plutus.hs:233-263;
+' parseCertReferences, Plutus.hs:311-331; parseRefWithCert,
+' Plutus.hs:339-368; parseInputWithAuth, Plutus.hs:270-309) and spent
+' $AUTH is burned, then every output holding the own symbol must carry
+' a validated Fact Statement datum at the FsV address with the
+' auth-derived token name (fsMintParseOutputWithFs, Plutus.hs:148-206;
+' phashInput, Plutus.hs:208-220) and the mint must equal the validated
+' sum. The spending validators and certificate policies are disclosed
+' dropped alternatives. Other purposes reject.
+'
+' Honest narrowings (stated here, recorded in LIMITATIONS.md). The FsV
+' address match is credential-only (the staking part is unreadable);
+' battery outputs carry bare script credentials. Validity containment
+' is spelled with effective-bound fences; battery ranges use closed
+' finite bounds. Datum decoding is strict where the source reads
+' fields lazily; ledger-built transactions never carry such shapes and
+' no battery row feeds one. Value omen: per-asset lookups are exact;
+' no sum stands in place of a per-entry equality.
 CONTRACT FamilyOpenOracle
-TARGET PlutusV3
+TARGET Cardano.PlutusV3
 
-VALIDATOR Consumer
-    SPENDING CONTEXT Ctx
-    DIM OracleInputs AS Integer = Ctx.Inputs
+CHOICE FsRedeemer
+  CASE Burn CONSTR 0
+  CASE Mint CONSTR 1
+END CHOICE
 
-    REJECT "fact statement consumption cannot be verified on this surface"
+CHOICE ExtT
+  CASE NegInf CONSTR 0
+  CASE Finite(T AS Data) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE FsDatumT CONSTR 0
+  Fs AS Data
+  FsId AS ByteString
+  GcAfter AS ExtT
+  Submitter AS PaymentKeyHash
+END TYPE
+
+TYPE BoundT CONSTR 0
+  Ext AS Data
+  Closed AS Boolean
+END TYPE
+
+TYPE RangeT CONSTR 0
+  Lo AS BoundT
+  Hi AS BoundT
+END TYPE
+
+TYPE CertDatumT CONSTR 0
+  CertId AS ByteString
+  CertValidity AS RangeT
+  CertAc AS Data
+END TYPE
+
+VALIDATOR FsPolicy MINTING CONTEXT Ctx
+  PARAMETER AuthCs AS PolicyId
+  PARAMETER CertCs AS PolicyId
+  PARAMETER FsVHash AS ScriptHash
+  DIM OwnSym AS PolicyId = Ctx.Subject
+  DIM R AS FsRedeemer = Ctx.Redeemer
+  SELECT CASE R
+    CASE Burn
+      DIM MintOk AS Boolean = TRUE
+      DIM MintHasOwn AS Boolean = FALSE
+      FOR EACH M IN Ctx.Mint
+        IF M.Policy = OwnSym THEN
+          MintHasOwn = TRUE
+          DIM Spent AS Integer = 0
+          FOR EACH I IN Ctx.Inputs
+            Spent = Spent + IN_ASSET(I, OwnSym, M.Token)
+          NEXT I
+          IF NOT (M.Quantity = (0 - Spent)) THEN
+            MintOk = FALSE
+          END IF
+        END IF
+      NEXT M
+      FOR EACH I IN Ctx.Inputs
+        DIM V AS MAP OF ByteString TO MAP OF ByteString TO Integer = IN_VALUE_DATA(I)
+        SELECT CASE LOOKUP(V, OwnSym)
+          CASE Some(Toks)
+            FOR EACH E IN MAP_ENTRIES(Toks)
+              DIM EK AS ByteString = E.Key
+              DIM S2 AS Integer = 0
+              FOR EACH J IN Ctx.Inputs
+                S2 = S2 + IN_ASSET(J, OwnSym, EK)
+              NEXT J
+              IF NOT (MINT_QTY(OwnSym, EK) = (0 - S2)) THEN
+                MintOk = FALSE
+              END IF
+            NEXT E
+          CASE None
+        END SELECT
+      NEXT I
+      REQUIRE MintOk
+      REQUIRE MintHasOwn
+      DIM SomeOwn AS Boolean = FALSE
+      FOR EACH I IN Ctx.Inputs
+        DIM V AS MAP OF ByteString TO MAP OF ByteString TO Integer = IN_VALUE_DATA(I)
+        SELECT CASE LOOKUP(V, OwnSym)
+          CASE Some(Toks)
+            SomeOwn = TRUE
+            IF IN_HAS_INLINE_DATUM(I) THEN
+              DIM FD AS FsDatumT = IN_INLINE_DATUM(I, FsDatumT)
+              REQUIRE FD.Submitter IN Ctx.Signers
+              SELECT CASE FD.GcAfter
+                CASE NegInf
+                CASE Finite(T)
+                  DIM B AS Integer = UN_I_DATA(T)
+                  REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, B)
+                CASE PosInf
+                  REJECT "fence never contains"
+              END SELECT
+            ELSE
+              DIM H AS TxId = IN_DATUM_HASH(I)
+              SELECT CASE TX_DATUM_BY_HASH(Ctx, H)
+                CASE Some(D2)
+                  DIM FD2 AS FsDatumT = D2
+                  REQUIRE FD2.Submitter IN Ctx.Signers
+                  SELECT CASE FD2.GcAfter
+                    CASE NegInf
+                    CASE Finite(T)
+                      DIM B AS Integer = UN_I_DATA(T)
+                      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, B)
+                    CASE PosInf
+                      REJECT "fence never contains"
+                  END SELECT
+                CASE None
+                  REJECT "datum not carried"
+              END SELECT
+            END IF
+          CASE None
+        END SELECT
+      NEXT I
+      REQUIRE SomeOwn
+      ACCEPT
+    CASE Mint
+      DIM AuthOk AS Boolean = TRUE
+      FOR EACH I IN Ctx.Inputs
+        DIM V AS MAP OF ByteString TO MAP OF ByteString TO Integer = IN_VALUE_DATA(I)
+        SELECT CASE LOOKUP(V, AuthCs)
+          CASE Some(Toks)
+            DIM Found AS Boolean = FALSE
+            DIM Tn AS ByteString = ByteString("")
+            FOR EACH Rc IN Ctx.RefInputs
+              DIM RV AS MAP OF ByteString TO MAP OF ByteString TO Integer = IN_VALUE_DATA(Rc)
+              SELECT CASE LOOKUP(RV, CertCs)
+                CASE Some(CToks)
+                  DIM RawC AS Data = Ctx.Redeemer
+                  DIM GotCert AS Boolean = FALSE
+                  IF IN_HAS_INLINE_DATUM(Rc) THEN
+                    DIM Tmp AS CertDatumT = IN_INLINE_DATUM(Rc, CertDatumT)
+                    RawC = TO_DATA(Tmp)
+                    GotCert = TRUE
+                  ELSE
+                    DIM HH AS TxId = IN_DATUM_HASH(Rc)
+                    SELECT CASE TX_DATUM_BY_HASH(Ctx, HH)
+                      CASE Some(D3)
+                        RawC = D3
+                        GotCert = TRUE
+                      CASE None
+                        REJECT "cert datum not carried"
+                    END SELECT
+                  END IF
+                  IF GotCert THEN
+                    DIM CD AS CertDatumT = RawC
+                    IF IN_ASSET(Rc, CertCs, CD.CertId) = 1 THEN
+                      DIM RG AS RangeT = CD.CertValidity
+                      DIM LB AS BoundT = RG.Lo
+                      DIM LE AS ExtT = LB.Ext
+                      SELECT CASE LE
+                        CASE NegInf
+                        CASE Finite(LT)
+                          DIM LV AS Integer = UN_I_DATA(LT)
+                          IF LB.Closed THEN
+                            REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, LV)
+                          ELSE
+                            REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, LV)
+                          END IF
+                        CASE PosInf
+                          REJECT "lower bound is infinite"
+                      END SELECT
+                      DIM HB AS BoundT = RG.Hi
+                      DIM HE AS ExtT = HB.Ext
+                      SELECT CASE HE
+                        CASE NegInf
+                          REJECT "upper bound is infinite"
+                        CASE Finite(HT)
+                          DIM HV AS Integer = UN_I_DATA(HT)
+                          IF HB.Closed THEN
+                            REQUIRE VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, HV)
+                          ELSE
+                            REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, HV)
+                          END IF
+                        CASE PosInf
+                      END SELECT
+                      IF IN_ASSET(I, AuthCs, CD.CertId) > 0 THEN
+                        Found = TRUE
+                        Tn = CD.CertId
+                      END IF
+                    END IF
+                  END IF
+                CASE None
+                  REJECT "reference input lacks the cert currency"
+              END SELECT
+            NEXT Rc
+            IF NOT Found THEN
+              AuthOk = FALSE
+            ELSE
+              DIM Cnt AS Integer = 0
+              FOR EACH J IN Ctx.Inputs
+                IF IN_ASSET(J, AuthCs, Tn) > 0 THEN
+                  Cnt = Cnt + 1
+                END IF
+              NEXT J
+              IF NOT (MINT_QTY(AuthCs, Tn) = (0 - Cnt)) THEN
+                AuthOk = FALSE
+              END IF
+            END IF
+          CASE None
+        END SELECT
+      NEXT I
+      REQUIRE AuthOk
+      DIM FsOuts AS Integer = 0
+      DIM MintHasOwn AS Boolean = FALSE
+      FOR EACH M IN Ctx.Mint
+        IF M.Policy = OwnSym THEN
+          MintHasOwn = TRUE
+        END IF
+      NEXT M
+      FOR EACH O IN Ctx.Outputs
+        DIM OV AS MAP OF ByteString TO MAP OF ByteString TO Integer = OUT_VALUE_DATA(O)
+        SELECT CASE LOOKUP(OV, OwnSym)
+          CASE Some(OToks)
+            REQUIRE OUTPUT_AT_SCRIPT(O, FsVHash)
+            DIM RawF AS Data = Ctx.Redeemer
+            DIM GotFs AS Boolean = FALSE
+            IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+              DIM TmpF AS FsDatumT = OUTPUT_INLINE_DATUM(O, FsDatumT)
+              RawF = TO_DATA(TmpF)
+              GotFs = TRUE
+            ELSE
+              DIM OH AS TxId = OUT_DATUM_HASH(O)
+              SELECT CASE TX_DATUM_BY_HASH(Ctx, OH)
+                CASE Some(D4)
+                  RawF = D4
+                  GotFs = TRUE
+                CASE None
+                  REJECT "output datum not carried"
+              END SELECT
+            END IF
+            IF GotFs THEN
+              DIM FD AS FsDatumT = RawF
+              DIM TokCount AS Integer = 0
+              DIM FsTn AS ByteString = ByteString("")
+              FOR EACH E IN MAP_ENTRIES(OToks)
+                DIM EK AS ByteString = E.Key
+                TokCount = TokCount + 1
+                FsTn = EK
+              NEXT E
+              REQUIRE TokCount = 1
+              REQUIRE OUTPUT_ASSET(O, OwnSym, FsTn) = 1
+              DIM Matched AS Boolean = FALSE
+              FOR EACH A IN Ctx.Inputs
+                DIM AV AS MAP OF ByteString TO MAP OF ByteString TO Integer = IN_VALUE_DATA(A)
+                SELECT CASE LOOKUP(AV, AuthCs)
+                  CASE Some(AToks)
+                    DIM AI AS Integer = IN_INDEX(A)
+                    IF (AI >= 0) AND (AI < 256) THEN
+                      DIM AH AS ByteString = BLAKE2B_256(CONS_BYTE(AI, IN_TXID(A)))
+                      IF AH = FsTn THEN
+                        Matched = TRUE
+                      END IF
+                    END IF
+                  CASE None
+                END SELECT
+              NEXT A
+              REQUIRE Matched
+              REQUIRE MINT_QTY(OwnSym, FsTn) = 1
+              FsOuts = FsOuts + 1
+              DIM Same AS Integer = 0
+              FOR EACH O2 IN Ctx.Outputs
+                DIM OV2 AS MAP OF ByteString TO MAP OF ByteString TO Integer = OUT_VALUE_DATA(O2)
+                SELECT CASE LOOKUP(OV2, OwnSym)
+                  CASE Some(OT2)
+                    FOR EACH E2 IN MAP_ENTRIES(OT2)
+                      DIM K2 AS ByteString = E2.Key
+                      IF K2 = FsTn THEN
+                        Same = Same + 1
+                      END IF
+                    NEXT E2
+                  CASE None
+                END SELECT
+              NEXT O2
+              REQUIRE Same = 1
+            END IF
+          CASE None
+        END SELECT
+      NEXT O
+      REQUIRE MintHasOwn
+      FOR EACH M IN Ctx.Mint
+        IF M.Policy = OwnSym THEN
+          DIM HitO AS Boolean = FALSE
+          FOR EACH O IN Ctx.Outputs
+            IF OUTPUT_ASSET(O, OwnSym, M.Token) > 0 THEN
+              HitO = TRUE
+            END IF
+          NEXT O
+          REQUIRE HitO
+        END IF
+        IF M.Policy = AuthCs THEN
+          DIM HitJ AS Boolean = FALSE
+          FOR EACH J IN Ctx.Inputs
+            IF IN_ASSET(J, AuthCs, M.Token) > 0 THEN
+              HitJ = TRUE
+            END IF
+          NEXT J
+          REQUIRE HitJ
+        END IF
+      NEXT M
+      FOR EACH A IN Ctx.Inputs
+        DIM AV AS MAP OF ByteString TO MAP OF ByteString TO Integer = IN_VALUE_DATA(A)
+        SELECT CASE LOOKUP(AV, AuthCs)
+          CASE Some(AToks)
+            DIM AI AS Integer = IN_INDEX(A)
+            IF NOT ((AI >= 0) AND (AI < 256)) THEN
+              REJECT "input index out of octet range"
+            END IF
+            DIM AH AS ByteString = BLAKE2B_256(CONS_BYTE(AI, IN_TXID(A)))
+            DIM Used AS Boolean = FALSE
+            FOR EACH O IN Ctx.Outputs
+              DIM OV AS MAP OF ByteString TO MAP OF ByteString TO Integer = OUT_VALUE_DATA(O)
+              SELECT CASE LOOKUP(OV, OwnSym)
+                CASE Some(OToks)
+                  FOR EACH E IN MAP_ENTRIES(OToks)
+                    DIM EK AS ByteString = E.Key
+                    IF EK = AH THEN
+                      Used = TRUE
+                    END IF
+                  NEXT E
+                CASE None
+              END SELECT
+            NEXT O
+            REQUIRE Used
+          CASE None
+        END SELECT
+      NEXT A
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

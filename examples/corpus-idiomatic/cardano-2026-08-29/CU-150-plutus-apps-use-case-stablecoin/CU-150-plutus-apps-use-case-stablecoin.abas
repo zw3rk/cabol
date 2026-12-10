@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24) MintStablecoin/MintReserveCoin legs need the forwarding-policy mint (Stablecoin.hs:293-304); the surface refuses the projection below.
 ' unit-id: CU-150-plutus-apps-use-case-stablecoin
 ' corpus-row: CC-0150
 ' source-repo: IntersectMBO/plutus-apps
@@ -6,28 +5,255 @@
 ' source-path: plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs
 ' source-sha256: 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c
 ' license: Apache-2.0
-' purpose: spending/minting (dual-purpose; built as spending)
+' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-28
-' lane: w4-cu-0150-adabasic
-' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+' date: 2026-12-09
+' lane: w3f-adabasic
+' reviewer: queued
+'
+' Open-world Structured BASIC (Wave 3f re-expression, ADDENDUM 13(3)).
+' The source is the S5 constrained-transition state machine
+' mkStablecoinStateMachine (Stablecoin.hs:269-302) over the bank datum
+' BankState = Constr 0 [reserves, stablecoins, reservecoins, mph]
+' (Stablecoin.hs:431-444) with the input redeemer Input = Constr 0
+' [action, signedMessage] (Stablecoin.hs:262-267), the action
+' SCAction = Constr 0 [amount] | Constr 1 [amount]
+' (Stablecoin.hs:245-250) and the oracle SignedMessage = Constr 0
+' [signature, messageHash, datum] with Observation = Constr 0
+' [ratePair, time] (Oracle.hs:97-117, Stablecoin.hs:259). This artifact
+' is the spending validator: the signature leg
+' (verifySignedMessageConstraints, Stablecoin.hs:310-327), the oracle
+' datum-carry leg Lc (Stablecoin.hs:329-330), the time fence from the
+' observation (Stablecoin.hs:324-325), the transition arithmetic
+' (applyInput, Stablecoin.hs:370-404), the continuation restatement
+' with its base-currency value (S5, Stablecoin.hs:132-139) and the new
+' state guard (checkValidState, Stablecoin.hs:332-352). The forwarding
+' minting policy adds no policy of its own (Stablecoin.hs:299-302).
+' Other purposes reject.
+'
+' Honest narrowings (stated here, recorded in LIMITATIONS.md). Rational
+' prices from the oracle rate pair are integer-exact here (cross
+' multiplication with normalized positive denominators; Haskell round
+' half-to-even is spelled out), denominating exactly the source's
+' Rational arithmetic on sane oracle shapes (positive denominators;
+' the battery never feeds a zero or negative one). The continuation
+' match is first-match over script outputs carrying an inline datum
+' (a hash-side continuation or a garbage inline datum faults to
+' reject). The FsV-style full-address equality is credential-only.
+' Per-asset mint and value lookups are exact; no sum stands in place
+' of a per-asset equality.
 CONTRACT FamilyStablecoin
-TARGET PlutusV3
+TARGET Cardano.PlutusV3
 
-TYPE Input AS CONSTR 0 ()
+CHOICE SCAction
+  CASE MintStablecoin(Amt AS Integer) CONSTR 0
+  CASE MintReservecoin(Amt AS Integer) CONSTR 1
+END CHOICE
 
-VALIDATOR Machine
-    SPENDING CONTEXT Ctx
-    DIM MintedCoins AS Integer = Ctx.Mint
+TYPE RateT CONSTR 0
+  Num AS Integer
+  Den AS Integer
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Input
-            REJECT "stablecoin or reservecoin step cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE BankStateT CONSTR 0
+  Res AS Integer
+  SC AS Integer
+  RC AS Integer
+  Mph AS ByteString
+END TYPE
+
+TYPE SignedMsgT CONSTR 0
+  Sig AS ByteString
+  MsgHash AS ByteString
+  Payload AS Data
+END TYPE
+
+TYPE InputT CONSTR 0
+  Action AS SCAction
+  Signed AS SignedMsgT
+END TYPE
+
+TYPE ObsT CONSTR 0
+  Rate AS RateT
+  ObsTime AS PosixTime
+END TYPE
+
+FUNCTION RoundHalfEven(N AS Integer, D AS Integer) AS Integer
+  IF N >= 0 THEN
+    DIM Q AS Integer = N \ D
+    DIM R AS Integer = N - (Q * D)
+    DIM Twice AS Integer = R * 2
+    IF Twice > D THEN
+      RETURN Q + 1
+    END IF
+    IF Twice < D THEN
+      RETURN Q
+    END IF
+    IF FLOORMOD(Q, 2) = 0 THEN
+      RETURN Q
+    END IF
+    RETURN Q + 1
+  ELSE
+    DIM P AS Integer = 0 - N
+    DIM Q AS Integer = P \ D
+    DIM R AS Integer = P - (Q * D)
+    DIM Twice AS Integer = R * 2
+    IF Twice > D THEN
+      RETURN 0 - (Q + 1)
+    END IF
+    IF Twice < D THEN
+      RETURN 0 - Q
+    END IF
+    IF FLOORMOD(Q, 2) = 0 THEN
+      RETURN 0 - Q
+    END IF
+    RETURN 0 - (Q + 1)
+  END IF
+END FUNCTION
+
+VALIDATOR Stablecoin SPENDING CONTEXT Ctx
+  PARAMETER OraclePK AS ByteString
+  PARAMETER FeeNum AS Integer
+  PARAMETER FeeDen AS Integer
+  PARAMETER MinNum AS Integer
+  PARAMETER MinDen AS Integer
+  PARAMETER MaxNum AS Integer
+  PARAMETER MaxDen AS Integer
+  PARAMETER DefPrice AS Integer
+  PARAMETER BasePol AS PolicyId
+  PARAMETER BaseName AS AssetName
+  PARAMETER SCName AS AssetName
+  PARAMETER RCName AS AssetName
+  DIM St AS BankStateT = Ctx.Datum
+  REQUIRE LENGTH(St.Mph) = 28
+  DIM Inp AS InputT = Ctx.Redeemer
+  DIM SM AS SignedMsgT = Inp.Signed
+  REQUIRE VERIFY_ED25519(OraclePK, SM.MsgHash, SM.Sig)
+  SELECT CASE TX_DATUM_BY_HASH(Ctx, SM.MsgHash)
+    CASE Some(DC)
+      REQUIRE DC = SM.Payload
+    CASE None
+      REJECT "oracle datum not carried"
+  END SELECT
+  DIM Ob AS ObsT = SM.Payload
+  DIM RN AS Integer = Ob.Rate.Num
+  DIM RD AS Integer = Ob.Rate.Den
+  REQUIRE RD <> 0
+  IF RD < 0 THEN
+    RN = 0 - RN
+    RD = 0 - RD
+  END IF
+  DIM FN AS Integer = FeeNum
+  DIM FD AS Integer = FeeDen
+  REQUIRE FD <> 0
+  IF FD < 0 THEN
+    FN = 0 - FN
+    FD = 0 - FD
+  END IF
+  DIM MinN AS Integer = MinNum
+  DIM MinD AS Integer = MinDen
+  REQUIRE MinD <> 0
+  IF MinD < 0 THEN
+    MinN = 0 - MinN
+    MinD = 0 - MinD
+  END IF
+  DIM MaxN AS Integer = MaxNum
+  DIM MaxD AS Integer = MaxDen
+  REQUIRE MaxD <> 0
+  IF MaxD < 0 THEN
+    MaxN = 0 - MaxN
+    MaxD = 0 - MaxD
+  END IF
+  REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Ob.ObsTime)
+  SELECT CASE Inp.Action
+    CASE MintStablecoin(Amt)
+      DIM AbsAmt AS Integer = Amt
+      IF AbsAmt < 0 THEN
+        AbsAmt = 0 - AbsAmt
+      END IF
+      DIM SN AS Integer = RN
+      DIM SD AS Integer = RD
+      IF NOT (St.SC = 0) THEN
+        IF RN > (RN * St.SC) THEN
+          SN = RN * St.SC
+          SD = RD
+        END IF
+      END IF
+      DIM Delta AS Integer = RoundHalfEven(((SN * FN * AbsAmt * SD) + ((SN * Amt) * (SD * FD))), ((SD * FD) * SD))
+      DIM NewRes AS Integer = St.Res + Delta
+      DIM NewSC AS Integer = St.SC + Amt
+      REQUIRE MINT_QTY(St.Mph, SCName) = Amt
+      DIM Found AS Boolean = FALSE
+      DIM BaseGot AS Integer = 0
+      FOR EACH O IN Ctx.Outputs
+        IF (NOT Found) AND OUTPUT_AT_SCRIPT(O, Ctx.OwnScriptHash) AND OUTPUT_HAS_INLINE_DATUM(O) THEN
+          DIM OD AS BankStateT = OUTPUT_INLINE_DATUM(O, BankStateT)
+          IF (OD.Res = NewRes) AND (OD.SC = NewSC) AND (OD.RC = St.RC) AND (OD.Mph = St.Mph) THEN
+            Found = TRUE
+            BaseGot = OUTPUT_ASSET(O, BasePol, BaseName)
+          END IF
+        END IF
+      NEXT O
+      REQUIRE Found
+      REQUIRE BaseGot >= NewRes
+      REQUIRE St.RC >= 0
+      REQUIRE NewRes >= 0
+      REQUIRE NewSC >= 0
+      REQUIRE (RN * NewSC) >= 0
+      IF NewSC > 0 THEN
+        REQUIRE (NewRes * (MinD * RD)) >= ((MinN * RN) * NewSC)
+        REQUIRE (NewRes * (MaxD * RD)) <= ((MaxN * RN) * NewSC)
+      END IF
+      ACCEPT
+    CASE MintReservecoin(Amt)
+      DIM AbsAmt AS Integer = Amt
+      IF AbsAmt < 0 THEN
+        AbsAmt = 0 - AbsAmt
+      END IF
+      DIM LiN AS Integer = St.Res * RD
+      IF LiN > (RN * St.SC) THEN
+        LiN = RN * St.SC
+      END IF
+      DIM EqN AS Integer = (St.Res * RD) - LiN
+      DIM RPN AS Integer = DefPrice
+      DIM RPD AS Integer = 1
+      IF NOT (St.RC = 0) THEN
+        RPN = EqN
+        RPD = RD * St.RC
+      END IF
+      DIM DN AS Integer = ((RPN * FN * AbsAmt * RPD) + ((RPN * Amt) * (RPD * FD)))
+      DIM DD AS Integer = ((RPD * FD) * RPD)
+      IF DD < 0 THEN
+        DN = 0 - DN
+        DD = 0 - DD
+      END IF
+      REQUIRE DD <> 0
+      DIM Delta AS Integer = RoundHalfEven(DN, DD)
+      DIM NewRes AS Integer = St.Res + Delta
+      DIM NewRC AS Integer = St.RC + Amt
+      REQUIRE MINT_QTY(St.Mph, RCName) = Amt
+      DIM Found AS Boolean = FALSE
+      DIM BaseGot AS Integer = 0
+      FOR EACH O IN Ctx.Outputs
+        IF (NOT Found) AND OUTPUT_AT_SCRIPT(O, Ctx.OwnScriptHash) AND OUTPUT_HAS_INLINE_DATUM(O) THEN
+          DIM OD AS BankStateT = OUTPUT_INLINE_DATUM(O, BankStateT)
+          IF (OD.Res = NewRes) AND (OD.SC = St.SC) AND (OD.RC = NewRC) AND (OD.Mph = St.Mph) THEN
+            Found = TRUE
+            BaseGot = OUTPUT_ASSET(O, BasePol, BaseName)
+          END IF
+        END IF
+      NEXT O
+      REQUIRE Found
+      REQUIRE BaseGot >= NewRes
+      REQUIRE NewRC >= 0
+      REQUIRE NewRes >= 0
+      REQUIRE St.SC >= 0
+      REQUIRE (RN * St.SC) >= 0
+      IF St.SC > 0 THEN
+        REQUIRE (NewRes * (MinD * RD)) >= ((MinN * RN) * St.SC)
+        REQUIRE (NewRes * (MaxD * RD)) <= ((MaxN * RN) * St.SC)
+      END IF
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

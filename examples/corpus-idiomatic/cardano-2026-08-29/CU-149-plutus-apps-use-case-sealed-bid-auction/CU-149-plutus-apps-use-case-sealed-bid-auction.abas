@@ -7,30 +7,386 @@
 ' license: Apache-2.0
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-' date: 2026-09-24
-' lane: w2-cu-149-adabasic
-' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+' date: 2026-12-09
+' lane: w3f-adabasic
+' reviewer: queued
+'
+' Open-world Structured BASIC (Wave 3f re-expression, ADDENDUM 13(3)).
+' The source is one spending state machine: mkValidator = SM.mkValidator
+' (auctionStateMachine params) (SealedBidAuction.hs:250-252) over the
+' transition function auctionTransition (SealedBidAuction.hs:168-240). The
+' generic state-machine validator it calls (Plutus.Contract.StateMachine.
+' OnChain.mkValidator, pinned at the same plutus-apps commit,
+' OnChain.hs:114-141) and the constraint checker semantics it relies on are
+' rendered here, because they decide the deployed script:
+'   * the datum is AuctionState (SealedBidAuction.hs:116-122): Ongoing
+'     Constr 0 [[SealedBid]], AwaitingPayout Constr 1 [RevealedBid,
+'     [SealedBid]], Finished Constr 2 []; SealedBid is Constr 0
+'     [ByteString, Address] and RevealedBid Constr 0 [Integer, Address]
+'     (SealedBidAuction.hs:93-114);
+'   * the redeemer is AuctionInput (SealedBidAuction.hs:131-138): PlaceBid
+'     Constr 0 [SealedBid], RevealBid Constr 1 [RevealedBid], Payout
+'     Constr 2 [];
+'   * the five transition arms with their guards in source order
+'     (SealedBidAuction.hs:178-237): one bid per bidder, the sealed bid is
+'     sha2_256 over the sign byte and the big-endian magnitude
+'     (packInteger/hashInteger, SealedBidAuction.hs:145-154), a revealed
+'     bid must be listed, a higher bid replaces the highest and refunds it
+'     to its bidder, payout pays the owner and the winner;
+'   * a non-final successor state needs an own-address payment of at least
+'     its value (valuePaidTo, summed over every output at the own address)
+'     and some output with the inline datum equal to the new state
+'     (OnChain.hs:137); a final state has the zero value (OnChain.hs:130);
+'   * the constraints mustValidateInTimeRange (interval containment over
+'     the raw range) and mustPayToAddress (valuePaidTo covers the value).
+' The off-chain contracts (SealedBidAuction.hs:263-310) are not rendered
+' here.
+'
+' Honest narrowings (stated here, recorded in LIMITATIONS.md). The owner
+' address, the auctioned asset and the two times are deployment parameters
+' bound at compile time (SealedBidAuction.hs:80-86). Value maps are read as
+' ledger maps without duplicate keys; the new-state datum comparison is
+' exact Data equality through the canonical serialisation of the datum.
 CONTRACT FamilySealedBidAuction
-TARGET PlutusV3
-USES SealedBidAuctionStateV1
+TARGET Cardano.PlutusV3
 
-VALIDATOR SealedBidAuction
-    SPENDING CONTEXT Ctx
-    DIM AuctionDatum AS SealedBidAuctionState = Ctx.Datum
+' Raw validity interval (Ctx.RawValidity): Constr 0 [LowerBound, UpperBound],
+' each Constr 0 [Extended, closure]. Extended = NegInf 0 | Finite t 1 | PosInf 2.
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE PlaceBid
-            REJECT "place bid cannot be verified"
-        CASE RevealBid
-            REJECT "reveal bid cannot be verified"
-        CASE Payout
-            REQUIRE Ctx.ValidityStart >= AuctionDatum.PayoutTime
-            REJECT "sealed bid auction payout cannot be verified"
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+TYPE OutRef CONSTR 0
+  TxHash AS ByteString
+  Index AS Integer
+END TYPE
+
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE InlineDatum(D AS Data) CONSTR 2
+END CHOICE
+
+' A resolved ledger output; the address stays whole Data (valuePaidTo
+' compares full addresses, credential and staking part).
+TYPE Resolved CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE InFull CONSTR 0
+  Ref AS OutRef
+  Out AS Resolved
+END TYPE
+
+CHOICE OwnSlot
+  CASE Own(Out AS Resolved) CONSTR 0
+  CASE NoOwn CONSTR 1
+END CHOICE
+
+' SealedBid and RevealedBid (SealedBidAuction.hs:93-114).
+TYPE SealedBidT CONSTR 0
+  Hash AS ByteString
+  Bidder AS Data
+END TYPE
+
+TYPE RevealedBidT CONSTR 0
+  Amt AS Integer
+  Bidder AS Data
+END TYPE
+
+' AuctionState (SealedBidAuction.hs:116-122).
+CHOICE AuctionState
+  CASE Ongoing(Bids AS LIST OF SealedBidT) CONSTR 0
+  CASE AwaitingPayout(Highest AS RevealedBidT, Sealed AS LIST OF SealedBidT) CONSTR 1
+  CASE Finished CONSTR 2
+END CHOICE
+
+' AuctionInput (SealedBidAuction.hs:131-138).
+CHOICE AuctionInput
+  CASE PlaceBid(Sb AS SealedBidT) CONSTR 0
+  CASE RevealBid(Rb AS RevealedBidT) CONSTR 1
+  CASE Payout CONSTR 2
+END CHOICE
+
+' findOwnInput (OnChain.hs:118): the spent input whose reference is ours.
+FUNCTION FindOwn(Ins AS TxInList, Me AS OutRef) AS OwnSlot
+  DIM Slot AS OwnSlot = NoOwn
+  FOR EACH Raw IN Ins
+    DIM Full AS InFull = Raw
+    IF Full.Ref = Me THEN
+      Slot = Own(Full.Out)
+    END IF
+  NEXT Raw
+  RETURN Slot
+END FUNCTION
+
+' Value.valueOf over the policy/token maps; a missing entry is zero.
+FUNCTION Qty(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, Pol)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, Tok)
+        CASE Some(N)
+          Q = N
         CASE ELSE
-            REJECT "unsupported redeemer"
+          Q = 0
+      END SELECT
+    CASE ELSE
+      Q = 0
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+' valuePaidTo (OnChain.V2): one asset summed over every output at Addr.
+FUNCTION PaidQty(Outs AS TxOutList, Addr AS Data, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH Raw IN Outs
+    DIM R AS Resolved = Raw
+    IF R.Address = Addr THEN
+      Total = Total + Qty(R.Value, Pol, Tok)
+    END IF
+  NEXT Raw
+  RETURN Total
+END FUNCTION
+
+' vl `leq` valuePaidTo addr: every entry of vl is covered by the payments to addr.
+FUNCTION PaidCovers(Outs AS TxOutList, Addr AS Data, Want AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Want
+    DIM PolKey AS ByteString = P.Key
+    FOR EACH T IN P.Value
+      DIM Need AS Integer = T.Value
+      IF PaidQty(Outs, Addr, PolKey, T.Key) < Need THEN
+        Ok = FALSE
+      END IF
+    NEXT T
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+' newValue `leq` valuePaidTo addr for newValue = Cv with its lovelace moved by
+' Delta (the bid arms of OnChain.hs:137): every non-lovelace entry of Cv is
+' covered, and the lovelace payments cover the old lovelace plus Delta.
+FUNCTION PaidCoversDelta(Outs AS TxOutList, Addr AS Data, Cv AS MAP OF ByteString TO MAP OF ByteString TO Integer, Delta AS Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Cv
+    DIM PolKey AS ByteString = P.Key
+    FOR EACH T IN P.Value
+      DIM TokKey AS ByteString = T.Key
+      DIM Need AS Integer = T.Value
+      IF (LENGTH(PolKey) > 0) OR (LENGTH(TokKey) > 0) THEN
+        IF PaidQty(Outs, Addr, PolKey, TokKey) < Need THEN
+          Ok = FALSE
+        END IF
+      END IF
+    NEXT T
+  NEXT P
+  IF PaidQty(Outs, Addr, ByteString(""), ByteString("")) < (Qty(Cv, ByteString(""), ByteString("")) + Delta) THEN
+    Ok = FALSE
+  END IF
+  RETURN Ok
+END FUNCTION
+
+' sealBid's hash (SealedBidAuction.hs:145-154): sha2_256 of the sign byte
+' followed by the big-endian magnitude (empty for zero).
+FUNCTION HashInteger(K AS Integer) AS ByteString
+  DIM Packed AS ByteString = ByteString("")
+  IF K < 0 THEN
+    Packed = CONS_BYTE(1, INT_TO_BYTES(TRUE, 0, 0 - K))
+  ELSE
+    Packed = CONS_BYTE(0, INT_TO_BYTES(TRUE, 0, K))
+  END IF
+  RETURN SHA2_256(Packed)
+END FUNCTION
+
+' sealedBidBidder bid `notElem` map sealedBidBidder bids.
+FUNCTION BidderFresh(Bids AS LIST OF SealedBidT, Who AS Data) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH B IN Bids
+    IF B.Bidder = Who THEN
+      Ok = FALSE
+    END IF
+  NEXT B
+  RETURN Ok
+END FUNCTION
+
+' sealBid bid `elem` bids.
+FUNCTION IsListed(Bids AS LIST OF SealedBidT, H AS ByteString, Who AS Data) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH B IN Bids
+    IF (B.Hash = H) AND (B.Bidder = Who) THEN
+      Ok = TRUE
+    END IF
+  NEXT B
+  RETURN Ok
+END FUNCTION
+
+' Canonical serialisation of the list's elements, in order, leaving out every
+' entry equal to sealBid (H, Who): `filter (/= sealBid bid)`.
+FUNCTION InnerWithout(Bids AS LIST OF SealedBidT, H AS ByteString, Who AS Data) AS ByteString
+  DIM Acc AS ByteString = ByteString("")
+  FOR EACH B IN Bids
+    IF NOT ((B.Hash = H) AND (B.Bidder = Who)) THEN
+      DIM Bb AS SealedBidT = B
+      Acc = APPEND_BYTES(Acc, SERIALISE_DATA(Bb))
+    END IF
+  NEXT B
+  RETURN Acc
+END FUNCTION
+
+' Canonical serialisation of the whole list's elements, in order.
+FUNCTION InnerAll(Bids AS LIST OF SealedBidT) AS ByteString
+  DIM Acc AS ByteString = ByteString("")
+  FOR EACH B IN Bids
+    DIM Bb AS SealedBidT = B
+    Acc = APPEND_BYTES(Acc, SERIALISE_DATA(Bb))
+  NEXT B
+  RETURN Acc
+END FUNCTION
+
+' A list of serialised elements: 0x80 when empty, otherwise indefinite list.
+FUNCTION ListBytes(Inner AS ByteString) AS ByteString
+  DIM Result AS ByteString = ByteString("80")
+  IF LENGTH(Inner) > 0 THEN
+    Result = APPEND_BYTES(ByteString("9f"), APPEND_BYTES(Inner, ByteString("ff")))
+  END IF
+  RETURN Result
+END FUNCTION
+
+' Ongoing bids = Constr 0 [bids]; AwaitingPayout rb bids = Constr 1 [rb, bids].
+FUNCTION OngoingBytes(Bids AS ByteString) AS ByteString
+  RETURN APPEND_BYTES(ByteString("d8799f"), APPEND_BYTES(Bids, ByteString("ff")))
+END FUNCTION
+
+FUNCTION AwaitingBytes(Rb AS RevealedBidT, Bids AS ByteString) AS ByteString
+  RETURN APPEND_BYTES(ByteString("d87a9f"), APPEND_BYTES(SERIALISE_DATA(Rb), APPEND_BYTES(Bids, ByteString("ff"))))
+END FUNCTION
+
+' checkOutput (TxOutDatumInline dv): some output carries exactly the inline
+' datum dv (compared through its canonical serialisation, which is
+' injective on Data).
+FUNCTION HasInlineDatum(Outs AS TxOutList, Expected AS ByteString) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH Raw IN Outs
+    DIM R AS Resolved = Raw
+    SELECT CASE R.Datum
+      CASE InlineDatum(D)
+        IF SERIALISE_DATA(D) = Expected THEN
+          Ok = TRUE
+        END IF
+      CASE ELSE
+        Ok = Ok
     END SELECT
+  NEXT Raw
+  RETURN Ok
+END FUNCTION
+
+' [-inf, d) contains the range (ValidityInterval.lessThan / the upper end of
+' ValidityInterval.interval): NegInf passes, PosInf fails, a closed finite e
+' passes when e < d, an open finite e passes when e <= d.
+FUNCTION UpperBelow(V AS Span, D AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Upper.Pos
+    CASE Finite(X)
+      Ok = (X < D) OR ((X = D) AND (NOT V.Upper.Closed))
+    CASE NegInf
+      Ok = TRUE
+    CASE PosInf
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' [d, +inf) contains the range (ValidityInterval.from / the lower end of
+' ValidityInterval.interval): a finite point >= d (closure ignored: the
+' interval's own bound is closed), PosInf passes, NegInf fails.
+FUNCTION LowerAtLeast(V AS Span, D AS Integer) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE V.Lower.Pos
+    CASE Finite(X)
+      Ok = X >= D
+    CASE NegInf
+      Ok = FALSE
+    CASE PosInf
+      Ok = TRUE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR SealedBidAuction SPENDING CONTEXT Ctx
+  PARAMETER Owner AS Data
+  PARAMETER AssetData AS Data
+  PARAMETER EndTime AS Integer
+  PARAMETER PayoutTime AS Integer
+  DIM Asset AS MAP OF ByteString TO MAP OF ByteString TO Integer = AssetData
+  DIM St AS AuctionState = Ctx.Datum
+  DIM Inp AS AuctionInput = Ctx.Redeemer
+  DIM Iv AS Span = Ctx.RawValidity
+  DIM Me AS OutRef = Ctx.OwnRef
+  SELECT CASE FindOwn(Ctx.Inputs, Me)
+    CASE NoOwn
+      REJECT "S0: own input not found"
+    CASE Own(Cur)
+      SELECT CASE St
+        CASE Ongoing(Bids)
+          SELECT CASE Inp
+            CASE PlaceBid(Sb)
+              REQUIRE BidderFresh(Bids, Sb.Bidder)
+              REQUIRE UpperBelow(Iv, EndTime - 1)
+              REQUIRE PaidCoversDelta(Ctx.Outputs, Cur.Address, Cur.Value, 0)
+              DIM Grown AS ByteString = APPEND_BYTES(SERIALISE_DATA(Sb), InnerAll(Bids))
+              REQUIRE HasInlineDatum(Ctx.Outputs, OngoingBytes(ListBytes(Grown)))
+              ACCEPT
+            CASE RevealBid(Rb)
+              DIM Sealed1 AS ByteString = HashInteger(Rb.Amt)
+              REQUIRE IsListed(Bids, Sealed1, Rb.Bidder)
+              REQUIRE LowerAtLeast(Iv, EndTime)
+              REQUIRE UpperBelow(Iv, PayoutTime)
+              REQUIRE PaidCoversDelta(Ctx.Outputs, Cur.Address, Cur.Value, Rb.Amt)
+              REQUIRE HasInlineDatum(Ctx.Outputs, AwaitingBytes(Rb, ListBytes(InnerWithout(Bids, Sealed1, Rb.Bidder))))
+              ACCEPT
+            CASE Payout
+              REQUIRE LowerAtLeast(Iv, PayoutTime)
+              REQUIRE PaidCovers(Ctx.Outputs, Owner, Asset)
+              ACCEPT
+          END SELECT
+        CASE AwaitingPayout(Hb, Sealed)
+          SELECT CASE Inp
+            CASE RevealBid(Rb)
+              DIM Sealed2 AS ByteString = HashInteger(Rb.Amt)
+              REQUIRE Rb.Amt > Hb.Amt
+              REQUIRE IsListed(Sealed, Sealed2, Rb.Bidder)
+              REQUIRE UpperBelow(Iv, PayoutTime + 1)
+              REQUIRE PaidQty(Ctx.Outputs, Hb.Bidder, ByteString(""), ByteString("")) >= Hb.Amt
+              REQUIRE PaidCoversDelta(Ctx.Outputs, Cur.Address, Cur.Value, Rb.Amt - Hb.Amt)
+              REQUIRE HasInlineDatum(Ctx.Outputs, AwaitingBytes(Rb, ListBytes(InnerWithout(Sealed, Sealed2, Rb.Bidder))))
+              ACCEPT
+            CASE Payout
+              REQUIRE LowerAtLeast(Iv, PayoutTime)
+              REQUIRE PaidQty(Ctx.Outputs, Owner, ByteString(""), ByteString("")) >= Hb.Amt
+              REQUIRE PaidCovers(Ctx.Outputs, Hb.Bidder, Asset)
+              ACCEPT
+            CASE ELSE
+              REJECT "S6: no transition from AwaitingPayout"
+          END SELECT
+        CASE Finished
+          REJECT "S6: no transition from Finished"
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT
