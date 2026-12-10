@@ -21,11 +21,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1] --params CU-149-plutus-apps-use-case-sealed-bid-auction.params.json` (test/cardalog/corpus_batteries/); battery: `nix develop -c python3 test/cardalog/corpus_batteries/CU-149-plutus-apps-use-case-sealed-bid-auction_battery.py`
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: sealed_bid_auction_spend/1 | clauses: 8
-
+- mechanical state: checked-clean, compiled default + -O1, 100-row battery PASS (35 accept / 65 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 24 predicate(s))
 ## karda
 
 - command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)

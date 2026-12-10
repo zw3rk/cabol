@@ -176,6 +176,111 @@ let test_maplist _ =
   check_accept ~label:"map lookup" p ok;
   ignore src
 
+(** Wave 3f: bounded integer ranges (EForRange). [between/3] yields each
+    integer in [Lo..Hi]; it is usable bare (existential), as the head of
+    [sum_all/3]/[count_all/3], and an empty range fails closed. *)
+let test_between _ =
+  let src =
+    prelude "rng"
+    ^ spend_head ^ " :-\n"
+    ^ "    sum_all(X, (between(0, 3, I), X is I * 2), N), N =:= 12,\n"
+    ^ "    count_all(J, (between(1, 5, J), J >= 3), M), M =:= 3,\n"
+    ^ "    between(2, 4, K), K >= 2,\n"
+    ^ "    sum_all(E, (between(5, 3, Q), E is Q), Z), Z =:= 0.\n"
+  in
+  let p = progs ~filename:"rng.clog" src in
+  let ok =
+    ctx_of ~inputs:[] ~outputs:[] ~range:any_range ~sigs:[]
+      ~redeemer:(uC 0 []) ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 [])) ()
+  in
+  check_accept ~label:"between folds" p ok;
+  let empty_only =
+    prelude "rngempty"
+    ^ spend_head ^ " :-\n"
+    ^ "    between(5, 3, Q), Q >= 5.\n"
+  in
+  let pe = progs ~filename:"rngempty.clog" empty_only in
+  check_reject ~label:"empty range fails closed" pe ok
+
+(** Wave 3f: value-map projections (EValueQty, EValueLovelace) and map
+    folds (EMapFold via [sum_all]/[count_all] over [map_entry/4]).
+    The spent input carries 2000 lovelace plus 7 units of P.TKN, so the
+    nested total over the two inner maps is 2007 across 2 policies. *)
+let test_value_projs _ =
+  let policy_hex = String.concat "" (List.init 28 (fun _ -> "50")) in
+  let src =
+    prelude "val"
+    ^ spend_head ^ " :-\n"
+    ^ "    tx_input(Tx, 0, In), in_output(In, Out), out_value_data(Out, V),\n"
+    ^ "    value_lovelace(V, L), L =:= 2000,\n"
+    ^ "    value_qty(V, policy_id('" ^ policy_hex ^ "'), asset_name('544b4e'), Q), Q =:= 7,\n"
+    ^ "    count_all(PI, (map_entry(V, PI, _, _)), C), C =:= 2,\n"
+    ^ "    sum_all(Sub, (map_entry(V, _, _, Inner), sum_all(Q2, (map_entry(Inner, _, _, Q2)), Sub)), T), T =:= 2007.\n"
+  in
+  let p = progs ~filename:"val.clog" src in
+  let inp = txin 0 (txout (addr_pkh owner_b) 2000 [ (policy_b, token_b, 7) ] None) in
+  let ok =
+    ctx_of ~inputs:[ inp ] ~outputs:[] ~range:any_range ~sigs:[]
+      ~redeemer:(uC 0 []) ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 [])) ()
+  in
+  check_accept ~label:"value projections and map folds" p ok;
+  let short =
+    txin 0 (txout (addr_pkh owner_b) 1999 [ (policy_b, token_b, 7) ] None)
+  in
+  let bad =
+    ctx_of ~inputs:[ short ] ~outputs:[] ~range:any_range ~sigs:[]
+      ~redeemer:(uC 0 []) ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 [])) ()
+  in
+  check_reject ~label:"short lovelace rejects" p bad
+
+(** Wave 3f: [foldl_between/5], the accumulating bounded fold. The step is a
+    det user predicate [step(Extra..., I, Acc0, Acc1)] named by a closure;
+    the fold lowers to one EForRange. An integer accumulator with a closure
+    argument, a bytes accumulator, and an empty range (returns the initial
+    accumulator) all run at -O3 and -O1. *)
+let test_foldl_between _ =
+  let src =
+    prelude "fold"
+    ^ spend_head ^ " :-\n"
+    ^ "    foldl_between(add_scaled(3), 1, 4, 0, S), S =:= 30,\n"
+    ^ "    foldl_between(grow, 1, 3, \"x\", B), byte_length(B, Len), Len =:= 7,\n"
+    ^ "    foldl_between(add_scaled(3), 5, 3, 7, E), E =:= 7.\n"
+    ^ "add_scaled(K, I, A0, A1) :- A1 is A0 + I * K.\n"
+    ^ "grow(_, H0, H1) :- append_bytes(H0, \"ab\", H1).\n"
+  in
+  let p = progs ~filename:"fold.clog" src in
+  let ok =
+    ctx_of ~inputs:[] ~outputs:[] ~range:any_range ~sigs:[]
+      ~redeemer:(uC 0 []) ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 [])) ()
+  in
+  check_accept ~label:"foldl_between accumulators" p ok;
+  let wrong =
+    prelude "foldbad"
+    ^ spend_head ^ " :-\n"
+    ^ "    foldl_between(add_scaled(3), 1, 4, 0, S), S =:= 31.\n"
+    ^ "add_scaled(K, I, A0, A1) :- A1 is A0 + I * K.\n"
+  in
+  check_reject ~label:"foldl_between wrong total" (progs ~filename:"foldbad.clog" wrong) ok
+
+(** Wave 3f: [foldl_list/4], the accumulating structural fold over a list
+    value with the element index. The redeemer is the Data list [1, 2];
+    the step weighs each element by (index + 1) and a closure argument. *)
+let test_foldl_list _ =
+  let src =
+    prelude "foldl"
+    ^ "spend(script_context(_, R, spending_script(_, _))) :-\n"
+    ^ "    decode_data(R, Whole), un_list_data(Whole, Es),\n"
+    ^ "    foldl_list(wsum(2), Es, 0, T), T =:= 10.\n"
+    ^ "wsum(K, I, E, A0, A1) :- un_i_data(E, N), A1 is A0 + (I + 1) * N * K.\n"
+  in
+  let p = progs ~filename:"foldl.clog" src in
+  let mk l =
+    ctx_of ~inputs:[] ~outputs:[] ~range:any_range ~sigs:[]
+      ~redeemer:(uL l) ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 [])) ()
+  in
+  check_accept ~label:"foldl_list weighted sum" p (mk [ uI 1; uI 2 ]);
+  check_reject ~label:"foldl_list other list" p (mk [ uI 2; uI 1 ])
+
 let suite =
   "cardalog_unlocks"
   >::: [
@@ -186,6 +291,10 @@ let suite =
          "serialise" >:: test_serialise;
          "map" >:: test_maplist;
          "raw-validity" >:: test_validity;
+         "between-ranges" >:: test_between;
+         "value-projections" >:: test_value_projs;
+         "foldl-between" >:: test_foldl_between;
+         "foldl-list" >:: test_foldl_list;
        ]
 
 let _ = run_test_tt_main suite

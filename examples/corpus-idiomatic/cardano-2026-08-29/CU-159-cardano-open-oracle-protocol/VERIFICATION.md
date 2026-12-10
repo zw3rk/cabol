@@ -40,10 +40,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1]` (test/cardalog/corpus_batteries/CU-159-cardano-open-oracle-protocol_battery.py)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: coop_validator/1 | clauses: 6
+- mechanical state: checked-clean, compiled default + -O1, 25-row battery PASS (12 accept / 13 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 1 predicate(s))
 
 ## R4-P2 R4P2K provenance
 

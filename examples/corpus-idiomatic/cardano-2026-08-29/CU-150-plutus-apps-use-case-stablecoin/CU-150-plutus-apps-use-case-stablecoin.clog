@@ -6,128 +6,275 @@
 % source-sha256: 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c
 % license: Apache-2.0
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-28
-% lane: l94-r29-b8-cu-150-cardalog (batch-8 rewrite of the pilot artifact)
-% reviewer: queued
+% date: 2026-12-10
+% lane: w3f-cardalog-pa (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Stablecoin state machine (source Stablecoin.hs): MintStablecoin
-% (293-298 via applyInput 284-306, step 308-314) and MintReserveCoin
-% (299-304) over the BankState datum (144-150, unstableMakeIsData 441).
+% Stablecoin bank (Stablecoin.hs) spending validator: the state machine
+% SM.mkStateMachine Nothing (transition sc) isFinal with isFinal _ = False
+% (:361-365), compiled through SM.mkValidator (:369-373). Only the
+% spending head exists; other purposes have no clause and reject.
 %
-% r29 batch-8 rewrite of the repo artifact (byte changes, same
-% verdicts): the four gapped-leg carriers (oracle_rate_verified/1,
-% stablecoin_mint_settled/1, reservecoin_mint_settled/1,
-% new_state_invariants_held/1) are given unsatisfiable stub clauses
-% (`_ :- 1 = 0`, the CU-169 shard-2 fail-closed-stub precedent), so the
-% repo form's CLOG-E3013 refusal (called-but-clauseless helpers) is
-% cured and both entry clauses yield no solutions. Nothing else
-% changes: tag facts, heads, and goals are byte-identical to the repo
-% artifact. The batch copy ships with authored stablecoin_state_v1.clog
-% (bank_state/4 in source field order, sibling-file resolution).
+% The deployment parameter is Stablecoin (:193-205), bound whole from
+% the sidecar (`:- param(sc_params, data)`, SUB-PARAM-1).
 %
-% Re-verified against the current locked surface this session:
-% - mint field (tx_mint/3, tx_info_mint/2), mint-policy identity
-%   (mint_policy_id/1, mints_exactly_one/2) and value sums now attest,
-%   so the pilot "no tx mint field" claim is FALSE as stated.
-% - The legs still refuse as a whole: the oracle leg needs an ed25519
-%   message-signature check (CAP-ED25519 refuses), the pricing/fee
-%   layer needs rational arithmetic with int_mul/div (CAP-INT-MUL
-%   refuses), and the mint settlement plus continuation relock need
-%   input-value marriage, own-output relocks and partial-pay math
-%   (CAP-FOLD refuses). No rewrite with existing features exists.
+% Wire, from the pinned declarations (unstableMakeIsData :437-444;
+% newtypes SC/RC/BC/PC :116-141):
+%   BankState Constr 0 [BC Integer, SC Integer, RC Integer,
+%     MintingPolicyHash] (:144-150), each amount a Constr 0 [Integer]
+%   Input Constr 0 [SCAction, SignedMessage] (:263-269); SCAction
+%     MintStablecoin Constr 0 [SC Integer] | MintReserveCoin Constr 1
+%     [RC Integer] (:246-250)
+%   SignedMessage (Plutus.Contract.Oracle) Constr 0 [signature,
+%     messageHash, datum]; the datum is Observation Constr 0
+%     [ConversionRate, obsTime] with ConversionRate a Rational
+%     Constr 0 [numerator, denominator]
+%   Stablecoin Constr 0 [oracle pubkey, fee Rational, min ratio
+%     Rational, max ratio Rational, default reservecoin price BC,
+%     base AssetClass, stablecoin token name, reservecoin token
+%     name] (:193-205)
 %
-% Net acceptance relation (CLG-17, whole-policy rung (b)): reject-all -
-% strictly stronger than the source. Every context rejects, including
-% every valid MintStablecoin/MintReserveCoin transition the source
-% accepts. Must not be deployed in the source's place.
-
-:- module(cu150_plutus_apps_use_case_stablecoin, [stablecoin_step/1]).
+% Family oracle for the state-machine wrapper (pinned machinery
+% StateMachine/OnChain.hs:114-141 and Constraints/OnChain/V2.hs): the
+% spent input is the one whose out-ref is the purpose ref (exactly
+% one); isFinal is constantly False, so a non-final continuation is
+% always required: some output carries the new BankState inline
+% (whole-Data equality) and the whole own address is paid at least
+% bankReservesValue of the new state (:274-276), i.e. the base-currency
+% asset class at the new reserves quantity.
+%
+% Oracle leg (verifySignedMessageConstraints, applyInput :290): the
+% oracle signature verifies over the message hash, and the datum
+% under that hash in the tx datums equals the redeemer-carried
+% observation datum. Rate and obsTime come from the observation.
+%
+% Prices from the OLD state (:167-260), all exact rational arithmetic
+% by cross-multiplication (denominators normalised positive; a zero
+% denominator rejects):
+%   convert rate x = rate * x (:167-169)
+%   liabilities = min(reserves, rate * stablecoins) (:177-179)
+%   equity = reserves - liabilities (:188-190)
+%   stablecoinNominalPrice (:238-243): rate * 1 when no stablecoins,
+%     else min(rate, liabilities)
+%   reservecoinNominalPrice (:230-232): the default price when no
+%     reservecoins, else equity / reservecoins
+%   calcFees = price * fee * |amount| (:256-260)
+% New reserves (:294-304): old reserves +
+% round(fees + price * amount), PlutusTx.Ratio.round being
+% round-half-even, applied once at the end. MintStablecoin adds the
+% amount to stablecoins (:294-298), MintReserveCoin to reservecoins
+% (:300-304); the mint field under the datum's minting policy must
+% equal the amount exactly under the corresponding token name.
+% Validity: Interval.from obsTime (:305).
+%
+% Post-state guard on the NEW state (step :313, checkValidState
+% :334-349): reservecoins, reserves and stablecoins non-negative;
+% liabilities and equity non-negative; and when the new stablecoin
+% circulation is nonzero, reserves within [minRatio, maxRatio] times
+% rate * stablecoins (:210-225). Zero stablecoins after the step
+% lifts the band.
+:- module(cu150_stablecoin, [bank/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(stablecoin_state_v1).
 
-:- plutus(v3).
-:- export_validator(stablecoin_step/1).
+:- param(sc_params, data).
 
-% The SCAction constructor tags in source declaration order
-% (unstableMakeIsData, source line 443): MintStablecoin = 0,
-% MintReserveCoin = 1. The tags live on the redeemer's nested field-0
-% constructor; tx_redeemer_constr/1 reads only the top-level Input tag
-% (Constr 0 in every admissible context), so no clause selects these
-% facts (the CU-017 tag-fact ladder / CU-149 place_bid_tag posture).
-% Tag tests consume a tag: in and semidet (LD-D3).
-:- predicate(mint_stablecoin_tag/1).
-:- argument(mint_stablecoin_tag/1, 1, integer, in).
-:- determinism(mint_stablecoin_tag/1, semidet).
-:- predicate(mint_reservecoin_tag/1).
-:- argument(mint_reservecoin_tag/1, 1, integer, in).
-:- determinism(mint_reservecoin_tag/1, semidet).
+:- data amount/1 = [amount(integer) -> constr(0)].
+:- data rational/2 = [rational(integer, integer) -> constr(0)].
+:- data asset_class/2 = [asset_class(bytes, bytes) -> constr(0)].
+:- data bank_state/4 = [bank_state(amount, amount, amount, bytes) -> constr(0)].
+:- data sc_action/0 = [mint_stablecoin(amount) -> constr(0), mint_reserve(amount) -> constr(1)].
+:- data signed_message/3 = [signed_message(bytes, bytes, data) -> constr(0)].
+:- data sc_input/2 = [sc_input(sc_action, signed_message) -> constr(0)].
+:- data observation/2 = [observation(rational, integer) -> constr(0)].
+:- data stablecoin_params/8 = [stablecoin_params(bytes, rational, rational, rational, amount, asset_class, bytes, bytes) -> constr(0)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
-% Carriers of the gapped oracle-proof / mint-settlement / post-state
-% checks recorded in the header; each consumes the tx info (in).
-% Batch-8 rewrite: unsatisfiable stubs (the CU-169 shard-2
-% fail-closed-stub precedent) cure the repo form's CLOG-E3013 refusal;
-% each yields no solutions (CLG-17 b).
-:- predicate(oracle_rate_verified/1).
-:- argument(oracle_rate_verified/1, 1, tx_info, in).
-:- determinism(oracle_rate_verified/1, semidet).
-:- predicate(stablecoin_mint_settled/1).
-:- argument(stablecoin_mint_settled/1, 1, tx_info, in).
-:- determinism(stablecoin_mint_settled/1, semidet).
-:- predicate(reservecoin_mint_settled/1).
-:- argument(reservecoin_mint_settled/1, 1, tx_info, in).
-:- determinism(reservecoin_mint_settled/1, semidet).
-:- predicate(new_state_invariants_held/1).
-:- argument(new_state_invariants_held/1, 1, tx_info, in).
-:- determinism(new_state_invariants_held/1, semidet).
+bank(script_context(Tx, Redeemer, spending_script(Ref, just(D)))) :-
+    decode_data(D, bank_state(amount(Res), amount(SCc), amount(RCc), Mph)),
+    decode_data(Redeemer, sc_input(Action, SM)),
+    sc_params(Raw),
+    decode_data(Raw, stablecoin_params(Oracle, Fee, MinR, MaxR, DefPrice, asset_class(BaseCS, BaseTN), SCTok, RCTok)),
+    SM = signed_message(Sig, MsgHash, ObsData),
+    verify_ed25519(Oracle, MsgHash, Sig),
+    tx_datum_by_hash(Tx, MsgHash, just(ObsData)),
+    decode_data(ObsData, observation(rational(RN, RD), ObsTime)),
+    norm_pair(RN, RD, rational(A, B)),
+    B > 0,
+    own_out_ref(Tx, Ref, OwnRef),
+    count_all(J, (tx_input(Tx, J, In0), in_out_ref(In0, Got0), Got0 = OwnRef), 1),
+    tx_input(Tx, _, In),
+    in_out_ref(In, Got),
+    Got = OwnRef,
+    in_output(In, OwnOut),
+    out_address(OwnOut, OwnAddr),
+    step(Tx, OwnAddr, Action, Res, SCc, RCc, Mph, A, B, ObsTime,
+         Fee, MinR, MaxR, DefPrice, BaseCS, BaseTN, SCTok, RCTok).
 
-mint_stablecoin_tag(0).
-mint_reservecoin_tag(1).
+% MintStablecoin (:294-298): stablecoins grow by the amount; reserves
+% grow by round(fees + stablecoinNominalPrice * amount).
+step(Tx, OwnAddr, mint_stablecoin(amount(I)), Res, SCc, RCc, Mph, A, B, ObsTime, Fee, MinR, MaxR, _DefPrice, BaseCS, BaseTN, SCTok, _RCTok) :-
+    stable_price_num(Res, SCc, A, B, Pn),
+    fees_round(rational(Pn, B), Fee, I, Rnd),
+    NRes is Res + Rnd,
+    NSC is SCc + I,
+    NRC is RCc,
+    tx_mint_qty(Tx, Mph, SCTok, I),
+    valid_new_state(NRes, NSC, NRC, A, B, MinR, MaxR),
+    lo_ge(Tx, ObsTime),
+    paid_base(Tx, OwnAddr, BaseCS, BaseTN, NRes),
+    carries_new_state(Tx, NRes, NSC, NRC, Mph).
 
-% MintStablecoin (source lines 293-298 via applyInput 284-306, step
-% 308-314), fail-closed: the oracle proof (290, Oracle.hs:171-182), the
-% fee/price Rational math (294, 252-260), the reserves update and
-% circulation delta (295-298), the mustMintCurrency mint (298) and the
-% post-state invariants (313, 332-349) ride the stubbed carriers, so
-% this clause yields no solutions and the validator rejects every
-% MintStablecoin context (LD-D1). The head exposes the complete outer
-% V3 path; the four BankState fields stay named ignores (the schema
-% validates them completely, LD-D1, CLG-05).
-stablecoin_step(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(bank_state(_Reserves,
-                                        _Stablecoins,
-                                        _Reservecoins,
-                                        _PolicyHash))))
-) :-
-    oracle_rate_verified(TxInfo),
-    stablecoin_mint_settled(TxInfo),
-    new_state_invariants_held(TxInfo).
+% MintReserveCoin (:300-304): reservecoins grow by the amount;
+% reserves grow by round(fees + reservecoinNominalPrice * amount).
+step(Tx, OwnAddr, mint_reserve(amount(I)), Res, SCc, RCc, Mph, A, B, ObsTime, Fee, MinR, MaxR, DefPrice, BaseCS, BaseTN, _SCTok, RCTok) :-
+    DefPrice = amount(DefP),
+    reserve_price_pair(Res, SCc, RCc, A, B, DefP, rational(Pn, Pd)),
+    norm_pair(Pn, Pd, rational(Pn2, Pd2)),
+    Pd2 > 0,
+    fees_round(rational(Pn2, Pd2), Fee, I, Rnd),
+    NRes is Res + Rnd,
+    NSC is SCc,
+    NRC is RCc + I,
+    tx_mint_qty(Tx, Mph, RCTok, I),
+    valid_new_state(NRes, NSC, NRC, A, B, MinR, MaxR),
+    lo_ge(Tx, ObsTime),
+    paid_base(Tx, OwnAddr, BaseCS, BaseTN, NRes),
+    carries_new_state(Tx, NRes, NSC, NRC, Mph).
 
-% MintReserveCoin (source lines 299-304), fail-closed: the same gapped
-% shape with the reservecoin price (300, 227-232), reserves update
-% (301-304) and mustMintCurrency mint (304), so this clause yields no
-% solutions (see header).
-stablecoin_step(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(bank_state(_Reserves,
-                                        _Stablecoins,
-                                        _Reservecoins,
-                                        _PolicyHash))))
-) :-
-    oracle_rate_verified(TxInfo),
-    reservecoin_mint_settled(TxInfo),
-    new_state_invariants_held(TxInfo).
+% liabilities numerator over the rate denominator B (:177-179), and
+% the stablecoin price numerator over B (:238-243). All det.
+liab_num(Res, SCc, A, B, Ln) :-
+    X is Res * B,
+    Y is A * SCc,
+    min_int(X, Y, Ln).
 
-% Batch-8 fail-closed stubs (CLG-17 rung b): unsatisfiable bodies, the
-% CU-169 shard-2 precedent. Each carrier yields no solutions.
-oracle_rate_verified(_) :- 1 = 0.
-stablecoin_mint_settled(_) :- 1 = 0.
-reservecoin_mint_settled(_) :- 1 = 0.
-new_state_invariants_held(_) :- 1 = 0.
+stable_price_num(Res, SCc, A, B, Pn) :-
+    liab_num(Res, SCc, A, B, Ln),
+    min_int(A, Ln, Mp),
+    is_zero(SCc, Z),
+    Pn is Z * A + (1 - Z) * Mp.
+
+% reservecoinNominalPrice (:230-232) as a (numerator, denominator)
+% pair: equity / reservecoins, or the default price when RCc is 0
+% (selected arithmetically; a negative RCc keeps its sign for the
+% caller's normalisation).
+reserve_price_pair(Res, SCc, RCc, A, B, DefP, rational(Pn, Pd)) :-
+    liab_num(Res, SCc, A, B, Ln),
+    Eq is Res * B - Ln,
+    is_zero(RCc, Z),
+    Pn is Z * DefP + (1 - Z) * Eq,
+    Pd is Z * 1 + (1 - Z) * (B * RCc).
+
+% round(price * (fee * |i| + i)) (:256-260, :296, :303): one exact
+% fraction, round-half-even. The price denominator is positive
+% (normalised by the reserve caller; B > 0 on the stable arm), and
+% the fee is normalised here.
+fees_round(rational(Pn, Pd), rational(FN, FD), I, Rnd) :-
+    norm_pair(FN, FD, rational(Fn, Fd)),
+    abs_int(I, AI),
+    Tnum is Fn * AI + Fd * I,
+    Nu is Pn * Tnum,
+    De is Pd * Fd,
+    rnd_half_even(Nu, De, Rnd).
+
+% checkValidState (:334-349) on the new state.
+valid_new_state(NRes, NSC, NRC, A, B, MinR, MaxR) :-
+    NRC >= 0,
+    NRes >= 0,
+    NSC >= 0,
+    liab_num(NRes, NSC, A, B, Ln),
+    Ln >= 0,
+    Eq is NRes * B - Ln,
+    Eq >= 0,
+    band_ok(NRes, NSC, A, B, MinR, MaxR).
+
+% The reserve band applies only when NSC is nonzero (:210-225,
+% :342-349): minRes <= reserves <= maxRes, cross-multiplied.
+band_ok(_, NSC, _, _, _, _) :-
+    NSC =:= 0.
+band_ok(NRes, NSC, A, B, rational(Mn, Md), rational(Xn, Xd)) :-
+    NSC =\= 0,
+    norm_pair(Mn, Md, rational(Mn2, Md2)),
+    norm_pair(Xn, Xd, rational(Xn2, Xd2)),
+    Md2 > 0,
+    Xd2 > 0,
+    Left is NRes * Md2 * B,
+    Mid1 is Mn2 * A * NSC,
+    Left >= Mid1,
+    Right is NRes * Xd2 * B,
+    Mid2 is Xn2 * A * NSC,
+    Right =< Mid2.
+
+% bankReservesValue continuation (:274-276): the whole own address
+% is paid at least the new reserves quantity of the base currency.
+paid_base(Tx, OwnAddr, BaseCS, BaseTN, NRes) :-
+    sum_all(X, (tx_output(Tx, _, O), out_address(O, A2), A2 = OwnAddr, out_asset(O, BaseCS, BaseTN, X)), Have),
+    Have >= NRes.
+
+% The new BankState is carried as the inline datum of some output
+% (non-final machinery; isFinal is constantly False :364-365).
+% Other outputs' datums are not examined.
+carries_new_state(Tx, NRes, NSC, NRC, Mph) :-
+    tx_output(Tx, _, O),
+    out_has_inline_datum(O),
+    out_inline_datum(O, Raw),
+    decode_data(Raw, bank_state(amount(NRes), amount(NSC), amount(NRC), Mph)).
+
+% Interval.from obsTime (:305): the tx lower bound is +Inf, or finite
+% at or after obsTime at any closure (V2.hs:88-91). The upper bound
+% is unconstrained.
+lo_ge(Tx, T) :-
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(Lo, _), _)),
+    lower_from(Lo, T).
+
+lower_from(pos_inf, _).
+lower_from(finite(V), T) :-
+    V >= T.
+
+% --- det integer helpers (no failing tests) ---
+
+% Sign-normalise a rational pair so the denominator is positive
+% (:108 Ratio invariant); the caller rejects a zero denominator.
+norm_pair(N, D, rational(N2, D2)) :-
+    neg_ind(D, Ng),
+    N2 is N * (1 - 2 * Ng),
+    D2 is D * (1 - 2 * Ng).
+
+% 1 exactly when X < 0. With B = X*X+1 > |X|, the floor modulus
+% X mod B is X + B for X < 0 and X otherwise, so the quotient below
+% is 1 exactly for X < 0 (all outcomes are total arithmetic).
+neg_ind(X, Ng) :-
+    B is X * X + 1,
+    R is X mod B,
+    Ng is (R - X) // B.
+
+is_zero(X, Z) :-
+    Z is 1 // (X * X + 1).
+
+abs_int(X, A) :-
+    neg_ind(X, Ng),
+    A is X * (1 - 2 * Ng).
+
+min_int(X, Y, M) :-
+    D is X - Y,
+    abs_int(D, AD),
+    M is (X + Y - AD) // 2.
+
+% Round-half-even of Nu/De with De > 0 (PlutusTx.Ratio.round):
+% euclidean remainder and the matching quotient, increment when the
+% remainder passes half, or ties with an odd quotient.
+rnd_half_even(Nu, De, Out) :-
+    R is Nu mod De,
+    Q is (Nu - R) // De,
+    C is 2 * R - De,
+    Nc is 0 - C,
+    neg_ind(Nc, Above),
+    neg_ind(C, NegC),
+    Eq is 1 - NegC - Above,
+    Odd is Q mod 2,
+    Inc is Above + Eq * Odd,
+    Out is Q + Inc.

@@ -80,27 +80,9 @@ Lane uncertainties for the reviewer: License provenance: CU-045 is a W7 user-rul
 
 ## cardalog
 
-- Whole-policy posture CLG-17(b): reject-all — no clause accepts any context; net acceptance strictly STRONGER than source (empty set); must not be deployed in the source's place.
-- Gap: transaction.find_input reference input lookup (pool_validator.ak:28) — no positional/reference input relation on the locked surface.
-- Gap: redeemer payloads input_indexes/license_idx/admin_index/fee_to_index (types.ak:52-56) — redeemer-pattern clause heads unattested (CLG-15).
-- Gap: input/output address and payment-credential filter walks (:95-116, :166-178, :374-382) — no input/output field or credential relations.
-- Gap: inline-or-datums-dict output datum decode (:118-122, :280-284, :386-390, :487-491) — output-datum reads unexposed.
-- Gap: value algebra — quantity_of/flatten/tokens reads and zero-add expected-value construction (:142-165, :210-225, :240-244, :729-732, :906-909, :1131-1134, :1191-1195) — unexposed.
-- Gap: tx mint field checks from_minted_value (:253-254) and is_zero (:350, :450) — mint unexposed (CU-084/CU-104/CU-108/CU-113 disposition).
-- Gap: dict.size(redeemers) == 1 single-redemption checks (:310, :412) — transaction redeemers map unexposed.
-- Gap: license-deadline gate (:151-165) — positional indexing, single-token value read and ASCII-decimal bytearray_to_int (utils.ak:36-64) against BOTH validity bounds (:1163-1167); no CLG-16 pin taken (upper validity bound unexposed, CLG-07).
-- Gap: apply_orders recursive pairwise order engine (:454-616) — unrestricted recursion (CLG-15).
-- Gap: stableswap math get_d/get_d_mem/get_y/get_y_d — 255-loop Newton-Raphson converging recursions (pool_utils.ak:4-59, :29-128) — arithmetic construction beyond ground comparisons.
-- Gap: list helpers zip_with/is_list_unique/compare_list_length/compare_list_with/list_at_index(_step)/verify_positive_ints/verify_non_negative_amounts (utils.ak:74-363) — higher-order predicates and all-style aggregates beyond count/2 and sum/3.
-- Gap: datum-preservation and field-level equality conjuncts (:148-149, :317, :319, :420-423, :441) — operands ride the gapped output-datum and value reads.
-- Deviation of posture, not policy: source authorization is token-gated (license :155-165, admin :341-348, :442-448), so no tx_signer goal or traversal_bound exists here (unused bounds are located errors, LD-D2).
-- Parameters: the ten PoolParams anchors (types.ak:58-69) are neither relocated into the datum nor given a deployment relation — trust-model decline per CLG-19.3 (CU-043/CU-044 record); no literals fabricated.
-- Datum module stand-in pool_datum_v1 imported but unused in a head pattern (schema modules not resolvable products at base commit, CLG-15 last row); would-be head spelled in the trailing comment.
-- Accepted-pending-route (A6): locked-form artifact; the check route was NOT run by this lane (work order forbids builds/parsers/compilers) — controller verifies.
-- Repo sibling validators lp_minting_policy.ak and order_validator.ak are outside the pinned source-path and unrendered (out-of-path, not a dropped leg).
-- License recorded exactly as the work order pins (GPL-3.0-only, W7 user-ruling promotion); pinned-tree sibling license facts conflict (LICENSE.md GPL-3 vs aiken.toml:3 Apache-2.0), recorded as found.
-
-Lane uncertainties for the reviewer: License: W7 user-ruling promotion — the ask pins GPL-3.0-only and it is recorded verbatim; the pinned tree's own facts conflict (LICENSE.md = GPL-3 'Version 3, 29 June 2007'; aiken.toml:3 = 'Apache-2.0'; .corpus-provenance.json license_files = [LICENSE.md]) — recorded as found, not reconciled by me. Purpose: header records the pinned file's own purpose (spending, pool_validator.ak:27); the repo's lp_minting_policy.ak carries minting but is outside source-path. Posture: whole-policy CLG-17(b) reject-all — net acceptance strictly STRONGER than the source (empty acceptance set); not deployable in the source's place. No CLG-16 time pin taken (deadline legs fully gapped). Locked-form accepted-pending-route (A6); per the work order no build/parser/compiler was run — the controller verifies the route. Reviewer left 'queued'; never self-accepted.
+- Wave 3f open-world re-expression (PARTIAL): validate_pool (pool_validator.ak:19-56) parameterized by PoolParams (bound whole from the sidecar, SUB-PARAM-1). Rendered: WithdrawAdminFee (:259-352) and UpdateAmpOrStakeCredential (:355-452) in full - unique pool output (Wfee at the pool input's full address; Update at its payment credential, stake part may change), pool output datum inline or resolved by hash through the datums map, pool NFT quantity 1 in and out, check_pool_value entry shape (:1171-1189: positive stable assets plus two), Wfee's unchanged datum with output balances equal to datum balances and the fee_to output holding exactly input-minus-datum-balance per asset, Update's unchanged balances/total-liquidity/order-hash and pool value balances, the admin token quantity 1 on the admin input, empty mint. 31-row battery: 5 of 5 original accepts and 25 of 26 original rejects matched, 1 disclosed row, passing live at default and -O1 with dflt/-O1 agreement.
+- Dropped: ApplyPool (:63-258 with the order steps :692-1162; stable-swap D/y Newton iteration over sibling utils) - every ApplyPool redeemer rejects here (its invalid specimens reject in both). The dict.size(redeemers)==1 conjuncts (:310, :412) are unchecked because the surface reads redeemers only by purpose key: battery row 26 (valid WithdrawAdminFee with a second script redeemer present: the original rejects, the artifact accepts) is the disclosed fail-open row. PoolParams/PoolDatum shapes are the sibling types module imported at :16 (field orders as quoted in LIMITATIONS.md of the Karda lane for the same pin).
+- Net acceptance relation: equal on every rendered-leg battery row except the disclosed redeemers-size row; ApplyPool has no accepting counterpart here (fail-closed by absence).
 
 ## R4RI reference-input census record (2026-10-13, lane R4RI)
 The unit's reference-input-access bullets (the goal SS0.4 class;

@@ -45,11 +45,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1] --params CU-150-plutus-apps-use-case-stablecoin.params.json` (test/cardalog/corpus_batteries/); battery: `nix develop -c python3 test/cardalog/corpus_batteries/CU-150-plutus-apps-use-case-stablecoin_battery.py`
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: stablecoin_step/1 | clauses: 4
-
+- mechanical state: checked-clean, compiled default + -O1, 61-row battery PASS (20 accept / 41 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 18 predicate(s))
 ## R4-P2 R4P2C provenance
 
 - 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("Validator parameters: scOracle (195), scStablecoinTokenName (201), scR...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.

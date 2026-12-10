@@ -67,12 +67,9 @@ Lane uncertainties for the reviewer: Three judgment calls for the reviewer: (1) 
 
 ## cardalog
 
-- Parse gate NOT run by this lane: L-4 and the work order prohibit lane builds/parses; artifact carries the A6 accepted-pending-route note (locked fixture itself fails today's route, HARNESS.md baseline 2026-09-22). Controller re-verifies at the r1 gate.
-- Zero expressible policy legs on the cardalog locked surface: the artifact is a declared entry + six unreferenced tag facts, no clauses (intentional, disclosed; net acceptance strictly stronger).
-- LIMITATIONS.md, SOURCE.md, VERIFICATION.md are controller-owned registry files (L-7 lanes do not write them); all limitation language is embedded in the artifact's % header per the one-file lane law.
-- Sibling-language lanes for CU-159 were not read (L-1 fresh-context law); cross-language story consistency is the controller's reconciliation.
-
-Lane uncertainties for the reviewer: 1. The units.jsonl row reason says 'blake2b_256 + assoc-map logic expressible' (selection-time, cross-language optimism); on the cardalog locked surface it is not — the artifact records the gap honestly rather than inventing forms. 2. Lane id written as w5-cu-0159-cardalog (dominant accepted pattern w1/w3/w4) rather than the CLG-19.2 literal 'wave-<unit-slug>-cardalog'; controller may normalize when writing coverage.jsonl. 3. Constructor tags 0/1 assume Plutarch PlutusTypeData declaration-order tags for the three redeemer enums (verified in Types.hs shapes; not executed). 4. pmustValidateAfter strict-vs-inclusive never lands on this surface (bounds unreadable); recorded, not mapped (CLG-16).
+- Wave 3f open-world re-expression (FAITHFUL; was RECORDED-GAP): the fsV spending validator (Plutus.hs:39-43) is one spending clause; the datum and redeemer are ignored, as in the source. The spent own input (out-ref equal to the spending purpose reference) with the ADA entry removed must hold exactly one non-ADA currency symbol with exactly one token name, and the minted quantity of that asset class must be its negation (Aux.hs:419-453, :426, :431-441, :447). Other inputs, outputs, signatures and the validity range are not examined. 25-row battery (12 accept / 13 reject / 0 disclosed) passes live at default and -O1 with agreement.
+- Scope: the pinned file's other five endpoints (mkFsMp, mkCertMp, mkAuthMp minting policies; certV, whose body is byte-identical to fsV's; exampleConsumer) are separate entries and are not this unit's spending subject. A minting purpose therefore rejects.
+- Net acceptance relation: equal on the battery classes; no row differs.
 
 ## R4RI reference-input census record (2026-10-13, lane R4RI)
 The unit's reference-input-access bullets (the goal SS0.4 class;

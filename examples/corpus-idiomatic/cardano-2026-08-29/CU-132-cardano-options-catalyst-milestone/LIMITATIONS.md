@@ -84,26 +84,12 @@ Lane uncertainties for the reviewer: Source hash verified by running shasum -a 2
 
 ## cardalog
 
-- option_mint (minting purpose) has no clause and no boundary: no minting head constructor exists and a spending_script head would swap the purpose (CU-201/CU-051/CU-056); strictly stronger there (CLG-17 net relation in header)
-- Execute redeemer payload amount: Int unreadable (redeemer-pattern heads unattested, CLG-15); tag facts stay bare, tokens_burnt==-amount (:180-181) unexpressible
-- tx mint field unexposed: tokens_burnt (:180-181), nft_burnt (:270-271, :317-318), unsold_tokens_burnt (:314-315), option_mint minted_amount/check_token_name (:357-358, :413-414)
-- value algebra unexposed: nft_in_deposit (:184), deposit/ADA-taken rules (:196-212), payment flux (:215-217), fee_paid fold (:238-249), without_min_ada/has_nft/deposit_sufficient (:399-411)
-- continuing-output discovery and whole-datum equality unexpressible: find_deposit (:71-76, :169, :385), same_datum (:187-194), check_deposit_datum (:389-396)
-- reference inputs unexposed: whole fee branch (:225-253) with OptionFeeConfigDatum (types.ak:72-82)
-- no upper-bound validity relation: Execute upper arm (:174-176), CancelEarly before_cutoff (:305)
-- sha2_256/byte-concat token-name derivation (:45-47) has no construct; NFT/option asset-class derivations (:152-156, :371-378) gapped
-- output payment_credential read and script-address construction unexposed: funds_to_seller (:279-288), validator_address (:364-369)
-- fee_due multiplication/division over computed flux (:236-237) beyond ground comparisons unattested
-- parameters nft_policy_id/fee_config_nft/spend_hash recorded, not relocated/instantiated; no hex literals fabricated (CLG-10/CLG-19.3)
-- constants option_min_ada=3_000_000 (:30) and ADA sentinels (:33-35) feed only gapped checks; recorded in header, no dead facts
-- dead source helper has_required_sigs (:101-119) not translated: no policy leg in the pinned file
-- redeemer dispatch rides pre-lock tx_redeemer_constr - pending-route (A6)
-- datum module option_datum_v1 stand-in unresolvable at base commit (A6)
-- LD-D3 directive forms authority-sanctioned supplemental, not fixture-attested (CLG-12)
-- whole artifact accepted-pending-route per A6; lane ran no builds/parsers/compilers - controller verifies route
-- net acceptance: weaker than source on all three option_spend legs; strictly stronger on option_mint
-
-Lane uncertainties for the reviewer: 1. OptionRedeemer Constr indices 0/1/2 assume Aiken declaration order (types.ak:58-65; CU-056/CU-089 convention) - the pinned file does not print indices. 2. tx_validity_start/2 behavior when the tx has no finite lower bound is unpinned by the locked fixture; the source helper yields False for non-finite (:55-60), and the clauses assume the relation fails (fail-closed) - if it instead succeeds unbounded, Execute/Retrieve would be weaker than stated. 3. seller_key typed pkh in the option_datum_v1 stand-in per CU-041/CU-017; module unresolvable at base commit. 4. is_ada (:336-338) is defined after use (Aiken hoisting); treated as ordinary helper. 5. has_required_sigs (:101-119) is dead in the pinned file; treated as out-of-policy scaffolding, disclosed.
+- Wave 3f open-world re-expression (FAITHFUL; was RECORDED-GAP): both validator blocks of option.ak are one two-purpose CardaLog program (option_spend :131-333 and option_mint :351-429); every other purpose is `else fail` and has no clause. 59-row battery (17 accept / 42 reject / 0 disclosed) passes live at default and -O1 with agreement.
+- Parameters: option_spend(nft_policy_id, fee_config_nft) and option_mint(nft_policy_id, spend_hash) are merged into one parameter set (`:- param(nft_policy_id, bytes)`, `:- param(fee_config_nft, data)`, `:- param(spend_hash, bytes)`) bound from the sidecar CU-132-cardano-options-catalyst-milestone.params.json; deployment re-pins them. The sidecar instantiates the fee-enabled configuration (non-ADA fee-config NFT); the ADA-sentinel branch that skips the fee (:225-229) is compiled but has no battery row, because the checker binds one sidecar per unit.
+- Datum and redeemer types (OptionDatum, OptionRedeemer, AssetClass, Rational, OptionFeeConfigDatum) live in lib/geniusyield/options/types.ak of the same commit and are read through the destructuring and `when` sites of option.ak; the artifact decodes them with matching `:- data` schemas. Integer division `/` (fee_due) is rendered with `div`; the battery uses non-negative operands.
+- The output-index byte of the token name is `cons_byte` of the datum/redeemer output index (consByteString), so an index outside 0..255 aborts, as the source's bytearray.push does.
+- `list.find` / `list.filter` / `list.foldr` of the source are expressed as bounded folds and first-match searches (the first fee-config reference input wins; exactly one output at the own address is required for Execute and for the mint deposit).
+- Net acceptance relation: equal on the battery classes; no row differs.
 
 ## R4RI reference-input census record (2026-10-13, lane R4RI)
 The unit's reference-input-access bullets (the goal SS0.4 class;

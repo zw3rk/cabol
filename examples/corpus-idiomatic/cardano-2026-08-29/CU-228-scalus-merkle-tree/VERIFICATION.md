@@ -40,8 +40,8 @@
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: verify_membership/1 | clauses: 0
+- mechanical state: checked-clean, compiled default + -O1, 27-row battery PASS (11 accept / 16 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 2 predicate(s)) | entry: verify/1 | clauses: 1
 
 ## R1 K1 provenance
 

@@ -512,6 +512,14 @@ type genv = {
 
 let user_pred g name arity = Hashtbl.find_opt g.preds (name, arity)
 
+(** The step predicate named by a [foldl_between/5] closure: an atom or a
+    compound [step(Arg, ...)], with its leading closure arguments. *)
+let foldl_closure (t : A.term) =
+  match t.A.t with
+  | A.Atom n -> Some (n, [])
+  | A.Cmp (n, xs) -> Some (n, xs)
+  | _ -> None
+
 let rec walk_goals g cx bound (goals : A.goal list) : SS.t =
   List.fold_left (fun b goal -> walk_goal g cx b goal) bound goals
 
@@ -603,7 +611,7 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
             "an aggregate goal must start with a ledger generator \
              (tx_output/3, tx_signer/3, tx_withdrawal/4, tx_input/4, \
              tx_ref_input/3, tx_mint/5, tx_cert/3, tx_proposal/3, \
-             tx_vote/4, list_elem/3, map_entry/4)");
+             tx_vote/4, list_elem/3, map_entry/4, between/3)");
       (* The aggregate body is a local scope: its bindings do not escape. *)
       let sd0 = cx.sd in
       let inner = walk_goals g cx bound gs in
@@ -847,6 +855,108 @@ and walk_map_lookup cx bound (_goal : A.goal) args =
       !bound_ref
   | _ -> bound
 
+(** [foldl_between(Step, Lo, Hi, V0, V)]: the accumulating, statically
+    bounded fold of the Wave 3f bytes/hash vocabulary. It is [foldl/4]
+    (SWI-Prolog [library(apply)]) over the integers [Lo..Hi] of
+    [between/3]: [V] is [V0] threaded through [Step(Extra..., I, Acc0,
+    Acc1)] for [I = Lo, Lo+1, ..., Hi]. [Step] is a closure naming a user
+    predicate of arity [length(Extra) + 3]; the predicate must be a det
+    function (one output, the last argument), so the fold lowers to one
+    [EForRange] whose body calls the step function. The static backend
+    cap [max_for_range_bound] fails closed on a wider dynamic range. *)
+and walk_foldl_between g cx bound (goal : A.goal) args =
+  match args with
+  | [ clo; lo; hi; v0; v ] -> (
+      let loc = goal.A.gloc in
+      match foldl_closure clo with
+      | None ->
+          err "CLOG-E3004" clo.A.tloc
+            "foldl_between/5's first argument must name a step predicate: an \
+             atom or a compound `step(Arg, ...)`";
+          bound
+      | Some (name, extra) -> (
+          let arity = List.length extra + 3 in
+          match user_pred g name arity with
+          | None ->
+              err "CLOG-E3004" clo.A.tloc
+                (Printf.sprintf
+                   "foldl_between/5: no step predicate %s/%d (the closure's \
+                    arguments, then the index, the incoming accumulator and \
+                    the new accumulator)"
+                   name arity);
+              bound
+          | Some p ->
+              check_arith cx bound lo;
+              check_arith cx bound hi;
+              require_bound cx bound v0 "the initial accumulator";
+              List.iter (fun a -> require_bound cx bound a "a closure argument") extra;
+              (* The index is a fresh, bound-on-entry variable of the step. *)
+              let ix = Printf.sprintf "$ix%d_%d" loc.D.line_start loc.D.col_start in
+              let ixt = A.mk_term loc (A.Var ix) in
+              check_term cx ixt (Ir IR.TInt);
+              let step_args = extra @ [ ixt; v0; v ] in
+              let b = walk_user_call g cx (SS.add ix bound) goal p step_args in
+              (* The accumulator keeps one type across iterations. *)
+              if not (unify p.p_params.(arity - 2) p.p_params.(arity - 1)) then
+                err "CLOG-E3001" goal.A.gloc
+                  (Printf.sprintf
+                     "foldl_between/5: the accumulator of %s/%d changes type \
+                      between its input and output arguments" name arity);
+              SS.remove ix b))
+  | _ -> bound
+
+(** [foldl_list(Step, List, V0, V)]: [foldl/4] over a list value, with the
+    zero-based element index threaded to the step, as [list_elem/3] does:
+    [Step(Extra..., I, Elem, Acc0, Acc1)] is called for each element in
+    order. [List] is a bound list value (a [TList] or opaque Data list);
+    the fold is structural (one [EFold] whose step is emitted once). *)
+and walk_foldl_list g cx bound (goal : A.goal) args =
+  match args with
+  | [ clo; lst; v0; v ] -> (
+      let loc = goal.A.gloc in
+      match foldl_closure clo with
+      | None ->
+          err "CLOG-E3004" clo.A.tloc
+            "foldl_list/4's first argument must name a step predicate: an \
+             atom or a compound `step(Arg, ...)`";
+          bound
+      | Some (name, extra) -> (
+          let arity = List.length extra + 4 in
+          match user_pred g name arity with
+          | None ->
+              err "CLOG-E3004" clo.A.tloc
+                (Printf.sprintf
+                   "foldl_list/4: no step predicate %s/%d (the closure's \
+                    arguments, then the index, the element, the incoming \
+                    accumulator and the new accumulator)"
+                   name arity);
+              bound
+          | Some p ->
+              require_bound cx bound lst "the list";
+              check_term cx lst (fresh_tv ());
+              require_bound cx bound v0 "the initial accumulator";
+              List.iter (fun a -> require_bound cx bound a "a closure argument") extra;
+              let suffix = Printf.sprintf "%d_%d" loc.D.line_start loc.D.col_start in
+              let ix = "$ix" ^ suffix and el = "$el" ^ suffix in
+              let ixt = A.mk_term loc (A.Var ix) and elt = A.mk_term loc (A.Var el) in
+              check_term cx ixt (Ir IR.TInt);
+              (match list_arg_ty cx lst with
+              | Some (IR.TList t) | Some (IR.TOpaqueData as t) -> check_term cx elt (Ir t)
+              | _ ->
+                  err "CLOG-E3002" loc
+                    "foldl_list/4 needs a list value (a TList or opaque Data list)");
+              let step_args = extra @ [ ixt; elt; v0; v ] in
+              let b =
+                walk_user_call g cx (SS.add ix (SS.add el bound)) goal p step_args
+              in
+              if not (unify p.p_params.(arity - 2) p.p_params.(arity - 1)) then
+                err "CLOG-E3001" loc
+                  (Printf.sprintf
+                     "foldl_list/4: the accumulator of %s/%d changes type \
+                      between its input and output arguments" name arity);
+              SS.remove ix (SS.remove el b)))
+  | _ -> bound
+
 and walk_builtin _g cx bound (goal : A.goal) name b args =
   match name with
   | "map_keys" -> walk_map_keys cx bound goal args
@@ -854,6 +964,8 @@ and walk_builtin _g cx bound (goal : A.goal) name b args =
   | "list_elem" -> walk_list_elem cx bound goal args
   | "map_entry" -> walk_map_entry cx bound goal args
   | "map_lookup" -> walk_map_lookup cx bound goal args
+  | "foldl_between" -> walk_foldl_between _g cx bound goal args
+  | "foldl_list" -> walk_foldl_list _g cx bound goal args
   | _ ->
   let bound = ref bound in
   let tested = ref b.b_semidet in
@@ -898,7 +1010,19 @@ and walk_builtin _g cx bound (goal : A.goal) name b args =
 
 let rec goal_calls ~neg (g : A.goal) acc =
   match g.A.g with
-  | A.Call (n, args) -> (n, List.length args, neg, g.A.gloc) :: acc
+  | A.Call (n, args) -> (
+      let acc = (n, List.length args, neg, g.A.gloc) :: acc in
+      match (n, args) with
+      | "foldl_between", [ clo; _; _; _; _ ] -> (
+          (* The closure names a user step predicate: a call-graph edge. *)
+          match foldl_closure clo with
+          | Some (m, extra) -> (m, List.length extra + 3, neg, g.A.gloc) :: acc
+          | None -> acc)
+      | "foldl_list", [ clo; _; _; _ ] -> (
+          match foldl_closure clo with
+          | Some (m, extra) -> (m, List.length extra + 4, neg, g.A.gloc) :: acc
+          | None -> acc)
+      | _ -> acc)
   | A.Not gs -> List.fold_left (fun a x -> goal_calls ~neg:true x a) acc gs
   | A.Or (a, b) ->
       List.fold_left (fun acc x -> goal_calls ~neg x acc) (List.fold_left (fun acc x -> goal_calls ~neg x acc) acc a) b

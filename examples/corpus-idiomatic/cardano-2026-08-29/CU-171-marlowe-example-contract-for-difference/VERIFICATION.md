@@ -38,10 +38,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.clog:437:10-437:10: invalid character `<`: expected the `<=` comparison operator
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1] --params CU-171-marlowe-example-contract-for-difference.params.json` (test/cardalog/corpus_batteries/)
+- exit: 0
+- mechanical state: checked-clean, compiled default + -O1, 60-row battery PASS (17 accept / 43 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 13 predicate(s))
 
 ## R4-P2 R4P2K provenance
 

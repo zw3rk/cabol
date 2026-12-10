@@ -6,10 +6,10 @@
 
 | class | units | rows | accepts | rejects |
 | --- | ---: | ---: | --- | --- |
-| FAITHFUL | 110 | 4151 | 1226/1226 | 2925/2925 |
-| PARTIAL | 6 | 120 | 43/50 | 70/70 |
-| RECORDED-GAP | 39 | 0 | 0/0 | 0/0 |
-| total | 155 | 4271 | 1269/1276 | 2995/2995 |
+| FAITHFUL | 129 | 5207 | 1506/1506 | 3701/3701 |
+| PARTIAL | 15 | 439 | 124/143 | 294/296 |
+| RECORDED-GAP | 11 | 0 | 0/0 | 0/0 |
+| total | 155 | 5646 | 1630/1649 | 3995/3997 |
 
 ## RELEASE-NOTES table
 
@@ -22,7 +22,7 @@
 | CU-008-cardano-foundation-template-bet-scalus | FAITHFUL | 84 | 20/20 | 64/64 | CAP-DATUM-MODULE-E3102 |
 | CU-010-cardano-foundation-template-constant-pro | FAITHFUL | 39 | 13/13 | 26/26 | CAP-INT-SQRT |
 | CU-011-cardano-foundation-template-crowdfund-ai | FAITHFUL | 58 | 20/20 | 38/38 | CAP-DATUM-PRODUCT |
-| CU-012-cardano-foundation-template-crowdfund-sc | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
+| CU-012-cardano-foundation-template-crowdfund-sc | PARTIAL | 72 | 13/14 | 57/58 |  |
 | CU-013-cardano-foundation-template-decentralize | FAITHFUL | 36 | 8/8 | 28/28 |  |
 | CU-014-cardano-foundation-template-decentralize | FAITHFUL | 81 | 16/16 | 65/65 |  |
 | CU-016-cardano-foundation-template-editable-nft | FAITHFUL | 18 | 6/6 | 12/12 |  |
@@ -42,7 +42,7 @@
 | CU-030-cardano-foundation-template-simple-trans | FAITHFUL | 11 | 3/3 | 8/8 |  |
 | CU-031-cardano-foundation-template-simple-walle | FAITHFUL | 22 | 5/5 | 17/17 |  |
 | CU-032-cardano-foundation-template-simple-walle | FAITHFUL | 10 | 5/5 | 5/5 |  |
-| CU-033-cardano-foundation-template-storage-aike | PARTIAL | 3 | 0/0 | 3/3 |  |
+| CU-033-cardano-foundation-template-storage-aike | PARTIAL | 8 | 0/0 | 8/8 |  |
 | CU-035-cardano-foundation-template-token-transf | FAITHFUL | 8 | 4/4 | 4/4 |  |
 | CU-037-cardano-foundation-template-upgradable-p | FAITHFUL | 54 | 12/12 | 42/42 |  |
 | CU-038-cardano-foundation-template-upgradable-p | FAITHFUL | 32 | 6/6 | 26/26 | CAP-DATUM-PRODUCT |
@@ -51,9 +51,9 @@
 | CU-041-cardano-foundation-template-vesting-aike | FAITHFUL | 18 | 7/7 | 11/11 |  |
 | CU-042-cardano-foundation-template-vesting-scal | FAITHFUL | 33 | 10/10 | 23/23 |  |
 | CU-043-sundaeswap-v3-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-044-minswap-dex-v2 | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-MODULE-E3102 |
-| CU-045-minswap-stableswap | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-046-sundaeswap-yield-farming-v2-freezer | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
+| CU-044-minswap-dex-v2 | PARTIAL | 26 | 5/9 | 17/17 |  |
+| CU-045-minswap-stableswap | PARTIAL | 31 | 5/5 | 25/26 |  |
+| CU-046-sundaeswap-yield-farming-v2-freezer | PARTIAL | 44 | 15/17 | 27/27 | CAP-DATUM-PRODUCT |
 | CU-047-jpg-store-contracts-v3 | FAITHFUL | 48 | 16/16 | 32/32 |  |
 | CU-048-nebula | FAITHFUL | 15 | 5/5 | 10/10 |  |
 | CU-050-projected-nft-whirlpool | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
@@ -74,16 +74,16 @@
 | CU-082-wingriders-parsing-comparison | FAITHFUL | 74 | 19/19 | 55/55 |  |
 | CU-083-withdraw-zero-stake-validator | PARTIAL | 13 | 5/5 | 8/8 |  |
 | CU-084-transaction-level-minting | PARTIAL | 8 | 4/4 | 4/4 |  |
-| CU-085-merkleized-validator | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-086-parameter-validation | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-087-utxo-indexer | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-088-linked-list | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
+| CU-085-merkleized-validator | PARTIAL | 19 | 5/5 | 14/14 |  |
+| CU-086-parameter-validation | FAITHFUL | 16 | 4/4 | 12/12 |  |
+| CU-087-utxo-indexer | PARTIAL | 19 | 7/7 | 12/12 |  |
+| CU-088-linked-list | PARTIAL | 9 | 5/5 | 4/4 |  |
 | CU-089-validity-range-handling | FAITHFUL | 24 | 13/13 | 11/11 |  |
 | CU-092-mesh-gift-card | FAITHFUL | 19 | 5/5 | 14/14 |  |
 | CU-094-mesh-marketplace | FAITHFUL | 31 | 12/12 | 19/19 | CAP-DATUM-SCHEMA-MODULE |
 | CU-095-mesh-nft-minting-machine | FAITHFUL | 28 | 12/12 | 16/16 | CAP-BYTE-CONCAT |
 | CU-097-mesh-swap | FAITHFUL | 26 | 10/10 | 16/16 | CAP-DATUM-IMPORT |
-| CU-103-opshin-example-liquidity-pool | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
+| CU-103-opshin-example-liquidity-pool | FAITHFUL | 106 | 20/20 | 86/86 |  |
 | CU-104-opshin-example-lp-minting-policy | FAITHFUL | 20 | 7/7 | 13/13 |  |
 | CU-105-opshin-example-marketplace | FAITHFUL | 12 | 3/3 | 9/9 |  |
 | CU-106-opshin-example-micropayments | FAITHFUL | 41 | 18/18 | 23/23 | CAP-ED25519 |
@@ -102,11 +102,11 @@
 | CU-124-plinth-faucet-validator | FAITHFUL | 30 | 9/9 | 21/21 | CAP-DATUM-MODULE-E3102 |
 | CU-125-hydra-on-chain-scripts | FAITHFUL | 59 | 24/24 | 35/35 | CAP-REDEEMER-MAP,CAP-OUTPUT-HASH |
 | CU-127-muesliswap-order-book-contracts | FAITHFUL | 70 | 27/27 | 43/43 |  |
-| CU-128-muesliswap-pool-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-FOLD |
+| CU-128-muesliswap-pool-contracts | PARTIAL | 40 | 9/11 | 29/29 |  |
 | CU-129-muesliswap-myield-contracts | FAITHFUL | 16 | 5/5 | 11/11 |  |
 | CU-130-spectrum-finance-cardano-dex | FAITHFUL | 87 | 35/35 | 52/52 |  |
 | CU-131-littercoin | FAITHFUL | 38 | 8/8 | 30/30 | CAP-DATUM-LIST-FIELD |
-| CU-132-cardano-options-catalyst-milestone | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT,CAP-REFINPUTS |
+| CU-132-cardano-options-catalyst-milestone | FAITHFUL | 59 | 17/17 | 42/42 |  |
 | CU-133-plutus-cardano-samples | FAITHFUL | 10 | 4/4 | 6/6 |  |
 | CU-134-plutus-scaffold | FAITHFUL | 8 | 2/2 | 6/6 |  |
 | CU-135-plutus-apps-use-case-auction | FAITHFUL | 30 | 8/8 | 22/22 |  |
@@ -118,35 +118,35 @@
 | CU-142-plutus-apps-use-case-game-state-machine | FAITHFUL | 67 | 26/26 | 41/41 |  |
 | CU-143-plutus-apps-use-case-governance | FAITHFUL | 69 | 22/22 | 47/47 |  |
 | CU-144-plutus-apps-use-case-multisig | FAITHFUL | 13 | 3/3 | 10/10 |  |
-| CU-145-plutus-apps-use-case-multisig-state-mach | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
+| CU-145-plutus-apps-use-case-multisig-state-mach | FAITHFUL | 48 | 13/13 | 35/35 |  |
 | CU-146-plutus-apps-use-case-ping-pong | FAITHFUL | 11 | 6/6 | 5/5 |  |
 | CU-147-plutus-apps-use-case-prism | FAITHFUL | 32 | 9/9 | 23/23 |  |
 | CU-148-plutus-apps-use-case-pubkey | FAITHFUL | 11 | 2/2 | 9/9 |  |
-| CU-149-plutus-apps-use-case-sealed-bid-auction | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-PARAM-CLAUSELESS,CAP-DATUM-IMPORT |
-| CU-150-plutus-apps-use-case-stablecoin | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-ED25519,CAP-FOLD |
+| CU-149-plutus-apps-use-case-sealed-bid-auction | FAITHFUL | 100 | 35/35 | 65/65 |  |
+| CU-150-plutus-apps-use-case-stablecoin | FAITHFUL | 61 | 20/20 | 41/41 |  |
 | CU-152-plutus-apps-use-case-token-account | FAITHFUL | 18 | 5/5 | 13/13 |  |
 | CU-153-plutus-apps-use-case-uniswap | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-INT-SQRT,CAP-BYTES-CONCAT |
 | CU-154-plutus-apps-use-case-vesting | FAITHFUL | 30 | 14/14 | 16/16 | CAP-NOCLAUSE-CARRIER |
 | CU-157-anastasia-yield-farming | FAITHFUL | 16 | 5/5 | 11/11 |  |
-| CU-159-cardano-open-oracle-protocol | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-160-wsc-programmable-token-proof-of-concept | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-161-plinth-plutarch-comparison-smart-tokens- | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
+| CU-159-cardano-open-oracle-protocol | FAITHFUL | 25 | 12/12 | 13/13 |  |
+| CU-160-wsc-programmable-token-proof-of-concept | FAITHFUL | 21 | 8/8 | 13/13 |  |
+| CU-161-plinth-plutarch-comparison-smart-tokens- | PARTIAL | 24 | 13/13 | 11/11 |  |
 | CU-162-plinth-plutarch-comparison-guardrail-pro | FAITHFUL | 70 | 27/27 | 43/43 | CAP-FOLD |
 | CU-163-plinth-plutarch-comparison-crowdfund-spe | FAITHFUL | 108 | 37/37 | 71/71 | CAP-DATUM-MODULE-E3102 |
 | CU-164-plinth-plutarch-comparison-vesting-spend | FAITHFUL | 30 | 11/11 | 19/19 |  |
-| CU-165-plinth-plutarch-comparison-sundaeswap-nf | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
+| CU-165-plinth-plutarch-comparison-sundaeswap-nf | PARTIAL | 54 | 12/16 | 38/38 | CAP-DATUM-PRODUCT |
 | CU-166-plinth-plutarch-comparison-certifying-vo | FAITHFUL | 12 | 7/7 | 5/5 |  |
 | CU-167-plinth-plutarch-comparison-voting-hot-co | FAITHFUL | 20 | 7/7 | 13/13 |  |
-| CU-169-marlowe-example-zero-coupon-bond | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-170-marlowe-example-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT |
-| CU-171-marlowe-example-contract-for-difference | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-FOLD |
-| CU-172-marlowe-example-atomic-swap | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-174-marlowe-example-escrow-with-collateral | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-175-marlowe-example-guaranteed-coupon-bond | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
-| CU-176-marlowe-example-cfd-with-oracle | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-FOLD |
+| CU-169-marlowe-example-zero-coupon-bond | FAITHFUL | 57 | 9/9 | 48/48 |  |
+| CU-170-marlowe-example-escrow | FAITHFUL | 65 | 16/16 | 49/49 |  |
+| CU-171-marlowe-example-contract-for-difference | FAITHFUL | 60 | 17/17 | 43/43 |  |
+| CU-172-marlowe-example-atomic-swap | FAITHFUL | 60 | 9/9 | 51/51 |  |
+| CU-174-marlowe-example-escrow-with-collateral | FAITHFUL | 65 | 18/18 | 47/47 |  |
+| CU-175-marlowe-example-guaranteed-coupon-bond | FAITHFUL | 64 | 15/15 | 49/49 |  |
+| CU-176-marlowe-example-cfd-with-oracle | FAITHFUL | 65 | 20/20 | 45/45 |  |
 | CU-181-marlowe-example | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
-| CU-182-marlowe-example-financial-swap | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-183-marlowe-example-zero-coupon-bond-variant | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT |
+| CU-182-marlowe-example-financial-swap | FAITHFUL | 60 | 9/9 | 51/51 |  |
+| CU-183-marlowe-example-zero-coupon-bond-variant | FAITHFUL | 57 | 8/8 | 49/49 |  |
 | CU-201-nft-mint | FAITHFUL | 16 | 3/3 | 13/13 |  |
 | CU-203-nft-multisig | FAITHFUL | 10 | 1/1 | 9/9 |  |
 | CU-204-vesting | FAITHFUL | 12 | 5/5 | 7/7 |  |
@@ -161,9 +161,9 @@
 | CU-225-hydrozoa | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
 | CU-226-bifrost-bridge | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REFERENCE-INPUT,CAP-MERKLE-PROOF,CAP-ED25519 |
 | CU-227-scalus-starter-hello-cardano | FAITHFUL | 25 | 10/10 | 15/15 |  |
-| CU-228-scalus-merkle-tree | PARTIAL | 24 | 8/9 | 15/15 |  |
+| CU-228-scalus-merkle-tree | FAITHFUL | 27 | 11/11 | 16/16 |  |
 | CU-229-scalus-merkle-patricia-forestry | PARTIAL | 3 | 0/0 | 3/3 |  |
-| CU-230-scalus-bilinear-accumulators | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-BLS12-381-PAIRING,CAP-FOLD |
+| CU-230-scalus-bilinear-accumulators | FAITHFUL | 40 | 19/19 | 21/21 |  |
 | CU-231-pluto-assembler-examples | FAITHFUL | 12 | 4/4 | 8/8 |  |
 | CU-232-purus-example-contracts | FAITHFUL | 13 | 4/4 | 9/9 |  |
 | CU-233-julc-java-examples | FAITHFUL | 6 | 2/2 | 4/4 |  |

@@ -23,14 +23,10 @@ deviation — never a silent simplification.
 
 ## cardalog
 
-- Aiken fail diagnostics ('Storage UTxOs are immutable and cannot be spent' storage.ak:12, 'Invalid purpose for storage validator' storage.ak:16) have no representation on the locked surface; rejection is message-less clause failure - presentation-only deviation, policy unchanged.
-- Zero-clause exported entry (storage/1): the locked surface has no fail/false goal, so the designed always-reject policy is spelled as an exported entry with no clause (CU-025 precedent); net acceptance identical to source - neither weaker nor stronger.
-- storage_datum_v1 is a named locked-surface import, not a resolvable product at the base commit - artifact is accepted-pending-route (A6); today's dune check route speaks the pre-lock surface and was not run (lane-forbidden, controller verifies).
-- Paired minting policy mint.ak referenced by the source header comment (storage.ak:1-3) is outside this unit's pinned path and is not translated here.
-- RegistryDatum's concrete shape lives in storage/types.ak, not pinned for this unit; no datum schema fields are fabricated - the datum module import carries no head pattern.
-- No traversal_bound/2 declared: tx_signer/2 is never called in the source; an unused bound would be a located error (LD-D2).
-
-Lane uncertainties for the reviewer: Datum module name storage_datum_v1 follows the <contract>_datum_v1 convention of accepted siblings (CU-017 escrow_datum_v1, CU-025 payment_splitter_datum_v1); no product registry exists to confirm it. Whether an unused use_module/1 is flagged by the future checker is unresolved - LD-D2 names only unused bounds as located errors; CU-025 (W1 accepted) kept the import under identical conditions. The zero-clause exported entry is precedented by CU-025 but no such artifact has yet passed senior review (reviewer tokens still queued); here net acceptance is identical to the source, not merely stronger, so CLG-17 is cited as fidelity, not fallback. Route check not run: dune builds are forbidden for this lane; the controller verifies (A6 accepted-pending-route applies).
+- Wave 3f re-verification (PARTIAL, vacuous; was PARTIAL 0/3): the original is a designed reject-all validator (spend arm hard fail, else arm fail, storage.ak:11-17), so no original-shaped accept row exists and the FAITHFUL class (matched accepts > 0) cannot be claimed. The artifact is the spend entry with an unsatisfiable guard (0 =:= 1) and matches the original on every battery row. 8-row battery (0 accept / 8 reject / 0 disclosed) passes live at default and -O1 with agreement: daily and monthly RegistryDatum spends, datum-less spend, wrong-tag and short datum spends, another redeemer, and minting/rewarding purposes all reject on both sides.
+- Aiken fail diagnostics ('Storage UTxOs are immutable and cannot be spent' storage.ak:12, 'Invalid purpose for storage validator' storage.ak:16) have no representation on the surface; rejection is message-less clause failure - presentation-only deviation, policy unchanged.
+- RegistryDatum's concrete shape lives in storage/types.ak (sibling of the pinned file); the artifact reads no datum field, so no schema is fabricated.
+- Net acceptance relation: identical to the source (nothing is accepted), neither weaker nor stronger; the class is PARTIAL only for the vacuous accept count.
 
 ## karda
 

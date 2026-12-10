@@ -7,210 +7,1197 @@
 % license: Apache-2.0
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-30
-% lane: l94-r29-b8-cu-171-cardalog (batch-8 rewrite of the pilot artifact)
-% reviewer: queued
+% date: 2026-12-10
+% lane: w3f-cardalog (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Marlowe example Contract for Differences (source
-% contract-for-differences.yaml): the Initialize source block (lines
-% 41-182) is the on-chain policy - the embedded Marlowe contract. A
-% four-stage nested when over the ada token pair with two `when []`
-% time-waits. Stage 1 waits for the party role's 20000000-lovelace
-% margin (:42-50); stage 2 for the counterparty's 30000000 margin
-% (:53-61); stage 3 is a `when []` wait (:63) whose timeout
-% 1645590825000 opens the first price window (:66-74); stage 5 is a
-% `when []` wait (:76) whose timeout 1645590885000 opens the second
-% price window (:79-87). Settlement (:89-174) compares the two prices.
-% Every stage timeout continuation is close (:175-182). Parties and
-% accounts are role tokens minted by the driver's Mint op (:25-32).
+% Marlowe contract for differences (source
+% contract-for-differences.yaml; (:N) below is that pinned file). The
+% file is a marlowe-cli test driver: its operation list (wallets, role
+% mint, Prepare/AutoRun, Withdraw, CheckBalance) is off-chain
+% choreography with no validator, and its on-chain content is the
+% embedded Marlowe contract of the Initialize op (:40-182): the
+% Marlowe interpreter validator that runs it is not in the file. This
+% unit renders that contract as a spending validator over the REAL
+% MarloweData datum (Constr 0 [Params, State, Contract]); nothing the
+% file does not say is invented. The purpose is spending (the
+% contract UTxO is spent by each apply).
 %
-% r29 batch-8 rewrite of the repo artifact (byte changes, same
-% verdicts): the four bare-`<` fences (CLOG-LC2-E-PARSE refusal) are
-% spelled `From <= timeout - 1` (exact over integers, the CU-169
-% shard-2 precedent), and the eight gapped-leg carriers are given
-% unsatisfiable stub clauses (`_ :- 1 = 0`, the CU-169 fail-closed-stub
-% precedent), curing the repo form's CLOG-E3013 refusal. Heads, tag
-% facts, selectors, gates, and fences are otherwise byte-identical to
-% the repo artifact. The batch copy ships with authored cfd_state_v1.clog
-% (the four input-reachable pre-close stages, sibling-file resolution).
+% The contract (:41-182): stage 0, When with timeout 1929587625000
+% (:181-182, continuation close): the party role deposits 20000000 ADA
+% margin (:42-50) into its own account. Stage 1, When with timeout
+% 1961123625000 (:179-180, close): the counterparty role deposits
+% 30000000 (:53-61) into its own account. Then a zero-case When waits
+% until 1645590825000 (:63-64), opening the first price window: the
+% oracle role chooses "Price in first window" between 0 and 1000000000
+% (:66-74) in a When with timeout 2024195625000 (:177-178, continuation
+% close); on that choice a zero-case When waits until
+% 1645590885000 (:76-78), opening the second window: the oracle
+% chooses "Price in second window" (:79-87) before 2087267625000
+% (:175-176, continuation close). Settlement (:89-174): if the first
+% price exceeds the second, the decrease (capped at the counterparty
+% margin 30000000) is paid from the counterparty account to the party
+% account; if it is below, the increase (capped at the party margin
+% 20000000) is paid from the party account to the counterparty
+% account; equal prices close with both accounts refunded. Every
+% timeout continuation is close (:175-182) except the two zero-case
+% waits, refunding the account balances to their role owners.
+% The stage of the spent instance is its open When timeout; the
+% first-window price, once chosen, is read from the datum state
+% choices map (an unset choice reads 0, as the settlement's
+% value_of_choice does, :91-99), and the submitter of the
+% Initialize op (:37) owns the 2000000 minLovelace account (:39)
+% carried as the address account of the datum state.
 %
-% Re-verified against the current locked surface this session: the
-% role-authorization, role-account custody/marriage, stage relock and
-% settlement legs need input-value marriage, own-output relocks and
-% partial-pay math (CAP-INPUT-INDEX, CAP-INT-MUL and CAP-FOLD refuse).
-% No rewrite with existing features exists.
+% Rendered rules (Marlowe reference semantics, an unpinned reading
+% disclosed in LIMITATIONS.md): the validity interval must be finite,
+% well-formed and not end before the datum minTime, the effective
+% start being max(low, minTime) (fixInterval); before each input the
+% open When is reduced (kept while the effective upper bound is
+% below its timeout, reduced to its continuation once the effective
+% start is at or after it - through the zero-case waits - an
+% ambiguity error when the interval straddles a timeout); the input
+% must then match one case of that When by exact account, party,
+% token and amount, or choice name, owner and bounds; inputs are
+% folded in list order (the bounded fold is unrolled to the longest
+% input chain of the contract, four inputs: any longer list, and any
+% input after Close, rejects); with no input the transaction is
+% accepted only when a timeout reduction happens. Each input needs
+% its acting role's token (parameter roles_currency, also read from
+% the datum params) spent in a transaction input; the paid sums and
+% account refunds are delivered to the role payout outputs
+% (parameter payout_script, inline datum (roles_currency, role
+% name)); continuations carry a MarloweData with the same roles
+% currency, the next stage When timeout and (after the first choice)
+% the chosen first price in the state choices, holding at least the
+% 2000000 minLovelace account plus the margins held; every close
+% refunds that account to the submitter.
 %
-% Net acceptance relation (CLG-17, whole-policy rung (b)): reject-all -
-% strictly stronger than the source. Every context rejects, including
-% every timely funded/choice/settlement transition the source accepts.
-% Must not be deployed in the source's place.
-
-:- module(cu171_marlowe_example_contract_for_difference, [contract_for_difference_spend/1]).
+% Not rendered, disclosed: the When cases and continuation terms of
+% the datum contract (the stage is read from its timeout alone, as
+% in the Karda rendering), the datum state accounts and boundValues
+% beyond the choices values and the submitter account, Merkleized
+% inputs (no case of this contract matches one), and the
+% accounts/payments ledger beyond the transition payouts above.
+:- module(cu171_cfd, [spend/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(cfd_state_v1).
 
-:- plutus(v3).
-:- export_validator(contract_for_difference_spend/1).
+% Deployment bindings: the runtime-minted role currency (:25-32) and
+% the role payout script address are known only at run time
+% (SUB-PARAM-1).
+:- param(roles_currency, bytes).
+:- param(payout_script, script_hash).
 
-% Tag tests consume a tag: in and semidet; the selectors produce the
-% redeemer's constructor tag: out and semidet (LD-D3). The carriers
-% stand for the gapped role-authorization / custody / relock /
-% settlement checks recorded in the header (CLG-17 b).
-:- predicate(party_margin_tag/1).
-:- argument(party_margin_tag/1, 1, integer, in).
-:- determinism(party_margin_tag/1, semidet).
-:- predicate(counterparty_margin_tag/1).
-:- argument(counterparty_margin_tag/1, 1, integer, in).
-:- determinism(counterparty_margin_tag/1, semidet).
-:- predicate(first_price_tag/1).
-:- argument(first_price_tag/1, 1, integer, in).
-:- determinism(first_price_tag/1, semidet).
-:- predicate(second_price_tag/1).
-:- argument(second_price_tag/1, 1, integer, in).
-:- determinism(second_price_tag/1, semidet).
-:- predicate(selected_party_margin/1).
-:- argument(selected_party_margin/1, 1, integer, out).
-:- determinism(selected_party_margin/1, semidet).
-:- predicate(selected_counterparty_margin/1).
-:- argument(selected_counterparty_margin/1, 1, integer, out).
-:- determinism(selected_counterparty_margin/1, semidet).
-:- predicate(selected_first_price/1).
-:- argument(selected_first_price/1, 1, integer, out).
-:- determinism(selected_first_price/1, semidet).
-:- predicate(selected_second_price/1).
-:- argument(selected_second_price/1, 1, integer, out).
-:- determinism(selected_second_price/1, semidet).
-:- predicate(party_margin_deposited/1).
-:- argument(party_margin_deposited/1, 1, tx_info, in).
-:- determinism(party_margin_deposited/1, semidet).
-:- predicate(counterparty_margin_stage_relocked/1).
-:- argument(counterparty_margin_stage_relocked/1, 1, tx_info, in).
-:- determinism(counterparty_margin_stage_relocked/1, semidet).
-:- predicate(counterparty_margin_deposited/1).
-:- argument(counterparty_margin_deposited/1, 1, tx_info, in).
-:- determinism(counterparty_margin_deposited/1, semidet).
-:- predicate(first_price_stage_relocked/1).
-:- argument(first_price_stage_relocked/1, 1, tx_info, in).
-:- determinism(first_price_stage_relocked/1, semidet).
-:- predicate(first_price_reported/1).
-:- argument(first_price_reported/1, 1, tx_info, in).
-:- determinism(first_price_reported/1, semidet).
-:- predicate(second_price_stage_relocked/1).
-:- argument(second_price_stage_relocked/1, 1, tx_info, in).
-:- determinism(second_price_stage_relocked/1, semidet).
-:- predicate(second_price_reported/1).
-:- argument(second_price_reported/1, 1, tx_info, in).
-:- determinism(second_price_reported/1, semidet).
-:- predicate(settlement_paid_and_closed/1).
-:- argument(settlement_paid_and_closed/1, 1, tx_info, in).
-:- determinism(settlement_paid_and_closed/1, semidet).
+:- data m_party/0 = [m_address(data, data) -> constr(0), m_role(bytes) -> constr(1)].
+:- data m_token/2 = [m_token(bytes, bytes) -> constr(0)].
+:- data m_account/2 = [m_account(m_party, m_token) -> constr(0)].
+:- data m_choice_id/2 = [m_choice_id(bytes, m_party) -> constr(0)].
+:- data m_cred/0 = [m_pubkey(bytes) -> constr(0), m_script(bytes) -> constr(1)].
+:- data m_params/1 = [m_params(bytes) -> constr(0)].
+:- data m_state/4 = [m_state(map(m_account, integer), map(m_choice_id, integer), data, integer) -> constr(0)].
+:- data c_head/0 = [c_close -> constr(0), c_when(data, integer, data) -> constr(3)].
+:- data marlowe_data/3 = [marlowe_data(m_params, m_state, data) -> constr(0)].
+:- data m_content/0 = [m_deposit(m_party, m_party, m_token, integer) -> constr(0), m_choice(m_choice_id, integer) -> constr(1), m_notify -> constr(2)].
+:- data m_input/0 = [m_normal(m_content) -> constr(0), m_merkle(m_content, bytes, data) -> constr(1)].
+:- data payout_datum/2 = [payout_datum(bytes, bytes) -> constr(0)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
-% Party margin deposit = Constr 0, counterparty margin deposit =
-% Constr 1, first price report = Constr 2, second price report =
-% Constr 3 (source-appearance order). Tag dispatch follows the FC05/
-% FC06 idiom (CLG-08, CLG-09).
-party_margin_tag(0).
-counterparty_margin_tag(1).
-first_price_tag(2).
-second_price_tag(3).
+spend(script_context(Tx, Redeemer, spending_script(Ref, just(RawDatum)))) :-
+    decode_data(RawDatum, marlowe_data(m_params(Cur), m_state(Accounts, Choices, _, MinTime), Contract)),
+    roles_currency(Cur),
+    decode_data(Redeemer, RawInputs),
+    un_list_data(RawInputs, Inputs),
+    own_script_hash(Tx, Ref, Own),
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(time_bound(Lo, LoC), time_bound(Hi, HiC))),
+    interval_ok(Lo, LoC, Hi, HiC, MinTime),
+    eff_le(Lo, LoC, Hi, HiC),
+    run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract).
 
-selected_party_margin(Action) :-
-    tx_redeemer_constr(Action),
-    party_margin_tag(Action).
+interval_ok(finite(_), _, finite(U), closed_b, MinTime) :-
+    U >= MinTime.
+interval_ok(finite(_), _, finite(U), open_b, MinTime) :-
+    U - 1 >= MinTime.
+eff_le(finite(L), closed_b, finite(U), closed_b) :- L =< U.
+eff_le(finite(L), closed_b, finite(U), open_b) :- L =< U - 1.
+eff_le(finite(L), open_b, finite(U), closed_b) :- L + 1 =< U.
+eff_le(finite(L), open_b, finite(U), open_b) :- L + 1 =< U - 1.
 
-selected_counterparty_margin(Action) :-
-    tx_redeemer_constr(Action),
-    counterparty_margin_tag(Action).
+% The contract continues at the next stage carrying the first-window
+% price P1 in its state choices: a script output at the own hash
+% with the given When timeout whose choices map reads P1 (0 when
+% unset) for the first-window choice of the oracle.
+continues_first(Tx, Own, Cur, Timeout, Held, P1) :-
+    tx_output(Tx, _, Out),
+    out_script_hash(Out, Own),
+    out_inline_datum(Out, D),
+    decode_data(D, marlowe_data(m_params(C2), m_state(_, Ch2, _, _), Contract2)),
+    C2 = Cur,
+    decode_data(Contract2, c_when(_, T2, _)),
+    T2 =:= Timeout,
+    out_lovelace(Out, L),
+    L >= Held,
+    sum_all(V, (map_entry(Ch2, _, m_choice_id(N, PP), V), N = bytes('507269636520696e2066697273742077696e646f77'), PP = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), Tot),
+    Tot =:= P1.
 
-selected_first_price(Action) :-
-    tx_redeemer_constr(Action),
-    first_price_tag(Action).
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1929587625000,
+    length(Inputs, 0),
+    reduced_at(Lo, LoC, MinTime, 1929587625000),
+    refund_paid(Tx, Accounts).
 
-selected_second_price(Action) :-
-    tx_redeemer_constr(Action),
-    second_price_tag(Action).
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1929587625000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    inp_deposit(E0, bytes('5061727479526f6c65546f6b656e'), bytes('5061727479526f6c65546f6b656e'), 20000000),
+    ends_before(Hi, HiC, 1929587625000),
+    role_token_spent(Tx, Cur, bytes('5061727479526f6c65546f6b656e')),
+    continues_to(Tx, Own, Cur, 1961123625000, 22000000).
 
-% Party-margin leg (source :41-50), fail-closed with the expressible
-% fence spelled: the outer when's case is applicable only before its
-% timeout 1929587625000 (:181-182). Batch-8: `From < Timeout` refused
-% (CLOG-LC2-E-PARSE), spelled `From <= 1929587624999` (exact over
-% integers). The PartyRoleToken-authorized deposit of 20000000 ada
-% into the party's own role account and the stage-2 relock ride the
-% stubbed carriers, so this clause yields no solutions (LD-D1).
-contract_for_difference_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(cfd_state_awaiting_party_margin)))
-) :-
-    selected_party_margin(Action),
-    tx_validity_start(TxInfo, From),
-    From <= 1929587624999,
-    party_margin_deposited(TxInfo),
-    counterparty_margin_stage_relocked(TxInfo).
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1929587625000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    inp_deposit(E0, bytes('5061727479526f6c65546f6b656e'), bytes('5061727479526f6c65546f6b656e'), 20000000),
+    ends_before(Hi, HiC, 1929587625000),
+    role_token_spent(Tx, Cur, bytes('5061727479526f6c65546f6b656e')),
+    inp_deposit(E1, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    continues_to(Tx, Own, Cur, 1645590825000, 52000000).
 
-% Counterparty-margin leg (source :53-61), fail-closed with the
-% expressible fence spelled: applicable only before the inner when's
-% timeout 1961123625000 (:179-180); `From <= 1961123624999`.
-contract_for_difference_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(cfd_state_awaiting_counterparty_margin)))
-) :-
-    selected_counterparty_margin(Action),
-    tx_validity_start(TxInfo, From),
-    From <= 1961123624999,
-    counterparty_margin_deposited(TxInfo),
-    first_price_stage_relocked(TxInfo).
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1929587625000,
+    length(Inputs, 3),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    inp_deposit(E0, bytes('5061727479526f6c65546f6b656e'), bytes('5061727479526f6c65546f6b656e'), 20000000),
+    ends_before(Hi, HiC, 1929587625000),
+    role_token_spent(Tx, Cur, bytes('5061727479526f6c65546f6b656e')),
+    inp_deposit(E1, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P1))),
+    N2 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    continues_first(Tx, Own, Cur, 1645590885000, 52000000, P1).
 
-% First-price leg (source :67-74), fail-closed with the expressible
-% window gate and fence spelled: the stage-3 wait's continuation takes
-% over once 1645590825000 <= interval start (gate :64), and the case is
-% applicable only before the stage-4 timeout 2024195625000 (:177-178);
-% `From <= 2024195624999`.
-contract_for_difference_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(cfd_state_awaiting_first_price)))
-) :-
-    selected_first_price(Action),
-    tx_validity_start(TxInfo, From),
-    From >= 1645590825000,
-    From <= 2024195624999,
-    first_price_reported(TxInfo),
-    second_price_stage_relocked(TxInfo).
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1929587625000,
+    length(Inputs, 4),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    list_elem(Inputs, 3, E3),
+    inp_deposit(E0, bytes('5061727479526f6c65546f6b656e'), bytes('5061727479526f6c65546f6b656e'), 20000000),
+    ends_before(Hi, HiC, 1929587625000),
+    role_token_spent(Tx, Cur, bytes('5061727479526f6c65546f6b656e')),
+    inp_deposit(E1, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P1))),
+    N2 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E3, m_normal(m_choice(m_choice_id(N3, PP3), P2))),
+    N3 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP3 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec < 30000000,
+    NeedP is Dec + 20000000,
+    NeedC is 30000000 - Dec,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    refund_paid(Tx, Accounts).
 
-% Second-price leg (source :80-87), fail-closed with the expressible
-% window gate and fence spelled: the stage-5 wait's continuation takes
-% over once 1645590885000 <= interval start (gate :77), and the case is
-% applicable only before the stage-6 timeout 2087267625000
-% (:175-176); `From <= 2087267624999`.
-contract_for_difference_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(cfd_state_awaiting_second_price)))
-) :-
-    selected_second_price(Action),
-    tx_validity_start(TxInfo, From),
-    From >= 1645590885000,
-    From <= 2087267624999,
-    second_price_reported(TxInfo),
-    settlement_paid_and_closed(TxInfo).
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1929587625000,
+    length(Inputs, 4),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    list_elem(Inputs, 3, E3),
+    inp_deposit(E0, bytes('5061727479526f6c65546f6b656e'), bytes('5061727479526f6c65546f6b656e'), 20000000),
+    ends_before(Hi, HiC, 1929587625000),
+    role_token_spent(Tx, Cur, bytes('5061727479526f6c65546f6b656e')),
+    inp_deposit(E1, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P1))),
+    N2 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E3, m_normal(m_choice(m_choice_id(N3, PP3), P2))),
+    N3 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP3 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec >= 30000000,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
 
-% Batch-8 fail-closed stubs (CLG-17 rung b): unsatisfiable bodies, the
-% CU-169 shard-2 precedent. Each carrier yields no solutions.
-party_margin_deposited(_) :- 1 = 0.
-counterparty_margin_stage_relocked(_) :- 1 = 0.
-counterparty_margin_deposited(_) :- 1 = 0.
-first_price_stage_relocked(_) :- 1 = 0.
-first_price_reported(_) :- 1 = 0.
-second_price_stage_relocked(_) :- 1 = 0.
-second_price_reported(_) :- 1 = 0.
-settlement_paid_and_closed(_) :- 1 = 0.
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1929587625000,
+    length(Inputs, 4),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    list_elem(Inputs, 3, E3),
+    inp_deposit(E0, bytes('5061727479526f6c65546f6b656e'), bytes('5061727479526f6c65546f6b656e'), 20000000),
+    ends_before(Hi, HiC, 1929587625000),
+    role_token_spent(Tx, Cur, bytes('5061727479526f6c65546f6b656e')),
+    inp_deposit(E1, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P1))),
+    N2 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E3, m_normal(m_choice(m_choice_id(N3, PP3), P2))),
+    N3 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP3 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc < 20000000,
+    NeedC is Inc + 30000000,
+    NeedP is 20000000 - Inc,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1929587625000,
+    length(Inputs, 4),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    list_elem(Inputs, 3, E3),
+    inp_deposit(E0, bytes('5061727479526f6c65546f6b656e'), bytes('5061727479526f6c65546f6b656e'), 20000000),
+    ends_before(Hi, HiC, 1929587625000),
+    role_token_spent(Tx, Cur, bytes('5061727479526f6c65546f6b656e')),
+    inp_deposit(E1, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P1))),
+    N2 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E3, m_normal(m_choice(m_choice_id(N3, PP3), P2))),
+    N3 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP3 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc >= 20000000,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1929587625000,
+    length(Inputs, 4),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    list_elem(Inputs, 3, E3),
+    inp_deposit(E0, bytes('5061727479526f6c65546f6b656e'), bytes('5061727479526f6c65546f6b656e'), 20000000),
+    ends_before(Hi, HiC, 1929587625000),
+    role_token_spent(Tx, Cur, bytes('5061727479526f6c65546f6b656e')),
+    inp_deposit(E1, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P1))),
+    N2 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E3, m_normal(m_choice(m_choice_id(N3, PP3), P2))),
+    N3 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP3 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 =:= P1,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 20000000),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1961123625000,
+    length(Inputs, 0),
+    reduced_at(Lo, LoC, MinTime, 1961123625000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1961123625000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    inp_deposit(E0, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    continues_to(Tx, Own, Cur, 1645590825000, 52000000).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1961123625000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    inp_deposit(E0, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P1))),
+    N1 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    continues_first(Tx, Own, Cur, 1645590885000, 52000000, P1).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1961123625000,
+    length(Inputs, 3),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    inp_deposit(E0, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P1))),
+    N1 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P2))),
+    N2 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec < 30000000,
+    NeedP is Dec + 20000000,
+    NeedC is 30000000 - Dec,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1961123625000,
+    length(Inputs, 3),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    inp_deposit(E0, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P1))),
+    N1 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P2))),
+    N2 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec >= 30000000,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1961123625000,
+    length(Inputs, 3),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    inp_deposit(E0, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P1))),
+    N1 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P2))),
+    N2 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc < 20000000,
+    NeedC is Inc + 30000000,
+    NeedP is 20000000 - Inc,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1961123625000,
+    length(Inputs, 3),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    inp_deposit(E0, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P1))),
+    N1 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P2))),
+    N2 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc >= 20000000,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1961123625000,
+    length(Inputs, 3),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    list_elem(Inputs, 2, E2),
+    inp_deposit(E0, bytes('436f756e7465727061727479526f6c65546f6b656e'), bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    ends_before(Hi, HiC, 1961123625000),
+    role_token_spent(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P1))),
+    N1 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E2, m_normal(m_choice(m_choice_id(N2, PP2), P2))),
+    N2 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP2 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 =:= P1,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 20000000),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590825000,
+    length(Inputs, 0),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    continues_to(Tx, Own, Cur, 2024195625000, 52000000).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590825000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    continues_first(Tx, Own, Cur, 1645590885000, 52000000, P1).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590825000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P2))),
+    N1 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec < 30000000,
+    NeedP is Dec + 20000000,
+    NeedC is 30000000 - Dec,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590825000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P2))),
+    N1 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec >= 30000000,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590825000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P2))),
+    N1 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc < 20000000,
+    NeedC is Inc + 30000000,
+    NeedP is 20000000 - Inc,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590825000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P2))),
+    N1 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc >= 20000000,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590825000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    reduced_at(Lo, LoC, MinTime, 1645590825000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P2))),
+    N1 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 =:= P1,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 20000000),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2024195625000,
+    length(Inputs, 0),
+    reduced_at(Lo, LoC, MinTime, 2024195625000),
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 20000000),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2024195625000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    continues_first(Tx, Own, Cur, 1645590885000, 52000000, P1).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2024195625000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P2))),
+    N1 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec < 30000000,
+    NeedP is Dec + 20000000,
+    NeedC is 30000000 - Dec,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2024195625000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P2))),
+    N1 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec >= 30000000,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2024195625000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P2))),
+    N1 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc < 20000000,
+    NeedC is Inc + 30000000,
+    NeedP is 20000000 - Inc,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2024195625000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P2))),
+    N1 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc >= 20000000,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2024195625000,
+    length(Inputs, 2),
+    list_elem(Inputs, 0, E0),
+    list_elem(Inputs, 1, E1),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P1))),
+    N0 = bytes('507269636520696e2066697273742077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 >= 0,
+    P1 =< 1000000000,
+    ends_before(Hi, HiC, 2024195625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E1, m_normal(m_choice(m_choice_id(N1, PP1), P2))),
+    N1 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP1 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 =:= P1,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 20000000),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590885000,
+    length(Inputs, 0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    continues_first(Tx, Own, Cur, 2087267625000, 52000000, P1).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590885000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P2))),
+    N0 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec < 30000000,
+    NeedP is Dec + 20000000,
+    NeedC is 30000000 - Dec,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590885000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P2))),
+    N0 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec >= 30000000,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590885000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P2))),
+    N0 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc < 20000000,
+    NeedC is Inc + 30000000,
+    NeedP is 20000000 - Inc,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590885000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P2))),
+    N0 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc >= 20000000,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 1645590885000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    reduced_at(Lo, LoC, MinTime, 1645590885000),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P2))),
+    N0 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 =:= P1,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 20000000),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2087267625000,
+    length(Inputs, 0),
+    reduced_at(Lo, LoC, MinTime, 2087267625000),
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 20000000),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2087267625000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P2))),
+    N0 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec < 30000000,
+    NeedP is Dec + 20000000,
+    NeedC is 30000000 - Dec,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2087267625000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P2))),
+    N0 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P1 > P2,
+    Dec is P1 - P2,
+    Dec >= 30000000,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2087267625000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P2))),
+    N0 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc < 20000000,
+    NeedC is Inc + 30000000,
+    NeedP is 20000000 - Inc,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), NeedC),
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), NeedP),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2087267625000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P2))),
+    N0 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 > P1,
+    Inc is P2 - P1,
+    Inc >= 20000000,
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 50000000),
+    refund_paid(Tx, Accounts).
+
+run(Tx, Own, Cur, Accounts, Choices, Inputs, Lo, LoC, Hi, HiC, MinTime, Contract) :-
+    decode_data(Contract, c_when(_, TT, _)),
+    TT =:= 2087267625000,
+    length(Inputs, 1),
+    list_elem(Inputs, 0, E0),
+    sum_all(VF, (map_entry(Choices, _, m_choice_id(NF, PPF), VF), NF = bytes('507269636520696e2066697273742077696e646f77'), PPF = m_role(bytes('4f7261636c65526f6c65546f6b656e'))), P1),
+    decode_data(E0, m_normal(m_choice(m_choice_id(N0, PP0), P2))),
+    N0 = bytes('507269636520696e207365636f6e642077696e646f77'),
+    PP0 = m_role(bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 >= 0,
+    P2 =< 1000000000,
+    ends_before(Hi, HiC, 2087267625000),
+    role_token_spent(Tx, Cur, bytes('4f7261636c65526f6c65546f6b656e')),
+    P2 =:= P1,
+    role_paid(Tx, Cur, bytes('5061727479526f6c65546f6b656e'), 20000000),
+    role_paid(Tx, Cur, bytes('436f756e7465727061727479526f6c65546f6b656e'), 30000000),
+    refund_paid(Tx, Accounts).
+
+% An input element is a NormalInput IDeposit of Amount ADA from role
+% Party into the account of role Acct; any other shape fails.
+inp_deposit(Raw, Acct, Party, Amount) :-
+    decode_data(Raw, m_normal(m_deposit(A, P, T, Amt))),
+    A = m_role(Acct),
+    P = m_role(Party),
+    T = m_token(bytes(''), bytes('')),
+    Amt =:= Amount.
+
+% The effective closed upper bound (an open bound steps one tick in)
+% is strictly below the timeout: the open When is kept, not reduced.
+ends_before(finite(U), closed_b, T) :- U < T.
+ends_before(finite(U), open_b, T) :- U =< T.
+
+% The effective start (max of the effective lower bound, an open
+% bound stepping one tick in, and the datum minTime) is at or after
+% the timeout: the open When reduces to its continuation.
+reduced_at(L, LoC, MinTime, T) :-
+    (   starts_at_or_after(L, LoC, T)
+    ;   MinTime >= T
+    ).
+
+starts_at_or_after(finite(L), closed_b, T) :- L >= T.
+starts_at_or_after(finite(L), open_b, T) :- L + 1 >= T.
+
+% The role token of the party (a role name under the roles currency)
+% is among the spent transaction inputs.
+role_token_spent(Tx, Cur, Name) :-
+    sum_all(Q, (tx_input(Tx, _, In), in_output(In, Out), out_value_data(Out, V),
+                value_qty(V, Cur, Name, Q)), Total),
+    Total >= 1.
+
+% The payee role is paid at least Amount lovelace at the role payout
+% script, inline datum (roles currency, role name).
+role_paid(Tx, Cur, Name, Amount) :-
+    payout_script(PH),
+    sum_all(L, (tx_output(Tx, _, Out), out_script_hash(Out, PH),
+                out_inline_datum(Out, D),
+                decode_data(D, payout_datum(C, N)), C = Cur, N = Name,
+                out_lovelace(Out, L)), Paid),
+    Paid >= Amount.
+
+% The contract continues at the stage with the given When timeout: a
+% script output at the own hash carries a MarloweData with the same
+% roles currency and that stage contract, holding at least Held
+% lovelace (the 2000000 minLovelace account plus the balances held).
+continues_to(Tx, Own, Cur, Timeout, Held) :-
+    tx_output(Tx, _, Out),
+    out_script_hash(Out, Own),
+    out_inline_datum(Out, D),
+    decode_data(D, marlowe_data(m_params(C2), _, Contract2)),
+    C2 = Cur,
+    decode_data(Contract2, c_when(_, T2, _)),
+    T2 =:= Timeout,
+    out_lovelace(Out, L),
+    L >= Held.
+
+% The close pays the minLovelace account of the submitter (the
+% address ADA account of the datum state, at least 2000000) to the
+% submitter pubkey credential.
+refund_paid(Tx, Accounts) :-
+    map_entry(Accounts, _, m_account(m_address(_, Cred), m_token(bytes(''), bytes(''))), Amt),
+    decode_data(Cred, m_pubkey(Sub)),
+    sum_all(L, (tx_output(Tx, _, Out), out_pkh(Out, Sub), out_lovelace(Out, L)), Paid),
+    Paid >= Amt,
+    Amt >= 2000000.

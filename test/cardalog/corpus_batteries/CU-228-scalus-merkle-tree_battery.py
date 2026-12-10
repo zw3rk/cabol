@@ -35,24 +35,27 @@
 #   row 13: MerkleTree.scala:32-33 (proof length 1: both REJECT)
 #   row 14: MerkleTree.scala:34-35,55 (proof with one extra valid-looking level: both REJECT)
 #   row 15: MerkleTree.scala:34-35 (proof missing its last level: both REJECT)
-#   row 16: MerkleTree.scala:34,42-55 (depth-16 proof (the unrolled bound): both ACCEPT)
+#   row 16: MerkleTree.scala:34,42-55 (depth-16 proof (the former unroll bound): both ACCEPT)
 #   row 17: MerkleTree.scala:35 (depth-16 proof, wrong root: both REJECT)
-#   row 18: MerkleTree.scala:34,42-55 (depth-17 proof beyond the unrolled bound: source ACCEPT; artifact REJECT disclosed)
+#   row 18: MerkleTree.scala:34,42-55 (depth-17 proof, formerly beyond the unrolled bound: both ACCEPT)
 #   row 19: MerkleTree.scala:35 (depth-17 proof, wrong root: both REJECT)
 #   row 20: MerkleTree.scala:31 (empty element: both ACCEPT)
 #   row 21: MerkleTree.scala:31 (512-byte element, depth 4: both ACCEPT)
 #   row 22: MerkleTree.scala:35 (root of 31 bytes never equals the hash: both REJECT)
 #   row 23: MerkleTree.scala:30 (minting purpose (harness spends only): both REJECT)
 #   row 24: MerkleTree.scala:30 (absent datum (harness needs the root): both REJECT)
-"""Battery CU-228-scalus-merkle-tree (PARTIAL; unrolled depth bound disclosed).
+#   row 25: MerkleTree.scala:34,42-55 (depth-100 proof, mixed directions: both ACCEPT)
+#   row 26: MerkleTree.scala:34,42-55 (depth-496 proof, the deepest a 16,384-byte transaction can carry: both ACCEPT)
+#   row 27: MerkleTree.scala:35 (depth-496 proof, wrong root: both REJECT)
+"""Battery CU-228-scalus-merkle-tree (FAITHFUL; accumulating bounded fold).
 
 Oracle: pinned original MerkleTree.scala @ ea3f939b, verifyMembership(root,
 element, proof) (:30-36) with merkleUp (:42-55). The source is a library, so the
 artifact is a spending harness: datum = root bytes, redeemer = Constr 0
 [element, proof]; the harness verdict is "verifyMembership returns Unit". Every
 verdict is computed from the source rules with hashlib.blake2b(digest_size=32).
-The artifact unrolls the walk to 16 levels, so a valid depth-17 proof is the one
-DISCLOSED row (source accepts, artifact rejects, fail-closed).
+The artifact walks the proof with foldl_between/5 (one EForRange, static cap
+4096 levels), so deep proofs (17, 100, 496 levels) agree with the source.
 """
 import hashlib
 import os
@@ -136,10 +139,10 @@ row("proof length 1", "Reject", "Reject", c(r3, E1, b"\x00"), "32-33")
 row("proof with one extra valid-looking level", "Reject", "Reject", c(r3, E1, p3 + b"\x00" + sib(9)), "34-35,55")
 row("proof missing its last level", "Reject", "Reject", c(r3, E1, p3[:66]), "34-35")
 r16, p16 = walk(E1, steps(16))
-row("depth-16 proof (the unrolled bound)", "Accept", "Accept", c(r16, E1, p16), "34,42-55")
+row("depth-16 proof (the former unroll bound)", "Accept", "Accept", c(r16, E1, p16), "34,42-55")
 row("depth-16 proof, wrong root", "Reject", "Reject", c(r0, E1, p16), "35")
 r17, p17 = walk(E1, steps(17))
-row("depth-17 proof beyond the unrolled bound [disclosed]", "Accept", "Reject", c(r17, E1, p17), "34,42-55 unbounded recursion")
+row("depth-17 proof, formerly beyond the unrolled bound", "Accept", "Accept", c(r17, E1, p17), "34,42-55")
 row("depth-17 proof, wrong root", "Reject", "Reject", c(r0, E1, p17), "35")
 re_, pe = walk(b"", steps(2))
 row("empty element", "Accept", "Accept", c(re_, b"", pe), "31")
@@ -150,6 +153,12 @@ row("root of 31 bytes never equals the hash", "Reject", "Reject", c(r3[:31], E1,
 row("minting purpose (harness spends only)", "Reject", "Reject",
     c(r3, E1, p3, purpose="Constr 0 [B #%s]" % CS), "30")
 row("absent datum (harness needs the root)", "Reject", "Reject", c(r3, E1, p3, datum=None), "30")
+
+r100, p100 = walk(E1, steps(100, [(i * 7 + 3) % 5 % 2 for i in range(100)]))
+row("depth-100 proof, mixed directions", "Accept", "Accept", c(r100, E1, p100), "34,42-55")
+r496, p496 = walk(E1, steps(496, [(i * 5 + 1) % 3 % 2 for i in range(496)]))
+row("depth-496 proof, the deepest a 16,384-byte transaction can carry", "Accept", "Accept", c(r496, E1, p496), "34,42-55")
+row("depth-496 proof, wrong root", "Reject", "Reject", c(r0, E1, p496), "35")
 
 if __name__ == "__main__":
     br = [(n, "accept" if o == "Accept" else "reject", "accept" if a == "Accept" else "reject", fed, cmt)

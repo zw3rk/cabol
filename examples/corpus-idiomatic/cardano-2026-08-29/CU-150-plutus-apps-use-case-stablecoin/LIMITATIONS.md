@@ -77,21 +77,13 @@ Lane uncertainties for the reviewer: BankStateV1 is imported per the CU-135/CU-1
 
 ## cardalog
 
-- Nested action tag: SCAction tags (Constr 0/1) live on redeemer field 0; tx_redeemer_constr/1 reads only the constant-0 Input wrapper tag, so no tag goal selects a leg and the FC05/FC06 selected_ idiom is not spelled (it would be a false discriminator); tag facts kept unselected (CU-017 ladder)
-- Oracle verification gapped: verifyEd25519Signature over the redeemer-carried hash/signature vs the deployment PaymentPubKey plus mustIncludeDatumInTxWithHash has no locked relation - oracle_rate_verified/1 carrier, no defining clauses
-- Validity fence not spelled: mustValidateInTimeRange (Interval.from obsTime, 305) is the CLG-16 inclusive family but its bound obsTime is unreachable signed-message payload; folded into the oracle carrier
-- Fee/price/valuation math gapped: calcFees, stablecoinNominalPrice, reservecoinNominalPrice, convert, liabilities, equity, minReserve/maxReserve are Rational arithmetic over the oracle rate - no arithmetic relations on this surface
-- State update + mint gapped: reserves += round(fees + value), circulation deltas, mustMintCurrency (mint field; negative amounts = redemption/burn), continuation value bankReservesValue - carried per leg
-- Post-state guard gapped: checkValidState/isValidState (non-negativity, liabilities/equity, min/max reserve band) runs on the computed NEW state; comparing the spent state's fields would check a state the source does not check - carrier only
-- Deployment parameters (oracle pubkey, fee, reserve ratios, default price, base asset class, token names; makeLift 436) not relocated to the datum (rewritable per transition) and no deployment relations declared (all consumers gapped; no literals fabricated)
-- No final state exists in the source (isFinal _ = False, 363-365, the source's own note) - disclosed, nothing to translate
-- Datum module stablecoin_state_v1 lane-declared in comments only, pending resolvable schema products (A6)
-- Accepted-pending-route (A6): locked-form artifact; today's check route rejects the locked fixture surface (HARNESS.md baseline 2026-09-22); no build/parser/compiler run per the work order - controller verifies
-- Off-chain scope not translated: initialState, machine client, StablecoinSchema/StablecoinError, contract endpoints, checkTransition diagnostics, stableCoins/reserveCoins helpers (CU-148 convention)
-- Minting half is the library forwarding policy (forwardingMintingPolicyHash stored in the datum, initialState 161), not a policy defined in the source file - purpose stays spending, never swapped
-
-Lane uncertainties for the reviewer: The newtype IsData encoding of BC/SC/RC under unstableMakeIsData (bare integer vs wrapped constr) is not pinned; immaterial because all four BankState fields stay schema-checked named ignores. SignedMessage/Observation on-chain encodings live in Oracle.hs (97-101, 111-117), not the translated file; described as nested payload without asserting their constr tags. The nested-tag reading assumes tx_redeemer_constr/1 yields only the top-level redeemer tag (the attested FC05/FC06, CU-142/145/149 reading); if the product surface later exposes nested-constructor views, the two legs could gain real selectors and the kept tag facts would become live. Datum module stablecoin_state_v1 is lane-declared in comments only, pending resolvable schema products (A6). Per the work order no build/parser/compiler was run — route verification is the controller's.
-
+- Wave 3f open-world re-expression (FAITHFUL; was RECORDED-GAP): the bank state machine (Stablecoin.hs:361-373, mkStateMachine Nothing, isFinal constantly False) is one CardaLog spending program; every other purpose has no clause and rejects. 61-row battery (20 accept / 41 reject / 0 disclosed) passes live at default and -O1 with agreement.
+- Parameters: the Stablecoin record (:193-205) is bound whole from the sidecar CU-150-plutus-apps-use-case-stablecoin.params.json (`:- param(sc_params, data)`; deployment re-pins it): oracle key 03a107bf...531b8, fee 1/100, min ratio 3/2, max ratio 10/1, reservecoin default price 1000, base currency (ba*28, BASE), token names SC/RC.
+- Rational arithmetic (:167-260) is exact integer cross-multiplication over sign-normalised (numerator, denominator) pairs; a zero denominator rate rejects (:108). Prices, liabilities, equity and the reserve band (:210-225, :334-349) are compared without division.
+- Rounding (:296, :303) is PlutusTx.Ratio.round (half-even) applied once to fees + price*amount as a single exact fraction; negative ties round to the even neighbour (row 18).
+- Oracle leg (:290): verify_ed25519 over the message hash plus datum equality under that hash in the tx datums; the observed rate/time come from the redeemer-carried observation datum.
+- Off-chain scope not translated: the endpoints, runStep/checkTransition logging (:394-432) and Test-tree material have no on-chain counterpart.
+- Net acceptance relation: equal on the battery classes; no row differs.
 ## r31 (lane 94 r31, B5)
 - Class: RECORDED-GAP stands, gapdemo PASS rows=4.
 - Re-verified on the locked compiler (agent-verify-w1w3 5-row table): ed25519, Rational math, mint settlement relock unspellable; delegation leg reject-all.

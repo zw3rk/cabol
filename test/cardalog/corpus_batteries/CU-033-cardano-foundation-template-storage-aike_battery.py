@@ -14,11 +14,16 @@
 #   redeemer: the source spend handler takes no redeemer branch (hard fail, :11-12)
 #   validator core: spend always fails ('Storage UTxOs are immutable', :12);
 #   non-spending purposes fail (:15-17)
-# WIRE-DATUM: Constr(tags=0;arity=4) (RegistryDatum) @ lib/storage/types.ak:21-26 | none (rows 2-3 datum-less) @ storage.ak:11-12
-# WIRE-REDEEMER: int @ storage.ak:11-12
-#   row 1: storage.ak:11-12 (spending with registry datum: source REJECT)
-#   row 2: storage.ak:11-12 (spending datum-less: source REJECT)
-#   row 3: storage.ak:15-17 (minting purpose: source REJECT)
+# WIRE-DATUM: Constr(tags=0;arity=4) (RegistryDatum) @ lib/storage/types.ak:21-26 | none (row 3 datum-less) @ storage.ak:11-12 | Constr:5:4 (row 4 wrong tag) @ storage.ak:11-12 | Constr:0:1 (row 5 short) @ storage.ak:11-12
+# WIRE-REDEEMER: int @ storage.ak:11-12 | Constr:0:0 (row 6 other redeemer) @ storage.ak:11-12
+#   row 1: storage.ak:11-12 (daily RegistryDatum spend: source REJECT)
+#   row 2: storage.ak:11-12 (monthly RegistryDatum spend: source REJECT)
+#   row 3: storage.ak:11-12 (spending datum-less: source REJECT)
+#   row 4: storage.ak:11-12 (wrong-tag datum: source REJECT)
+#   row 5: storage.ak:11-12 (short datum: source REJECT)
+#   row 6: storage.ak:11-12 (other redeemer: source REJECT)
+#   row 7: storage.ak:15-17 (minting purpose: source REJECT)
+#   row 8: storage.ak:15-17 (rewarding purpose: source REJECT)
 #!/usr/bin/env python3
 """Battery CU-033-cardano-foundation-template-storage-aike (PARTIAL, vacuous match).
 
@@ -58,13 +63,36 @@ def spend_ctx(datum):
     return C.script_context(info, C.i(0), C.spending_script_info(TXID, 0, datum))
 
 
+MONTHLY = C.Constr(0, (C.b(b"snap-id-000000000000000000001"),
+                     C.i(1), C.b(b"commit-00000000000000000000002"), C.i(1700000000000)))
+WRONGTAG = C.Constr(5, (C.b(b"snap-id-000000000000000000001"),
+                     C.i(0), C.b(b"commit-00000000000000000000002"), C.i(1700000000000)))
+SHORT = C.Constr(0, (C.b(b"snap"),))
+
+
+def spend_red(datum, red):
+    info = C.tx_info(inputs=[C.tx_in(TXID, 0, S1, 5_000_000)], signatories=[S1])
+    return C.script_context(info, red, C.spending_script_info(TXID, 0, datum))
+
+
 cases = [
-    ("spending with registry datum (source REJECT; artifact REJECT)",
+    ("daily spend (source REJECT; artifact REJECT)",
      spend_ctx(DATUM), DATUM, C.i(0), "reject", "reject"),  # storage.ak:11-12
+    ("monthly spend (source REJECT; artifact REJECT)",
+     spend_ctx(MONTHLY), MONTHLY, C.i(0), "reject", "reject"),  # storage.ak:11-12
     ("spending datum-less (source REJECT; artifact REJECT)",
      spend_ctx(None), None, C.i(0), "reject", "reject"),  # storage.ak:11-12
+    ("wrong-tag datum (source REJECT; artifact REJECT)",
+     spend_ctx(WRONGTAG), WRONGTAG, C.i(0), "reject", "reject"),  # storage.ak:11-12
+    ("short datum (source REJECT; artifact REJECT)",
+     spend_ctx(SHORT), SHORT, C.i(0), "reject", "reject"),  # storage.ak:11-12
+    ("other redeemer (source REJECT; artifact REJECT)",
+     spend_red(DATUM, C.Constr(0, ())), DATUM, C.Constr(0, ()), "reject", "reject"),  # storage.ak:11-12
     ("minting purpose (source REJECT; artifact REJECT)",
      C.script_context(C.tx_info(), C.i(0), C.minting_script_info(bytes([5]) * 28)),
+     None, C.i(0), "reject", "reject"),  # storage.ak:15-17
+    ("rewarding purpose (source REJECT; artifact REJECT)",
+     C.script_context(C.tx_info(), C.i(0), C.rewarding_script_info()),
      None, C.i(0), "reject", "reject"),  # storage.ak:15-17
 ]
 

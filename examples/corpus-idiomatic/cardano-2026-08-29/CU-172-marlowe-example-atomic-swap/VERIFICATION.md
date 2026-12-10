@@ -39,9 +39,9 @@
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: cardalog check: CLOG-LC2-E-PARSE: examples/corpus-idiomatic/cardano-2026-08-29/CU-172-marlowe-example-atomic-swap/CU-172-marlowe-example-atomic-swap.clog:318:10-318:10: invalid character `<`: expected the `<=` comparison operator
+- exit: 0
+- mechanical state: checked-clean, compiled default + -O1 with the sidecar, 60-row battery PASS (9 accept / 51 reject matched, 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 10 predicate(s))
 
 ## R4-P2 R4P2K provenance
 

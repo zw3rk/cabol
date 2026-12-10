@@ -38,10 +38,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1]` (test/cardalog/corpus_batteries/CU-230-scalus-bilinear-accumulators_battery.py)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: verify_accumulator/1 | clauses: 0
+- mechanical state: checked-clean, compiled default + -O1, 40-row battery PASS (19 accept / 21 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 14 predicate(s))
 
 ## R1 C1 provenance
 

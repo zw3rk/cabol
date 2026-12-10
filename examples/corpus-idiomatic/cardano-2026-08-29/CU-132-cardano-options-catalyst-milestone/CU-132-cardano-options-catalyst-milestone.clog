@@ -8,270 +8,226 @@
 % purpose: spending/minting
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-28
-% lane: w4-cu-0132-cardalog
+% lane: w3f-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
-% Genius Yield options Catalyst M2 (source option.ak) as one CardaLog Horn
-% program under the locked surface. The file carries TWO validators sharing
-% one token-name derivation sha2_256(output_index_byte || tx_id) over a UTxO
-% reference (expected_token_name, option.ak:45-47): (1) the spending
-% validator option_spend(nft_policy_id, fee_config_nft) (option.ak:131-333)
-% governs Execute / Retrieve / CancelEarly over a 9-field inline OptionDatum
-% (types.ak:31-52: ref, token, start, end, cancel_cutoff, deposit, payment,
-% price, seller_key) and an OptionRedeemer (types.ak:58-65); (2) the minting
-% validator option_mint(nft_policy_id, spend_hash) (option.ak:351-429)
-% governs option-token minting/burning.
+% Genius Yield options Catalyst M2 (source aiken/options/validators/option.ak;
+% (:N) below is that pinned file) as one two-purpose CardaLog program: the
+% option_spend validator (:131-333) and the option_mint policy (:351-429),
+% whose compile-time parameters are the union (nft_policy_id, fee_config_nft,
+% spend_hash; the deployment sidecar binds them). Any other purpose is
+% `else fail` (:330, :426) and has no clause.
 %
-% purpose records both purposes the file runs and is preserved, never
-% swapped: spending (option_spend) + minting (option_mint). Subject
-% coverage: the single-artifact lane renders option_spend - the spending
-% boundary the locked head schema narrows exactly; option_mint keeps NO
-% clause and no boundary: no minting-purpose constructor exists in the
-% locked head schema and a spending_script head would swap its purpose and
-% invert the gate (the CU-201/CU-051/CU-056 disposition), so its legs are
-% carried by this header alone.
+% Spend (:131-333): the spent datum is required (:138) and the own input is
+% found by output reference (:159-162). The NFT name is
+% sha2_256(output_index_byte ++ transaction_id) of the datum ref (:45-47).
+%  - Execute{amount} (:168-264): exactly one output at the own address
+%    (find_deposit, :70-76), validity lower bound finite and >= start and
+%    upper bound finite and <= end (:54-68, :173-177; the closed/open flag is
+%    not read), exactly `amount` option tokens burnt (:180-181), the NFT in
+%    the deposit (:184), the inline deposit datum unchanged (:187-194), the
+%    deposit taken <= amount with lovelace taken only when the deposit or
+%    payment asset is ADA (:197-212), payment >= price * amount by
+%    cross-multiplication (:215-222), and the protocol fee (:225-253)
+%    skipped for the ADA sentinel or read from the FIRST reference input
+%    holding exactly one fee-config NFT (:78-98, inline datum, fee_due =
+%    payment * numerator / denominator, fee_paid summed over every output
+%    at the fee address).
+%  - Retrieve (:269-296): NFT burnt (-1), seller signs, lower bound >= end,
+%    and some output pays the seller key.
+%  - CancelEarly (:301-326): seller signs, upper bound <= cancel_cutoff - 1,
+%    every unsold token burnt (deposit quantity, or lovelace minus the
+%    3 ADA minimum for an ADA deposit) and the NFT burnt.
+% Mint (:351-429): the redeemer is the OutputReference; burning (<= 0) is
+% always allowed (:361); minting needs the reference consumed (:381-382),
+% exactly one output at Address(Script(spend_hash), no stake) (:365-385)
+% whose inline datum names the redeemer ref and the minted token (:389-396),
+% the NFT in it (:405) and deposit minus 3 ADA covering the minted amount
+% (:399-411).
 %
-% Source policy of the rendered subject, per redeemer. Execute
-% (option.ak:168-264) demands: the validity window entirely inside
-% [start, end] - lower arm lb >= start (valid_from_at_least, :55-60,
-% applied :173-175) and upper arm ub <= end (valid_until_at_most, :63-68,
-% applied :174-176); exactly -amount option tokens burnt from tx.mint
-% (:180-181); the derived NFT still in the continuing deposit output
-% (:184); that output's inline datum equal to the spent datum (:187-194);
-% deposit_taken <= amount with ADA taken only when deposit or payment is
-% the ADA sentinel - empty policy and empty name (:33-35, :196-212);
-% payment flux >= price * amount by cross-multiplication (:215-222); and
-% the protocol fee - skipped when fee_config_nft is the ADA sentinel
-% (:226-228), else a reference-input fee config (find_fee_config,
-% :79-98) with fee_due = payment * numerator / denominator paid to
-% cfg.fee_address (:230-252). Retrieve (:269-296) demands the NFT burnt
-% (:270-271), the seller's signature (:273), validity from at least end
-% (:276), and an output paying a VerificationKey credential equal to
-% seller_key (:279-288). CancelEarly (:301-326) demands the seller's
-% signature (:302), validity until strictly before cancel_cutoff (:305),
-% all remaining option tokens burnt - remaining deposit read from the own
-% value, lovelace minus option_min_ada = 3_000_000 (:30) under an ADA
-% deposit (:308-313) - and the NFT burnt (:317-318). option_mint
-% (:351-429) allows burning always (:361) and, for positive mints, demands
-% the redeemer UTxO consumed (:381-382), a single deposit output at the
-% derived script address (:364-369, :385) whose inline datum carries
-% od.ref == redeemer and od.token == own class (:389-396), NFT presence
-% and deposit sufficiency above option_min_ada (:399-411), and a positive
-% own mint (:413-414).
-%
-% Redeemer ABI preserved in source declaration order (types.ak:58-65):
-% Execute = Constr 0 (payload amount: Int), Retrieve = Constr 1,
-% CancelEarly = Constr 2. The payload has no locked reading
-% (redeemer-pattern clause heads unattested, CLG-15; the CU-047/CU-055
-% wording), so the tag facts stay bare and no clause binds amount.
-%
-% Locked-surface expressibility (CLG-15). Expressible subset: the
-% spending head narrows the purpose (a non-Spending purpose fails the
-% head match, CLG-03/LD-D1); expect Some(d) = datum_opt (:138) becomes
-% the just-present 9-field datum in the head (Nothing or a malformed
-% datum is ordinary clause failure); the three tags dispatch by the
-% FC05/FC06 tag idiom over tx_redeemer_constr (CLG-08/CLG-09; the
-% pre-lock relation, pending-route); list.has(tx.extra_signatories,
-% seller_key) (:273, :302) is the imported tx_signer/2 relation keyed by
-% the datum's seller_key (CLG-06; the CU-041 key_signed spelling); and
-% valid_from_at_least's closed lower arm lb >= t (:55-60, the source's
-% own helper - inclusive by definition, the CU-112 reading) becomes
-% tx_validity_start(TxInfo, From), From >= Start (Execute :173-175) and
-% From >= End (Retrieve :276). Every other conjunct is a recorded
-% capability gap, never silenced: the tx mint field (unexposed - the
-% CU-084/CU-201 gap; TxInfo field 4) gaps tokens_burnt (:180-181), both
-% nft_burnt checks (:270-271, :317-318), unsold_tokens_burnt (:314-315)
-% and option_mint's minted_amount/check_token_name (:357-358, :413-414);
-% the value algebra (quantity_of/lovelace_of/merge/from_lovelace - no
-% attested form; the CU-010 item-6/CU-095/CU-113 census) gaps
-% nft_in_deposit (:184), the deposit/ADA taken rules (:196-212), the
-% payment flux (:215-217), the fee_paid fold (:238-249) and
-% without_min_ada/has_nft/deposit_sufficient (:399-411); the
-% continuing-output discovery (find_deposit's same-address filter
-% :71-76, applied :169, :385 - no attested relation reads tx outputs;
-% the CU-056/CU-113 record) and the whole-datum equality (:187-194,
-% :389-396) gap same_datum and check_deposit_datum; the tx
-% reference-inputs read (:230, find_fee_config :79-98) is unexposed,
-% gapping the whole fee branch (:225-253) with its OptionFeeConfigDatum
-% schema (types.ak:72-82); the validity UPPER bound has no relation on
-% the locked surface (only tx_validity_start/2 is attested there; the
-% pre-lock tx_validity_lower/1 and tx_validity_strict_after/1 are
-% lower-only; the CU-089 recorded gap), gapping Execute's upper arm
-% (:174-176) and CancelEarly's before_cutoff (:305); the sha2_256/
-% byte-concat token-name derivation (:45-47) has no construct (the
-% CU-108/CU-047 gap shape), gapping the NFT/option asset-class
-% derivations (:152-156, :371-378); address/credential destructuring
-% (the output payment_credential read :279-288; the script-address
-% construction :364-369) is unexposed, gapping funds_to_seller and
-% validator_address; and fee_due's multiplication/division over the
-% computed flux (:236-237) is arithmetic construction beyond ground
-% comparisons (the CU-025/CU-026/CU-205 census).
-%
-% Posture (CLG-17). The three spending legs take rung (a), the default
-% expressible-subset faithful translation: one clause per tag, each
-% demanding exactly the expressible conjuncts above - the tag, the
-% present well-formed datum, and (Execute/Retrieve) the lower-bound time
-% checks and (Retrieve/CancelEarly) the seller-signature check the source
-% states; no signer or validity conjunct the source does not state is
-% added. Net acceptance relation (CLG-17): weaker than the source on all
-% three option_spend legs - a correctly tagged spend over a present,
-% well-formed OptionDatum (with the expressible signer/lower-bound
-% conditions) is accepted without the gapped burn, NFT-carryover,
-% datum-equality, flux, fee, upper-bound and payee-credential conditions,
-% so contexts the source rejects are accepted here; and strictly stronger
-% on option_mint - every context rejects where it would conditionally
-% accept a rule-conforming mint or any burn, and nothing is accepted
-% where the source rejects. Fail-closed there is the faithful posture:
-% accepting without the consumption, deposit-datum and
-% deposit-sufficiency checks would authorize unverified option-token
-% issuance. The error strings ("expected exactly one deposit output",
-% "fee config not in reference inputs") have no Horn spelling; ordinary
-% clause failure is the rejection path. The dead source helper
-% has_required_sigs (:101-119) is called nowhere in the pinned file (the
-% fee-config signatory flow it serves is not in this validator); it has
-% no policy leg and is not translated.
-%
-% Parameters (CLG-19.3): nft_policy_id and fee_config_nft parameterize
-% option_spend (:131); nft_policy_id and spend_hash parameterize
-% option_mint (:351). Every check that would consume them is a recorded
-% gap (and option_mint has no boundary at all), so all are recorded here
-% - not relocated to a datum (the OptionDatum is the option UTxO's own
-% configuration, not the validator's; relocation would change the trust
-% model), not instantiated, with no deployment fact and no policy-id or
-% script-hash hex literal fabricated (CLG-10; the CU-019/CU-051/CU-056/
-% CU-095 parameter disposition). The constants option_min_ada = 3_000_000
-% (:30) and the ADA sentinels ada_policy_id/ada_asset_name = #"" (:33-35)
-% feed only gapped checks; recorded, no dead facts stated (the CU-055
-% skeleton-note precedent).
-%
-% Skeleton notes (CLG-02): the imported datum module option_datum_v1
-% carries the 9-field OptionDatum in source field order (types.ak:31-52);
-% the schema types seller_key as a payment key hash (the only key-hash
-% field - it feeds tx_signer/2), as CU-041/CU-017 do for their ByteArray
-% key fields; ref/token/deposit/payment/price stay single datum fields
-% (their AssetClass/OutputReference/Rational sub-structure feeds only
-% gapped checks; the CU-056 field-typing precedent); datum schema modules
-% are not yet resolvable products at the base commit
-% (accepted-pending-route, A6, CLG-15). traversal_bound is declared
-% because the Retrieve/CancelEarly clauses enumerate signatories via
-% tx_signer/2 (CLG-13; unused bounds are located errors, LD-D2). The tag
-% facts and selected_* relations carry the LD-D3 Prolog-shaped directive
-% declarations (CLG-12: authority-sanctioned supplemental forms,
-% unattested in the canonical .clog sources - noted). Tag numbering
-% follows Aiken constructor declaration order (the CU-056/CU-089
-% convention). Locked-form artifact: accepted-pending-route per A6 (the
-% locked fixture itself fails today's check route; HARNESS.md baseline
-% 2026-09-22; the controller verifies the route; this lane ran no
-% builds, parsers, or compilers).
-
-:- module(cu132_cardano_options_catalyst_milestone, [option_spend/1]).
+% Strict decode note: a strict decode aborts rather than failing, which only
+% matters inside searches; here every `False` and every `fail`/`expect` of
+% the source both reject, so the artifact verdict is the source verdict.
+:- module(cu132_option, [option/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(option_datum_v1).
 
-:- plutus(v3).
-:- export_validator(option_spend/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- param(nft_policy_id, bytes).
+:- param(fee_config_nft, data).
+:- param(spend_hash, bytes).
 
-% OptionRedeemer tags in source declaration order (types.ak:58-65):
-% Execute = 0 (payload amount, unreadable on this surface), Retrieve = 1,
-% CancelEarly = 2. Tag facts are signer-style tests: in and semidet (LD-D3).
-:- predicate(execute_tag/1).
-:- argument(execute_tag/1, 1, integer, in).
-:- determinism(execute_tag/1, semidet).
-:- predicate(retrieve_tag/1).
-:- argument(retrieve_tag/1, 1, integer, in).
-:- determinism(retrieve_tag/1, semidet).
-:- predicate(cancel_early_tag/1).
-:- argument(cancel_early_tag/1, 1, integer, in).
-:- determinism(cancel_early_tag/1, semidet).
-:- predicate(selected_execute/1).
-:- argument(selected_execute/1, 1, integer, out).
-:- determinism(selected_execute/1, semidet).
-:- predicate(selected_retrieve/1).
-:- argument(selected_retrieve/1, 1, integer, out).
-:- determinism(selected_retrieve/1, semidet).
-:- predicate(selected_cancel_early/1).
-:- argument(selected_cancel_early/1, 1, integer, out).
-:- determinism(selected_cancel_early/1, semidet).
+:- data out_ref/2 = [out_ref(bytes, integer) -> constr(0)].
+:- data asset_class/2 = [asset_class(bytes, bytes) -> constr(0)].
+:- data rational/2 = [rational(integer, integer) -> constr(0)].
+:- data option_datum/9 = [option_datum(out_ref, asset_class, integer, integer, integer, asset_class, asset_class, rational, bytes) -> constr(0)].
+:- data option_redeemer/0 = [execute(integer) -> constr(0), retrieve -> constr(1), cancel_early -> constr(2)].
+:- data fee_cfg/5 = [fee_cfg(list(bytes), integer, data, integer, integer) -> constr(0)].
+:- data wcred/0 = [pk_cred(bytes) -> constr(0), sc_cred(bytes) -> constr(1)].
+:- data stake_opt/0 = [some_stake(data) -> constr(0), no_stake -> constr(1)].
+:- data addr/2 = [addr(wcred, stake_opt) -> constr(0)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
-execute_tag(0).
-retrieve_tag(1).
-cancel_early_tag(2).
+% option_spend (option.ak:131-333): the spent datum is required (:138), the
+% own input is found by output reference (:159-162), `else` is fail (:330).
+option(script_context(Tx, Redeemer, spending_script(Ref, just(Datum)))) :-
+    decode_data(Redeemer, R),
+    decode_data(Datum, D),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, Found),
+    Found = OwnRef,
+    in_output(OwnIn, OwnOut),
+    out_address(OwnOut, OwnAddr),
+    out_value_data(OwnOut, OwnVal),
+    leg(Tx, R, D, OwnAddr, OwnVal).
 
-selected_execute(Action) :- tx_redeemer_constr(Action), execute_tag(Action).
-selected_retrieve(Action) :- tx_redeemer_constr(Action), retrieve_tag(Action).
-selected_cancel_early(Action) :- tx_redeemer_constr(Action), cancel_early_tag(Action).
+% option_mint (option.ak:351-429): the minted quantity of the option token
+% named sha2_256(output_index_byte ++ txid) of the redeemer reference
+% (:354-358); burning (<= 0) is always allowed (:361), minting needs the
+% reference consumed, one deposit output at the spend script address with
+% the matching datum, the NFT, and enough deposit (:364-422).
+option(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, out_ref(RTx, RIdx)),
+    cons_byte(RIdx, RTx, Pre),
+    sha2_256(Pre, OptName),
+    tx_mint_qty(Tx, Policy, OptName, Minted),
+    (   Minted =< 0
+    ;   Minted > 0,
+        tx_input(Tx, _, In),
+        in_out_ref_txid(In, RTx),
+        in_out_ref_idx(In, RIdx),
+        spend_hash(SH),
+        count_all(J, (tx_output(Tx, J, O), out_address(O, A), decode_data(A, X), X = addr(sc_cred(SH), no_stake)), 1),
+        tx_output(Tx, _, Dep),
+        out_address(Dep, DA),
+        decode_data(DA, DX),
+        DX = addr(sc_cred(SH), no_stake),
+        out_inline_datum(Dep, Raw),
+        decode_data(Raw, OD),
+        OD = option_datum(out_ref(RTx2, RIdx2), asset_class(TP2, TN2), _, _, _, asset_class(DepP, DepN), _, _, _),
+        RTx2 = RTx,
+        RIdx2 = RIdx,
+        TP2 = Policy,
+        TN2 = OptName,
+        out_value_data(Dep, DepVal),
+        nft_policy_id(NftP),
+        value_qty(DepVal, NftP, OptName, 1),
+        enough(DepVal, DepP, DepN, Minted)
+    ).
 
-% The head exposes the complete outer V3 path used by this validator: the
-% spending purpose and the just-present inline OptionDatum with all nine
-% fields in source order (types.ak:31-52). A Nothing datum, a malformed
-% datum, or a foreign script purpose is ordinary clause failure - the
-% rejection path (CLG-03, LD-D1). Each clause binds exactly the datum
-% fields its leg's expressible conjuncts consume; the rest are named
-% ignores, each checked by its enclosing schema (CLG-04, CLG-05).
+% Deposit quantity after the 3 ADA minimum is set aside covers the minted
+% amount (:399-411).
+enough(V, P, N, M) :-
+    ada_class(P, N), value_lovelace(V, L), Left is L - 3000000, Left >= M.
+enough(V, P, N, M) :-
+    \+ ada_class(P, N), value_qty(V, P, N, Left), Left >= M.
 
-% Execute (option.ak:168-264): the expressible subset is the tag, the
-% present datum and the lower-bound window at start (valid_from_at_least,
-% :173-175). The source states no signer check for this leg. The burn
-% (:180-181), NFT-carryover (:184), datum-equality (:187-194),
-% deposit/ADA-flux (:196-212), payment bound (:215-222), fee (:225-253)
-% and upper-bound (:174-176) conjuncts are recorded capability gaps -
-% this leg is weaker than its source (see header net relation).
-option_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(option_datum(_Ref, _Token, Start,
-                                          _End, _CancelCutoff,
-                                          _Deposit, _Payment, _Price,
-                                          _SellerKey))))
-) :-
-    selected_execute(Action),
-    tx_validity_start(TxInfo, From),
-    From >= Start.
+ada_class(P, N) :- byte_length(P, 0), byte_length(N, 0).
 
-% Retrieve (option.ak:269-296): the expressible subset is the tag, the
-% present datum, the seller's signature (list.has extra_signatories,
-% :273) and the deadline lower bound (valid_from_at_least(tx, end),
-% :276). The NFT burn (:270-271) and the payee VerificationKey-credential
-% check (:279-288) are recorded gaps.
-option_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(option_datum(_Ref, _Token, _Start,
-                                          End, _CancelCutoff,
-                                          _Deposit, _Payment, _Price,
-                                          SellerKey))))
-) :-
-    selected_retrieve(Action),
-    tx_signer(TxInfo, SellerKey),
-    tx_validity_start(TxInfo, From),
-    From >= End.
+% Execute (:168-264).
+leg(Tx, execute(Amount), D, OwnAddr, OwnVal) :-
+    D = option_datum(out_ref(RefTx, RefIdx), asset_class(TokP, TokN), Start, End, _,
+        asset_class(DepP, DepN), asset_class(PayP, PayN), rational(Num, Den), _),
+    cons_byte(RefIdx, RefTx, Pre),
+    sha2_256(Pre, NftName),
+    nft_policy_id(NftP),
+    count_all(I, (tx_output(Tx, I, O), out_address(O, OwnAddr)), 1),
+    tx_output(Tx, _, Dep),
+    out_address(Dep, OwnAddr),
+    out_value_data(Dep, DepVal),
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(time_bound(Lo, _), time_bound(Hi, _))),
+    from_at_least(Lo, Start),
+    until_at_most(Hi, End),
+    tx_mint_qty(Tx, TokP, TokN, Burnt),
+    Burnt =:= 0 - Amount,
+    value_qty(DepVal, NftP, NftName, 1),
+    out_inline_datum(Dep, Raw),
+    decode_data(Raw, D2),
+    D2 = D,
+    value_qty(OwnVal, DepP, DepN, DepBefore),
+    value_qty(DepVal, DepP, DepN, DepAfter),
+    Taken is DepBefore - DepAfter,
+    value_lovelace(OwnVal, AdaBefore),
+    value_lovelace(DepVal, AdaAfter),
+    AdaTaken is AdaBefore - AdaAfter,
+    Taken =< Amount,
+    (   AdaTaken =< 0
+    ;   ada_class(DepP, DepN)
+    ;   ada_class(PayP, PayN)
+    ),
+    value_qty(OwnVal, PayP, PayN, PayBefore),
+    value_qty(DepVal, PayP, PayN, PayAfter),
+    Actual is PayAfter - PayBefore,
+    Actual * Den >= Num * Amount,
+    fee_ok(Tx, Actual, PayP, PayN).
 
-% CancelEarly (option.ak:301-326): the expressible subset is the tag, the
-% present datum and the seller's signature (:302). This leg's whole time
-% gate is the UPPER bound strictly before cancel_cutoff (:305) - no
-% upper-bound validity relation exists on the locked surface (the CU-089
-% gap) - and both burn checks (:314-318) read the gapped mint field.
-option_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(option_datum(_Ref, _Token, _Start,
-                                          _End, _CancelCutoff,
-                                          _Deposit, _Payment, _Price,
-                                          SellerKey))))
-) :-
-    selected_cancel_early(Action),
-    tx_signer(TxInfo, SellerKey).
+% Protocol fee (:225-253): skipped when the fee-config NFT is the ADA
+% sentinel; otherwise the FIRST reference input holding exactly one of the
+% fee NFT carries the config (:78-98).
+fee_ok(_, _, _, _) :-
+    fee_config_nft(F),
+    decode_data(F, asset_class(FP, FN)),
+    ada_class(FP, FN).
+fee_ok(Tx, Actual, PayP, PayN) :-
+    fee_config_nft(F),
+    decode_data(F, asset_class(FP, FN)),
+    \+ ada_class(FP, FN),
+    tx_ref_input(Tx, K, RI),
+    in_output(RI, RO),
+    out_value_data(RO, RV),
+    value_qty(RV, FP, FN, 1),
+    count_all(L, (tx_ref_input(Tx, L, EI), L < K, in_output(EI, EO), out_value_data(EO, EV), value_qty(EV, FP, FN, 1)), 0),
+    out_inline_datum(RO, Raw),
+    decode_data(Raw, fee_cfg(_, _, FeeAddr, FNum, FDen)),
+    (   FNum =< 0
+    ;   FNum > 0,
+        Due is Actual * FNum div FDen,
+        sum_all(Q, (tx_output(Tx, _, FO), out_address(FO, FeeAddr), out_value_data(FO, FV), value_qty(FV, PayP, PayN, Q)), Paid),
+        Paid >= Due
+    ).
 
-% option_mint (option.ak:351-429) - the minting/burning policy - is
-% intentionally given no clause and no boundary here: no minting-purpose
-% constructor exists in the locked head schema and a spending_script head
-% would swap the purpose (the CU-201/CU-051/CU-056 disposition). Its legs
-% are carried by the header; every context rejects where it would
-% conditionally accept (CLG-17, strictly stronger).
+% Retrieve (:269-296).
+leg(Tx, retrieve, D, _, _) :-
+    D = option_datum(out_ref(RefTx, RefIdx), _, _, End, _, _, _, _, Seller),
+    cons_byte(RefIdx, RefTx, Pre),
+    sha2_256(Pre, NftName),
+    nft_policy_id(NftP),
+    tx_mint_qty(Tx, NftP, NftName, Q),
+    Q =:= -1,
+    tx_signed_by(Tx, Seller),
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(time_bound(Lo, _), _)),
+    from_at_least(Lo, End),
+    tx_output(Tx, _, SO),
+    out_pkh(SO, Seller).
+
+% CancelEarly (:301-326).
+leg(Tx, cancel_early, D, _, OwnVal) :-
+    D = option_datum(out_ref(RefTx, RefIdx), asset_class(TokP, TokN), _, _, Cut, asset_class(DepP, DepN), _, _, Seller),
+    cons_byte(RefIdx, RefTx, Pre),
+    sha2_256(Pre, NftName),
+    nft_policy_id(NftP),
+    tx_signed_by(Tx, Seller),
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(_, time_bound(Hi, _))),
+    CutM is Cut - 1,
+    until_at_most(Hi, CutM),
+    unsold_burnt(Tx, OwnVal, DepP, DepN, TokP, TokN),
+    tx_mint_qty(Tx, NftP, NftName, NftBurn),
+    NftBurn =:= -1.
+
+% Finite lower/upper bound comparisons (:54-68): the closed/open flag is
+% not read; a non-finite bound has no clause and fails.
+from_at_least(finite(L), T) :- L >= T.
+until_at_most(finite(U), T) :- U =< T.
+
+% All remaining deposit is burnt as option tokens (:308-315).
+unsold_burnt(Tx, V, DepP, DepN, TokP, TokN) :-
+    ada_class(DepP, DepN), value_lovelace(V, L), Rem is L - 3000000,
+    tx_mint_qty(Tx, TokP, TokN, U), U =:= 0 - Rem.
+unsold_burnt(Tx, V, DepP, DepN, TokP, TokN) :-
+    \+ ada_class(DepP, DepN), value_qty(V, DepP, DepN, Rem),
+    tx_mint_qty(Tx, TokP, TokN, U), U =:= 0 - Rem.

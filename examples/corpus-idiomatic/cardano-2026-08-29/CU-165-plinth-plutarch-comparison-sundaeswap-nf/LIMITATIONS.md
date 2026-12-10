@@ -74,32 +74,9 @@ Lane uncertainties for the reviewer: License recorded exactly as the ask gave it
 
 ## cardalog
 
-- Whole-policy CLG-17(b) fail-closed: settings_policy/1 carries no clause; the acceptance set is empty and the net acceptance relation is strictly STRONGER than the source (every source-accepted context rejects; artifact must not be deployed in the source's place).
-- Minting purpose head is unattested (would-be minting_script/1: 0 code-position occurrences across 137 campaign .clog artifacts; sweep re-run this session), so minting-purpose contexts take rung (b) like the CU-061 mint legs.
-- Own-input outRef scan (Settings.hs:135-150) and first-output selection (174-179) are positional walks with no attested relation — recorded gap, no surrogate substituted.
-- Address/credential equality reads (299-305, 363-377) have no attested relation.
-- Value-minus-lovelace comparison (160-171, 308) has no asset-level value-content relation (CU-161 value-accounting record).
-- Mint-field reads — no-mint zero test (181-184, 309-310) and exactly-one-token shape (329-358) — have no mint relation (CU-084/CU-108 record).
-- PMultisigScript tree interpretation (80-129) inexpressible: self-defined recursion over a datum-carried list is a recorded gap (CU-061 signed_within_threshold ruling); AtLeast's count is pre-lock-only (CLG-11).
-- PBefore/PAfter interval-bound legs (107-126): no upper-bound relation exists; tx_validity_start/2 yields only the closed lower bound (sweep: 0 validity-end/upper relations).
-- PScriptWit withdrawals leg (127-129 over ppairsHasKey 70-78): no withdrawals-field relation (sweep: 0; CU-161 record).
-- Unchanged-field equality across input/output datums (219-221, 270-278) needs the output-datum read over the first output (152-158, 307), itself gapped and unattested as a relation.
-- Boot-UTxO consumption (389-396) has no input-field relation (CU-108 leg-5 record; pre-lock FC04 authority_spent/2 has no locked counterpart).
-- Inline-datum script-output scan (360-380) unattested (gapped by the positional/address/datum gaps).
-- bootUtxo parameter and TokenName "settings" not relocated to a datum and no literal fabricated (CLG-19.3/CLG-10) — their consuming checks are recorded gaps, so no consuming call site exists.
-- settings_datum_v1 is a stand-in import; datum schema modules are named locked-surface imports but not yet resolvable products at the base commit (CLG-15 last row); no head pattern uses it.
-- Only the redeemer tag ladder is retained; no clause selects either tag — a tag-only clause would accept unsigned updates and unverified mints, so it is deliberately omitted.
-- Locked-form artifact accepted-pending-route per A6: per the work order this lane ran no builds, parsers, or compilers (route verification is controller-owned).
-- LD-D3 directive declarations (`:- predicate/1`, `:- argument/4`, `:- determinism/2`, artifact:175-180) for the two tag relations are authority-sanctioned supplemental forms no canonical `.clog` uses yet (CLG-12); the `integer` type atom follows the CU-037/CU-061 spelling (pre-lock FC05 dispatch.clog:7 vocabulary) — pending-route with the whole artifact.
-
-Lane uncertainties for the reviewer: License: BSD-3-Clause recorded verbatim as the controller's row pins it; the pinned snapshot carries no LICENSE file (find -maxdepth 2 -iname '*license*': no match), and this is a W7 user-ruling promotion row, so the license rests on the controller's 2026-09-30 ruling, not a repo file — disclosed per the license caveat. The sibling types file SettingsState.hs (same commit, read-only, off-surface citation per CU-055/CU-161 practice) supplied the declaration orders the pinned source file does not define. The dual-purpose token order 'spending+minting' follows this source's dispatch order (CU-061 wrote its own source's order). Census numbers (137 artifacts; 197 spending_script(/0 minting_script( code-position hits) are this lane's greps run 2026-10-02. Reviewer is queued; no senior review has run — never self-accepted.
-
-
-- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The admin-multisig, unchanged-field, value, no-mint and redeemer legs (Settings.hs:294-323). Value-proven by r31
-  battery CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-settings-admin
-  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Output/ledger traversal and redeemer dispatch cannot be restored on
-  the locked surface, so the artifact now refuses: the honest guard SettingsAdminUpdateHolds[tx;datum]
-  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
-  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.karda line 334); no artifact
-  ships. Battery CU-165-plinth-plutarch-comparison-sundaeswap-nf.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
-  rejection-subset reading of this unit is superseded.
+- Wave 3f open-world re-expression (PARTIAL; was RECORDED-GAP): both purposes of mkSettingsValidator (Settings.hs:408-422) are rendered. Spending (psettingsValidator :294-323): own input by output reference (:135-150), the first tx output as the continuing output (:174-179) at the own input's address (:299-313), value minus lovelace unchanged (:160-171, :308), nothing minted (:181-184, :309-310), SettingsAdminUpdate / TreasuryAdminUpdate datum-field freezes (:198-225, :231-288) behind the admin multisig. Minting (psettingsMintValidator :382-402): exactly one `settings` token under the own policy (:329-358, :387), the boot UTxO consumed (:389-396), the first own-script output carrying an inline datum (:360-380). 54-row battery: 12 accept/accept, 38 reject/reject, 4 disclosed fail-closed; passes live at default and -O1 with agreement.
+- Dropped (disclosed): the AllOf / AnyOf / AtLeast owner trees (:93-106) are data-driven recursion over a datum-carried tree; one composite level costs about 1 MB of UPLC in the current lowering, so a composite admin rejects where the source evaluates it (battery rows 37-39 AllOf/AnyOf/AtLeast with S1 signing, row 41 the empty AllOf, source ACCEPTS, artifact rejects). The rendered owner leaves are Signature (:91-92), Before (:107-116), After (:117-126) and ScriptWit (:127-129). An unknown owner constructor tag aborts, as the source pmatch does.
+- Value-minus-lovelace equality (:160-171) is rendered as a two-way per-(policy, name) quantity agreement over the lovelace-stripped maps, equal to the source's list equality on ledger-canonical (sorted, no zero entry) values; a non-canonical Value is not ledger-reachable.
+- bootUtxo is a `:- param(boot_utxo, data)` sidecar value (CU-165-plinth-plutarch-comparison-sundaeswap-nf.params.json, a TxOutRef instance); deployment re-pins it. The datum and redeemer types live in the sibling SettingsState.hs of the same commit (field order and tags 0..6 / 0,1 pinned there); fields only compared (admins, addresses, fees, extensions) are opaque Data equal under Data equality.
+- Strict datum decode: a malformed unread datum field is not validated; the spent datum must be a 12-field Constr 0 (the source's pmatch reads fields by position).
+- Net acceptance relation: equal on the rendered classes, strictly stronger (reject) on composite-owner multisigs, never weaker.

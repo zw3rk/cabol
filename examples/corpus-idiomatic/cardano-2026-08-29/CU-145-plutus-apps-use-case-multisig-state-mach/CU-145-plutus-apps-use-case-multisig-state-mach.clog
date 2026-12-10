@@ -6,325 +6,299 @@
 % source-sha256: 880bd40f879da21d39881f5ff9152ff61f2f462a7ed75d74673b54a9e6c76b85
 % license: Apache-2.0
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-28
-% lane: w4-cu-0145-cardalog
+% date: 2026-12-10
+% lane: w3f-cardalog-pa (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
-% plutus-apps use-case multisig state machine (source
-% MultiSigStateMachine.hs): an n-out-of-m joint account (source lines
-% 56-68) run as a proposal state machine - participants propose payments
-% and attach signatures over time in separate transactions, with all
-% contract state on-chain (no off-chain communication channel). Params
-% (87-92, makeLift 281) carries the deployed signatory key hashes
-% (mspSignatories) and the required count (mspRequiredSigs); Payment
-% (71-78, unstableMakeIsData 277) is Constr 0 [amount Value, recipient
-% Address, deadline POSIXTime].
+% Multisig state machine (MultiSigStateMachine.hs) spending validator:
+% SM.mkValidator (:249-250) over mkStateMachine Nothing (transition
+% params) isFinal (:243-246). Params (:87-92)
+% is bound whole from the sidecar (`:- param(machine, data)`,
+% SUB-PARAM-1). Only the spending head exists.
 %
-% purpose is spending and is not swapped: the only on-chain script the
-% file defines is typedValidator (252-255), the V2 typed spending
-% validator built from mkValidator (248-250) = SM.mkValidator (machine
-% params, 242-246) over the transition function (194-238) - the state
-% UTXO the machine threads is consumed at this script's address. Any
-% other script purpose is ordinary clause failure of the spending_script
-% head (LD-D1, CLG-03).
+% Wire, from the pinned declarations (unstableMakeIsData; Payment
+% :71-82 with custom Eq :84-86):
+%   Payment Constr 0 [amount Value, recipient Address, deadline]
+%   MSState Holding Constr 0 [] | CollectingSignatures Constr 1
+%     [Payment, List PaymentPubKeyHash] | Finished Constr 2 []
+%     (:95-105)
+%   Input ProposePayment Constr 0 [Payment] | AddSignature Constr 1
+%     [PaymentPubKeyHash] | Cancel Constr 2 [] | Pay Constr 3 []
+%     (:114-127)
+%   Params Constr 0 [List PaymentPubKeyHash, required signatures]
+%   Address Constr 0 [Credential, Maybe StakingCredential]
 %
-% The state datum (MSState, 95-105; unstableMakeIsData 279) is Holding
-% (Constr 0), CollectingSignatures Payment [PaymentPubKeyHash] (Constr 1)
-% or Finished (Constr 2). The imported datum module multisig_state_v1
-% mirrors the source state type in source field order:
-% multisig_state_holding = Constr 0, multisig_state_collecting(payment(
-% Amount, Recipient, Deadline), Collected) = Constr 1 with the nested
-% payment/3 mirroring the source's own MSState-over-Payment nesting, and
-% multisig_state_finished = Constr 2. Finished is declared for type
-% faithfulness, never matched by a head: no transition rule consumes a
-% Finished state (the catch-all, 238) and the machine terminates there
-% (isFinal Finished = True, 244-246; the CU-135/CU-142 Finished
-% convention). The Collected list field stays a named ignore in every
-% head - the schema validates it completely (LD-D1) but no attested
-% relation enumerates a datum list (CLG-15); see the leg records below.
-% The module shape is lane-declared pending resolvable schema products
-% (A6, CLG-15); its name is deliberately distinct from the sibling datum
-% modules (CU-142's game_state_v1, CU-135's auction_state_v1 - different
-% datums: this is the three-state multisig machine).
+% Family oracle for the state-machine wrapper (pinned machinery
+% StateMachine/OnChain.hs:114-141): the spent input is the one whose
+% out-ref is the purpose ref (exactly one). A non-final next state
+% must be carried as the inline datum of some output and the whole
+% own address must be paid at least the transition's new machine
+% value. A final next state requires the transition's new value to
+% be the zero Value (S3) and then checks only the transition
+% constraints. Other outputs' datums are not examined.
 %
-% The redeemer (Input, 114-129; unstableMakeIsData 282) is ProposePayment
-% Payment = Constr 0, AddSignature PaymentPubKeyHash = Constr 1,
-% Cancel = Constr 2, Pay = Constr 3 (declaration order). Tag dispatch
-% follows the FC05/FC06 pre-lock idiom (CLG-08, CLG-09) over
-% tx_redeemer_constr/1 - pending-route on the locked surface; the
-% payload-bearing constructors (ProposePayment's Payment, AddSignature's
-% key) are unreachable because no redeemer-pattern clause head exists
-% (CLG-15; the CU-138/CU-142 record).
+% Transitions (:194-238); every other pair is the catch-all Nothing
+% (:238) and rejects:
+%  - ProposePayment from Holding, only when the amount is covered by
+%    the locked value (isValidProposal, amt `leq` currentValue);
+%    new state CollectingSignatures pmt [], value unchanged.
+%  - AddSignature from CollectingSignatures, only when the key is a
+%    parameter signatory and not already collected; the transaction
+%    must be signed by the key (mustBeSignedBy); new state
+%    CollectingSignatures pmt (pk : pks), value unchanged.
+%  - Cancel from CollectingSignatures: validity from the deadline
+%    (Interval.from); new state Holding, value unchanged.
+%  - Pay from CollectingSignatures, only when enough parameter
+%    signatories appear in the collected list (proposalAccepted);
+%    validity below deadline - 1 (lessThan); the recipient is paid
+%    the amount (mustPayToAddress); new value = current - amount;
+%    next state Finished when the Ada of the new value is zero,
+%    else Holding (:232-234) - and Finished additionally needs the
+%    whole new value zero (S3 above).
 %
-% ProposePayment leg (197-204), CLG-17(b) fail-closed: the guard
-% isValidProposal (164-165) needs the proposal amount against the value
-% currently locked in the spent state UTXO. The amount is redeemer
-% payload (unreachable, CLG-15) and the spent output's own value has no
-% attested read; even the source's tx constraint for this leg is mempty
-% (199) - acceptance rides entirely on the guard plus the generic
-% state-machine machinery (value preservation and the continued-state
-% output at the script's own address), none of which has a locked
-% relation. proposal_within_locked_value/1 carries the guard: declared,
-% no defining clauses.
-%
-% AddSignature leg (205-213), CLG-17(b) fail-closed: the guards
-% isSignatory pk params (153-155) and not (containsPk pk pks) (158-159,
-% 206) plus the constraint mustBeSignedBy pk (207) all consume the key
-% from the redeemer payload (unreachable, CLG-15); the freshness test is
-% negation over the datum's collected-signature list (negation unattested,
-% CLG-15; datum-list membership unattested), and the signer test would be
-% tx_signer/2 against the deployment set - unreachable without the key.
-% signature_addition_authorised/1 carries the guard set: declared, no
-% defining clauses.
-%
-% Cancel leg (214-221), CLG-17(b) fail-closed with the expressible fence
-% spelled: the constraint mustValidateInTimeRange (
-% ValidityInterval.from (paymentDeadline payment)) (215) is Plutus from -
-% a closed lower bound at the datum's deadline, the inclusive family
-% spelled tx_validity_start(TxInfo, From), From >= Deadline (CLG-16; the
-% CU-138 refund-leg mapping of the same helper family, whose deadline
-% there was deployment-fixed while here the deadline is the datum field
-% the proposer wrote). The leg's relock - state back to Holding with the
-% value preserved at the script's own address (217-221 and the generic
-% machinery, mkStateMachine Nothing = no thread token, 244) - has no
-% own-output or value-preservation relation; accepting on the fence alone
-% would let a "cancel" spend the collecting UTXO and walk away with the
-% pooled funds - a drain. collecting_state_relocked/1 carries the relock:
-% declared, no defining clauses.
-%
-% Pay leg (222-237), CLG-17(b) fail-closed: the guard proposalAccepted
-% (176-179) counts deployed signatories present in the datum's collected
-% list against mspRequiredSigs - the membership/enumeration over the
-% datum list has no attested relation (CLG-15; count/2 is also pre-lock
-% only, CLG-11). The constraints ride three gaps: (1)
-% mustValidateInTimeRange (ValidityInterval.lessThan (deadline - 1))
-% (225-227) is an UPPER-bound fence and the locked surface attests only
-% the lower-bound view (the CU-138 Redeem / CU-135 Bid / CU-123 NewBid
-% record) - not approximated with the lower-bound view; (2)
-% mustPayToAddress paymentRecipient paymentAmount (228) with valuePaid's
-% exact vl == valuePaidTo equality (191-192) is an exact multi-asset
-% output check with no attested relation (the CU-123/CU-135
-% declined-partial precedent); (3) newValue = currentValue - amount
-% (229) with the Finished-when-Ada-zero / Holding continuation choice
-% (232-235) is value arithmetic plus own-value inspection with no value
-% relation (the CU-142 record). proposal_acceptance_count_met/1 carries
-% the guard and pay_settlement_honoured/1 carries (1)-(3): all declared,
-% no defining clauses.
-%
-% Net acceptance relation against the source (CLG-17): stronger than the
-% source - every leg's carrier carries no facts, so no clause yields a
-% solution and every admissible context is rejected, including every
-% context the source accepts (a valid proposal, an eligible signature,
-% an after-deadline cancel, a fully signed payout alike); nothing is
-% accepted where the source rejects. Fail-closed is the faithful posture:
-% head+tag acceptance would authorize spending the state UTXO with
-% neither the proposal bound, nor signature eligibility, nor the relock,
-% nor the settlement constraints - drains of the pooled funds (the
-% CU-135 Bid-leg / CU-142 reasoning).
-%
-% Validator parameters (CLG-19.3): the locked surface has no
-% validator-parameter syntax for the applied Params (mkTypedValidatorParam,
-% 252-255). Relocating the signatory set or the threshold into the datum
-% would change the trust model - the datum is written by whoever runs the
-% propose step, so the signatory set must not become proposer-chosen (the
-% CU-144 relocation reasoning). Deployment relations are the right shape,
-% but every guard that would consume them (isSignatory, proposalAccepted)
-% rides a gapped carrier, so they have no call site here - none is
-% declared (the CU-019/CU-137/CU-142 no-call-site posture) and no key or
-% threshold literal is fabricated.
-%
-% No reachable tx_signer/2 goal exists: the only tx-signature check in
-% the source is AddSignature's mustBeSignedBy pk (207) whose key is
-% redeemer payload, and the Pay acceptance is proven by the signatures
-% collected on-chain in the datum, not by tx signers (the Pay transition,
-% 222-237, states no mustBeSignedBy; signature inventory grepped this
-% session). The fixture's traversal_bound/2 line is therefore omitted -
-% an unused bound is a located error (LD-D2; the CU-142/CU-135
-% precedent).
-%
-% Vestigial source helpers: proposalExpired (167-171), valuePreserved
-% (181-186) and valuePaid (188-192) have no call sites in the pinned
-% source (grepped across plutus-use-cases this session - only their
-% definitions match); the generic state-machine validator performs its
-% own value preservation. They are not part of the on-chain policy and
-% are not translated as policy.
-%
-% Off-chain scope: the MultiSigSchema endpoint block (144-149), the
-% contract loop with its five endpoints (262-275), the
-% StateMachineClient assembly (259-260) and MultiSigError (131-142) are
-% off-chain PAB/contract-monad logic with no on-chain locked-surface
-% counterpart (the CU-148 convention, as applied at CU-135/CU-137/
-% CU-138/CU-142); the four clauses below are the complete on-chain
-% translation.
-%
-% Skeleton notes (CLG-02): redeemer tag dispatch follows the FC05/FC06
-% pre-lock idiom (CLG-08, CLG-09) over tx_redeemer_constr/1 - pending-route
-% on the locked surface. Local helper declarations use the LD-D3
-% Prolog-shaped directive forms (CLG-12: authority-sanctioned
-% supplemental, not fixture-attested); the five carriers consume the tx
-% info (in) and have no defining clauses, so they yield no solutions (the
-% CU-123/CU-135/CU-138/CU-142 carrier framing, CLG-17 b). Locked-form
-% artifact: accepted-pending-route per A6 - today's check route still
-% rejects the locked fixture surface (style guide read-first item 1,
-% HARNESS.md baseline 2026-09-22); per the work order this lane ran no
-% builds, parsers, or compilers - the controller verifies.
-
-:- module(cu145_plutus_apps_use_case_multisig_state_mach, [multisig_state_machine_spend/1]).
+% Validity containment follows ValidityInterval.hs:61-110 and
+% V2.hs:88-91 (see the CU-149 port): a from-fence admits +Inf or any
+% finite lower bound at or after the bound at either closure; a
+% lessThan fence admits -Inf upper, finite below the bound at any
+% closure, or equal and open.
+:- module(cu145_multisig, [multisig/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(multisig_state_v1).
 
-:- plutus(v3).
-:- export_validator(multisig_state_machine_spend/1).
+:- param(machine, data).
 
-% ProposePayment = Constr 0, AddSignature = Constr 1, Cancel = Constr 2,
-% Pay = Constr 3 (unstableMakeIsData declaration order, source line 282);
-% all four legs follow the FC05/FC06 tag idiom (CLG-08, CLG-09). Tag
-% tests consume a tag: in and semidet; the selectors produce the
-% redeemer's constructor tag: out and semidet (LD-D3). The five carriers
-% stand for the gapped proposal / signature-eligibility / relock /
-% acceptance-count / settlement checks recorded in the header; they
-% consume the tx info (in) and have no defining clauses, so they yield no
-% solutions (the CU-142 carrier framing, CLG-17 b).
-:- predicate(propose_payment_tag/1).
-:- argument(propose_payment_tag/1, 1, integer, in).
-:- determinism(propose_payment_tag/1, semidet).
-:- predicate(add_signature_tag/1).
-:- argument(add_signature_tag/1, 1, integer, in).
-:- determinism(add_signature_tag/1, semidet).
-:- predicate(cancel_tag/1).
-:- argument(cancel_tag/1, 1, integer, in).
-:- determinism(cancel_tag/1, semidet).
-:- predicate(pay_tag/1).
-:- argument(pay_tag/1, 1, integer, in).
-:- determinism(pay_tag/1, semidet).
-:- predicate(selected_propose_payment/1).
-:- argument(selected_propose_payment/1, 1, integer, out).
-:- determinism(selected_propose_payment/1, semidet).
-:- predicate(selected_add_signature/1).
-:- argument(selected_add_signature/1, 1, integer, out).
-:- determinism(selected_add_signature/1, semidet).
-:- predicate(selected_cancel/1).
-:- argument(selected_cancel/1, 1, integer, out).
-:- determinism(selected_cancel/1, semidet).
-:- predicate(selected_pay/1).
-:- argument(selected_pay/1, 1, integer, out).
-:- determinism(selected_pay/1, semidet).
-:- predicate(proposal_within_locked_value/1).
-:- argument(proposal_within_locked_value/1, 1, tx_info, in).
-:- determinism(proposal_within_locked_value/1, semidet).
-:- predicate(signature_addition_authorised/1).
-:- argument(signature_addition_authorised/1, 1, tx_info, in).
-:- determinism(signature_addition_authorised/1, semidet).
-:- predicate(collecting_state_relocked/1).
-:- argument(collecting_state_relocked/1, 1, tx_info, in).
-:- determinism(collecting_state_relocked/1, semidet).
-:- predicate(proposal_acceptance_count_met/1).
-:- argument(proposal_acceptance_count_met/1, 1, tx_info, in).
-:- determinism(proposal_acceptance_count_met/1, semidet).
-:- predicate(pay_settlement_honoured/1).
-:- argument(pay_settlement_honoured/1, 1, tx_info, in).
-:- determinism(pay_settlement_honoured/1, semidet).
+:- data cred/0 = [key_cred(bytes) -> constr(0), script_cred(bytes) -> constr(1)].
+:- data stake_cred/0 = [stake_hash(cred) -> constr(0), stake_pointer(integer, integer, integer) -> constr(1)].
+:- data maybe_stake/0 = [some_stake(stake_cred) -> constr(0), no_stake -> constr(1)].
+:- data address/2 = [address(cred, maybe_stake) -> constr(0)].
+:- data payment/3 = [payment(map(bytes, map(bytes, integer)), address, integer) -> constr(0)].
+:- data ms_state/0 = [holding -> constr(0), collecting(payment, list(bytes)) -> constr(1), finished -> constr(2)].
+:- data ms_input/0 = [propose(payment) -> constr(0), add_sig(bytes) -> constr(1), cancel -> constr(2), pay -> constr(3)].
+:- data ms_params/2 = [ms_params(list(bytes), integer) -> constr(0)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
-propose_payment_tag(0).
-add_signature_tag(1).
-cancel_tag(2).
-pay_tag(3).
+multisig(script_context(Tx, Redeemer, spending_script(Ref, just(D)))) :-
+    decode_data(D, State),
+    valid_state_keys(State),
+    decode_data(Redeemer, Input),
+    machine(Raw),
+    decode_data(Raw, ms_params(Sigs, Req)),
+    own_out_ref(Tx, Ref, OwnRef),
+    count_all(J, (tx_input(Tx, J, In0), in_out_ref(In0, Got0), Got0 = OwnRef), 1),
+    tx_input(Tx, _, In),
+    in_out_ref(In, Got),
+    Got = OwnRef,
+    in_output(In, OwnOut),
+    out_value_data(OwnOut, Val),
+    out_address(OwnOut, OwnAddr),
+    step(Tx, OwnAddr, Val, State, Input, Sigs, Req).
 
-% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
-selected_propose_payment(Action) :-
-    tx_redeemer_constr(Action),
-    propose_payment_tag(Action).
+% ProposePayment from Holding (:197-204). Non-final.
+step(Tx, OwnAddr, Val, holding, propose(Pmt), _Sigs, _Req) :-
+    Pmt = payment(Amt, _, _),
+    \+ exceeds_amt(Amt, Val),
+    covered_own(Tx, OwnAddr, Val, 0),
+    carries_collecting_empty(Tx, Pmt).
 
-selected_add_signature(Action) :-
-    tx_redeemer_constr(Action),
-    add_signature_tag(Action).
+% AddSignature from CollectingSignatures (:205-213). Non-final.
+step(Tx, OwnAddr, Val, collecting(Pmt, Pks), add_sig(Pk), Sigs, _Req) :-
+    byte_length(Pk, _),
+    list_elem(Sigs, _, Pk),
+    \+ member_of(Pks, Pk),
+    tx_signed_by(Tx, Pk),
+    covered_own(Tx, OwnAddr, Val, 0),
+    carries_add_sig(Tx, Pmt, Pks, Pk).
 
-selected_cancel(Action) :-
-    tx_redeemer_constr(Action),
-    cancel_tag(Action).
+% Cancel from CollectingSignatures (:214-221). Non-final.
+step(Tx, OwnAddr, Val, collecting(Pmt, _), cancel, _Sigs, _Req) :-
+    Pmt = payment(_, _, Deadline),
+    lo_ge(Tx, Deadline),
+    covered_own(Tx, OwnAddr, Val, 0),
+    carries_holding(Tx).
 
-selected_pay(Action) :-
-    tx_redeemer_constr(Action),
-    pay_tag(Action).
+% Pay from CollectingSignatures to Finished (:222-237): the Ada of
+% the new value is zero and the whole new value is zero (S3).
+step(Tx, _OwnAddr, Val, collecting(Pmt, Pks), pay, Sigs, Req) :-
+    Pmt = payment(Amt, Recipient, Deadline),
+    accepted(Sigs, Pks, Req),
+    Fence is Deadline - 1,
+    ub_less(Tx, Fence),
+    covered_typed(Tx, Recipient, Amt),
+    new_ada_zero(Val, Amt).
 
-% ProposePayment (source lines 197-204), fail-closed: the
-% isValidProposal guard (164-165) rides the no-clause carrier, so this
-% clause yields no solutions and the validator rejects every ProposePayment
-% context (LD-D1; net relation in the header). The head exposes the
-% Holding state (Constr 0); the proposal itself is redeemer payload and
-% the locked value has no attested read (see header).
-multisig_state_machine_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(multisig_state_holding)))
-) :-
-    selected_propose_payment(Action),
-    proposal_within_locked_value(TxInfo).
+% Pay from CollectingSignatures to Holding (:222-237): the Ada of
+% the new value is nonzero; the continuation holds the new value.
+step(Tx, OwnAddr, Val, collecting(Pmt, Pks), pay, Sigs, Req) :-
+    Pmt = payment(Amt, Recipient, Deadline),
+    accepted(Sigs, Pks, Req),
+    Fence is Deadline - 1,
+    ub_less(Tx, Fence),
+    covered_typed(Tx, Recipient, Amt),
+    \+ new_ada_zero(Val, Amt),
+    \+ short_new(Tx, OwnAddr, Val, Amt),
+    carries_holding(Tx).
 
-% AddSignature (source lines 205-213), fail-closed: the key is redeemer
-% payload and the eligibility guards (isSignatory 153-155, freshness
-% negation 158-159/206) plus mustBeSignedBy (207) ride the no-clause
-% carrier, so this clause yields no solutions (see header). The head
-% exposes the CollectingSignatures state (Constr 1) with the nested
-% Payment (Constr 0); its fields stay named ignores - this leg reads
-% neither the payment nor the collected list (the schema validates both
-% completely, LD-D1, CLG-05).
-multisig_state_machine_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(multisig_state_collecting(payment(_Amount,
-                                                              _Recipient,
-                                                              _Deadline),
-                                                       _Collected))))
-) :-
-    selected_add_signature(Action),
-    signature_addition_authorised(TxInfo).
+% isValidProposal (:164-165): amt `leq` locked value, per asset.
+exceeds_amt(Amt, Val) :-
+    map_entry(Amt, _, P, Inner),
+    map_entry(Inner, _, T, Q),
+    vtq(Val, P, T, CQ),
+    Q > CQ.
 
-% Cancel (source lines 214-221), fail-closed with the expressible fence
-% spelled: the validity range starts at or after the datum's deadline -
-% mustValidateInTimeRange (ValidityInterval.from deadline) (215) is the
-% inclusive family over the normalized tx_validity_start (CLG-16; see
-% header) - and the Holding relock with preserved value (217-221 plus the
-% generic machinery) rides the no-clause carrier, so this clause yields
-% no solutions (see header).
-multisig_state_machine_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(multisig_state_collecting(payment(_Amount,
-                                                              _Recipient,
-                                                              Deadline),
-                                                       _Collected))))
-) :-
-    selected_cancel(Action),
-    tx_validity_start(TxInfo, From),
-    From >= Deadline,
-    collecting_state_relocked(TxInfo).
+% proposalAccepted (:176-179): the number of parameter signatories
+% contained in the collected list (per signatory entry) reaches the
+% required count.
+accepted(Sigs, Pks, Req) :-
+    count_all(J, (list_elem(Sigs, J, S), member_of(Pks, S)), N),
+    N >= Req.
 
-% Pay (source lines 222-237), fail-closed: the proposalAccepted guard
-% (176-179) and the settlement constraints - the upper-bound fence
-% (225-227), the exact payment to the datum's recipient (228, 191-192)
-% and the value subtraction with the Finished/Holding continuation
-% (229, 232-235) - ride the two no-clause carriers, so this clause yields
-% no solutions (see header). The datum fields stay named ignores: the
-% acceptance count needs datum-list enumeration (unattested, CLG-15) and
-% the payment check has no attested relation.
-multisig_state_machine_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(multisig_state_collecting(payment(_Amount,
-                                                              _Recipient,
-                                                              _Deadline),
-                                                       _Collected))))
-) :-
-    selected_pay(Action),
-    proposal_acceptance_count_met(TxInfo),
-    pay_settlement_honoured(TxInfo).
+member_of(L, X) :-
+    list_elem(L, _, X).
+
+% The derived FromData decodes the collected key list strictly
+% (:95-105): every element must be a byte string.
+valid_state_keys(collecting(_, Pks)) :-
+    count_all(J, (list_elem(Pks, J, K), byte_length(K, _)), N),
+    length(Pks, L),
+    N =:= L.
+valid_state_keys(holding).
+valid_state_keys(finished).
+
+% --- continuation carries (whole-Data equality, elementwise) ---
+
+carries_collecting_empty(Tx, Pmt) :-
+    tx_output(Tx, _, O),
+    out_has_inline_datum(O),
+    out_inline_datum(O, Raw),
+    decode_data(Raw, collecting(Pmt, New)),
+    length(New, 0).
+
+carries_add_sig(Tx, Pmt, Pks, Pk) :-
+    tx_output(Tx, _, O),
+    out_has_inline_datum(O),
+    out_inline_datum(O, Raw),
+    decode_data(Raw, collecting(Pmt, New)),
+    length(Pks, N),
+    length(New, N1),
+    N1 =:= N + 1,
+    list_elem(New, 0, Pk),
+    \+ shifted_mismatch(Pks, New).
+
+shifted_mismatch(Pks, New) :-
+    list_elem(Pks, I, E),
+    J is I + 1,
+    \+ list_elem(New, J, E).
+
+carries_holding(Tx) :-
+    tx_output(Tx, _, O),
+    out_has_inline_datum(O),
+    out_inline_datum(O, Raw),
+    decode_data(Raw, holding).
+
+% --- value coverage at the whole own address ---
+
+% Unchanged machine value: lovelace at least the input lovelace plus
+% Extra (0 on propose/add/cancel), every non-ADA entry re-locked.
+covered_own(Tx, OwnAddr, Val, Extra) :-
+    value_lovelace(Val, InAda),
+    Need is InAda + Extra,
+    sum_all(X, (tx_output(Tx, _, O), out_address(O, A), A = OwnAddr, out_lovelace(O, X)), Have),
+    Have >= Need,
+    \+ short_own(Tx, OwnAddr, Val).
+
+short_own(Tx, OwnAddr, Val) :-
+    map_entry(Val, _, Policy, Inner),
+    map_entry(Inner, _, Token, Qty),
+    \+ ada_token(Policy, Token),
+    sum_all(X, (tx_output(Tx, _, O), out_address(O, A), A = OwnAddr, out_asset(O, Policy, Token, X)), Have),
+    Have < Qty.
+
+% New value current - amount (:229): an asset of either map whose
+% remainder exceeds what the own address is paid.
+short_new(Tx, OwnAddr, Val, Amt) :-
+    map_entry(Val, _, P, Inner),
+    map_entry(Inner, _, T, _),
+    exceeds_new(Tx, OwnAddr, Val, Amt, P, T).
+short_new(Tx, OwnAddr, Val, Amt) :-
+    map_entry(Amt, _, P, Inner),
+    map_entry(Inner, _, T, _),
+    exceeds_new(Tx, OwnAddr, Val, Amt, P, T).
+
+exceeds_new(Tx, OwnAddr, Val, Amt, P, T) :-
+    vtq(Val, P, T, O),
+    vtq(Amt, P, T, K),
+    sum_all(X, (tx_output(Tx, _, O2), out_address(O2, A), A = OwnAddr, out_asset(O2, P, T, X)), Have),
+    Left is O - K,
+    Left > Have.
+
+% mustPayToAddress (:228): every entry of the amount is covered by
+% the outputs at the whole recipient address.
+covered_typed(Tx, Addr, Amt) :-
+    \+ short_pay(Tx, Addr, Amt).
+
+short_pay(Tx, Addr, Amt) :-
+    map_entry(Amt, _, Policy, Inner),
+    map_entry(Inner, _, Token, Need),
+    sum_all(X, (tx_output(Tx, _, O), out_address(O, Raw), decode_data(Raw, Addr), out_asset(O, Policy, Token, X)), Have),
+    Have < Need.
+
+ada_token(Policy, Token) :-
+    byte_length(Policy, Np),
+    Np =:= 0,
+    byte_length(Token, Nt),
+    Nt =:= 0.
+
+% Quantity of (P,T) in a value map; absent reads 0.
+vtq(V, P, T, Q) :-
+    sum_all(X, (map_entry(V, _, P, Inner), token_qty(Inner, T, X)), Q).
+
+token_qty(Inner, T, Q) :-
+    sum_all(X, (map_entry(Inner, _, T, X)), Q).
+
+% Ada of (current - amount) is zero, and every asset cancels: the
+% new Value is zero (:232-234 selection plus the S3 final check).
+new_ada_zero(Val, Amt) :-
+    value_lovelace(Val, VA),
+    value_lovelace(Amt, AA),
+    VA - AA =:= 0,
+    \+ imbalance(Val, Amt).
+
+imbalance(Val, Amt) :-
+    map_entry(Val, _, P, Inner),
+    map_entry(Inner, _, T, _),
+    unbalanced(Val, Amt, P, T).
+imbalance(Val, Amt) :-
+    map_entry(Amt, _, P, Inner),
+    map_entry(Inner, _, T, _),
+    unbalanced(Val, Amt, P, T).
+
+unbalanced(Val, Amt, P, T) :-
+    vtq(Val, P, T, O),
+    vtq(Amt, P, T, K),
+    O =\= K.
+
+% --- validity fences (ValidityInterval.hs:61-110, V2.hs:88-91) ---
+
+% Interval.from deadline (:216).
+lo_ge(Tx, A) :-
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(time_bound(Lo, _), _)),
+    lower_from(Lo, A).
+
+lower_from(pos_inf, _).
+lower_from(finite(V), A) :-
+    V >= A.
+
+% Interval.lessThan (deadline - 1) (:225-227).
+ub_less(Tx, T) :-
+    tx_validity(Tx, Raw),
+    decode_data(Raw, time_interval(_, time_bound(Up, Closure))),
+    upper_before(Up, Closure, T).
+
+upper_before(neg_inf, _, _).
+upper_before(finite(V), _, T) :-
+    V < T.
+upper_before(finite(V), open_b, T) :-
+    V =< T.

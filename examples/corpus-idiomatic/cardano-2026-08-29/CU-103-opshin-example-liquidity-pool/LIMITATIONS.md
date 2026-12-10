@@ -82,23 +82,9 @@ Lane uncertainties for the reviewer: opshin runtime strictness details (KeyError
 
 ## cardalog
 
-- Posture: CLG-17 rung (b) reject-all — export_validator declared, PoolAction tag-fact ladder kept, no entry clause; net acceptance strictly stronger than the source (every context rejects where the source conditionally accepts a license-gated liquidity change, swap, or tally upgrade).
-- Redeemer payload matching (SwapAsset/AddLiquidity/RemoveLiquidity/PoolUpgrade fields) is a capability gap — redeemer-pattern clause heads unattested on the locked surface (CLG-15); constructor ids preserved as facts only.
-- Index-based tx input read and out_ref==purpose assertion (source:620-623) plus the license-input read (:339-341) — no attested relation reads tx inputs (CU-026/CU-113 census).
-- Index-based tx output read (source:625) — no relation exposes script outputs (pre-lock tx_output/2 is payee+lovelace only).
-- LP mint checks exactly-n / exactly-nothing (source:35-55,404-409,492-496,538-542) — tx mint field unexposed (CU-084/CU-104/CU-108/CU-113 disposition).
-- License expiry decode: token-name bytes[16:32] big-endian unsigned_int_from_bytes_big (source:326-330) — no byte-slicing/decode construct (CU-108 name-derivation gap).
-- before_ext validity-range UPPER-bound vs expiry comparison (source:343-345) — no attested relation exposes the upper bound (only tx_validity_start/2 is locked, CLG-07).
-- Liquidity/swap math: Fraction mul/sub/floor/ceil and the x*y=k invariant (source:137-149,361-398,453-489) — arithmetic construction beyond ground comparisons unattested (CU-025/CU-026/CU-205 census).
-- Value algebra add_value/subtract_value/check_greater_or_equal_value (source:24-32,84-134,411-424,498-511,593-595) — no value form on the surface (CU-050/CU-026).
-- Unchanged-address and output-datum==rebuilt-PoolState equalities (source:427-437,513-524,584-592) — addresses/output datums have no attested relations (CU-018/CU-050 sweeps).
-- check_integrity (opshin.std.integrity) on redeemer and datum — no locked counterpart.
-- No datum module imported: PoolState's shape (CONSTR 0; im/up params, global_liquidity_tokens, spent_for) is recorded in the header only (CU-104/CU-113 skeleton precedent).
-- LD-D3 predicate/argument/determinism declarations are authority-sanctioned supplemental forms, not fixture-attested (CLG-12); artifact is accepted-pending-route per A6 — route check not run (forbidden for this lane), controller verifies.
-- Upgrade leg's winning_tally_result is the source's own dummy tally (source:203-221, 'replace with actual tally logic'); translated as pinned, not repaired.
-- Source is explicitly not-for-production (source:2-3,613); preserved as-is with no policy repair.
-
-Lane uncertainties for the reviewer: Posture judgment: every leg (license gate, add/remove/swap/upgrade) rides on tx inputs/mint/outputs reads, value algebra, or fraction arithmetic, so I took CLG-17 rung (b) whole-policy reject-all, following sibling CU-104/CU-113. The unselected tag-fact ladder is CLG-17's named reject-all form and CU-017's leg precedent; a bare no-fact reject-all (CU-104 style) would be an equally acceptable spelling with identical net acceptance (all contexts reject) — the senior reviewer may prefer it. A spending-shell clause (purpose+datum head) was refused per CU-113's fail-open reasoning. The parser route was NOT run: the ask forbids parsers/compilers; the controller verifies; artifact is accepted-pending-route per A6. The source's winning_tally_result is itself a dummy (source:213); translated as pinned, not repaired.
+- Wave 3f open-world re-expression (FAITHFUL; was RECORDED-GAP): the OpShin AMM pool spending validator (liquidity_pool.py) with all four PoolAction arms (SwapAsset :440-524, AddLiquidity/RemoveLiquidity :348-437, PoolUpgrade :527-595), the license validity leg (:326-345, first token name under the license policy, expiry = name bytes 16..32 big-endian, before_ext on the validity upper bound), index wrapping for negative pool/license/tally indices (:610-625), exact-LP-mint and no-LP-mint checks (:35-55), entry-wise output-value coverage (:24-32), and strict typed datum/redeemer decodes carrying check_integrity (:617-619). Floor/ceil Fraction arithmetic is branch-free from the Euclidean div/mod pair (this surface's `div` truncates toward zero); division by zero errors and rejects fail-closed. 106-row battery (20 accept / 86 reject / 0 disclosed) passes live at default and -O1 with agreement.
+- Not claimed: a pool whose token_a equals token_b (the source builds a dict literal with a repeated key, :413-423), a spent output datum that disagrees with the spending purpose datum (the source reads the spent output's datum via own_datum_unsafe, :619; the artifact reads the purpose datum), and license token names shorter than 32 bytes (the source slices defensively in Python; the Plutus slice errors). All battery rows stay inside the claimed region.
+- Net acceptance relation: equal on the battery classes; no row differs.
 
 ## r29 (lane 94, ADDENDUM 16)
 - Class: PARTIAL, rows=6 accepts=0/2 rejects=4/4 dflt_o1_agree=True.

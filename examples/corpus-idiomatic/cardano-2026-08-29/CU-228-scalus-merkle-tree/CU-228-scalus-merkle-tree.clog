@@ -27,20 +27,23 @@
 % function's arguments, :30); the verdict is exactly "verifyMembership
 % returns Unit". Nothing but the three arguments is read.
 %
-% DISCLOSED BOUND. merkleUp is data-dependent recursion (:42-55); CardaLog
-% forbids recursion (CLOG-E2815) and has no fold over bytes with an
-% accumulator, so the walk is statically unrolled to 16 levels (up0..up16,
-% each a distinct predicate). Proofs of depth <= 16 (trees of up to 2^16
-% elements) behave exactly as the source; a valid proof of depth 17 or more
-% is REJECTED here where the source accepts it (fail-closed). The depth-0
-% proof (empty) is valid when root = blake2b_256(element).
+% BOUNDED FOLD. merkleUp is data-dependent tail recursion over the proof
+% offset (:42-55); CardaLog forbids recursion (CLOG-E2815), so the walk is
+% the accumulating bounded fold foldl_between/5 over the level indices
+% 0..Len/33-1, one EForRange whose step (merkle_up/4) is emitted once. The
+% hash is the accumulator, exactly merkleUp's `hash` argument; the offset is
+% 33 * level. The depth-0 proof (empty) is valid when root =
+% blake2b_256(element). The fold has the backend's static cap of 4096
+% levels (a 135,168-byte proof); a transaction carrying a redeemer that
+% large exceeds the 16,384-byte maximum transaction size, so every proof a
+% script can receive is walked in full.
 %
 % Each level picks the parent preimage without branching: with Y = hash ++
 % sibling ++ hash (96 bytes), the slice of 64 bytes at offset 0 is hash ++
 % sibling (direction 0) and at offset 32 is sibling ++ hash (any nonzero
 % direction, as the source's `direction == 0` else-arm, :53-54); the offset is
 % 32 * min(direction, 1) = (direction + 254) div 255 * 32 for a direction byte
-% 0..255. A branch-free level keeps the unrolled code linear in the depth.
+% 0..255.
 :- module(cu228_merkle_tree, [verify/1]).
 :- use_module(cardano_plutus_v3).
 
@@ -54,265 +57,18 @@ verify(script_context(_, Redeemer, spending_script(_, just(Raw)))) :-
     byte_length(Proof, Len),
     Rem is Len mod 33,
     Rem =:= 0,
-    up0(Leaf, Proof, 0, Len, Root).
+    Last is Len div 33 - 1,
+    foldl_between(merkle_up(Proof), 0, Last, Leaf, Computed),
+    Computed = Root.
 
-up0(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up0(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
+% One merkleUp level (:50-55): direction byte, 32-byte sibling, parent hash.
+merkle_up(Proof, Level, H, Parent) :-
+    Off is Level * 33,
+    index_byte(Proof, Off, Dir),
     O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
+    slice_bytes(Proof, O1, 32, Sib),
     append_bytes(H, Sib, HS),
     append_bytes(HS, H, Y),
     Start is (Dir + 254) div 255 * 32,
     slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up1(Parent, P, Next, End, Root).
-
-up1(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up1(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up2(Parent, P, Next, End, Root).
-
-up2(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up2(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up3(Parent, P, Next, End, Root).
-
-up3(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up3(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up4(Parent, P, Next, End, Root).
-
-up4(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up4(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up5(Parent, P, Next, End, Root).
-
-up5(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up5(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up6(Parent, P, Next, End, Root).
-
-up6(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up6(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up7(Parent, P, Next, End, Root).
-
-up7(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up7(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up8(Parent, P, Next, End, Root).
-
-up8(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up8(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up9(Parent, P, Next, End, Root).
-
-up9(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up9(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up10(Parent, P, Next, End, Root).
-
-up10(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up10(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up11(Parent, P, Next, End, Root).
-
-up11(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up11(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up12(Parent, P, Next, End, Root).
-
-up12(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up12(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up13(Parent, P, Next, End, Root).
-
-up13(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up13(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up14(Parent, P, Next, End, Root).
-
-up14(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up14(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up15(Parent, P, Next, End, Root).
-
-up15(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-up15(H, P, Off, End, Root) :-
-    Off < End,
-    index_byte(P, Off, Dir),
-    O1 is Off + 1,
-    slice_bytes(P, O1, 32, Sib),
-    append_bytes(H, Sib, HS),
-    append_bytes(HS, H, Y),
-    Start is (Dir + 254) div 255 * 32,
-    slice_bytes(Y, Start, 64, Cat),
-    blake2b_256(Cat, Parent),
-    Next is Off + 33,
-    up16(Parent, P, Next, End, Root).
-
-up16(H, _, Off, End, Root) :-
-    Off =:= End,
-    H = Root.
-
+    blake2b_256(Cat, Parent).

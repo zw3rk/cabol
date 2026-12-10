@@ -95,18 +95,10 @@ Lane uncertainties for the reviewer: aiken_scott_utils (keyan-m/aiken-scott-util
 
 ## cardalog
 
-- Whole body of both source helpers is below the locked expressive subset: transaction-level inputs/outputs/redeemers enumeration with positional list.at access (source :39,:113-114) has no attested locked-surface relation — not rendered (CLG-15).
-- Payment-credential equality Script(spending_script_hash) (source :25,:34) and the per-spent-input credential expect (:115-116) read address internals with no attested relation — not rendered.
-- ScriptPurpose Spend(_) filtering with stake-credential matching (source :80-98) has no redeemer-access relation on the locked surface — not rendered.
-- Higher-order validation_logic and spend_redeemer_coercer_and_stake_credential_extractor callbacks (source :23,:40,:75-77,:88-90) have no Horn spelling (call/1 excluded, CLG-15) — not rendered (CU-086's recorded disposition for validator_function).
-- Caller-supplied indices (generic Pairs<Int,Int>, source :19,:69) and the ascending-pair discipline i==in1 && in1>in0 && out1>out0 (source :38,:112) have no declarable form and no ground bindings to compare — not rendered.
-- Completeness aborts (more script UTxOs than pairs :36, leftover pairs :54, too many indices :109, leftover redeemers :130) have no countable relation over inputs/redeemers — not rendered.
-- Net acceptance (CLG-17): against any consumer validator built on these helpers the entry accepts a strict superset — strictly weaker, no leg stronger; against the library module itself no acceptance relation exists to compare — recorded deviation, not silence.
-- Parameters spending_script_hash, stake_script_hash, indices, redeemers, coercer, validation_logic are recorded, not relocated to a datum (datum-agnostic library, no expressible call site) and no constant fabricated (CLG-10/CLG-19).
-- Entry named one_to_one/1 after the source section heading 'One-to-One' (:7); neither helper is individually exported — no library/module-of-functions form exists on the surface.
-- Locked-form artifact declared accepted-pending-route per A6; the route check was not run in-lane (compiler runs out of lane scope) — controller verifies.
-
-Lane uncertainties for the reviewer: Posture: the bare-accept boundary shell follows the accepted same-repo library precedents (CU-084/086/089 cardalog, read this session) and matches this unit's pascard/abas siblings; the CLG-17 rung-(b) fail-closed alternative (no satisfying clause) was considered but would diverge from the unit's cross-language posture — controller reconciles if it disagrees. Entry name one_to_one/1 derives from the source section heading, not a function name; flagged for senior review. Pre-lock relations (tx_redeemer_constr/1, tx_output/2) were deliberately not used to partially spell the redeemer/output legs: idiom-only, and none reaches transaction-level redeemers or positional access. Locked-form status: today's check route rejects locked forms (HARNESS.md baseline 2026-09-22); per lane constraints I ran no compiler/parser, so A6 accepted-pending-route is asserted, not exercised — the controller verifies.
+- Wave 3f open-world re-expression (PARTIAL): one_to_one_no_redeemer (multi-utxo-indexer.ak:18-56) is rendered as a spending consumer with spending_script_hash = the own script hash and validation_logic = constant true. The foldl4 walk is rendered as its logical condition: equal count of own-script inputs and plan pairs, every pair at an own-script input position with an existing non-negative output position, strict ascent of both components against the previous pair. 19-row battery (7 accept / 12 reject), all matched live at default and -O1; the oracle is a literal port of the original walk.
+- Instantiated, not library policy: validation_logic (:23, :40) has no Horn spelling; the artifact pins the constant-true callback.
+- Not rendered: one_to_one_with_redeemer (:68-132) needs an iterable tx-redeemers view (Spend-purpose filter through a caller coercer callback); the surface has only the first-match tx_redeemer_lookup/3 and the backend IR has no redeemers collection.
+- The index plan is carried as IndexPlan(Pairs) = Constr 0 [Map] because a bare Pairs redeemer cannot be destructured on this surface; the library takes indices as a plain argument, so the carrier is a consumer choice. aiken_scott_utils.list.foldl4 is not part of the pinned file; the walk is read as a left fold that fails early.
 
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 

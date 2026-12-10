@@ -76,19 +76,9 @@ Lane uncertainties for the reviewer: License recorded exactly as given (unknown)
 
 ## cardalog
 
-- Redeemer payload (BaseSpendRedeemer's claimed withdrawal-index Integer, :786-791) has no attested locked spelling (CLG-15 redeemer-pattern row); only the frozen tag facts SpendViaGlobal=0/SpendViaSeize=1 are kept
-- TxInfo withdrawals field (:810) has no attested cardalog relation; no surrogate substituted (the CU-084/CU-083 sweep record)
-- Positional list indexing (pdropList + phead, :819) has no Horn spelling
-- Claimed/witnessed credential equality (:818-821) has no surface vocabulary; globalCred/seizeCred/protocolParamsCS are unrelocatable deployment parameters with no expressible call site; no hex literal fabricated (CLG-10/CLG-19.3)
-- Reject-all posture (CLG-17): export_validator declared, tag facts kept, NO clause selects either; net acceptance strictly stronger than source — accepts nothing where the source conditionally accepts a delegation-witnessed spend; not deployable in the source's place
-- Both rewarding validators (mkProgrammableLogicGlobal :1283-1389, mkProgrammableSeize :1405-1446) unrendered: no rewarding purpose constructor (would-be withdraw_script/1, CU-085/CU-083 record); their full policies carried by header prose, disclosed not dropped (A2)
-- Value aggregation and lower-bound containment over inputs/outputs (:374-519, :597-752) beyond attested count/2, sum/3 (CLG-11); reference-input indexing (:912-926, :1425), mint-field classification (:1073-1123) and pairing/delta walks (:1573-1689) all gapped
-- No datum module imported (rendered endpoint reads no script datum; CU-052/CU-084 posture); no traversal_bound declared (no clause enumerates signatories; unused bounds are located errors, LD-D2/CLG-13)
-- Source validator's two credential parameters map onto the one ground V3 context argument of export_validator/1 (nominal arity change, LD-D1; CU-083 note)
-- Accepted-pending-route per A6: locked-form artifact not run through any check route (interlock forbids builds/parsers in this lane; the controller verifies)
-- License recorded verbatim as 'unknown' per the row's empty record (user-ruling W7 promotion) — never invented, upgraded, or omitted
-
-Lane uncertainties for the reviewer: License: the corpus record is empty (W7 user-ruling promotion); recorded verbatim as 'unknown' per the ask's caveat and disclosed in the header — never invented or upgraded. Purpose token spelled 'spending/rewarding (…)' to match the sibling .abas artifact in the same unit directory; cardalog precedent CU-083 used 'spending+withdrawal' — vocabulary differs across units, semantics identical (V3 Rewarding). Posture call: I chose reject-all (CU-017/CU-052 pattern) over CU-083's weaker-boundary head fact because this validator HAS a concrete acceptance relation (witnessed == claimed) and is the security linchpin (:754-782); a senior reviewer may weigh the library-like reading differently. Checks actually run this session: shasum -a 256 on the source (passed, exact match) and grep form checks on my artifact; the cardalog check route was NOT run (interlock: no builds/parsers; controller verifies), so accepted-pending-route per A6 is claimed, not route-verified.
+- Wave 3f open-world re-expression (FAITHFUL; was RECORDED-GAP): the base validator mkProgrammableLogicBase (ProgrammableLogicBase.hs:793-821) on all six purposes (the source never inspects ScriptInfo). The claimed credential is globalCred (SpendViaGlobal, Constr 0) or seizeCred (SpendViaSeize, Constr 1), bound as bytes hashes from the sidecar CU-160-wsc-programmable-token-proof-of-concept.params.json (verdict-equivalent to the source's Data equality: a key credential with the same hash does not match a script credential, :820-821). The witnessed credential is the withdrawal key at the redeemer index (:819); a negative index reads entry 0 (dropList), a past-end index errors. The datum is unread. 21-row battery (8 accept / 13 reject / 0 disclosed) passes live at default and -O1 with agreement.
+- Scope: the withdraw-zero stake validators mkProgrammableLogicGlobal (:1283-1389) and mkProgrammableSeize (:1405-1446) are separate endpoints of the pinned file and are not rendered. Stated limit: the redeemer decode is strict (one Integer field), where the source reads only the first field and ignores extras.
+- Net acceptance relation: equal on the battery classes; no row differs.
 
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 

@@ -41,18 +41,11 @@ Lane uncertainties for the reviewer: Purpose token 'none (library module)' follo
 
 ## cardalog
 
-- blake2b_256 hashing unexpressible: no hash facility on any .clog surface (sweep of 108 accepted artifacts' code lines: zero blake/keccak)
-- lengthOfByteString/indexByteString/sliceByteString/appendByteString unexpressible: no bytestring length/index/slice/append forms attested
-- mod-33 proof-length gate unexpressible: no modulo, no arithmetic relation, equality/unification in zero accepted code lines
-- merkleUp recursion unexpressible: unrestricted recursion excluded (CLG-15); traversal_bound/2 bounds imported relations, not hand-written walks
-- direction branch unexpressible: if-then-else excluded (CLG-08); alternative clauses cannot recover gapped derivation legs
-- root equality unexpressible: no computable left side once hash/walk are gapped
-- require message strings (source :33,:35) dropped: no message channel (CU-227 precedent)
-- no purpose rendered: source declares none; fabricating spending/minting narrowing refused (CU-227 no-purpose-swap rule)
-- divergence from CU-084/085/086 cardalog shell posture and from all three sibling lanes disclosed in header for controller reconciliation
-- parser/compiler route NOT run (ask forbids; controller verifies): accepted-pending-route per A6, HARNESS.md baseline 2026-09-22
-
-Lane uncertainties for the reviewer: 1. Posture judgment: the ask's precedent line names the CU-084/085/086/087 same-repo posture, whose cardalog form is an accept-every-spending-context shell; I refused it on its own recorded rationale (those modules impose no concrete policy of their own — this one's algorithm is concrete and inline) and followed the cardalog family's whole-policy reject-all precedent (CU-104/CU-108/CU-227) as CLG-17(c) forbids fail-open for a policy whose whole point is rejection. Reviewer may prefer no-export (the karda sibling's reading) — both are CLG-17-permitted; my reasons for export+no-clause are in the header. 2. Sibling lanes diverge (adabasic always-reject spending, karda no-export, pascard bare-accept); disclosed for CLG-18 controller reconciliation. 3. coverage.jsonl was not found in the campaign tree; lane id w5-cu-0228-cardalog follows the accepted W5 cardalog convention (w5-cu-0143-cardalog et al.). 4. Depth-0 membership (empty proof, root=blake2b_256(element)) is my reading of source :33-34,:48 — corroborated by the adabasic sibling's independent statement.
+- Wave 3f (FAITHFUL on the corpus harness): merkleUp (MerkleTree.scala:42-55) is rendered as the accumulating bounded fold foldl_between/5 over the proof levels (one EForRange; the step predicate is emitted once). The hash chain is the accumulator, exactly merkleUp's `hash` argument; no unrolling, so the former 16-level cap is gone (battery row 18, a valid depth-17 proof, now ACCEPTS like the source).
+- Residual static bound, ledger-unreachable: the fold has the backend cap of 4096 levels (a 135,168-byte proof). A redeemer that large exceeds the 16,384-byte maximum transaction size, so every proof a script can receive (at most 496 levels) is walked in full; battery rows cover depth 0, 1, 3, 16, 17, 100 and 496. A proof wider than the cap would fail closed at run time where the source would keep recursing. No battery row differs from the source.
+- Harness, not the original: the library has no validator entry, so the datum (root bytes) and redeemer (Constr 0 [element, proof]) wire is the corpus harness convention for verifyMembership(root, element, proof) (:30-36). The harness verdict is verifyMembership returning Unit.
+- require message strings (source :33,:35) are not carried: a failed require is a rejection, as on every CardaLog artifact.
+- 27-row battery (11 accept, 16 reject), live at default and -O1 with agreement.
 
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 

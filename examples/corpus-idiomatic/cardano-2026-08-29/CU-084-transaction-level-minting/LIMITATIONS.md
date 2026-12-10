@@ -25,17 +25,7 @@ Lane uncertainties for the reviewer: Parser/compiler not run by the authoring la
 
 ## cardalog
 
-- No locked-surface relation exposes the tx-level redeemers list, so validate_mint's positional check (list.at index + ScriptPurpose == Mint(policy), tx-level-minter.ak:33,35) is unexpressible — dropped from the clause, recorded (CLG-15).
-- No locked-surface relation exposes the tx mint field, so assets.tokens extraction (:37) and validate_mint_minimal's non-emptiness test (:45-47) are unexpressible — dropped, recorded (CLG-15).
-- The higher-order mint_validator parameter (fn(Redeemer, Dict<AssetName,Int>) -> Bool, :29) has no Horn spelling (call/1 excluded, CLG-15) — the pattern is not instantiated with concrete mint-side logic.
-- The minting-purpose head constructor (V3 Mint(PolicyId); would-be minting_script/1) is unattested — the minting-policy half of the coupled pattern is not translated; the entry covers the spending half only (CU-005 precedent).
-- Semantics widening: the exported gate accepts every spending-purpose context, whereas the source additionally required the paired mint to execute — acceptance is strictly wider than source (recorded per A2, never silenced).
-- Source is a parameterized library (no concrete policy hash, datum, redeemer payload, signer, or deadline): nothing fabricated (A7); mint_script_hash and mint_validator remain documented parameters, not source facts.
-- CLG-02 skeleton omissions are intentional: no datum-module import (library is datum-agnostic; _Datum named ignore) and no traversal_bound (no signer enumeration; unused bounds are LD-D2 located errors).
-- Entry arity is 1 (one ground context argument, LD-D1) versus the source function's arity 5 — nominal mapping; source args are carried by the context schema and documented parameters.
-- Accepted-pending-route (A6): locked-surface forms; the cardalog check route was NOT run per lane rules (no parsers/compilers) — controller verifies.
-
-Lane uncertainties for the reviewer: purpose token: chose minting+spending (CU-005 precedent) because the pattern IS the endpoint coupling; the exported entry is the spending half — a reviewer preferring bare 'spending' should flag it. The empty-body fact clause is my rendering of 'expressible subset = empty conjunction'; if the controller deems the gap disqualifying, the CLG-15 disposition record is controller-owned — the artifact still documents the boundary head. _Datum as a bare variable at the spending_script datum position has no direct fixture precedent (nearest: whole-field named ignores _Redeemer/_TxOutRef); it matches just/nothing and stays schema-checked (LD-D1). Whether the future cardano_plutus_v3 product names a minting purpose constructor minting_script/1 is unverified; I did not use or invent it. Check route not run (lane forbids parsers/compilers); accepted-pending-route per A6.
+- Wave 3f re-derivation (class stays PARTIAL): validate_mint_minimal is rendered (8-row battery); validate_mint/5 (tx-level-minter.ak:24-40) stays unrendered. It reads the transaction redeemers pair list positionally (list.at(redeemers, mint_redeemer_index), key == Mint(mint_script_hash)); the surface only has the first-match key lookup tx_redeemer_lookup/3, which would accept an index naming another pair, and a positional view needs a redeemers collection in the backend IR (Cardano_ir.collection has none, outside src/cardalog). It also applies a caller callback (:29) with no Horn spelling.
 
 ## karda
 

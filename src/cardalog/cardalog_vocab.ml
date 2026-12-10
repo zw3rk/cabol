@@ -137,6 +137,33 @@ let builtin name arity =
   | "proposing_idx", 2 -> bi [ B_tx; B_either IR.TInt ]
   | "map_keys", 2 -> bi [ B_in; B_pattern ]
   | "map_entries", 2 -> bi [ B_in; B_pattern ]
+  (* Wave 3f: bounded integer ranges (EForRange) and value-map
+     projections (EValueQty, EValueLovelace). [between/3] yields each
+     integer [I] in [[Lo], [Hi]]; it is a generator (usable bare or as
+     the head of [sum_all/3]/[count_all/3]). The static backend cap is
+     [Cardano_ir.max_for_range_bound]; a wider dynamic range fails
+     closed at run time. [value_qty/4] reads one token quantity out of
+     an arbitrary value map (an input value via [out_value_data/2], the
+     mint via [tx_mint_data/2]); [value_lovelace/2] reads the ADA
+     quantity. Map folds ([sum_all]/[count_all] over [map_entry/4])
+     lower via [EMapFold]. *)
+  | "between", 3 ->
+      bi ~generator:true [ B_in; B_in; B_either IR.TInt ] (* [Lo..Hi] inclusive *)
+  | "value_qty", 4 -> bi [ B_in; B_in; B_in; B_either IR.TInt ]
+  | "value_lovelace", 2 -> bi [ B_in; B_either IR.TInt ]
+  (* Wave 3f: [foldl_between(Step, Lo, Hi, V0, V)] is [foldl/4] over the
+     integers [Lo..Hi] of [between/3]: [Step] names a user predicate
+     [Step(Extra..., I, Acc0, Acc1)] (a det function; the closure is
+     [step(Extra...)]). It lowers to one [EForRange] under the static
+     cap, so an accumulating walk (hash chain, cursor) needs no
+     recursion. The checker and lowering special-case it (the closure is
+     not a value argument); the signature only registers the name. *)
+  | "foldl_between", 5 ->
+      bi [ B_pattern; B_in; B_in; B_in; B_pattern ]
+  (* [foldl_list(Step, List, V0, V)]: the same accumulating fold over a
+     list value; [Step(Extra..., I, Elem, Acc0, Acc1)] also receives the
+     zero-based index and the element. One structural [EFold]. *)
+  | "foldl_list", 4 -> bi [ B_pattern; B_in; B_in; B_pattern ]
   (* Wave 3d-3: ledger generators for bounded structural folds. *)
   | "tx_cert", 3 ->
       bi ~generator:true [ B_tx; B_either IR.TInt; B_either IR.TOpaqueData ]

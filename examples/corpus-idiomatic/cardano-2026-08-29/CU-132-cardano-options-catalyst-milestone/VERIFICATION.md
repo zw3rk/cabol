@@ -39,10 +39,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1] --params CU-132-cardano-options-catalyst-milestone.params.json` (test/cardalog/corpus_batteries/)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: option_spend/1 | clauses: 9
+- mechanical state: checked-clean, compiled default + -O1, 59-row battery PASS (17 accept / 42 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (multi:Spending+Minting, 8 predicate(s))
 
 ## R1 A1 provenance
 

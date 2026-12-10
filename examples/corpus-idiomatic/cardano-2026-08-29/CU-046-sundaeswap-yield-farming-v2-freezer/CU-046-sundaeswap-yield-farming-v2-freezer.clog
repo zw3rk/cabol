@@ -8,7 +8,7 @@
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-30
-% lane: w7-cu-0046-cardalog
+% lane: w3f-cardalog (v0.2.0 open-world re-expression)
 % reviewer: queued (a senior review is pending; you never self-accept)
 %
 % SundaeSwap Yield Farming v2 freezer (source freezer.ak; (:N) below is
@@ -21,104 +21,247 @@
 % transaction's extra signatories and its validity range. purpose:
 % spending - pinned in-file by the row's own test scaffold,
 % ScriptContext(tx, transaction.Spend(out_ref)) (:66); the purpose is
-% preserved, never swapped, and any other script purpose fails the
-% spending_script head as ordinary clause failure (LD-D1, CLG-03).
+% preserved, never swapped, and any other script purpose has no clause
+% and rejects.
 %
-% Datum ABI: StakeDatum {owner: MultisigScript, data: Data} (:9-12). The
-% owner's sundae/multisig module is a dependency, not part of the pinned
-% file (aiken.lock pins SundaeSwap-finance/aicone at "main", no commit
-% hash); the pinned repo's own off-chain mirror types/multisig.go:12-19
-% lists the variant set the freezer walks - Signature/AllOf/AnyOf/
-% AtLeast/Before/After, no withdrawal leg, consistent with the 3-argument
-% satisfied call (:27-31) - and the corpus's same-library SundaeSwap copy
-% grounds the leaf semantics: Signature(kh) is satisfied iff
-% list.has(signatories, key_hash), the validity range unused
-% (extracted-contracts/GH-0147/lib/sundae/multisig.ak:27-28; off the
-% pinned path and hash, cited for ABI facts only - the pascard CU-046
-% sibling cites the same copy). The library pin's unversioned "main" is
-% recorded provenance uncertainty; the composite arms' exact semantics do
-% not affect this artifact, which drops the whole composite class (below).
+% Datum ABI, pinned by the freezer's own compiled blueprint (plutus.json
+% definitions - the compile-time wire view of the aicone revision the
+% freezer built against): StakeDatum (freezer.ak:9-12) = Constr 0 with two
+% fields, owner (MultisigScript) and data (opaque Data); MultisigScript =
+% six constructors, no withdrawals arm: 0 Signature(key_hash: ByteArray),
+% 1 AllOf(scripts), 2 AnyOf(scripts), 3 AtLeast(required: Int, scripts),
+% 4 Before(time: Int), 5 After(time: Int) - consistent with the 3-argument
+% satisfied call (owner, extra_signatories, validity_range) at :27-31. The
+% corpus-vendored later aicone revision (lib/sundae/multisig.ak) keeps the
+% first indices identical and is the semantics reference for the arms
+% (satisfied, multisig.ak:21-63): the Signature leaf is
+% list.has(signatories, key_hash) (:28); Before/After compare the validity
+% range's upper/lower bound with the non-finite arm False (:44-59).
+% ctx.transaction.extra_signatories is the V3 TxInfo signatories and
+% ctx.transaction.validity_range is the V3 validity interval.
 %
-% Expressibility ruling (CLG-17). The composite tree legs - AllOf/AnyOf/
-% AtLeast over sub-scripts, Before/After over the validity range - are
-% data-driven script evaluation: no locked construct walks a carried
-% script tree (no recursion, no disjunction, no threshold aggregate over
-% a datum-carried structure; CLG-15; the CU-061 datum-carried-multisig
-% record; the Before arm would also need the range's upper bound,
-% unattested on this surface - the CU-138/CU-135/CU-123 record). The
-% Signature leaf IS the expressible subset: key-hash membership in the
-% transaction's signatories is exactly the imported tx_signer/2 relation
-% (CLG-06; Aiken extra_signatories is the ledger signatories field, the
-% txSignedBy class). So the datum module stake_datum_v1 types owner as a
-% payment key hash - the CU-017/CU-157 datum-coarsening convention - and
-% the single clause below is that membership. A composite-owner datum is
-% never a 28-byte key hash, so it fails the typed datum binding and
-% rejects: fail-closed for that class, a disclosed liveness loss, never a
-% silence; nothing is fabricated to carry the tree (CLG-15, A7).
+% Rendered semantics (multisig.satisfied, multisig.ak:21-63). The
+% Signature leaf (:28) is key-hash membership in the transaction's
+% signatories, exactly tx_signed_by/2 (Aiken extra_signatories is the
+% ledger signatories field). The Before/After leaves (:44-59) are
+% raw-bound fences over tx_validity/2, exact on closed/open flags with the
+% non-finite arms rejecting, as the source does. AllOf (list.all), AnyOf
+% (list.any) and AtLeast (required <= list.count) evaluate the datum-carried
+% tree. The source recurses over a tree of unbounded depth; a Horn program
+% must stay statically bounded, so the tree is evaluated by a fixed unrolling
+% to three composite levels below the root (the owner_d0 .. owner_d3 chain
+% at the end of the file). A composite node nested deeper has no arm and
+% rejects fail-closed, so beyond that depth the artifact rejects where the
+% source evaluates the tree; that class is disclosed in LIMITATIONS.md,
+% never silenced.
 %
-% The data field is never read on-chain ("NOTE: Unused", :14) and stays
-% an opaque schema-checked position bound as the named ignore _Data
-% (CLG-05; the CU-143/CU-149 opaque-position convention); nothing is
-% fabricated for it. The Delegation record (program: String, pool_ident:
-% ByteArray, weight: Int, :15-19) is declared-but-unused intended payload
-% for that field - no leg reads it in this file, it is not on-chain
-% policy, and it is not translated. The redeemer is Void and never read
-% (:24): _Redeemer is a named ignore, no tag facts and no dispatch (the
-% CU-144 unused-redeemer precedent). The validator proper states no
+% The spent datum arrives inline or by hash (the ledger resolves either to
+% the witnessed datum). The spent output is found by output reference and
+% its OutputDatum destructured: the inline shape runs directly, the hash
+% shape resolves through tx_datum_by_hash/3, and a missing datum rejects on
+% both sides. The data field is never
+% read on-chain ("NOTE: Unused", :14) and stays an opaque position. The
+% Delegation record (:15-19) is declared-but-unused intended payload for
+% that field - no leg reads it, it is not on-chain policy, and it is not
+% translated. The redeemer is Void and never read (:24): any redeemer value
+% is accepted where the datum and context check out. The validator states no
 % validity fence of its own - the range is handed to the tree evaluation,
-% and the Signature leaf ignores it - so no validity relation is spelled
-% and none is invented (CLG-07; CLG-16 pins nothing here: the source
-% calls no time-fence helper in the validator body). The commented-out
-% test scaffold and its compiler-bug TODO (:35-69) are not on-chain
-% policy and are not translated. The source pins no key hash, deadline,
-% or amount literal - none is added (CLG-10).
-%
-% Net acceptance relation against the source (CLG-17): on the
-% Signature-leaf datum class the relation is equal - the datum-supplied
-% key must sign the transaction, the same field and membership the source
-% demands, and the leaf consults neither the range nor the redeemer here
-% or there; on every configuration the coarsened datum binding cannot
-% carry (AllOf/AnyOf/AtLeast composites, Before/After-fenced owners) the
-% artifact is strictly stronger - those datums reject at the typed datum
-% binding while the source conditionally accepts them. No transaction is
-% accepted that the source would reject: the artifact is never weaker.
-%
-% License disclosure: the corpus record for this row is empty; the work
-% order pins the value above as "unknown" and it is recorded exactly as
-% given (W7 user-ruling promotion, disclosed in the lane record).
-%
-% Skeleton notes (CLG-02): the datum module stake_datum_v1 mirrors the
-% source record in source field order (owner, data) as the lane-declared
-% stand-in pending resolvable schema products (A6, CLG-15); its name is
-% deliberately distinct from sibling datum modules (CU-145's
-% multisig_state_v1, CU-157's yield_farming_datum_v1 - different
-% datums). traversal_bound/2 is declared because the clause enumerates
-% signatories (CLG-13); the bound is the fixture's structural
-% signatories_of(1), no numeric cap (LD-D1). Locked-form artifact:
-% accepted-pending-route per A6 - today's check route still rejects the
-% locked fixture surface (style guide read-first item 1, HARNESS.md
-% baseline 2026-09-22); per the work order this lane ran no builds,
-% parsers, or compilers - the controller verifies.
-
-:- module(cu046_sundaeswap_yield_farming_v2_freezer, [can_unlock/1]).
+% and the Signature leaf ignores it. The commented-out test scaffold and its
+% compiler-bug TODO (:35-69) are not on-chain policy and are not
+% translated. The source pins no key hash, deadline, or amount literal -
+% none is added.
+:- module(cu046_freezer, [can_unlock/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(stake_datum_v1).
 
-:- plutus(v3).
-:- export_validator(can_unlock/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- data multisig_sig/1 = [multisig_sig(bytes) -> constr(0)].
+:- data multisig_allof/1 = [multisig_allof(list(data)) -> constr(1)].
+:- data multisig_anyof/1 = [multisig_anyof(list(data)) -> constr(2)].
+:- data multisig_atleast/2 = [multisig_atleast(integer, list(data)) -> constr(3)].
+:- data multisig_before/1 = [multisig_before(integer) -> constr(4)].
+:- data multisig_after/1 = [multisig_after(integer) -> constr(5)].
+:- data stake_datum/2 = [stake_datum(data, data) -> constr(0)].
+:- data out_datum/0 = [no_out_datum -> constr(0), hash_out_datum(bytes) -> constr(1), inline_out_datum(data) -> constr(2)].
+:- data tx_out/4 = [tx_out(data, data, out_datum, data) -> constr(0)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
-% The head exposes the complete outer V3 path used by this validator: the
-% spending purpose, the present datum (a Nothing datum fails the just(...)
-% head match - ordinary clause failure is the rejection path, CLG-03),
-% and the StakeDatum shape with the owner field bound for the signer
-% relation. The output reference, redeemer and data positions are named
-% ignores, checked completely by their enclosing schemas (LD-D1, CLG-05).
-can_unlock(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(stake_datum(Owner, _Data))))
-) :-
-    tx_signer(TxInfo, Owner).
+% The spent output is resolved by output reference (find_input) and its
+% OutputDatum destructured: inline runs directly, hash resolves through the
+% witnessed datums, and a missing datum has no clause and rejects, as the
+% source datum-decode failure does. Any other script purpose has no clause
+% and rejects.
+% The redeemer is Void and unread, but the purpose is spending: the datum
+% is the spent input's witnessed datum. Any other script purpose has no
+% clause and rejects.
+can_unlock(script_context(Tx, _, spending_script(Ref, _))) :-
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, R),
+    R = OwnRef,
+    in_output(OwnIn, OwnOut),
+    decode_data(OwnOut, tx_out(_, _, Slot, _)),
+    tx_validity(Tx, RawV),
+    decode_data(RawV, time_interval(Lo, Hi)),
+    with_slot(Tx, Lo, Hi, Slot).
+
+% The spent datum arrives inline or by hash (the ledger resolves either to
+% the witnessed datum); a missing datum has no clause and rejects, as the
+% source datum decode failure does.
+with_slot(Tx, Lo, Hi, inline_out_datum(Raw)) :-
+    decode_data(Raw, stake_datum(OwnerRaw, _)),
+    owner_d0(Tx, Lo, Hi, OwnerRaw).
+with_slot(Tx, Lo, Hi, hash_out_datum(Hash)) :-
+    tx_datum_by_hash(Tx, Hash, just(Raw)),
+    decode_data(Raw, stake_datum(OwnerRaw, _)),
+    owner_d0(Tx, Lo, Hi, OwnerRaw).
+with_slot(_, _, _, no_out_datum) :-
+    1 = 0.
+
+% The owner is a datum-carried MultisigScript tree (multisig.satisfied,
+% multisig.ak:21-63). A Horn program cannot recurse over data of unbounded
+% depth (loops stay statically bounded), so the tree evaluation is unrolled
+% to a fixed number of composite levels: owner_d0 evaluates the root,
+% owner_dK a node K levels below it, and the deepest level owner_d3 has no
+% composite clause, so a composite node nested more than 3 levels below the
+% root has no arm and rejects fail-closed (disclosed, never an accept).
+% Each level dispatches by constructor tag first: a strict decode aborts
+% the whole script (UPLC error, no backtracking), so decoding each arm in
+% turn would abort on the first tag mismatch instead of trying the next
+% arm. Tags 0/4/5 are the leaves, 1/2/3 the composites; a tag outside
+% 0..5 has no arm and fails cleanly (rejecting here, where the source
+% aborts on an unknown constructor). A malformed owner aborts at
+% un_constr_tag or at the per-arm decode, as the source decode failure does.
+% The raw validity bounds are decoded once at the entry and handed down, and
+% the three composite arms share ONE call of the next level (the backend
+% inlines helper calls, so each extra call site multiplies the program size
+% by the unroll depth).
+owner_d0(Tx, Lo, Hi, OwnerRaw) :-
+    un_constr_tag(OwnerRaw, Tag),
+    node_d0(Tx, Lo, Hi, Tag, OwnerRaw).
+
+% Signature leaf (multisig.ak:28): the datum key is among the signatories.
+node_d0(Tx, _, _, 0, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_sig(Key)),
+    tx_signed_by(Tx, Key).
+% Before leaf (multisig.ak:44-51): the raw upper bound ends before t.
+node_d0(_, _, Hi, 4, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_before(T)),
+    before_ok(Hi, T).
+% After leaf (multisig.ak:52-59): the raw lower bound starts at or after t.
+node_d0(_, Lo, _, 5, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_after(T)),
+    after_ok(Lo, T).
+% Composite node (tags 1 AllOf, 2 AnyOf, 3 AtLeast): the child list is the
+% last constructor field; the count of satisfied children is taken in one
+% fold and compared per tag in enough/4.
+node_d0(Tx, Lo, Hi, Tag, OwnerRaw) :-
+    Tag >= 1, Tag =< 3,
+    composite_shape(Tag, OwnerRaw),
+    un_constr_fields(OwnerRaw, Fs),
+    Idx is Tag // 3,
+    list_elem(Fs, Idx, ListRaw),
+    un_list_data(ListRaw, Scripts),
+    count_all(I, (list_elem(Scripts, I, E), owner_d1(Tx, Lo, Hi, E)), C),
+    length(Scripts, Total),
+    enough(Tag, Fs, C, Total).
+
+owner_d1(Tx, Lo, Hi, OwnerRaw) :-
+    un_constr_tag(OwnerRaw, Tag),
+    node_d1(Tx, Lo, Hi, Tag, OwnerRaw).
+
+% Signature leaf (multisig.ak:28): the datum key is among the signatories.
+node_d1(Tx, _, _, 0, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_sig(Key)),
+    tx_signed_by(Tx, Key).
+% Before leaf (multisig.ak:44-51): the raw upper bound ends before t.
+node_d1(_, _, Hi, 4, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_before(T)),
+    before_ok(Hi, T).
+% After leaf (multisig.ak:52-59): the raw lower bound starts at or after t.
+node_d1(_, Lo, _, 5, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_after(T)),
+    after_ok(Lo, T).
+% Composite node (tags 1 AllOf, 2 AnyOf, 3 AtLeast): the child list is the
+% last constructor field; the count of satisfied children is taken in one
+% fold and compared per tag in enough/4.
+node_d1(Tx, Lo, Hi, Tag, OwnerRaw) :-
+    Tag >= 1, Tag =< 3,
+    composite_shape(Tag, OwnerRaw),
+    un_constr_fields(OwnerRaw, Fs),
+    Idx is Tag // 3,
+    list_elem(Fs, Idx, ListRaw),
+    un_list_data(ListRaw, Scripts),
+    count_all(I, (list_elem(Scripts, I, E), owner_d2(Tx, Lo, Hi, E)), C),
+    length(Scripts, Total),
+    enough(Tag, Fs, C, Total).
+
+owner_d2(Tx, Lo, Hi, OwnerRaw) :-
+    un_constr_tag(OwnerRaw, Tag),
+    node_d2(Tx, Lo, Hi, Tag, OwnerRaw).
+
+% Signature leaf (multisig.ak:28): the datum key is among the signatories.
+node_d2(Tx, _, _, 0, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_sig(Key)),
+    tx_signed_by(Tx, Key).
+% Before leaf (multisig.ak:44-51): the raw upper bound ends before t.
+node_d2(_, _, Hi, 4, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_before(T)),
+    before_ok(Hi, T).
+% After leaf (multisig.ak:52-59): the raw lower bound starts at or after t.
+node_d2(_, Lo, _, 5, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_after(T)),
+    after_ok(Lo, T).
+% Composite node (tags 1 AllOf, 2 AnyOf, 3 AtLeast): the child list is the
+% last constructor field; the count of satisfied children is taken in one
+% fold and compared per tag in enough/4.
+node_d2(Tx, Lo, Hi, Tag, OwnerRaw) :-
+    Tag >= 1, Tag =< 3,
+    composite_shape(Tag, OwnerRaw),
+    un_constr_fields(OwnerRaw, Fs),
+    Idx is Tag // 3,
+    list_elem(Fs, Idx, ListRaw),
+    un_list_data(ListRaw, Scripts),
+    count_all(I, (list_elem(Scripts, I, E), owner_d3(Tx, Lo, Hi, E)), C),
+    length(Scripts, Total),
+    enough(Tag, Fs, C, Total).
+
+owner_d3(Tx, Lo, Hi, OwnerRaw) :-
+    un_constr_tag(OwnerRaw, Tag),
+    node_d3(Tx, Lo, Hi, Tag, OwnerRaw).
+
+% Signature leaf (multisig.ak:28): the datum key is among the signatories.
+node_d3(Tx, _, _, 0, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_sig(Key)),
+    tx_signed_by(Tx, Key).
+% Before leaf (multisig.ak:44-51): the raw upper bound ends before t.
+node_d3(_, _, Hi, 4, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_before(T)),
+    before_ok(Hi, T).
+% After leaf (multisig.ak:52-59): the raw lower bound starts at or after t.
+node_d3(_, Lo, _, 5, OwnerRaw) :-
+    decode_data(OwnerRaw, multisig_after(T)),
+    after_ok(Lo, T).
+
+% The strict wire shape of each composite arm (arity and field types).
+composite_shape(1, Raw) :- decode_data(Raw, multisig_allof(_)).
+composite_shape(2, Raw) :- decode_data(Raw, multisig_anyof(_)).
+composite_shape(3, Raw) :- decode_data(Raw, multisig_atleast(_, _)).
+
+% AllOf (list.all): every child satisfied, the empty list is True.
+% AnyOf (list.any): at least one child satisfied, the empty list is False.
+% AtLeast(required, scripts): the satisfied count reaches the requirement.
+enough(1, _, C, Total) :- C =:= Total.
+enough(2, _, C, _) :- C >= 1.
+enough(3, Fs, C, _) :- list_elem(Fs, 0, ReqRaw), un_i_data(ReqRaw, Req), C >= Req.
+
+% Before: the raw upper bound ends before t; non-finite upper bounds
+% reject, as the source does.
+before_ok(time_bound(finite(U), closed_b), T) :- U =< T.
+before_ok(time_bound(finite(U), open_b), T) :- U < T.
+
+% After: the raw lower bound starts at or after t; non-finite lower bounds
+% reject, as the source does.
+after_ok(time_bound(finite(L), closed_b), T) :- L >= T.
+after_ok(time_bound(finite(L), open_b), T) :- L > T.

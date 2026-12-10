@@ -54,14 +54,9 @@ Lane uncertainties for the reviewer: Two judgment calls the W5 senior reviewer m
 
 ## cardalog
 
-- Whole policy inexpressible: every construct of both functions is gapped (pairing builtins, curve-element types, list indexing, tuple projection, fold recursion, coefficient arithmetic) — CLG-17 rung (a) has no content.
-- Posture is CLG-17(b) reject-all: strictly stronger than the source; the artifact must not be deployed in the source's place as a functioning accumulator gate.
-- Accepted-pending-route per A6: no parser, compiler, or check route run by this lane (forbidden); the controller owns route verification.
-- One entry covers both source functions via a single clause-less export; per-function entries would be redundant under reject-all.
-- G2Accumulator.scala (same pinned library trio) is not this unit's pinned source and is not translated.
-- Reviewer token left 'queued' per CLG-19.1; no LIMITATIONS.md written by the lane (registry/limitations assembly is controller-owned, L-7).
-
-Lane uncertainties for the reviewer: Posture divergence with the concurrent pascard sibling (clauseless bare-accept fail-open vs this lane's cardalog-family reject-all) is disclosed in-header for controller reconciliation (CLG-18); the CU-228 cardalog header records the identical sibling split, so the per-family divide looks deliberate rather than accidental. The CU-084..087 shell posture named in the work order was refused, not ignored: the CU-228 record's rationale (concrete inline rejection legs vs caller-parameter/callback gates) adjudicates it, and SetBenchAccValidator.scala:16-50 gives this row the same kind of spending-instantiation grounding CU-085 used — if the controller prefers the shell, the edit is one spending_script head clause, but it would widen acceptance to contexts the source's own equations reject. The '110 artifacts' sweep counts the campaign tree as it exists today (newest W5 cells not yet in coverage.jsonl); stated as a tree sweep, not an acceptance census. Check route not run (lane law L-4).
+- Wave 3f general-polynomial re-expression (FAITHFUL; was PARTIAL with subsets capped at 4): the G1Accumulator verifyMembership (:35-44) and verifyNonMembership (:65-77) as a spending harness (the library has no validator entry; datum = Constr 0 [setup, g1, acc], redeemer = Constr 0 [subset, proof] or Constr 1 [subset, proof_g2, proof_g1]). getG2Commitment (Poly.scala:62-71) is computed generally: coefficients of Prod(x + a_i) by the DP e <- e + a*shift(e) over the subset, packed as 32-byte big-endian mod-r words in one bytes accumulator (foldl_list/4 over the subset, foldl_between/5 over the words per step), summed against the setup with map2 truncation. Stated bound: subsets longer than the 4095-word range cap fail closed at run time; no row approaches it. 40-row battery (19 accept / 21 reject / 0 disclosed) passes live at default and -O1 with agreement, including 5-element membership and non-membership, permuted and duplicate elements, a negative element, an above-field element, empty setup, malformed encodings and truncated setups. Verdicts from a scalar (discrete-log) oracle cross-checked against py_ecc pairings.
+- The harness wire is the corpus convention for a library entry (CU-228), not the original; Poly.scala is a companion file at the same pinned commit, not part of the pinned G1Accumulator.scala.
+- Net acceptance relation: equal on the battery classes; no row differs.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 

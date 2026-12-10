@@ -22,10 +22,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1] --params CU-086-parameter-validation.params.json` (test/cardalog/corpus_batteries/)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: wrapper/1 | clauses: 1
+- mechanical state: checked-clean, compiled default + -O1, 16-row battery PASS (4 accept / 12 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 1 predicate(s))
 
 ## karda
 

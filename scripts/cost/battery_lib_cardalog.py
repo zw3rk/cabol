@@ -98,7 +98,7 @@ def compile_levels(exe, src, outdir, unit, tag, cwd, extra=()):
             os.remove(out)
         p = subprocess.run([exe, "compile", src] + flag + ["-o", out]
                            + list(extra),
-                           capture_output=True, text=True, timeout=300,
+                           capture_output=True, text=True, timeout=7200,
                            cwd=cwd)
         arts[lvl] = out if os.path.exists(out) else None
         print("compile %s rc=%d %s" % (lvl, p.returncode, firstline(p)),

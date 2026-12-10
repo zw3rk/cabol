@@ -45,10 +45,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1] --params CU-160-wsc-programmable-token-proof-of-concept.params.json` (test/cardalog/corpus_batteries/)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: mk_programmable_logic_base/1 | clauses: 2
+- mechanical state: checked-clean, compiled default + -O1, 21-row battery PASS (8 accept / 13 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (multi:Spending+Minting+Rewarding+Certifying+Voting+Proposing, 3 predicate(s))
 
 ## R1 C1 provenance
 

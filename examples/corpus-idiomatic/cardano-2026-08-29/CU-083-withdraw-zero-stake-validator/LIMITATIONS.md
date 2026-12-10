@@ -89,19 +89,7 @@ Lane uncertainties for the reviewer: License: this W7 row is a user-ruling promo
 
 ## cardalog
 
-- No locked-surface relation exposes the tx-level redeemers list, so the positional fetch at withdraw_redeemer_index (source :33, utils.ak:23) is unexpressible — dropped from the clause, recorded (CLG-15).
-- Withdraw(Script(withdraw_script_hash)) purpose equality (source :57, utils.ak:24) is unexpressible: no withdrawal/rewarding purpose constructor is attested (a would-be withdraw_script/1) — dropped.
-- No relation exposes the tx withdrawals field (Pairs<Credential, Lovelace>, source :48/:59/:74), so the withdrawal-amount and minimal-presence legs are unexpressible; no tx_output/2 surrogate substituted (it would state a rule the source does not).
-- Credential construction/equality Script(withdraw_script_hash) (source :52/:61/:76) is unexpressible: no self-script-hash accessor; the hash is a caller parameter, no literal fabricated (CLG-10/FAM-2).
-- Positional list.at indexing with expect-Some option binding (source :54-55/:59/:74) has no Horn spelling — dropped.
-- The higher-order withdraw_redeemer_validator callbacks (source :31-32/:50) have no Horn spelling (call/1 excluded, CLG-15) — the delegated per-call policy is unrepresented.
-- Only validate_withdraw is exported; validate_withdraw_with_amount and validate_withdraw_minimal are carried in the header narrative with no separate entries (CU-084 minimal-variant practice).
-- Semantics widening: the exported gate accepts every well-formed spending-purpose context — strictly WEAKER than all three source gates; the withdrawal half is not rendered (no attested purpose constructor); recorded, never silenced (A2/CLG-17).
-- Entry arity is 1 (one ground context argument, LD-D1) versus source function arities 4/6/3 — nominal mapping; source arguments ride in the context schema and recorded parameters.
-- Accepted-pending-route (A6): locked-surface forms; the cardalog check route was NOT run per lane rules (no parsers/compilers) — controller verifies.
-- Header records license MIT exactly as the ask gives it (W7 user-ruling promotion row); no license verification, upgrade, or omission performed.
-
-Lane uncertainties for the reviewer: W7 license caveat: CC-0083 is a user-ruling promotion row (post-acceptance follow-up under the 2026-09-30 rulings); the header records license MIT exactly as the ask gave it — I did not independently inspect the upstream LICENSE, and the promotion record is controller-owned. purpose token 'spending+withdrawal' follows CU-085 (same repo/commit, same utils dependency, W4-accepted); a bare-'spending' reading is arguable since the withdrawal validator's own logic lives in the caller's callback, not this file — reviewer may flag. _Datum as a bare named ignore at the option position follows CU-084/CU-085; no direct fixture precedent. Whether a future cardano_plutus_v3 product exposes a withdrawals relation or a withdraw_script/1 constructor is unverified; I used and invented neither. The cardalog check route was NOT run (lane law forbids parsers/compilers): accepted-pending-route per A6 — controller verifies.
+- Wave 3f re-derivation (class stays PARTIAL): validate_withdraw_minimal is rendered (13-row battery); validate_withdraw/4 (stake-validator.ak:27-39) and validate_withdraw_with_amount/6 (:44-64) stay unrendered. Both read the transaction redeemers pair list positionally (list.at(redeemers, idx), key == Withdraw(Script(hash))); the surface only has the first-match key lookup tx_redeemer_lookup/3, which would accept an index naming another pair, and a positional view needs a redeemers collection in the backend IR (Cardano_ir.collection has none, outside src/cardalog). Both also apply a caller callback (:31, :50) with no Horn spelling.
 
 ## Controller unit-level reconciliation (H-4 consistency pass, 2026-10-05)
 

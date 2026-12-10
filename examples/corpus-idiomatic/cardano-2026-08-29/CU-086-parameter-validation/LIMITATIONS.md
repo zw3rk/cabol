@@ -27,18 +27,9 @@ Lane uncertainties for the reviewer: 1) BLAKE2B-224 is outside the GRAMMAR §6 F
 
 ## cardalog
 
-- blake2b_224 hash-equality gate (source lines 186, 206-207, 231-233, 251, 270-271, 294-295) has no attested cardalog relation; sha256_eq/2 is pre-lock, sha256, and would be an algorithm swap — not taken (CLG-15)
-- Redeemer payload binding ParameterizedRedeemer{param, redeemer} (source lines 171-174, 185) has no attested head pattern; _Redeemer is a named ignore (CLG-15, CLG-09)
-- Higher-order validator_function callback (source lines 183, 187, 202, 209, 227, 235, 248, 252, ...) has no Horn spelling; call/1 excluded (CLG-15)
-- parameter_serialiser callback(s) (source lines 181, 199-200, 223-225, 246, 262-263, 286-287) have no cardalog mapping — no serialization surface (CLG-15)
-- Entire apply_* family unrendered (source lines 38-168: constants param_header_28_bytes/postfix, bytearray.concat, integer_to_bytearray, blake2b_224 instance-hash construction) — no bytearray surface and no minting_script head constructor, mirroring the CU-005/CU-084 recorded disposition (CLG-15)
-- Net acceptance relation (CLG-17): the exported entry accepts every well-formed spending-purpose context — strictly WEAKER than the source wrapper gate, which additionally required resolved-parameter hash equality and the callback verdict; the apply half is not rendered at all
-- Source parameters hashed_parameter, parameter_serialiser, validator_function, and the apply_* version byte have no expressible call site; none relocated to a datum, no hex constant fabricated (CLG-19.3, CLG-10)
-- Arity narrowing: multi-argument source functions map onto the single ground context argument of export_validator/1 — nominal, not semantic (LD-D1)
-- No datum module imported and _Datum left polymorphic at the option position (library is datum-agnostic; CU-084 precedent)
-- Locked-form artifact is accepted-pending-route per A6: the cardalog check route was not run (lanes forbidden from running parsers/compilers this ask); HARNESS.md baseline 2026-09-22 shows locked forms rejected at the campaign base commit — controller verification pending
-
-Lane uncertainties for the reviewer: Purpose token: the source defines no validator, hence no script purpose of its own; I followed the accepted sibling CU-084 (same repo, same commit, same library shape) in writing minting+spending for the coupled pattern (dependent minting script, parameterized spending script, source lines 4-6) and exporting the wrapper (spending-side) half. If the controller prefers purpose: spending (exported entry only), it is a one-token header change. Lane token: the ask pins w1-cc-0086-cardalog verbatim and I used it; CLG-19.2 prescribes unit-based wave-<unit-slug>-cardalog ids — flagged for reconciliation with the controller's coverage records. The cardalog check route was NOT run (forbidden by the ask); accepted-pending-route per A6 rests on the HARNESS.md 2026-09-22 baseline, and controller verification is pending.
+- Wave 3f wallet-instance re-expression (FAITHFUL; was PARTIAL): spending consumer of wrapper(hashed_parameter, parameter_serialiser, outer_redeemer, validator_function) (parameter-validation.ak:179-188), instantiated as the doc's worked wallet example (:4-6). parameter_serialiser is the CBOR serialisation of the parameter Data (b_data + serialise_data); validator_function is the wallet signature rule (the param among the transaction signatories, :187). The strict decode requires ParameterizedRedeemer = Constr 0 [param, redeemer] with a ByteArray param (:171-174, :185); blake2b_224(serialise(param)) must equal the sidecar hashed_parameter (:186) before the callback runs. The inner redeemer and the datum are unread; other purposes reject. 16-row battery (4 accept / 12 reject / 0 disclosed) passes live at default and -O1 with agreement; the oracle recomputes digests with hashlib.blake2b.
+- Scope: the other five wrappers (wrapper_2/_3, wrapper_no_redeemer family, :190-299) differ only in outer-record arity or absence of the inner redeemer; the apply_param family (:38-168) derives an instance hash for a dependent script, accepts or rejects nothing on its own, and is not a validator verdict.
+- Net acceptance relation: equal on the battery classes; no row differs.
 
 ## karda
 

@@ -45,10 +45,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1] --params CU-165-plinth-plutarch-comparison-sundaeswap-nf.params.json` (test/cardalog/corpus_batteries/)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: settings_policy/1 | clauses: 2
+- mechanical state: checked-clean, compiled default + -O1, 54-row battery PASS (12 accept / 38 reject / 4 disclosed fail-closed; dflt/-O1 agree)
+- diagnostic: ok (multi:Spending+Minting, 8 predicate(s))
 
 ## R1 C1 provenance
 

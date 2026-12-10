@@ -129,8 +129,8 @@ recipient_paid(Tx, Recipient, Mph, Tn) :-
 
 % Ada of oldValue - taken (:213).
 new_ada(Old, Taken, NewAda) :-
-    value_qty(Old, bytes(''), bytes(''), OldAda),
-    value_qty(Taken, bytes(''), bytes(''), TakenAda),
+    value_token_qty(Old, bytes(''), bytes(''), OldAda),
+    value_token_qty(Taken, bytes(''), bytes(''), TakenAda),
     NewAda is OldAda - TakenAda.
 
 % ---- the two halves of mustPayToTheScriptWithInlineDatum ------------------
@@ -139,7 +139,7 @@ new_ada(Old, Taken, NewAda) :-
 uncovered(Tx, Addr, Val) :-
     map_entry(Val, _, P, Inner),
     map_entry(Inner, _, T, _),
-    value_qty(Val, P, T, Want),
+    value_token_qty(Val, P, T, Want),
     paid_qty(Tx, Addr, P, T, Have),
     Have < Want.
 
@@ -155,8 +155,8 @@ short(Tx, Addr, Old, Taken) :-
     exceeds(Tx, Addr, Old, Taken, P, T).
 
 exceeds(Tx, Addr, Old, Taken, P, T) :-
-    value_qty(Old, P, T, O),
-    value_qty(Taken, P, T, K),
+    value_token_qty(Old, P, T, O),
+    value_token_qty(Taken, P, T, K),
     paid_qty(Tx, Addr, P, T, Have),
     Left is O - K,
     Left > Have.
@@ -172,8 +172,8 @@ imbalance(Old, Taken) :-
     unbalanced(Old, Taken, P, T).
 
 unbalanced(Old, Taken, P, T) :-
-    value_qty(Old, P, T, O),
-    value_qty(Taken, P, T, K),
+    value_token_qty(Old, P, T, O),
+    value_token_qty(Taken, P, T, K),
     O =\= K.
 
 % Datum half: SOME output carries exactly `locked(Mph, Tn, S)` inline. The
@@ -207,7 +207,7 @@ bytes_field(F, B) :-
 % ---- value helpers ---------------------------------------------------------
 
 % Quantity of (P, T) in a Value map.
-value_qty(V, P, T, Q) :-
+value_token_qty(V, P, T, Q) :-
     sum_all(X, (map_entry(V, _, P, Inner), token_qty(Inner, T, X)), Q).
 
 token_qty(Inner, T, Q) :-

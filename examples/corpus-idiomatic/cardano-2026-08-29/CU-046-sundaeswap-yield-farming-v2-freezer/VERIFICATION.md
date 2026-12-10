@@ -48,8 +48,8 @@
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: can_unlock/1 | clauses: 1
+- mechanical state: checked-clean, compiled default + -O1, 44-row battery PASS (15 accept / 27 reject / 2 disclosed fail-closed depth rows; dflt/-O1 agree)
+- diagnostic: ok (Spending, 14 predicate(s)) | entry: can_unlock/1 | clauses: 1
 
 ## RC N-1 provenance
 

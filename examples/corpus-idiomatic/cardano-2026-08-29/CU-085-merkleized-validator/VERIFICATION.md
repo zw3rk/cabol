@@ -44,8 +44,8 @@
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: delegated_validation/1 | clauses: 1
+- mechanical state: checked-clean, compiled default + -O1, 19-row battery PASS (5/5 accept, 14/14 reject; dflt/-O1 agree)
+- diagnostic: ok (Rewarding, 1 predicate(s))
 
 ## R1 C2 provenance
 

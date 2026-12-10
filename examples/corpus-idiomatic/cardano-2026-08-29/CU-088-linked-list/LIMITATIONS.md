@@ -102,21 +102,9 @@ Lane uncertainties for the reviewer: Scalar & conjunction over per-leg bindings 
 
 ## cardalog
 
-- Minting half (init/deinit/insert_ascending/insert_descending/append_unordered/prepend_unordered/remove/fold_from_root) has no attested purpose head constructor (would-be minting_script/1) — unrenderable on the locked surface; recorded, never approximated (CLG-15).
-- Ledger-order transaction-inputs scan with the exact-one/exact-two authentic-input state machine (validate_singular_authentic_input / validate_dual_authentic_inputs, source lines 1552-1806) — no attested inputs relation on the locked surface.
-- Raw aiken/builtin value/datum decodes (un_map_data/un_b_data/un_i_data/i_data/head_list/tail_list/b_data) — no relations; the clause-head datum pattern is the only attested decode.
-- Tx mint field reads: is_only_mint_under_policy (internal import), assets.tokens + dict.is_empty, mint quantity +1/-1 equalities — the tx mint field exposes no locked relation.
-- Output-side authentication of caller-selected outputs incl. the no-reference-script expect (authenticate_element_utxo_and_get_info, source lines 1473-1489) — no outputs relation.
-- Address/payment-credential equalities (full-address continuation, shared node credential) — address internals no attested relation reaches.
-- bytearray.take/drop node-namespace membership and key_fits_between ordering — no bytes-slice or bytes-ordering construct on the surface.
-- Option-typed link equalities (Some(node_key)/None continuations) — no Element schema module to import (library generic over raw Data) and no option relation.
-- Higher-order callbacks (root_validator/additional_validations/info_validations) and reader closures (ElementEval/RootEval/NodeEval + run_*_with finalizers) — no Horn spelling (call/1 excluded).
-- Net acceptance: the entry is strictly weaker than the source spend gates (accepts every well-formed spending-purpose context); against the library itself there is no acceptance relation to compare — recorded per CLG-17, not a fail-closed claim.
-- Parameters (list_nft_policy_id, root_key, node_key_prefix(_length), nonce_validated, outrefs/indices, tx_mint, selected outputs, callbacks) not relocated to a datum (datum-agnostic library — CLG-19.3 default inapplicable) and no constants fabricated (the source pins none concretely).
-- Arity change: 2-9-argument source helpers map onto the one ground context argument of export_validator/1 — nominal, not semantic (LD-D1).
-- Accepted-pending-route per A6: locked-form artifact; today's check route rejects the locked surface (HARNESS.md baseline 2026-09-22); route not exercised in-lane — the controller verifies.
-
-Lane uncertainties for the reviewer: Entry name linked_list/1 is my choice within CLG-03/CLG-14 (the atom is free): the two spend-side gates are equal-rank per usage guideline item 3, so neither source function name was picked; controller may reconcile with sibling lanes under CLG-18 — no pascard/adabasic/karda CU-088 sibling artifacts existed at authoring time (directory was empty), so cross-language consistency is unverified from my side. CU-087-utxo-indexer, cited as the sibling shell posture, is same-wave and reviewer-queued, not yet accepted; CU-084 (pilot, accepted precedent) is the primary recorded disposition followed. The check route was deliberately not exercised — the ask forbids running builds/parsers/compilers and the controller verifies; accepted-pending-route status rests on the style guide's recorded HARNESS.md 2026-09-22 baseline, not a fresh run.
+- Wave 3f open-world re-expression (PARTIAL): the structural spend gate spend_for_adding_or_removing_an_element (linked-list.ak:1193-1198) is rendered as a spending consumer: it accepts exactly when the list policy's token map in the mint field is non-empty; list_nft_policy_id is a sidecar param. 9-row battery (5 accept / 4 reject), all matched live at default and -O1.
+- Not rendered: spend_for_updating_elements_data (:1216-1314: singular_utxo_indexer.one_to_one pairing, the internal authenticate_element_utxo_and_get_info helpers, the node-key namespace slice compare and the additional_validations callback), the mint-side helpers (init, deinit, insert_*, append_unordered, prepend_unordered, remove, fold_from_root) and the readers and scanners. The internal helper modules are not part of the pinned file, so their semantics are not pinned.
+- The gate is not a standalone structural proof (:1169-1182); the paired minting policy proves the list transition. The spent Element datum and the redeemer are unread, other purposes reject.
 
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 

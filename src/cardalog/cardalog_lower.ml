@@ -410,12 +410,101 @@ and gen_items cx env (g : A.goal) =
       | _ -> ignore (cx, env); None)
   | _ -> None
 
+(* Whether [map_entry/4]'s index can be dropped for an [EMapFold]:
+   the index is [_], or a variable used nowhere else in the aggregate
+   (for [count_all] the index value is irrelevant; for [sum_all] it
+   must not be the summed value either). The key must also be genuinely
+   read (a variable used in the remaining goals): the backend decodes
+   [EMapFold] keys fail-closed as the map's key type, so a values-only
+   or count fold would trap on a malformed key the source never reads
+   (CU-163 row 68). Those folds take the [EFold] path, which never
+   decodes an unread key. *)
+and map_fold_ok kind v k rest_goals idx =
+  let key_read =
+    match k.A.t with
+    | A.Var w ->
+        w <> "_"
+        && List.exists (fun g -> List.mem w (A.goal_vars [] g)) rest_goals
+    | _ -> false
+  in
+  key_read
+  &&
+  match idx.A.t with
+  | A.Var "_" -> true
+  | A.Var w ->
+      (not (List.exists (fun g -> List.mem w (A.goal_vars [] g)) rest_goals))
+      && (match kind with A.Count_all -> true | A.Sum_all -> not (List.mem w (A.term_vars [] v)))
+  | _ -> false
+
+(* [sum_all]/[count_all] over [map_entry/4] with a droppable index
+   folds directly over the map (EMapFold): one shared recursive
+   combinator, no per-entry duplication. *)
+and lower_aggregate_mapfold cx env kind v loc mp k vv rest_goals =
+  let kt, vt = map_coll_tys cx env mp in
+  (match (kt, vt) with
+  | ((IR.TBlsG1 | IR.TBlsG2 | IR.TBlsMlResult), _)
+  | (_, (IR.TBlsG1 | IR.TBlsG2 | IR.TBlsMlResult)) ->
+      lerr loc "EMapFold over BLS keys or values is not supported"
+  | _ -> ());
+  let map_e = build cx env mp in
+  let acc = fresh cx.st "acc" and key = fresh cx.st "key" and value = fresh cx.st "val" in
+  let body =
+    chain_pats cx env
+      ~fail:(fun () -> evar acc loc)
+      [ (evar key loc, kt, k); (evar value loc, vt, vv) ]
+      (fun env' ->
+        lower_goals cx env' (Fold acc) rest_goals (fun env'' ->
+            let delta =
+              match kind with
+              | A.Sum_all -> build cx env'' v
+              | A.Count_all -> eint 1 loc
+            in
+            binop IR.Add (evar acc loc) delta loc))
+  in
+  IR.EMapFold
+    ( { IR.map_fold_map = map_e; map_fold_acc_ty = IR.TInt; map_fold_acc_init = eint 0 loc;
+        map_fold_acc = acc; map_fold_key = key; map_fold_value = value; map_fold_body = body },
+      loc )
+
+(* [sum_all]/[count_all] over [between/3]: a bounded integer range
+   fold (EForRange) with the static backend cap. *)
+and lower_aggregate_range cx env kind v loc lo hi i rest_goals =
+  (* See [lower_between_range]: the backend iterates [for_lo, for_hi). *)
+  let lo_e = build cx env lo
+  and hi_e = binop IR.Add (build cx env hi) (eint 1 loc) loc in
+  let acc = fresh cx.st "acc" and idx = fresh cx.st "ix" in
+  let body =
+    chain_pats cx env
+      ~fail:(fun () -> evar acc loc)
+      [ (evar idx loc, IR.TInt, i) ]
+      (fun env' ->
+        lower_goals cx env' (Fold acc) rest_goals (fun env'' ->
+            let delta =
+              match kind with
+              | A.Sum_all -> build cx env'' v
+              | A.Count_all -> eint 1 loc
+            in
+            binop IR.Add (evar acc loc) delta loc))
+  in
+  IR.EForRange
+    ( { IR.for_lo = lo_e; for_hi = hi_e; for_bound = IR.max_for_range_bound;
+        for_acc_ty = IR.TInt; for_acc_init = eint 0 loc; for_acc = acc;
+        for_index = idx; for_body = body },
+      loc )
+
 and lower_aggregate cx env kind v gs loc =
   match gs with
   | gen :: rest_goals -> (
-      match gen_items cx env gen with
-      | None -> lerr ~code:"CLOG-E3120" loc "an aggregate goal must start with a ledger generator"
-      | Some (coll, elem_ty, items) ->
+      match gen.A.g with
+      | A.Call ("between", [ lo; hi; i ]) ->
+          lower_aggregate_range cx env kind v loc lo hi i rest_goals
+      | A.Call ("map_entry", [ mp; idx; k; vv ]) when map_fold_ok kind v k rest_goals idx ->
+          lower_aggregate_mapfold cx env kind v loc mp k vv rest_goals
+      | _ -> (
+          match gen_items cx env gen with
+          | None ->
+              lerr ~code:"CLOG-E3120" loc "an aggregate goal must start with a ledger generator"
+          | Some (coll, elem_ty, items) ->
           let acc = fresh cx.st "acc" and el = fresh cx.st "el" and ix = fresh cx.st "ix" in
           let body =
             chain_pats cx env
@@ -442,7 +531,7 @@ and lower_aggregate cx env kind v gs loc =
                 fold_pred = None;
                 fold_body = body;
               },
-              loc ))
+              loc )))
   | [] -> lerr ~code:"CLOG-E3120" loc "empty aggregate goal"
 
 (* [count_all(_, (Gen, F...), 1)] directly followed by the same selection
@@ -923,6 +1012,9 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
   | "tx_id" -> bind 1 (IR.ETxId loc) IR.THash32
   | "tx_withdrawal_of" -> bind 2 (IR.EWithdrawOf (out_arg 1, loc)) IR.TInt
   | "tx_mint_qty" -> bind 3 (IR.EMintQty (out_arg 1, out_arg 2, loc)) IR.TInt
+  | "value_qty" ->
+      bind 3 (IR.EValueQty (out_arg 0, out_arg 1, out_arg 2, loc)) IR.TInt
+  | "value_lovelace" -> bind 1 (IR.EValueLovelace (out_arg 0, loc)) IR.TInt
   | "certifying_cert" -> bind 1 (IR.EScriptInfoArg (IR.SICert, loc)) IR.TOpaqueData
   | "proposing_proc" -> bind 1 (IR.EScriptInfoArg (IR.SIProposal, loc)) IR.TOpaqueData
   | "length" -> bind 1 (IR.EListLen (out_arg 0, loc)) IR.TInt
@@ -971,8 +1063,10 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
                 { IR.arm_tag = 1; binders = []; arm_body = evar acc loc } ],
               loc ))
   | "tx_output" | "tx_signer" | "tx_withdrawal" | "tx_input" | "tx_ref_input"
-  | "tx_mint" | "tx_cert" | "tx_proposal" | "tx_vote" | "list_elem" | "map_entry" ->
+  | "tx_mint" | "tx_cert" | "tx_proposal" | "tx_vote" | "list_elem" | "map_entry" | "between" ->
       lower_existential cx env mode goal rest final
+  | "foldl_between" -> lower_foldl_between cx env mode goal args k
+  | "foldl_list" -> lower_foldl_list cx env mode goal args k
   | "tx_datum_by_hash" ->
       lower_optdata cx env mode goal (IR.ETxDatumLookup (out_arg 1, loc)) (nth 2) k
   | "out_datum_hash" ->
@@ -1075,11 +1169,147 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
       | Some ty -> match_pat cx env ~fail (evar name loc) ty (nth 0) k
       | None -> lerr loc (Printf.sprintf "no lowering for %s/%d" name (List.length args)))
 
+(* [foldl_between(Step, Lo, Hi, V0, V)]: the accumulating bounded fold.
+   One [EForRange] over [Lo..Hi] (inclusive, as [between/3]) whose body
+   calls the step predicate's function with the closure arguments, the
+   index and the incoming accumulator; the iteration result is the new
+   accumulator. The backend lowers it to one shared recursive combinator
+   (the step is emitted once), under the static [max_for_range_bound]. *)
+and lower_foldl_between cx env mode (goal : A.goal) args k =
+  let loc = goal.A.gloc in
+  match args with
+  | [ clo; lo; hi; v0; v ] ->
+      let name, extra =
+        match clo.A.t with
+        | A.Atom n -> (n, [])
+        | A.Cmp (n, xs) -> (n, xs)
+        | _ -> lerr clo.A.tloc "foldl_between/5 needs a step closure"
+      in
+      let arity = List.length extra + 3 in
+      let p =
+        match C.find_pred cx.st.an name arity with
+        | Some p -> p
+        | None -> lerr clo.A.tloc (Printf.sprintf "no step predicate %s/%d" name arity)
+      in
+      let oi =
+        match out_index p with
+        | Some i -> i
+        | None -> lerr clo.A.tloc (Printf.sprintf "step predicate %s/%d has no output argument" name arity)
+      in
+      let acc_ty = pred_ty cx p oi in
+      let acc = fresh cx.st "fa" and idx = fresh cx.st "fi" in
+      (* [$fi]/[$fa] cannot clash with a source variable. *)
+      let env_s = ("$fi", Val (idx, IR.TInt)) :: ("$fa", Val (acc, acc_ty)) :: env in
+      let ixt = A.mk_term loc (A.Var "$fi") and acct = A.mk_term loc (A.Var "$fa") in
+      let body =
+        IR.ECall (func_fn cx.st p, call_args cx env_s p (extra @ [ ixt; acct; v ]), loc)
+      in
+      let init = coerce (build cx env v0) (term_ty cx env v0) acc_ty v0.A.tloc in
+      let fold =
+        IR.EForRange
+          ( { IR.for_lo = arith cx env lo;
+              (* [between/3] is inclusive; the backend iterates [lo, hi). *)
+              for_hi = binop IR.Add (arith cx env hi) (eint 1 loc) loc;
+              for_bound = IR.max_for_range_bound; for_acc_ty = acc_ty; for_acc_init = init;
+              for_acc = acc; for_index = idx; for_body = body },
+            loc )
+      in
+      match_pat cx env ~fail:(fun () -> fail_expr mode loc) fold acc_ty v k
+  | _ -> lerr loc "foldl_between/5 takes (Step, Lo, Hi, V0, V)"
+
+(* [foldl_list(Step, List, V0, V)]: the accumulating structural fold over
+   a list value. One [EFold] whose body calls the step function with the
+   closure arguments, the zero-based index, the element and the incoming
+   accumulator (same step convention as [foldl_between], plus the
+   element). *)
+and lower_foldl_list cx env mode (goal : A.goal) args k =
+  let loc = goal.A.gloc in
+  match args with
+  | [ clo; lst; v0; v ] ->
+      let name, extra =
+        match clo.A.t with
+        | A.Atom n -> (n, [])
+        | A.Cmp (n, xs) -> (n, xs)
+        | _ -> lerr clo.A.tloc "foldl_list/4 needs a step closure"
+      in
+      let arity = List.length extra + 4 in
+      let p =
+        match C.find_pred cx.st.an name arity with
+        | Some p -> p
+        | None -> lerr clo.A.tloc (Printf.sprintf "no step predicate %s/%d" name arity)
+      in
+      let oi =
+        match out_index p with
+        | Some i -> i
+        | None -> lerr clo.A.tloc (Printf.sprintf "step predicate %s/%d has no output argument" name arity)
+      in
+      let acc_ty = pred_ty cx p oi in
+      let ety = match list_coll_ty cx env lst with IR.TList t -> t | _ -> IR.TOpaqueData in
+      let acc = fresh cx.st "fa" and idx = fresh cx.st "fi" and el = fresh cx.st "fe" in
+      let env_s =
+        ("$fi", Val (idx, IR.TInt)) :: ("$fe", Val (el, ety)) :: ("$fa", Val (acc, acc_ty)) :: env
+      in
+      let t n = A.mk_term loc (A.Var n) in
+      let body =
+        IR.ECall
+          ( func_fn cx.st p,
+            call_args cx env_s p (extra @ [ t "$fi"; t "$fe"; t "$fa"; v ]),
+            loc )
+      in
+      let init = coerce (build cx env v0) (term_ty cx env v0) acc_ty v0.A.tloc in
+      let fold =
+        IR.EFold
+          ( { IR.fold_coll = IR.UserList (build cx env lst); fold_acc_ty = acc_ty;
+              fold_acc_init = init; fold_acc = acc; fold_elem = el; fold_index = idx;
+              fold_pred = None; fold_body = body },
+            loc )
+      in
+      match_pat cx env ~fail:(fun () -> fail_expr mode loc) fold acc_ty v k
+  | _ -> lerr loc "foldl_list/4 takes (Step, List, V0, V)"
+
+(* [between/3]: bounded integer range (EForRange) in existential
+   position. [I] ranges over [Lo..Hi]; the static backend cap
+   [max_for_range_bound] fails closed at run time on wider ranges. *)
+and lower_between_range cx env mode loc lo hi i rest =
+  (match mode with
+  | Fold _ -> lerr loc "a generator cannot be nested inside an aggregate goal"
+  | _ -> ());
+  (* The backend iterates [for_lo, for_hi); authentic Prolog [between/3]
+     yields [Lo..Hi] inclusive, so the upper bound is shifted by one
+     (UPLC integers are unbounded, so [Hi + 1] cannot overflow). *)
+  let lo_e = build cx env lo
+  and hi_e = binop IR.Add (build cx env hi) (eint 1 loc) loc in
+  let idx = fresh cx.st "b" and acc = fresh cx.st "bacc" in
+  let inner =
+    chain_pats cx env
+      ~fail:(fun () -> ebool false loc)
+      [ (evar idx loc, IR.TInt, i) ]
+      (fun env' -> bool_conj cx env' rest)
+  in
+  let fold =
+    IR.EForRange
+      ( { IR.for_lo = lo_e; for_hi = hi_e; for_bound = IR.max_for_range_bound;
+          for_acc_ty = IR.TBool; for_acc_init = ebool false loc; for_acc = acc;
+          for_index = idx; for_body = binop IR.Or (evar acc loc) inner loc },
+        loc )
+  in
+  match mode with
+  | Bool -> fold
+  | Req rty ->
+      IR.ELet (fresh cx.st "k", ty_unit, IR.ERequire (fold, loc), final_unit rty loc, loc)
+  | Fold _ -> lerr loc "a generator cannot be nested inside an aggregate goal"
+
 and lower_existential cx env mode (goal : A.goal) rest final =
   let loc = goal.A.gloc in
-  match gen_items cx env goal with
-  | None -> lerr loc "not a generator"
-  | Some (coll, _, items) -> (
+  (match goal.A.g with
+  | A.Call ("between", [ lo; hi; i ]) ->
+      let e = lower_between_range cx env mode loc lo hi i rest in
+      ignore final;
+      e
+  | _ -> (
+      match gen_items cx env goal with
+      | None -> lerr loc "not a generator"
+      | Some (coll, _, items) -> (
       let el = fresh cx.st "el" and ix = fresh cx.st "ix" and acc = fresh cx.st "ex" in
       let inner =
         chain_pats cx env
@@ -1098,10 +1328,11 @@ and lower_existential cx env mode (goal : A.goal) rest final =
       | Bool -> fold
       | Req rty ->
           IR.ELet (fresh cx.st "k", ty_unit, IR.ERequire (fold, loc), final_unit rty loc, loc)
-      | Fold _ -> lerr loc "a generator cannot be nested inside an aggregate goal")
+      | Fold _ -> lerr loc "a generator cannot be nested inside an aggregate goal")))
   |> fun e ->
   ignore final;
   e
+
 
 (* ------------------------------------------------------------------ *)
 (* Program.                                                             *)

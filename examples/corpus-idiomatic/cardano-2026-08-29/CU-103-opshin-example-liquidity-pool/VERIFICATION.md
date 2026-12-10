@@ -41,10 +41,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1]` (test/cardalog/corpus_batteries/CU-103-opshin-example-liquidity-pool_battery.py)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: liquidity_pool/1 | clauses: 4
+- mechanical state: checked-clean, compiled default + -O1, 106-row battery PASS (20 accept / 86 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 13 predicate(s))
 
 ## R1 C2 provenance
 

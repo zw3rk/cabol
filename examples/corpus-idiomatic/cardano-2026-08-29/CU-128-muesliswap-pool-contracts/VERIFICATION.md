@@ -46,8 +46,8 @@
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: muesliswap_pool/1 | clauses: 2
+- mechanical state: checked-clean, compiled default + -O1 with the sidecar, 40-row battery PASS (9/11 accept, 29/29 reject, 2 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 11 predicate(s))
 
 ## R4-P2 R4P2C provenance
 

@@ -6,57 +6,369 @@
 % source-sha256: 5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9
 % license: MIT
 % purpose: spending
-% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-12-10
+% lane: w3f-clog-misc (v0.2.0 open-world re-expression)
+% reviewer: queued (a senior review is pending; you never self-accept)
 %
-% OpShin upgradeable AMM pool (liquidity_pool.py, spending validator
-% :610-653). Datum PoolState{im_pool_params, up_pool_params,
-% global_liquidity_tokens, spent_for} (Constr 0, :182-188), redeemer
-% PoolAction = SwapAsset (Constr 1) | AddLiquidity (Constr 2) |
-% RemoveLiquidity (Constr 3) | PoolUpgrade (Constr 4) (:288-323). The data
-% types below follow those shapes (spent_for is modelled as the V3 output
-% reference; opshin's Union[TxOutRef, Nothing] tag layout is not pinned here).
+% OpShin AMM liquidity pool (liquidity_pool.py) on the open-world
+% surface: one spending validator over PoolAction
+% (SwapAsset Constr 1 [license, pool_in, pool_out, token, amount]
+% :287-294 | AddLiquidity Constr 2 [license, pool_in, pool_out,
+% deposit_a] :297-303 | RemoveLiquidity Constr 3 [license, pool_in,
+% pool_out, burn] :306-312 | PoolUpgrade Constr 4 [pool_in, pool_out,
+% tally_index] :315-321), datum PoolState Constr 0 [ImmutablePoolParams
+% :163-169, UpgradeablePoolParams :172-178, global_liquidity_tokens,
+% spent_for] (:181-187) with Token = Constr 0 [policy, name], Fraction =
+% Constr 1 [numerator, denominator], spent_for = TxOutRef Constr 0 or
+% Nothing Constr 6. The strict typed decodes below are the
+% check_integrity legs (:617-619): a malformed field anywhere (datum or
+% swap token) fails the decode and rejects.
 %
-% RECORDED GAP: every arm reads the RESOLVED value of the pool input
-% (check_change_liquidity :348-436, check_swap :440-524 compute the new pool
-% value from the input's token amounts; check_upgrade :527-595 requires the
-% output value to be at least the input value, check_greater_or_equal_value
-% :24-33) and the Add/Remove/Swap arms also read the licence NFT of another
-% input and slice its token name (check_valid_license_present :333-345,
-% unsigned_int_from_bytes_big(name[16:32], :330)). The open-world surface exposes
-% an input only as (tx id, index); no relation yields an input's value,
-% address or datum, there is no value arithmetic over token maps, no fraction
-% arithmetic over unknown reserves, and no bytes slicing. The upgrade arm
-% without the value-not-decreasing check would accept a pool drain that the
-% source rejects (fail-open), and the other arms cannot be written at all, so
-% no weaker program ships. The clause below is the upgrade arm as far as the
-% surface goes, with the missing value relation out_value_covers_input/2 where
-% :593-595 needs it: the unit refuses with a located unknown-predicate
-% diagnostic.
-:- module(cu103_liquidity_pool, [liquidity_pool/1]).
+% Shared prefix (:610-625): the input at pool_input_index (negative
+% wraps with the input count, as opshin list subscripts do) must carry
+% the spending purpose out-ref; the output at pool_output_index
+% (wrapped likewise) is the pool's new state. Every non-spending
+% purpose rejects (:604-607).
+% License (:333-345): the first key under the license policy of the
+% license input's value (map_entry at index 0); the expiry is its bytes
+% 16..32 read big-endian (:326-330); before_ext (:264-270) holds when
+% the validity upper bound is below the expiry, or equal and open;
+% -inf is before, +inf is not.
+% Add/Remove (:348-437): delta positive (Add :364) or negative
+% (Remove :383); deposit_b = floor(deposit_a * pool_b / pool_a) + 1
+% (Add :371-375), minted = floor(glt * deposit_a / pool_a) (:376-378);
+% Remove payouts are ceil(burn * pool / glt) (:386-395) and minted =
+% burn. The mint is exactly that quantity of the LP token and nothing
+% else under the LP policy (:35-43, :404-409). The output value covers
+% the input value plus the arm's deltas, entry by entry (:24-32,
+% :411-424; absent entries count 0). Same address (:427-429); output
+% datum is the PoolState with the new supply and spent_for = own
+% out-ref (:430-437).
+% Swap (:440-524): positive amount (:454); a swap token equal to
+% token_a takes the first pricing branch, any other token the second
+% (:462-489) with fee = ceil(fee * amount) added to the deposited side
+% and payout floor(pool_other * amount / (pool_in_side + amount))
+% deducted from the other side; no LP token minted or burnt
+% (:46-55, :491-496); value, address and datum as above (datum
+% unchanged but spent_for).
+% PoolUpgrade (:527-595): no LP mint or burn (:537-542); the tally is
+% the source's declared dummy (:203-221), so the params keep their
+% values with last_applied_proposal_id + 1 (:564-578) regardless of the
+% tally index; the address is the own address (:579-584); the output
+% datum is the recomputed PoolState (:585-592); the value does not
+% decrease (:593-595); no license is read (:640-641).
+% Floor/ceil division (fdiv/cdiv below) is the opshin std Fraction
+% floor (:148-150) and ceil: rebuilt from div/rem so the result is the
+% mathematical floor for either sign of denominator; division by zero
+% errors and rejects fail-closed.
+%
+% Not claimed: a pool whose token_a equals token_b (the source builds
+% a dict literal with a repeated key, :413-423), and a spent output
+% datum that disagrees with the purpose datum (the source reads the
+% spent output's datum, :619; this program reads the purpose datum).
+:- module(cu103_pool, [pool/1]).
 :- use_module(cardano_plutus_v3).
 
-:- data token/2 = [token(policy_id, asset_name) -> constr(0)].
-:- data fraction/2 = [fraction(integer, integer) -> constr(0)].
-:- data out_ref/2 = [out_ref(tx_id, integer) -> constr(0)].
-:- data maybe_ref/0 = [some_ref(out_ref) -> constr(0), no_ref -> constr(6)].
-:- data im_params/4 = [im_params(token, token, token, token) -> constr(0)].
-:- data up_params/4 = [up_params(fraction, token, policy_id, integer) -> constr(0)].
-:- data pool_state/4 = [pool_state(im_params, up_params, integer, maybe_ref) -> constr(0)].
-:- data pool_action/0 = [
-     swap_asset(integer, integer, integer, token, integer) -> constr(1),
+:- data token/2 = [token(bytes, bytes) -> constr(0)].
+:- data fraction/2 = [fraction(integer, integer) -> constr(1)].
+:- data imm_params/4 = [imm_params(token, token, token, token) -> constr(0)].
+:- data upg_params/4 = [upg_params(fraction, token, bytes, integer) -> constr(0)].
+:- data sf_ref/0 = [prev_ref(bytes, integer) -> constr(0), nil_ref -> constr(6)].
+:- data pool_state/4 = [pool_state(imm_params, upg_params, integer, sf_ref) -> constr(0)].
+:- data pool_action/0 =
+    [swap_asset(integer, integer, integer, token, integer) -> constr(1),
      add_liquidity(integer, integer, integer, integer) -> constr(2),
      remove_liquidity(integer, integer, integer, integer) -> constr(3),
-     pool_upgrade(integer, integer, integer) -> constr(4)
-   ].
+     pool_upgrade(integer, integer, integer) -> constr(4)].
+:- data time_ext/0 = [neg_inf -> constr(0), finite(integer) -> constr(1), pos_inf -> constr(2)].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
 
-liquidity_pool(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
-    decode_data(RawDatum, pool_state(Im, Up, Global, Spent)),
-    decode_data(Redeemer, pool_upgrade(InIdx, OutIdx, _TallyIdx)),
-    Im = im_params(_, _, _, token(LpPol, LpName)),
-    count_all(MIdx, tx_mint(Tx, MIdx, LpPol, LpName, _), 0),
-    Up = up_params(Fee, Auth, Lic, Applied),
-    Next is Applied + 1,
-    tx_output(Tx, OutIdx, Out),
-    out_inline_datum(Out, RawNext),
-    decode_data(RawNext, pool_state(Im, up_params(Fee, Auth, Lic, Next), Global, Spent)),
-    out_value_covers_input(Out, InIdx).
+pool(script_context(Tx, Redeemer, spending_script(Ref, just(Raw)))) :-
+    decode_data(Raw, D),
+    D = pool_state(_, _, _, SF),
+    (SF = prev_ref(_, _) ; SF = nil_ref),
+    decode_data(Redeemer, R),
+    own_out_ref(Tx, Ref, OwnRef),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, Found),
+    Found = OwnRef,
+    in_out_ref_txid(OwnIn, OwnTx),
+    in_out_ref_idx(OwnIn, OwnIdx),
+    act(Tx, R, D, OwnTx, OwnIdx).
+
+% ---- shared legs -------------------------------------------------------
+
+% Index wrap (opshin list subscript): negative counts from the end.
+% Branch-free: ind(I < 0) via the Euclidean residue (exact for the
+% wrapped range -N <= I < 0; any other I stays out of range either way).
+wrap_idx(I, N, W) :-
+    R is I mod 115792089237316195423570985008687907853269984665640564039457584007913129639936,
+    D is R - I,
+    IndNeg is 1 - (1 div (D * D + 1)),
+    W is I + IndNeg * N.
+
+% check_valid_license_present (:333-345) + license_validity_from_name
+% (:326-330) + before_ext (:264-270).
+license_ok(Tx, Idx, Pol) :-
+    count_all(J, tx_input(Tx, J, In2), N),
+    wrap_idx(Idx, N, W),
+    tx_input(Tx, W, In),
+    in_output(In, Out),
+    out_value_data(Out, Val),
+    map_lookup(Val, Pol, Inner),
+    map_entry(Inner, 0, Name, _),
+    slice_bytes(Name, 16, 16, ExB),
+    bytestring_to_integer(true, ExB, Expiry),
+    tx_validity(Tx, RawV),
+    decode_data(RawV, IV),
+    IV = time_interval(_, time_bound(Up, Clos)),
+    before_expiry(Up, Clos, Expiry).
+
+before_expiry(neg_inf, _, _).
+before_expiry(finite(T), _, E) :- T < E.
+before_expiry(finite(T), open_b, E) :- T =:= E.
+
+% Floor division branch-free from the Euclidean pair: M = A mod B lies
+% in [0, |B|), (A - M) div B is exact, and equals floor(A/B) for B > 0
+% and ceil(A/B) for B < 0 (then subtract 1 when M > 0). Indicators:
+% ind(M > 0) = 1 - 1 div (M*M + 1) (no magnitude bound); ind(B < 0) by
+% the sign bit of B mod 2^256, exact for |B| < 2^255. Division by zero
+% errors in the mod and rejects fail-closed. Ceil is -floor(-A/B).
+fdiv(A, B, Q) :-
+    M is A mod B,
+    Qe is (A - M) div B,
+    IndNegB is (B mod 115792089237316195423570985008687907853269984665640564039457584007913129639936) div 57896044618658097711785492504343953926634992332820282019728792003956564819968,
+    IndMPos is 1 - (1 div (M * M + 1)),
+    Q is Qe - IndNegB * IndMPos.
+
+cdiv(A, B, Q) :-
+    NegA is 0 - A,
+    fdiv(NegA, B, F),
+    Q is 0 - F.
+
+% check_greater_or_equal_value (:24-32) on input + arm deltas: the two
+% pool tokens explicitly (absent counts 0), then every input entry by
+% fold: token_a entries against +DA, token_b entries against +DB, all
+% other entries against +0.
+value_ok(InVal, OutVal, AP, AT, DA, BP, BT, DB) :-
+    value_qty(InVal, AP, AT, Pa), value_qty(OutVal, AP, AT, Oa), Oa >= Pa + DA,
+    value_qty(InVal, BP, BT, Pb), value_qty(OutVal, BP, BT, Ob), Ob >= Pb + DB,
+    count_all(J, (map_entry(InVal, J, P, Inner),
+        entry_violates(OutVal, Inner, P, AP, AT, DA)), 0),
+    count_all(J, (map_entry(InVal, J, P, Inner),
+        entry_violates(OutVal, Inner, P, BP, BT, DB)), 0),
+    count_all(J, (map_entry(InVal, J, P, Inner),
+        entry_violates_other(OutVal, Inner, P, AP, AT, BP, BT)), 0).
+
+% One token entry of the token_a overwrite: the output quantity is
+% below the input quantity plus the arm delta.
+entry_violates(OutVal, Inner, P, EP, ET, D) :-
+    P = EP,
+    map_entry(Inner, _, ET, Q),
+    value_qty(OutVal, P, ET, Oq),
+    Oq < Q + D.
+
+% One token entry that is neither pool token: the output quantity is
+% below the input quantity.
+entry_violates_other(OutVal, Inner, P, AP, AT, BP, BT) :-
+    map_entry(Inner, _, Tn, Q),
+    \+ (P = AP, Tn = AT),
+    \+ (P = BP, Tn = BT),
+    value_qty(OutVal, P, Tn, Oq),
+    Oq < Q.
+
+% check_mint_exactly_n_with_name (:35-43).
+mint_exactly_n(Tx, Pol, Name, N) :-
+    tx_mint_data(Tx, Mint),
+    count_all(I, (map_entry(Mint, I, P2, _), P2 = Pol), 1),
+    map_entry(Mint, _, Pol, Inner),
+    count_all(J, map_entry(Inner, J, _, _), 1),
+    map_entry(Inner, _, Name, Q),
+    Q =:= N.
+
+% check_mint_exactly_nothing (:46-55).
+mint_none(Tx, Pol, Name) :-
+    tx_mint_data(Tx, Mint),
+    count_all(I, (map_entry(Mint, I, Pol, Inner), mint_has_token(Inner, Name)), 0).
+
+mint_has_token(Inner, Name) :-
+    map_entry(Inner, _, Name, _).
+
+% ---- arms --------------------------------------------------------------
+
+% AddLiquidity (:348-437): delta_a > 0, deposit_b and minted as above.
+act(Tx, add_liquidity(Lic, Pin, Pout, Dep), D, OwnTx, OwnIdx) :-
+    D = pool_state(IM, UP, GLT, _),
+    IM = imm_params(token(AP, AT), token(BP, BT), _, token(LPP, LPN)),
+    UP = upg_params(_, _, LicPol, _),
+    Dep > 0,
+    count_all(J, tx_input(Tx, J, In2), Nin),
+    wrap_idx(Pin, Nin, Win),
+    tx_input(Tx, Win, In),
+    in_out_ref_txid(In, RTx),
+    RTx = OwnTx,
+    in_out_ref_idx(In, RIdx),
+    RIdx = OwnIdx,
+    in_output(In, InOut),
+    out_value_data(InOut, InVal),
+    license_ok(Tx, Lic, LicPol),
+    value_qty(InVal, AP, AT, Pa),
+    value_qty(InVal, BP, BT, Pb),
+    T1 is Dep * Pb,
+    fdiv(T1, Pa, Qb),
+    Db is Qb + 1,
+    T2 is GLT * Dep,
+    fdiv(T2, Pa, Minted),
+    mint_exactly_n(Tx, LPP, LPN, Minted),
+    count_all(J, tx_output(Tx, J, O2), Nout),
+    wrap_idx(Pout, Nout, Wout),
+    tx_output(Tx, Wout, Out),
+    out_value_data(Out, OutVal),
+    value_ok(InVal, OutVal, AP, AT, Dep, BP, BT, Db),
+    out_address(InOut, InAddr),
+    out_address(Out, InAddr),
+    out_inline_datum(Out, RawO),
+    decode_data(RawO, OD),
+    NewGLT is GLT + Minted,
+    OD = pool_state(IM, UP, NewGLT, prev_ref(RTx, RIdx)).
+
+% RemoveLiquidity (:348-437): burn < 0, ceil payouts, minted = burn.
+act(Tx, remove_liquidity(Lic, Pin, Pout, Burn), D, OwnTx, OwnIdx) :-
+    D = pool_state(IM, UP, GLT, _),
+    IM = imm_params(token(AP, AT), token(BP, BT), _, token(LPP, LPN)),
+    UP = upg_params(_, _, LicPol, _),
+    Burn < 0,
+    count_all(J, tx_input(Tx, J, In2), Nin),
+    wrap_idx(Pin, Nin, Win),
+    tx_input(Tx, Win, In),
+    in_out_ref_txid(In, RTx),
+    RTx = OwnTx,
+    in_out_ref_idx(In, RIdx),
+    RIdx = OwnIdx,
+    in_output(In, InOut),
+    out_value_data(InOut, InVal),
+    license_ok(Tx, Lic, LicPol),
+    value_qty(InVal, AP, AT, Pa),
+    value_qty(InVal, BP, BT, Pb),
+    T1 is Burn * Pa,
+    cdiv(T1, GLT, Da),
+    T2 is Burn * Pb,
+    cdiv(T2, GLT, Db),
+    mint_exactly_n(Tx, LPP, LPN, Burn),
+    count_all(J, tx_output(Tx, J, O2), Nout),
+    wrap_idx(Pout, Nout, Wout),
+    tx_output(Tx, Wout, Out),
+    out_value_data(Out, OutVal),
+    value_ok(InVal, OutVal, AP, AT, Da, BP, BT, Db),
+    out_address(InOut, InAddr),
+    out_address(Out, InAddr),
+    out_inline_datum(Out, RawO),
+    decode_data(RawO, OD),
+    NewGLT is GLT + Burn,
+    OD = pool_state(IM, UP, NewGLT, prev_ref(RTx, RIdx)).
+
+% SwapAsset, token_a side (:440-524): deposit a + fee, payout b.
+act(Tx, swap_asset(Lic, Pin, Pout, token(TSP, TSN), Amt), D, OwnTx, OwnIdx) :-
+    D = pool_state(IM, UP, GLT, _),
+    IM = imm_params(token(AP, AT), token(BP, BT), _, token(LPP, LPN)),
+    UP = upg_params(fraction(FN, FD), _, LicPol, _),
+    TSP = AP, TSN = AT,
+    Amt > 0,
+    count_all(J, tx_input(Tx, J, In2), Nin),
+    wrap_idx(Pin, Nin, Win),
+    tx_input(Tx, Win, In),
+    in_out_ref_txid(In, RTx),
+    RTx = OwnTx,
+    in_out_ref_idx(In, RIdx),
+    RIdx = OwnIdx,
+    in_output(In, InOut),
+    out_value_data(InOut, InVal),
+    license_ok(Tx, Lic, LicPol),
+    value_qty(InVal, AP, AT, Pa),
+    value_qty(InVal, BP, BT, Pb),
+    T1 is FN * Amt,
+    cdiv(T1, FD, Fee),
+    Da is Amt + Fee,
+    T2 is Pb * Amt,
+    T3 is Pa + Amt,
+    fdiv(T2, T3, Qb),
+    Db is 0 - Qb,
+    mint_none(Tx, LPP, LPN),
+    count_all(J, tx_output(Tx, J, O2), Nout),
+    wrap_idx(Pout, Nout, Wout),
+    tx_output(Tx, Wout, Out),
+    out_value_data(Out, OutVal),
+    value_ok(InVal, OutVal, AP, AT, Da, BP, BT, Db),
+    out_address(InOut, InAddr),
+    out_address(Out, InAddr),
+    out_inline_datum(Out, RawO),
+    decode_data(RawO, OD),
+    OD = pool_state(IM, UP, GLT, prev_ref(RTx, RIdx)).
+
+% SwapAsset, else branch (:463-489): any other swap token (incl. b).
+act(Tx, swap_asset(Lic, Pin, Pout, token(TSP, TSN), Amt), D, OwnTx, OwnIdx) :-
+    D = pool_state(IM, UP, GLT, _),
+    IM = imm_params(token(AP, AT), token(BP, BT), _, token(LPP, LPN)),
+    UP = upg_params(fraction(FN, FD), _, LicPol, _),
+    \+ (TSP = AP, TSN = AT),
+    Amt > 0,
+    count_all(J, tx_input(Tx, J, In2), Nin),
+    wrap_idx(Pin, Nin, Win),
+    tx_input(Tx, Win, In),
+    in_out_ref_txid(In, RTx),
+    RTx = OwnTx,
+    in_out_ref_idx(In, RIdx),
+    RIdx = OwnIdx,
+    in_output(In, InOut),
+    out_value_data(InOut, InVal),
+    license_ok(Tx, Lic, LicPol),
+    value_qty(InVal, AP, AT, Pa),
+    value_qty(InVal, BP, BT, Pb),
+    T1 is FN * Amt,
+    cdiv(T1, FD, Fee),
+    Db is Amt + Fee,
+    T2 is Pa * Amt,
+    T3 is Pb + Amt,
+    fdiv(T2, T3, Qa),
+    Da is 0 - Qa,
+    mint_none(Tx, LPP, LPN),
+    count_all(J, tx_output(Tx, J, O2), Nout),
+    wrap_idx(Pout, Nout, Wout),
+    tx_output(Tx, Wout, Out),
+    out_value_data(Out, OutVal),
+    value_ok(InVal, OutVal, AP, AT, Da, BP, BT, Db),
+    out_address(InOut, InAddr),
+    out_address(Out, InAddr),
+    out_inline_datum(Out, RawO),
+    decode_data(RawO, OD),
+    OD = pool_state(IM, UP, GLT, prev_ref(RTx, RIdx)).
+
+% PoolUpgrade (:527-595): dummy tally, last+1, value non-decreasing.
+act(Tx, pool_upgrade(Pin, Pout, _Tally), D, OwnTx, OwnIdx) :-
+    D = pool_state(IM, UP, GLT, _),
+    IM = imm_params(token(AP, AT), token(BP, BT), _, token(LPP, LPN)),
+    UP = upg_params(Fee, Auth, LicPol, Last),
+    count_all(J, tx_input(Tx, J, In2), Nin),
+    wrap_idx(Pin, Nin, Win),
+    tx_input(Tx, Win, In),
+    in_out_ref_txid(In, RTx),
+    RTx = OwnTx,
+    in_out_ref_idx(In, RIdx),
+    RIdx = OwnIdx,
+    in_output(In, InOut),
+    out_value_data(InOut, InVal),
+    mint_none(Tx, LPP, LPN),
+    count_all(J, tx_output(Tx, J, O2), Nout),
+    wrap_idx(Pout, Nout, Wout),
+    tx_output(Tx, Wout, Out),
+    out_value_data(Out, OutVal),
+    value_ok(InVal, OutVal, AP, AT, 0, BP, BT, 0),
+    out_address(InOut, InAddr),
+    out_address(Out, InAddr),
+    out_inline_datum(Out, RawO),
+    decode_data(RawO, OD),
+    NewLast is Last + 1,
+    OD = pool_state(IM, upg_params(Fee, Auth, LicPol, NewLast), GLT, prev_ref(RTx, RIdx)).

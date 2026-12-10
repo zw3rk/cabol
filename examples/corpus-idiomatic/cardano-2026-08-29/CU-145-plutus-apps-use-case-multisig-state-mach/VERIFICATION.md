@@ -39,10 +39,10 @@
 
 ## cardalog
 
-- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- command: `cardalog check <artifact>` and `cardalog compile <artifact> [-O 1] --params CU-145-plutus-apps-use-case-multisig-state-mach.params.json` (test/cardalog/corpus_batteries/); battery: `nix develop -c python3 test/cardalog/corpus_batteries/CU-145-plutus-apps-use-case-multisig-state-mach_battery.py`
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: multisig_state_machine_spend/1 | clauses: 12
+- mechanical state: checked-clean, compiled default + -O1, 48-row battery PASS (13 accept / 35 reject / 0 disclosed; dflt/-O1 agree)
+- diagnostic: ok (Spending, 26 predicate(s))
 
 ## R4-P2 R4P2C provenance
 
