@@ -133,3 +133,12 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+(test
+ (name test_adabasic_wave4b)
+ (modules test_adabasic_wave4b)
+ (libraries ab_support cabol.adabasic cabol.backend cabol.common cabol.kernel
+  cabol.uplc ounit2 unix zarith str)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

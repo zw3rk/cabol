@@ -63,7 +63,7 @@ let reserved =
     "return"; "call"; "select"; "and"; "or"; "not"; "mod"; "true"; "false";
     "function"; "sub"; "validator"; "contract"; "target"; "const"; "type";
     "enum"; "choice"; "constr"; "parameter"; "context"; "at"; "option";
-    "list"; "of"; "map" ]
+    "list"; "of"; "map"; "fold"; "callback"; "children"; "addressof"; "match" ]
 
 let ident st =
   match (peek st).tok with
@@ -115,6 +115,20 @@ let rec parse_type st : tyref =
     expect_kw st "to";
     let v = parse_type st in
     TyMap (k, v, t.loc))
+  else if accept_kw st "callback" then (
+    (* [CALLBACK(T1, ...) AS R] *)
+    expect_sym st "(";
+    let rec args () =
+      if is_sym st ")" then []
+      else
+        let a = parse_type st in
+        if accept_sym st "," then a :: args () else [ a ]
+    in
+    let ats = args () in
+    expect_sym st ")";
+    expect_kw st "as";
+    let rt = parse_type st in
+    TyCallback (ats, rt, t.loc))
   else
     let w, loc = ident st in
     TyName (w, loc)
@@ -209,7 +223,14 @@ and parse_postfix st =
   let rec go p =
     if is_sym st "." then (
       advance st;
-      let f, floc = ident st in
+      (* [.End] of [Validity.End] spells the reserved block keyword. *)
+      let f, floc =
+        if is_kw st "end" then
+          let t = peek st in
+          advance st;
+          ("End", t.loc)
+        else ident st
+      in
       go { e = Field (p, f); loc = span p.loc floc })
     else p
   in
@@ -236,6 +257,22 @@ and parse_primary st =
   | L.Ident w when norm w = "false" ->
       advance st;
       { e = Bool false; loc = t.loc }
+  | L.Ident w when norm w = "addressof" ->
+      advance st;
+      let n, _ = ident st in
+      { e = AddressOf n; loc = t.loc }
+  | L.Ident w when norm w = "fold" ->
+      advance st;
+      expect_kw st "select";
+      let root = parse_expr st in
+      expect_kw st "as";
+      let ret = parse_type st in
+      end_of_line st;
+      let arms = parse_fold_arms st in
+      expect_kw st "end";
+      expect_kw st "fold";
+      let endt = peek st in
+      { e = FoldTree (root, ret, arms); loc = span t.loc endt.loc }
   | L.Ident _ ->
       let w, loc = ident st in
       if is_sym st "(" then (
@@ -257,14 +294,14 @@ and parse_args st =
 (* Statements.                                                       *)
 (* ---------------------------------------------------------------- *)
 
-let block_end st =
+and block_end st =
   match (peek st).tok with
   | L.Eof -> true
   | L.Ident w ->
       List.mem (norm w) [ "end"; "else"; "elseif"; "case"; "next" ]
   | _ -> false
 
-let rec parse_block st : stmt list =
+and parse_block st : stmt list =
   skip_newlines st;
   if block_end st then []
   else
@@ -302,14 +339,33 @@ and parse_stmt st : stmt =
           parse_if st t
       | "select" ->
           advance st;
-          expect_kw st "case";
+          if accept_kw st "list" then (
+            let scrut = parse_expr st in
+            end_of_line st;
+            let arms = parse_list_arms st in
+            expect_kw st "end";
+            expect_kw st "select";
+            end_of_line st;
+            mk (MatchList (scrut, arms)))
+          else (
+            expect_kw st "case";
+            let scrut = parse_expr st in
+            end_of_line st;
+            let arms = parse_cases st in
+            expect_kw st "end";
+            expect_kw st "select";
+            end_of_line st;
+            mk (Select (scrut, arms)))
+      | "match" ->
+          advance st;
+          expect_kw st "list";
           let scrut = parse_expr st in
           end_of_line st;
-          let arms = parse_cases st in
+          let arms = parse_list_arms st in
           expect_kw st "end";
-          expect_kw st "select";
+          if not (accept_kw st "match") then expect_kw st "select";
           end_of_line st;
-          mk (Select (scrut, arms))
+          mk (MatchList (scrut, arms))
       | "for" ->
           advance st;
           if accept_kw st "each" then (
@@ -466,6 +522,62 @@ and parse_pattern st : pattern =
         else []
       in
       PCtor (c, binders, loc)
+
+and parse_fold_arms st : fold_arm list =
+  skip_newlines st;
+  if is_kw st "case" then (
+    let c = peek st in
+    advance st;
+    let name, _ = ident st in
+    let fields =
+      if accept_sym st "(" then (
+        let field () =
+          if accept_kw st "children" then (
+            let v, l = ident st in
+            TfChildListS (v, l))
+          else (
+            let v, l = ident st in
+            if accept_kw st "as" then
+              let ty = parse_type st in
+              TfLeafS (v, ty, l)
+            else TfChildS (v, l))
+        in
+        let rec go () =
+          let f = field () in
+          if accept_sym st "," then f :: go () else [ f ]
+        in
+        let fs = if is_sym st ")" then [] else go () in
+        expect_sym st ")";
+        fs)
+      else []
+    in
+    end_of_line st;
+    let body = parse_block st in
+    { fa_name = name; fa_fields = fields; fa_body = body; fa_loc = c.loc }
+    :: parse_fold_arms st)
+  else []
+
+and parse_list_arms st : list_arm list =
+  skip_newlines st;
+  if is_kw st "case" then (
+    let c = peek st in
+    advance st;
+    let kind, head, tail =
+      if accept_kw st "else" then (`Else, None, None)
+      else if accept_kw st "cons" then (
+        let hd, _ = ident st in
+        expect_sym st ",";
+        let tl, _ = ident st in
+        (`Cons, Some hd, Some tl))
+      else if accept_kw st "empty" then (`Empty, None, None)
+      else fail_expected st "EMPTY, CONS hd, tl or ELSE"
+    in
+    end_of_line st;
+    let body = parse_block st in
+    { la_kind = kind; la_head = head; la_tail = tail; la_body = body;
+      la_loc = c.loc }
+    :: parse_list_arms st)
+  else []
 
 (* ---------------------------------------------------------------- *)
 (* Declarations.                                                     *)
