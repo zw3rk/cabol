@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-059.json
 unit: CU-059-charli3-pull-oracle-contracts  corpus-row: CC-0059
-oracle: {"repo": "https://github.com/Charli3-Official/charli3-pull-oracle-contracts", "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335", "path": "validators/oracle.ak", "fetched_blob_sha256": "4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470", "note": "w4c3 FAITHFUL rewrite in the ORIGINAL wire shape: oracle_manager OdvAggregate arm (oracle.ak:262-345) over RewardAccount datum Constr 2, AggregateMessage pairs sorted by feed (core/checks.ak:557-575), median/quantile (consensus.ak:10-22, lib/services/consensus.ak:28-66), multisig consumption (core/multisig.ak:4-85), reward distribution (core/checks.ak:477-540); verdicts read from the pinned oracle.ak (SOURCE.md sha256 verified)"}
+oracle: {"repo": "https://github.com/Charli3-Official/charli3-pull-oracle-contracts", "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335", "path": "validators/oracle.ak", "fetched_blob_sha256": "4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470", "note": "Gate 4c FAITHFUL rewrite in the ORIGINAL wire shape: oracle_manager all six arms (oracle.ak:252-260 and following arms), AggregateMessage/PriceMap/nodes_to_rewards as Plutus MapData per the Charli3 blueprint, median/quantile (consensus.ak:10-22), multisig consumption (core/multisig.ak:4-85), reward distribution (core/checks.ak:477-540); verdicts read from the pinned oracle.ak (SOURCE.md sha256 verified)"}
 claim: FAITHFUL
 cli: ./_build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
@@ -15,10 +15,10 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1491 (post-opt x707, pre-opt x784); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x3146 (post-opt x1469, pre-opt x1677); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 675 substitutions
+  CPS optimizations: 1173 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-aggregate-odd-median                   expect=accept default=accept o1=accept OK
@@ -71,6 +71,40 @@ row rej-aggregate-output-missing-nft           expect=reject default=reject o1=r
   why: source rejects: the continuing output lacks the C3RA NFT so find_out_datum_and_value_with_allowing_asset returns no singleton (core/checks.ak:143-170; oracle.ak:270-276)
 row rej-aggregate-msg-on-reward-account        expect=reject default=reject o1=reject OK
   why: source rejects: the _other arm fail E3 catches the unmatched (OdvAggregateMsg, RewardAccount) pair (oracle.ak:530-541)
-rows_tested=25 accepts_matched=10 rejects_matched=15
+row acc-aggmsg-continuation                    expect=accept default=accept o1=accept OK
+  why: source accepts: the (OdvAggregateMsg, AggState) arm (oracle.ak:252-260) finds the single continuing AggState output with the co-spent RewardAccount input carrying an OdvAggregate redeemer, the AggState price expiry 1000 is entirely before the validity range (is_aggstate_expired, core/checks.ak:349-357), and the value is conserved strictly
+row rej-aggmsg-value-changed                   expect=reject default=reject o1=reject OK
+  why: source rejects: the continuing AggState output lovelace 3000001 differs from the spent AggState input value, failing conserves_utxo_value_strict in the (OdvAggregateMsg, AggState) arm (oracle.ak:252-260, core/checks.ak:447-450)
+row acc-redeem-node                            expect=accept default=accept o1=accept OK
+  why: source accepts: the (RedeemRewards, RewardAccount) NodeCollect arm (oracle.ak:347-380) checks the in-to-out mapping (core/checks.ak:247-302), the first signatory node entry 10 leaves the distribution, the fee-token net change equals the required reward (check_node_received_reward, core/checks.ak:654-706), and the last update time is preserved
+row rej-redeem-node-amount                     expect=reject default=reject o1=reject OK
+  why: source rejects: the NodeCollect fee-token net change 9 does not equal the first signatory required reward 10 (check_node_received_reward, core/checks.ak:654-706; oracle.ak:347-380)
+row acc-redeem-platform                        expect=accept default=accept o1=accept OK
+  why: source accepts: the PlatformCollect arm (oracle.ak:347-380) keeps the distribution and last update time unchanged, the platform receives a positive fee-token reward of 10 above the 30 node rewards and safety buffer (check_platform_received_reward, core/checks.ak:708-750), and auth_by_nft returns the platform token from the wallet input to the wallet output at the same address
+row acc-manage-update                          expect=accept default=accept o1=accept OK
+  why: source accepts: the (ManageSettings, OracleSettings) UpdateSettings arm (oracle.ak:382-465) is platform-authorised by NFT, conserves the UTxO value, keeps nodes and pause state, and the output settings form is valid (check_settings_sanity and validate_settings_form, core/checks.ak:585-605)
+row acc-manage-pause                           expect=accept default=accept o1=accept OK
+  why: source accepts: the PauseOracle arm (oracle.ak:382-465) is platform-authorised, conserves the value strictly, leaves every non-pause settings field unchanged (check_pause_does_not_change_settings, core/checks.ak:607-623), starts unpaused, and stamps the pause time with the validity midpoint 2200 (get_current_time, lib/services/time.ak:11-25)
+row acc-manage-remove                          expect=accept default=accept o1=accept OK
+  why: source accepts: the RemoveOracle arm (oracle.ak:382-411) is platform-authorised by NFT, produces no own-NFT output, and the validity range starting at 200000 is entirely after the pause start 999 plus the 100000 pause period (interval.is_entirely_after)
+row rej-manage-remove-too-early                expect=reject default=reject o1=reject OK
+  why: source rejects: the RemoveOracle arm requires the validity range entirely after pause start 1500 plus the 100000 pause period = 101500, but the range starts at 2000 (oracle.ak:382-411)
+row acc-scaledown-aggstate                     expect=accept default=accept o1=accept OK
+  why: source accepts: the (ScaleDown, AggState) arm (oracle.ak:493-498) is platform-authorised by NFT, produces no own-NFT output, and the AggState expiry 1000 is entirely before the validity range (is_aggstate_expired, core/checks.ak:349-357)
+row acc-scaledown-empty-reward                 expect=accept default=accept o1=accept OK
+  why: source accepts: the (ScaleDown, RewardAccount) arm with an empty nodes_to_rewards map (oracle.ak:467-491) is platform-authorised by NFT and produces no own-NFT output, so the dismissing-period leg is vacuous
+row rej-scaledown-unexpired                    expect=reject default=reject o1=reject OK
+  why: source rejects: the (ScaleDown, RewardAccount) arm with a non-empty distribution requires the validity range entirely after last update 2200 plus the 100000 dismissing period = 102200, but the range starts at 2000 (oracle.ak:467-491, core/checks.ak:826-836)
+row acc-dismiss-rewards                        expect=accept default=accept o1=accept OK
+  why: source accepts: the (DismissRewards, RewardAccount) arm (oracle.ak:500-535) counts the single dismissed RewardAccount input spent with DismissRewards (core/checks.ak:209-229), returns one empty RewardAccount output above the safety buffer (core/checks.ak:107-128), is platform-authorised by NFT, and the validity range starting at 103000 is entirely after last update 2200 plus the 100000 dismissing period
+row rej-dismiss-too-early                      expect=reject default=reject o1=reject OK
+  why: source rejects: the DismissRewards arm requires the validity range entirely after last update 2200 plus the 100000 dismissing period = 102200, but the range starts at 2000 (oracle.ak:500-535, core/checks.ak:826-836)
+row acc-manage-add-node                        expect=accept default=accept o1=accept OK
+  why: source accepts: the AddNodes arm (oracle.ak:382-465) is platform-authorised, conserves the UTxO value, deletes no node and adds the new sorted node (check_nodes_update, core/checks.ak:752-786), and keeps every other settings field unchanged
+row rej-manage-del-with-add                    expect=reject default=reject o1=reject OK
+  why: source rejects: the DelNodes arm requires a deletion and no addition (check_nodes_update, core/checks.ak:752-786), but the output settings add a node and delete none
+row acc-manage-resume                          expect=accept default=accept o1=accept OK
+  why: source accepts: the ResumeOracle arm (oracle.ak:382-465) is platform-authorised, conserves the value strictly, leaves every non-pause settings field unchanged (check_pause_does_not_change_settings, core/checks.ak:607-623), starts paused and ends unpaused
+rows_tested=42 accepts_matched=21 rejects_matched=21
 
 RESULT: CLAIM-VERIFIED FAITHFUL

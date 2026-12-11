@@ -12,10 +12,10 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1444 (post-opt x683, pre-opt x761); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1568 (post-opt x720, pre-opt x848); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 686 substitutions
+  CPS optimizations: 694 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-upgrade-owner-signed                   expect=accept default=accept o1=accept OK
@@ -68,6 +68,10 @@ row rej-register-moved-funds                   expect=reject default=reject o1=r
   why: source rejects: the continuing output address differs from the previous chain input address (resolve_linear_output, util.py; stakechain_v1.py:552-558)
 row rej-unknown-redeemer                       expect=reject default=reject o1=reject OK
   why: source rejects: Constr 1 is no StateRedeemer arm, hitting the final assert False (stakechain_v1.py:721-730)
-rows_tested=25 accepts_matched=7 rejects_matched=18
+row rej-mine-slot-lo-inclusive                 expect=reject default=reject o1=reject OK
+  why: source rejects: validity [ExLo, 124000] with Lo = 120000 = genesis + slot_length*20 and LoInclusive = true is not contained in the exclusive make_ex_range(120000, 125000) (stakechain_v1.py:70-80,105-108 check_slot_of_tx over opshin interval.contains); the inclusive lower bound at the exclusive edge fails containment
+row rej-register-fee-omitted-zero-reserve      expect=reject default=reject o1=reject OK
+  why: source rejects: with zero STEAK reserve in Prev and the 500 register fee omitted from Next, next stake coin 0 != prev 0 + 500, failing check_equal_except_ada_increase via check_equal_except_ada_increase in RegisterStake (stakechain_v1.py:560-603); the (policy, STEAK) entry is absent from both values so only the explicit StakeCoin equality catches the free registration
+rows_tested=27 accepts_matched=7 rejects_matched=20
 
 RESULT: CLAIM-VERIFIED FAITHFUL
