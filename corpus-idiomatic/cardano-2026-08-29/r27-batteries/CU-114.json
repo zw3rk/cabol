@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'UpgradeApprovalPinnedByLinearStateThread'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (UpgradeProtocol accepts forged flattened datums naming attacker key; source pins datum via state thread); located refusal, no artifact ships"
+ "reason": "fail-open (UpgradeProtocol accepts forged flattened datums naming attacker key; source pins datum via state thread); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-114.json (Wave 4c-3 (lane w4c3): FAITHFUL; the old battery is retired history)"
 }

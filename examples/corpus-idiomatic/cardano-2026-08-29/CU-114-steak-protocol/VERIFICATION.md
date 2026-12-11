@@ -43,6 +43,8 @@
 - mechanical state: refused-located-gap
 - diagnostic: KARD-E2905 line 242, column 5-line 242, column 33: unknown function `StakeChainArmObligationsHold`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
 
+- Lane w4c3 (Wave 4c-3 FAITHFUL): `_build/default/src/pascard/pascard_main.exe check CU-114-steak-protocol.pascard` exit 0; compile at default and -O1 exit 0; live battery r37-batteries/CU-114.json via scripts/test/pascard/run_battery.py (pinned pluc, 25 rows: rows acc-mine-block, acc-register-stake, acc-deregister-stake, acc-update-stake and acc-upgrade-owner-signed accept at default and -O1; rows rej-mine-bad-secret, rej-register-fee-short, rej-deregister-no-burn and rej-unknown-redeemer reject at default and -O1): RESULT CLAIM-VERIFIED FAITHFUL.
+
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)

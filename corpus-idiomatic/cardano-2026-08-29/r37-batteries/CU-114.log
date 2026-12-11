@@ -1,0 +1,73 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-114.json
+unit: CU-114-steak-protocol  corpus-row: CC-0114
+oracle: {"repo": "STEAKProtocol/STEAKProtocol", "commit": "aee5976e2fd2301854dfeac1c910e897de3df17d", "path": "steak_protocol/onchain/stakechain/stakechain_v1.py", "fetched_blob_sha256": "31b9aaabf08d4847dad92a9e94d1a389c4f81ade488e70c0b9a7bb7cc998fdd5", "note": "w4c3 FAITHFUL rewrite in the ORIGINAL wire shape: five-arm StakeChainV1State validator (stakechain_v1.py:538-728) over opshin Token Constr 0/Fraction Constr 1/Nothing Constr 6 shapes, weighted leader sampling (utils/random.py), value equality except ADA increase (utils/value.py); verdicts read from the pinned stakechain_v1.py (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SteakProtocol
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1444 (post-opt x683, pre-opt x761); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 686 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-upgrade-owner-signed                   expect=accept default=accept o1=accept OK
+  why: source accepts: UpgradeProtocol demands only check_owner_signed_tx of params.upgrade_approval (stakechain_v1.py:538-541), and the pubkey owner is among the signatories (util.py owner_signed_tx)
+row acc-upgrade-script-owner                   expect=accept default=accept o1=accept OK
+  why: source accepts: a script-credential upgrade owner approves via a withdrawals entry (util.py owner_signed_tx StakingHash branch; stakechain_v1.py:538-541)
+row rej-upgrade-unsigned                       expect=reject default=reject o1=reject OK
+  why: source rejects: the upgrade owner neither signed nor withdrew, so check_owner_signed_tx fails (stakechain_v1.py:538-541)
+row acc-register-stake                         expect=accept default=accept o1=accept OK
+  why: source accepts: the holder is prepended with weight 250 from its output, id fresh and short, holder count within max_holders, skip_holders incremented and spent_for set to the spent ref (stakechain_v1.py:560-603 check_correct_new_registered_state); the holder owner signed and carries the auth NFT at the stakeholder address (check_valid_stake_holder); five 32-byte committed hashes; chain value grows by exactly the 500 register fee in STEAK (check_correct_register_value_update); no holder spent and exactly one auth NFT minted (stakechain_v1.py:602-603)
+row rej-register-duplicate-id                  expect=reject default=reject o1=reject OK
+  why: source rejects: added holder id already present in stake_holder_ids (check_correct_new_registered_state, stakechain_v1.py)
+row rej-register-long-id                       expect=reject default=reject o1=reject OK
+  why: source rejects: stakechain_id length 6 exceeds 5 (check_correct_new_registered_state, stakechain_v1.py)
+row rej-register-fee-short                     expect=reject default=reject o1=reject OK
+  why: source rejects: chain STEAK grows by 499, not the register_fee 500 (check_correct_register_value_update via check_equal_except_ada_increase, utils/value.py)
+row rej-register-no-auth-mint                  expect=reject default=reject o1=reject OK
+  why: source rejects: no stakeholder auth NFT minted (check_mint_one_auth_nft, stakechain_v1.py:517-525)
+row rej-register-holder-unsigned               expect=reject default=reject o1=reject OK
+  why: source rejects: the new stake holder owner did not sign (check_valid_stake_holder -> check_owner_signed_tx, stakechain_v1.py:111-132)
+row rej-register-too-many-holders              expect=reject default=reject o1=reject OK
+  why: source rejects: next holder count 2 exceeds max_holders 1 (stakechain_v1.py:572-576)
+row acc-deregister-stake                       expect=accept default=accept o1=accept OK
+  why: source accepts: holder at index 0 removed from weights and ids with skip_holders decremented (check_correct_new_deregistered_state, stakechain_v1.py:316-352); holder valid and signed; register fee added to chain value; exactly one holder spent and the auth NFT burned -1 (stakechain_v1.py:605-630)
+row acc-deregister-absent-holder               expect=accept default=accept o1=accept OK
+  why: source accepts: a negative holder index deregisters a holder not in the chain lists, leaving registrations and skip_holders unchanged (check_correct_new_deregistered_state else arm, stakechain_v1.py:605-630)
+row rej-deregister-wrong-index                 expect=reject default=reject o1=reject OK
+  why: source rejects: stake_holder_ids[0] is id1, not the spent holder id2 (check_correct_new_deregistered_state, stakechain_v1.py:605-630)
+row rej-deregister-no-burn                     expect=reject default=reject o1=reject OK
+  why: source rejects: the stakeholder auth NFT is not burned -1 (check_burn_one_auth_nft, stakechain_v1.py:605-630)
+row acc-update-stake                           expect=accept default=accept o1=accept OK
+  why: source accepts: holder weight replaced by the new output amount 300 at its list index with params equal to the previous ones (check_correct_new_updated_state, stakechain_v1.py:355-389,632-666); both holders valid; chain value preserved; one holder spent and nothing minted under the auth policy (stakechain_v1.py:632-666)
+row rej-update-params-changed                  expect=reject default=reject o1=reject OK
+  why: source rejects: the next holder params owner differs from the previous holder params (stakechain_v1.py:660-663)
+row rej-update-wrong-weight-claim              expect=reject default=reject o1=reject OK
+  why: source rejects: next state claims weight 999 while the holder output carries 300 STEAK (check_correct_new_updated_state amount_of_token_in_output, stakechain_v1.py:632-666)
+row acc-mine-block                             expect=accept default=accept o1=accept OK
+  why: source accepts: the weighted sample over weights[skip:] with seed elected=1 elects holder index 0 (utils/random.py weighted_sample, stakechain_v1.py compute_slot_leader); slot 20 is a multiple of the leader interval, increased, and the validity sits inside the exclusive leader window (check_slot_of_tx/new_chain_state); block hash and producer state match the generated values; the producer secret hashes to committed_hashes[0] and signs the new chain cbor (verify_commited_signature); committed hashes shift by one with a fresh tail; the reserve pays floor(1/100 * 100000) = 1000 STEAK out of the chain value (check_correct_mine_value_update); one holder spent, nothing minted (stakechain_v1.py:668-720)
+row rej-mine-wrong-leader                      expect=reject default=reject o1=reject OK
+  why: source rejects: the referenced producing holder id2 is not the computed slot leader id1 (check_correct_producer, stakechain_v1.py:212-261)
+row rej-mine-bad-secret                        expect=reject default=reject o1=reject OK
+  why: source rejects: sha2_256(secret) differs from committed_hashes[0] (verify_commited_signature, util.py)
+row rej-mine-committed-shift-wrong             expect=reject default=reject o1=reject OK
+  why: source rejects: next committed hashes are not prev[1:] (stakechain_v1.py:691-696 serialise_data shift check)
+row rej-mine-slot-not-multiple                 expect=reject default=reject o1=reject OK
+  why: source rejects: slot 21 is not a multiple of slot_leader_interval 5 (new_chain_state, stakechain_v1.py:166-184)
+row rej-mine-value-wrong                       expect=reject default=reject o1=reject OK
+  why: source rejects: chain STEAK 99001 is not prev minus the 1000 distribution (check_correct_mine_value_update via check_equal_except_ada_increase, stakechain_v1.py:264-284)
+row rej-register-moved-funds                   expect=reject default=reject o1=reject OK
+  why: source rejects: the continuing output address differs from the previous chain input address (resolve_linear_output, util.py; stakechain_v1.py:552-558)
+row rej-unknown-redeemer                       expect=reject default=reject o1=reject OK
+  why: source rejects: Constr 1 is no StateRedeemer arm, hitting the final assert False (stakechain_v1.py:721-730)
+rows_tested=25 accepts_matched=7 rejects_matched=18
+
+RESULT: CLAIM-VERIFIED FAITHFUL

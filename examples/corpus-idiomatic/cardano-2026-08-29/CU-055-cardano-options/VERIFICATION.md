@@ -39,6 +39,8 @@
 - mechanical state: refused-located-gap
 - diagnostic: KARD-E2905 line 152, column 5-line 152, column 38: unknown function `PurchaseBeaconRedeemerPairPresent`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
 
+- Lane w4c3 (Wave 4c-3 FAITHFUL): `_build/default/src/pascard/pascard_main.exe check CU-055-cardano-options.pascard` exit 0; compile at default and -O1 exit 0; live battery r37-batteries/CU-055.json via scripts/test/pascard/run_battery.py (pinned pluc, 26 rows: rows acc-close-signed-no-beacon, acc-purchase-beacon, acc-execute-beacon, acc-close-expired-beacon and acc-update-observer-withdrawal accept at default and -O1; rows rej-close-unsigned-writer, rej-purchase-no-beacon, rej-execute-proposal-datum, rej-close-expired-missing-beacon and rej-unknown-redeemer reject at default and -O1): RESULT CLAIM-VERIFIED FAITHFUL.
+
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)

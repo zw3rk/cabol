@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate '(OptionsProposalBeaconValid|OptionsPurchaseBeaconValid|OptionsExecuteBeaconValid|OptionsExpiryBeaconValid|AddressObserverPresent)'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open arms; beacon co-execution guards inexpressible, located refusal, no artifact ships"
+ "reason": "fail-open arms; beacon co-execution guards inexpressible, located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-055.json (Wave 4c-3 (lane w4c3): FAITHFUL; the old battery is retired history)"
 }
