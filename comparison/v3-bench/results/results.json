@@ -9,11 +9,11 @@
   "host": "Darwin arm64 25.5.0",
   "cpus": 10,
   "loadavg_start": [
-   19.1,
-   19.7,
-   19.4
+   34.1,
+   40.0,
+   43.2
   ],
-  "git_head": "99570487ea0bb56e7d5d039251b5a3049143baf8",
+  "git_head": "2c5b29f513462a3c3e1c575f24f19356e9f1188d",
   "params": {
    "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/protocol-parameters.json",
    "sha256": "66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7",
@@ -23,9 +23,9 @@
    "minFeeRefScriptCostPerByte": "15"
   },
   "loadavg_end": [
-   23.5,
-   21.5,
-   20.2
+   34.0,
+   38.5,
+   42.1
   ]
  },
  "cells": [
@@ -35,9 +35,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    3.0929268340114504,
-    1.688176832976751,
-    2.851906207972206
+    1.9837752500316128,
+    1.51970920804888,
+    1.7665028749033809
    ],
    "flat_bytes": 1886,
    "witness_bytes": 1892,
@@ -353,9 +353,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    2.510425667045638,
-    1.6764266669051722,
-    3.3456344170263037
+    1.8912515830015764,
+    1.4786982090445235,
+    2.4761245830450207
    ],
    "flat_bytes": 276,
    "witness_bytes": 282,
@@ -461,9 +461,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    2.1479762910166755,
-    2.8986084170173854,
-    1.3354096250841394
+    2.060320458956994,
+    2.1213178749894723,
+    2.1899860840057954
    ],
    "flat_bytes": 732,
    "witness_bytes": 738,
@@ -609,9 +609,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    1.4512395409401506,
-    1.2278573750518262,
-    1.5058387919561937
+    2.0789849169086665,
+    2.154837124980986,
+    1.4195872920099646
    ],
    "flat_bytes": 333,
    "witness_bytes": 339,
@@ -724,54 +724,694 @@
   {
    "lang": "plinth",
    "workload": "auction",
-   "status": "not-built",
-   "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-template flake (haskell.nix + CHaP + hackage.nix, flake.lock pinned,\n  GHC 9.6.7 via ghc96 variant, plutus-tx/-plugin/-ledger-api ^>=1.73.0.0), minimal shell (ghc+cabal). Root flake untouched.\n  Fix applied: hackage index-state set to 2026-12-01T02:00:18Z in cabal.project (hackage.nix lock was older than template's).\n  Not tried: github:IntersectMBO/plutus#ghc96 (would still build the same CHaP deps in the cabal store).\nFailure: `nix build path:$PWD#devShells.aarch64-darwin.default` -> \"these 150 derivations will be built\": cache.iog.io\n  has no binaries for this plan, so plutus-core, plutus-tx(-plugin), cardano-crypto-class, ... compile from source.\n  Host load average was 13-40 (other jobs); after ~25 min only ~24 of 150 derivations had started (small libs).\n  Time box (75 min) ended before any GHC type-check of src/*.hs or any UPLC.\nUnverified: API names checked only against plutus master source; plugin invocation (no explicit -fplugin) and Escrow tag-2 redeemer untested.\nReproduce (each under timeout; repeat step 1 until exit 0, finished derivations stay in /nix/store):\n 1. cd comparison/v3-bench/contracts/plinth; timeout 1800 nix build --max-jobs 8 --cores 4 -o /tmp/plinth-shell path:$PWD#devShells.aarch64-darwin.default\n 2. timeout 5400 nix develop path:$PWD -c ./build.sh   # out/<w>.uplc + out/<w>.compile_seconds (3 runs)\n 3. (repo root) nix develop -c python3 comparison/v3-bench/run_bench.py --lang plinth --workload vesting --runs 1\nThe follow-up store-warming `nix build` (started 20:41 KST) was stopped by the controller after ~5 min; no further attempt was made.\n\nADDENDUM 2026-12-11 (v3-bench ecosystem expansion, bounded retry):\nDry-run with cache.iog.io substituter accepted: \"these 134 derivations will be built\"\n(no binaries fetched for this plan; cf. 150 on 2026-12-07). Bounded attempt:\n`timeout 1500 nix build --accept-flake-config --max-jobs 4 --cores 2\npath:$PWD#devShells.aarch64-darwin.default` under host load ~29/10 CPUs expired\nat the 1500s timeout (exit 124, log /tmp/plinth-build-20261211.log); follow-up\ndry-run still reports 134 derivations to build. Status remains BLOCKED/not-built;\nno out/*.uplc exists. Repeat the reproduce steps when the host is idle.",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    41.442,
+    67.794,
+    62.558
+   ],
+   "flat_bytes": 3237,
+   "witness_bytes": 3243,
    "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/plinth/out/auction.uplc",
+   "uplc_sha256": "73ec52e10f6d630fa0344c0064d8af06020b5800bbb1d27986e75f0a49d43565",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 50625906,
+     "memory": 266907,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 65933568,
+     "memory": 351940,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 48648045,
+     "memory": 272597,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 39858086,
+     "memory": 224016,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 49013100,
+     "memory": 274698,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
   },
   {
    "lang": "plinth",
    "workload": "vesting",
-   "status": "not-built",
-   "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-template flake (haskell.nix + CHaP + hackage.nix, flake.lock pinned,\n  GHC 9.6.7 via ghc96 variant, plutus-tx/-plugin/-ledger-api ^>=1.73.0.0), minimal shell (ghc+cabal). Root flake untouched.\n  Fix applied: hackage index-state set to 2026-12-01T02:00:18Z in cabal.project (hackage.nix lock was older than template's).\n  Not tried: github:IntersectMBO/plutus#ghc96 (would still build the same CHaP deps in the cabal store).\nFailure: `nix build path:$PWD#devShells.aarch64-darwin.default` -> \"these 150 derivations will be built\": cache.iog.io\n  has no binaries for this plan, so plutus-core, plutus-tx(-plugin), cardano-crypto-class, ... compile from source.\n  Host load average was 13-40 (other jobs); after ~25 min only ~24 of 150 derivations had started (small libs).\n  Time box (75 min) ended before any GHC type-check of src/*.hs or any UPLC.\nUnverified: API names checked only against plutus master source; plugin invocation (no explicit -fplugin) and Escrow tag-2 redeemer untested.\nReproduce (each under timeout; repeat step 1 until exit 0, finished derivations stay in /nix/store):\n 1. cd comparison/v3-bench/contracts/plinth; timeout 1800 nix build --max-jobs 8 --cores 4 -o /tmp/plinth-shell path:$PWD#devShells.aarch64-darwin.default\n 2. timeout 5400 nix develop path:$PWD -c ./build.sh   # out/<w>.uplc + out/<w>.compile_seconds (3 runs)\n 3. (repo root) nix develop -c python3 comparison/v3-bench/run_bench.py --lang plinth --workload vesting --runs 1\nThe follow-up store-warming `nix build` (started 20:41 KST) was stopped by the controller after ~5 min; no further attempt was made.\n\nADDENDUM 2026-12-11 (v3-bench ecosystem expansion, bounded retry):\nDry-run with cache.iog.io substituter accepted: \"these 134 derivations will be built\"\n(no binaries fetched for this plan; cf. 150 on 2026-12-07). Bounded attempt:\n`timeout 1500 nix build --accept-flake-config --max-jobs 4 --cores 2\npath:$PWD#devShells.aarch64-darwin.default` under host load ~29/10 CPUs expired\nat the 1500s timeout (exit 124, log /tmp/plinth-build-20261211.log); follow-up\ndry-run still reports 134 derivations to build. Status remains BLOCKED/not-built;\nno out/*.uplc exists. Repeat the reproduce steps when the host is idle.",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    30.861,
+    29.204,
+    37.389
+   ],
+   "flat_bytes": 2129,
+   "witness_bytes": 2135,
    "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/plinth/out/vesting.uplc",
+   "uplc_sha256": "0dda7a8ba887e1f86f5ac556330e29553f5afd94db33d4b3e0bf6e8471840d00",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 23925653,
+     "memory": 134612,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 25223311,
+     "memory": 141374,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 24825554,
+     "memory": 138779,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
   },
   {
    "lang": "plinth",
    "workload": "escrow",
-   "status": "not-built",
-   "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-template flake (haskell.nix + CHaP + hackage.nix, flake.lock pinned,\n  GHC 9.6.7 via ghc96 variant, plutus-tx/-plugin/-ledger-api ^>=1.73.0.0), minimal shell (ghc+cabal). Root flake untouched.\n  Fix applied: hackage index-state set to 2026-12-01T02:00:18Z in cabal.project (hackage.nix lock was older than template's).\n  Not tried: github:IntersectMBO/plutus#ghc96 (would still build the same CHaP deps in the cabal store).\nFailure: `nix build path:$PWD#devShells.aarch64-darwin.default` -> \"these 150 derivations will be built\": cache.iog.io\n  has no binaries for this plan, so plutus-core, plutus-tx(-plugin), cardano-crypto-class, ... compile from source.\n  Host load average was 13-40 (other jobs); after ~25 min only ~24 of 150 derivations had started (small libs).\n  Time box (75 min) ended before any GHC type-check of src/*.hs or any UPLC.\nUnverified: API names checked only against plutus master source; plugin invocation (no explicit -fplugin) and Escrow tag-2 redeemer untested.\nReproduce (each under timeout; repeat step 1 until exit 0, finished derivations stay in /nix/store):\n 1. cd comparison/v3-bench/contracts/plinth; timeout 1800 nix build --max-jobs 8 --cores 4 -o /tmp/plinth-shell path:$PWD#devShells.aarch64-darwin.default\n 2. timeout 5400 nix develop path:$PWD -c ./build.sh   # out/<w>.uplc + out/<w>.compile_seconds (3 runs)\n 3. (repo root) nix develop -c python3 comparison/v3-bench/run_bench.py --lang plinth --workload vesting --runs 1\nThe follow-up store-warming `nix build` (started 20:41 KST) was stopped by the controller after ~5 min; no further attempt was made.\n\nADDENDUM 2026-12-11 (v3-bench ecosystem expansion, bounded retry):\nDry-run with cache.iog.io substituter accepted: \"these 134 derivations will be built\"\n(no binaries fetched for this plan; cf. 150 on 2026-12-07). Bounded attempt:\n`timeout 1500 nix build --accept-flake-config --max-jobs 4 --cores 2\npath:$PWD#devShells.aarch64-darwin.default` under host load ~29/10 CPUs expired\nat the 1500s timeout (exit 124, log /tmp/plinth-build-20261211.log); follow-up\ndry-run still reports 134 derivations to build. Status remains BLOCKED/not-built;\nno out/*.uplc exists. Repeat the reproduce steps when the host is idle.",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    29.914,
+    39.923,
+    53.796
+   ],
+   "flat_bytes": 1893,
+   "witness_bytes": 1899,
    "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/plinth/out/escrow.uplc",
+   "uplc_sha256": "efe3abeae4f840956a94b30cad9a8831b7d48e0677a5085cc654094fe1ea628f",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 27153237,
+     "memory": 149952,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 32508554,
+     "memory": 179437,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 27153237,
+     "memory": 149952,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 27365570,
+     "memory": 150953,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
   },
   {
    "lang": "plinth",
    "workload": "minting",
-   "status": "not-built",
-   "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-template flake (haskell.nix + CHaP + hackage.nix, flake.lock pinned,\n  GHC 9.6.7 via ghc96 variant, plutus-tx/-plugin/-ledger-api ^>=1.73.0.0), minimal shell (ghc+cabal). Root flake untouched.\n  Fix applied: hackage index-state set to 2026-12-01T02:00:18Z in cabal.project (hackage.nix lock was older than template's).\n  Not tried: github:IntersectMBO/plutus#ghc96 (would still build the same CHaP deps in the cabal store).\nFailure: `nix build path:$PWD#devShells.aarch64-darwin.default` -> \"these 150 derivations will be built\": cache.iog.io\n  has no binaries for this plan, so plutus-core, plutus-tx(-plugin), cardano-crypto-class, ... compile from source.\n  Host load average was 13-40 (other jobs); after ~25 min only ~24 of 150 derivations had started (small libs).\n  Time box (75 min) ended before any GHC type-check of src/*.hs or any UPLC.\nUnverified: API names checked only against plutus master source; plugin invocation (no explicit -fplugin) and Escrow tag-2 redeemer untested.\nReproduce (each under timeout; repeat step 1 until exit 0, finished derivations stay in /nix/store):\n 1. cd comparison/v3-bench/contracts/plinth; timeout 1800 nix build --max-jobs 8 --cores 4 -o /tmp/plinth-shell path:$PWD#devShells.aarch64-darwin.default\n 2. timeout 5400 nix develop path:$PWD -c ./build.sh   # out/<w>.uplc + out/<w>.compile_seconds (3 runs)\n 3. (repo root) nix develop -c python3 comparison/v3-bench/run_bench.py --lang plinth --workload vesting --runs 1\nThe follow-up store-warming `nix build` (started 20:41 KST) was stopped by the controller after ~5 min; no further attempt was made.\n\nADDENDUM 2026-12-11 (v3-bench ecosystem expansion, bounded retry):\nDry-run with cache.iog.io substituter accepted: \"these 134 derivations will be built\"\n(no binaries fetched for this plan; cf. 150 on 2026-12-07). Bounded attempt:\n`timeout 1500 nix build --accept-flake-config --max-jobs 4 --cores 2\npath:$PWD#devShells.aarch64-darwin.default` under host load ~29/10 CPUs expired\nat the 1500s timeout (exit 124, log /tmp/plinth-build-20261211.log); follow-up\ndry-run still reports 134 derivations to build. Status remains BLOCKED/not-built;\nno out/*.uplc exists. Repeat the reproduce steps when the host is idle.",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    76.542,
+    30.365,
+    80.308
+   ],
+   "flat_bytes": 1572,
+   "witness_bytes": 1578,
    "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/plinth/out/minting.uplc",
+   "uplc_sha256": "bc6051773aac54f8099fbfa9c9347b7bf5d0f7d40ac82e26a70674f21003a260",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 19290513,
+     "memory": 108424,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 20580306,
+     "memory": 115984,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
   },
   {
    "lang": "cabol",
@@ -779,9 +1419,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    5.895862042088993,
-    3.7562740000430495,
-    6.53868687490467
+    8.734351166989654,
+    9.14409916603472,
+    10.267703166930005
    ],
    "flat_bytes": 2798,
    "witness_bytes": 2804,
@@ -1097,9 +1737,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03618920804001391,
-    0.03466941707301885,
-    0.05315158294979483
+    0.13486179104074836,
+    0.1266013749409467,
+    0.09435925004072487
    ],
    "flat_bytes": 393,
    "witness_bytes": 399,
@@ -1205,9 +1845,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.09289724996779114,
-    0.11303333402611315,
-    0.4056164158973843
+    0.11400237493216991,
+    0.08611408295109868,
+    0.09701266710180789
    ],
    "flat_bytes": 573,
    "witness_bytes": 579,
@@ -1353,9 +1993,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03503670799545944,
-    0.03520479204598814,
-    0.03764049999881536
+    0.039051458006724715,
+    0.10497987503185868,
+    0.11893937503919005
    ],
    "flat_bytes": 424,
    "witness_bytes": 430,
@@ -1471,9 +2111,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.537485665990971,
-    0.6942493750248104,
-    0.5228093330515549
+    0.9049609999638051,
+    0.7289396669948474,
+    0.7987491659587249
    ],
    "flat_bytes": 2208,
    "witness_bytes": 2214,
@@ -1789,9 +2429,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04632316599600017,
-    0.042865041992627084,
-    0.04528462502639741
+    0.033833625027909875,
+    0.06278437504079193,
+    0.031539165996946394
    ],
    "flat_bytes": 408,
    "witness_bytes": 414,
@@ -1897,9 +2537,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.05406308302190155,
-    0.05060962506104261,
-    0.1403400410199538
+    0.09779562498442829,
+    0.2238088339800015,
+    0.12692616693675518
    ],
    "flat_bytes": 594,
    "witness_bytes": 600,
@@ -2045,9 +2685,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04596483299974352,
-    0.07493754208553582,
-    0.06910974998027086
+    0.046766625018790364,
+    0.1428208330180496,
+    0.0620634580263868
    ],
    "flat_bytes": 560,
    "witness_bytes": 566,
@@ -2163,9 +2803,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.6291568330489099,
-    0.5223069590283558,
-    0.44975029199849814
+    0.8170645829522982,
+    0.6921827089972794,
+    0.7095654580043629
    ],
    "flat_bytes": 2094,
    "witness_bytes": 2100,
@@ -2481,9 +3121,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03725412499625236,
-    0.11400529206730425,
-    0.1052569579333067
+    0.04047450004145503,
+    0.030010833055712283,
+    0.04381108295638114
    ],
    "flat_bytes": 408,
    "witness_bytes": 414,
@@ -2589,9 +3229,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.15761337499134243,
-    0.08571383298840374,
-    0.08849349990487099
+    0.05083025002386421,
+    0.09209912503138185,
+    0.040882624918594956
    ],
    "flat_bytes": 600,
    "witness_bytes": 606,
@@ -2737,9 +3377,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04040525003802031,
-    0.03906483296304941,
-    0.2465525830630213
+    0.03901499998755753,
+    0.04142537503503263,
+    0.033017334062606096
    ],
    "flat_bytes": 505,
    "witness_bytes": 511,
@@ -2855,9 +3495,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    1.4831263329833746,
-    1.1957989169750363,
-    0.9744978329399601
+    1.2459221669705585,
+    1.3337281249696389,
+    1.380579874967225
    ],
    "flat_bytes": 2303,
    "witness_bytes": 2309,
@@ -3173,9 +3813,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.14327079092618078,
-    0.0429191249422729,
-    0.037556499941274524
+    0.03612012497615069,
+    0.032213374972343445,
+    0.04643141699489206
    ],
    "flat_bytes": 411,
    "witness_bytes": 417,
@@ -3281,9 +3921,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.10220458300318569,
-    0.08123712497763336,
-    0.10796437493991107
+    0.061850416008383036,
+    0.08393195795360953,
+    0.14543829194735736
    ],
    "flat_bytes": 692,
    "witness_bytes": 698,
@@ -3429,9 +4069,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.05611662508454174,
-    0.0681288749910891,
-    0.14987891598138958
+    0.04314175003673881,
+    0.27058379200752825,
+    0.1840020000236109
    ],
    "flat_bytes": 624,
    "witness_bytes": 630,
@@ -3547,9 +4187,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    1.0525468750856817,
-    0.7022881249431521,
-    0.8021919170860201
+    1.7940763749647886,
+    1.3341458750655875,
+    1.1714914999902248
    ],
    "flat_bytes": 2027,
    "witness_bytes": 2033,
@@ -3865,9 +4505,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04242066608276218,
-    0.19655495800543576,
-    0.05457945808302611
+    0.03315462497994304,
+    0.09989129193127155,
+    0.037119833985343575
    ],
    "flat_bytes": 408,
    "witness_bytes": 414,
@@ -3973,9 +4613,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.12606483395211399,
-    0.21841199998743832,
-    0.09475958300754428
+    0.1327151251025498,
+    0.05709770799148828,
+    0.05787595792207867
    ],
    "flat_bytes": 617,
    "witness_bytes": 623,
@@ -4121,9 +4761,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.049324166029691696,
-    0.14556166692636907,
-    0.22617858299054205
+    0.04599650006275624,
+    0.18716420896817,
+    0.041286124964244664
    ],
    "flat_bytes": 610,
    "witness_bytes": 616,
@@ -4239,9 +4879,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    5.479513457976282,
-    7.910786791006103,
-    6.5875622919993475
+    7.186192582943477,
+    6.096228374983184,
+    6.77450154197868
    ],
    "flat_bytes": 1206,
    "witness_bytes": 1212,
@@ -4557,9 +5197,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    5.852603625040501,
-    6.4656351250596344,
-    4.82925279205665
+    4.962106625083834,
+    4.45793562498875,
+    4.504288834054023
    ],
    "flat_bytes": 240,
    "witness_bytes": 244,
@@ -4665,9 +5305,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    4.880956790992059,
-    6.635730874957517,
-    5.350147334043868
+    5.602153417072259,
+    4.329228666960262,
+    4.049998790957034
    ],
    "flat_bytes": 372,
    "witness_bytes": 378,
@@ -4813,9 +5453,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    5.548762791091576,
-    5.640766624943353,
-    5.849878999986686
+    3.809207333950326,
+    4.790543042006902,
+    5.923109708004631
    ],
    "flat_bytes": 351,
    "witness_bytes": 357,
@@ -5618,58 +6258,6 @@
    ]
   },
   {
-   "lang": "damp",
-   "workload": "auction",
-   "status": "not-expressible",
-   "note": "Damp (SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16) is a Lean 4 compiler for Midnight, not Cardano: it compiles contracts to Midnight ZKIR circuits (Damp/Compile, docs/language.md) executed by Midnight's Impact VM/ZKIR checker. It has no Plutus/UPLC backend and cannot emit a Plutus V3 ScriptContext validator on the shared comparison/v3-bench/vectors.py wire ABI, so no workload can be measured by the pinned pluc evaluator. (Plutus appears in the vendored Lean-blaster benchmarks only, as SMT examples.)",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
-   "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
-  },
-  {
-   "lang": "damp",
-   "workload": "vesting",
-   "status": "not-expressible",
-   "note": "Damp (SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16) is a Lean 4 compiler for Midnight, not Cardano: it compiles contracts to Midnight ZKIR circuits (Damp/Compile, docs/language.md) executed by Midnight's Impact VM/ZKIR checker. It has no Plutus/UPLC backend and cannot emit a Plutus V3 ScriptContext validator on the shared comparison/v3-bench/vectors.py wire ABI, so no workload can be measured by the pinned pluc evaluator. (Plutus appears in the vendored Lean-blaster benchmarks only, as SMT examples.)",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
-   "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
-  },
-  {
-   "lang": "damp",
-   "workload": "escrow",
-   "status": "not-expressible",
-   "note": "Damp (SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16) is a Lean 4 compiler for Midnight, not Cardano: it compiles contracts to Midnight ZKIR circuits (Damp/Compile, docs/language.md) executed by Midnight's Impact VM/ZKIR checker. It has no Plutus/UPLC backend and cannot emit a Plutus V3 ScriptContext validator on the shared comparison/v3-bench/vectors.py wire ABI, so no workload can be measured by the pinned pluc evaluator. (Plutus appears in the vendored Lean-blaster benchmarks only, as SMT examples.)",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
-   "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
-  },
-  {
-   "lang": "damp",
-   "workload": "minting",
-   "status": "not-expressible",
-   "note": "Damp (SeungheonOh/damp @ 96afe52f7e24a7ab43288ff2fbb398c4fd4dfe16) is a Lean 4 compiler for Midnight, not Cardano: it compiles contracts to Midnight ZKIR circuits (Damp/Compile, docs/language.md) executed by Midnight's Impact VM/ZKIR checker. It has no Plutus/UPLC backend and cannot emit a Plutus V3 ScriptContext validator on the shared comparison/v3-bench/vectors.py wire ABI, so no workload can be measured by the pinned pluc evaluator. (Plutus appears in the vendored Lean-blaster benchmarks only, as SMT examples.)",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
-   "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
-  },
-  {
    "lang": "scalus",
    "workload": "auction",
    "status": "ok",
@@ -6412,6 +7000,698 @@
    "uplc": null,
    "uplc_sha256": null,
    "results": []
+  },
+  {
+   "lang": "opshin",
+   "workload": "auction",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    15.132,
+    18.643,
+    9.509
+   ],
+   "flat_bytes": 3219,
+   "witness_bytes": 3225,
+   "native_witness_bytes": null,
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/opshin/out/auction.uplc",
+   "uplc_sha256": "c3fe3f80e9ffca59de4bd11642449ba8e0f36f1d0e3d8f452abbea38cda24302",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 107435706,
+     "memory": 423831,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 150349562,
+     "memory": 574151,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 95332975,
+     "memory": 392908,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 66236742,
+     "memory": 279381,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 102087024,
+     "memory": 421842,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "opshin",
+   "workload": "vesting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    5.705,
+    5.607,
+    6.724
+   ],
+   "flat_bytes": 816,
+   "witness_bytes": 822,
+   "native_witness_bytes": null,
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/opshin/out/vesting.uplc",
+   "uplc_sha256": "dd40ef423729c1f4c3a0398b9a2cd07f8debafc1e873a9d7f9425f07765480d5",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 23603098,
+     "memory": 106245,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 25868320,
+     "memory": 115703,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 23603098,
+     "memory": 106245,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "opshin",
+   "workload": "escrow",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    7.903,
+    8.55,
+    7.2
+   ],
+   "flat_bytes": 1298,
+   "witness_bytes": 1304,
+   "native_witness_bytes": null,
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/opshin/out/escrow.uplc",
+   "uplc_sha256": "e1ea40e2ca94a6759ec90f6ec3af4231736a5cf9b7d4fc412eedd540015be0b3",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 38991213,
+     "memory": 167371,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 51640143,
+     "memory": 211229,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 38991213,
+     "memory": 167371,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 40324453,
+     "memory": 173369,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "opshin",
+   "workload": "minting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    7.789,
+    11.36,
+    8.157
+   ],
+   "flat_bytes": 769,
+   "witness_bytes": 775,
+   "native_witness_bytes": null,
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/opshin/out/minting.uplc",
+   "uplc_sha256": "1bb2b6b2bef896d6b8ccb4416a46380ce55cc8bd2ddc206d9dfe6f2f4bf13023",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 23306743,
+     "memory": 96399,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 25571965,
+     "memory": 105857,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
   }
  ]
 }

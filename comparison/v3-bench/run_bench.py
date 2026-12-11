@@ -81,15 +81,16 @@ LANGS = [
     Lang("cardalog", "CardaLog", ".clog", "cardalog", "cardalog_main.exe", "cardalog"),
     Lang("pebble", "Pebble 0.6.3"),
     Lang("moist", "Moist (Lean)"),
-    Lang("damp", "Damp (Lean)"),
     Lang("scalus", "Scalus (Scala 3)"),
     Lang("plutarch", "Plutarch"),
+    Lang("opshin", "OpShin (Python)"),
 ]
 
 # Languages whose textual UPLC is produced by a build script under
 # contracts/<key>/ (out/<workload>.uplc + .compile_seconds) and read here,
-# like Plinth. Damp has no such build (see contracts/damp/*.blocked).
-PREBUILT_LANGS = ("moist", "damp", "scalus", "plutarch")
+# like Plinth. (Damp targets Midnight ZKIR and is tracked under
+# comparison/midnight-bench/, not here.)
+PREBUILT_LANGS = ("moist", "scalus", "plutarch", "opshin")
 LANG_BY_KEY = {lang.key: lang for lang in LANGS}
 
 
@@ -251,7 +252,7 @@ def compile_pebble(workload: str, out: Path, runs: int) -> Cell:
 
 
 def load_prebuilt(key: str, workload: str) -> Cell:
-    """Moist / Damp / Scalus / Plutarch: read textual UPLC built by
+    """Moist / Scalus / Plutarch: read textual UPLC built by
     contracts/<key>/build.sh into out/ (override with <KEY>_OUT). A
     contracts/<key>/<workload>.blocked file records not-expressible."""
     cell = Cell(key, workload)

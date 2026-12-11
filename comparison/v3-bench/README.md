@@ -2,10 +2,15 @@
 
 Twelve compilers, four workloads, one wire ABI, one evaluator.
 
+> Damp (`SeungheonOh/damp`, Lean 4) targets Midnight ZKIR, not Plutus
+> V3/UPLC, so it cannot be measured by `pluc` on this wire ABI. It is
+> tracked under `comparison/midnight-bench/` (see
+> `comparison/midnight-bench/damp/README.md`).
+
 | Compiler | Source language | Contracts |
 |---|---|---|
 | Aiken 1.1.17 | Aiken | `contracts/aiken/validators/*.ak` |
-| Plinth (SOP + `asData`) | Haskell / PlutusTx | `contracts/plinth/src/*.hs` (not-built, see its `BUILD_STATUS.txt`) |
+| Plinth (SOP + `asData`) | Haskell / PlutusTx | `contracts/plinth/src/*.hs` (prebuilt UPLC, see its `BUILD_STATUS.txt`) |
 | CABOL | COBOL-85 | `contracts/cabol/*.cabol` |
 | PasCard | Wirthian Pascal | `contracts/pascard/*.pascard` |
 | AdaBasic | Structured BASIC | `contracts/adabasic/*.abas` |
@@ -13,9 +18,9 @@ Twelve compilers, four workloads, one wire ABI, one evaluator.
 | CardaLog | Edinburgh Prolog | `contracts/cardalog/*.clog` |
 | Pebble 0.6.3 | Pebble | `contracts/pebble/*.pebble` |
 | Moist | Lean 4 | `contracts/moist/Contracts/*.lean` (prebuilt UPLC, see its README) |
-| Damp | Lean 4 (Midnight) | not-expressible — no UPLC backend (`contracts/damp/*.blocked`) |
 | Scalus | Scala 3 | `contracts/scalus/src/main/scala/v3bench/*.scala` (prebuilt UPLC) |
 | Plutarch | Haskell | `contracts/plutarch/src/*.hs` (not-built, see its `BUILD_STATUS.txt`) |
+| OpShin | Python | `contracts/opshin/*.py` (prebuilt UPLC, see its `BUILD_STATUS.txt`) |
 
 Workloads: **auction** (CU-005 English Auction), **vesting**, **escrow**,
 **minting**. `vectors.py` is the single source of truth for the wire ABI
@@ -70,9 +75,9 @@ Ecosystem compilers (same pattern): Pebble is compiled directly by
 `run_bench.py` (`contracts/pebble`, `npm install` for the pinned CLI);
 Moist and Scalus are built by their `build.sh` scripts into
 `contracts/<lang>/out/<workload>.uplc` (`MOIST_OUT` / `SCALUS_OUT`
-override); Damp reports `not-expressible` from `contracts/damp/*.blocked`;
-Plutarch reads `contracts/plutarch/out/` (`PLUTARCH_OUT`) and currently
-reports `not-built` from its `BUILD_STATUS.txt`.
+override); Plutarch reads `contracts/plutarch/out/` (`PLUTARCH_OUT`).
+Damp targets Midnight ZKIR and is tracked under
+`comparison/midnight-bench/`, not in this Plutus V3 bench.
 
 ## Files
 

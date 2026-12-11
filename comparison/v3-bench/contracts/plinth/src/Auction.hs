@@ -5,7 +5,7 @@ module Auction (compiledValidator) where
 
 import Common (lovelacePaidTo, tokenPaidTo)
 import PlutusLedgerApi.V1.Interval (contains, from, to)
-import PlutusLedgerApi.V1.Value (CurrencySymbol, TokenName, lovelaceValueOf, valueOf)
+import PlutusLedgerApi.V1.Value (CurrencySymbol, TokenName, getLovelace, lovelaceValueOf, valueOf)
 import PlutusLedgerApi.V3
   ( Datum (..), OutputDatum (..), POSIXTime (..), PubKeyHash, Redeemer (..), ScriptContext (..)
   , ScriptInfo (..), TxInfo (..), TxOut (..) )
@@ -64,7 +64,7 @@ refundsPrevious info datum = case adTopBid datum of
 correctContinuation :: ScriptContext -> AuctionDatum -> PubKeyHash -> Integer -> Bool
 correctContinuation ctx datum bidder amount = case getContinuingOutputs ctx of
   [o] ->
-    lovelaceValueOf (txOutValue o) == amount
+    getLovelace (lovelaceValueOf (txOutValue o)) == amount
       && valueOf (txOutValue o) (adPolicy datum) (adToken datum) >= 1
       && case txOutDatum o of
            OutputDatum (Datum newDatum) ->

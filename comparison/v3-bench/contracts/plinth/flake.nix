@@ -35,7 +35,7 @@
       shell = variant.shellFor {
         name = "plinth-bench-ghc96";
         tools.cabal = "latest";
-        buildInputs = [ pkgs.git pkgs.which pkgs.bash pkgs.curl pkgs.cacert ];
+        buildInputs = [ pkgs.git pkgs.which pkgs.bash pkgs.curl pkgs.cacert pkgs.python3 ];
         withHoogle = false;
       };
     in {

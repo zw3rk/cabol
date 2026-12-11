@@ -1,0 +1,7 @@
+STATUS 2026-12-11: BUILT. OpShin 0.28.0 compiled all four workloads to
+out/{auction,vesting,escrow,minting}.uplc (build.sh: opshin build
+-fallow-isinstance-anything -fremove-trace -O2, blueprint compiledCode
+decoded with aiken uplc decode --cbor --hex). Verified 62/62 vectors
+(auction 30/30, vesting 9/9, escrow 13/13, minting 10/10) via pinned pluc:
+  nix develop path:comparison/v3-bench -c python3 comparison/v3-bench/run_bench.py --lang opshin --runs 1
+run_bench.py reads out/*.uplc + .compile_seconds as a prebuilt language.
