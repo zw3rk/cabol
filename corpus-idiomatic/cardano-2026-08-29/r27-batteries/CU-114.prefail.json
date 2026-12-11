@@ -2,7 +2,7 @@
  "unit": "CU-114-steak-protocol",
  "corpus_row": "CC-0114",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.pascard",
- "artifact_sha256": "3883a9ec11bda5194073f723b467092de7be35075a9a75d337a004511ee22d4c",
+ "artifact_sha256": "44eacade814de9f1123c09b39544c42bac06f763e2b9b97c169862e46e6ddf9b",
  "oracle": {
   "repo": "STEAKProtocol/STEAKProtocol",
   "commit": "aee5976e2fd2301854dfeac1c910e897de3df17d",
