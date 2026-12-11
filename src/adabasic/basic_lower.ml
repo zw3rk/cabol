@@ -29,11 +29,16 @@ type binding =
   | Local of { ir : string; vty : vty; mut_ : bool }
   | ViewB of IR.collection * vty
   | CtxB
+  | CallbackB of fn_info
+      (** A [CALLBACK] parameter already specialised to this concrete
+          helper at the call site (first-order [IR] only). *)
 
 type value =
   | Val of IR.expr * vty
   | ViewV of IR.collection * vty
   | ValidityV
+  | ValidityStartV
+  | ValidityEndV
   | CtxV
 
 type mode = MValidator | MFunction | MLoop
@@ -43,6 +48,8 @@ type st = {
   mutable counter : int;
   mutable out_fns : IR.fn_decl list;
   instances : (string, unit) Hashtbl.t;
+  specs : (string, int) Hashtbl.t;
+      (** [helper\]0callback -> specialization number] for [__spec_<n>]. *)
 }
 
 type cx = {
@@ -157,6 +164,12 @@ let rec elab cx ?expect (e : expr) : value =
       Val (IR.EUnop (IR.Not, xe, loc), plain IR.TBool)
   | Binop (op, a, b) -> elab_binop cx loc op a b
   | In (x, c) -> elab_in cx loc x c
+  | AddressOf n ->
+      fail ~code:"ABAS-E2419" loc
+        (Printf.sprintf
+           "AddressOf %s is a function reference: pass it only as a CALLBACK \
+            argument" n)
+  | FoldTree (root, ret, arms) -> elab_fold_tree cx loc root ret arms
 
 and as_val cx ?expect e : IR.expr * vty =
   match elab cx ?expect e with
@@ -168,6 +181,11 @@ and as_val cx ?expect e : IR.expr * vty =
   | ValidityV ->
       fail ~code:"ABAS-E2317" e.loc
         "Validity is only an argument of the VALIDITY_* fences"
+  | ValidityStartV | ValidityEndV ->
+      fail ~code:"ABAS-E2403" e.loc
+        "Validity.Start / Validity.End are fence bounds, not plain \
+         integers; compare with >=/> (Start) or <=/< (End), or inspect \
+         RawValidity explicitly"
   | CtxV ->
       fail ~code:"ABAS-E2317" e.loc "the context name must be followed by a field"
 
@@ -195,8 +213,35 @@ and elab_var cx e n =
   | Some (Local { ir; vty; _ }) -> Val (IR.EVar (ir, loc), vty)
   | Some (ViewB (c, v)) -> ViewV (c, v)
   | Some CtxB -> CtxV
+  | Some (CallbackB fn) ->
+      fail ~code:"ABAS-E2419" loc
+        (Printf.sprintf
+           "'%s' is a CALLBACK function reference, not a value: call it or \
+            pass it on as a CALLBACK argument"
+           fn.fi_name)
   | None -> (
       let k = norm n in
+      (* Ledger-collection expressions [TxInputs] etc. (IR-2): the list
+         views stay views (FOR EACH); the map views are map values. *)
+      let tx_view kind =
+        let c, v = List.assoc kind view_kinds in
+        ViewV (c, v)
+      in
+      match k with
+      | "txinputs" -> tx_view "txinlist"
+      | "txrefinputs" -> tx_view "txrefinlist"
+      | "txoutputs" -> tx_view "txoutlist"
+      | "txsignatories" -> tx_view "signerlist"
+      | "txwithdrawals" ->
+          Val (IR.ETxWithdrawals loc,
+               plain (IR.TMap { key = IR.TOpaqueData; value = IR.TInt }))
+      | "txredeemers" ->
+          Val (IR.ETxRedeemers loc,
+               plain (IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData }))
+      | "txdatums" ->
+          Val (IR.ETxDatums loc,
+               plain (IR.TMap { key = IR.THash32; value = IR.TOpaqueData }))
+      | _ -> (
       match Hashtbl.find_opt cx.st.g.consts k with
       | Some (ty, ce, _) ->
           let want = resolve_val cx.st.g ty in
@@ -216,7 +261,7 @@ and elab_var cx e n =
               Val (IR.EMakeRecord (ty, [], loc), plain ty)
           | None ->
               fail ~code:"ABAS-E2205" loc
-                (Printf.sprintf "unknown name '%s'" n)))
+                (Printf.sprintf "unknown name '%s'" n))))
 
 and elab_field cx ?expect e x f =
   let loc = e.loc in
@@ -225,7 +270,33 @@ and elab_field cx ?expect e x f =
   | Var v when (match lookup cx v with Some CtxB -> true | _ -> false) ->
       elab_ctx_field cx ?expect loc fk f
   | _ -> (
-      let xe, xt = as_val cx x in
+      match elab cx x with
+      | ValidityV -> (
+          match fk with
+          | "start" -> ValidityStartV
+          | "end" -> ValidityEndV
+          | _ ->
+              fail ~code:"ABAS-E2403" loc
+                (Printf.sprintf
+                   "'Validity.%s' does not exist: Validity.Start / \
+                    Validity.End are fence bounds, not plain integers; \
+                    compare with >=/> (Start) or <=/< (End), or inspect \
+                    RawValidity explicitly" f))
+      | ViewV _ ->
+          fail ~code:"ABAS-E2317" x.loc
+            "a ledger view has no fields: iterate it, test membership, \
+             or pass it to a helper"
+      | ValidityStartV | ValidityEndV ->
+          fail ~code:"ABAS-E2403" x.loc
+            "Validity.Start / Validity.End are fence bounds, not plain \
+             integers; compare with >=/> (Start) or <=/< (End), or \
+             inspect RawValidity explicitly"
+      | CtxV ->
+          fail ~code:"ABAS-E2317" x.loc
+            "the context name must be followed by a field"
+      | Val (xe, xt) -> elab_field_val loc fk f xe xt)
+
+and elab_field_val loc fk f xe xt =
       let project record_ty xe' =
         match record_ty with
         | IR.TRecord r -> (
@@ -262,7 +333,7 @@ and elab_field cx ?expect e x f =
               fail ~code:"ABAS-E2311" loc
                 "pairs have .Key and .Value (withdrawals: .Credential and \
                  .Amount)")
-      | Plain, t -> project t xe)
+      | Plain, t -> project t xe
 
 and elab_ctx_field cx ?expect loc fk f =
   let spending what =
@@ -357,14 +428,16 @@ and elab_ctx_field cx ?expect loc fk f =
   | "certs" -> mk_view "certlist"
   | "proposals" -> mk_view "proposallist"
   | "withdrawals" -> mk_view "withdrawallist"
+  | "redeemers" -> mk_view "redeemerlist"
+  | "datums" -> mk_view "datumlist"
   | _ ->
       fail ~code:"ABAS-E2311" loc
         (Printf.sprintf
            "the context has no field '%s' (Datum, Redeemer, Subject, \
             OwnScriptHash, OwnRef, Fee, TxId, Cert, Proposal, Validity, \
             Signers, Outputs, Inputs, RefInputs, Mint, Certs, Proposals, \
-            Withdrawals, Votes, MintData, Voter, RewardCred, CertIndex, \
-            ProposalIndex)" f)
+            Withdrawals, Redeemers, Datums, Votes, MintData, Voter, \
+            RewardCred, CertIndex, ProposalIndex)" f)
 
 and elab_binop cx loc op a b =
   let bin irop ta tb tres what =
@@ -374,28 +447,123 @@ and elab_binop cx loc op a b =
     if not (tb bt.ir) then mismatch b.loc what ~want:at_.ir ~have:bt.ir;
     Val (IR.EBinop (irop, ae, be, loc), plain tres)
   in
-  match op with
-  | "+" -> bin IR.Add IR.is_int_like IR.is_int_like IR.TInt "'+'"
-  | "-" -> bin IR.Sub IR.is_int_like IR.is_int_like IR.TInt "'-'"
-  | "*" -> bin IR.Mul IR.is_int_like IR.is_int_like IR.TInt "'*'"
-  | "\\" -> bin IR.Quot IR.is_int_like IR.is_int_like IR.TInt "'\\'"
-  | "mod" -> bin IR.Rem IR.is_int_like IR.is_int_like IR.TInt "MOD"
-  | "&" -> bin IR.AppendBytes IR.is_bytes_like IR.is_bytes_like IR.TBytes "'&'"
-  | "<" -> bin IR.Lt IR.is_int_like IR.is_int_like IR.TBool "'<'"
-  | "<=" -> bin IR.Lte IR.is_int_like IR.is_int_like IR.TBool "'<='"
-  | ">" -> bin IR.Gt IR.is_int_like IR.is_int_like IR.TBool "'>'"
-  | ">=" -> bin IR.Gte IR.is_int_like IR.is_int_like IR.TBool "'>='"
-  | "and" -> bin IR.And (IR.equal_ty IR.TBool) (IR.equal_ty IR.TBool) IR.TBool "AND"
-  | "or" -> bin IR.Or (IR.equal_ty IR.TBool) (IR.equal_ty IR.TBool) IR.TBool "OR"
-  | "=" | "<>" ->
-      let ae, at_ = as_val cx a in
-      let be, bt = as_val cx b in
-      if not (eq_compat at_.ir bt.ir) then
-        mismatch b.loc "comparison" ~want:at_.ir ~have:bt.ir;
-      Val
-        ( IR.EBinop ((if op = "=" then IR.Eq else IR.Neq), ae, be, loc),
-          plain IR.TBool )
-  | _ -> fail ~code:"ABAS-E2318" loc ("unknown operator " ^ op)
+  (* [Validity.Start]/[Validity.End] fences (ABAS-E2401..E2403): only the
+     symmetric comparisons of the plan matrix lower to [EFence]; every
+     other use is a located rejection. Classification is syntactic
+     because the pseudo-values can never be bound to a name. *)
+  let pseudo_of (e : expr) =
+    match e.e with
+    | Field (x, f) -> (
+        match (norm f, x.e) with
+        | ("start", Field ({ e = Var v; _ }, vf))
+          when norm vf = "validity"
+               && (match lookup cx v with Some CtxB -> true | _ -> false) ->
+            Some `Start
+        | ("end", Field ({ e = Var v; _ }, vf))
+          when norm vf = "validity"
+               && (match lookup cx v with Some CtxB -> true | _ -> false) ->
+            Some `End
+        | _ -> None)
+    | _ -> None
+  in
+  let e2403 () =
+    fail ~code:"ABAS-E2403" loc
+      "Validity.Start / Validity.End are fence bounds, not plain \
+       integers; compare with >=/> (Start) or <=/< (End), or inspect \
+       RawValidity explicitly"
+  in
+  match (pseudo_of a, pseudo_of b) with
+  | Some _, Some _ -> e2403 ()
+  | Some which, None -> elab_validity_cmp cx loc op which a b true
+  | None, Some which -> elab_validity_cmp cx loc op which a b false
+  | None, None -> (
+      match op with
+      | "+" -> bin IR.Add IR.is_int_like IR.is_int_like IR.TInt "'+'"
+      | "-" -> bin IR.Sub IR.is_int_like IR.is_int_like IR.TInt "'-'"
+      | "*" -> bin IR.Mul IR.is_int_like IR.is_int_like IR.TInt "'*'"
+      | "\\" -> bin IR.Quot IR.is_int_like IR.is_int_like IR.TInt "'\\'"
+      | "mod" -> bin IR.Rem IR.is_int_like IR.is_int_like IR.TInt "MOD"
+      | "&" ->
+          bin IR.AppendBytes IR.is_bytes_like IR.is_bytes_like IR.TBytes "'&'"
+      | ("<" | "<=" | ">" | ">=") as cmp ->
+          (* IR-1: int-like or bytes-like on both sides. *)
+          let ae, at_ = as_val cx a in
+          let be, bt = as_val cx b in
+          if
+            not
+              ((IR.is_int_like at_.ir && IR.is_int_like bt.ir)
+               || (IR.is_bytes_like at_.ir && IR.is_bytes_like bt.ir))
+          then
+            mismatch b.loc ("'" ^ cmp ^ "'") ~want:at_.ir ~have:bt.ir;
+          let irop =
+            match cmp with
+            | "<" -> IR.Lt
+            | "<=" -> IR.Lte
+            | ">" -> IR.Gt
+            | _ -> IR.Gte
+          in
+          Val (IR.EBinop (irop, ae, be, loc), plain IR.TBool)
+      | "and" ->
+          bin IR.And (IR.equal_ty IR.TBool) (IR.equal_ty IR.TBool) IR.TBool
+            "AND"
+      | "or" ->
+          bin IR.Or (IR.equal_ty IR.TBool) (IR.equal_ty IR.TBool) IR.TBool "OR"
+      | "=" | "<>" ->
+          let ae, at_ = as_val cx a in
+          let be, bt = as_val cx b in
+          if not (eq_compat at_.ir bt.ir) then
+            mismatch b.loc "comparison" ~want:at_.ir ~have:bt.ir;
+          Val
+            ( IR.EBinop ((if op = "=" then IR.Eq else IR.Neq), ae, be, loc),
+              plain IR.TBool )
+      | _ -> fail ~code:"ABAS-E2318" loc ("unknown operator " ^ op))
+
+and elab_validity_cmp cx loc op which a b pseudo_left =
+  let e2403 () =
+    fail ~code:"ABAS-E2403" loc
+      "Validity.Start / Validity.End are fence bounds, not plain \
+       integers; compare with >=/> (Start) or <=/< (End), or inspect \
+       RawValidity explicitly"
+  in
+  (* [eff_op] is the operator as read with the pseudo-value on the left. *)
+  let eff_op =
+    if pseudo_left then op
+    else
+      match op with
+      | "<" -> ">"
+      | "<=" -> ">="
+      | ">" -> "<"
+      | ">=" -> "<="
+      | other -> other
+  in
+  let fence_of =
+    match (which, eff_op) with
+    | `Start, ">=" -> Ok IR.StartsAtOrAfter
+    | `Start, ">" -> Ok IR.StartsAfter
+    | `Start, ("<" | "<=") -> Error "ABAS-E2401"
+    | `End, "<=" -> Ok IR.EndsAtOrBefore
+    | `End, "<" -> Ok IR.EndsBefore
+    | `End, (">" | ">=") -> Error "ABAS-E2402"
+    | _ -> Error "ABAS-E2403"
+  in
+  match fence_of with
+  | Error "ABAS-E2401" ->
+      fail ~code:"ABAS-E2401" loc
+        "reversed validity fence: Validity.Start < d (or <=) can be \
+         bypassed by -Inf or an unbounded upper bound; use Validity.End < \
+         d (or <=) to require execution before a deadline"
+  | Error "ABAS-E2402" ->
+      fail ~code:"ABAS-E2402" loc
+        "reversed validity fence: Validity.End > d (or >=) can be \
+         bypassed by +Inf or an unbounded lower bound; use \
+         Validity.Start > d (or >=) to require execution after a deadline"
+  | Error _ -> e2403 ()
+  | Ok fence ->
+      let d = if pseudo_left then b else a in
+      let de, dt = as_val cx d in
+      if not (IR.is_int_like dt.ir) then
+        mismatch d.loc "validity fence bound" ~want:IR.TInt ~have:dt.ir;
+      Val (IR.EFence (fence, de, loc), plain IR.TBool)
 
 and elab_in cx loc x c =
   let xe, xt = as_val cx x in
@@ -437,7 +605,44 @@ and elab_in cx loc x c =
   in
   Val (e, plain IR.TBool)
 
+and view_expr loc (coll : IR.collection) : IR.expr * vty =
+  (* The first-class ledger-collection expression (IR-2) behind a view. *)
+  match coll with
+  | IR.TxInputs -> (IR.ETxInputs loc, plain (IR.TList IR.TOpaqueData))
+  | IR.TxRefInputs -> (IR.ETxRefInputs loc, plain (IR.TList IR.TOpaqueData))
+  | IR.TxOutputs -> (IR.ETxOutputs loc, plain (IR.TList IR.TOpaqueData))
+  | IR.TxSignatories -> (IR.ETxSignatories loc, plain (IR.TList IR.TBytes))
+  | IR.TxWithdrawals ->
+      ( IR.ETxWithdrawals loc,
+        plain (IR.TMap { key = IR.TOpaqueData; value = IR.TInt }) )
+  | IR.TxRedeemers ->
+      ( IR.ETxRedeemers loc,
+        plain (IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData }) )
+  | IR.TxDatums ->
+      ( IR.ETxDatums loc,
+        plain (IR.TMap { key = IR.THash32; value = IR.TOpaqueData }) )
+  | IR.TxCerts -> (IR.ETxCerts loc, plain (IR.TList IR.TOpaqueData))
+  | IR.TxVotes -> (IR.ETxVotes loc, plain Basic_v3.votes_ty)
+  | IR.TxProposals -> (IR.ETxProposals loc, plain (IR.TList IR.TOpaqueData))
+  | IR.TxMintFlattened | IR.UserList _ -> assert false
+
+and as_val_or_view cx e : IR.expr * vty =
+  match elab cx e with
+  | Val (x, t) -> (x, t)
+  | ViewV ((IR.TxMintFlattened | IR.UserList _), _) ->
+      fail ~code:"ABAS-E2317" e.loc
+        "this view has no first-class list/map expression (use FOR EACH)"
+  | ViewV (c, _) -> view_expr e.loc c
+  | _ -> as_val cx e
+
 and elab_call cx ?expect e name args =
+  let loc = e.loc in
+  let k = norm name in
+  match lookup cx name with
+  | Some (CallbackB cb) -> call_fun cx loc cb args
+  | _ -> elab_call_named cx ?expect loc k name args e
+
+and elab_call_named cx ?expect _loc _k name args e =
   let loc = e.loc in
   let k = norm name in
   let arity n =
@@ -638,7 +843,7 @@ and elab_call cx ?expect e name args =
       Val (IR.EMintQty (policy, token, loc), plain IR.TInt)
   | "list_len" ->
       arity 1;
-      let x, t = as_val cx (nth 0) in
+      let x, t = as_val_or_view cx (nth 0) in
       (match t.ir with
       | IR.TList _ -> ()
       | IR.TOpaqueData when t.tag <> TxOutT -> ()
@@ -668,6 +873,119 @@ and elab_call cx ?expect e name args =
             ~have:lt.ir
           |> ignore;
           assert false)
+  | "list_nil" -> (
+      (* [LIST_NIL(Type)]: the empty typed list ([IR.EListNil]). *)
+      arity 1;
+      match (nth 0).e with
+      | Var tn -> (
+          match resolve_type cx.st.g (TyName (tn, (nth 0).loc)) with
+          | RVal t -> Val (IR.EListNil (t.ir, loc), plain (IR.TList t.ir))
+          | _ ->
+              fail ~code:"ABAS-E2203" (nth 0).loc
+                "LIST_NIL takes a value type name")
+      | _ ->
+          fail ~code:"ABAS-E2203" (nth 0).loc
+            "LIST_NIL takes a type name, e.g. LIST_NIL(Integer)")
+  | "list_cons" -> (
+      arity 2;
+      let hx, ht = as_val cx (nth 0) in
+      let tx, tt = as_val_or_view cx (nth 1) in
+      match tt.ir with
+      | IR.TList t ->
+          if not (eq_compat ht.ir t) then
+            mismatch (nth 0).loc "LIST_CONS head" ~want:t ~have:ht.ir;
+          Val (IR.EListCons (hx, tx, loc), plain (IR.TList ht.ir))
+      | IR.TOpaqueData when tt.tag <> TxOutT ->
+          let hx =
+            if ht.ir = IR.TOpaqueData then hx
+            else IR.EUnop (IR.EncodeData ht.ir, hx, loc)
+          in
+          Val (IR.EListCons (hx, tx, loc), plain (IR.TList IR.TOpaqueData))
+      | _ ->
+          mismatch (nth 1).loc "LIST_CONS tail"
+            ~want:(IR.TList ht.ir) ~have:tt.ir
+          |> ignore;
+          assert false)
+  | "list_rev" -> (
+      arity 1;
+      let x, t = as_val_or_view cx (nth 0) in
+      match t.ir with
+      | IR.TList _ -> Val (IR.EListRev (x, loc), t)
+      | IR.TOpaqueData when t.tag <> TxOutT ->
+          Val (IR.EListRev (x, loc), plain (IR.TList IR.TOpaqueData))
+      | _ ->
+          mismatch (nth 0).loc "LIST_REV argument"
+            ~want:(IR.TList IR.TInt) ~have:t.ir
+          |> ignore;
+          assert false)
+  | "list_at" -> (
+      arity 2;
+      let x, t = as_val_or_view cx (nth 0) in
+      let ix = as_int cx name (nth 1) in
+      match t.ir with
+      | IR.TList el ->
+          Val
+            ( IR.EListAt (x, ix, loc),
+              plain (IR.TOption { some_tag = 0; none_tag = 1; elem = el }) )
+      | IR.TOpaqueData when t.tag <> TxOutT ->
+          Val
+            ( IR.EListAt (x, ix, loc),
+              plain
+                (IR.TOption
+                   { some_tag = 0; none_tag = 1; elem = IR.TOpaqueData }) )
+      | _ ->
+          mismatch (nth 0).loc "LIST_AT list"
+            ~want:(IR.TList IR.TInt) ~have:t.ir
+          |> ignore;
+          assert false)
+  | "map_at" -> (
+      arity 2;
+      let m, mt = as_val_or_view cx (nth 0) in
+      let ix = as_int cx name (nth 1) in
+      match mt.ir with
+      | IR.TMap { key; value } ->
+          Val
+            ( IR.EMapAt (m, ix, loc),
+              plain
+                (IR.TOption
+                   {
+                     some_tag = 0;
+                     none_tag = 1;
+                     elem = IR.TTuple [ key; value ];
+                   }) )
+      | _ ->
+          mismatch (nth 0).loc "MAP_AT map"
+            ~want:(IR.TMap { key = IR.TBytes; value = IR.TInt })
+            ~have:mt.ir
+          |> ignore;
+          assert false)
+  | "tx_inputs" ->
+      arity 0;
+      Val (IR.ETxInputs loc, plain (IR.TList IR.TOpaqueData))
+  | "tx_ref_inputs" ->
+      arity 0;
+      Val (IR.ETxRefInputs loc, plain (IR.TList IR.TOpaqueData))
+  | "tx_outputs" ->
+      arity 0;
+      Val (IR.ETxOutputs loc, plain (IR.TList IR.TOpaqueData))
+  | "tx_withdrawals" ->
+      arity 0;
+      Val
+        ( IR.ETxWithdrawals loc,
+          plain (IR.TMap { key = IR.TOpaqueData; value = IR.TInt }) )
+  | "tx_signatories" ->
+      arity 0;
+      Val (IR.ETxSignatories loc, plain (IR.TList IR.TBytes))
+  | "tx_redeemers" ->
+      arity 0;
+      Val
+        ( IR.ETxRedeemers loc,
+          plain (IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData }) )
+  | "tx_datums" ->
+      arity 0;
+      Val
+        ( IR.ETxDatums loc,
+          plain (IR.TMap { key = IR.THash32; value = IR.TOpaqueData }) )
   | "to_data" ->
       (* [TO_DATA(x)]: the plain [Data] encoding of any typed value (a
          record or CHOICE value encodes as its Constr, a LIST as a list), for
@@ -858,6 +1176,58 @@ and ctor_args cx loc name fields args =
       x)
     fields args
 
+(** The concrete callback supplied for a [CALLBACK(args) AS ret] parameter:
+    [AddressOf Name], a bare function name, or an enclosing [CALLBACK]
+    parameter (propagated unchanged). Signature-checked against the
+    spelled parameter types. *)
+and callback_of_arg cx (a : expr) want_tys want_ret : fn_info =
+  let fn =
+    match a.e with
+    | AddressOf n -> (
+        match Hashtbl.find_opt cx.st.g.funs (norm n) with
+        | Some f -> f
+        | None ->
+            fail ~code:"ABAS-E2205" a.loc
+              (Printf.sprintf "unknown function '%s' in AddressOf" n))
+    | Var n -> (
+        match lookup cx n with
+        | Some (CallbackB f) -> f
+        | Some _ ->
+            fail ~code:"ABAS-E2419" a.loc
+              (Printf.sprintf
+                 "'%s' is not a function reference: pass AddressOf <FUNCTION> \
+                  or a FUNCTION name for a CALLBACK parameter" n)
+        | None -> (
+            match Hashtbl.find_opt cx.st.g.funs (norm n) with
+            | Some f -> f
+            | None ->
+                fail ~code:"ABAS-E2419" a.loc
+                  (Printf.sprintf
+                     "'%s' is not a declared FUNCTION: a CALLBACK argument \
+                      is AddressOf Name or a function name" n)))
+    | _ ->
+        fail ~code:"ABAS-E2419" a.loc
+          "a CALLBACK argument is AddressOf Name or a function name"
+  in
+  let have_tys =
+    List.map (fun (p : param) -> (resolve_val cx.st.g p.pty).ir) fn.fi_params
+  in
+  let have_ret =
+    match fn.fi_ret with
+    | None -> IR.TUnit
+    | Some t -> (resolve_val cx.st.g t).ir
+  in
+  if
+    List.length have_tys <> List.length want_tys
+    || not (List.for_all2 IR.equal_ty have_tys want_tys)
+    || not (IR.equal_ty have_ret want_ret)
+  then
+    fail ~code:"ABAS-E2316" a.loc
+      (Printf.sprintf
+         "CALLBACK argument %s does not match the CALLBACK parameter type"
+         fn.fi_name);
+  fn
+
 (** A call to a user FUNCTION/SUB. View parameters are static: the helper
     is instantiated once per distinct call-site collection. *)
 and call_fun cx loc (fn : fn_info) args =
@@ -883,13 +1253,37 @@ and call_fun cx loc (fn : fn_info) args =
             | _ ->
                 fail ~code:"ABAS-E2308" a.loc
                   (Printf.sprintf "%s parameter %s expects a %s view" fn.fi_name
-                     p.pname kind)))
+                     p.pname kind))
+        | RCallback (want_tys, want_ret) ->
+            `Cb (p, callback_of_arg cx a want_tys want_ret))
       fn.fi_params args
   in
   let suffix =
     String.concat ""
       (List.filter_map
-         (function `View (_, c, _) -> Some ("__" ^ kind_of_coll c) | _ -> None)
+         (function
+           | `View (_, c, _) -> Some ("__" ^ kind_of_coll c)
+           | `Cb (_, cb) ->
+               let key =
+                 norm fn.fi_name ^ "\000" ^ norm cb.fi_name ^ "\000"
+                 ^ String.concat ""
+                     (List.filter_map
+                        (function
+                          | `View (_, c, _) -> Some (kind_of_coll c)
+                          | `Cb (_, cb2) -> Some (norm cb2.fi_name)
+                          | `Val _ -> None)
+                        bound)
+               in
+               let n =
+                 match Hashtbl.find_opt cx.st.specs key with
+                 | Some n -> n
+                 | None ->
+                     let n = Hashtbl.length cx.st.specs in
+                     Hashtbl.replace cx.st.specs key n;
+                     n
+               in
+               Some ("__spec_" ^ string_of_int n)
+           | `Val _ -> None)
          bound)
   in
   let irname = norm fn.fi_name ^ suffix in
@@ -903,7 +1297,8 @@ and call_fun cx loc (fn : fn_info) args =
       (List.map
          (function
            | `Val (p, _, want) -> (p, `V want)
-           | `View (p, c, v) -> (p, `W (c, v)))
+           | `View (p, c, v) -> (p, `W (c, v))
+           | `Cb (p, cb) -> (p, `Cb cb))
          bound);
   let arg_es =
     List.filter_map (function `Val (_, x, _) -> Some x | _ -> None) bound
@@ -919,7 +1314,8 @@ and instantiate st (fn : fn_info) irname params =
         match kind with
         | `V vty ->
             (norm p.pname, Local { ir = norm p.pname; vty; mut_ = false })
-        | `W (c, v) -> (norm p.pname, ViewB (c, v)))
+        | `W (c, v) -> (norm p.pname, ViewB (c, v))
+        | `Cb cb -> (norm p.pname, CallbackB cb))
       params
   in
   let ret =
@@ -947,7 +1343,7 @@ and instantiate st (fn : fn_info) irname params =
       (fun ((p : param), kind) ->
         match kind with
         | `V vty -> Some (norm p.pname, vty.ir)
-        | `W _ -> None)
+        | `W _ | `Cb _ -> None)
       params
   in
   st.out_fns <-
@@ -1034,6 +1430,11 @@ and lower_stmt cx (s : stmt) rest k : IR.expr =
           | _ ->
               fail ~code:"ABAS-E2308" init.loc
                 (Printf.sprintf "DIM %s AS %s needs the matching Ctx view" n kind))
+      | RCallback _ ->
+          fail ~code:"ABAS-E2203" loc
+            (Printf.sprintf
+               "DIM %s AS CALLBACK(...) is not a value: a CALLBACK type can \
+                only be a FUNCTION/SUB parameter" n)
       | RVal want ->
           let e = elab_dim cx want init in
           let b = Local { ir = norm n; vty = want; mut_ = true } in
@@ -1079,6 +1480,13 @@ and lower_stmt cx (s : stmt) rest k : IR.expr =
             mismatch e.loc "RETURN" ~want:cx.res ~have:t.ir;
           x)
   | CallSub (n, args) -> (
+      match lookup cx n with
+      | Some (CallbackB cb) -> (
+          match call_fun cx loc cb args with
+          | Val (call, _) ->
+              IR.ELet ("_c", IR.TUnit, call, continue_with cx.scope, loc)
+          | _ -> assert false)
+      | _ -> (
       match Hashtbl.find_opt cx.st.g.funs (norm n) with
       | Some fn when fn.fi_ret = None -> (
           match call_fun cx loc fn args with
@@ -1089,9 +1497,10 @@ and lower_stmt cx (s : stmt) rest k : IR.expr =
           fail ~code:"ABAS-E2308" loc
             (Printf.sprintf "'%s' is a FUNCTION: use it in an expression" n)
       | None ->
-          fail ~code:"ABAS-E2205" loc (Printf.sprintf "unknown SUB '%s'" n))
+          fail ~code:"ABAS-E2205" loc (Printf.sprintf "unknown SUB '%s'" n)))
   | If (branches, els) -> lower_if cx s branches els rest k
   | Select (scrut, arms) -> lower_select cx s scrut arms rest k
+  | MatchList (scrut, arms) -> lower_matchlist cx s scrut arms rest k
   | For (i, a, b, step, body) -> lower_for cx s i a b step body rest k
   | ForEach (x, at, coll, body) -> lower_foreach cx s x at coll body rest k
 
@@ -1293,6 +1702,183 @@ and lower_select cx s scrut arms rest k =
       fail ~code:"ABAS-E2315" scrut.loc
         "SELECT CASE needs a CHOICE/ENUM, an OPTION or an Integer"
 
+and elab_fold_tree cx loc root ret_tyreftree arms =
+  let ret = resolve_val cx.st.g ret_tyreftree in
+  if arms = [] then
+    fail ~code:"ABAS-E2418" loc
+      "FOLD SELECT needs at least one CASE arm (CASE <Ctor>(...))";
+  let root_e, root_t = as_val cx root in
+  let root_e =
+    if IR.equal_ty root_t.ir IR.TOpaqueData then root_e
+    else IR.EUnop (IR.EncodeData root_t.ir, root_e, loc)
+  in
+  let seen_tags = Hashtbl.create 8 in
+  let ir_arms =
+    List.mapi
+      (fun i (arm : fold_arm) ->
+        let tag =
+          match Hashtbl.find_opt cx.st.g.ctors (norm arm.fa_name) with
+          | Some (CArm { arm; _ }) -> arm.arm_tag
+          | Some (CRecord (IR.TRecord r)) -> r.constr_tag
+          | Some (CRecord _) | None -> i
+        in
+        if Hashtbl.mem seen_tags tag then
+          fail ~code:"ABAS-E2417" arm.fa_loc
+            (Printf.sprintf "CASE %s is covered twice in FOLD SELECT" arm.fa_name);
+        Hashtbl.replace seen_tags tag ();
+        let seen_binders = Hashtbl.create 4 in
+        let bind name bloc =
+          check_name bloc name;
+          let k = norm name in
+          if Hashtbl.mem seen_binders k then
+            fail ~code:"ABAS-E2201" bloc
+              (Printf.sprintf "duplicate FOLD SELECT binder '%s'" name);
+          Hashtbl.replace seen_binders k ()
+        in
+        let fields, ext =
+          List.fold_right
+            (fun f (fields, ext) ->
+              match f with
+              | TfLeafS (n, ty, l) ->
+                  bind n l;
+                  let vt = resolve_val cx.st.g ty in
+                  ( IR.TfLeaf (norm n, vt.ir) :: fields,
+                    (n, Local { ir = norm n; vty = vt; mut_ = false }) :: ext )
+              | TfChildS (n, l) ->
+                  bind n l;
+                  ( IR.TfChild (norm n) :: fields,
+                    (n, Local { ir = norm n; vty = ret; mut_ = false }) :: ext )
+              | TfChildListS (n, l) ->
+                  bind n l;
+                  ( IR.TfChildList (norm n) :: fields,
+                    ( n,
+                      Local
+                        {
+                          ir = norm n;
+                          vty = plain (IR.TList ret.ir);
+                          mut_ = false;
+                        } )
+                    :: ext ))
+            arm.fa_fields ([], [])
+        in
+        let ext = List.map (fun (n, b) -> (norm n, b)) ext in
+        let cx_arm =
+          { cx with
+            scope = ext @ cx.scope;
+            res = ret.ir;
+            mode = MFunction;
+            cheap_k = true }
+        in
+        let body =
+          lower_stmts cx_arm arm.fa_body (fun _ ->
+              fail ~code:"ABAS-E2418" arm.fa_loc
+                (Printf.sprintf
+                   "FOLD SELECT arm CASE %s can fall through without RETURN: \
+                    each arm yields the fold result with RETURN <expr>"
+                   arm.fa_name))
+        in
+        {
+          IR.ta_tag = tag;
+          ta_arity = IR.Exact_arity;
+          ta_fields = fields;
+          ta_body = body;
+        })
+      arms
+  in
+  Val
+    ( IR.EFoldTree
+        ({ IR.ft_root = root_e; ft_result_ty = ret.ir; ft_arms = ir_arms }, loc),
+      ret )
+
+and lower_matchlist cx s scrut arms rest k =
+  let loc = s.sloc in
+  let list_e, elem_ty =
+    match elab cx scrut with
+    | ViewV (c, _) -> (
+        let e, t = view_expr loc c in
+        match t.ir with
+        | IR.TList el -> (e, el)
+        | IR.TMap { key; value } -> (e, IR.TTuple [ key; value ])
+        | _ ->
+            fail ~code:"ABAS-E2315" scrut.loc
+              "SELECT LIST needs a LIST (or a ledger list view)")
+    | Val (e, t) -> (
+        match (t.tag, t.ir) with
+        | DataAs (IR.TList el), _ ->
+            (IR.EUnop (IR.DecodeData (IR.TList el), e, loc), el)
+        | Plain, IR.TList el -> (e, el)
+        | Plain, IR.TOpaqueData -> (e, IR.TOpaqueData)
+        | _ ->
+            fail ~code:"ABAS-E2315" scrut.loc
+              "SELECT LIST needs a LIST value (DIM xs AS LIST OF T = ...)")
+    | _ ->
+        fail ~code:"ABAS-E2315" scrut.loc
+          "SELECT LIST needs a LIST value (DIM xs AS LIST OF T = ...)"
+  in
+  let find_kind kind =
+    match List.filter (fun a -> a.la_kind = kind) arms with
+    | [] -> None
+    | [ a ] -> Some a
+    | _ :: _ ->
+        fail ~code:"ABAS-E2317" loc
+          (Printf.sprintf "CASE is covered twice in this list match")
+  in
+  let else_arm = find_kind `Else in
+  let empty_arm =
+    match find_kind `Empty with
+    | Some a -> Some a
+    | None -> else_arm
+  in
+  let cons_arm =
+    match find_kind `Cons with Some a -> Some a | None -> else_arm
+  in
+  let empty_body = match empty_arm with Some a -> a.la_body | None -> [] in
+  let cons_body, head_name, tail_name =
+    match cons_arm with
+    | None -> ([], fresh cx.st "hd", fresh cx.st "tl")
+    | Some a -> (
+        match (a.la_head, a.la_tail) with
+        | Some hd, Some tl -> (a.la_body, hd, tl)
+        | _ -> (a.la_body, fresh cx.st "hd", fresh cx.st "tl"))
+  in
+  (match cons_arm with
+   | Some a when a.la_kind = `Cons ->
+       check_name a.la_loc head_name;
+       check_name a.la_loc tail_name
+   | _ -> ());
+  let ext =
+    if (match cons_arm with Some a -> a.la_kind = `Cons | None -> false) then
+      [
+        ( norm head_name,
+          Local { ir = norm head_name; vty = plain elem_ty; mut_ = false } );
+        ( norm tail_name,
+          Local
+            {
+              ir = norm tail_name;
+              vty = plain (IR.TList elem_ty);
+              mut_ = false;
+            } );
+      ]
+    else []
+  in
+  lower_branches cx loc
+    [ ([], empty_body); (ext, cons_body) ]
+    (function
+      | [ nb; cb ] ->
+          IR.EMatchList
+            ( {
+                IR.ml_list = list_e;
+                ml_nil = nb;
+                ml_head =
+                  (if ext = [] then head_name else norm head_name);
+                ml_tail =
+                  (if ext = [] then tail_name else norm tail_name);
+                ml_cons = cb;
+              },
+              loc )
+      | _ -> assert false)
+    rest k
+
 and const_int cx (e : expr) : Z.t =
   match e.e with
   | Int z -> z
@@ -1436,26 +2022,64 @@ let check_unused st =
           st.instances false
       in
       if not prefix_used then (
-        let params =
-          List.map
-            (fun (p : param) ->
-              match resolve_type st.g p.pty with
-              | RVal v -> (p, `V v)
-              | RView kind ->
-                  let c, v = default_view kind in
-                  (p, `W (c, v)))
-            fn.fi_params
+        let find_cb want_tys want_ret =
+          let found = ref None in
+          Hashtbl.iter
+            (fun _ (cand : fn_info) ->
+              if !found = None then (
+                let tys_ok =
+                  List.length cand.fi_params = List.length want_tys
+                  && List.for_all2
+                       (fun (p : param) wt ->
+                         match resolve_type st.g p.pty with
+                         | RVal v -> IR.equal_ty v.ir wt
+                         | _ -> false)
+                       cand.fi_params want_tys
+                in
+                let ret_ok =
+                  match cand.fi_ret with
+                  | None -> IR.equal_ty IR.TUnit want_ret
+                  | Some t -> (
+                      match resolve_type st.g t with
+                      | RVal v -> IR.equal_ty v.ir want_ret
+                      | _ -> false)
+                in
+                if tys_ok && ret_ok then found := Some cand))
+            st.g.funs;
+          !found
         in
-        let suffix =
-          String.concat ""
-            (List.filter_map
-               (function
-                 | _, `W (c, _) -> Some ("__" ^ kind_of_coll c) | _ -> None)
-               params)
+        let params_opt =
+          List.fold_right
+            (fun (p : param) acc ->
+              match acc with
+              | None -> None
+              | Some acc -> (
+                  match resolve_type st.g p.pty with
+                  | RVal v -> Some ((p, `V v) :: acc)
+                  | RView kind ->
+                      let c, v = default_view kind in
+                      Some ((p, `W (c, v)) :: acc)
+                  | RCallback (wt, wr) -> (
+                      match find_cb wt wr with
+                      | Some cb -> Some ((p, `Cb cb) :: acc)
+                      | None -> None)))
+            fn.fi_params (Some [])
         in
-        let saved = st.out_fns in
-        instantiate st fn (key ^ suffix) params;
-        st.out_fns <- saved))
+        match params_opt with
+        | None -> ()
+        | Some params ->
+            let suffix =
+              String.concat ""
+                (List.filter_map
+                   (function
+                     | _, `W (c, _) -> Some ("__" ^ kind_of_coll c)
+                     | _, `Cb cb -> Some ("__spec_" ^ norm cb.fi_name)
+                     | _ -> None)
+                   params)
+            in
+            let saved = st.out_fns in
+            instantiate st fn (key ^ suffix) params;
+            st.out_fns <- saved))
     st.g.fun_order
 
 (** Purpose named by a [CASE <PURPOSE>] arm of a MULTI dispatch. *)
@@ -1566,7 +2190,15 @@ let lower_multi_dispatch st (v : validator) scope end_k :
 
 let lower_validator (g : genv) (v : validator) :
     (IR.program, D.t list) result =
-  let st = { g; counter = 0; out_fns = []; instances = Hashtbl.create 8 } in
+  let st =
+    {
+      g;
+      counter = 0;
+      out_fns = [];
+      instances = Hashtbl.create 8;
+      specs = Hashtbl.create 8;
+    }
+  in
   try
     let params =
       List.map

@@ -14,6 +14,10 @@ type tyref =
   | TyList of tyref * loc  (** [LIST OF T] *)
   | TyOption of tyref * loc  (** [OPTION OF T] *)
   | TyMap of tyref * tyref * loc  (** [MAP OF K TO V] *)
+  | TyCallback of tyref list * tyref * loc
+      (** [CALLBACK(T1, ...) AS R]: a higher-order parameter type; the
+          concrete callback is supplied by [AddressOf] / a function name
+          and statically specialised at the call site. *)
 
 type expr = { e : expr_desc; loc : loc }
 
@@ -30,12 +34,28 @@ and expr_desc =
   | Binop of string * expr * expr
       (** [+ - * \ MOD & = <> < <= > >= AND OR] *)
   | In of expr * expr  (** [x IN collection] *)
+  | AddressOf of string  (** [AddressOf Name]: function reference *)
+  | FoldTree of expr * tyref * fold_arm list
+      (** [FOLD SELECT root AS RetTy ... CASE Ctor(fields) ... END FOLD] *)
 
-type pattern =
+and fold_field =
+  | TfLeafS of string * tyref * loc (** [<name> AS <Ty>]: decoded leaf *)
+  | TfChildS of string * loc (** [<name>]: recursive child result *)
+  | TfChildListS of string * loc
+      (** [CHILDREN <name>]: list of recursive child results *)
+
+and fold_arm = {
+  fa_name : string;
+  fa_fields : fold_field list;
+  fa_body : stmt list;
+  fa_loc : loc;
+}
+
+and pattern =
   | PCtor of string * string list * loc  (** [CASE Ctor(a, b)] / [CASE Ctor] *)
   | PInt of Z.t * loc  (** [CASE 3] *)
 
-type stmt = { s : stmt_desc; sloc : loc }
+and stmt = { s : stmt_desc; sloc : loc }
 
 and stmt_desc =
   | Dim of string * tyref * expr  (** [DIM x AS T = e] *)
@@ -52,11 +72,22 @@ and stmt_desc =
   | Reject of string option
   | Return of expr option
   | CallSub of string * expr list  (** [CALL Name(args)] *)
+  | MatchList of expr * list_arm list
+      (** [SELECT LIST x / MATCH LIST x ... CASE EMPTY / CASE CONS hd, tl
+          ... END SELECT|MATCH] *)
 
 and case_arm = {
   pats : pattern list;  (** empty means [CASE ELSE] *)
   body : stmt list;
   arm_loc : loc;
+}
+
+and list_arm = {
+  la_kind : [ `Empty | `Cons | `Else ];
+  la_head : string option;  (** [CASE CONS hd, tl] *)
+  la_tail : string option;
+  la_body : stmt list;
+  la_loc : loc;
 }
 
 type field_decl = { fname : string; fty : tyref; floc : loc }

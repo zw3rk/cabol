@@ -185,7 +185,11 @@ let tokenize ~filename source : (token array, D.t list) result =
       | Some "select" ->
           let after_end = k > 0 && word (k - 1) = Some "end" in
           let before_case = word (k + 1) = Some "case" in
-          if not (after_end || before_case) then
+          (* [SELECT LIST x] and [FOLD SELECT root AS T] are AdaBasic
+             structured forms, never bare LINQ/SQL [SELECT]. *)
+          let before_list = word (k + 1) = Some "list" in
+          let after_fold = k > 0 && word (k - 1) = Some "fold" in
+          if not (after_end || before_case || before_list || after_fold) then
             errors :=
               error ~code:"ABAS-E2303"
                 ~message:

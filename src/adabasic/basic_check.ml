@@ -82,7 +82,10 @@ let kind_of_coll = function
   | IR.UserList _ -> "userlist"
 
 (** Surface types resolved to a value type or a view type. *)
-type resolved = RVal of vty | RView of string
+type resolved =
+  | RVal of vty
+  | RView of string
+  | RCallback of IR.ty list * IR.ty  (** [CALLBACK(args) AS ret] *)
 
 type ctor =
   | CRecord of IR.ty
@@ -122,7 +125,8 @@ let builtin_types : (string * vty) list =
   let i = plain IR.TInt in
   [
     ("integer", i); ("lovelace", i); ("posixtime", i);
-    ("boolean", plain IR.TBool); ("bytestring", plain IR.TBytes);
+    ("boolean", plain IR.TBool); ("unit", plain IR.TUnit);
+    ("bytestring", plain IR.TBytes);
     ("paymentkeyhash", plain IR.THash28); ("scripthash", plain IR.THash28);
     ("policyid", plain IR.THash28); ("assetname", plain IR.TAssetName);
     ("txid", plain IR.THash32); ("txout", { ir = IR.TOpaqueData; tag = TxOutT });
@@ -158,6 +162,8 @@ let rec resolve_type (g : genv) (t : tyref) : resolved =
         (plain (IR.TOption { some_tag = 0; none_tag = 1; elem = value_type g el }))
   | TyMap (k, v, _) ->
       RVal (plain (IR.TMap { key = value_type g k; value = value_type g v }))
+  | TyCallback (ats, rt, _) ->
+      RCallback (List.map (value_type g) ats, value_type g rt)
 
 and value_type g t =
   match resolve_type g t with
@@ -165,12 +171,30 @@ and value_type g t =
   | RView k ->
       let loc =
         match t with
-        | TyName (_, l) | TyList (_, l) | TyOption (_, l) | TyMap (_, _, l) -> l
+        | TyName (_, l)
+        | TyList (_, l)
+        | TyOption (_, l)
+        | TyMap (_, _, l)
+        | TyCallback (_, _, l) ->
+            l
       in
       fail ~code:"ABAS-E2203" loc
         (Printf.sprintf
            "'%s' is a ledger view type: it can only be a FUNCTION/SUB \
             parameter or a DIM initialised from a Ctx view" k)
+  | RCallback _ ->
+      let loc =
+        match t with
+        | TyName (_, l)
+        | TyList (_, l)
+        | TyOption (_, l)
+        | TyMap (_, _, l)
+        | TyCallback (_, _, l) ->
+            l
+      in
+      fail ~code:"ABAS-E2203" loc
+        "a CALLBACK type is not a value: it can only be a FUNCTION/SUB \
+         parameter (pass AddressOf Name or a function name)"
 
 (** Resolve a surface type to a value type (views are an error). *)
 let resolve_val g t = { ir = value_type g t; tag = Plain }
@@ -345,6 +369,10 @@ let rec terminates (ss : stmt list) : bool =
       | Select (_, arms) ->
           List.exists (fun a -> a.pats = []) arms
           && List.for_all (fun a -> terminates a.body) arms
+      | MatchList (_, arms) ->
+          let has k = List.exists (fun a -> a.la_kind = k) arms in
+          ((has `Empty || has `Else) && (has `Cons || has `Else))
+          && List.for_all (fun a -> terminates a.la_body) arms
       | _ -> false)
     ss
 
@@ -361,6 +389,8 @@ let rec unreachable (ss : stmt list) : stmt option =
             if r <> None then r
             else Option.bind els unreachable
         | Select (_, arms) -> List.find_map (fun a -> unreachable a.body) arms
+        | MatchList (_, arms) ->
+            List.find_map (fun a -> unreachable a.la_body) arms
         | For (_, _, _, _, b) | ForEach (_, _, _, b) -> unreachable b
         | _ -> None
       in
@@ -379,6 +409,7 @@ let rec has_exit (ss : stmt list) : bool =
           List.exists (fun (_, b) -> has_exit b) branches
           || (match els with Some b -> has_exit b | None -> false)
       | Select (_, arms) -> List.exists (fun a -> has_exit a.body) arms
+      | MatchList (_, arms) -> List.exists (fun a -> has_exit a.la_body) arms
       | For (_, _, _, _, b) | ForEach (_, _, _, b) -> has_exit b
       | _ -> false)
     ss
@@ -404,6 +435,9 @@ let assigned_vars (ss : stmt list) : string list =
                locals
            | Select (_, arms) ->
                List.iter (fun a -> block locals a.body) arms;
+               locals
+           | MatchList (_, arms) ->
+               List.iter (fun a -> block locals a.la_body) arms;
                locals
            | For (_, _, _, _, b) | ForEach (_, _, _, b) ->
                block locals b;
