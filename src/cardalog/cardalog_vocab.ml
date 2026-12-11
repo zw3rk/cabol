@@ -218,4 +218,43 @@ let builtin name arity =
   | "bls_miller_loop", 3 -> bi [ B_in; B_in; B_either IR.TBlsMlResult ]
   | "bls_mul_ml_result", 3 -> bi [ B_in; B_in; B_either IR.TBlsMlResult ]
   | "bls_final_verify", 2 -> bi ~semidet:true [ B_in; B_in ]
+  (* Wave 4b-2c IR-1: lexicographic ByteString comparisons on
+     bytes-like operands (TBytes/THash28/THash32/TAssetName), the named
+     forms of the @< @=< @> @>= goal operators. *)
+  | ("bytes_lt" | "bytes_lte" | "bytes_gt" | "bytes_gte"), 2 ->
+      bi ~semidet:true [ B_in; B_in ]
+  (* Wave 4b-2c IR-2: whole ledger collections bound as one value
+     (ETxInputs/ETxRefInputs/ETxOutputs/ETxWithdrawals/ETxSignatories/
+     ETxRedeemers/ETxDatums), plus the index-carrying ledger-order
+     generators over the redeemer/datum maps (collection elements are
+     (purpose, redeemer) / (hash, datum) tuples in ledger order). *)
+  | "tx_inputs", 2 -> bi [ B_tx; B_either (IR.TList IR.TOpaqueData) ]
+  | "tx_ref_inputs", 2 -> bi [ B_tx; B_either (IR.TList IR.TOpaqueData) ]
+  | "tx_outputs", 2 -> bi [ B_tx; B_either (IR.TList IR.TOpaqueData) ]
+  | "tx_withdrawals", 2 ->
+      bi [ B_tx; B_either (IR.TMap { key = IR.TOpaqueData; value = IR.TInt }) ]
+  | "tx_signatories", 2 -> bi [ B_tx; B_either (IR.TList IR.TBytes) ]
+  | "tx_redeemers", 2 ->
+      bi
+        [ B_tx;
+          B_either (IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData })
+        ]
+  | "tx_datums", 2 ->
+      bi [ B_tx; B_either (IR.TMap { key = IR.THash32; value = IR.TOpaqueData }) ]
+  | "tx_redeemer", 4 ->
+      bi ~generator:true
+        [ B_tx; B_either IR.TInt; B_either IR.TOpaqueData; B_either IR.TOpaqueData ]
+  | "tx_datum", 4 ->
+      bi ~generator:true
+        [ B_tx; B_either IR.TInt; B_either IR.THash32; B_either IR.TOpaqueData ]
+  (* Wave 4b-2c IR-2 pure list ops: reverse/2 (EListRev), nth0/3 and
+     list_at/3 (EListAt bind-or-fail), map_at/4 + map_nth0/4 and the /3
+     pair forms (EMapAt in exact ledger map order). The checker and
+     lowering special-case them (element/entry types follow the input);
+     the signatures only register the names. *)
+  | "reverse", 2 -> bi [ B_pattern; B_pattern ]
+  | ("nth0" | "list_at"), 3 -> bi [ B_pattern; B_pattern; B_pattern ]
+  | ("map_at" | "map_nth0"), 3 -> bi [ B_pattern; B_pattern; B_pattern ]
+  | ("map_at" | "map_nth0"), 4 ->
+      bi [ B_pattern; B_pattern; B_pattern; B_pattern ]
   | _ -> None

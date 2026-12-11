@@ -38,6 +38,9 @@ type ctor = {
   c_ty : IR.ty;  (** The owning [TRecord] / [TVariant]. *)
   c_tag : int;
   c_fields : IR.ty list;
+  c_raw : Cardalog_ast.term list;
+      (** Field type terms as written; a bare recursive type name or
+          [list(T)] over the owning type marks tree-fold fields. *)
 }
 
 type amode = In | Out
@@ -53,6 +56,15 @@ type pred = {
   mutable p_exclusive : int option;
       (** Parameter whose head patterns are distinct variant arms (or [Some
           0] trivially for one clause). *)
+  mutable p_meta : (int * int) option;
+      (** Static meta-predicate goal argument [(index, rest arity)]. *)
+  mutable p_tree : bool;
+      (** Structurally decreasing tree predicate ([EFoldTree]). *)
+  mutable p_tree_arg : int;  (** The recursive subterm argument index. *)
+  mutable p_step_tree : (string * int) option;
+      (** [foldl_list] step predicate of the given tree predicate. *)
+  mutable p_helper : ((string * int) * int) option;
+      (** Single-[foldl_list] list helper [(tree predicate, list index)]. *)
 }
 
 type entry = {

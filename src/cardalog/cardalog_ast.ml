@@ -15,8 +15,10 @@ and term_node =
   | Str of string
   | Cmp of string * term list  (** Compound; arithmetic operators too. *)
   | List of term list
+  | Cons of term * term
+      (** [[H|T]] list cons cell; [ [a, b|T] ] is [Cons(a, Cons(b, T))]. *)
 
-type cmp = Ge | Le | Gt | Lt | Num_eq | Num_ne
+type cmp = Ge | Le | Gt | Lt | Num_eq | Num_ne | BGe | BLe | BGt | BLt
 
 type agg = Sum_all | Count_all
 
@@ -55,6 +57,7 @@ let head_indicator (t : term) =
 let rec term_vars acc (t : term) =
   match t.t with
   | Var v -> if List.mem v acc then acc else acc @ [ v ]
+  | Cons (h, t) -> term_vars (term_vars acc h) t
   | Cmp (_, args) | List args -> List.fold_left term_vars acc args
   | Atom _ | Int _ | Str _ -> acc
 

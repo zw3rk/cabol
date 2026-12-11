@@ -41,8 +41,9 @@ let test_drift_tokens _ =
   (* while loops. *)
   refused ~code:"CLOG-E2821" ~line:3 (head ^ " :- while(true).\n");
   refused ~code:"CLOG-E2821" ~line:3 (head ^ " :- WHILE.\n");
-  (* Meta-call / all-solutions. *)
-  refused ~code:"CLOG-E2813" ~line:3 (head ^ " :- call(true).\n");
+  (* Dynamic meta-call refused; static call/… is admitted (Wave 4b-2c,
+     covered positively in test_clog_wave4b). *)
+  refused ~code:"CLOG-E2813" ~line:3 (head ^ " :- call(G).\n");
   refused ~code:"CLOG-E2813" ~line:3 (head ^ " :- findall(X, true, L).\n");
   (* If-then-else is not a CardaLog body form. *)
   refused ~code:"CLOG-E2822" ~line:3

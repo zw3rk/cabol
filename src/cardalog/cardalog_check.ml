@@ -24,6 +24,10 @@ type ctor = {
   c_ty : IR.ty;
   c_tag : int;
   c_fields : IR.ty list;
+  c_raw : A.term list;
+      (** Field type terms as written in [:- data]: a bare recursive type
+          name marks a [TfChild] field and [list(T)] a [TfChildList]
+          field of an [EFoldTree] arm (Wave 4b-2c IR-0). *)
 }
 
 type amode = In | Out
@@ -37,6 +41,20 @@ type pred = {
   mutable p_semidet : bool;
   mutable p_called : bool;
   mutable p_exclusive : int option;
+  mutable p_meta : (int * int) option;
+      (** Static meta-predicate argument: [(param index, rest arity)] of
+          the goal argument consumed by [call(Arg, ...)] (Wave 4b-2c). *)
+  mutable p_tree : bool;
+      (** Structurally decreasing tree predicate lowering to [EFoldTree]. *)
+  mutable p_tree_arg : int;
+  mutable p_step_tree : (string * int) option;
+      (** This predicate is a [foldl_list] step for the given tree
+          predicate (its element argument already carries the child's
+          fold result inside a tree arm). *)
+  mutable p_helper : ((string * int) * int) option;
+      (** This predicate is a single-[foldl_list] list helper of the
+          given tree predicate over its list argument at the given
+          parameter index. *)
 }
 
 type entry = {
@@ -92,10 +110,23 @@ let warn code (loc : D.loc) msg =
 (* Types and unification.                                               *)
 (* ------------------------------------------------------------------ *)
 
-let compat a b =
+let rec compat a b =
   IR.equal_ty a b
   || (IR.is_bytes_like a && IR.is_bytes_like b)
   || (IR.is_int_like a && IR.is_int_like b)
+  ||
+  (match a with
+  | IR.TOpaqueData -> IR.is_data_ty b
+  | _ -> (match b with IR.TOpaqueData -> IR.is_data_ty a | _ -> false))
+  ||
+  (match (a, b) with
+  | IR.TList x, IR.TList y -> compat x y
+  | IR.TMap { key = k1; value = v1 }, IR.TMap { key = k2; value = v2 } ->
+      compat k1 k2 && compat v1 v2
+  | IR.TTuple xs, IR.TTuple ys ->
+      List.length xs = List.length ys && List.for_all2 compat xs ys
+  | IR.TOption { elem = x; _ }, IR.TOption { elem = y; _ } -> compat x y
+  | _ -> false)
 
 let unify a b =
   match (repr a, repr b) with
@@ -254,6 +285,13 @@ let process_data d (dir : A.directive) =
       if List.mem_assoc tname d.types || base_type tname <> None then
         fail (Printf.sprintf "type `%s` is already declared" tname)
       else
+        (* Recursive declarations (Wave 4b-2c IR-0): a placeholder entry
+           lets field_ty resolve the type's own name (and list(T)) while
+           its constructors are parsed; a direct recursive field carries
+           TOpaqueData in the schema (the EFoldTree arm classification
+           reads the raw field terms), list(T) carries TList TOpaqueData.
+           The placeholder is replaced by the built type below. *)
+        d.types <- (tname, IR.TOpaqueData) :: d.types;
         let parse_ctor (c : A.term) =
           match c.A.t with
           | A.Cmp ("->", [ shape; { A.t = A.Cmp ("constr", [ { A.t = A.Int k; _ } ]); _ } ]) ->
@@ -271,7 +309,7 @@ let process_data d (dir : A.directive) =
                   let tys = List.map (field_ty d) fields
                   in
                   if List.exists (( = ) None) tys then None
-                  else Some (name, Z.to_int k, List.map Option.get tys))
+                  else Some (name, Z.to_int k, List.map Option.get tys, fields))
           | _ ->
               fail "malformed constructor; expected `ctor(type, ...) -> constr(K)`";
               None
@@ -280,7 +318,7 @@ let process_data d (dir : A.directive) =
         if List.length parsed <> List.length ctors then ()
         else (
           (match parsed with
-          | [ (_, _, fields) ] when Z.of_int (List.length fields) <> n ->
+          | [ (_, _, fields, _) ] when Z.of_int (List.length fields) <> n ->
               fail
                 (Printf.sprintf
                    "type %s/%s has one constructor of arity %d; the declared \
@@ -292,7 +330,7 @@ let process_data d (dir : A.directive) =
                    "type %s with several constructors is declared %s/0"
                    tname tname)
           | _ -> ());
-          let tags = List.map (fun (_, k, _) -> k) parsed in
+          let tags = List.map (fun (_, k, _, _) -> k) parsed in
           if List.length (List.sort_uniq compare tags) <> List.length tags then
             fail (Printf.sprintf "type `%s` repeats a constr tag" tname)
           else if parsed = [] then fail "a data type needs at least one constructor"
@@ -300,7 +338,7 @@ let process_data d (dir : A.directive) =
             let fnames fields = List.mapi (fun i t -> (Printf.sprintf "f%d" i, t)) fields in
             let ty =
               match parsed with
-              | [ (_, k, fields) ] ->
+              | [ (_, k, fields, _) ] ->
                   IR.TRecord
                     { name = tname; constr_tag = k; arity = IR.Exact_arity;
                       fields = fnames fields }
@@ -310,19 +348,23 @@ let process_data d (dir : A.directive) =
                       name = tname;
                       arms =
                         List.map
-                          (fun (a, k, fields) ->
+                          (fun (a, k, fields, _) ->
                             { IR.arm_tag = k; arm_name = a; arm_fields = fnames fields })
                           arms;
                     }
             in
-            d.types <- (tname, ty) :: d.types;
+            d.types <-
+              (tname, ty)
+              :: List.filter (fun (n, _) -> n <> tname) d.types;
             List.iter
-              (fun (cn, k, fields) ->
+              (fun (cn, k, fields, raw) ->
                 if List.mem_assoc cn d.schema then
                   fail (Printf.sprintf "constructor `%s` is already declared" cn)
                 else
                   d.schema <-
-                    (cn, { c_name = cn; c_type = tname; c_ty = ty; c_tag = k; c_fields = fields })
+                    (cn,
+                     { c_name = cn; c_type = tname; c_ty = ty; c_tag = k;
+                       c_fields = fields; c_raw = raw })
                     :: d.schema)
               parsed)
   | _ ->
@@ -393,7 +435,27 @@ type cx = {
   d : decls;
   vars : (string, rty) Hashtbl.t;  (** Per-clause variable types. *)
   mutable sd : bool;  (** Current clause contains a semidet goal. *)
+  mutable negd : int;  (** Negation/disjunction depth (tree descent). *)
+  mutable tr_pred : (string * int) option;
+      (** Tree predicate whose clause is being walked, if any. *)
+  mutable tr_direct : SS.t;
+      (** Head-field variables usable by a direct recursive call. *)
+  mutable tr_elems : SS.t;
+      (** Variables bound by [list_elem] over a child-list field. *)
+  mutable step_tree : (string * int) option;
+      (** Tree predicate this step predicate serves, if any. *)
+  mutable step_elem : string option;
+      (** The step clause's element variable (head pattern). *)
+  mutable meta_var : string option;
+      (** This clause's static meta-predicate goal variable, if any. *)
+  mutable cur_key : (string * int) option;
+      (** The predicate whose clause is being walked. *)
 }
+
+let mk_cx d vars =
+  { d; vars; sd = false; negd = 0; tr_pred = None; tr_direct = SS.empty;
+    tr_elems = SS.empty; step_tree = None; step_elem = None; meta_var = None;
+    cur_key = None }
 
 let var_ty cx v =
   match Hashtbl.find_opt cx.vars v with
@@ -422,13 +484,37 @@ let rec check_term cx (t : A.term) expected =
   | A.Str _ -> if not (unify expected (Ir IR.TBytes)) then mismatch "a byte string"
   | A.Atom b when (b = "true" || b = "false") && find_ctor cx b = None ->
       if not (unify expected (Ir IR.TBool)) then mismatch "a boolean"
-  | A.List _ -> err "CLOG-E3002" t.A.tloc "list terms are not admitted here"
+  | A.List elems -> check_list cx t elems expected
+  | A.Cons (h, tl) -> check_cons_term cx t h tl expected
   | A.Atom a -> check_ctor cx t a [] expected
   | A.Cmp (f, [ { A.t = A.Atom hex; _ } ]) when List.mem f const_functors -> (
       match bytes_constant f hex with
       | Ok (ty, _) -> if not (unify expected (Ir ty)) then mismatch (f ^ " constant")
       | Error m -> err "CLOG-E3003" t.A.tloc m)
   | A.Cmp (f, args) -> check_ctor cx t f args expected
+
+and elem_rty_of expected =
+  match repr expected with Ir (IR.TList t) -> Ir t | _ -> fresh_tv ()
+
+and check_list cx t elems expected =
+  let elem = elem_rty_of expected in
+  List.iter (fun e -> check_term cx e elem) elems;
+  let ety = (try resolve elem with Failure _ -> IR.TOpaqueData) in
+  if not (unify expected (Ir (IR.TList ety))) then
+    err "CLOG-E3001" t.A.tloc
+      (Printf.sprintf "type mismatch: expected %s, found a list"
+         (describe_rty expected))
+
+and check_cons_term cx t h tl expected =
+  let elem = elem_rty_of expected in
+  check_term cx h elem;
+  let ety = (try resolve elem with Failure _ -> IR.TOpaqueData) in
+  let list_ty = Ir (IR.TList ety) in
+  check_term cx tl list_ty;
+  if not (unify expected list_ty) then
+    err "CLOG-E3001" t.A.tloc
+      (Printf.sprintf "type mismatch: expected %s, found a list cons"
+         (describe_rty expected))
 
 and check_ctor cx t name args expected =
   match find_ctor cx name with
@@ -475,6 +561,7 @@ let anon_in (t : A.term) =
   let rec go (t : A.term) =
     match t.A.t with
     | A.Var "_" -> true
+    | A.Cons (h, tl) -> go h || go tl
     | A.Cmp (_, a) | A.List a -> List.exists go a
     | _ -> false
   in
@@ -498,7 +585,7 @@ let rec refutable cx (t : A.term) =
           match t.A.t with
           | A.Cmp (_, args) -> List.exists (refutable cx) args
           | _ -> false))
-  | A.List _ -> true
+  | A.List _ | A.Cons _ -> true
 
 (* ------------------------------------------------------------------ *)
 (* Goals: forward mode analysis.                                        *)
@@ -508,6 +595,12 @@ type genv = {
   preds : (string * int, pred) Hashtbl.t;
   out_seen : (string * int, bool array) Hashtbl.t;
   params : (string * IR.ty) list;
+  meta_regs : (D.loc * (string * int) * pred * int) list ref;
+      (** [(call site, meta predicate, concrete predicate, closure
+          arity)] to validate after the walk. *)
+  meta_calls : ((string * int) * bool list) list ref;
+      (** [(meta predicate, bound-before flags of the called arguments)]
+          recorded at each [call(MetaVar, ...)] walk site. *)
 }
 
 let user_pred g name arity = Hashtbl.find_opt g.preds (name, arity)
@@ -519,6 +612,10 @@ let foldl_closure (t : A.term) =
   | A.Atom n -> Some (n, [])
   | A.Cmp (n, xs) -> Some (n, xs)
   | _ -> None
+
+(** A statically concrete predicate reference: an atom or a compound
+    [name(closure_arg, ...)] whose head is a functor (never a variable). *)
+let pred_literal (t : A.term) = foldl_closure t
 
 let rec walk_goals g cx bound (goals : A.goal list) : SS.t =
   List.fold_left (fun b goal -> walk_goal g cx b goal) bound goals
@@ -532,6 +629,42 @@ and require_bound cx bound (t : A.term) what =
         err "CLOG-E3102" t.A.tloc (Printf.sprintf "variable %s is unbound where %s is required" v what))
     (A.term_vars [] t);
   ignore cx
+
+(** Statically known bytes-like type of a term, when one is known. *)
+and term_static_ir_ty cx (t : A.term) : IR.ty option =
+  let of_rty r =
+    match repr r with Ir ty -> Some ty | _ -> None
+  in
+  match t.A.t with
+  | A.Var v when not (is_anon v) -> of_rty (var_ty cx v)
+  | A.Str _ -> Some IR.TBytes
+  | A.Cmp (f, [ { A.t = A.Atom hex; _ } ]) when List.mem f const_functors -> (
+      match bytes_constant f hex with Ok (ty, _) -> Some ty | Error _ -> None)
+  | A.Atom a | A.Cmp (a, _) -> (
+      match find_ctor cx a with Some c -> Some c.c_ty | None -> None)
+  | _ -> None
+
+(** [@<]-family / [bytes_lt]-family operands must be bound and statically
+    bytes-like ([TBytes]/[THash28]/[THash32]/[TAssetName]). *)
+and check_bytes_operands cx bound (goal : A.goal) a b =
+  require_bound cx bound a "a byte-comparison operand";
+  require_bound cx bound b "a byte-comparison operand";
+  check_term cx a (fresh_tv ());
+  check_term cx b (fresh_tv ());
+  let ok t =
+    match term_static_ir_ty cx t with
+    | Some ty -> IR.is_bytes_like ty
+    | None -> false
+  in
+  if not (ok a && ok b) then
+    err "CLOG-E3204" goal.A.gloc
+      "byte comparisons (@<, @=<, @>, @>=, bytes_lt/2, bytes_lte/2, \
+       bytes_gt/2, bytes_gte/2) need statically bytes-like operands \
+       (bytes/1, pkh/1, policy_id/1, script_hash/1, asset_name/1, tx_id/1, \
+       or a variable bound at a bytes-like type); for integers use \
+       <, =<, >, >=";
+  cx.sd <- true
+
 
 and walk_goal g cx bound (goal : A.goal) : SS.t =
   match goal.A.g with
@@ -561,12 +694,16 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
         | A.Var _ -> ()
         | _ -> err "CLOG-E3103" x.A.tloc "the left side of `is` must be a variable");
         bind_term bound x)
+  | A.Compare ((A.BLt | A.BLe | A.BGt | A.BGe), a, b) ->
+      check_bytes_operands cx bound goal a b;
+      bound
   | A.Compare (_, a, b) ->
       check_arith cx bound a;
       check_arith cx bound b;
       cx.sd <- true;
       bound
   | A.Not gs ->
+      cx.negd <- cx.negd + 1;
       List.iter
         (fun v ->
           if not (SS.mem v bound) then
@@ -582,6 +719,7 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
                    let rec go acc (t : A.term) =
                      match t.A.t with
                      | A.Var v -> if List.mem v acc then acc else acc @ [ v ]
+                     | A.Cons (h, tl) -> go (go acc h) tl
                      | A.Cmp (_, a) | A.List a -> List.fold_left go acc a
                      | _ -> acc
                    in
@@ -591,12 +729,15 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
          in
          List.fold_left vars [] gs);
       ignore (walk_goals g cx bound gs);
+      cx.negd <- cx.negd - 1;
       cx.sd <- true;
       bound
   | A.Or (a, b) ->
       (* Bindings made inside a disjunct do not escape it. *)
+      cx.negd <- cx.negd + 1;
       ignore (walk_goals g cx bound a);
       ignore (walk_goals g cx bound b);
+      cx.negd <- cx.negd - 1;
       cx.sd <- true;
       bound
   | A.Aggregate (kind, v, gs, r) ->
@@ -611,7 +752,8 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
             "an aggregate goal must start with a ledger generator \
              (tx_output/3, tx_signer/3, tx_withdrawal/4, tx_input/4, \
              tx_ref_input/3, tx_mint/5, tx_cert/3, tx_proposal/3, \
-             tx_vote/4, list_elem/3, map_entry/4, between/3)");
+             tx_vote/4, tx_redeemer/4, tx_datum/4, list_elem/3, map_entry/4, \
+             between/3)");
       (* The aggregate body is a local scope: its bindings do not escape. *)
       let sd0 = cx.sd in
       let inner = walk_goals g cx bound gs in
@@ -633,6 +775,9 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
       if term_bound bound r then (cx.sd <- true; bound) else bind_term bound r
   | A.Call (name, args) -> (
       let arity = List.length args in
+      if name = "call" && user_pred g "call" arity = None then
+        walk_meta_call g cx bound goal args
+      else
       match (user_pred g name arity, builtin name arity) with
       | Some p, _ -> walk_user_call g cx bound goal p args
       | None, Some b when cx.d.imported -> walk_builtin g cx bound goal name b args
@@ -647,7 +792,8 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
               if term_bound bound a then (cx.sd <- true; bound) else bind_term bound a
           | _ ->
               if List.mem name [ "tx_output"; "tx_signer"; "tx_withdrawal"; "tx_input"; "tx_mint";
-                                 "tx_cert"; "tx_proposal"; "tx_vote"; "list_elem"; "map_entry" ] then
+                                 "tx_cert"; "tx_proposal"; "tx_vote"; "tx_redeemer"; "tx_datum";
+                                 "list_elem"; "map_entry" ] then
                 err "CLOG-E3122"
                   ~help:"the index argument keeps byte-identical outputs distinct"
                   goal.A.gloc
@@ -663,6 +809,8 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
                      | "tx_cert" -> "tx_cert(Tx, Idx, Cert)"
                      | "tx_proposal" -> "tx_proposal(Tx, Idx, Proposal)"
                      | "tx_vote" -> "tx_vote(Tx, Idx, Voter, Votes)"
+                     | "tx_redeemer" -> "tx_redeemer(Tx, Idx, Purpose, Redeemer)"
+                     | "tx_datum" -> "tx_datum(Tx, Idx, Hash, Datum)"
                      | "list_elem" -> "list_elem(List, Idx, Elem)"
                      | "map_entry" -> "map_entry(Map, Idx, Key, Value)"
                      | _ -> "tx_withdrawal(Tx, Idx, Credential, Lovelace)"))
@@ -671,8 +819,122 @@ and walk_goal g cx bound (goal : A.goal) : SS.t =
                   (Printf.sprintf "unknown predicate %s/%d" name arity);
               bound))
 
+(** Static meta-call: [call(Goal, Arg, ...)] where [Goal] is a concrete
+    predicate atom/closure, or this clause's meta-predicate parameter.
+    A variable goal that is not the declared meta parameter is a dynamic
+    meta-call and is refused [CLOG-E2813]. *)
+and walk_meta_call g cx bound (goal : A.goal) args =
+  match args with
+  | [] ->
+      err "CLOG-E2813" goal.A.gloc "call/0 has no goal argument";
+      bound
+  | h :: rest -> (
+      match pred_literal h with
+      | Some (cname, extra) ->
+          let total = extra @ rest in
+          let arity = List.length total in
+          if cname = "true" && extra = [] && rest = [] then bound
+          else (
+            match user_pred g cname arity with
+            | Some cp -> walk_user_call g cx bound goal cp total
+            | None -> (
+                match builtin cname arity with
+                | Some b when cx.d.imported ->
+                    walk_builtin g cx bound goal cname b total
+                | _ ->
+                    err "CLOG-E3004" goal.A.gloc
+                      (Printf.sprintf "call/…: unknown concrete predicate %s/%d"
+                         cname arity);
+                    bound))
+      | None -> (
+          match h.A.t with
+          | A.Var v when cx.meta_var = Some v ->
+              (match cx.cur_key with
+              | Some k ->
+                  g.meta_calls :=
+                    (k, List.map (term_bound bound) rest) :: !(g.meta_calls)
+              | None -> ());
+              List.iter (fun a -> check_term cx a (fresh_tv ())) rest;
+              if List.for_all (term_bound bound) rest then cx.sd <- true;
+              List.fold_left bind_term bound rest
+          | _ ->
+              err "CLOG-E2813" goal.A.gloc
+                ~help:"write call(ConcretePred, ...) with a predicate atom \
+                       or closure at this call site, or declare the \
+                       enclosing predicate's goal parameter (the variable \
+                       used here) and pass a concrete predicate there"
+                "dynamic meta-call: a variable goal is only admitted as the enclosing predicate's static meta-predicate parameter";
+              bound))
+
 and walk_user_call g cx bound (goal : A.goal) p args =
   p.p_called <- true;
+  (* Static meta-predicate argument: must be a concrete predicate at
+     every call site (specialized to a fresh H__spec_<n> clone). *)
+  (match p.p_meta with
+  | Some (mi, rest_arity) -> (
+      let a = List.nth args mi in
+      match pred_literal a with
+      | None ->
+          err "CLOG-E2813" a.A.tloc
+            "a meta-predicate argument must be a concrete predicate atom \
+             or closure at the call site (dynamic goals are not CardaLog)"
+      | Some (cname, extra) ->
+          let total = List.length extra + rest_arity in
+          (match user_pred g cname total with
+          | None ->
+              err "CLOG-E3004" a.A.tloc
+                (Printf.sprintf
+                   "meta-predicate argument names unknown predicate %s/%d \
+                    (closure arguments plus the called arguments)" cname total)
+          | Some cp ->
+              if cp.p_meta <> None then
+                err "CLOG-E2813" a.A.tloc
+                  "a meta-predicate argument cannot itself be a \
+                   meta-predicate (nested specialization is not admitted)"
+              else (
+                cp.p_called <- true;
+                List.iteri
+                  (fun j et ->
+                    check_term cx et cp.p_params.(j);
+                    require_bound cx bound et "a closure argument")
+                  extra;
+                g.meta_regs :=
+                  (goal.A.gloc, (p.p_name, p.p_arity), cp, List.length extra)
+                  :: !(g.meta_regs))))
+  | None -> ());
+  (* Tree descent: recursive calls only on a strict subterm (direct
+     field), an element of a subterm list (list_elem / a specialized
+     fold step), never under negation/disjunction. *)
+  (match p.p_tree with
+  | true ->
+      let key = (p.p_name, p.p_arity) in
+      let arg = List.nth args p.p_tree_arg in
+      let descent_err () =
+        err "CLOG-E3202" goal.A.gloc
+          ~help:"a tree-recursive call must pass a variable bound directly \
+                 by a constructor field pattern of the tree head, or bound \
+                 by list_elem/3 over such a field; see the declared \
+                 recursive functor schema"
+          (Printf.sprintf
+             "recursive call %s/%d violates strict subterm descent: its \
+              tree argument is not a strict subterm or an element of a \
+              subterm list" p.p_name p.p_arity)
+      in
+      if cx.tr_pred = Some key then
+        if cx.negd > 0 then descent_err ()
+        else
+          (match arg.A.t with
+          | A.Var v when SS.mem v cx.tr_direct || SS.mem v cx.tr_elems -> ()
+          | _ -> descent_err ())
+      else if cx.step_tree = Some key then
+        if cx.negd > 0 then descent_err ()
+        else
+          (match arg.A.t with
+          | A.Var v when cx.step_elem = Some v -> ()
+          | _ -> descent_err ())
+      else if cx.tr_pred <> None || cx.step_tree <> None then descent_err ()
+      else () (* external entry call into the tree fold: unrestricted *)
+  | false -> ());
   let seen =
     match Hashtbl.find_opt g.out_seen (p.p_name, p.p_arity) with
     | Some a -> a
@@ -684,16 +946,27 @@ and walk_user_call g cx bound (goal : A.goal) p args =
   let any_unbound = ref false in
   List.iteri
     (fun i (a : A.term) ->
-      check_term cx a p.p_params.(i);
-      if not (term_bound bound a) then (
-        seen.(i) <- true;
-        any_unbound := true)
-      else if anon_in a then
-        err "CLOG-E3102" a.A.tloc "an anonymous variable cannot be passed as a bound argument")
+      let is_meta_arg =
+        match p.p_meta with Some (mi, _) -> i = mi | None -> false
+      in
+      if not is_meta_arg then (
+        check_term cx a p.p_params.(i);
+        if not (term_bound bound a) then (
+          seen.(i) <- true;
+          any_unbound := true)
+        else if anon_in a then
+          err "CLOG-E3102" a.A.tloc "an anonymous variable cannot be passed as a bound argument"))
     args;
   if not !any_unbound then cx.sd <- true;
   ignore goal;
-  List.fold_left (fun b a -> bind_term b a) bound args
+  List.fold_left
+    (fun b (i, a) ->
+      let is_meta_arg =
+        match p.p_meta with Some (mi, _) -> i = mi | None -> false
+      in
+      if is_meta_arg then b else bind_term b a)
+    bound
+    (List.mapi (fun i a -> (i, a)) args)
 
 (** The option type bound by [tx_datum_by_hash/3] and [tx_redeemer_lookup/3]. *)
 and opt_data_ty =
@@ -957,8 +1230,103 @@ and walk_foldl_list g cx bound (goal : A.goal) args =
               SS.remove ix (SS.remove el b)))
   | _ -> bound
 
+(** [reverse/2]: input list type flows to the output. *)
+and walk_reverse cx bound (goal : A.goal) args =
+  match args with
+  | [ lst; rev ] ->
+      require_bound cx bound lst "the list to reverse";
+      check_term cx lst (fresh_tv ());
+      (match list_arg_ty cx lst with
+      | Some (IR.TList t) ->
+          let bound_ref = ref bound and tested = ref false in
+          ignore (bind_or_test cx bound_ref tested rev (Ir (IR.TList t)));
+          if !tested then cx.sd <- true;
+          !bound_ref
+      | Some IR.TOpaqueData ->
+          let bound_ref = ref bound and tested = ref false in
+          ignore
+            (bind_or_test cx bound_ref tested rev (Ir (IR.TList IR.TOpaqueData)));
+          if !tested then cx.sd <- true;
+          !bound_ref
+      | _ ->
+          err "CLOG-E3002" goal.A.gloc
+            "reverse/2 needs a list value (a TList or opaque Data list)";
+          bound)
+  | _ -> bound
+
+(** [nth0/3] / [list_at/3]: bound index, element follows the list type. *)
+and walk_nth0 cx bound (goal : A.goal) args =
+  match args with
+  | [ lst; idx; elem ] ->
+      require_bound cx bound lst "the list";
+      check_term cx lst (fresh_tv ());
+      require_bound cx bound idx "the index";
+      check_term cx idx (Ir IR.TInt);
+      cx.sd <- true;
+      (match list_arg_ty cx lst with
+      | Some (IR.TList t) | Some ((IR.TOpaqueData as t)) ->
+          let bound_ref = ref bound and tested = ref false in
+          ignore (bind_or_test cx bound_ref tested elem (Ir t));
+          !bound_ref
+      | _ ->
+          err "CLOG-E3002" goal.A.gloc
+            "nth0/3 (list_at/3) needs a list value (a TList or opaque Data \
+             list); for maps use map_at/4 or map_entry/4";
+          bound)
+  | _ -> bound
+
+(** [map_at/4] / [map_nth0/4]: bound index into a map in exact ledger
+    order; key/value follow the map type. The /3 forms bind the whole
+    [(key, value)] entry tuple. *)
+and walk_map_at cx bound (goal : A.goal) args =
+  match args with
+  | [ mp; idx; k; v ] ->
+      require_bound cx bound mp "the map";
+      check_term cx mp (fresh_tv ());
+      require_bound cx bound idx "the index";
+      check_term cx idx (Ir IR.TInt);
+      cx.sd <- true;
+      (match map_arg_ty cx mp with
+      | Some (IR.TMap { key; value }) ->
+          let bound_ref = ref bound and tested = ref false in
+          ignore (bind_or_test cx bound_ref tested k (Ir key));
+          ignore (bind_or_test cx bound_ref tested v (Ir value));
+          !bound_ref
+      | _ ->
+          err "CLOG-E3002" goal.A.gloc
+            "map_at/4 (map_nth0/4) needs a statically known map value (a \
+             TMap); for lists use nth0/3 or list_elem/3";
+          bound)
+  | [ mp; idx; entry ] ->
+      require_bound cx bound mp "the map";
+      check_term cx mp (fresh_tv ());
+      require_bound cx bound idx "the index";
+      check_term cx idx (Ir IR.TInt);
+      cx.sd <- true;
+      (match map_arg_ty cx mp with
+      | Some (IR.TMap { key; value }) ->
+          let bound_ref = ref bound and tested = ref false in
+          ignore
+            (bind_or_test cx bound_ref tested entry
+               (Ir (IR.TTuple [ key; value ])));
+          !bound_ref
+      | _ ->
+          err "CLOG-E3002" goal.A.gloc
+            "map_at/3 (map_nth0/3) needs a statically known map value (a \
+             TMap); for lists use nth0/3 or list_elem/3";
+          bound)
+  | _ -> bound
+
 and walk_builtin _g cx bound (goal : A.goal) name b args =
   match name with
+  | ("bytes_lt" | "bytes_lte" | "bytes_gt" | "bytes_gte") ->
+      (match args with
+      | [ a; bb ] -> check_bytes_operands cx bound goal a bb
+      | _ -> ());
+      bound
+  | "reverse" -> walk_reverse cx bound goal args
+  | ("nth0" | "list_at") -> walk_nth0 cx bound goal args
+  | ("map_at" | "map_nth0") -> walk_map_at cx bound goal args
   | "map_keys" -> walk_map_keys cx bound goal args
   | "map_entries" -> walk_map_entries cx bound goal args
   | "list_elem" -> walk_list_elem cx bound goal args
@@ -1008,10 +1376,16 @@ and walk_builtin _g cx bound (goal : A.goal) name b args =
 (* Call graph + Tarjan SCC.                                             *)
 (* ------------------------------------------------------------------ *)
 
-let rec goal_calls ~neg (g : A.goal) acc =
+let rec goal_calls ~meta ~user_call ~neg (g : A.goal) acc =
   match g.A.g with
   | A.Call (n, args) -> (
       let acc = (n, List.length args, neg, g.A.gloc) :: acc in
+      let literal_edge clo rest_arity =
+        match pred_literal clo with
+        | Some (m, extra) ->
+            (m, List.length extra + rest_arity, neg, g.A.gloc) :: acc
+        | None -> acc
+      in
       match (n, args) with
       | "foldl_between", [ clo; _; _; _; _ ] -> (
           (* The closure names a user step predicate: a call-graph edge. *)
@@ -1022,11 +1396,22 @@ let rec goal_calls ~neg (g : A.goal) acc =
           match foldl_closure clo with
           | Some (m, extra) -> (m, List.length extra + 4, neg, g.A.gloc) :: acc
           | None -> acc)
-      | _ -> acc)
-  | A.Not gs -> List.fold_left (fun a x -> goal_calls ~neg:true x a) acc gs
+      | "call", (h :: rest) when not (user_call (List.length args)) ->
+          literal_edge h (List.length rest)
+      | _ -> (
+          match meta (n, List.length args) with
+          | Some (mi, rest_arity) ->
+              literal_edge (List.nth args mi) rest_arity
+          | None -> acc))
+  | A.Not gs ->
+      List.fold_left (fun a x -> goal_calls ~meta ~user_call ~neg:true x a) acc gs
   | A.Or (a, b) ->
-      List.fold_left (fun acc x -> goal_calls ~neg x acc) (List.fold_left (fun acc x -> goal_calls ~neg x acc) acc a) b
-  | A.Aggregate (_, _, gs, _) -> List.fold_left (fun a x -> goal_calls ~neg x a) acc gs
+      List.fold_left
+        (fun acc x -> goal_calls ~meta ~user_call ~neg x acc)
+        (List.fold_left (fun acc x -> goal_calls ~meta ~user_call ~neg x acc) acc a)
+        b
+  | A.Aggregate (_, _, gs, _) ->
+      List.fold_left (fun a x -> goal_calls ~meta ~user_call ~neg x a) acc gs
   | _ -> acc
 
 let tarjan nodes edges =
@@ -1191,7 +1576,8 @@ let analyze (program : A.program) =
     program.A.statements;
   let keys = List.rev !order in
   let g =
-    { preds = Hashtbl.create 16; out_seen = Hashtbl.create 16; params = d.params }
+    { preds = Hashtbl.create 16; out_seen = Hashtbl.create 16; params = d.params;
+      meta_regs = ref []; meta_calls = ref [] }
   in
   List.iter
     (fun (n, a) ->
@@ -1203,7 +1589,8 @@ let analyze (program : A.program) =
         { p_name = n; p_arity = a; p_clauses = clauses;
           p_params = Array.init a (fun _ -> fresh_tv ());
           p_modes = Array.make a In; p_semidet = false; p_called = false;
-          p_exclusive = None })
+          p_exclusive = None; p_meta = None; p_tree = false; p_tree_arg = -1;
+          p_step_tree = None; p_helper = None })
     keys;
   (* Entry. *)
   let entry_key =
@@ -1218,12 +1605,237 @@ let analyze (program : A.program) =
         err "CLOG-E2006" loc "export exactly one entry predicate `name/1`";
         None
   in
+  (* Wave 4b-2c static pre-passes: meta-predicate parameters, recursive
+     functor schemas (tree predicates), foldl_list steps and list
+     helpers. All roles are structural (head patterns + goal shapes);
+     the lowering consumes the marks and re-derives field classes. *)
+  let pred_of_key k = Hashtbl.find_opt g.preds k in
+  let user_call_pred a = Hashtbl.mem g.preds ("call", a) in
+  let rec collect_calls (gl : A.goal) acc =
+    match gl.A.g with
+    | A.Call (n, args) -> (n, args, gl) :: acc
+    | A.Not gs -> List.fold_left (fun a x -> collect_calls x a) acc gs
+    | A.Or (a, b) ->
+        List.fold_left (fun a x -> collect_calls x a)
+          (List.fold_left (fun a x -> collect_calls x a) acc a) b
+    | A.Aggregate (_, _, gs, _) ->
+        List.fold_left (fun a x -> collect_calls x a) acc gs
+    | _ -> acc
+  in
+  (* Meta-predicate parameters: a head variable consumed as
+     [call(Var, ...)] in every clause where it occurs. *)
+  Hashtbl.iter
+    (fun _ p ->
+      let occ = ref [] in
+      List.iter
+        (fun (_, (c : A.clause)) ->
+          List.iter
+            (fun gl ->
+              List.iter
+                (fun (n, args, _) ->
+                  match (n, args) with
+                  | "call", { A.t = A.Var v; _ } :: rest
+                    when not (user_call_pred (List.length args)) ->
+                      occ := (v, List.length rest, c.A.cloc) :: !occ
+                  | _ -> ())
+                (collect_calls gl []))
+            c.A.body)
+        p.p_clauses;
+      let names =
+        List.sort_uniq compare (List.map (fun (v, _, _) -> v) !occ)
+      in
+      match names with
+      | [] -> ()
+      | [ v ] ->
+          let idx_of (c : A.clause) =
+            let r = ref None in
+            List.iteri
+              (fun i (a : A.term) ->
+                match a.A.t with A.Var w when w = v -> r := Some i | _ -> ())
+              (head_args c);
+            !r
+          in
+          let idxs =
+            List.map (fun (_, c) -> idx_of c) p.p_clauses
+          in
+          let rests =
+            List.sort_uniq compare (List.map (fun (_, r, _) -> r) !occ)
+          in
+          (match (idxs, rests) with
+          | idx :: _, [ rest_arity ]
+            when rest_arity >= 0
+                 && List.for_all (( = ) idx) idxs
+                 && List.for_all Option.is_some idxs ->
+              p.p_meta <- Some (Option.get idx, rest_arity)
+          | _ ->
+              err "CLOG-E2813" (snd (List.hd p.p_clauses)).A.cloc
+                (Printf.sprintf
+                   "%s/%d: the goal variable %s of call/… must be the same \
+                    head parameter, with the same number of called \
+                    arguments, in every clause" p.p_name p.p_arity v))
+      | _ ->
+          err "CLOG-E2813" (snd (List.hd p.p_clauses)).A.cloc
+            (Printf.sprintf
+               "%s/%d: several goal variables are called; a meta-predicate \
+                takes exactly one static goal parameter" p.p_name p.p_arity))
+    g.preds;
+  (* Recursive functor schemas: types whose constructors mention the
+     type itself (bare, or under list/1). *)
+  let is_rec_raw tname (f : A.term) =
+    match f.A.t with
+    | A.Atom a -> a = tname
+    | A.Cmp ("list", [ { A.t = A.Atom a; _ } ]) -> a = tname
+    | _ -> false
+  in
+  let rec_types =
+    let acc = ref [] in
+    List.iter
+      (fun (_, (ct : ctor)) ->
+        if List.exists (is_rec_raw ct.c_type) ct.c_raw
+           && not (List.mem ct.c_type !acc)
+        then acc := ct.c_type :: !acc)
+      d.schema;
+    !acc
+  in
+  let tree_ri_tbl : ((string * int), int) Hashtbl.t = Hashtbl.create 8 in
+  let tree_candidate_ri (p : pred) =
+    let rec find_i i =
+      if i >= p.p_arity then None
+      else
+        let infos =
+          List.map
+            (fun (_, (c : A.clause)) ->
+              match (List.nth (head_args c) i).A.t with
+              | A.Atom a | A.Cmp (a, _) -> List.assoc_opt a d.schema
+              | _ -> None)
+            p.p_clauses
+        in
+        (match infos with
+        | Some ct :: _
+          when List.mem ct.c_type rec_types
+               && List.for_all
+                    (fun o ->
+                      match o with
+                      | Some ct' -> ct'.c_type = ct.c_type
+                      | None -> false)
+                    infos ->
+            Some i
+        | _ -> find_i (i + 1))
+    in
+    find_i 0
+  in
+  Hashtbl.iter
+    (fun k p ->
+      match tree_candidate_ri p with
+      | Some ri -> Hashtbl.replace tree_ri_tbl k ri
+      | None -> ())
+    g.preds;
+  (* foldl_list steps of a tree predicate: single clause, plain
+     element/accumulator head variables, exactly one recursive call on
+     the element variable per clause. *)
+  let step_tbl : ((string * int), (string * int) * int) Hashtbl.t =
+    Hashtbl.create 8
+  in
+  Hashtbl.iter
+    (fun skey (sp : pred) ->
+      if sp.p_arity >= 4 then
+        let elem_idx = sp.p_arity - 3 in
+        Hashtbl.iter
+          (fun tkey tri ->
+            let tp = Hashtbl.find g.preds tkey in
+            let ok_clause ((_, (c : A.clause)) : int * A.clause) =
+              let hargs = head_args c in
+              let plain_var i =
+                match (List.nth hargs i).A.t with
+                | A.Var v -> Some v
+                | _ -> None
+              in
+              match
+                ( plain_var elem_idx,
+                  plain_var (sp.p_arity - 2),
+                  plain_var (sp.p_arity - 1) )
+              with
+              | Some ev, Some _, Some _ ->
+                  let calls =
+                    List.concat_map (fun gl -> collect_calls gl []) c.A.body
+                  in
+                  let pcalls =
+                    List.filter
+                      (fun (n, args, _) ->
+                        n = tp.p_name && List.length args = tp.p_arity)
+                      calls
+                  in
+                  let other_tree =
+                    List.exists
+                      (fun (n, args, _) ->
+                        match Hashtbl.find_opt tree_ri_tbl
+                                (n, List.length args) with
+                        | Some _ -> not (n = tp.p_name)
+                        | None -> false)
+                      calls
+                  in
+                  (not other_tree)
+                  && (match pcalls with
+                      | [ (_, pargs, _) ] -> (
+                          match (List.nth pargs tri).A.t with
+                          | A.Var v -> v = ev
+                          | _ -> false)
+                      | _ -> false)
+              | _ -> false
+            in
+            if List.length sp.p_clauses = 1
+               && List.for_all ok_clause sp.p_clauses
+               && not (Hashtbl.mem step_tbl skey)
+            then Hashtbl.replace step_tbl skey (tkey, elem_idx))
+          tree_ri_tbl)
+    g.preds;
+  (* List helpers of a tree predicate: a single clause whose body is
+     one foldl_list over the helper's list parameter with a tree step. *)
+  let helper_tbl :
+      ((string * int), (string * int) * int * (string * int)) Hashtbl.t =
+    Hashtbl.create 8
+  in
+  Hashtbl.iter
+    (fun hkey (hp : pred) ->
+      match hp.p_clauses with
+      | [ (_, (c : A.clause)) ] -> (
+          match c.A.body with
+          | [ { A.g =
+                  A.Call ("foldl_list", [ clo; { A.t = A.Var lv; _ }; _; _ ]);
+                _ } ] -> (
+              let li =
+                let r = ref None in
+                List.iteri
+                  (fun i (a : A.term) ->
+                    match a.A.t with A.Var w when w = lv -> r := Some i | _ -> ())
+                  (head_args c);
+                !r
+              in
+              (match (li, pred_literal clo) with
+              | Some li, Some (sname, extra) -> (
+                  let skey = (sname, List.length extra + 4) in
+                  match Hashtbl.find_opt step_tbl skey with
+                  | Some (tkey, _) ->
+                      Hashtbl.replace helper_tbl hkey (tkey, li, skey)
+                  | None -> ())
+              | _ -> ()))
+          | _ -> ())
+      | _ -> ())
+    g.preds;
   (* Call graph and SCC. *)
   let edges_of key =
     let p = Hashtbl.find g.preds key in
     List.concat_map
       (fun (_, (c : A.clause)) ->
-        List.fold_left (fun acc gl -> goal_calls ~neg:false gl acc) [] c.A.body)
+        List.fold_left
+          (fun acc gl ->
+            goal_calls ~meta:(fun k ->
+                match Hashtbl.find_opt g.preds k with
+                | Some pp -> pp.p_meta
+                | None -> None)
+              ~user_call:(fun a -> Hashtbl.mem g.preds ("call", a))
+              ~neg:false gl acc)
+          [] c.A.body)
       p.p_clauses
     |> List.filter_map (fun (n, a, neg, loc) ->
            if Hashtbl.mem g.preds (n, a) then Some ((n, a), neg, loc) else None)
@@ -1232,6 +1844,60 @@ let analyze (program : A.program) =
     tarjan keys (fun k -> List.map (fun (t, neg, _) -> (t, neg)) (edges_of k))
   in
   let cyclic = ref false in
+  (* A cyclic SCC is admitted only as one structurally decreasing tree
+     predicate with its foldl_list steps/list helpers (IR-0); every
+     other cycle keeps the existing located refusals. *)
+  let tree_scc_tree comp =
+    let trees = List.filter (fun k -> Hashtbl.mem tree_ri_tbl k) comp in
+    match trees with
+    | [ tk ] ->
+        let ok k =
+          k = tk
+          || (match Hashtbl.find_opt helper_tbl k with
+              | Some (hk, _, _) -> hk = tk
+              | None -> (
+                  match Hashtbl.find_opt step_tbl k with
+                  | Some (hk, _) -> hk = tk
+                  | None -> false))
+        in
+        if List.for_all ok comp then Some tk else None
+    | _ -> None
+  in
+  let mark_tree_scc tk comp =
+    let tp = Hashtbl.find g.preds tk in
+    let ri = Hashtbl.find tree_ri_tbl tk in
+    tp.p_tree <- true;
+    tp.p_tree_arg <- ri;
+    let tags =
+      List.map
+        (fun (_, (c : A.clause)) ->
+          match (List.nth (head_args c) ri).A.t with
+          | A.Atom a | A.Cmp (a, _) -> (
+              match List.assoc_opt a d.schema with
+              | Some ct -> Some ct.c_tag
+              | None -> None)
+          | _ -> None)
+        tp.p_clauses
+    in
+    (match List.find_opt (fun t -> List.length (List.filter (fun t2 -> t2 = t) tags) > 1) tags with
+    | Some _ ->
+        err "CLOG-E3202" (snd (List.hd tp.p_clauses)).A.cloc
+          (Printf.sprintf
+             "tree predicate %s/%d repeats a constructor tag; each EFoldTree arm tag must be distinct once" tp.p_name tp.p_arity)
+    | None -> ());
+    List.iter
+      (fun k ->
+        if k <> tk then (
+          (match Hashtbl.find_opt step_tbl k with
+          | Some (hk, _) when hk = tk ->
+              (Hashtbl.find g.preds k).p_step_tree <- Some tk
+          | _ -> ());
+          match Hashtbl.find_opt helper_tbl k with
+          | Some (hk, li, _) when hk = tk ->
+              (Hashtbl.find g.preds k).p_helper <- Some (tk, li)
+          | _ -> ()))
+      comp
+  in
   List.iter
     (fun comp ->
       let self_loop =
@@ -1240,7 +1906,6 @@ let analyze (program : A.program) =
         | _ -> false
       in
       if List.length comp > 1 || self_loop then (
-        cyclic := true;
         let neg_edge =
           List.exists
             (fun k -> List.exists (fun (t, neg, _) -> neg && List.mem t comp) (edges_of k))
@@ -1255,17 +1920,167 @@ let analyze (program : A.program) =
           | None -> (snd (List.hd !(Hashtbl.find tbl k0))).A.cloc
         in
         let names = String.concat ", " (List.map (fun (n, a) -> Printf.sprintf "%s/%d" n a) comp) in
-        if neg_edge then
-          err "CLOG-E3201" loc
-            (Printf.sprintf
-               "non-stratified negation: {%s} depend on each other through \\+" names)
-        else
-          err "CLOG-E2815" loc
-            (Printf.sprintf
-               "recursion among {%s}: CardaLog predicates must be statically \
-                terminating; recursion is not admitted"
-               names)))
+        match (neg_edge, if neg_edge then None else tree_scc_tree comp) with
+        | false, Some tk -> mark_tree_scc tk comp
+        | true, _ ->
+            cyclic := true;
+            err "CLOG-E3201" loc
+              (Printf.sprintf
+                 "non-stratified negation: {%s} depend on each other through \\+" names)
+        | false, None ->
+            cyclic := true;
+            err "CLOG-E2815" loc
+              (Printf.sprintf
+                 "recursion among {%s}: CardaLog predicates must be statically \
+                  terminating; recursion is not admitted"
+                 names)))
     sccs;
+  (* Per-clause checker context for tree descent, steps and meta goals,
+     plus the static descent scan of each tree clause (field variables
+     used directly, elements of subterm lists, conflicts). *)
+  let setup_clause_cx cx (p : pred) (c : A.clause) =
+    cx.cur_key <- Some (p.p_name, p.p_arity);
+    let hargs = head_args c in
+    let var_at i =
+      match (List.nth hargs i).A.t with A.Var v -> Some v | _ -> None
+    in
+    (match p.p_meta with
+    | Some (mi, _) -> cx.meta_var <- var_at mi
+    | None -> ());
+    (match p.p_step_tree with
+    | Some tk ->
+        cx.step_tree <- Some tk;
+        cx.step_elem <- var_at (p.p_arity - 3)
+    | None -> ());
+    if p.p_tree then (
+      let ri = p.p_tree_arg in
+      let key = (p.p_name, p.p_arity) in
+      cx.tr_pred <- Some key;
+      (* Field variables by declared schema kind: a bare recursive
+         field is a direct child, list(Recursive) a child list; other
+         fields are leaves and cannot be recursive call arguments. *)
+      let direct_ok, list_ok =
+        let d0 = ref SS.empty and l0 = ref SS.empty in
+        let cname, fields =
+          match (List.nth hargs ri).A.t with
+          | A.Atom a -> (a, [])
+          | A.Cmp (a, fs) -> (a, fs)
+          | _ -> ("", [])
+        in
+        (match List.assoc_opt cname d.schema with
+        | Some ct ->
+            List.iter2
+              (fun (f : A.term) (raw : A.term) ->
+                match f.A.t with
+                | A.Var v when not (is_anon v) -> (
+                    match raw.A.t with
+                    | A.Atom a when a = ct.c_type -> d0 := SS.add v !d0
+                    | A.Cmp ("list", [ { A.t = A.Atom a; _ } ])
+                      when a = ct.c_type ->
+                        l0 := SS.add v !l0
+                    | _ -> ())
+                | _ -> ())
+              fields ct.c_raw
+        | None -> ());
+        (!d0, !l0)
+      in
+      let elem_map = ref [] in
+      let elems = ref SS.empty in
+      List.iter
+        (fun gl ->
+          match gl.A.g with
+          | A.Call ("list_elem", [ { A.t = A.Var fv; _ }; _; { A.t = A.Var ev; _ } ])
+            when SS.mem fv list_ok ->
+              elem_map := (ev, fv) :: !elem_map;
+              elems := SS.add ev !elems
+          | _ -> ())
+        c.A.body;
+      let direct = ref SS.empty in
+      let list_fields = ref SS.empty in
+      let descent_err loc =
+        err "CLOG-E3202" loc
+          ~help:"a tree-recursive call must pass a variable bound directly \
+                 by a constructor field pattern of the tree head, or bound \
+                 by list_elem/3 over such a field; see the declared \
+                 recursive functor schema"
+          (Printf.sprintf
+             "recursive call in %s/%d violates strict subterm descent"
+             p.p_name p.p_arity)
+      in
+      let check_arg loc args =
+        match (List.nth args ri).A.t with
+        | A.Var v when SS.mem v direct_ok -> direct := SS.add v !direct
+        | A.Var v -> (
+            match List.assoc_opt v !elem_map with
+            | Some fv -> list_fields := SS.add fv !list_fields
+            | None -> descent_err loc)
+        | _ -> descent_err loc
+      in
+      let rec scan nested (gl : A.goal) =
+        match gl.A.g with
+        | A.Call (n, args) ->
+            let arity = List.length args in
+            if (n, arity) = key then (
+              if nested then
+                err "CLOG-E3202" gl.A.gloc
+                  "a tree-recursive call cannot appear under \\+, ; or an \
+                   aggregate; recursion happens only through the \
+                   EFoldTree arms (direct fields, foldl_list steps and \
+                   list helpers)"
+              else check_arg gl.A.gloc args)
+            else if n = "call" then (
+              match args with
+              | h :: rest -> (
+                  match pred_literal h with
+                  | Some (cn, extra) when (cn, List.length extra + List.length rest) = key ->
+                      if nested then descent_err gl.A.gloc
+                      else check_arg gl.A.gloc (extra @ rest)
+                  | _ -> ())
+              | [] -> ())
+            else if n = "foldl_list" then (
+              match args with
+              | [ clo; lv; _; _ ] -> (
+                  match (pred_literal clo, lv.A.t) with
+                  | Some (sn, extra), A.Var v
+                    when (match pred_of_key (sn, List.length extra + 4) with
+                        | Some spp -> spp.p_step_tree = Some key
+                        | None -> false) ->
+                      if SS.mem v list_ok then
+                        list_fields := SS.add v !list_fields
+                      else descent_err gl.A.gloc
+                  | _ -> ())
+              | _ -> ())
+            else (
+              match pred_of_key (n, arity) with
+              | Some hp -> (
+                  match hp.p_helper with
+                  | Some (hk, li) when hk = key ->
+                      (match (List.nth args li).A.t with
+                      | A.Var v when SS.mem v list_ok ->
+                          list_fields := SS.add v !list_fields
+                      | _ -> descent_err gl.A.gloc)
+                  | _ -> ())
+              | None -> ())
+        | A.Not gs -> List.iter (scan true) gs
+        | A.Or (a, b) ->
+            List.iter (scan true) a;
+            List.iter (scan true) b
+        | A.Aggregate (_, _, gs, _) -> List.iter (scan true) gs
+        | _ -> ()
+      in
+      List.iter (scan false) c.A.body;
+      SS.iter
+        (fun v ->
+          if SS.mem v !list_fields then
+            err "CLOG-E3202" c.A.cloc
+              (Printf.sprintf
+                 "tree field variable %s is used both as a direct child \
+                  and as a child list in %s/%d; split it into two fields"
+                 v p.p_name p.p_arity))
+        !direct;
+      cx.tr_direct <- !direct;
+      cx.tr_elems <- !elems)
+  in
   let clause_vars = Hashtbl.create 16 in
   let warnings = ref [] in
   let entries = ref [] in
@@ -1297,7 +2112,8 @@ let analyze (program : A.program) =
               (Printf.sprintf "%s/%d has %d output arguments; at most one is supported" p.p_name p.p_arity outs);
           List.iter
             (fun (id, (c : A.clause)) ->
-              let cx = { d; vars = Hashtbl.create 8; sd = false } in
+              let cx = mk_cx d (Hashtbl.create 8) in
+              setup_clause_cx cx p c;
               Hashtbl.replace clause_vars id cx.vars;
               let bound0, einfo =
                 if is_entry then (
@@ -1409,6 +2225,52 @@ let analyze (program : A.program) =
               :: !warnings)
         g.preds
   | _ -> ());
+  (* Meta-predicate registrations: the concrete predicate's output must
+     not be captured by a closure argument. *)
+  List.iter
+    (fun (_loc, hkey, cp, extra_len) ->
+      (match
+         List.find_opt
+           (fun (k, flags) -> k = hkey && List.length flags = cp.p_arity - extra_len)
+           !(g.meta_calls)
+       with
+      | Some (_, flags) ->
+          List.iteri
+            (fun idx bound_before ->
+              let pos = extra_len + idx in
+              if (not bound_before) && pos < cp.p_arity then
+                cp.p_modes.(pos) <- Out)
+            flags
+      | None -> ());
+      let outs =
+        Array.fold_left (fun n m -> if m = Out then n + 1 else n) 0 cp.p_modes
+      in
+      if outs > 1 then
+        err "CLOG-E3107" _loc
+          (Printf.sprintf
+             "concrete predicate %s/%d used through a meta-predicate has %d output arguments; at most one is supported"
+             cp.p_name cp.p_arity outs)
+      else if outs = 1 && cp.p_semidet then
+        (* The concrete predicate's clause walk ran before its output
+           mode was assignable through the meta call, so its semidet
+           flag is not reliable evidence here; the specialized clone
+           fails closed at the call site instead. *)
+        ())
+    !(g.meta_regs);
+  List.iter
+    (fun (loc, _hkey, cp, extra_len) ->
+      let oi =
+        let r = ref None in
+        Array.iteri (fun i m -> if m = Out then r := Some i) cp.p_modes;
+        !r
+      in
+      match oi with
+      | Some oi when oi < extra_len ->
+          err "CLOG-E2813" loc
+            (Printf.sprintf
+               "meta-predicate argument: the output argument of %s/%d is captured by a closure argument; pass the output through the called arguments instead" cp.p_name cp.p_arity)
+      | _ -> ())
+    !(g.meta_regs);
   (* Declared modes agree with the inferred ones. *)
   List.iter
     (fun (n, a, ms, det, loc) ->
