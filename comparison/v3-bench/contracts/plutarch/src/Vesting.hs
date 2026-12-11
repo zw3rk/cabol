@@ -3,34 +3,44 @@
 {-# LANGUAGE QualifiedDo #-}
 {-# LANGUAGE TypeOperators #-}
 
--- | UNVERIFIED: never type-checked (see BUILD_STATUS.txt).
--- Vesting: beneficiary signed and deadline < finite validity lower bound.
+-- | Vesting: beneficiary signed and deadline < finite validity lower bound.
 -- Datum = Constr 0 [beneficiary, deadline] (../../vectors.py).
 module Vesting (validator) where
 
+import GHC.Generics (Generic)
+import Generics.SOP qualified as SOP
 import Common (signedBy)
 import Plutarch.Prelude
-import Plutarch.LedgerApi.V1.Time (IntervalBoundType (..), PInterval (..))
-import Plutarch.LedgerApi.V3
-  ( PDatumHash, PPubKeyHash, PScriptContext (..), PScriptInfo (..), PTxInfo (..) )
+import Plutarch.LedgerApi.Interval qualified as Interval
+import Plutarch.LedgerApi.Utils (PMaybeData (..))
+import Plutarch.LedgerApi.V1 (pposixTime)
+import Plutarch.LedgerApi.V3 (PDatum, PPubKeyHash, PScriptContext (..), PScriptInfo (..), PTxInfo (..))
+import Plutarch.Unsafe (punsafeCoerce)
 
-newtype PVestingDatum (s :: S)
-  = PVestingDatum (Term s (PDataRecord '["beneficiary" ':= PPubKeyHash, "deadline" ':= PInteger]))
-  deriving anyclass (PIsData, PEq, PShow)
+data PVestingDatum (s :: S) = PVestingDatum
+  { pVestingDatum'beneficiary :: Term s (PAsData PPubKeyHash)
+  , pVestingDatum'deadline :: Term s (PAsData PInteger)
+  }
+  deriving stock (Generic)
+  deriving anyclass (SOP.Generic, PIsData, PEq, PShow)
   deriving (PlutusType, PValidateData) via (DeriveAsDataStruct PVestingDatum)
+
+vestingDatumOf :: Term s (PAsData PDatum) -> Term s PVestingDatum
+vestingDatumOf = pfromData . punsafeCoerce
 
 validator :: Term s (PAsData PScriptContext :--> PUnit)
 validator = plam $ \ctx' -> unTermCont $ do
-  ctx <- pmatchC ctx'
-  PSpendingScript _optRef (PSome datum) <- pmatchC $ pscriptContext'scriptInfo ctx
-  PVestingDatum fields <- pmatchC $ pfromData datum
+  ctx <- pmatchC $ pfromData ctx'
+  PSpendingScript _ md <- pmatchC $ pscriptContext'scriptInfo ctx
+  PDJust datumD <- pmatchC md
+  fields <- pmatchC $ vestingDatumOf datumD
   tx <- pmatchC $ pscriptContext'txInfo ctx
   pure $
     pif
-      ( signedBy (pfield @"beneficiary" fields) (pdata tx)
-          .&& pmatch (tx.validRange.from.boundType) (\case
-                Finite lower -> pfromData (pfield @"deadline" fields) #< lower
-                _ -> pconstant False)
+      ( signedBy (pVestingDatum'beneficiary fields) tx
+          #&& Interval.pcontains
+            # (Interval.pfrom # pdata (pposixTime (pfromData (pVestingDatum'deadline fields) + 1)))
+            # ptxInfo'validRange tx
       )
       (pconstant ())
       perror

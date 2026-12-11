@@ -3,49 +3,70 @@
 {-# LANGUAGE QualifiedDo #-}
 {-# LANGUAGE TypeOperators #-}
 
--- | UNVERIFIED: never type-checked in this environment (see
--- BUILD_STATUS.txt). Shared helpers in the TermCont idiom of
--- plutarch-docs' validator example; names checked against
--- plutarch-ledger-api @ 84f02d5f, not against a compiler.
-module Common (signedBy, lovelacePaidTo, tokenPaidTo) where
+-- | Shared helpers for the Plutarch benchmark validators, against
+-- plutarch-plutus @ 84f02d5 (plutarch 1.15.0, plutarch-ledger-api 3.8.0,
+-- plutus-core 1.71.0.0, GHC 9.8.4). ABI and verdicts: ../../vectors.py.
+module Common (signedBy, lovelacePaidTo, tokenPaidTo, lovelaceOf, tokenOf) where
 
 import Plutarch.Prelude
-import Plutarch.LedgerApi.V1.Address (PAddress (..))
-import Plutarch.LedgerApi.V1.Credential (PCredential (..))
-import Plutarch.LedgerApi.V2 (PTxOut (..))
-import Plutarch.LedgerApi.V3 (PPubKeyHash, PTxInfo (..))
-import Plutarch.LedgerApi.V3.Value (PCurrencySymbol, PTokenName, plovelaceValueOf, pvalueOf)
-import qualified Plutarch.LedgerApi.V3.Value as Value
+import Plutarch.LedgerApi.AssocMap qualified as AssocMap
+import Plutarch.LedgerApi.Value (PCurrencySymbol, PLedgerValue, PTokenName, padaSymbol, padaToken)
+import Plutarch.LedgerApi.V3 (PPubKeyHash, PTxInfo)
+import Plutarch.LedgerApi.V3.Contexts (ptxSignedBy, pvaluePaidTo)
+import Plutarch.Unsafe (punsafeCoerce)
 
 -- | Is the key among the transaction signatories?
-signedBy :: Term s (PAsData PPubKeyHash) -> Term s (PAsData PTxInfo) -> Term s PBool
-signedBy pkh tx = pelem # pdata pkh # pfromData (ptxInfo'signatories tx)
+signedBy :: Term s (PAsData PPubKeyHash) -> PTxInfo s -> Term s PBool
+signedBy pkh tx = ptxSignedBy # pcon tx # pfromData pkh
 
--- | Sum a measure over every output paid to the public key (no collapsing
--- of identical outputs).
-paidTo ::
-  (Term s (PAsData PTxOut) -> Term s PInteger) ->
-  Term s (PAsData PPubKeyHash) ->
-  Term s (PBuiltinList (PAsData PTxOut)) ->
+-- | The underlying sorted map of a ledger value ('PLedgerValue' and
+-- 'PSortedValue' are transparent newtypes over it).
+ledgerMap ::
+  Term s PLedgerValue ->
+  Term s (AssocMap.PSortedMap PCurrencySymbol (AssocMap.PSortedMap PTokenName PInteger))
+ledgerMap v = punsafeCoerce v
+
+-- | Quantity of one asset in a ledger value, looked up directly in the
+-- underlying sorted map. (A checked conversion to a builtin value would
+-- reject entries with a zero quantity, e.g. an output carrying only the
+-- auction token and no lovelace.)
+amountOf ::
+  Term s PCurrencySymbol ->
+  Term s PTokenName ->
+  Term s PLedgerValue ->
   Term s PInteger
-paidTo measure target outs =
-  pfoldl # step # pconstant 0 # outs
-  where
-    step = plam $ \acc out -> pif (isPaymentTo target out) (measure out + acc) acc
-    isPaymentTo t o = pmatch (pfromData $ ptxOut'address o) $ \case
-      PAddress payment _ -> pmatch payment $ \case
-        PPubKeyCredential h -> pfromData h #== pfromData t
-        PScriptCredential _ -> pconstant False
+amountOf cs tn v =
+  pmatch (AssocMap.plookup # cs # ledgerMap v) $ \case
+        PJust inner ->
+          pmatch (AssocMap.plookup # tn # inner) $ \case
+            PJust q -> q
+            PNothing -> pconstant 0
+        PNothing -> pconstant 0
 
-lovelacePaidTo :: Term s (PAsData PPubKeyHash) -> Term s (PAsData PTxInfo) -> Term s PInteger
+-- | Total lovelace paid to the key over all outputs. Payments are summed
+-- by 'pvaluePaidTo'; identical outputs are never collapsed.
+lovelacePaidTo :: Term s (PAsData PPubKeyHash) -> PTxInfo s -> Term s PInteger
 lovelacePaidTo target tx =
-  paidTo (\o -> plovelaceValueOf # pfromData (ptxOut'value o)) target (pfromData (ptxInfo'outputs tx))
+  amountOf padaSymbol padaToken (pvaluePaidTo # pcon tx # pfromData target)
 
+-- | Total quantity of one asset held by outputs paid to the key.
 tokenPaidTo ::
   Term s (PAsData PCurrencySymbol) ->
   Term s (PAsData PTokenName) ->
   Term s (PAsData PPubKeyHash) ->
-  Term s (PAsData PTxInfo) ->
+  PTxInfo s ->
   Term s PInteger
 tokenPaidTo cs tn target tx =
-  paidTo (\o -> pvalueOf # pdata cs # pdata tn # pfromData (ptxOut'value o)) target (pfromData (ptxInfo'outputs tx))
+  amountOf (pfromData cs) (pfromData tn) (pvaluePaidTo # pcon tx # pfromData target)
+
+-- | Lovelace quantity of a ledger value.
+lovelaceOf :: Term s (PAsData PLedgerValue) -> Term s PInteger
+lovelaceOf v = amountOf padaSymbol padaToken (pfromData v)
+
+-- | Quantity of one asset in a ledger value.
+tokenOf ::
+  Term s (PAsData PCurrencySymbol) ->
+  Term s (PAsData PTokenName) ->
+  Term s (PAsData PLedgerValue) ->
+  Term s PInteger
+tokenOf cs tn v = amountOf (pfromData cs) (pfromData tn) (pfromData v)

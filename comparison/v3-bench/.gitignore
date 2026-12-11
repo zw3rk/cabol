@@ -18,3 +18,5 @@ vendor/
 dist-newstyle/
 contracts/scalus/project/project/
 contracts/plutarch/.stack-work/
+# vendored upstream Plutarch sources: local build input only, never committed
+contracts/plutarch/vendor/plutarch-plutus/

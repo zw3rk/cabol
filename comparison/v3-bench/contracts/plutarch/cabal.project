@@ -9,11 +9,15 @@ repository cardano-haskell-packages
     c00aae8461a256275598500ea0e187588c35a5d5d7454fb57eac18d9edb86a56
     d4a35cd3121aa00d18544bb0ac01c3e1691d618f462c46129271bccf39f7e8ee
 
-index-state:
-  -- Bump both the following dates if you need newer packages from Hackage
-  , hackage.haskell.org 2026-12-01T02:00:18Z
-  -- Bump this if you need newer packages from CHaP
-  , cardano-haskell-packages 2026-12-01T19:19:30Z
+-- Index-state from plutarch-plutus @ 84f02d5 (its cabal.project/flake.nix):
+-- the state corresponding to plutus-core 1.71.0.0.
+index-state: 2026-09-29T22:14:46Z
 
 packages:
   ./.
+  -- Vendored plutarch-plutus @ 84f02d544c10d67084c8a0e304758ec8cfbc5dd7
+  -- (plutarch 1.15.0 / plutarch-ledger-api 3.8.0 are not on CHaP at this
+  -- rev; see vendor/plutarch-plutus/VENDORED.md).
+  ./vendor/plutarch-plutus
+  ./vendor/plutarch-plutus/plutarch-ledger-api
+  ./vendor/plutarch-plutus/plutarch-orphanage

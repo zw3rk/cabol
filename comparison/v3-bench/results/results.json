@@ -9,11 +9,11 @@
   "host": "Darwin arm64 25.5.0",
   "cpus": 10,
   "loadavg_start": [
-   34.1,
-   40.0,
-   43.2
+   10.1,
+   12.0,
+   13.8
   ],
-  "git_head": "2c5b29f513462a3c3e1c575f24f19356e9f1188d",
+  "git_head": "340b92759ab44a0128fbb205142ab8189416d5ad",
   "params": {
    "path": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/protocol-parameters.json",
    "sha256": "66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7",
@@ -23,9 +23,9 @@
    "minFeeRefScriptCostPerByte": "15"
   },
   "loadavg_end": [
-   34.0,
-   38.5,
-   42.1
+   11.7,
+   12.0,
+   13.7
   ]
  },
  "cells": [
@@ -35,9 +35,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    1.9837752500316128,
-    1.51970920804888,
-    1.7665028749033809
+    7.373405541060492,
+    1.5212763339513913,
+    0.6261743750656024
    ],
    "flat_bytes": 1886,
    "witness_bytes": 1892,
@@ -353,9 +353,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    1.8912515830015764,
-    1.4786982090445235,
-    2.4761245830450207
+    0.528408040991053,
+    0.5022410000674427,
+    0.737323582987301
    ],
    "flat_bytes": 276,
    "witness_bytes": 282,
@@ -461,9 +461,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    2.060320458956994,
-    2.1213178749894723,
-    2.1899860840057954
+    0.4954223340610042,
+    0.8765457080444321,
+    0.5338642499409616
    ],
    "flat_bytes": 732,
    "witness_bytes": 738,
@@ -609,9 +609,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    2.0789849169086665,
-    2.154837124980986,
-    1.4195872920099646
+    0.605107249924913,
+    0.7315775830065832,
+    0.6252402500249445
    ],
    "flat_bytes": 333,
    "witness_bytes": 339,
@@ -1419,9 +1419,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    8.734351166989654,
-    9.14409916603472,
-    10.267703166930005
+    1.806562416953966,
+    1.8793216249905527,
+    1.759692040970549
    ],
    "flat_bytes": 2798,
    "witness_bytes": 2804,
@@ -1737,9 +1737,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.13486179104074836,
-    0.1266013749409467,
-    0.09435925004072487
+    0.029423457919619977,
+    0.02783154195640236,
+    0.026247041998431087
    ],
    "flat_bytes": 393,
    "witness_bytes": 399,
@@ -1845,9 +1845,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.11400237493216991,
-    0.08611408295109868,
-    0.09701266710180789
+    0.06141779094468802,
+    0.05720520799513906,
+    0.05477958300616592
    ],
    "flat_bytes": 573,
    "witness_bytes": 579,
@@ -1993,9 +1993,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.039051458006724715,
-    0.10497987503185868,
-    0.11893937503919005
+    0.025634791934862733,
+    0.040641916915774345,
+    0.024426792049780488
    ],
    "flat_bytes": 424,
    "witness_bytes": 430,
@@ -2111,9 +2111,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.9049609999638051,
-    0.7289396669948474,
-    0.7987491659587249
+    0.2649232919793576,
+    0.2163973330752924,
+    0.2079425830161199
    ],
    "flat_bytes": 2208,
    "witness_bytes": 2214,
@@ -2429,9 +2429,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.033833625027909875,
-    0.06278437504079193,
-    0.031539165996946394
+    0.04089408309664577,
+    0.033693416975438595,
+    0.033795875031501055
    ],
    "flat_bytes": 408,
    "witness_bytes": 414,
@@ -2537,9 +2537,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.09779562498442829,
-    0.2238088339800015,
-    0.12692616693675518
+    0.04306100006215274,
+    0.035090291989035904,
+    0.030301457969471812
    ],
    "flat_bytes": 594,
    "witness_bytes": 600,
@@ -2685,9 +2685,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.046766625018790364,
-    0.1428208330180496,
-    0.0620634580263868
+    0.03475320804864168,
+    0.03236375004053116,
+    0.03663616697303951
    ],
    "flat_bytes": 560,
    "witness_bytes": 566,
@@ -2803,9 +2803,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.8170645829522982,
-    0.6921827089972794,
-    0.7095654580043629
+    0.22312283306382596,
+    0.1951221670024097,
+    0.2022170419804752
    ],
    "flat_bytes": 2094,
    "witness_bytes": 2100,
@@ -3121,9 +3121,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04047450004145503,
-    0.030010833055712283,
-    0.04381108295638114
+    0.024211582960560918,
+    0.035528208944015205,
+    0.04051841702312231
    ],
    "flat_bytes": 408,
    "witness_bytes": 414,
@@ -3229,9 +3229,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.05083025002386421,
-    0.09209912503138185,
-    0.040882624918594956
+    0.03683812508825213,
+    0.03863279102370143,
+    0.05830283300019801
    ],
    "flat_bytes": 600,
    "witness_bytes": 606,
@@ -3377,9 +3377,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03901499998755753,
-    0.04142537503503263,
-    0.033017334062606096
+    0.028940374962985516,
+    0.02792787505313754,
+    0.026555165997706354
    ],
    "flat_bytes": 505,
    "witness_bytes": 511,
@@ -3495,9 +3495,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    1.2459221669705585,
-    1.3337281249696389,
-    1.380579874967225
+    0.42531662504188716,
+    0.3313587080920115,
+    0.3608366249827668
    ],
    "flat_bytes": 2303,
    "witness_bytes": 2309,
@@ -3813,9 +3813,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03612012497615069,
-    0.032213374972343445,
-    0.04643141699489206
+    0.023516415967606008,
+    0.023168375017121434,
+    0.022904457990080118
    ],
    "flat_bytes": 411,
    "witness_bytes": 417,
@@ -3921,9 +3921,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.061850416008383036,
-    0.08393195795360953,
-    0.14543829194735736
+    0.038219874957576394,
+    0.04392816696781665,
+    0.043566082953475416
    ],
    "flat_bytes": 692,
    "witness_bytes": 698,
@@ -4069,9 +4069,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04314175003673881,
-    0.27058379200752825,
-    0.1840020000236109
+    0.04799925000406802,
+    0.0359700839035213,
+    0.04508462501689792
    ],
    "flat_bytes": 624,
    "witness_bytes": 630,
@@ -4187,9 +4187,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    1.7940763749647886,
-    1.3341458750655875,
-    1.1714914999902248
+    0.25394412502646446,
+    0.2226901249960065,
+    0.25337729207240045
    ],
    "flat_bytes": 2027,
    "witness_bytes": 2033,
@@ -4505,9 +4505,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03315462497994304,
-    0.09989129193127155,
-    0.037119833985343575
+    0.022372832987457514,
+    0.021807959070429206,
+    0.021652459050528705
    ],
    "flat_bytes": 408,
    "witness_bytes": 414,
@@ -4613,9 +4613,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.1327151251025498,
-    0.05709770799148828,
-    0.05787595792207867
+    0.03365320898592472,
+    0.03390020807273686,
+    0.029961165972054005
    ],
    "flat_bytes": 617,
    "witness_bytes": 623,
@@ -4761,9 +4761,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04599650006275624,
-    0.18716420896817,
-    0.041286124964244664
+    0.030900249956175685,
+    0.03275904105976224,
+    0.028244458022527397
    ],
    "flat_bytes": 610,
    "witness_bytes": 616,
@@ -4879,9 +4879,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    7.186192582943477,
-    6.096228374983184,
-    6.77450154197868
+    1.6690804999088868,
+    1.280008416972123,
+    1.1911759580252692
    ],
    "flat_bytes": 1206,
    "witness_bytes": 1212,
@@ -5197,9 +5197,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    4.962106625083834,
-    4.45793562498875,
-    4.504288834054023
+    0.9089392080204561,
+    0.8981696250848472,
+    0.9788458329858258
    ],
    "flat_bytes": 240,
    "witness_bytes": 244,
@@ -5305,9 +5305,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    5.602153417072259,
-    4.329228666960262,
-    4.049998790957034
+    1.025177999981679,
+    0.899491791962646,
+    0.8859255419811234
    ],
    "flat_bytes": 372,
    "witness_bytes": 378,
@@ -5453,9 +5453,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    3.809207333950326,
-    4.790543042006902,
-    5.923109708004631
+    0.8392183750402182,
+    0.8171649589203298,
+    1.1474419999867678
    ],
    "flat_bytes": 351,
    "witness_bytes": 357,
@@ -6952,54 +6952,694 @@
   {
    "lang": "plutarch",
    "workload": "auction",
-   "status": "not-built",
-   "note": "STATUS 2026-12-11: NOT-BUILT. Plutarch sources in src/*.hs were written for the\nfour v3-bench workloads but have NEVER been type-checked or compiled; no\nout/*.uplc exists (nothing fabricated). run_bench.py therefore reports\nPlutarch not-built with this file verbatim.\n\nWhy not built (evidence, this host, load ~29/10 CPUs):\n- Plutarch HEAD (Plutonomicon/plutarch-plutus @ 84f02d5) requires GHC 9.8.4\n  and plutus-core ==1.71.0.0 (plutarch.cabal tested-with/build-depends), so\n  the ghc96/plutus-1.73 Plinth plan in contracts/plinth cannot build it; a\n  ghc98 plan was not assembled and run to completion in the time box.\n- The shared Haskell dependency wall is measured on the Plinth plan today:\n  dry-run with cache.iog.io accepted reports \"these 134 derivations will be\n  built\" (no cached binaries for this plan), and a bounded 1500s\n  `nix build --max-jobs 4` attempt expired (exit 124) with the count\n  unchanged. A fresh ghc98/plutarch plan faces the same class of uncached\n  source builds (plutus-core/-tx/-ledger-api, cardano-crypto-class, ...);\n  the 25-minute per-build bound in the task cannot finish it here.\n- Unverified API points in src/*.hs (checked against plutarch-ledger-api\n  source at 84f02d5, not a compiler): PDataRecord field accessors\n  (`pfield`), PInterval bound access (`tx.validRange.from.boundType` with\n  PPosixTime vs PInteger comparisons), MintValue token-name counting in\n  Minting.hs (counts matching-policy entries, which does not by itself\n  exclude an extra token name), Auction.hs continuing-output datum/update\n  helpers, and the `compile mempty` entry in app/Main.hs.\n\nReproduce when the host is idle and a ghc98 shell is available:\n 1. Build a shell with GHC 9.8.4 + cabal + aiken on PATH and cache.iog.io\n    substituters (extra-substituters https://cache.iog.io,\n    extra-trusted-public-keys hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ=),\n    Cabal/CHaP index-states from cabal.project.\n 2. timeout 1500 ./build.sh   (repeat until exit 0; store keeps progress)\n 3. (repo root) nix develop path:comparison/v3-bench -c \\\n      python3 comparison/v3-bench/run_bench.py --lang plutarch --runs 1",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    6.596,
+    6.364,
+    6.597
+   ],
+   "flat_bytes": 3510,
+   "witness_bytes": 3516,
    "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/plutarch/out/auction.uplc",
+   "uplc_sha256": "52ec4e4951ae3159a5b691345851d5590073737f4c895c42cc1efde6ca8c95e0",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 67338668,
+     "memory": 219075,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 97136980,
+     "memory": 349083,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 83506163,
+     "memory": 320451,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 60267289,
+     "memory": 224112,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 90883999,
+     "memory": 339288,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
   },
   {
    "lang": "plutarch",
    "workload": "vesting",
-   "status": "not-built",
-   "note": "STATUS 2026-12-11: NOT-BUILT. Plutarch sources in src/*.hs were written for the\nfour v3-bench workloads but have NEVER been type-checked or compiled; no\nout/*.uplc exists (nothing fabricated). run_bench.py therefore reports\nPlutarch not-built with this file verbatim.\n\nWhy not built (evidence, this host, load ~29/10 CPUs):\n- Plutarch HEAD (Plutonomicon/plutarch-plutus @ 84f02d5) requires GHC 9.8.4\n  and plutus-core ==1.71.0.0 (plutarch.cabal tested-with/build-depends), so\n  the ghc96/plutus-1.73 Plinth plan in contracts/plinth cannot build it; a\n  ghc98 plan was not assembled and run to completion in the time box.\n- The shared Haskell dependency wall is measured on the Plinth plan today:\n  dry-run with cache.iog.io accepted reports \"these 134 derivations will be\n  built\" (no cached binaries for this plan), and a bounded 1500s\n  `nix build --max-jobs 4` attempt expired (exit 124) with the count\n  unchanged. A fresh ghc98/plutarch plan faces the same class of uncached\n  source builds (plutus-core/-tx/-ledger-api, cardano-crypto-class, ...);\n  the 25-minute per-build bound in the task cannot finish it here.\n- Unverified API points in src/*.hs (checked against plutarch-ledger-api\n  source at 84f02d5, not a compiler): PDataRecord field accessors\n  (`pfield`), PInterval bound access (`tx.validRange.from.boundType` with\n  PPosixTime vs PInteger comparisons), MintValue token-name counting in\n  Minting.hs (counts matching-policy entries, which does not by itself\n  exclude an extra token name), Auction.hs continuing-output datum/update\n  helpers, and the `compile mempty` entry in app/Main.hs.\n\nReproduce when the host is idle and a ghc98 shell is available:\n 1. Build a shell with GHC 9.8.4 + cabal + aiken on PATH and cache.iog.io\n    substituters (extra-substituters https://cache.iog.io,\n    extra-trusted-public-keys hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ=),\n    Cabal/CHaP index-states from cabal.project.\n 2. timeout 1500 ./build.sh   (repeat until exit 0; store keeps progress)\n 3. (repo root) nix develop path:comparison/v3-bench -c \\\n      python3 comparison/v3-bench/run_bench.py --lang plutarch --runs 1",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    4.912,
+    4.9,
+    5.435
+   ],
+   "flat_bytes": 822,
+   "witness_bytes": 828,
    "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/plutarch/out/vesting.uplc",
+   "uplc_sha256": "ad6356b7ca7135543988b55a6cafeb27a07a7cc66633b406301d92e7842c566a",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 26997786,
+     "memory": 99157,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 28370166,
+     "memory": 100758,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 27887863,
+     "memory": 102289,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
   },
   {
    "lang": "plutarch",
    "workload": "escrow",
-   "status": "not-built",
-   "note": "STATUS 2026-12-11: NOT-BUILT. Plutarch sources in src/*.hs were written for the\nfour v3-bench workloads but have NEVER been type-checked or compiled; no\nout/*.uplc exists (nothing fabricated). run_bench.py therefore reports\nPlutarch not-built with this file verbatim.\n\nWhy not built (evidence, this host, load ~29/10 CPUs):\n- Plutarch HEAD (Plutonomicon/plutarch-plutus @ 84f02d5) requires GHC 9.8.4\n  and plutus-core ==1.71.0.0 (plutarch.cabal tested-with/build-depends), so\n  the ghc96/plutus-1.73 Plinth plan in contracts/plinth cannot build it; a\n  ghc98 plan was not assembled and run to completion in the time box.\n- The shared Haskell dependency wall is measured on the Plinth plan today:\n  dry-run with cache.iog.io accepted reports \"these 134 derivations will be\n  built\" (no cached binaries for this plan), and a bounded 1500s\n  `nix build --max-jobs 4` attempt expired (exit 124) with the count\n  unchanged. A fresh ghc98/plutarch plan faces the same class of uncached\n  source builds (plutus-core/-tx/-ledger-api, cardano-crypto-class, ...);\n  the 25-minute per-build bound in the task cannot finish it here.\n- Unverified API points in src/*.hs (checked against plutarch-ledger-api\n  source at 84f02d5, not a compiler): PDataRecord field accessors\n  (`pfield`), PInterval bound access (`tx.validRange.from.boundType` with\n  PPosixTime vs PInteger comparisons), MintValue token-name counting in\n  Minting.hs (counts matching-policy entries, which does not by itself\n  exclude an extra token name), Auction.hs continuing-output datum/update\n  helpers, and the `compile mempty` entry in app/Main.hs.\n\nReproduce when the host is idle and a ghc98 shell is available:\n 1. Build a shell with GHC 9.8.4 + cabal + aiken on PATH and cache.iog.io\n    substituters (extra-substituters https://cache.iog.io,\n    extra-trusted-public-keys hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ=),\n    Cabal/CHaP index-states from cabal.project.\n 2. timeout 1500 ./build.sh   (repeat until exit 0; store keeps progress)\n 3. (repo root) nix develop path:comparison/v3-bench -c \\\n      python3 comparison/v3-bench/run_bench.py --lang plutarch --runs 1",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    6.085,
+    7.538,
+    6.114
+   ],
+   "flat_bytes": 1518,
+   "witness_bytes": 1524,
    "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/plutarch/out/escrow.uplc",
+   "uplc_sha256": "b3bead988b80badc3b9cc810ad08b12582ffcf953649b45a44d0b74d5c640c7d",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 31212739,
+     "memory": 114433,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 37673096,
+     "memory": 147503,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 31212739,
+     "memory": 114433,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 31212739,
+     "memory": 114433,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
   },
   {
    "lang": "plutarch",
    "workload": "minting",
-   "status": "not-built",
-   "note": "STATUS 2026-12-11: NOT-BUILT. Plutarch sources in src/*.hs were written for the\nfour v3-bench workloads but have NEVER been type-checked or compiled; no\nout/*.uplc exists (nothing fabricated). run_bench.py therefore reports\nPlutarch not-built with this file verbatim.\n\nWhy not built (evidence, this host, load ~29/10 CPUs):\n- Plutarch HEAD (Plutonomicon/plutarch-plutus @ 84f02d5) requires GHC 9.8.4\n  and plutus-core ==1.71.0.0 (plutarch.cabal tested-with/build-depends), so\n  the ghc96/plutus-1.73 Plinth plan in contracts/plinth cannot build it; a\n  ghc98 plan was not assembled and run to completion in the time box.\n- The shared Haskell dependency wall is measured on the Plinth plan today:\n  dry-run with cache.iog.io accepted reports \"these 134 derivations will be\n  built\" (no cached binaries for this plan), and a bounded 1500s\n  `nix build --max-jobs 4` attempt expired (exit 124) with the count\n  unchanged. A fresh ghc98/plutarch plan faces the same class of uncached\n  source builds (plutus-core/-tx/-ledger-api, cardano-crypto-class, ...);\n  the 25-minute per-build bound in the task cannot finish it here.\n- Unverified API points in src/*.hs (checked against plutarch-ledger-api\n  source at 84f02d5, not a compiler): PDataRecord field accessors\n  (`pfield`), PInterval bound access (`tx.validRange.from.boundType` with\n  PPosixTime vs PInteger comparisons), MintValue token-name counting in\n  Minting.hs (counts matching-policy entries, which does not by itself\n  exclude an extra token name), Auction.hs continuing-output datum/update\n  helpers, and the `compile mempty` entry in app/Main.hs.\n\nReproduce when the host is idle and a ghc98 shell is available:\n 1. Build a shell with GHC 9.8.4 + cabal + aiken on PATH and cache.iog.io\n    substituters (extra-substituters https://cache.iog.io,\n    extra-trusted-public-keys hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ=),\n    Cabal/CHaP index-states from cabal.project.\n 2. timeout 1500 ./build.sh   (repeat until exit 0; store keeps progress)\n 3. (repo root) nix develop path:comparison/v3-bench -c \\\n      python3 comparison/v3-bench/run_bench.py --lang plutarch --runs 1",
-   "compile_s": [],
-   "flat_bytes": null,
-   "witness_bytes": null,
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    3.459,
+    3.493,
+    2.966
+   ],
+   "flat_bytes": 492,
+   "witness_bytes": 498,
    "native_witness_bytes": null,
-   "uplc": null,
-   "uplc_sha256": null,
-   "results": []
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol-wt-v3-bench-ext/comparison/v3-bench/contracts/plutarch/out/minting.uplc",
+   "uplc_sha256": "59bfcf53e921586b1185d1443d81c510da3c1ef92fa3b42a5d278f1ecc18ef4b",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 16299757,
+     "memory": 50156,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 16692989,
+     "memory": 50200,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
   },
   {
    "lang": "opshin",

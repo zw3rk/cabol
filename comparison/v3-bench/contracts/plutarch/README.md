@@ -5,8 +5,11 @@ Plutarch (`Plutonomicon/plutarch-plutus`) sources for the four workloads in
 build driver `build.sh`. ABI and verdicts are defined by
 `../../vectors.py`.
 
-Status: **not-built** — the sources have NOT been type-checked or compiled
-(GHC 9.8.4 / plutus-core 1.71 plan; same uncached-source-build wall measured
-for Plinth: 134 derivations, 25-minute bounded attempt expired). See
-`BUILD_STATUS.txt` for the exact evidence and unverified API points. No
-Plutarch number appears in `../../RESULTS.md`.
+Status: **built** — all four workloads compile to `out/*.uplc` and pass
+62/62 vectors via pinned `pluc` (see `BUILD_STATUS.txt`). Upstream
+Plutarch sources are vendored locally under `vendor/plutarch-plutus/`
+(gitignored build input, never committed); build in the sub-flake shell:
+
+```
+nix develop path:$PWD -c ./build.sh   # run from this directory
+```

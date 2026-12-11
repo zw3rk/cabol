@@ -1,33 +1,18 @@
-STATUS 2026-12-11: NOT-BUILT. Plutarch sources in src/*.hs were written for the
-four v3-bench workloads but have NEVER been type-checked or compiled; no
-out/*.uplc exists (nothing fabricated). run_bench.py therefore reports
-Plutarch not-built with this file verbatim.
+STATUS 2026-12-12: BUILT. Plutarch (plutarch-plutus @ 84f02d5 vendored
+under vendor/plutarch-plutus/ — local build input only, gitignored, never
+committed; plutarch 1.15.0 / plutarch-ledger-api 3.8.0, plutus-core
+1.71.0.0, GHC 9.8.4 via the sub-flake in flake.nix) compiled all four
+workloads to out/{auction,vesting,escrow,minting}.uplc. build.sh: cabal
+build exe:gen-uplc (serialiseScript -> out/<w>.cbor.hex), then
+CBOR-unwrap -> flat -> pinned pluc --echo for the textual form (aiken
+uplc decode's printer glues atoms such as `(constr 0i_446i_449)`, which
+pluc cannot parse; pluc's own echo round-trips). Compile times in
+out/<w>.compile_seconds are 3 forced single-module recompiles each,
+measured 2026-12-12 by build.sh. Verified 62/62 vectors (auction 30/30,
+vesting 9/9, escrow 13/13, minting 10/10) via pinned pluc:
+  nix develop path:comparison/v3-bench -c python3 comparison/v3-bench/run_bench.py --lang plutarch --runs 1
+run_bench.py reads out/*.uplc + .compile_seconds (PREBUILT_LANGS).
 
-Why not built (evidence, this host, load ~29/10 CPUs):
-- Plutarch HEAD (Plutonomicon/plutarch-plutus @ 84f02d5) requires GHC 9.8.4
-  and plutus-core ==1.71.0.0 (plutarch.cabal tested-with/build-depends), so
-  the ghc96/plutus-1.73 Plinth plan in contracts/plinth cannot build it; a
-  ghc98 plan was not assembled and run to completion in the time box.
-- The shared Haskell dependency wall is measured on the Plinth plan today:
-  dry-run with cache.iog.io accepted reports "these 134 derivations will be
-  built" (no cached binaries for this plan), and a bounded 1500s
-  `nix build --max-jobs 4` attempt expired (exit 124) with the count
-  unchanged. A fresh ghc98/plutarch plan faces the same class of uncached
-  source builds (plutus-core/-tx/-ledger-api, cardano-crypto-class, ...);
-  the 25-minute per-build bound in the task cannot finish it here.
-- Unverified API points in src/*.hs (checked against plutarch-ledger-api
-  source at 84f02d5, not a compiler): PDataRecord field accessors
-  (`pfield`), PInterval bound access (`tx.validRange.from.boundType` with
-  PPosixTime vs PInteger comparisons), MintValue token-name counting in
-  Minting.hs (counts matching-policy entries, which does not by itself
-  exclude an extra token name), Auction.hs continuing-output datum/update
-  helpers, and the `compile mempty` entry in app/Main.hs.
-
-Reproduce when the host is idle and a ghc98 shell is available:
- 1. Build a shell with GHC 9.8.4 + cabal + aiken on PATH and cache.iog.io
-    substituters (extra-substituters https://cache.iog.io,
-    extra-trusted-public-keys hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ=),
-    Cabal/CHaP index-states from cabal.project.
- 2. timeout 1500 ./build.sh   (repeat until exit 0; store keeps progress)
- 3. (repo root) nix develop path:comparison/v3-bench -c \
-      python3 comparison/v3-bench/run_bench.py --lang plutarch --runs 1
+Reproduce:
+ 1. (this directory) nix develop path:$PWD -c ./build.sh
+ 2. (repo root) nix develop path:comparison/v3-bench -c python3 comparison/v3-bench/run_bench.py --lang plutarch --runs 1

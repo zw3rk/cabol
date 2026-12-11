@@ -14,10 +14,12 @@ common ghc-options
     DeriveAnyClass
     DeriveGeneric
     DerivingStrategies
+    DerivingVia
     FlexibleContexts
     FlexibleInstances
     GeneralizedNewtypeDeriving
     ImportQualifiedPost
+    KindSignatures
     LambdaCase
     MultiParamTypeClasses
     NumericUnderscores
@@ -35,11 +37,12 @@ common ghc-options
 common plutarch-deps
   build-depends:
     , base
+    , generics-sop
     , plutarch
     , plutarch-ledger-api
-    , plutus-core
-    , plutus-ledger-api
-    , plutus-tx
+    , plutus-core ==1.71.0.0
+    , plutus-ledger-api ==1.71.0.0
+    , plutus-tx ==1.71.0.0
     , text
 
 library
