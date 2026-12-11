@@ -58,14 +58,14 @@ let build_program ?(check_policy = IR.Strict_lengths) (c : C.checked) :
       (* A multi-purpose validator: the purpose tag selects the arm at
          run time; each arm carries its own datum/redeemer/subject
          prelude around an [ERequire] of the arm logic. *)
-      let arms = C.dispatch_arms c in
+      let arms, fns = C.dispatch_arms c in
       let sp = v.C.v_span in
       { IR.prog_name = c.C.c_name;
         purpose = None;
         script_params = c.C.c_params;
         check_policy;
         source_path = c.C.c_path;
-        fns = [];
+        fns;
         body = IR.EDispatch (arms, sp) }
   | [] ->
   let ps, body, _ = v.C.v_logic in
@@ -108,7 +108,7 @@ let build_program ?(check_policy = IR.Strict_lengths) (c : C.checked) :
           if subject_wanted then bind own_n IR.TOpaqueData (IR.EScriptSubject sp);
           push (C.scalar_kv own_n IR.TOpaqueData sp)));
   (* A parameter the logic never names stays unbound: drop its prelude. *)
-  let logic = C.elab_logic c !kvs in
+  let logic, fns = C.elab_logic c !kvs in
   let guard = IR.ERequire (logic, sp) in
   let unit_t = IR.TUnit in
   let core = IR.ELet ("k_ok", unit_t, guard, IR.EUnit sp, sp) in
@@ -122,7 +122,7 @@ let build_program ?(check_policy = IR.Strict_lengths) (c : C.checked) :
     script_params = c.C.c_params;
     check_policy;
     source_path = c.C.c_path;
-    fns = [];
+    fns;
     body = wrapped }
 
 (** Source text -> [Cardano_ir.program] (parse, check, assemble, validate). *)

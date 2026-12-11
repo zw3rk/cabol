@@ -167,6 +167,15 @@ type cx = {
   guards : (int * (string * string * IR.collection)) list;
   frame : (string * IR.ty * IR.expr) list ref;
   fresh : int ref;
+  (** Static higher-order specialization registry: monomorphised
+      [H__spec_<n>] declarations plus the in-progress/done keys that
+      keep specialization terminating (a recursive higher-order call
+      falls back to inlining). Refs are shared by every [lambda_cx]
+      copy, so one registry serves a whole elaboration. *)
+  spec_fns : IR.fn_decl list ref;
+  spec_done : (string * (string * IR.ty)) list ref;
+  spec_busy : string list ref;
+  spec_counter : int ref;
 }
 
 let fresh cx base =
@@ -277,29 +286,6 @@ let txout_of coll e sp =
 let as_int sp e ty =
   if ty = IR.TBool then IR.EIf (e, mk_int sp 1, mk_int sp 0, sp) else e
 
-(** Lexicographic order key of a byte string (at most 64 bytes): the
-    string zero-padded to 64 bytes read big-endian, scaled by 128, plus
-    its length. Two strings compare as builtin lessThanByteString
-    compares exactly when their keys compare as integers (the PasCard
-    lane's proven LexKey construction, mirrored here so `<` on byte
-    strings is bytewise). *)
-let lexkey_ir sp (e : IR.expr) : IR.expr =
-  let zeros = IR.EBytes (Bytes.make 64 '\x00', sp) in
-  let padded =
-    IR.ETernop
-      ( IR.SliceBytes, mk_int sp 0, mk_int sp 64,
-        IR.EBinop (IR.AppendBytes, e, zeros, sp),
-        sp )
-  in
-  IR.EBinop
-    ( IR.Add,
-      IR.EBinop
-        ( IR.Mul,
-          IR.EBinop (IR.ByteStringToInteger, IR.EBool (true, sp), padded, sp),
-          mk_int sp 128, sp ),
-      IR.EUnop (IR.ByteLength, e, sp),
-      sp )
-
 let rec lower_velem coll ve (e : IR.expr) : IR.expr =
   let sp = IR.span_of_expr e in
   let out p = IR.ETxOutProj (p, txout_of coll e sp, sp) in
@@ -369,11 +355,10 @@ let rec lower_velem coll ve (e : IR.expr) : IR.expr =
       | IR.Mul when ta = IR.TBool && tb = IR.TBool -> IR.EBinop (IR.And, la, lb, s)
       | IR.Lt | IR.Lte | IR.Gt | IR.Gte
         when IR.is_bytes_like ta && IR.is_bytes_like tb ->
-          (* Bytewise order over a vector: each side is an atom or a
-             variable projection here (scalars are hoisted on lift),
-             so sharing it between the key length and key integer is
-             pure. *)
-          IR.EBinop (op, lexkey_ir s la, lexkey_ir s lb, s)
+          (* Bytewise order over a vector: direct lexicographic
+             [PlessThanByteString] etc. (IR-1), for strings of any
+             length. *)
+          IR.EBinop (op, la, lb, s)
       | IR.Add | Sub | Mul | Div | Quot | Rem | Mod ->
           IR.EBinop (op, as_int s la ta, as_int s lb tb, s)
       | _ -> IR.EBinop (op, la, lb, s))
@@ -631,7 +616,8 @@ let tx_columns =
     "tx.mint.{pol,tok,qty}"; "tx.mintdata"; "tx.wdrl.{cred,lovelace}";
     "tx.votes.{voter,ballots}"; "tx.certs"; "tx.proposals";
     "tx.datums @ hash"; "tx.redeemers @ purpose"; "tx.valid.{from,before}";
-    "tx.validity"; "tx.fee"; "tx.id"; "tx.spent" ]
+    "tx.validity"; "tx.fee"; "tx.id"; "tx.spent";
+    "tx.{inputs,refinputs,outputs,withdrawals{cred,lovelace},signatories,redeemers,datums} (whole ledger views)" ]
 
 let tx_path sp (rest : string list) : kv =
   let v coll ve key = KV { vc = coll; ve; vpreds = []; vkey = key } in
@@ -678,6 +664,24 @@ let tx_path sp (rest : string list) : kv =
   | [ "out"; p ] -> txo IR.TxOutputs p "out"
   | [ "in"; p ] -> txo IR.TxInputs p "in"
   | [ "ref"; p ] -> txo IR.TxRefInputs p "ref"
+  (* Whole-ledger views (IR-2): the raw [TxInfo] field as one decoded
+     list/map, alongside the SoA column vectors above. [tx.inputs] is
+     the twin of the [tx.in] collection, [tx.refinputs] of [tx.ref],
+     [tx.outputs] of [tx.out], [tx.withdrawals] of [tx.wdrl] and
+     [tx.signatories] of [tx.sigs]; [tx.redeemers]/[tx.datums] stay
+     lookup paths under [@]/[?] and become whole maps as scalars
+     (see [to_scalar]). *)
+  | [ "inputs" ] -> KS (IR.ETxInputs sp, IR.TList IR.TOpaqueData)
+  | [ "inputs"; p ] -> txo IR.TxInputs p "in"
+  | [ "refinputs" ] -> KS (IR.ETxRefInputs sp, IR.TList IR.TOpaqueData)
+  | [ "refinputs"; p ] -> txo IR.TxRefInputs p "ref"
+  | [ "outputs" ] -> KS (IR.ETxOutputs sp, IR.TList IR.TOpaqueData)
+  | [ "outputs"; p ] -> txo IR.TxOutputs p "out"
+  | [ "withdrawals" ] ->
+      KS (IR.ETxWithdrawals sp, IR.TMap { key = IR.TOpaqueData; value = IR.TInt })
+  | [ "withdrawals"; "cred" ] -> v IR.TxWithdrawals (VCol C_t0) "wdrl.cred"
+  | [ "withdrawals"; "lovelace" ] -> v IR.TxWithdrawals (VCol C_t1) "wdrl.lovelace"
+  | [ "signatories" ] -> KS (IR.ETxSignatories sp, IR.TList IR.TBytes)
   | [ "mint"; "pol" ] -> v IR.TxMintFlattened (VCol C_mint_pol) "mint.pol"
   | [ "mint"; "tok" ] -> v IR.TxMintFlattened (VCol C_mint_tok) "mint.tok"
   | [ "mint"; "qty" ] -> v IR.TxMintFlattened (VCol C_mint_qty) "mint.qty"
@@ -733,10 +737,9 @@ let scalar_binop sp op (a, ta) (b, tb) : IR.expr * IR.ty =
         (IR.EBinop (op, a, b, sp), IR.TInt))
   | IR.Lt | Lte | Gt | Gte ->
       if IR.is_bytes_like ta && IR.is_bytes_like tb then
-        (* Bytewise order: compare lexicographic keys as integers. The
-           caller atomizes computed operands (each key reads its string
-           twice); atoms and variables are safe to share. *)
-        (IR.EBinop (op, lexkey_ir sp a, lexkey_ir sp b, sp), IR.TBool)
+        (* Bytewise order (IR-1): [Lt]/[Lte]/[Gt]/[Gte] directly over
+           byte-like operands, any length. *)
+        (IR.EBinop (op, a, b, sp), IR.TBool)
       else if not (is_int ta && is_int tb) then
         err "KARD-E1020" sp
           (Printf.sprintf "comparison needs integers or byte strings, got %s and %s"
@@ -943,6 +946,20 @@ and project cx key (e, ty) rest sp : kv =
 and to_scalar cx sp (v : kv) : IR.expr * IR.ty =
   match v with
   | KS (e, t) -> (e, t)
+  | KTxPath [ "datums" ] ->
+      (* Bare [tx.datums]: the whole datums map (ledger order). *)
+      ( IR.ETxDatums sp,
+        IR.TMap { key = IR.THash32; value = IR.TOpaqueData } )
+  | KTxPath [ "redeemers" ] ->
+      (* Bare [tx.redeemers]: the whole redeemers map (ledger order). *)
+      ( IR.ETxRedeemers sp,
+        IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData } )
+  | KTxPath [ "wdrl" ] ->
+      ( IR.ETxWithdrawals sp,
+        IR.TMap { key = IR.TOpaqueData; value = IR.TInt } )
+  | KTxPath [ "votes" ] ->
+      ( IR.ETxVotes sp,
+        IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData } )
   | KCount vc -> (count_vec cx sp vc, IR.TInt)
   | KListCount lc -> (IR.EListLen (lc.lc_expr, sp), IR.TInt)
   | KBound _ ->
@@ -1028,6 +1045,10 @@ and check_against cx ty (e : expr) : IR.expr =
       | Some a when a.arm_fields = [] -> IR.EMakeVariant (ty, a.arm_tag, [], sp)
       | Some _ -> err "KARD-E1032" sp (Printf.sprintf "arm `%s` carries fields: write (`%s; fields ! (...))" arm arm)
       | None -> err "KARD-E1032" sp (Printf.sprintf "variant `%s` has no arm `%s`" v.name arm))
+  | IR.TList elem, Empty _ ->
+      (* The empty list against a declared list type: [()] is the
+         typed nil [EListNil elem]. *)
+      IR.EListNil (elem, sp)
   | _ ->
       let x, xt = scalar cx e in
       if not (IR.equal_ty xt ty) then
@@ -1326,7 +1347,25 @@ and elab_monad cx v x sp : kv =
       | KV vc when velem_ty vc.vc vc.ve = IR.TBool ->
           KV { vc with ve = VNot (vc.ve, sp) }
       | v -> err "KARD-E1020" sp (Printf.sprintf "`~` (not) needs a Boolean or a byte string, got %s" (kv_name v)))
-  | ",", _ -> KAst (Monad (",", x, sp))
+  | ",", _ -> (
+      (* Monadic [ ,x ]: the singleton list [x , ()]. In type position
+         (`PlutusV3.list[`int] $ ,...`) the leading [,] is stripped by
+         [type_of_ast] before elaboration; as a value it enlists. *)
+      match elab cx x with
+      | KS (e, t) ->
+          let e = atomize cx sp e t in
+          KS (IR.EListCons (e, IR.EListNil (t, sp), sp), IR.TList t)
+      | v ->
+          err "KARD-E1024" sp
+            (Printf.sprintf "monadic `,` enlists a scalar, got %s" (kv_name v)))
+  | "|:", _ -> (
+      (* [|: xs]: reverse a decoded (or raw Data) list. *)
+      match elab cx x with
+      | KS (e, IR.TList t) -> KS (IR.EListRev (e, sp), IR.TList t)
+      | KS (e, IR.TOpaqueData) -> KS (IR.EListRev (e, sp), IR.TList IR.TOpaqueData)
+      | v ->
+          err "KARD-E1024" sp
+            (Printf.sprintf "`|:` (reverse) needs a list, got %s" (kv_name v)))
   | "!", _ -> (
       match elab cx x with
       | KS (e, (IR.TMap { key = kt; _ })) ->
@@ -1840,6 +1879,93 @@ and elab_dyad ?(mt = false) cx v a b sp : kv =
           if not (IR.is_bytes_like ty) then
             err "KARD-E1020" sp "`,` joins bytes with bytes";
           KS (IR.EBinop (IR.AppendBytes, x, y, sp), IR.TBytes)
+      | KS (x, tx) -> (
+          (* List cons/join (IR-2): [hd , xs] conses, [xs , x] appends
+             one element, [xs , ys] joins two lists. A decoded element
+             joins a raw [Data] list by encoding first. *)
+          let elem_of = function
+            | IR.TList t -> Some t
+            | IR.TOpaqueData -> Some IR.TOpaqueData
+            | _ -> None
+          in
+          let fit elem (e, t) =
+            if IR.equal_ty t elem then Some e
+            else if elem = IR.TOpaqueData && IR.is_data_ty t then
+              Some (IR.EUnop (IR.EncodeData t, e, sp))
+            else None
+          in
+          match (elem_of tx, elab cx b) with
+          | Some elem, KS (y, ty) when elem_of ty = Some elem -> (
+              (* [xs , ys]: join two lists. Fold the reversed right
+                 list onto the left, appending one element at a time
+                 (reverse-cons-reverse per step), so the result keeps
+                 ledger/source order. *)
+              let xs_ty =
+                match tx with
+                | IR.TOpaqueData -> IR.TList IR.TOpaqueData
+                | t -> t
+              in
+              let xs = atomize cx sp x tx and ys = atomize cx sp y ty in
+              let acc = fresh cx "ja" and el = fresh cx "je"
+              and ix = fresh cx "ji" in
+              let ev = IR.EVar (el, sp) in
+              let body =
+                IR.EListRev
+                  ( IR.EListCons
+                      ( ev,
+                        IR.EListRev (IR.EVar (acc, sp), sp),
+                        sp ),
+                    sp )
+              in
+              KS
+                ( IR.EFold
+                    ( { fold_coll =
+                          IR.UserList (IR.EListRev (ys, sp));
+                        fold_acc_ty = xs_ty;
+                        fold_acc_init = xs;
+                        fold_acc = acc;
+                        fold_elem = el;
+                        fold_index = ix;
+                        fold_pred = None;
+                        fold_body = body },
+                      sp ),
+                  xs_ty ))
+          | Some elem, KS (y, ty) -> (
+              (* [xs , x]: append one element (reverse-cons-reverse). *)
+              match fit elem (y, ty) with
+              | Some y ->
+                  let xs = atomize cx sp x tx and y = atomize cx sp y elem in
+                  let xs_ty = match tx with IR.TOpaqueData -> IR.TList IR.TOpaqueData | t -> t in
+                  KS
+                    ( IR.EListRev
+                        ( IR.EListCons (y, IR.EListRev (xs, sp), sp),
+                          sp ),
+                      xs_ty )
+              | None ->
+                  err "KARD-E1020" sp
+                    (Printf.sprintf "`,` appends a %s element, got %s"
+                       (show_ty elem) (show_ty ty)))
+          | _, KS (y, ty) -> (
+              (* [hd , xs]: cons onto a decoded or raw Data list. *)
+              match elem_of ty with
+              | Some elem -> (
+                  match fit elem (x, tx) with
+                  | Some x ->
+                      let x = atomize cx sp x elem
+                      and y = atomize cx sp y ty in
+                      KS (IR.EListCons (x, y, sp), IR.TList elem)
+                  | None ->
+                      err "KARD-E1020" sp
+                        (Printf.sprintf "`,` conses a %s element, got %s"
+                           (show_ty elem) (show_ty tx)))
+              | None ->
+                  err "KARD-E1010" sp
+                    "dyadic `,` needs a record update, bytes, or a list cons/join")
+          | _, v ->
+              err "KARD-E1010" sp
+                (Printf.sprintf
+                   "dyadic `,` needs a record update, bytes, a list cons, or a list join, got %s"
+                   (kv_name v)))
       | v -> err "KARD-E1010" sp (Printf.sprintf "dyadic `,` needs a record update or bytes, got %s" (kv_name v)))
   | "$" -> (
       match (elab cx a, elab cx b) with
@@ -2236,25 +2362,148 @@ and elab_app ?(mt = false) cx f args sp : kv =
       | v -> err "KARD-E1013" sp (Printf.sprintf "cannot apply %s" (kv_name v)))
 
 (** Inline a lambda at its call site. Scalar arguments become atoms (a
-    hoisted let when computed), so the body sees each argument once. *)
+    hoisted let when computed), so the body sees each argument once.
+
+    Static higher-order specialization ([CU-083/085/087/088]): when a
+    call passes a lambda ([KFn]) as an argument and every other
+    argument is a scalar, the callee is monomorphised into a fresh
+    first-order [IR.fn_decl] named [H__spec_<n>] whose parameters are
+    exactly the scalar arguments; the callback parameter is
+    substituted away (its body inlines at each use inside the spec).
+    [Cardano_ir] therefore stays 100% first-order — no dynamic
+    closures ever reach the backend. Calls whose arguments are not
+    all scalars (a ledger vector, [tx], whole collections) and
+    recursive higher-order calls (already being specialised) fall
+    back to plain inlining, which is the same substitution without
+    the named declaration. *)
 and call_lambda ?(mt = false) cx ps body lsp args sp : kv =
   if List.length ps <> List.length args then
     err "KARD-E1014" sp
       (Printf.sprintf "lambda takes %d argument(s), got %d" (List.length ps)
          (List.length args));
-  let bound =
-    List.map2
-      (fun p a ->
-        match elab cx a with
-        | KS (e, t) -> (p, KS (atomize cx (span_of a) e t, t))
-        | KCount vc ->
-            let e = count_vec cx (span_of a) vc in
-            (p, KS (atomize cx (span_of a) e IR.TInt, IR.TInt))
-        | v -> (p, v))
-      ps args
+  let arg_kvs = List.map (elab cx) args in
+  let inline () =
+    let bound =
+      List.map2
+        (fun p (a, kv) ->
+          match kv with
+          | KS (e, t) -> (p, KS (atomize cx (span_of a) e t, t))
+          | KCount vc ->
+              let e = count_vec cx (span_of a) vc in
+              (p, KS (atomize cx (span_of a) e IR.TInt, IR.TInt))
+          | v -> (p, v))
+        ps (List.combine args arg_kvs)
+    in
+    let cx' = { (lambda_cx cx) with env = bound } in
+    elab_block ~mt cx' body lsp
   in
-  let cx' = { (lambda_cx cx) with env = bound } in
-  elab_block ~mt cx' body lsp
+  let scalar_of = function
+    | KS (e, t) -> Some (e, t)
+    | KCount vc -> Some (count_vec cx sp vc, IR.TInt)
+    | KFn _ -> None
+    | _ -> None
+  in
+  let has_cb = List.exists (function KFn _ -> true | _ -> false) arg_kvs in
+  let all_scalar_or_cb =
+    List.for_all
+      (fun kv ->
+        (match kv with KFn _ -> true | _ -> Option.is_some (scalar_of kv)))
+      arg_kvs
+  in
+  if not (has_cb && all_scalar_or_cb) then inline ()
+  else begin
+    (* The specialization key: callee span, callback spans and the
+       scalar argument shapes. Distinct call sites with the same
+       callee, callbacks and shapes share one declaration. *)
+    let span_key (s : span) =
+      Printf.sprintf "%d:%d-%d:%d" s.line_start s.col_start s.line_end
+        s.col_end
+    in
+    let cb_key kv =
+      match kv with
+      | KFn (_, _, csp) -> "cb" ^ span_key csp
+      | KS (_, t) -> "s" ^ show_ty t
+      | KCount _ -> "sint"
+      | _ -> "?"
+    in
+    let key =
+      span_key lsp ^ "|" ^ String.concat "," (List.map cb_key arg_kvs)
+    in
+    let scalar_args =
+      List.map2
+        (fun p kv ->
+          match scalar_of kv with
+          | Some (e, t) -> Some (p, e, t)
+          | None -> None)
+        ps arg_kvs
+    in
+    let call_args () =
+      List.filter_map
+        (fun so ->
+          match so with
+          | Some (_, e, t) -> Some (atomize cx sp e t)
+          | None -> None)
+        scalar_args
+    in
+    match List.assoc_opt key !(cx.spec_done) with
+    | Some (name, rt) -> KS (IR.ECall (name, call_args (), sp), rt)
+    | None ->
+        if List.mem key !(cx.spec_busy) then inline ()
+        else begin
+          let saved_fns = !(cx.spec_fns) and saved_done = !(cx.spec_done) in
+          incr cx.spec_counter;
+          let name = Printf.sprintf "H__spec_%d" !(cx.spec_counter) in
+          let params =
+            List.filter_map
+              (fun so ->
+                match so with
+                | Some (p, _, t) ->
+                    Some (p, fresh cx "sp", t)
+                | None -> None)
+              scalar_args
+          in
+          let bound =
+            List.map2
+              (fun (so, kv) p ->
+                match (so, kv) with
+                | Some (_, _, t), KS _ | Some (_, _, t), KCount _ ->
+                    let _, vv, _ = List.find (fun (pp, _, _) -> pp = p) params in
+                    (p, KS (IR.EVar (vv, lsp), t))
+                | _, (KFn _ as f) -> (p, f)
+                | _ -> (p, kv))
+              (List.combine scalar_args arg_kvs) ps
+          in
+          let cx_body = { (lambda_cx cx) with env = bound } in
+          let attempt () =
+            cx.spec_busy := key :: !(cx.spec_busy);
+            let res, rt =
+              (try scalar_closed cx_body (Block (body, lsp))
+               with ex ->
+                 cx.spec_busy :=
+                   List.filter (fun k -> k <> key) !(cx.spec_busy);
+                 raise ex)
+            in
+            cx.spec_busy :=
+              List.filter (fun k -> k <> key) !(cx.spec_busy);
+            (res, rt)
+          in
+          match (try Ok (attempt ()) with Refuse _ -> Error ()) with
+          | Error () ->
+              cx.spec_fns := saved_fns;
+              cx.spec_done := saved_done;
+              inline ()
+          | Ok (res, rt) ->
+              cx.spec_fns :=
+                { IR.fn_name = name;
+                  fn_params = List.map (fun (_, v, t) -> (v, t)) params;
+                  fn_return = rt;
+                  fn_body = res;
+                  fn_span = sp }
+                :: !(cx.spec_fns);
+              cx.spec_done := (key, (name, rt)) :: !(cx.spec_done);
+              KS (IR.ECall (name, call_args (), sp), rt)
+        end
+  end
 
 and type_of_ast cx (e : expr) : IR.ty =
   match e with
@@ -2285,6 +2534,173 @@ and constr_of_kv sp = function
   | KConstr c -> c
   | KType (IR.TRecord r) -> { c_tag = r.constr_tag; c_fields = r.fields }
   | _ -> err "KARD-E1035" sp "a variant arm must be a PlutusV3.constr[...] codec"
+
+(** [PlutusV3.matchList[xs; nil; {[h;t] ...}]]: the list pattern split
+    ([EMatchList]). The nil arm is a plain expression or a
+    zero-parameter lambda; the cons arm binds the head and the tail.
+    Both arms must agree on the result type. *)
+and match_list cx xs nil_e cons_e sp : kv =
+  let le, lt = scalar cx xs in
+  let elem =
+    match lt with
+    | IR.TList t -> t
+    | IR.TOpaqueData -> IR.TOpaqueData
+    | _ ->
+        err "KARD-E1020" sp
+          (Printf.sprintf "matchList needs a list, got %s" (show_ty lt))
+  in
+  let le = atomize cx sp le lt in
+  let nil_res, nil_ty =
+    match elab cx nil_e with
+    | KFn ([], body, lsp) -> scalar_closed cx (Block (body, lsp))
+    | KFn _ ->
+        err "KARD-E1014" (span_of nil_e)
+          "matchList's nil arm takes no parameters (`{[] ...}` or a plain expression)"
+    | _ -> scalar_closed cx nil_e
+  in
+  match elab cx cons_e with
+  | KFn ([ hp; tp ], body, lsp) ->
+      let hv = fresh cx hp and tv = fresh cx tp in
+      let tail_ty =
+        match lt with IR.TOpaqueData -> IR.TOpaqueData | _ -> IR.TList elem
+      in
+      let cx' =
+        { cx with
+          env =
+            (hp, KS (IR.EVar (hv, lsp), elem))
+            :: (tp, KS (IR.EVar (tv, lsp), tail_ty))
+            :: cx.env;
+          refs = [];
+          guards = [] }
+      in
+      let cons_res, cons_ty = scalar_closed cx' (Block (body, lsp)) in
+      if not (IR.equal_ty nil_ty cons_ty) then
+        err "KARD-E1020" sp
+          (Printf.sprintf "matchList arms disagree: %s vs %s"
+             (show_ty nil_ty) (show_ty cons_ty));
+      KS
+        ( IR.EMatchList
+            ( { ml_list = le;
+                ml_nil = nil_res;
+                ml_head = hv;
+                ml_tail = tv;
+                ml_cons = cons_res },
+              sp ),
+          nil_ty )
+  | KFn _ ->
+      err "KARD-E1014" (span_of cons_e)
+        "matchList's cons arm is a two-parameter lambda {[h;t] ...}"
+  | _ ->
+      err "KARD-E1014" (span_of cons_e)
+        "matchList takes (list; nil arm; {[h;t] ...} cons arm)"
+
+(** [PlutusV3.foldTree[root; ResultTy; arm; ...]]: the structural
+    tree-fold combinator over a recursive [Data] shape ([EFoldTree],
+    IR-0). Each arm is a K list [(tag; fields; {[binder; ...] body})]
+    in Constr tag order binding order; a field is
+    [(`leaf; name; Type)] (a non-recursive field decoded fail-closed
+    as [Type]), [(`child; name)] (one recursive child, bound at the
+    result type) or [(`children; name)] (a [List Data] field of
+    recursive children, bound as the list of child results — fold it
+    directly with [+/]/[&/]|[|/] so the backend fuses the recursion
+    into the fold). Pure K notation: no query words. Recursive calls
+    occur only on strict subterms, so termination is structural. *)
+and fold_tree cx root_e rty_e arm_es sp : kv =
+  if arm_es = [] then
+    err "KARD-E1014" sp "foldTree needs at least one tag arm";
+  let rty = type_of_ast cx rty_e in
+  let re, rt = scalar cx root_e in
+  let root =
+    if IR.equal_ty rt IR.TOpaqueData then re
+    else if IR.is_data_ty rt then IR.EUnop (IR.EncodeData rt, re, sp)
+    else
+      err "KARD-E1020" (span_of root_e)
+        (Printf.sprintf "foldTree's root is a Data value, got %s" (show_ty rt))
+  in
+  let root = atomize cx sp root IR.TOpaqueData in
+  let arm_of e =
+    let esp = span_of e in
+    match e with
+    | List ([ Int (tag, _); fields_e; Lambda (ps, body, lsp) ], _) -> (
+        let field_es =
+          (* The fields argument is a K list of field specs, or one
+             bare spec for a single-field arm: a spec starts with a
+             `` `leaf ``child` ``children` marker symbol, a fields
+             list starts with a spec list. *)
+          match fields_e with
+          | List (List _ :: _ as fs, _) -> fs
+          | List ([ Sym _; _ ], _) | List ([ Sym _; _; _ ], _) ->
+              [ fields_e ]
+          | List (fs, _) -> fs
+          | Empty _ -> []
+          | one -> [ one ]
+        in
+        if List.length field_es <> List.length ps then
+          err "KARD-E1014" esp
+            (Printf.sprintf
+               "foldTree arm for tag %s declares %d field(s) but its lambda binds %d"
+               (Z.to_string tag) (List.length field_es) (List.length ps));
+        let specs, binds =
+          List.fold_left
+            (fun (specs, binds) (fe, p) ->
+              let fsp = span_of fe in
+              match fe with
+              | List ([ Sym ([ "leaf" ], _); Name ([ n ], _); ty_e ], _) ->
+                  if n <> p then
+                    err "KARD-E1014" fsp
+                      "a foldTree leaf field names its lambda binder";
+                  let ty = type_of_ast cx ty_e in
+                  let v = fresh cx n in
+                  ( IR.TfLeaf (v, ty) :: specs,
+                    (p, KS (IR.EVar (v, fsp), ty)) :: binds )
+              | List ([ Sym ([ "child" ], _); Name ([ n ], _) ], _) ->
+                  if n <> p then
+                    err "KARD-E1014" fsp
+                      "a foldTree child field names its lambda binder";
+                  let v = fresh cx n in
+                  ( IR.TfChild v :: specs,
+                    (p, KS (IR.EVar (v, fsp), rty)) :: binds )
+              | List ([ Sym ([ "children" ], _); Name ([ n ], _) ], _) ->
+                  if n <> p then
+                    err "KARD-E1014" fsp
+                      "a foldTree `children` field names its lambda binder";
+                  let v = fresh cx n in
+                  ( IR.TfChildList v :: specs,
+                    (p, KS (IR.EVar (v, fsp), IR.TList rty)) :: binds )
+              | _ ->
+                  err "KARD-E1014" fsp
+                    "a foldTree field is (`leaf; name; Type), (`child; name) or (`children; name)")
+            ([], []) (List.combine field_es ps)
+        in
+        let specs = List.rev specs and binds = List.rev binds in
+        let cx' =
+          { cx with env = binds @ cx.env; refs = []; guards = [] }
+        in
+        let res, rt2 = scalar_closed cx' (Block (body, lsp)) in
+        if not (IR.equal_ty rt2 rty) then
+          err "KARD-E1020" esp
+            (Printf.sprintf
+               "foldTree arm for tag %s must return %s, got %s"
+               (Z.to_string tag) (show_ty rty) (show_ty rt2));
+        ({ IR.ta_tag = Z.to_int tag;
+           ta_arity = IR.Exact_arity;
+           ta_fields = specs;
+           ta_body = res } : IR.tree_arm))
+    | _ ->
+        err "KARD-E1014" esp
+          "a foldTree arm is (tag; fields; {[binders] body})"
+  in
+  let arms = List.map arm_of arm_es in
+  let tags = List.map (fun (a : IR.tree_arm) -> a.ta_tag) arms in
+  if List.length (List.sort_uniq compare tags) <> List.length tags then
+    err "KARD-E1014" sp "foldTree arm tags must be distinct";
+  KS
+    ( IR.EFoldTree
+        ( ({ IR.ft_root = root;
+             ft_result_ty = rty;
+             ft_arms = arms } : IR.fold_tree_spec),
+          sp ),
+      rty )
 
 and elab_builtin cx path args sp : kv =
   let sc a = scalar cx a in
@@ -2412,6 +2828,69 @@ and elab_builtin cx path args sp : kv =
       match args with
       | [ init; fn; m ] -> map_fold cx init fn m sp
       | _ -> err "KARD-E1014" sp "mapFold takes (init; lambda; map)")
+  | [ "nil" ] -> (
+      match args with
+      | [ t ] ->
+          let elem = type_of_ast cx t in
+          KS (IR.EListNil (elem, sp), IR.TList elem)
+      | _ -> err "KARD-E1014" sp "nil takes one element type (`int, `bytes, ...)")
+  | [ "listAt" ] -> (
+      match args with
+      | [ xs; i ] ->
+          let xe, xt = sc xs in
+          let elem =
+            match xt with
+            | IR.TList t -> t
+            | IR.TOpaqueData -> IR.TOpaqueData
+            | _ ->
+                err "KARD-E1020" sp
+                  (Printf.sprintf "listAt needs a list, got %s" (show_ty xt))
+          in
+          KS
+            ( IR.EListAt
+                ( atomize cx sp xe xt, int_like (sc i) "listAt", sp ),
+              IR.TOption { some_tag = 0; none_tag = 1; elem } )
+      | _ -> err "KARD-E1014" sp "listAt takes (list; index)")
+  | [ "mapAt" ] -> (
+      match args with
+      | [ m; i ] ->
+          let me, mt = sc m in
+          let elem =
+            match mt with
+            | IR.TMap { key; value } -> IR.TTuple [ key; value ]
+            | _ ->
+                err "KARD-E1020" sp
+                  (Printf.sprintf "mapAt needs a map, got %s" (show_ty mt))
+          in
+          KS
+            ( IR.EMapAt
+                ( atomize cx sp me mt, int_like (sc i) "mapAt", sp ),
+              IR.TOption { some_tag = 0; none_tag = 1; elem } )
+      | _ -> err "KARD-E1014" sp "mapAt takes (map; index)")
+  | [ "listRev" ] -> (
+      match args with
+      | [ xs ] ->
+          let xe, xt = sc xs in
+          (match xt with
+          | IR.TList t -> KS (IR.EListRev (xe, sp), IR.TList t)
+          | IR.TOpaqueData ->
+              KS (IR.EListRev (xe, sp), IR.TList IR.TOpaqueData)
+          | _ ->
+              err "KARD-E1020" sp
+                (Printf.sprintf "listRev needs a list, got %s" (show_ty xt)))
+      | _ -> err "KARD-E1014" sp "listRev takes one list")
+  | [ "matchList" ] -> (
+      match args with
+      | [ xs; nil_e; cons_e ] -> match_list cx xs nil_e cons_e sp
+      | _ ->
+          err "KARD-E1014" sp
+            "matchList takes (list; nil arm; {[h;t] ...} cons arm)")
+  | [ "foldTree" ] | [ "foldtree" ] -> (
+      match args with
+      | root_e :: rty_e :: arm_es -> fold_tree cx root_e rty_e arm_es sp
+      | _ ->
+          err "KARD-E1014" sp
+            "foldTree takes (root; ResultTy; (tag; fields; lambda); ...)")
   | [ "cons" ] | [ "consByte" ] -> (
       match args with
       | [ n; bs ] ->
@@ -2911,7 +3390,16 @@ let combinators =
     ("validator", None) ]
 
 let new_cx globals =
-  { env = []; globals; refs = []; guards = []; frame = ref []; fresh = ref 0 }
+  { env = [];
+    globals;
+    refs = [];
+    guards = [];
+    frame = ref [];
+    fresh = ref 0;
+    spec_fns = ref [];
+    spec_done = ref [];
+    spec_busy = ref [];
+    spec_counter = ref 0 }
 
 (** Name a freshly built codec after the binding that introduces it. *)
 let name_codec n = function
@@ -3040,7 +3528,7 @@ let check_module (m : module_) : checked =
     added by this function as the first argument). The result is a Boolean
     [Cardano_ir] expression whose unique-index forms are in must-true
     position. *)
-let elab_logic (c : checked) (args : kv list) : IR.expr =
+let elab_logic (c : checked) (args : kv list) : IR.expr * IR.fn_decl list =
   let cx = new_cx c.c_globals in
   let ps, body, lsp = c.c_vspec.v_logic in
   let sp = c.c_vspec.v_span in
@@ -3055,7 +3543,7 @@ let elab_logic (c : checked) (args : kv list) : IR.expr =
     collect cx' (fun () -> elab_block ~mt:true cx' body lsp)
   in
   match r with
-  | KS (e, IR.TBool) -> wrap_lets lets e
+  | KS (e, IR.TBool) -> (wrap_lets lets e, List.rev !(cx.spec_fns))
   | KS (_, t) ->
       err "KARD-E1023" lsp
         (Printf.sprintf "the validator logic must return a Boolean, got %s" (show_ty t))
@@ -3084,7 +3572,7 @@ let scalar_arg name ty sp = KS (IR.EVar (name, sp), ty)
     datum (spending only), redeemer and subject, then elaborate the arm
     body to a Boolean. Returns the prelude lets and the body. *)
 let elab_arm (c : checked) (s : arm_spec) :
-    (string * IR.ty * IR.expr) list * IR.expr =
+    (string * IR.ty * IR.expr) list * IR.expr * IR.fn_decl list =
   let open Cabol_kernel.Script_context in
   let cx = new_cx c.c_globals in
   let sp = s.a_span in
@@ -3174,24 +3662,30 @@ let elab_arm (c : checked) (s : arm_spec) :
         err "KARD-E1023" lsp
           (Printf.sprintf "a dispatch arm must return a Boolean, got %s" (kv_name v))
   in
-  (!binds, logic)
+  (!binds, logic, List.rev !(cx.spec_fns))
 
 (** Elaborate every dispatch arm of a multi-purpose validator to a
     [Cardano_ir.dispatch_arm] (each arm body is the prelude lets around
-    an [ERequire] of the arm logic). *)
-let dispatch_arms (c : checked) : IR.dispatch_arm list =
-  List.map
-    (fun (s : arm_spec) ->
-      let binds, logic = elab_arm c s in
-      let sp = s.a_span in
-      let body =
-        List.fold_right
-          (fun (x, ty, e) acc -> IR.ELet (x, ty, e, acc, sp))
-          binds
-          (IR.ERequire (logic, sp))
-      in
-      { IR.dispatch_purpose = s.a_purpose; IR.dispatch_body = body })
-    c.c_vspec.v_arms
+    an [ERequire] of the arm logic), together with the specialised
+    [H__spec_<n>] declarations the arms emitted. *)
+let dispatch_arms (c : checked) : IR.dispatch_arm list * IR.fn_decl list =
+  let arms, fns =
+    List.fold_left
+      (fun (arms, fns) (s : arm_spec) ->
+        let binds, logic, arm_fns = elab_arm c s in
+        let sp = s.a_span in
+        let body =
+          List.fold_right
+            (fun (x, ty, e) acc -> IR.ELet (x, ty, e, acc, sp))
+            binds
+            (IR.ERequire (logic, sp))
+        in
+        ( { IR.dispatch_purpose = s.a_purpose; IR.dispatch_body = body }
+          :: arms,
+          arm_fns @ fns ))
+      ([], []) c.c_vspec.v_arms
+  in
+  (List.rev arms, fns)
 
 (** The tx-bound names the prelude binds before the logic runs. *)
 let scalar_kv = scalar_arg
