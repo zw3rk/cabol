@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate '(OracleAggregatePublished|OracleNodeMedianAccepted|RewardsRedemptionValid|OracleSettingsManaged|OracleScaleDownRewardsValid|OracleScaleDownAggStateValid)'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "vacuous fail-closed (zero-key witness rejects source-accepted oracle actions); multisig/median/conservation guards inexpressible, located refusal, no artifact ships"
+ "reason": "vacuous fail-closed (zero-key witness rejects source-accepted oracle actions); multisig/median/conservation guards inexpressible, located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-059.json (Wave 4c-3 (lane w4c3): FAITHFUL; the old battery is retired history)"
 }

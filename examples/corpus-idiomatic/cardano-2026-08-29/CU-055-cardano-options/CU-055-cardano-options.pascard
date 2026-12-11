@@ -1,4 +1,7 @@
-(**
+(** Cardano Options (fallen-icarus/cardano-options, Aiken): the
+    options_script (OptionsRedeemer) spending validator (cardano-options.ak:33-226), the
+    payment credential for all options addresses (:27-29).
+
    unit-id: CU-055-cardano-options
    corpus-row: CC-0055
    source-repo: fallen-icarus/cardano-options
@@ -6,167 +9,365 @@
    source-path: aiken/validators/cardano-options.ak
    source-sha256: 0b8be87670b2eb40b15b2ab7f2fae7c809502e82a193c4443239598e906867ab
    license: Apache-2.0
-   purpose: spending/minting/staking
+   purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-28
-   lane: w4-cu-0055-pascard
+   date: 2026-12-09
+   lane: w4c3-cu-055-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Cardano Options (fallen-icarus) beacon-based options protocol, Aiken,
-   under the locked PasCard surface, spending purpose, shell 2 of
-   style-guide PAS-17 (params before purpose, no era clause; the
-   CU-048/CU-052 shape) with the FC05 case dispatch. The pinned file
-   defines FOUR validators: options_script with spend
-   CloseOrUpdateProposal (cardano-options.ak:33-226,
-   spending - the payment credential for all options addresses,
-   :27-29), address_observer_script (:238-293, staking Publish and
-   WithdrawFrom executions, :244, :277-280), active_beacon_script
-   (:316-521, minting, :481-484) and proposal_beacon_script (:541-654,
-   minting or staking, :608-612). Row subject: this single-artifact
-   lane (I-6 rules out the FC01/FC05 role-named sibling split, PAS-01)
-   renders options_script - the hub whose hash the other three
-   validators take as a hard-coded parameter (:238, :316, :541) and the
-   file's namesake primary validator; the beacon and observer
-   validators are the disclosed dropped subjects (the CU-051
-   dual-purpose wording): their substantive bodies delegate to helper
-   modules outside the pinned path (update.valid_address_update
-   :283-289, purchase_execute_or_close_expired.
-   valid_purchase_execute_or_close_expired :487-497,
-   propose.proposal_beacons_destination_check :615-622) and their
-   in-file legs are burn-only folds (:510-517, :635-642) and
-   register-only Publish checks (:241-247, :645-651) whose execution
-   purposes are unexercised on this surface (PAS-15(13)).
+   Wave 4c-3 FAITHFUL re-expression (lane w4c3) on the original wire
+   shape: the r27 recorded-gap form (unknown-predicate guards, no
+   artifact) is retired. The subject is options_script alone (the
+   :33-226 spending validator); its three sibling validators in the
+   pinned file (AddressObserverRedeemer address_observer_script :238-293, ActiveBeaconsRedeemer active_beacon_script
+   :316-521, ProposalBeaconsRedeemer proposal_beacon_script :541-654) are disclosed dropped
+   subjects whose execution purposes are unexercised here, as in the
+   r27 record. The datum is the module-owned two-variant OptionsDatum
+   (datums.ak:12-76, sibling file at the same commit, cited for ABI
+   facts): ProposalDatum Constr 0 with 13 fields (policy ids at 0/1)
+   and ActiveDatum Constr 1 with 14 fields (policy ids at 0/1,
+   address_observer_hash at 2); unread fields ride as Data. The
+   redeemer is OptionsRedeemer (redeemers.ak:4-20): CloseOrUpdateProposal
+   Constr 0, PurchaseContract{desired_terms_index} Constr 1,
+   ExecuteContract Constr 2, CloseExpiredContract Constr 3,
+   UpdatePaymentAddress{new_address, deposit_increase} Constr 4.
 
-   Source policy of the rendered subject, per redeemer (OptionsRedeemer,
-   redeemers.ak:4-20): CloseOrUpdateProposal (:36-81) demands the
-   writer's approval - the spent input's own staking credential must
-   approve, a key credential via extra_signatories membership or a
-   script credential via a withdrawals-dict entry
-   (utils.staking_credential_approves, utils.ak:60-77), read back from
-   the spent input's address (:46-52) - and, only when the input value
-   carries proposal-beacon tokens (:69-79), that the proposal beacon
-   script ran with CreateCloseOrUpdateProposals
-   (utils.script_executed_with_redeemer, utils.ak:126-141).
-   PurchaseContract (:83-109) and ExecuteContract (:111-144) demand the
-   active beacon script's mint-execution redeemer equal
-   PurchaseExecuteOrCloseExpired(proposal_beacon_policy_id) with the
-   policy id read from the datum (:93-99, :129-135) - a dict.get over
-   the transaction redeemer map keyed by Mint(active_beacon_policy_id)
-   (:107, :142). CloseExpiredContract (:146-186) repeats the writer
-   approval (:171-175) and the active-beacon redeemer demand behind a
-   tokens-present guard (:177-184). UpdatePaymentAddress (:188-223)
-   repeats the writer approval (:209-213) and demands the address-update
-   observer script ran as a staking execution
-   (utils.observer_script_executed, utils.ak:145-150), its hash read
-   from the Active datum (:204-207). Every leg first re-derives the
-   datum variant from the spent output - ProposalDatum or ActiveDatum or
-   error (:56-59, :93-97, :129-133, :163-167, :204-207; the two-variant
-   OptionsDatum, datums.ak:12-76).
-
-   Expressed subset: the redeemer ABI only. All five branches carry no
-   policy - every conjunct of every leg sits below the surface - so each
-   branch is a recorded fail-open accept (the CU-005 dead-branch
-   pattern, per CU-052). Dropped legs, each below the surface: the
-   spent-input address/staking-credential read (no input scan or
-   lookup, PAS-15(6)/(8); no Address/StakeCredential form, PAS-15(10));
-   the staking_credential_approves disjunction itself -
-   extra_signatories list membership on a runtime-read credential vs a
-   withdrawals-dict probe (no withdrawal vocabulary, PAS-15(6)/(7);
-   SignedBy binds datum fields or consts only, PAS-08; the
-   None->True arm has no Option form, PAS-15(8)); the redeemer-map
-   lookups for OTHER scripts' executions (PAS-11 forbids invented
-   mint/withdrawal accessors and OwnPolicyId; PAS-13 bounds redeemer
-   predicates to this validator's own redeemer); the tokens-present
-   guards (value-membership scans, PAS-15(12), PAS-11); and the
-   datum-variant re-derivation (data variants with payloads are
-   PAS-15(3)).
-
-   Datum ABI: no datum record is declared. OptionsDatum is a two-variant
-   type. ProposalDatum (datums.ak:14-41), and ActiveDatum
-   (datums.ak:45-75), whose only shared fields (0:
-   proposal_beacon_policy_id, 1: active_beacon_policy_id) are
-   PolicyId-typed, a field type with no surface form (PAS-15(10)), so a
-   CU-048-style flattening would fabricate a record shape neither
-   source variant has; the spending validator's own legs consume no
-   datum field beyond the variant test and the policy-id/
-   observer-hash reads, and the Int fields (offer_quantity,
-   contract_deposit, the desired_terms_index and deposit_increase
-   redeemer payloads, expiration as PosixTime coarsening to Integer)
-   are recorded here, not declared - no expressible leg reads them.
-
-   Redeemer ABI preserved in source declaration order (PAS-18,
-   redeemers.ak:4-20): CloseOrUpdateProposal = Constr 0, PurchaseContract
-   = Constr 1, ExecuteContract = Constr 2, CloseExpiredContract = Constr
-   3, UpdatePaymentAddress = Constr 4; the payloads (desired_terms_index:
-   Int; new_address: Address + deposit_increase: Int) have no payload
-   form (PAS-15(3)) and the constructors stay bare (the CU-047
-   wording).
-
-   Parameters: options_script validator itself takes none beyond the
-   datum/redeemer/ctx trio (cardano-options.ak:33-34). The sibling
-   validators' parameters - proxy_hash, options_script_hash,
-   address_observer_script_hash, active_beacon_id (:238, :316, :541) -
-   belong to the dropped subjects; recorded, not relocated or
-   instantiated - no script-hash or policy-id literal is fabricated
-   (the CU-048 precedent).
-
-   Net acceptance relation vs the source options_script, on the
-   artifact's re-spelled redeemer ABI: strictly weaker on every path -
-   all five branches accept unconditionally, so each source reject (an
-   unapproved writer, a missing or mis-redeemed beacon execution, an
-   absent observer withdrawal, a non-Proposal/non-Active datum) becomes
-   an accept here, and no compensating strengthening exists on this
-   surface. The trace/error strings ("Writer did not approve", "UTxO is
-   not a Proposal UTxO", "UTxO is not an Active UTxO", ...) are dropped:
-   a failed require aborts silently and no reject channel exists
-   (PAS-07). The source states no validity-interval constraint in this
-   validator and none is added; the protocol's expiration, premium,
-   strike-price and deposit policy lives in the out-of-scope helper
-   modules and the dropped mint subject, not in any leg rendered here.
-   Modules the pinned file imports that this unit's pinned source-path
-   does not pin (proposal_validation, purchase_execute_or_close_expired
-   _validation, address_update_validation, utils, data/core, data/
-   datums, data/redeemers) are off-surface; sibling files of the pinned
-   snapshot are cited for ABI facts only (redeemers.ak:4-48,
-   datums.ak:12-76, utils.ak:60-77,126-150).
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-   RECORDED GAP (lane 88 r27, C4): all five options arms accept unconditionally (fail-open on guarded paths: beacon co-execution + datum checks). The prior body is kept except that the
-   inexpressible guard is spelled honestly as require(OptionsProposalBeaconValid / OptionsPurchaseBeaconValid / OptionsExecuteBeaconValid / OptionsExpiryBeaconValid / AddressObserverPresent) - an unknown predicate,
-   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
-   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
-   in CU-055.verification.md), `pascard parse` still exits 0, and no artifact ships.
-   Batteries: CU-055.json (refusal) + CU-055.prefail.json (conversion evidence).
+   Per-arm policy (source lines in cardano-options.ak; utils legs in
+   lib/cardano-options/utils.ak at the same commit):
+   - CloseOrUpdateProposal (:36-81): the spent input (found by the
+     ScriptInfo out-ref, :52) must carry a ProposalDatum (:56-59);
+     WriterApproves (:64-66, utils.ak:60-77) accepts a missing staking
+     credential, a staking pubkey among the signatories, or a staking
+     script credential present in TxWithdrawals; and when the spent
+     value carries proposal-beacon tokens (:69-79) some redeemer entry
+     must run the proposal beacon policy as Mint or WithdrawFrom with
+     CreateCloseOrUpdateProposals (utils.ak:126-141).
+     Battery rows: acc-close-signed-no-beacon,
+     acc-close-script-approved, acc-close-beacon-mint,
+     acc-close-beacon-withdraw, acc-close-no-stake,
+     rej-close-unsigned-writer, rej-close-missing-beacon,
+     rej-close-active-datum, rej-close-own-input-missing.
+   - PurchaseContract (:83-109): a ProposalDatum (:93-99) and
+     TxRedeemerOf(Mint(active_beacon_policy_id)) equal to
+     PurchaseExecuteOrCloseExpired(proposal_beacon_policy_id)
+     (:104-108). Battery rows: acc-purchase-beacon,
+     rej-purchase-no-beacon, rej-purchase-wrong-redeemer,
+     rej-purchase-active-datum.
+   - ExecuteContract (:111-144): an ActiveDatum (:129-135) and the
+     same Mint(active_beacon) redeemer equality (:139-143). Battery
+     rows: acc-execute-beacon, rej-execute-no-beacon,
+     rej-execute-proposal-datum.
+   - CloseExpiredContract (:146-186): an ActiveDatum (:163-167),
+     WriterApproves (:171-175), and, only when the spent value carries
+     active-beacon tokens (:177-184), the Mint(active_beacon) redeemer
+     equality. Battery rows: acc-close-expired-no-beacon-signed,
+     acc-close-expired-beacon, rej-close-expired-unsigned,
+     rej-close-expired-missing-beacon, rej-close-expired-proposal-datum.
+   - UpdatePaymentAddress (:188-223): an ActiveDatum (:188-223),
+     WriterApproves (:209-213), and the datum address_observer_hash
+     present as a script-credential withdrawal (utils.ak:145-150).
+     Battery rows: acc-update-observer-withdrawal,
+     rej-update-no-observer-withdrawal, rej-update-unsigned,
+     rej-update-proposal-datum.
+   Any other redeemer tag rejects at the dispatch, like the source's
+   exhaustive `when` (row rej-unknown-redeemer). The trace strings
+   ("Writer did not approve", "UTxO is not a Proposal UTxO", ...) have
+   no reject channel and are dropped, as before. Expiry/premium/
+   strike policy lives in the out-of-file helper modules and the
+   dropped mint subject, not in this validator (:146-186 states no
+   validity constraint and none is added).
 *)
 program CardanoOptions;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext;
+
+type
+  TDataList = list of Data;
+  TAddress = record [constr 0]
+    PayCred : Data;
+    Stake   : Data;
+  end;
+  TProposal = record [constr 0]
+    ProposalPolicy : Bytes;
+    ActivePolicy   : Bytes;
+    F2  : Data;
+    F3  : Data;
+    F4  : Data;
+    F5  : Data;
+    F6  : Data;
+    F7  : Data;
+    F8  : Data;
+    F9  : Data;
+    F10 : Data;
+    F11 : Data;
+    F12 : Data;
+  end;
+  TActive = record [constr 1]
+    ProposalPolicy : Bytes;
+    ActivePolicy   : Bytes;
+    ObserverHash   : Bytes;
+    F3  : Data;
+    F4  : Data;
+    F5  : Data;
+    F6  : Data;
+    F7  : Data;
+    F8  : Data;
+    F9  : Data;
+    F10 : Data;
+    F11 : Data;
+    F12 : Data;
+    F13 : Data;
+  end;
+
+{ Item N of a Constr's fields; a missing item fails like the source's
+  pattern destructuring. }
+function NthField(const D: Data; const N: Integer): Data;
+var
+  Fs : TDataList;
+  X  : Data;
+  Got: Data;
+  Idx: Integer;
+begin
+  Fs := UnConstrFields(D);
+  Got := IData(0);
+  Idx := 0;
+  for X in Fs do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  require(Idx > N);
+  NthField := Got
+end;
+
+{ utils.staking_credential_approves (utils.ak:60-77) over the spent
+  input's address: no staking credential approves, a staking pubkey
+  must appear among the signatories, any other staking credential
+  must be a key of TxWithdrawals. }
+function WriterApproves(const Tx: TTxInfo; const Addr: Data): Boolean;
+var
+  A    : TAddress;
+  Stake: Data;
+  Cred : Data;
+  E    : Entry;
+  S    : Bytes;
+  Ok   : Boolean;
+begin
+  Ok := false;
+  Cred := IData(0);
+  A := Addr as TAddress;
+  Stake := A.Stake;
+  if UnConstrTag(Stake) = 1 then Ok := true;
+  if UnConstrTag(Stake) <> 1 then
+  begin
+    Cred := NthField(Stake, 0);
+    if UnConstrTag(Cred) = 0 then
+    begin
+      for S in Tx.Signatories do
+        if S = UnBData(NthField(Cred, 0)) then Ok := true
+    end;
+    if UnConstrTag(Cred) <> 0 then
+    begin
+      for E in Tx.Withdrawals do
+        if E.Key = Cred then Ok := true
+    end
+  end;
+  WriterApproves := Ok
+end;
+
+{ value.tokens(val, policy) non-empty (cardano-options.ak:71,178):
+  some entry under the policy in the spent value. }
+function TokensPresent(const Out: TTxOut; const Policy: Bytes): Boolean;
+var
+  E  : Entry;
+  Hit: Boolean;
+begin
+  Hit := false;
+  for E in MapEntries(Out.ValueData) do
+    if E.Key = Policy then Hit := true;
+  TokensPresent := Hit
+end;
+
+{ Mint(policy) redeemer equality (cardano-options.ak:107,142,182 and
+  the gated leg :177-184). }
+function MintRedeemerIs(const Tx: TTxInfo; const Policy: Bytes; const Req: Data): Boolean;
+var
+  Key: Data;
+  Ok : Boolean;
+begin
+  Ok := false;
+  Key := ConstrData(0, Cons(BData(Policy), Nil));
+  case TxRedeemerOf(Tx, Key) of
+    Some(R): Ok := R = Req;
+    None: Ok := false
+  end;
+  MintRedeemerIs := Ok
+end;
+
+{ utils.script_executed_with_redeemer (utils.ak:126-141): some entry
+  whose purpose is Mint(policy) or WithdrawFrom(Script(policy)) and
+  whose redeemer is Req. }
+function ScriptExecutedWith(const Tx: TTxInfo; const Policy: Bytes; const Req: Data): Boolean;
+var
+  E     : Entry;
+  Key   : Data;
+  Cred  : Data;
+  Hit   : Boolean;
+  IsMint: Boolean;
+  IsWdr : Boolean;
+begin
+  Hit := false;
+  for E in Tx.Redeemers do
+  begin
+    Key := E.Key;
+    IsMint := false;
+    IsWdr := false;
+    if UnConstrTag(Key) = 0 then
+    begin
+      if UnBData(NthField(Key, 0)) = Policy then IsMint := true
+    end;
+    if UnConstrTag(Key) = 2 then
+    begin
+      Cred := NthField(Key, 0);
+      if UnConstrTag(Cred) = 1 then
+      begin
+        if UnBData(NthField(Cred, 0)) = Policy then IsWdr := true
+      end
+    end;
+    if (IsMint or IsWdr) and (E.Value = Req) then Hit := true
+  end;
+  ScriptExecutedWith := Hit
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
+  Spend    : TSpendingScript;
+  DD       : Data;
+  PD       : TProposal;
+  AD       : TActive;
+  In       : Data;
+  OwnOut   : TTxOut;
+  OwnAddr  : Data;
+  OwnCount : Integer;
+  PropPol  : Bytes;
+  ActPol   : Bytes;
+  Req      : Data;
+  Desired  : Integer;
+  NewAddr  : Data;
+  Deposit  : Integer;
+  Cred     : Data;
+  Found    : Boolean;
+  OwnIn    : Data;
+  E        : Entry;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
+  PropPol := '';
+  ActPol := '';
+  Req := ConstrData(0, Nil);
+  Cred := IData(0);
+  Found := false;
+  Desired := 0;
+  Deposit := 0;
+  NewAddr := IData(0);
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  DD := Spend.Datum as Data;
+  require(UnConstrTag(Ctx.Redeemer as Data) <= 4);
+  case Ctx.Redeemer of
     constr 0:
-      require(OptionsProposalBeaconValid(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(OptionsPurchaseBeaconValid(ctx.TxInfo));
-      accept;
+      begin
+        { CloseOrUpdateProposal: ProposalDatum, writer approval, and
+          the beacon co-execution behind the tokens-present gate. }
+        require(UnConstrTag(DD) = 0);
+        PD := DD as TProposal;
+        PropPol := PD.ProposalPolicy;
+        OwnCount := 0;
+        OwnIn := IData(0);
+        OwnAddr := IData(0);
+        for In in Ctx.TxInfo.Inputs do
+          if In.OutRef = Spend.TxOutRef then
+          begin
+            OwnCount := OwnCount + 1;
+            OwnIn := InOutput(In) as Data
+          end;
+        require(OwnCount = 1);
+        OwnOut := OwnIn as TTxOut;
+        OwnAddr := OwnOut.Address;
+        require(WriterApproves(Ctx.TxInfo, OwnAddr));
+        if TokensPresent(OwnOut, PropPol) then
+        begin
+          Req := ConstrData(0, Nil);
+          require(ScriptExecutedWith(Ctx.TxInfo, PropPol, Req))
+        end;
+        accept
+      end;
+    constr 1 (Desired: Integer):
+      begin
+        { PurchaseContract: ProposalDatum and the active-beacon mint
+          redeemer carrying this datum's proposal policy id. }
+        require(UnConstrTag(DD) = 0);
+        PD := DD as TProposal;
+        Req := ConstrData(1, Cons(BData(PD.ProposalPolicy), Nil));
+        require(MintRedeemerIs(Ctx.TxInfo, PD.ActivePolicy, Req));
+        accept
+      end;
     constr 2:
-      require(OptionsExecuteBeaconValid(ctx.TxInfo));
-      accept;
+      begin
+        { ExecuteContract: ActiveDatum and the same beacon equality. }
+        require(UnConstrTag(DD) = 1);
+        AD := DD as TActive;
+        Req := ConstrData(1, Cons(BData(AD.ProposalPolicy), Nil));
+        require(MintRedeemerIs(Ctx.TxInfo, AD.ActivePolicy, Req));
+        accept
+      end;
     constr 3:
-      require(OptionsExpiryBeaconValid(ctx.TxInfo));
-      accept;
-    constr 4:
-      require(AddressObserverPresent(ctx.TxInfo));
-      accept;
+      begin
+        { CloseExpiredContract: ActiveDatum, writer approval, and the
+          beacon equality behind the tokens-present gate. }
+        require(UnConstrTag(DD) = 1);
+        AD := DD as TActive;
+        OwnCount := 0;
+        OwnIn := IData(0);
+        OwnAddr := IData(0);
+        for In in Ctx.TxInfo.Inputs do
+          if In.OutRef = Spend.TxOutRef then
+          begin
+            OwnCount := OwnCount + 1;
+            OwnIn := InOutput(In) as Data
+          end;
+        require(OwnCount = 1);
+        OwnOut := OwnIn as TTxOut;
+        OwnAddr := OwnOut.Address;
+        require(WriterApproves(Ctx.TxInfo, OwnAddr));
+        if TokensPresent(OwnOut, AD.ActivePolicy) then
+        begin
+          Req := ConstrData(1, Cons(BData(AD.ProposalPolicy), Nil));
+          require(MintRedeemerIs(Ctx.TxInfo, AD.ActivePolicy, Req))
+        end;
+        accept
+      end;
+    constr 4 (NewAddr: Data; Deposit: Integer):
+      begin
+        { UpdatePaymentAddress: ActiveDatum, writer approval, and the
+          datum observer hash as a script-credential withdrawal. }
+        require(UnConstrTag(DD) = 1);
+        AD := DD as TActive;
+        OwnCount := 0;
+        OwnAddr := IData(0);
+        for In in Ctx.TxInfo.Inputs do
+          if In.OutRef = Spend.TxOutRef then
+          begin
+            OwnCount := OwnCount + 1;
+            OwnAddr := InOutput(In).Address
+          end;
+        require(OwnCount = 1);
+        require(WriterApproves(Ctx.TxInfo, OwnAddr));
+        Cred := ConstrData(1, Cons(BData(AD.ObserverHash), Nil));
+        Found := false;
+        for E in Ctx.TxInfo.Withdrawals do
+          if E.Key = Cred then Found := true;
+        require(Found);
+        accept
+      end
   end;
+  reject
 end.

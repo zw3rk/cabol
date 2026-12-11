@@ -1,4 +1,10 @@
-(**
+(** Charli3 pull-oracle (Charli3-Official/charli3-pull-oracle-contracts,
+    Aiken): the oracle_manager spending validator's OdvAggregate arm
+    over a RewardAccount datum (validators/oracle.ak:209-541, arm
+    :262-345; helpers in lib/core/checks.ak, lib/core/consensus.ak,
+    lib/core/multisig.ak, lib/services/{time,iqr,protocol_token}.ak at
+    the same commit).
+
    unit-id: CU-059-charli3-pull-oracle-contracts
    corpus-row: CC-0059
    source-repo: https://github.com/Charli3-Official/charli3-pull-oracle-contracts
@@ -6,222 +12,973 @@
    source-path: validators/oracle.ak
    source-sha256: 4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470
    license: AGPL-3.0-only
-   purpose: spending/minting (oracle.ak is a two-validator file: the spending entry oracle_manager - the source's "main oracle validator" ranking. Oracle reference (oracle.ak:4), is rendered here per the row subject; the companion oracle_nfts mint policy is disclosed above and not rendered per PAS-01; never swapped)
+   purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-30
-   lane: w7-cu-0059-pascard
+   date: 2026-12-09
+   lane: w4c3-cu-059-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Family CU-059 Charli3 pull-oracle contracts (Charli3-Official/
-   charli3-pull-oracle-contracts, validators/oracle.ak) under the locked
-   PasCard surface, spending purpose, shell 2 of style-guide PAS-17 (params
-   before purpose, no era clause; the W7 CU-062/CU-114 sibling shape: const +
-   action enum + case dispatch). The pinned file carries two Aiken validators:
-   oracle_nfts(nfts_config: NftsConfiguration) (oracle.ak:51-207), the mint
-   policy over MintingRedeemer = MintToken | ScaleToken | BurnToken
-   (core/redeemer.ak:7-11) - per the file's own header "one time policy for
-   CoreSettings and RewardAccount and as a scaling policy for RewardTransport
-   with AggState" (oracle.ak:1-3) - and oracle_manager(oracle_conf:
-   OracleConfiguration) (oracle.ak:209-541), the spend validator the file's
-   header calls the "main oracle validator". Oracle reference
-   (oracle.ak:4).
+   Wave 4c-3 FAITHFUL re-expression (lane w4c3) on the original wire
+   shape: the r27 recorded-gap form (unknown-predicate guard, no
+   artifact) is retired. Subject: oracle_manager's OdvAggregate
+   aggregation arm (oracle.ak:262-345) — the pull-oracle core. The
+   remaining (redeemer, datum) arms of oracle_manager
+   (OdvAggregateMsg continuation oracle.ak:252-260, RedeemRewards
+   :347-380, ManageSettings :382-465, ScaleDown :467-498,
+   DismissRewards :500-535) and the companion oracle_nfts minting
+   validator (:51-207) are disclosed dropped subjects: every other
+   (redeemer, datum) pair rejects here (row
+   rej-aggregate-msg-on-reward-account pins the source's E3 unmatched
+   pair, oracle.ak:530-541), where the source's other matched arms would
+   judge on their own legs. The validator parameter oracle_conf
+   (OracleConfiguration, datum.ak:79-95) rides the deployment sidecar
+   r37-batteries/CU-059.params.json; the module config constants
+   (aiken.toml [config.default] at the pinned commit: token names
+   C3AS/C3CS/C3RA, iqr_applicability_threshold 4) are inlined.
 
-   Subject choice: one file is one program with one purpose clause (PAS-01,
-   PAS-17; the CU-043/CU-062 multi-validator wording), so the artifact
-   renders the spend entry oracle_manager - the oracle state machine over
-   OracleRedeemer (odv aggregation, reward collection, settings governance,
-   scaling, reward dismissal) - and leaves the companion oracle_nfts mint
-   policy unmapped, the dropped alternative disclosed here. Purpose is
-   preserved, never swapped.
+   Wire ABI (datums/redeemers at the pinned commit): OracleDatum
+   AggState Constr 0, OracleSettings Constr 1, RewardAccount Constr 2;
+   PriceData GenericData Constr 2 carrying a Pairs price map;
+   OracleRedeemer OdvAggregate(AggregateMessage) Constr 0 with
+   OdvAggregateMsg Constr 1 (the continuation redeemer the spent
+   AggState input must carry). AggregateMessage is a list of
+   Pair(FeedVkh, NodeFeed) = Constr 0 [vkh, feed].
 
-   Validator parameters: oracle_conf (platform_auth_nft: PolicyId,
-   pause_period_length and reward_dismissing_period_length: PosixTimeDiff,
-   fee_token: Option<Asset>; core/datum.ak:81-90) has no script-parameter
-   form on this surface and no PolicyId/Option datum field type to relocate
-   to (PAS-21(3), the CU-152/CU-062 rule); it feeds only token-possession,
-   pause-window and fee legs that die with the branches (below), so it is
-   dropped and recorded, not fabricated as a literal. The `use config`
-   module is the Aiken environment-constants section of the pinned tree's
-   aiken.toml ([config.default]: aggstate_token_name = "C3AS",
-   core_settings_token_name = "C3CS", reward_account_token_name = "C3RA",
-   iqr_applicability_threshold = 4); the names identify the three protocol
-   NFT classes and feed only dropped legs; no token name is invented into a
-   form.
+   Arm legs, in source order (oracle.ak:262-345):
+   - oracle.ak:213-248 prelude: the spent datum is a RewardAccount;
+     the spent input is the ScriptInfo out-ref input, its payment
+     credential is a script credential (own hash); its value holds
+     exactly one (policy, C3RA, 1) entry naming the protocol policy.
+   - find_referenced_datum (core/checks.ak:193-206): exactly one reference
+     input at the own script address holding (policy, C3CS, 1) with
+     an inline OracleSettings datum.
+   - find_out_datum_and_value_with_allowing_asset (core/checks.ak:143-170
+     with protocol_token.ak:71-96): exactly one output at the own
+     script address whose non-ADA tokens, ignoring the fee asset
+     policy, are exactly [(policy, C3RA, 1)], carrying the continuing
+     RewardAccount datum.
+   - validate_message_and_count_nodes (core/checks.ak:557-575): feeds are
+     non-decreasing in message order (the message arrives sorted by
+     feed); the count is the message length.
+   - median (consensus.ak:10-22 quantile (consensus.ak:31-40)): the 0.5
+     quantile of the sorted feeds with round-even, read at rank
+     position from the validated order (insertion-rank median).
+   - must_have_correct_datum (oracle.ak:289-314): exactly one
+     AggState output (protocol_token.ak:55-66) whose GenericData
+     price map begins Pair(0, price), Pair(1, time_creation),
+     Pair(2, time_expiration); get_current_time (time.ak:11-25)
+     requires finite bounds with width at most
+     time_uncertainty_aggregation and returns their midpoint; the
+     checks are current == time_creation, current == continuing
+     last_update_time, time_expiration == current +
+     aggregation_liveness_period, median == price.
+   - convert_reward_prices (core/checks.ak:360-400): with a rate NFT, the
+     referenced AggState price over coin_precision 1_000_000 (rational.ak
+     ext) scales both fees by ceiling; the rate validity must end
+     entirely before its expiration (std interval.ak
+     is_entirely_before).
+   - not paused (datum.ak:152-154), fee net change in the fee asset
+     (ADA when fee_token is None) at least node_fee * count +
+     platform_fee (core/checks.ak:404-428), multisig consumption over
+     settings nodes and signatories reaching
+     required_node_signatures_count (core/multisig.ak:4-85), the utxo
+     safety buffer on the continuing output (core/checks.ak:466-474), and
+     reward distribution (core/checks.ak:477-540 with consensus.ak:28-66
+    ): consensus nodes (IQR fence at/above the
+     threshold, divergency fence below it or on zero IQR) gain
+     exactly node_fee over their incoming reward, others gain
+     nothing, every incoming entry is consumed, additions stay
+     positive.
+   - spends_one_script_utxo_with_nft (core/checks.ak:61-76): exactly one
+     spent input at the own script address holds (policy, C3AS, 1)
+     and its TxRedeemers entry under Spend(its out-ref) is
+     OdvAggregateMsg.
 
-   Datum ABI: the spend endpoint's datum is OracleDatum (core/datum.ak:55-59),
-   the three-variant sum AggState(PriceData) |
-   OracleSettings(OracleSettingsDatum) | RewardAccount(RewardAccountDatum)
-   with constructor payloads - undeclarable here (PAS-15(3)). It is not
-   declared: no expressible guard consumes any field (below), so the
-   artifact carries no datum record (the CU-060/CU-062 no-landing-place
-   device). The source's expect Some(in_datum) = own_datum (oracle.ak:216)
-   rejects a missing datum; that rejection is not carried (no datum binding
-   is declared). The source dispatches on the (redeemer, in_datum) pair
-   (oracle.ak:250) and derives the protocol NFT name from the datum
-   constructor (oracle.ak:234-239, find_own_protocol_policy_id,
-   lib/services/protocol_token.ak:11); this surface dispatches on the
-   redeemer alone - the datum-side half of every pair-match is dropped with
-   the datum type, and the net relation below shows the loss cannot loosen
-   a class.
-
-   Redeemer ABI: type OracleRedeemer preserves the source declaration order
-   OdvAggregate(AggregateMessage), OdvAggregateMsg,
-   RedeemRewards{collector: RewardRedeemer, corresponding_out_ix: Int},
-   ManageSettings(SettingsRedeemer), ScaleDown, DismissRewards
-   (core/redeemer.ak:35-42) - OdvAggregate binds Constr 0 through
-   DismissRewards Constr 5 under this surface's first-declared-is-Constr-0
-   binding (PAS-18): no shift, no drop. The constructor payloads - the
-   node-signed feed message (AggregateMessage, a feed-key-to-feed
-   pair list, core/datum.ak:94-95), the collector tag with its output index,
-   and the SettingsRedeemer sub-enum UpdateSettings/AddNodes/DelNodes/
-   PauseOracle/ResumeOracle/RemoveOracle (core/redeemer.ak:26-33, wire
-   positions 0-5) with RewardRedeemer NodeCollect/PlatformCollect
-   (:46-49, positions 0-1) inside RedeemRewards - have no
-   constructor-payload form (PAS-15(3); PAS-13) and carry no operands into
-   the policy; the sub-enums' own wire positions are recorded here, not
-   spelled.
-
-   Recorded capability gaps, branch by branch - every policy leg of every
-   branch is below the expressive subset; no leg renders as a live guard.
-   OdvAggregateMsg (AggState arm, oracle.ak:252-265) dies on:
-   spends_one_account_utxo_for_aggregation. Function
-   spends_one_account_utxo_for_aggregation (core/checks.ak:79), an
-   input-plus-redeemer scan, PAS-15(6)/(8)); is_aggstate_expired
-   (core/checks.ak:349-357: pairs.get_first(price_map, 2) under Option with
-   an or_else(True) default, over interval.is_entirely_after - collection
-   lookup, Option plumbing and a non-endpoint interval verb, PAS-15(6)/(8),
-   PAS-10); conserves_utxo_value_strict (core/checks.ak:447, Value
-   equality, PAS-15(12)). OdvAggregate (RewardAccount arm, oracle.ak:266-353)
-   additionally dies on the core settings read. Function
-   find_referenced_datum (core/checks.ak:193), no reference-input
-   accessor); check_nodes_multisig (core/multisig.ak:4-52, recursion over
-   the signed message pairs with consume/remove membership against the
-   datum-configured nodes list and required_node_signatures_count - loops,
-   list surgery, PAS-15(6)/(7)/(9), and node key hashes that live in a
-   reference-input datum, not const sets, so the FC03 CountUnique form is
-   barred (A7/PAS-21(3))); consensus.median (lib/core/consensus.ak:10) and
-   the fee and reward arithmetic. Function validate_message_and_count_nodes
-   (core/checks.ak:557), calculate_minimum_fee_amount :405,
-   convert_reward_prices :363, check_reward_distribution :475 with its IQR
-   fences - PAS-15(11)); get_current_time (lib/services/time.ak:11-25, the
-   validity midpoint (end + start) / 2 under a bounded-size expect -
-   arithmetic, PAS-15(11)); and must_have_correct_datum's
-   continuing-output construction-match over the AggState GenericData
-   price_map pairs [Pair(0, price), Pair(1, time_creation),
-   Pair(2, time_expiration)] (oracle.ak:284-305; core/datum.ak:23-44 -
-   variant payloads and pair maps, PAS-15(3)/(6)). RedeemRewards
-   collector with corresponding_out_ix (oracle.ak:355-397), dies on:
-   the in-to-out account mapping scan. Function
-   check_reward_accounts_in_to_out_mapping (core/checks.ak:261), the
-   output fetch by redeemer-carried index list.at(outputs,
-   corresponding_out_ix) (oracle.ak:373 - no accessor, PAS-15(6)/(8), with
-   PAS-12 barring manual output scans), auth_by_nft
-   (lib/services/nft_based_auth.ak:7-31 - input/output scans with dict
-   lookup and address equality), and the per-collector reward checks.
-   Function check_platform_received_reward (core/checks.ak:706),
-   check_node_received_reward :663 with find_node_by_signature :634).
-   ManageSettings (oracle.ak:399-473) dies on: RemoveOracle's pause-window
-   fence - pause_period_started_at (an Option) mapped over
-   interval.is_entirely_after(validity_range, t + pause_period_length)
-   (oracle.ak:402-412 - Option plumbing plus timestamp arithmetic,
-   PAS-15(8)/(11)); does_not_produce_own_nft_outputs (core/checks.ak:334,
-   an output scan); and the remaining actions' continuing-output datum read.
-   Function find_out_datum_and_value (core/checks.ak:144), settings-sanity and
-   node-list update checks (check_settings_sanity :585, check_nodes_update
-   :752), the pause-flag transitions over is_oracle_paused
-   (core/datum.ak:152-154) with check_pause_does_not_change_settings
-   (:625), and the Some(get_current_time(...)) construction
-   (oracle.ak:419-472). ScaleDown (RewardAccount and AggState arms,
-   oracle.ak:476-501) dies on validate_dismissing_period interval
-   is_entirely_after (core/checks.ak:826-836, last_update_time +
-   reward_dismissing_period_length - arithmetic), auth_by_nft, does_not_produce_own_nft_outputs,
-   and is_aggstate_expired. DismissRewards (oracle.ak:503-532) dies on dismissal.
-   Function count_dismissed_reward_accounts (core/checks.ak:235), an
-   input-plus-redeemer scan), returns_empty_account_outputs (:96), and
-   validate_dismissing_period. The unrendered mint policy oracle_nfts dies
-   on mint-map lookups by token name (dict.get over the minted assets -
-   PAS-11 bars invented mint accessors), the pinned utxo_ref input find
-   (oracle.ak:72-76), and the auth_by_nft / empty-output / settings-form
-   legs (oracle.ak:84-106, :108-188, :189-200).
-
-   Posture: every rendered branch is load-bearing - aggregation authorizes
-   publishing a median price and paying node and platform fees;
-   RedeemRewards authorizes extracting accumulated rewards; ManageSettings
-   authorizes the oracle's whole governance and lifecycle (settings
-   updates, node-set changes, pause/resume/remove); ScaleDown and
-   DismissRewards authorize destroying price-bearing or reward-bearing
-   UTxOs - so documented fail-open (PAS-19(c)) is barred; each branch fails
-   closed per PAS-19(b) with the CU-103 mechanism (the review-endorsed
-   accepted line, followed by the W7 CU-043/CU-062/CU-114 siblings): it
-   requires the signature of the 56-zero const nobody (PAS-21(3)
-   instantiation placeholder, not a source value), which no real key
-   satisfies. The source pins no literal key hash usable here - its
-   authorization is platform-NFT possession and datum-configured node key
-   lists; none is added beyond the placeholder. The is_aggstate_expired
-   fence is deliberately not rendered as a guard: its operand lives in an
-   undeclarable variant payload under an Option whose missing key defaults
-   to True (core/checks.ak:349-357), so a flattened spelling would
-   authenticate nothing - a recorded decision, not a silence.
-
-   Net acceptance relation against the source's spending entry: strictly
-   stronger. The artifact accepts nothing - every well-formed redeemer
-   lands on a fail-closed branch, and a redeemer outside the six declared
-   constructors matches no branch and rejects, mirroring the source
-   arms. _other fail E3 (oracle.ak:534). Else fail E2 (:538-540).
-   Source-rejected transactions are rejected here too, so no class is
-   loosened - including across the dropped (redeemer, datum) pair-match:
-   each redeemer constructor fails closed regardless of the spent datum
-   where the source accepts only its matching datum halves. The disclosed
-   cost is the oracle's entire liveness on this artifact: no aggregation,
-   no reward collection, no settings governance, no scaling and no
-   dismissal is reachable, and the unrendered oracle_nfts mint policy is
-   unaddressed by it (PAS-01).
-
-   License: the corpus row is AGPL-3.0-only, a user-ruling copyleft
-   promotion of 2026-09-30 (W7 makeup wave); the value is recorded exactly
-   as the catalogue states and the promotion is disclosed in the lane
-   record.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-   RECORDED GAP (lane 88 r27, C4): all six oracle arms demand an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); node-multisig/median/value-conservation guards inexpressible. The prior body is kept except that the
-   inexpressible guard is spelled honestly as require(OracleAggregatePublished / OracleNodeMedianAccepted / RewardsRedemptionValid / OracleSettingsManaged / OracleScaleDownRewardsValid / OracleScaleDownAggStateValid) - an unknown predicate,
-   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
-   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
-   in CU-059.verification.md), `pascard parse` still exits 0, and no artifact ships.
-   Batteries: CU-059.json (refusal) + CU-059.prefail.json (conversion evidence).
+   Battery rows: acc-aggregate-odd-median, acc-aggregate-even-median,
+   acc-aggregate-median-rounds-to-even-down,
+   acc-aggregate-median-rounds-to-even-up,
+   acc-aggregate-single-node, acc-aggregate-divergency-outlier,
+   acc-aggregate-iqr-zero-fallback, acc-aggregate-prior-reward,
+   acc-aggregate-rate-conversion, acc-aggregate-rate-ceiling,
+   rej-aggregate-wrong-median, rej-aggregate-unsorted-feeds,
+   rej-aggregate-missing-signer,
+   rej-aggregate-insufficient-signatures, rej-aggregate-paused,
+   rej-aggregate-insufficient-fee, rej-aggregate-wrong-reward,
+   rej-aggregate-outlier-rewarded, rej-aggregate-stale-creation,
+   rej-aggregate-wrong-expiration, rej-aggregate-validity-too-wide,
+   rej-aggregate-missing-aggstate-input,
+   rej-aggregate-wrong-aggstate-redeemer,
+   rej-aggregate-output-missing-nft, rej-aggregate-msg-on-reward-account.
 *)
 program Charli3PullOracleContracts;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext; oracleConf: Data;
+
+type
+  TDataList = list of Data;
+  TBytesList = list of Bytes;
+  TAddress = record [constr 0]
+    PayCred : Data;
+    Stake   : Data;
+  end;
+  TAsset = record [constr 0]
+    Policy : Bytes;
+    Name   : Bytes;
+  end;
+  TPrices = record [constr 0]
+    NodeFee     : Integer;
+    PlatformFee : Integer;
+  end;
+  TFeeInfo = record [constr 0]
+    RateNft : Data;
+    Prices  : Data;
+  end;
+  TSettings = record [constr 0]
+    Nodes       : TBytesList;
+    Required    : Integer;
+    FeeInfo     : Data;
+    Liveness    : Integer;
+    TUAgg       : Integer;
+    TUPlat      : Integer;
+    IqrMult     : Integer;
+    DivFactor   : Integer;
+    Buffer      : Integer;
+    PausedAt    : Data;
+  end;
+  TRewardAcc = record [constr 0]
+    Dist        : TDataList;
+    LastUpdate  : Integer;
+  end;
+  TGeneric = record [constr 0]
+    PriceMap : TDataList;
+  end;
+  TConf = record [constr 0]
+    PlatformAuth : Bytes;
+    PauseLen     : Integer;
+    DismissLen   : Integer;
+    FeeToken     : Data;
+  end;
+  TBytesResult = record [constr 0]
+    Found : Boolean;
+    Rest  : TBytesList;
+  end;
+  TPairResult = record [constr 0]
+    Found  : Boolean;
+    Amount : Integer;
+    Rest   : TDataList;
+  end;
+  TBounds = record [constr 0]
+    LoFinite    : Boolean;
+    Lo          : Integer;
+    HiTag       : Integer;
+    Hi          : Integer;
+    HiInclusive : Boolean;
+  end;
+
+{ Item N of a Constr's fields; a missing item fails. }
+function NthField(const D: Data; const N: Integer): Data;
+var
+  Fs : TDataList;
+  X  : Data;
+  Got: Data;
+  Idx: Integer;
+begin
+  Got := IData(0);
+  Idx := 0;
+  for X in UnConstrFields(D) do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  require(Idx > N);
+  NthField := Got
+end;
+
+{ Item N of a Data list; a missing item fails. }
+function ListAtData(const L: TDataList; const N: Integer): Data;
+var
+  X  : Data;
+  Got: Data;
+  Idx: Integer;
+begin
+  Got := IData(0);
+  Idx := 0;
+  for X in L do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  require(Idx > N);
+  ListAtData := Got
+end;
+
+function PairVkh(const P: Data): Bytes;
+begin
+  PairVkh := UnBData(NthField(P, 0))
+end;
+
+function PairInt(const P: Data): Integer;
+begin
+  PairInt := UnIData(NthField(P, 1))
+end;
+
+function PairKeyInt(const P: Data): Integer;
+begin
+  PairKeyInt := UnIData(NthField(P, 0))
+end;
+
+{ Feed at rank position in the (validated ascending) message. }
+function FeedAt(const Msg: TDataList; const Idx: Integer): Integer;
+begin
+  FeedAt := PairInt(ListAtData(Msg, Idx))
+end;
+
+{ Remove the first occurrence of X; Found=false leaves Rest=X-free
+  attempt consumed nothing (Rest then holds the untouched list). }
+function RemoveFirstBytes(const L: TBytesList; const X: Bytes): TBytesResult;
+var
+  R    : TBytesResult;
+  Y    : Bytes;
+  Rest : TBytesList;
+  Idx  : Integer;
+  Pos  : Integer;
+begin
+  R := TBytesResult(false, L);
+  Rest := Nil;
+  Idx := 0;
+  Pos := -1;
+  for Y in L do
+  begin
+    if (Y = X) and (Pos = -1) then Pos := Idx;
+    Idx := Idx + 1
+  end;
+  if Pos >= 0 then
+  begin
+    Idx := 0;
+    for Y in L do
+    begin
+      if Idx <> Pos then Rest := Cons(Y, Rest);
+      Idx := Idx + 1
+    end;
+    R.Found := true;
+    R.Rest := ListRev(Rest)
+  end;
+  RemoveFirstBytes := R
+end;
+
+{ Remove the first pair with key X from a Pairs list. }
+function RemoveFirstPair(const L: TDataList; const X: Bytes): TPairResult;
+var
+  R    : TPairResult;
+  P    : Data;
+  Rest : TDataList;
+  Idx  : Integer;
+  Pos  : Integer;
+begin
+  R := TPairResult(false, 0, L);
+  Rest := Nil;
+  Idx := 0;
+  Pos := -1;
+  for P in L do
+  begin
+    if (PairVkh(P) = X) and (Pos = -1) then
+    begin
+      Pos := Idx;
+      R.Amount := PairInt(P)
+    end;
+    Idx := Idx + 1
+  end;
+  if Pos >= 0 then
+  begin
+    Idx := 0;
+    for P in L do
+    begin
+      if Idx <> Pos then Rest := Cons(P, Rest);
+      Idx := Idx + 1
+    end;
+    R.Found := true;
+    R.Rest := ListRev(Rest)
+  end;
+  RemoveFirstPair := R
+end;
+
+{ consume_allowed_feed (core/checks.ak:542-555): drop candidates below
+  Feed, consume Feed itself, fail when a greater candidate comes
+  first. }
+function ConsumeAllowedFeed(const L: TBytesList; const Feed: Bytes): TBytesResult;
+var
+  R    : TBytesResult;
+  Y    : Bytes;
+  Rest : TBytesList;
+  Idx  : Integer;
+  Pos  : Integer;
+  Stop : Boolean;
+begin
+  R := TBytesResult(false, L);
+  Rest := Nil;
+  Idx := 0;
+  Pos := -1;
+  Stop := false;
+  for Y in L do
+  begin
+    if not Stop then
+    begin
+      if Y < Feed then
+      begin
+        Idx := Idx + 1
+      end
+      else
+      begin
+        if Y = Feed then Pos := Idx;
+        Stop := true
+      end
+    end
+  end;
+  if Pos >= 0 then
+  begin
+    Idx := 0;
+    for Y in L do
+    begin
+      if Idx > Pos then Rest := Cons(Y, Rest);
+      Idx := Idx + 1
+    end;
+    R.Found := true;
+    R.Rest := ListRev(Rest)
+  end;
+  ConsumeAllowedFeed := R
+end;
+
+{ round_even(Num / Den) for Den > 0 (rational.round_even). }
+function RoundEvenDiv(const Num: Integer; const Den: Integer): Integer;
+var
+  A  : Integer;
+  Q  : Integer;
+  Rem: Integer;
+  Res: Integer;
+begin
+  A := Num;
+  if A < 0 then A := 0 - A;
+  Q := A div Den;
+  Rem := A mod Den;
+  Res := Q;
+  if 2 * Rem > Den then Res := Q + 1;
+  if 2 * Rem = Den then
+  begin
+    if Q mod 2 = 1 then Res := Q + 1
+  end;
+  if Num < 0 then Res := 0 - Res;
+  RoundEvenDiv := Res
+end;
+
+{ ceil(Num / Den) for Den > 0 (rational.ceil). }
+function CeilDiv(const Num: Integer; const Den: Integer): Integer;
+var
+  Res: Integer;
+begin
+  Res := 0;
+  if Num >= 0 then Res := (Num + Den - 1) div Den;
+  if Num < 0 then Res := 0 - ((0 - Num) div Den);
+  CeilDiv := Res
+end;
+
+{ quantile (consensus.ak:28-66) at Pct percent, scaled by 100 exactly:
+  linear interpolation between ranks floor(Pct*(n-1)/100) and the
+  next. }
+function Quantile100(const Msg: TDataList; const Pct: Integer): Integer;
+var
+  N   : Integer;
+  Num : Integer;
+  J   : Integer;
+  Rem : Integer;
+  Xj  : Integer;
+  Res : Integer;
+begin
+  N := Length(Msg);
+  require(N >= 1);
+  Num := Pct * (N - 1);
+  J := Num div 100;
+  Rem := Num mod 100;
+  Xj := FeedAt(Msg, J);
+  Res := Xj * 100;
+  if Rem <> 0 then Res := Xj * 100 + (FeedAt(Msg, J + 1) - Xj) * Rem;
+  Quantile100 := Res
+end;
+
+{ median (consensus.ak:10-22): 0.5 quantile, round-even. }
+function MedianFeeds(const Msg: TDataList): Integer;
+begin
+  MedianFeeds := RoundEvenDiv(Quantile100(Msg, 50), 100)
+end;
+
+{ Raw validity interval bounds (get_current_time, time.ak:11-25). }
+function BoundsOf(const VR: Data): TBounds;
+var
+  B    : TBounds;
+  Lo   : Data;
+  Hi   : Data;
+  LoExt: Data;
+  HiExt: Data;
+begin
+  B := TBounds(false, 0, 2, 0, false);
+  Lo := NthField(VR, 0);
+  Hi := NthField(VR, 1);
+  LoExt := NthField(Lo, 0);
+  if UnConstrTag(LoExt) = 1 then
+  begin
+    B.LoFinite := true;
+    B.Lo := UnIData(NthField(LoExt, 0))
+  end;
+  HiExt := NthField(Hi, 0);
+  B.HiTag := UnConstrTag(HiExt);
+  if B.HiTag = 1 then B.Hi := UnIData(NthField(HiExt, 0));
+  B.HiInclusive := UnConstrTag(NthField(Hi, 1)) = 1;
+  BoundsOf := B
+end;
+
+{ is_entirely_before (aiken interval.ak). }
+function IsEntirelyBefore(const B: TBounds; const Point: Integer): Boolean;
+var
+  Ok: Boolean;
+begin
+  Ok := false;
+  if B.HiTag = 0 then Ok := true;
+  if B.HiTag = 1 then
+  begin
+    if B.HiInclusive then Ok := B.Hi < Point;
+    if not B.HiInclusive then Ok := B.Hi <= Point
+  end;
+  IsEntirelyBefore := Ok
+end;
+
+{ Payment script hash of an address, '' when not a script payment. }
+function ScriptHashOf(const Addr: Data): Bytes;
+var
+  A   : TAddress;
+  Pay : Data;
+  Res : Bytes;
+begin
+  Res := '';
+  A := Addr as TAddress;
+  Pay := A.PayCred;
+  if UnConstrTag(Pay) = 1 then Res := UnBData(NthField(Pay, 0));
+  ScriptHashOf := Res
+end;
+
+{ address == address.from_script(Hash): script payment, no stake. }
+function IsScriptAtFull(const Addr: Data; const Hash: Bytes): Boolean;
+var
+  A  : TAddress;
+  Ok : Boolean;
+begin
+  Ok := false;
+  A := Addr as TAddress;
+  if UnConstrTag(A.PayCred) = 1 then
+  begin
+    if UnConstrTag(A.Stake) = 1 then
+    begin
+      if UnBData(NthField(A.PayCred, 0)) = Hash then Ok := true
+    end
+  end;
+  IsScriptAtFull := Ok
+end;
+
+{ find_script_outputs (protocol_token search): script payment, any
+  staking part. }
+function IsScriptAt(const Addr: Data; const Hash: Bytes): Boolean;
+begin
+  IsScriptAt := ScriptHashOf(Addr) = Hash
+end;
+
+{ check_own_protocol_token[_allowing_asset] (protocol_token.ak:84-115):
+  the non-ADA tokens, ignoring HasAllowed's policy, are exactly
+  [(Policy, Name, 1)]. }
+function OwnTokenOk(const Out: TTxOut; const Policy: Bytes; const Name: Bytes; const Allowed: Bytes; const HasAllowed: Boolean): Boolean;
+var
+  E     : Entry;
+  F     : Entry;
+  Count : Integer;
+  Ok    : Boolean;
+begin
+  Count := 0;
+  Ok := true;
+  for E in MapEntries(Out.ValueData) do
+  begin
+    if E.Key <> '' then
+    begin
+      for F in MapEntries(E.Value) do
+      begin
+        if not (HasAllowed and (E.Key = Allowed)) then
+        begin
+          Count := Count + 1;
+          if (E.Key <> Policy) or (F.Key <> Name) or (F.Value <> 1) then Ok := false
+        end
+      end
+    end
+  end;
+  OwnTokenOk := Ok and (Count = 1)
+end;
+
+{ has_nft exact quantity one (protocol_token.ak:35-40). }
+function HasExactNft(const Out: TTxOut; const Policy: Bytes; const Name: Bytes): Boolean;
+begin
+  HasExactNft := AssetOf(Out.Value, Policy, Name) = 1
+end;
+
+{ get_price_data (datum.ak:35-38): pairs.get_first by key. }
+function PriceByKey(const M: TDataList; const Key: Integer): Integer;
+var
+  P    : Data;
+  Got  : Integer;
+  Found: Boolean;
+begin
+  Got := 0;
+  Found := false;
+  for P in M do
+  begin
+    if (PairKeyInt(P) = Key) and not Found then
+    begin
+      Found := true;
+      Got := PairInt(P)
+    end
+  end;
+  require(Found);
+  PriceByKey := Got
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
+  Spend      : TSpendingScript;
+  Conf       : TConf;
+  DD         : Data;
+  RedD       : Data;
+  Inner      : Data;
+  PriceDataD : Data;
+  SettingsD  : Data;
+  OutAccD    : Data;
+  AggOutD    : Data;
+  RateDatumD : Data;
+  VR         : Data;
+  FeeInfoD   : Data;
+  InAcc      : TRewardAcc;
+  OutAcc     : TRewardAcc;
+  St         : TSettings;
+  FI         : TFeeInfo;
+  Pr         : TPrices;
+  Gen        : TDataList;
+  RateGen    : TDataList;
+  FeeAsset   : TAsset;
+  RateAsset  : TAsset;
+  Bnd        : TBounds;
+  Msg        : TDataList;
+  InDist     : TDataList;
+  Allowed    : TBytesList;
+  AllowedNodes: TBytesList;
+  Signers    : TBytesList;
+  Rewarded   : TBytesList;
+  OwnOut     : TTxOut;
+  OutAccOut  : TTxOut;
+  CandOut    : TTxOut;
+  In         : Data;
+  P          : Data;
+  S          : Bytes;
+  E          : Entry;
+  F          : Entry;
+  OwnHash    : Bytes;
+  NftPolicy  : Bytes;
+  FeePolicy  : Bytes;
+  FeeName    : Bytes;
+  HasFeeAsset: Boolean;
+  HasRate    : Boolean;
+  FoundRate  : Boolean;
+  R1         : TBytesResult;
+  R2         : TBytesResult;
+  RA         : TBytesResult;
+  RR         : TBytesResult;
+  RP         : TPairResult;
+  Count      : Integer;
+  Idx        : Integer;
+  Prev       : Integer;
+  First      : Boolean;
+  Median     : Integer;
+  Price      : Integer;
+  Tc         : Integer;
+  Te         : Integer;
+  Current    : Integer;
+  UseNodeFee : Integer;
+  UsePlatFee : Integer;
+  RatePrice  : Integer;
+  RateTe     : Integer;
+  Processed  : Integer;
+  LoF        : Integer;
+  HiF        : Integer;
+  Q25        : Integer;
+  Q75        : Integer;
+  Iqr100     : Integer;
+  Feed       : Integer;
+  Vkh        : Bytes;
+  Amt        : Integer;
+  Base       : Integer;
+  ExpR       : Integer;
+  AggCount   : Integer;
+  AggRefD    : Data;
+  PurposeD   : Data;
+  NftCount   : Integer;
+  NftQty     : Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(OracleAggregatePublished(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(OracleNodeMedianAccepted(ctx.TxInfo));
-      accept;
-    constr 2:
-      require(RewardsRedemptionValid(ctx.TxInfo));
-      accept;
-    constr 3:
-      require(OracleSettingsManaged(ctx.TxInfo));
-      accept;
-    constr 4:
-      require(OracleScaleDownRewardsValid(ctx.TxInfo));
-      accept;
-    constr 5:
-      require(OracleScaleDownAggStateValid(ctx.TxInfo));
-      accept;
+  Count := 0;
+  Idx := 0;
+  Prev := 0;
+  First := true;
+  Median := 0;
+  Price := 0;
+  Tc := 0;
+  Te := 0;
+  Current := 0;
+  UseNodeFee := 0;
+  UsePlatFee := 0;
+  RatePrice := 0;
+  RateTe := 0;
+  Processed := 0;
+  LoF := 0;
+  HiF := 0;
+  Q25 := 0;
+  Q75 := 0;
+  Iqr100 := 0;
+  Feed := 0;
+  Vkh := '';
+  Amt := 0;
+  Base := 0;
+  ExpR := 0;
+  AggCount := 0;
+  NftCount := 0;
+  NftQty := 0;
+  OwnHash := '';
+  NftPolicy := '';
+  FeePolicy := '';
+  FeeName := '';
+  HasFeeAsset := false;
+  HasRate := false;
+  FoundRate := false;
+  AggRefD := IData(0);
+  FeeAsset := TAsset('', '');
+  RateAsset := TAsset('', '');
+  Gen := Nil;
+  RateGen := Nil;
+  DD := IData(0);
+  RedD := IData(0);
+  Inner := IData(0);
+  PriceDataD := IData(0);
+  SettingsD := IData(0);
+  OutAccD := IData(0);
+  AggOutD := IData(0);
+  RateDatumD := IData(0);
+  VR := IData(0);
+  FeeInfoD := IData(0);
+  PurposeD := IData(0);
+  R1 := TBytesResult(false, Nil);
+  R2 := TBytesResult(false, Nil);
+  RA := TBytesResult(false, Nil);
+  RR := TBytesResult(false, Nil);
+  RP := TPairResult(false, 0, Nil);
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Conf := oracleConf as TConf;
+  if UnConstrTag(Conf.FeeToken) = 0 then
+  begin
+    HasFeeAsset := true;
+    FeeAsset := NthField(Conf.FeeToken, 0) as TAsset;
+    FeePolicy := FeeAsset.Policy;
+    FeeName := FeeAsset.Name
   end;
+  DD := Spend.Datum as Data;
+  RedD := Ctx.Redeemer as Data;
+  require(UnConstrTag(RedD) = 0);
+  require(UnConstrTag(DD) = 2);
+  Msg := NthField(RedD, 0) as TDataList;
+  InAcc := NthField(DD, 0) as TRewardAcc;
+
+  { Own input (oracle.ak:224-231): the ScriptInfo out-ref input, its
+    payment credential a script credential naming own_hash. }
+  Count := 0;
+  Inner := IData(0);
+  for In in Ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      Count := Count + 1;
+      Inner := InOutput(In) as Data
+    end;
+  require(Count = 1);
+  OwnOut := Inner as TTxOut;
+  OwnHash := ScriptHashOf(OwnOut.Address);
+  require(OwnHash <> '');
+
+  { find_own_protocol_policy_id (protocol_token.ak:14-27): exactly
+    one (policy, C3RA, 1) entry in the spent value. }
+  NftCount := 0;
+  NftQty := 0;
+  NftPolicy := '';
+  for E in MapEntries(OwnOut.ValueData) do
+  begin
+    if E.Key <> '' then
+    begin
+      for F in MapEntries(E.Value) do
+      begin
+        if F.Key = 'C3RA' then
+        begin
+          NftCount := NftCount + 1;
+          NftQty := F.Value;
+          NftPolicy := E.Key
+        end
+      end
+    end
+  end;
+  require(NftCount = 1);
+  require(NftQty = 1);
+
+  { find_referenced_datum (core/checks.ak:193-206): the settings. }
+  Count := 0;
+  SettingsD := IData(0);
+  for In in Ctx.TxInfo.ReferenceInputs do
+  begin
+    CandOut := InOutput(In);
+    if IsScriptAtFull(CandOut.Address, OwnHash) then
+    begin
+      if HasExactNft(CandOut, NftPolicy, 'C3CS') then
+      begin
+        Count := Count + 1;
+        require(CandOut.HasInlineDatum);
+        SettingsD := CandOut.InlineDatum
+      end
+    end
+  end;
+  require(Count = 1);
+  require(UnConstrTag(SettingsD) = 1);
+  St := NthField(SettingsD, 0) as TSettings;
+  FI := St.FeeInfo as TFeeInfo;
+  Pr := FI.Prices as TPrices;
+
+  { find_out_datum_and_value_with_allowing_asset (oracle.ak:270-276):
+    the continuing RewardAccount output. }
+  Count := 0;
+  OutAccD := IData(0);
+  Inner := IData(0);
+  for CandOut in Ctx.TxInfo.Outputs do
+  begin
+    if IsScriptAt(CandOut.Address, OwnHash) then
+    begin
+      if OwnTokenOk(CandOut, NftPolicy, 'C3RA', FeePolicy, HasFeeAsset) then
+      begin
+        Count := Count + 1;
+        require(CandOut.HasInlineDatum);
+        OutAccD := CandOut.InlineDatum;
+        Inner := CandOut as Data
+      end
+    end
+  end;
+  require(Count = 1);
+  OutAccOut := Inner as TTxOut;
+  require(UnConstrTag(OutAccD) = 2);
+  OutAcc := NthField(OutAccD, 0) as TRewardAcc;
+
+  { validate_message_and_count_nodes (core/checks.ak:557-575). }
+  Count := Length(Msg);
+  require(Count >= 1);
+  First := true;
+  Prev := 0;
+  for P in Msg do
+  begin
+    Feed := PairInt(P);
+    if not First then require(Prev <= Feed);
+    Prev := Feed;
+    First := false
+  end;
+  Median := MedianFeeds(Msg);
+
+  { must_have_correct_datum, AggState side (oracle.ak:289-314). }
+  Idx := 0;
+  AggOutD := IData(0);
+  for CandOut in Ctx.TxInfo.Outputs do
+  begin
+    if IsScriptAt(CandOut.Address, OwnHash) then
+    begin
+      if OwnTokenOk(CandOut, NftPolicy, 'C3AS', '', false) then
+      begin
+        Idx := Idx + 1;
+        require(CandOut.HasInlineDatum);
+        AggOutD := CandOut.InlineDatum
+      end
+    end
+  end;
+  require(Idx = 1);
+  require(UnConstrTag(AggOutD) = 0);
+  PriceDataD := NthField(AggOutD, 0);
+  require(UnConstrTag(PriceDataD) = 2);
+  Gen := NthField(PriceDataD, 0) as TDataList;
+  require(PairKeyInt(ListAtData(Gen, 0)) = 0);
+  require(PairKeyInt(ListAtData(Gen, 1)) = 1);
+  require(PairKeyInt(ListAtData(Gen, 2)) = 2);
+  Price := PairInt(ListAtData(Gen, 0));
+  Tc := PairInt(ListAtData(Gen, 1));
+  Te := PairInt(ListAtData(Gen, 2));
+
+  { get_current_time (time.ak:11-25) + datum equalities. }
+  VR := Ctx.TxInfo.Validity as Data;
+  Bnd := BoundsOf(VR);
+  require(Bnd.LoFinite);
+  require(Bnd.HiTag = 1);
+  require(Bnd.Hi - Bnd.Lo <= St.TUAgg);
+  Current := (Bnd.Hi + Bnd.Lo) div 2;
+  require(Current = Tc);
+  require(Current = OutAcc.LastUpdate);
+  require(Te = Current + St.Liveness);
+  require(Median = Price);
+
+  { convert_reward_prices (core/checks.ak:360-400). }
+  UseNodeFee := Pr.NodeFee;
+  UsePlatFee := Pr.PlatformFee;
+  HasRate := UnConstrTag(FI.RateNft) = 0;
+  if HasRate then
+  begin
+    RateAsset := NthField(FI.RateNft, 0) as TAsset;
+    FoundRate := false;
+    RateDatumD := IData(0);
+    for In in Ctx.TxInfo.ReferenceInputs do
+    begin
+      CandOut := InOutput(In);
+      if (not FoundRate) and HasExactNft(CandOut, RateAsset.Policy, RateAsset.Name) then
+      begin
+        FoundRate := true;
+        require(CandOut.HasInlineDatum);
+        RateDatumD := CandOut.InlineDatum
+      end
+    end;
+    require(FoundRate);
+    require(UnConstrTag(RateDatumD) = 0);
+    PriceDataD := NthField(RateDatumD, 0);
+    require(UnConstrTag(PriceDataD) = 2);
+    RateGen := NthField(PriceDataD, 0) as TDataList;
+    RatePrice := PriceByKey(RateGen, 0);
+    RateTe := PriceByKey(RateGen, 2);
+    require(IsEntirelyBefore(Bnd, RateTe));
+    UseNodeFee := CeilDiv(Pr.NodeFee * RatePrice, 1000000);
+    UsePlatFee := CeilDiv(Pr.PlatformFee * RatePrice, 1000000)
+  end;
+
+  { not paused; fee net change (oracle.ak:322-330). }
+  require(UnConstrTag(St.PausedAt) = 1);
+  require(AssetOf(OutAccOut.Value, FeePolicy, FeeName) - AssetOf(OwnOut.Value, FeePolicy, FeeName) >= UseNodeFee * Count + UsePlatFee);
+
+  { check_nodes_multisig (core/multisig.ak:4-85). }
+  Allowed := St.Nodes;
+  Signers := Nil;
+  for S in Ctx.TxInfo.Signatories do Signers := Cons(S, Signers);
+  Signers := ListRev(Signers);
+  Processed := 0;
+  for P in Msg do
+  begin
+    Vkh := PairVkh(P);
+    R1 := RemoveFirstBytes(Allowed, Vkh);
+    require(R1.Found);
+    Allowed := R1.Rest;
+    R2 := RemoveFirstBytes(Signers, Vkh);
+    require(R2.Found);
+    Signers := R2.Rest;
+    Processed := Processed + 1
+  end;
+  require(Processed = Count);
+  require(Processed >= St.Required);
+
+  { check_utxo_size_safety_buffer (core/checks.ak:466-474). }
+  require(OutAccOut.Lovelace >= St.Buffer);
+
+  { check_reward_distribution (core/checks.ak:477-540): consensus fence. }
+  if Count < 4 then
+  begin
+    LoF := RoundEvenDiv(Median * (1000 - St.DivFactor), 1000);
+    HiF := RoundEvenDiv(Median * (1000 + St.DivFactor), 1000)
+  end;
+  if Count >= 4 then
+  begin
+    Q25 := Quantile100(Msg, 25);
+    Q75 := Quantile100(Msg, 75);
+    Iqr100 := Q75 - Q25;
+    LoF := RoundEvenDiv(Median * (1000 - St.DivFactor), 1000);
+    HiF := RoundEvenDiv(Median * (1000 + St.DivFactor), 1000);
+    if RoundEvenDiv(Iqr100, 100) <> 0 then
+    begin
+      LoF := RoundEvenDiv(Q25 * 100 - St.IqrMult * Iqr100, 10000);
+      HiF := RoundEvenDiv(Q75 * 100 + St.IqrMult * Iqr100, 10000)
+    end
+  end;
+  Rewarded := Nil;
+  for P in Msg do
+  begin
+    Feed := PairInt(P);
+    if (Count = 1) or ((Feed >= LoF) and (Feed <= HiF)) then
+    begin
+      Rewarded := Cons(PairVkh(P), Rewarded)
+    end
+  end;
+  Rewarded := ListRev(Rewarded);
+  if Count = 1 then
+  begin
+    Rewarded := Nil;
+    for P in Msg do Rewarded := Cons(PairVkh(P), Rewarded);
+    Rewarded := ListRev(Rewarded)
+  end;
+
+  InDist := InAcc.Dist;
+  AllowedNodes := St.Nodes;
+  for P in OutAcc.Dist do
+  begin
+    Vkh := PairVkh(P);
+    Amt := PairInt(P);
+    RA := ConsumeAllowedFeed(AllowedNodes, Vkh);
+    require(RA.Found);
+    AllowedNodes := RA.Rest;
+    Base := 0;
+    RP := RemoveFirstPair(InDist, Vkh);
+    if RP.Found then
+    begin
+      Base := RP.Amount;
+      InDist := RP.Rest
+    end;
+    ExpR := 0;
+    RR := RemoveFirstBytes(Rewarded, Vkh);
+    if RR.Found then
+    begin
+      ExpR := UseNodeFee;
+      Rewarded := RR.Rest
+    end;
+    require(Base + ExpR = Amt);
+    require(Amt > 0)
+  end;
+  require(Length(Rewarded) = 0);
+  require(Length(InDist) = 0);
+
+  { spends_one_script_utxo_with_nft (core/checks.ak:61-76): the AggState
+    continuation input spent with OdvAggregateMsg. }
+  AggCount := 0;
+  AggRefD := IData(0);
+  for In in Ctx.TxInfo.Inputs do
+  begin
+    CandOut := InOutput(In);
+    if IsScriptAtFull(CandOut.Address, OwnHash) then
+    begin
+      if HasExactNft(CandOut, NftPolicy, 'C3AS') then
+      begin
+        AggCount := AggCount + 1;
+        AggRefD := In.OutRef
+      end
+    end
+  end;
+  require(AggCount = 1);
+  PurposeD := ConstrData(1, Cons(AggRefD, Nil));
+  case TxRedeemerOf(Ctx.TxInfo, PurposeD) of
+    Some(R): require(R = ConstrData(1, Nil));
+    None: reject
+  end;
+  accept
 end.
+
+

@@ -1,212 +1,1370 @@
-(**
+(** STEAK stake chain v1 (STEAKProtocol/STEAKProtocol, OpShin/Python):
+    the StakeChainV1State spending validator with its five
+    StateRedeemer arms (stakechain_v1.py:538-728; helpers in
+    stakechain_v1.py:111-526, util.py, utils/{random,value,
+    ext_interval}.py and opshin's ledger/interval.py, std/math.py and
+    std/fractions.py at the pinned commits).
+
    unit-id: CU-114-steak-protocol
    corpus-row: CC-0114
    source-repo: STEAKProtocol/STEAKProtocol
    source-commit: aee5976e2fd2301854dfeac1c910e897de3df17d
    source-path: steak_protocol/onchain/stakechain/stakechain_v1.py
    source-sha256: 31b9aaabf08d4847dad92a9e94d1a389c4f81ade488e70c0b9a7bb7cc998fdd5
-   license: unknown
+   license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-30
-   lane: w7-cu-0114-pascard
+   date: 2026-12-09
+   lane: w4c3-cu-114-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   STEAK Protocol stake chain V1 (steak_protocol/onchain/stakechain/stakechain_v1.py,
-   module docstring :1-4) under the locked PasCard surface, spending purpose, shell 2
-   of style-guide PAS-17 (params before purpose, no era clause; the CU-103/CU-112
-   opshin sibling shape: const + datum record + action enum + case dispatch). The
-   source is an opshin proof-of-stake sidechain validator that controls the addition
-   of new blocks and the distribution of miner rewards: registered stake holders are
-   weighted-sampled into a slot leader by a seed drawn from the previous block hash,
-   the slot number and the elected leader number (compute_slot_leader :185-211),
-   blocks extend a sha2_256 hash chain (new_chain_state :135-182), and each miner
-   update distributes floor_fraction(scale_fraction(reserve, fraction_per_block))
-   stake coin out of the state output (check_correct_mine_value_update :266-284).
+   Wave 4c-3 FAITHFUL re-expression (lane w4c3) on the original wire
+   shape: the r27 recorded-gap form (unknown-predicate refusal, no
+   artifact) is retired. All five arms render: UpgradeProtocol
+   (stakechain_v1.py:538-541) checks only the upgrade owner's
+   signature (util.py owner_signed_tx: pubkey signatory or script
+   credential withdrawal). The four state-threaded arms share the
+   prelude (stakechain_v1.py:543-558): the spent chain input is the
+   input_index-th input whose out-ref is the ScriptInfo ref and the
+   only input from its address (resolve_linear_input, util.py), the
+   continuing output is the new_state_index-th output at the same
+   address and the only output there (resolve_linear_output), and
+   both the output and its inline datum serialise within 15000 bytes
+   (check_output_reasonably_sized).
 
-   Purpose: get_spending_purpose(context) (:543) makes spending the source's only
-   reachable purpose; the declared `purpose spending` clause is this surface's
-   structural form of that leg (the CU-103 reading). The opshin.std.integrity
-   import (:6) is dead in this file - check_integrity is never called - and is
-   library plumbing, not policy (the CU-103 dead-helper reading).
+   RegisterStake (:560-603): the new holder is prepended with its
+   output's stake-coin weight, its id fresh and at most 5 bytes, the
+   holder count within max_holders, the whole next state equal to
+   prev params/chain/producer with skip_holders+1 and spent_for the
+   spent ref; the holder is valid (owner signed, auth NFT present,
+   chain auth NFT matches, holder address is the params stakeholder
+   address); at least five 32-byte committed hashes; the chain value
+   grows by exactly register_fee in the stake coin except ADA may
+   grow (check_equal_except_ada_increase, utils/value.py); no holder
+   auth NFT is spent and exactly one is minted under its policy with
+   no sibling token (util.py check_mint_exactly_n_with_name).
+   DeregisterStake (:605-630): the holder at
+   stake_index_in_holder_list (or an absent holder when negative)
+   leaves the lists, skip_holders drops when the removed index was
+   skipped, the same fee growth, exactly one holder auth NFT spent
+   and one burned. UpdateStake (:632-666): the holder weight is
+   replaced by its new output amount, holder params unchanged, value
+   preserved except ADA growth, one holder spent, nothing minted
+   under the auth policy. MineBlockUpdateStake (:668-720): the mined
+   state checks (stakechain_v1.py:392-457) slot window containment
+   in the leader interval (opshin contains over the exclusive
+   make_ex_range), strictly increasing slot a multiple of
+   slot_leader_interval, block number +1, block hash
+   sha2_256(bytes_big(elected) + prev chain cbor + prev producer sig),
+   producer (redeemer sig, aux under 100 bytes cbor, sha2_256(prev
+   producer cbor)), skip reset to 0; the producer is the weighted
+   sample leader over weights[skip:] seeded by elected number,
+   block hash and new slot (utils/random.py weighted_sample over
+   sha2_256(seed)[:8] big-endian), within num_slot_leaders, its
+   secret hashes to committed_hashes[0] and its signature is
+   sha2_256(new chain cbor + secret) (util.py
+   verify_commited_signature); committed hashes shift by one with a
+   fresh 32-byte tail; the stake coin reserve pays
+   floor(fraction_per_block * reserve) out of the chain value
+   except ADA growth. Any other redeemer tag rejects at the dispatch
+   (row rej-unknown-redeemer; stakechain_v1.py:721-730).
 
-   Datum ABI: the source datum StakeChainV1State (types.py:140-150, read as context
-   at the pinned commit) carries params StakeChainV1Params (:35-62), the holder
-   registration lists, the chain state, the producer state, the skip counter and
-   the spent_for reference. This surface spells datums only as flat records, so the
-   datum is flattened to the one field any expressible guard consumes
-   (the CU-142 flattening): upgrade_approval - the upgrade-gate authority the
-   UpgradeProtocol leg's check_owner_signed_tx consumes (:541). The upgrade_approval
-   Owner (types.py:54). Its source type is Owner = Union[PubKeyCredential,
-   ScriptCredential] (types.py:4). Coarsened to PaymentKeyHash:
-   the pubkey arm maps exactly onto SignedBy, the
-   script arm (owner_signed_tx :146-147, StakingHash(owner) in tx_info.wdrl.keys())
-   has no withdrawal-map accessor and drops fail-closed (below). Every other datum
-   field feeds only inexpressible legs, so none is fabricated or relocated
-   (PAS-21(3); the CU-104/CU-113 no-landing-place wording); the flattening is a
-   wire-shape coarsening, and because the surface pins no state-equality or
-   state-thread check, the datum content the upgrade gate reads is whatever the
-   spent output carries (net relation below).
+   Wire ABI (types.py / opshin prelude at the pinned commits):
+   StakeChainV1State Constr 0 [params, holder_state, chain_state,
+   producer_state, skip_holders, spent_for]; V1 params Constr 0 with
+   12 fields (stakeholder_address, stakeholder_auth_nft, slot_length,
+   stake_coin, fraction_per_block, auth_nft, genesis_time,
+   register_fee, upgrade_approval, num_slot_leaders, max_holders,
+   slot_leader_interval); Token Constr 0 [policy_id, token_name];
+   Fraction Constr 1 [numerator, denominator]; Nothing Constr 6 [];
+   TxOutRef Constr 0 [id, idx]; SpendDatum arms therefore compare by
+   serialised equality. OutputDatum rides as opaque Data (read only
+   through equality and serialised length). Redeemer tags:
+   RegisterStake 2, DeregisterStake 3, UpdateStake 4,
+   MineBlockUpdateStake 5, UpgradeProtocol 6
+   (stakechain_v1.py:20-68).
 
-   Redeemer ABI: the source pins explicit CONSTR_IDs - RegisterStake = 2 (:16),
-   DeregisterStake = 3 (:24), UpdateStake = 4 (:33), MineBlockUpdateStake = 5
-   (:43), UpgradeProtocol = 6 (:58) - with wire positions 0 and 1 assigned to no
-   constructor of the StateRedeemer union (:61-67); opshin rejects such redeemer
-   constructors at deserialization (the source's own unknown-redeemer assert False
-   :729-730 covers every non-member). This surface binds the first declared
-   constructor to Constr 0 (PAS-18), so the enum here prepends two filler
-   constructors Reserved0/Reserved1 - names invented by this artifact, not source
-   constructors, each a fail-closed branch - which keep all five source
-   constructors at their exact source wire positions 2..6. Every source
-   constructor's landing: RegisterStake(2)/DeregisterStake(3)/UpdateStake(4)/
-   MineBlockUpdateStake(5) land on fail-closed branches and reject (fail-closed
-   liveness loss, no class loosened); UpgradeProtocol(6) lands on the one
-   expressible branch; Constr 0/1 land on fail-closed fillers and reject, matching
-   the source. The per-constructor redeemer payloads (state/holder indices, elected
-   slot leader, secret, signature, aux output datum) bind via constr
-   (CU-022 precedent) but belong to dropped legs, so they carry no
-   operands into the kept UpgradeProtocol policy.
-
-   Expressed subset - one leg: the UpgradeProtocol arm (:538-541) is exactly
-   check_owner_signed_tx(state.params.upgrade_approval, tx_info), i.e. for a
-   PubKeyCredential owner the credential hash must be a transaction signatory
-   (owner_signed_tx :144-145); that arm renders as
-   Context.Tx.SignedBy(Datum.upgrade_approval) (the FC01/CU-112 idiom). The
-   ScriptCredential arm has no surface form and is dropped fail-closed. No deadline
-   or validity guard is expressible anywhere in the source's reach: its only
-   interval use, check_slot_of_tx (:83-108), demands the whole validity range
-   inside the exclusive-bounded window make_ex_range (:70-80, FalseData on both
-   bounds) from genesis_time + slot_length * slot_number to + slot_length *
-   slot_leader_interval - interval arithmetic, a computed lower bound and an
-   upper-bound predicate are all unevidenced (PAS-10, PAS-15(11)).
-
-   Recorded capability gaps, not silences - every remaining policy leg of the four
-   stake branches is below the expressive subset. The linear state thread
-   resolve_linear_input/resolve_linear_output at redeemer-payload indices
-   (:546-556; steak_protocol/onchain/util.py:78-131), the continuing-output
-   datum resolution (:554-556)
-   and the whole-datum state equalities (:343, :384, :421, :477) have no
-   input/output-by-index accessor and no datum construction or equality form
-   (PAS-12, PAS-15(3)/(11)); check_output_reasonably_sized (:558) has no output
-   size accessor. The slot-number gates (:163-169, strictly increasing and
-   slot_leader_interval-multiple), the block-hash construction
-   sha2_256(bytes_big_from_unsigned_int(elected) + prev_state.to_cbor() +
-   producer_signature) (:172-182) and the producer commit-reveal
-   verify_commited_signature (steak_protocol/onchain/util.py:181-185: sha2_256(secret) equals the
-   committed hash and sha2_256(message + secret) the revealed signature - a hash
-   commit-reveal, no signature builtin) need byte concatenation, CBOR serialisation
-   and hashing over constructed data; the surface's only hash form is the
-   redeemer-payload Sha256 predicate (PAS-13). The slot-leader election's
-   weighted_sample over the holder weights (:185-211; utils/random) needs loops and
-   arithmetic (PAS-15(6)/(7)/(11)). The value updates - reward distribution
-   (:266-284), register-fee (:287-302), value preservation (:305-311) - need
-   fraction scaling and the multi-asset Value algebra
-   add_value/subtract_value/check_equal_except_ada_increase (PAS-15(11)/(12)). The
-   holder-list surgery (:314-452: prepend, remove-at, update-at, membership `in`,
-   the id-length <= 5, max_holders, >= 5 committed hashes and 32-byte hash length
-   bounds, and the committed-hash deque rotation slice-compare :713-717) has no
-   list type or operators on this surface (PAS-15(9)/(11)). The auth-NFT mint gates
-   check_mint_one_auth_nft/check_burn_one_auth_nft/check_no_auth_nft_mint
-   (:506-530). They run via check_mint_exactly_n_with_name
-   (steak_protocol/onchain/util.py:20); the mint map lookup by policy and name is
-   needed - PAS-11 bars invented mint accessors, and the evidenced
-   MintsExactlyOne() (FC04) is deliberately not reused: it is the minting-purpose
-   one-shot form and would fabricate quantity and policy conditions under spending
-   (the CU-103/CU-104/CU-113 wording). The stake-holder spend counters
-   (:481-503) and the holder validity checks (:111-132: owner signature, auth-NFT
-   amount == 1 in the referenced holder, chain-NFT match, address match) scan
-   inputs and outputs for token amounts - no accessor form. The aux-length gate
-   (:455-456) rides a redeemer payload with no channel (PAS-13). Assert message
-   strings are dropped (a failed require aborts; no reject channel,
-   PAS-07/PAS-15(4)).
-
-   Posture: the four stake legs are load-bearing - each authorizes a stake
-   registration, deregistration, stake update or a reward-bearing block addition -
-   so documented fail-open (PAS-19(c)) is barred; each fails closed per PAS-19(b)
-   with the CU-103 mechanism: it requires the signature of the 56-zero const
-   nobody (PAS-21(3) instantiation placeholder, not a source value), which no real
-   key satisfies. The two filler branches fail closed the same way, reproducing the
-   source's rejection of redeemer constructors 0 and 1. The UpgradeProtocol branch
-   is the expressible subset (PAS-19(a)), not a fail-closed stand-in.
-
-   Net acceptance relation against the source, on the artifact's redeemer ABI:
-   neither weaker nor stronger overall, each direction disclosed. Strictly
-   stronger: every RegisterStake/DeregisterStake/UpdateStake/MineBlockUpdateStake
-   redeemer (positions 2-5) is rejected here while the source conditionally
-   accepts, and redeemer positions 0/1 are rejected by both. Strictly weaker: a
-   transaction whose spent output carries a forged flattened datum whose
-   upgrade_approval field names the attacker's own key is accepted by the
-   UpgradeProtocol branch while the source rejects it (the source pins the datum
-   by state equality and the thread checks the artifact cannot spell); against a
-   genuine protocol-state datum with a PubKeyCredential upgrade_approval the
-   branch accepted exactly what the source accepts (retired form), and genuine state datums with
-   a ScriptCredential upgrade_approval are rejected here but accepted by the
-   source (dropped arm). All other legs add no acceptance.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-
-    RECORDED GAP (lane 88 r27 batch F1): the UpgradeProtocol arm is
-    value-proven fail-open on source-shaped scenarios (r27 battery
-    CU-114.prefail: a forged flattened datum naming the attacker's key,
-    attacker-signed, is accepted here while the source rejects it - the
-    source pins upgrade_approval through the linear state thread and the
-    whole-datum equalities, which the surface cannot spell). The honest
-    guard above spells that source check, but the operand is
-    inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery
-    refs: r27 battery CU-114.prefail (gap proof vs the current form,
-    runner reports CLAIM-NOT-VERIFIED) and CU-114.json (refusal, rows [],
-    runner reports CLAIM-VERIFIED).
+   Battery rows: acc-upgrade-owner-signed, acc-upgrade-script-owner,
+   rej-upgrade-unsigned, acc-register-stake, rej-register-duplicate-id,
+   rej-register-long-id, rej-register-fee-short, rej-register-no-auth-mint,
+   rej-register-holder-unsigned, rej-register-too-many-holders,
+   acc-deregister-stake, acc-deregister-absent-holder,
+   rej-deregister-wrong-index, rej-deregister-no-burn,
+   acc-update-stake, rej-update-params-changed,
+   rej-update-wrong-weight-claim, acc-mine-block, rej-mine-wrong-leader,
+   rej-mine-bad-secret, rej-mine-committed-shift-wrong,
+   rej-mine-slot-not-multiple, rej-mine-value-wrong,
+   rej-register-moved-funds, rej-unknown-redeemer.
 *)
 program SteakProtocol;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext;
 
 type
-  StakeChainDatum = record
-    upgrade_approval: PaymentKeyHash;
+  TDataList = list of Data;
+  TIntList = list of Integer;
+  TBytesList = list of Bytes;
+  TToken = record [constr 0]
+    Policy : Bytes;
+    Name   : Bytes;
+  end;
+  TFraction = record [constr 1]
+    Num : Integer;
+    Den : Integer;
+  end;
+  TParams = record [constr 0]
+    StakeholderAddress : Data;
+    StakeholderAuthNft : Data;
+    SlotLength         : Integer;
+    StakeCoin          : Data;
+    FractionPerBlock   : Data;
+    AuthNft            : Data;
+    GenesisTime        : Integer;
+    RegisterFee        : Integer;
+    UpgradeApproval    : Data;
+    NumSlotLeaders     : Integer;
+    MaxHolders         : Integer;
+    SlotLeaderInterval : Integer;
+  end;
+  THolderRegs = record [constr 0]
+    Weights : TIntList;
+    Ids     : TBytesList;
+  end;
+  TChainState = record [constr 0]
+    BlockNumber : Integer;
+    BlockHash   : Bytes;
+    SlotNumber  : Integer;
+  end;
+  TProducer = record [constr 0]
+    Signature : Bytes;
+    Aux       : Data;
+    PrevHash  : Bytes;
+  end;
+  TState = record [constr 0]
+    ParamsData     : Data;
+    HolderRegs     : Data;
+    ChainState     : Data;
+    ProducerState  : Data;
+    SkipHolders    : Integer;
+    SpentFor       : Data;
+  end;
+  THolderParams = record [constr 0]
+    Owner              : Data;
+    StakechainId       : Bytes;
+    ChainAuthNft       : Data;
+    StakeholderAuthNft : Data;
+  end;
+  THolderState = record [constr 0]
+    ParamsData       : Data;
+    CommittedHashes  : TBytesList;
+    Aux              : Data;
+  end;
+  TBounds = record [constr 0]
+    LoFinite    : Boolean;
+    Lo          : Integer;
+    HiTag       : Integer;
+    Hi          : Integer;
+    HiInclusive : Boolean;
   end;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+{ Item N of a Constr's fields; a missing item fails. }
+function NthField(const D: Data; const N: Integer): Data;
+var
+  X  : Data;
+  Got: Data;
+  Idx: Integer;
+begin
+  Got := IData(0);
+  Idx := 0;
+  for X in UnConstrFields(D) do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  require(Idx > N);
+  NthField := Got
+end;
+
+{ Item N of a Data list; a missing item fails. }
+function ListAtData(const L: TDataList; const N: Integer): Data;
+var
+  X  : Data;
+  Got: Data;
+  Idx: Integer;
+begin
+  Got := IData(0);
+  Idx := 0;
+  for X in L do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  require(Idx > N);
+  ListAtData := Got
+end;
+
+function IntAt(const L: TIntList; const N: Integer): Integer;
+var
+  Res: Integer;
+begin
+  Res := 0;
+  case ListAt(L, N) of
+    Some(V): Res := V;
+    None: reject
+  end;
+  IntAt := Res
+end;
+
+function BytesAt(const L: TBytesList; const N: Integer): Bytes;
+var
+  Res: Bytes;
+begin
+  Res := '';
+  case ListAt(L, N) of
+    Some(V): Res := V;
+    None: reject
+  end;
+  BytesAt := Res
+end;
+
+function ListEqInt(const A: TIntList; const B: TIntList): Boolean;
+var
+  X  : Integer;
+  Idx: Integer;
+  Ok : Boolean;
+begin
+  Ok := Length(A) = Length(B);
+  Idx := 0;
+  for X in A do
+  begin
+    if Ok then
+    begin
+      if IntAt(B, Idx) <> X then Ok := false
+    end;
+    Idx := Idx + 1
+  end;
+  ListEqInt := Ok
+end;
+
+function ListEqBytes(const A: TBytesList; const B: TBytesList): Boolean;
+var
+  X  : Bytes;
+  Idx: Integer;
+  Ok : Boolean;
+begin
+  Ok := Length(A) = Length(B);
+  Idx := 0;
+  for X in A do
+  begin
+    if Ok then
+    begin
+      if BytesAt(B, Idx) <> X then Ok := false
+    end;
+    Idx := Idx + 1
+  end;
+  ListEqBytes := Ok
+end;
+
+function ContainsBytes(const L: TBytesList; const X: Bytes): Boolean;
+var
+  Y  : Bytes;
+  Hit: Boolean;
+begin
+  Hit := false;
+  for Y in L do
+    if Y = X then Hit := true;
+  ContainsBytes := Hit
+end;
+
+function RemoveAtInt(const L: TIntList; const N: Integer): TIntList;
+var
+  X   : Integer;
+  Rest: TIntList;
+  Idx : Integer;
+begin
+  Rest := Nil;
+  Idx := 0;
+  for X in L do
+  begin
+    if Idx <> N then Rest := Cons(X, Rest);
+    Idx := Idx + 1
+  end;
+  require((N >= 0) and (N < Length(L)));
+  RemoveAtInt := ListRev(Rest)
+end;
+
+function RemoveAtBytes(const L: TBytesList; const N: Integer): TBytesList;
+var
+  X   : Bytes;
+  Rest: TBytesList;
+  Idx : Integer;
+begin
+  Rest := Nil;
+  Idx := 0;
+  for X in L do
+  begin
+    if Idx <> N then Rest := Cons(X, Rest);
+    Idx := Idx + 1
+  end;
+  require((N >= 0) and (N < Length(L)));
+  RemoveAtBytes := ListRev(Rest)
+end;
+
+function ReplaceAtInt(const L: TIntList; const N: Integer; const V: Integer): TIntList;
+var
+  X   : Integer;
+  Rest: TIntList;
+  Idx : Integer;
+begin
+  Rest := Nil;
+  Idx := 0;
+  for X in L do
+  begin
+    if Idx = N then Rest := Cons(V, Rest);
+    if Idx <> N then Rest := Cons(X, Rest);
+    Idx := Idx + 1
+  end;
+  require((N >= 0) and (N < Length(L)));
+  ReplaceAtInt := ListRev(Rest)
+end;
+
+function SubListInt(const L: TIntList; const From: Integer): TIntList;
+var
+  X   : Integer;
+  Rest: TIntList;
+  Idx : Integer;
+begin
+  Rest := Nil;
+  Idx := 0;
+  for X in L do
+  begin
+    if Idx >= From then Rest := Cons(X, Rest);
+    Idx := Idx + 1
+  end;
+  SubListInt := ListRev(Rest)
+end;
+
+function SumInt(const L: TIntList): Integer;
+var
+  X: Integer;
+  S: Integer;
+begin
+  S := 0;
+  for X in L do S := S + X;
+  SumInt := S
+end;
+
+{ floor(a / b) (opshin floor_fraction: numerator // denominator). }
+function FloorDiv(const A: Integer; const B: Integer): Integer;
+var
+  AA : Integer;
+  BB : Integer;
+  Q  : Integer;
+  Res: Integer;
+begin
+  AA := A;
+  if AA < 0 then AA := 0 - AA;
+  BB := B;
+  if BB < 0 then BB := 0 - BB;
+  Q := AA div BB;
+  Res := Q;
+  if ((A < 0) <> (B < 0)) and ((AA mod BB) <> 0) then Res := Q + 1;
+  if (A < 0) <> (B < 0) then Res := 0 - Res;
+  FloorDiv := Res
+end;
+
+{ owner_signed_tx (util.py): pubkey owner among signatories, script
+  owner among withdrawal credentials. }
+function OwnerSigned(const Tx: TTxInfo; const Owner: Data): Boolean;
+var
+  E   : Entry;
+  S   : Bytes;
+  Cred: Data;
+  Key : Bytes;
+  Ok  : Boolean;
+begin
+  Ok := false;
+  Key := '';
+  Cred := IData(0);
+  if UnConstrTag(Owner) = 0 then
+  begin
+    Key := UnBData(NthField(Owner, 0));
+    for S in Tx.Signatories do
+      if S = Key then Ok := true
+  end;
+  if UnConstrTag(Owner) = 1 then
+  begin
+    Cred := ConstrData(1, Cons(BData(UnBData(NthField(Owner, 0))), Nil));
+    for E in Tx.Withdrawals do
+      if E.Key = Cred then Ok := true
+  end;
+  OwnerSigned := Ok
+end;
+
+{ check_equal_except_ada_increase (utils/value.py) against an
+  adjusted previous value: Next equals Prev with (DPol, DName)
+  shifted by DQty (the register fee, or minus the mined
+  distribution), ADA only growing. }
+function ValueOk(const Prev: TTxOut; const Next: TTxOut; const DPol: Bytes; const DName: Bytes; const DQty: Integer): Boolean;
+var
+  E    : Entry;
+  F    : Entry;
+  Adj  : Integer;
+  AdaD : Integer;
+  Ok   : Boolean;
+begin
+  Ok := true;
+  AdaD := 0;
+  if (DPol = '') and (DName = '') then AdaD := DQty;
+  if Next.Lovelace < Prev.Lovelace + AdaD then Ok := false;
+  for E in MapEntries(Next.ValueData) do
+  begin
+    if E.Key <> '' then
+    begin
+      for F in MapEntries(E.Value) do
+      begin
+        Adj := AssetOf(Prev.Value, E.Key, F.Key);
+        if (E.Key = DPol) and (F.Key = DName) then Adj := Adj + DQty;
+        if F.Value <> Adj then Ok := false
+      end
+    end
+  end;
+  for E in MapEntries(Prev.ValueData) do
+  begin
+    if E.Key <> '' then
+    begin
+      for F in MapEntries(E.Value) do
+      begin
+        Adj := F.Value;
+        if (E.Key = DPol) and (F.Key = DName) then Adj := Adj + DQty;
+        if AssetOf(Next.Value, E.Key, F.Key) <> Adj then Ok := false
+      end
+    end
+  end;
+  ValueOk := Ok
+end;
+
+{ check_mint_exactly_n_with_name (util.py). }
+function MintExactlyOk(const Tx: TTxInfo; const N: Integer; const Pol: Bytes; const Name: Bytes): Boolean;
+var
+  E    : Entry;
+  F    : Entry;
+  Count: Integer;
+begin
+  Count := 0;
+  for E in MapEntries(Tx.MintData) do
+  begin
+    if E.Key = Pol then
+    begin
+      for F in MapEntries(E.Value) do Count := Count + 1
+    end
+  end;
+  MintExactlyOk := (MintQty(Tx, Pol, Name) = N) and (Count = 1)
+end;
+
+{ check_no_auth_nft_mint (stakechain_v1.py): the policy mints
+  nothing. }
+function NoMintPolicy(const Tx: TTxInfo; const Pol: Bytes): Boolean;
+var
+  E  : Entry;
+  Hit: Boolean;
+begin
+  Hit := false;
+  for E in MapEntries(Tx.MintData) do
+    if E.Key = Pol then Hit := true;
+  NoMintPolicy := not Hit
+end;
+
+{ number_stake_holders_spent (stakechain_v1.py). }
+function AuthSpentCount(const Tx: TTxInfo; const Pol: Bytes; const Name: Bytes): Integer;
+var
+  In: Data;
+  N : Integer;
+begin
+  N := 0;
+  for In in Tx.Inputs do N := N + AssetOf(InOutput(In).Value, Pol, Name);
+  AuthSpentCount := N
+end;
+
+{ check_valid_stake_holder (stakechain_v1.py:111-132). }
+function HolderValid(const Tx: TTxInfo; const HP: THolderParams; const HOut: TTxOut; const P: TParams): Boolean;
+var
+  AuthTok: TToken;
+  StakeTok: TToken;
+  ChainTok: TToken;
+  PrevChainTok: TToken;
+  Ok: Boolean;
+begin
+  AuthTok := HP.StakeholderAuthNft as TToken;
+  StakeTok := P.StakeholderAuthNft as TToken;
+  ChainTok := HP.ChainAuthNft as TToken;
+  PrevChainTok := P.AuthNft as TToken;
+  Ok := OwnerSigned(Tx, HP.Owner);
+  if AssetOf(HOut.Value, StakeTok.Policy, StakeTok.Name) <> 1 then Ok := false;
+  if ChainTok.Policy <> PrevChainTok.Policy then Ok := false;
+  if ChainTok.Name <> PrevChainTok.Name then Ok := false;
+  if HOut.Address <> P.StakeholderAddress then Ok := false;
+  HolderValid := Ok
+end;
+
+{ Input at index (resolve by position). }
+function InputAt(const Tx: TTxInfo; const Idx: Integer): Data;
+var
+  In : Data;
+  Got: Data;
+  Id : Integer;
+begin
+  Got := IData(0);
+  Id := 0;
+  for In in Tx.Inputs do
+  begin
+    if Id = Idx then Got := In;
+    Id := Id + 1
+  end;
+  require((Id > Idx) and (Idx >= 0));
+  InputAt := Got
+end;
+
+{ Reference input at index. }
+function RefInputAt(const Tx: TTxInfo; const Idx: Integer): Data;
+var
+  In : Data;
+  Got: Data;
+  Id : Integer;
+begin
+  Got := IData(0);
+  Id := 0;
+  for In in Tx.ReferenceInputs do
+  begin
+    if Id = Idx then Got := In;
+    Id := Id + 1
+  end;
+  require((Id > Idx) and (Idx >= 0));
+  RefInputAt := Got
+end;
+
+{ Output at index. }
+function OutputAt(const Tx: TTxInfo; const Idx: Integer): TTxOut;
+var
+  O  : TTxOut;
+  Got: Data;
+  Id : Integer;
+begin
+  Got := IData(0);
+  Id := 0;
+  for O in Tx.Outputs do
+  begin
+    if Id = Idx then Got := O as Data;
+    Id := Id + 1
+  end;
+  require((Id > Idx) and (Idx >= 0));
+  OutputAt := Got as TTxOut
+end;
+
+{ Inline datum of an output (resolve_datum_unsafe). }
+function DatumOfOut(const Out: TTxOut): Data;
+begin
+  require(Out.HasInlineDatum);
+  DatumOfOut := Out.InlineDatum
+end;
+
+{ Raw validity interval bounds. }
+function BoundsOf(const VR: Data): TBounds;
+var
+  B    : TBounds;
+  Lo   : Data;
+  Hi   : Data;
+  LoExt: Data;
+  HiExt: Data;
+begin
+  B := TBounds(false, 0, 2, 0, false);
+  Lo := NthField(VR, 0);
+  Hi := NthField(VR, 1);
+  LoExt := NthField(Lo, 0);
+  if UnConstrTag(LoExt) = 1 then
+  begin
+    B.LoFinite := true;
+    B.Lo := UnIData(NthField(LoExt, 0))
+  end;
+  HiExt := NthField(Hi, 0);
+  B.HiTag := UnConstrTag(HiExt);
+  if B.HiTag = 1 then B.Hi := UnIData(NthField(HiExt, 0));
+  B.HiInclusive := UnConstrTag(NthField(Hi, 1)) = 1;
+  BoundsOf := B
+end;
+
+{ contains(make_ex_range(ExLo, ExHi), validity) (opshin
+  interval.contains over exclusive bounds, check_slot_of_tx). }
+function SlotOk(const B: TBounds; const ExLo: Integer; const ExHi: Integer): Boolean;
+var
+  Ok: Boolean;
+begin
+  Ok := false;
+  if B.LoFinite and (B.HiTag = 1) then
+  begin
+    if B.Lo >= ExLo then
+    begin
+      if B.Hi < ExHi then Ok := true;
+      if (B.Hi = ExHi) and (not B.HiInclusive) then Ok := true
+    end
+  end;
+  SlotOk := Ok
+end;
+
+{ bytes_big_from_unsigned_int (opshin std/math.py). }
+function BytesBig(const N: Integer): Bytes;
+begin
+  BytesBig := IntegerToByteString(true, 0, N)
+end;
+
+{ random_uniform (utils/random.py). }
+function RandomUniform(const Upper: Integer; const Seed: Bytes): Integer;
+begin
+  RandomUniform := ByteStringToInteger(true, Slice(0, 8, Sha256(Seed))) mod Upper
+end;
+
+{ weighted_sample (utils/random.py). }
+function WeightedSampleSkip(const W: TIntList; const Skip: Integer; const Seed: Bytes): Integer;
+var
+  X   : Integer;
+  Upto: Integer;
+  Idx : Integer;
+  Res : Integer;
+  R   : Integer;
+  Tot : Integer;
+begin
+  Tot := 0;
+  Idx := 0;
+  for X in W do
+  begin
+    if Idx >= Skip then Tot := Tot + X;
+    Idx := Idx + 1
+  end;
+  R := RandomUniform(Tot, Seed);
+  Upto := 0;
+  Idx := 0;
+  Res := -1;
+  for X in W do
+  begin
+    if Idx >= Skip then
+    begin
+      Upto := Upto + X;
+      if (Res = -1) and (Upto >= R) then Res := Idx
+    end;
+    Idx := Idx + 1
+  end;
+  require(Res >= 0);
+  WeightedSampleSkip := Res
+end;
+
+{ compute_slot_leader (stakechain_v1.py:186-209). }
+function SlotLeaderIdx(const Skip: Integer; const Weights: TIntList; const BlockHash: Bytes; const Slot: Integer; const Elected: Integer): Integer;
+var
+  Seed: Bytes;
+  Res : Integer;
+begin
+  Seed := Append(Append(BytesBig(Elected), BlockHash), BytesBig(Slot));
+  Res := WeightedSampleSkip(Weights, Skip, Seed);
+  if Res < 0 then Res := 0;
+  SlotLeaderIdx := Res
+end;
+
+function ArmRegister(const Tx: TTxInfo; const PrevState: TState; const NextState: TState; const PrevOut: TTxOut; const NextOut: TTxOut; const NewStakeIdx: Integer): Boolean;
+var
+  PP           : TParams;
+  PrevRegs     : THolderRegs;
+  NextRegs     : THolderRegs;
+  PrevChain    : TChainState;
+  NextChain    : TChainState;
+  PrevProducer : TProducer;
+  NextProducer : TProducer;
+  StakeTok     : TToken;
+  AuthTok      : TToken;
+  Frac         : TFraction;
+  Bnd          : TBounds;
+  StakeOut     : TTxOut;
+  PrevHolderOut: TTxOut;
+  ProdHolderOut: TTxOut;
+  HolderRec    : THolderState;
+  PrevHolderRec: THolderState;
+  ProdHolderRec: THolderState;
+  HP           : THolderParams;
+  PrevHP       : THolderParams;
+  ProdHP       : THolderParams;
+  AddedWeight  : Integer;
+  AddedId      : Bytes;
+  NewWeight    : Integer;
+  SkipDelta    : Integer;
+  Idx          : Integer;
+  Dist         : Integer;
+  GenNum       : Integer;
+  GenHash      : Bytes;
+  GenChain     : TChainState;
+  LeaderIdx    : Integer;
+  H            : Bytes;
+begin
+  StakeTok := TToken('', '');
+  AuthTok := TToken('', '');
+  AddedWeight := 0;
+  AddedId := '';
+  NewWeight := 0;
+  SkipDelta := 0;
+  Idx := 0;
+  Dist := 0;
+  GenNum := 0;
+  GenHash := '';
+  LeaderIdx := 0;
+  H := '';
+  PP := PrevState.ParamsData as TParams;
+  StakeTok := PP.StakeCoin as TToken;
+  AuthTok := PP.StakeholderAuthNft as TToken;
+  PrevRegs := PrevState.HolderRegs as THolderRegs;
+  NextRegs := NextState.HolderRegs as THolderRegs;
+  PrevChain := PrevState.ChainState as TChainState;
+  NextChain := NextState.ChainState as TChainState;
+  PrevProducer := PrevState.ProducerState as TProducer;
+  NextProducer := NextState.ProducerState as TProducer;
+    { RegisterStake (stakechain_v1.py:560-603). }
+    StakeOut := OutputAt(Tx, NewStakeIdx);
+    HolderRec := DatumOfOut(StakeOut) as THolderState;
+    HP := HolderRec.ParamsData as THolderParams;
+    require(Length(NextRegs.Ids) <= PP.MaxHolders);
+    AddedWeight := AssetOf(StakeOut.Value, StakeTok.Policy, StakeTok.Name);
+    AddedId := HP.StakechainId;
+    require((not ContainsBytes(PrevRegs.Ids, AddedId)) and (Length(AddedId) <= 5) and (ListEqInt(NextRegs.Weights, Cons(AddedWeight, PrevRegs.Weights))) and (ListEqBytes(NextRegs.Ids, Cons(AddedId, PrevRegs.Ids))) and (Serialise(NextState.ChainState) = Serialise(PrevState.ChainState)) and (Serialise(NextState.ProducerState) = Serialise(PrevState.ProducerState)) and (NextState.SkipHolders = PrevState.SkipHolders + 1) and (HolderValid(Tx, HP, StakeOut, PP)) and (Length(HolderRec.CommittedHashes) >= 5));
+    Idx := 0;
+    for H in HolderRec.CommittedHashes do
+    begin
+      require(Length(H) = 32);
+      Idx := Idx + 1
+    end;
+    require((ValueOk(PrevOut, NextOut, StakeTok.Policy, StakeTok.Name, PP.RegisterFee)) and (AuthSpentCount(Tx, AuthTok.Policy, AuthTok.Name) = 0) and (MintExactlyOk(Tx, 1, AuthTok.Policy, AuthTok.Name)));
+  ArmRegister := true
+end;
+
+function ArmDeregister(const Tx: TTxInfo; const PrevState: TState; const NextState: TState; const PrevOut: TTxOut; const NextOut: TTxOut; const OldStakeIdx: Integer; const HolderIdx: Integer): Boolean;
+var
+  PP           : TParams;
+  PrevRegs     : THolderRegs;
+  NextRegs     : THolderRegs;
+  PrevChain    : TChainState;
+  NextChain    : TChainState;
+  PrevProducer : TProducer;
+  NextProducer : TProducer;
+  StakeTok     : TToken;
+  AuthTok      : TToken;
+  Frac         : TFraction;
+  Bnd          : TBounds;
+  StakeOut     : TTxOut;
+  PrevHolderOut: TTxOut;
+  ProdHolderOut: TTxOut;
+  HolderRec    : THolderState;
+  PrevHolderRec: THolderState;
+  ProdHolderRec: THolderState;
+  HP           : THolderParams;
+  PrevHP       : THolderParams;
+  ProdHP       : THolderParams;
+  AddedWeight  : Integer;
+  AddedId      : Bytes;
+  NewWeight    : Integer;
+  SkipDelta    : Integer;
+  Idx          : Integer;
+  Dist         : Integer;
+  GenNum       : Integer;
+  GenHash      : Bytes;
+  GenChain     : TChainState;
+  LeaderIdx    : Integer;
+  H            : Bytes;
+begin
+  StakeTok := TToken('', '');
+  AuthTok := TToken('', '');
+  AddedWeight := 0;
+  AddedId := '';
+  NewWeight := 0;
+  SkipDelta := 0;
+  Idx := 0;
+  Dist := 0;
+  GenNum := 0;
+  GenHash := '';
+  LeaderIdx := 0;
+  H := '';
+  PP := PrevState.ParamsData as TParams;
+  StakeTok := PP.StakeCoin as TToken;
+  AuthTok := PP.StakeholderAuthNft as TToken;
+  PrevRegs := PrevState.HolderRegs as THolderRegs;
+  NextRegs := NextState.HolderRegs as THolderRegs;
+  PrevChain := PrevState.ChainState as TChainState;
+  NextChain := NextState.ChainState as TChainState;
+  PrevProducer := PrevState.ProducerState as TProducer;
+  NextProducer := NextState.ProducerState as TProducer;
+    { DeregisterStake (stakechain_v1.py:605-630). }
+    PrevHolderOut := InOutput(InputAt(Tx, OldStakeIdx));
+    HolderRec := DatumOfOut(PrevHolderOut) as THolderState;
+    HP := HolderRec.ParamsData as THolderParams;
+    SkipDelta := 0;
+    if HolderIdx >= 0 then
+    begin
+      require((BytesAt(PrevRegs.Ids, HolderIdx) = HP.StakechainId) and (ListEqInt(NextRegs.Weights, RemoveAtInt(PrevRegs.Weights, HolderIdx))) and (ListEqBytes(NextRegs.Ids, RemoveAtBytes(PrevRegs.Ids, HolderIdx))));
+      if HolderIdx < PrevState.SkipHolders then SkipDelta := 1
+    end;
+    if HolderIdx < 0 then
+    begin
+      require((not ContainsBytes(PrevRegs.Ids, HP.StakechainId)) and (ListEqInt(NextRegs.Weights, PrevRegs.Weights)));
+      require(ListEqBytes(NextRegs.Ids, PrevRegs.Ids))
+    end;
+    require((Serialise(NextState.ChainState) = Serialise(PrevState.ChainState)) and (Serialise(NextState.ProducerState) = Serialise(PrevState.ProducerState)) and (NextState.SkipHolders = PrevState.SkipHolders - SkipDelta) and (HolderValid(Tx, HP, PrevHolderOut, PP)) and (ValueOk(PrevOut, NextOut, StakeTok.Policy, StakeTok.Name, PP.RegisterFee)) and (AuthSpentCount(Tx, AuthTok.Policy, AuthTok.Name) = 1) and (MintExactlyOk(Tx, 0 - 1, AuthTok.Policy, AuthTok.Name)));
+  ArmDeregister := true
+end;
+
+function ArmUpdate(const Tx: TTxInfo; const PrevState: TState; const NextState: TState; const PrevOut: TTxOut; const NextOut: TTxOut; const OldStakeIdx: Integer; const NewStakeIdx: Integer; const HolderIdx: Integer): Boolean;
+var
+  PP           : TParams;
+  PrevRegs     : THolderRegs;
+  NextRegs     : THolderRegs;
+  PrevChain    : TChainState;
+  NextChain    : TChainState;
+  PrevProducer : TProducer;
+  NextProducer : TProducer;
+  StakeTok     : TToken;
+  AuthTok      : TToken;
+  Frac         : TFraction;
+  Bnd          : TBounds;
+  StakeOut     : TTxOut;
+  PrevHolderOut: TTxOut;
+  ProdHolderOut: TTxOut;
+  HolderRec    : THolderState;
+  PrevHolderRec: THolderState;
+  ProdHolderRec: THolderState;
+  HP           : THolderParams;
+  PrevHP       : THolderParams;
+  ProdHP       : THolderParams;
+  AddedWeight  : Integer;
+  AddedId      : Bytes;
+  NewWeight    : Integer;
+  SkipDelta    : Integer;
+  Idx          : Integer;
+  Dist         : Integer;
+  GenNum       : Integer;
+  GenHash      : Bytes;
+  GenChain     : TChainState;
+  LeaderIdx    : Integer;
+  H            : Bytes;
+begin
+  StakeTok := TToken('', '');
+  AuthTok := TToken('', '');
+  AddedWeight := 0;
+  AddedId := '';
+  NewWeight := 0;
+  SkipDelta := 0;
+  Idx := 0;
+  Dist := 0;
+  GenNum := 0;
+  GenHash := '';
+  LeaderIdx := 0;
+  H := '';
+  PP := PrevState.ParamsData as TParams;
+  StakeTok := PP.StakeCoin as TToken;
+  AuthTok := PP.StakeholderAuthNft as TToken;
+  PrevRegs := PrevState.HolderRegs as THolderRegs;
+  NextRegs := NextState.HolderRegs as THolderRegs;
+  PrevChain := PrevState.ChainState as TChainState;
+  NextChain := NextState.ChainState as TChainState;
+  PrevProducer := PrevState.ProducerState as TProducer;
+  NextProducer := NextState.ProducerState as TProducer;
+    { UpdateStake (stakechain_v1.py:632-666). }
+    PrevHolderOut := InOutput(InputAt(Tx, OldStakeIdx));
+    StakeOut := OutputAt(Tx, NewStakeIdx);
+    PrevHolderRec := DatumOfOut(PrevHolderOut) as THolderState;
+    HolderRec := DatumOfOut(StakeOut) as THolderState;
+    PrevHP := PrevHolderRec.ParamsData as THolderParams;
+    HP := HolderRec.ParamsData as THolderParams;
+    require((HolderIdx >= 0) and (HolderIdx < Length(PrevRegs.Ids)) and (BytesAt(PrevRegs.Ids, HolderIdx) = PrevHP.StakechainId));
+    NewWeight := AssetOf(StakeOut.Value, StakeTok.Policy, StakeTok.Name);
+    require((ListEqInt(NextRegs.Weights, ReplaceAtInt(PrevRegs.Weights, HolderIdx, NewWeight))) and (ListEqBytes(NextRegs.Ids, PrevRegs.Ids)) and (Serialise(NextState.ChainState) = Serialise(PrevState.ChainState)) and (Serialise(NextState.ProducerState) = Serialise(PrevState.ProducerState)) and (NextState.SkipHolders = PrevState.SkipHolders) and (HolderValid(Tx, PrevHP, PrevHolderOut, PP)) and (HolderValid(Tx, HP, StakeOut, PP)) and (Serialise(PrevHolderRec.ParamsData) = Serialise(HolderRec.ParamsData)) and (ValueOk(PrevOut, NextOut, StakeTok.Policy, StakeTok.Name, 0)) and (AuthSpentCount(Tx, AuthTok.Policy, AuthTok.Name) = 1) and (NoMintPolicy(Tx, AuthTok.Policy)));
+  ArmUpdate := true
+end;
+
+function MineRegsOk(const Tx: TTxInfo; const PrevState: TState; const NextState: TState; const PrevOut: TTxOut; const NextOut: TTxOut; const OldStakeIdx: Integer; const NewStakeIdx: Integer; const HolderIdx: Integer; const ProdRefIdx: Integer; const Elected: Integer; const Secret: Bytes; const Sig: Bytes; const AuxD: Data): Boolean;
+var
+  PP           : TParams;
+  PrevRegs     : THolderRegs;
+  NextRegs     : THolderRegs;
+  PrevChain    : TChainState;
+  NextChain    : TChainState;
+  PrevProducer : TProducer;
+  NextProducer : TProducer;
+  StakeTok     : TToken;
+  AuthTok      : TToken;
+  Frac         : TFraction;
+  Bnd          : TBounds;
+  StakeOut     : TTxOut;
+  PrevHolderOut: TTxOut;
+  ProdHolderOut: TTxOut;
+  HolderRec    : THolderState;
+  PrevHolderRec: THolderState;
+  ProdHolderRec: THolderState;
+  HP           : THolderParams;
+  PrevHP       : THolderParams;
+  ProdHP       : THolderParams;
+  AddedWeight  : Integer;
+  AddedId      : Bytes;
+  NewWeight    : Integer;
+  SkipDelta    : Integer;
+  Idx          : Integer;
+  Dist         : Integer;
+  GenNum       : Integer;
+  GenHash      : Bytes;
+  GenChain     : TChainState;
+  LeaderIdx    : Integer;
+  H            : Bytes;
+begin
+  StakeTok := TToken('', '');
+  AuthTok := TToken('', '');
+  AddedWeight := 0;
+  AddedId := '';
+  NewWeight := 0;
+  SkipDelta := 0;
+  Idx := 0;
+  Dist := 0;
+  GenNum := 0;
+  GenHash := '';
+  LeaderIdx := 0;
+  H := '';
+  PP := PrevState.ParamsData as TParams;
+  StakeTok := PP.StakeCoin as TToken;
+  AuthTok := PP.StakeholderAuthNft as TToken;
+  PrevRegs := PrevState.HolderRegs as THolderRegs;
+  NextRegs := NextState.HolderRegs as THolderRegs;
+  PrevChain := PrevState.ChainState as TChainState;
+  NextChain := NextState.ChainState as TChainState;
+  PrevProducer := PrevState.ProducerState as TProducer;
+  NextProducer := NextState.ProducerState as TProducer;
+    { MineBlockUpdateStake (stakechain_v1.py:668-720). }
+    PrevHolderOut := InOutput(InputAt(Tx, OldStakeIdx));
+    StakeOut := OutputAt(Tx, NewStakeIdx);
+    PrevHolderRec := DatumOfOut(PrevHolderOut) as THolderState;
+    HolderRec := DatumOfOut(StakeOut) as THolderState;
+    PrevHP := PrevHolderRec.ParamsData as THolderParams;
+    HP := HolderRec.ParamsData as THolderParams;
+    require((HolderIdx >= 0) and (HolderIdx < Length(PrevRegs.Ids)) and (BytesAt(PrevRegs.Ids, HolderIdx) = PrevHP.StakechainId));
+    NewWeight := AssetOf(StakeOut.Value, StakeTok.Policy, StakeTok.Name);
+    require((ListEqInt(NextRegs.Weights, ReplaceAtInt(PrevRegs.Weights, HolderIdx, NewWeight))) and (ListEqBytes(NextRegs.Ids, PrevRegs.Ids)) and (Length(Serialise(AuxD)) < 100));
+  MineRegsOk := true
+end;
+
+function MineChainOk(const Tx: TTxInfo; const PrevState: TState; const NextState: TState; const PrevOut: TTxOut; const NextOut: TTxOut; const OldStakeIdx: Integer; const NewStakeIdx: Integer; const HolderIdx: Integer; const ProdRefIdx: Integer; const Elected: Integer; const Secret: Bytes; const Sig: Bytes; const AuxD: Data): Boolean;
+var
+  PP           : TParams;
+  PrevRegs     : THolderRegs;
+  NextRegs     : THolderRegs;
+  PrevChain    : TChainState;
+  NextChain    : TChainState;
+  PrevProducer : TProducer;
+  NextProducer : TProducer;
+  StakeTok     : TToken;
+  AuthTok      : TToken;
+  Frac         : TFraction;
+  Bnd          : TBounds;
+  StakeOut     : TTxOut;
+  PrevHolderOut: TTxOut;
+  ProdHolderOut: TTxOut;
+  HolderRec    : THolderState;
+  PrevHolderRec: THolderState;
+  ProdHolderRec: THolderState;
+  HP           : THolderParams;
+  PrevHP       : THolderParams;
+  ProdHP       : THolderParams;
+  AddedWeight  : Integer;
+  AddedId      : Bytes;
+  NewWeight    : Integer;
+  SkipDelta    : Integer;
+  Idx          : Integer;
+  Dist         : Integer;
+  GenNum       : Integer;
+  GenHash      : Bytes;
+  GenChain     : TChainState;
+  LeaderIdx    : Integer;
+  H            : Bytes;
+begin
+  StakeTok := TToken('', '');
+  AuthTok := TToken('', '');
+  AddedWeight := 0;
+  AddedId := '';
+  NewWeight := 0;
+  SkipDelta := 0;
+  Idx := 0;
+  Dist := 0;
+  GenNum := 0;
+  GenHash := '';
+  LeaderIdx := 0;
+  H := '';
+  PP := PrevState.ParamsData as TParams;
+  StakeTok := PP.StakeCoin as TToken;
+  AuthTok := PP.StakeholderAuthNft as TToken;
+  PrevRegs := PrevState.HolderRegs as THolderRegs;
+  NextRegs := NextState.HolderRegs as THolderRegs;
+  PrevChain := PrevState.ChainState as TChainState;
+  NextChain := NextState.ChainState as TChainState;
+  PrevProducer := PrevState.ProducerState as TProducer;
+  NextProducer := NextState.ProducerState as TProducer;
+    Bnd := BoundsOf(Tx.Validity as Data);
+    require(SlotOk(Bnd, PP.GenesisTime + PP.SlotLength * NextChain.SlotNumber,
+      PP.GenesisTime + PP.SlotLength * NextChain.SlotNumber + PP.SlotLength * PP.SlotLeaderInterval));
+    require((NextChain.SlotNumber > PrevChain.SlotNumber) and (NextChain.SlotNumber mod PP.SlotLeaderInterval = 0));
+    GenNum := PrevChain.BlockNumber + 1;
+    GenHash := Sha256(Append(Append(BytesBig(Elected), Serialise(PrevChain)), PrevProducer.Signature));
+    GenChain := TChainState(GenNum, GenHash, NextChain.SlotNumber);
+    require((NextChain.BlockNumber = GenNum) and (NextChain.BlockHash = GenHash) and (NextProducer.Signature = Sig) and (Serialise(NextProducer.Aux) = Serialise(AuxD)) and (NextProducer.PrevHash = Sha256(Serialise(PrevProducer))) and (NextState.SkipHolders = 0));
+  MineChainOk := true
+end;
+
+function MineProducerOk(const Tx: TTxInfo; const PrevState: TState; const NextState: TState; const PrevOut: TTxOut; const NextOut: TTxOut; const OldStakeIdx: Integer; const NewStakeIdx: Integer; const HolderIdx: Integer; const ProdRefIdx: Integer; const Elected: Integer; const Secret: Bytes; const Sig: Bytes; const AuxD: Data): Boolean;
+var
+  PP           : TParams;
+  PrevRegs     : THolderRegs;
+  NextRegs     : THolderRegs;
+  PrevChain    : TChainState;
+  NextChain    : TChainState;
+  PrevProducer : TProducer;
+  NextProducer : TProducer;
+  StakeTok     : TToken;
+  AuthTok      : TToken;
+  Frac         : TFraction;
+  Bnd          : TBounds;
+  StakeOut     : TTxOut;
+  PrevHolderOut: TTxOut;
+  ProdHolderOut: TTxOut;
+  HolderRec    : THolderState;
+  PrevHolderRec: THolderState;
+  ProdHolderRec: THolderState;
+  HP           : THolderParams;
+  PrevHP       : THolderParams;
+  ProdHP       : THolderParams;
+  AddedWeight  : Integer;
+  AddedId      : Bytes;
+  NewWeight    : Integer;
+  SkipDelta    : Integer;
+  Idx          : Integer;
+  Dist         : Integer;
+  GenNum       : Integer;
+  GenHash      : Bytes;
+  GenChain     : TChainState;
+  LeaderIdx    : Integer;
+  H            : Bytes;
+begin
+  StakeTok := TToken('', '');
+  AuthTok := TToken('', '');
+  AddedWeight := 0;
+  AddedId := '';
+  NewWeight := 0;
+  SkipDelta := 0;
+  Idx := 0;
+  Dist := 0;
+  GenNum := 0;
+  GenHash := '';
+  LeaderIdx := 0;
+  H := '';
+  PP := PrevState.ParamsData as TParams;
+  StakeTok := PP.StakeCoin as TToken;
+  AuthTok := PP.StakeholderAuthNft as TToken;
+  PrevRegs := PrevState.HolderRegs as THolderRegs;
+  NextRegs := NextState.HolderRegs as THolderRegs;
+  PrevChain := PrevState.ChainState as TChainState;
+  NextChain := NextState.ChainState as TChainState;
+  PrevProducer := PrevState.ProducerState as TProducer;
+  NextProducer := NextState.ProducerState as TProducer;
+  GenNum := PrevChain.BlockNumber + 1;
+  GenHash := Sha256(Append(Append(BytesBig(Elected), Serialise(PrevChain)), PrevProducer.Signature));
+  GenChain := TChainState(GenNum, GenHash, NextChain.SlotNumber);
+  PrevHolderOut := InOutput(InputAt(Tx, OldStakeIdx));
+  StakeOut := OutputAt(Tx, NewStakeIdx);
+  PrevHolderRec := DatumOfOut(PrevHolderOut) as THolderState;
+  HolderRec := DatumOfOut(StakeOut) as THolderState;
+  PrevHP := PrevHolderRec.ParamsData as THolderParams;
+  HP := HolderRec.ParamsData as THolderParams;
+    ProdHolderOut := InOutput(RefInputAt(Tx, ProdRefIdx));
+    ProdHolderRec := DatumOfOut(ProdHolderOut) as THolderState;
+    ProdHP := ProdHolderRec.ParamsData as THolderParams;
+    require(HolderValid(Tx, ProdHP, ProdHolderOut, PP));
+    LeaderIdx := SlotLeaderIdx(PrevState.SkipHolders, PrevRegs.Weights, PrevChain.BlockHash, NextChain.SlotNumber, Elected);
+    require((ProdHP.StakechainId = BytesAt(PrevRegs.Ids, LeaderIdx)) and (Elected <= PP.NumSlotLeaders) and (Sha256(Secret) = BytesAt(ProdHolderRec.CommittedHashes, 0)) and (Sha256(Append(Serialise(GenChain), Secret)) = Sig) and (HolderValid(Tx, PrevHP, PrevHolderOut, PP)) and (HolderValid(Tx, HP, StakeOut, PP)) and (Serialise(PrevHolderRec.ParamsData) = Serialise(HolderRec.ParamsData)) and (Length(PrevHolderRec.CommittedHashes) = Length(HolderRec.CommittedHashes)) and (Length(HolderRec.CommittedHashes) >= 1));
+  MineProducerOk := true
+end;
+
+function MineRestOk(const Tx: TTxInfo; const PrevState: TState; const NextState: TState; const PrevOut: TTxOut; const NextOut: TTxOut; const OldStakeIdx: Integer; const NewStakeIdx: Integer; const HolderIdx: Integer; const ProdRefIdx: Integer; const Elected: Integer; const Secret: Bytes; const Sig: Bytes; const AuxD: Data): Boolean;
+var
+  PP           : TParams;
+  PrevRegs     : THolderRegs;
+  NextRegs     : THolderRegs;
+  PrevChain    : TChainState;
+  NextChain    : TChainState;
+  PrevProducer : TProducer;
+  NextProducer : TProducer;
+  StakeTok     : TToken;
+  AuthTok      : TToken;
+  Frac         : TFraction;
+  Bnd          : TBounds;
+  StakeOut     : TTxOut;
+  PrevHolderOut: TTxOut;
+  ProdHolderOut: TTxOut;
+  HolderRec    : THolderState;
+  PrevHolderRec: THolderState;
+  ProdHolderRec: THolderState;
+  HP           : THolderParams;
+  PrevHP       : THolderParams;
+  ProdHP       : THolderParams;
+  AddedWeight  : Integer;
+  AddedId      : Bytes;
+  NewWeight    : Integer;
+  SkipDelta    : Integer;
+  Idx          : Integer;
+  Dist         : Integer;
+  GenNum       : Integer;
+  GenHash      : Bytes;
+  GenChain     : TChainState;
+  LeaderIdx    : Integer;
+  H            : Bytes;
+begin
+  StakeTok := TToken('', '');
+  AuthTok := TToken('', '');
+  AddedWeight := 0;
+  AddedId := '';
+  NewWeight := 0;
+  SkipDelta := 0;
+  Idx := 0;
+  Dist := 0;
+  GenNum := 0;
+  GenHash := '';
+  LeaderIdx := 0;
+  H := '';
+  PP := PrevState.ParamsData as TParams;
+  StakeTok := PP.StakeCoin as TToken;
+  AuthTok := PP.StakeholderAuthNft as TToken;
+  PrevRegs := PrevState.HolderRegs as THolderRegs;
+  NextRegs := NextState.HolderRegs as THolderRegs;
+  PrevChain := PrevState.ChainState as TChainState;
+  NextChain := NextState.ChainState as TChainState;
+  PrevProducer := PrevState.ProducerState as TProducer;
+  NextProducer := NextState.ProducerState as TProducer;
+  PrevHolderOut := InOutput(InputAt(Tx, OldStakeIdx));
+  StakeOut := OutputAt(Tx, NewStakeIdx);
+  PrevHolderRec := DatumOfOut(PrevHolderOut) as THolderState;
+  HolderRec := DatumOfOut(StakeOut) as THolderState;
+  PrevHP := PrevHolderRec.ParamsData as THolderParams;
+  HP := HolderRec.ParamsData as THolderParams;
+    Idx := 0;
+    for H in PrevHolderRec.CommittedHashes do
+    begin
+      if Idx >= 1 then require(H = BytesAt(HolderRec.CommittedHashes, Idx - 1));
+      Idx := Idx + 1
+    end;
+    require(Length(BytesAt(HolderRec.CommittedHashes, Length(HolderRec.CommittedHashes) - 1)) = 32);
+    Frac := PP.FractionPerBlock as TFraction;
+    Dist := FloorDiv(Frac.Num * AssetOf(PrevOut.Value, StakeTok.Policy, StakeTok.Name), Frac.Den);
+    require((ValueOk(PrevOut, NextOut, StakeTok.Policy, StakeTok.Name, 0 - Dist)) and (NoMintPolicy(Tx, AuthTok.Policy)) and (AuthSpentCount(Tx, AuthTok.Policy, AuthTok.Name) = 1));
+  MineRestOk := true
+end;
+
+function ArmMine(const Tx: TTxInfo; const PrevState: TState; const NextState: TState; const PrevOut: TTxOut; const NextOut: TTxOut; const OldStakeIdx: Integer; const NewStakeIdx: Integer; const HolderIdx: Integer; const ProdRefIdx: Integer; const Elected: Integer; const Secret: Bytes; const Sig: Bytes; const AuxD: Data): Boolean;
+begin
+  ArmMine := MineRegsOk(Tx, PrevState, NextState, PrevOut, NextOut, OldStakeIdx, NewStakeIdx, HolderIdx, ProdRefIdx, Elected, Secret, Sig, AuxD) and
+    MineChainOk(Tx, PrevState, NextState, PrevOut, NextOut, OldStakeIdx, NewStakeIdx, HolderIdx, ProdRefIdx, Elected, Secret, Sig, AuxD) and
+    MineProducerOk(Tx, PrevState, NextState, PrevOut, NextOut, OldStakeIdx, NewStakeIdx, HolderIdx, ProdRefIdx, Elected, Secret, Sig, AuxD) and
+    MineRestOk(Tx, PrevState, NextState, PrevOut, NextOut, OldStakeIdx, NewStakeIdx, HolderIdx, ProdRefIdx, Elected, Secret, Sig, AuxD)
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: StakeChainDatum;
+  Spend       : TSpendingScript;
+  RedD        : Data;
+  Tag         : Integer;
+  PrevState   : TState;
+  NextState   : TState;
+  PP          : TParams;
+  PrevRegs    : THolderRegs;
+  NextRegs    : THolderRegs;
+  PrevChain   : TChainState;
+  NextChain   : TChainState;
+  PrevProducer: TProducer;
+  NextProducer: TProducer;
+  PrevIn      : Data;
+  PrevOut     : TTxOut;
+  NextOut     : TTxOut;
+  StakeOut    : TTxOut;
+  PrevHolderOut: TTxOut;
+  ProdHolderOut: TTxOut;
+  HolderRec   : THolderState;
+  PrevHolderRec: THolderState;
+  NextHolderRec: THolderState;
+  ProdHolderRec: THolderState;
+  HP          : THolderParams;
+  PrevHP      : THolderParams;
+  NextHP      : THolderParams;
+  ProdHP      : THolderParams;
+  StakeTok    : TToken;
+  AuthTok     : TToken;
+  Frac        : TFraction;
+  Bnd         : TBounds;
+  In          : Data;
+  O           : TTxOut;
+  OldStateIdx : Integer;
+  NewStateIdx : Integer;
+  NewStakeIdx : Integer;
+  OldStakeIdx : Integer;
+  HolderIdx   : Integer;
+  ProdRefIdx  : Integer;
+  Elected     : Integer;
+  Secret      : Bytes;
+  Sig         : Bytes;
+  AuxD        : Data;
+  AddedWeight : Integer;
+  AddedId     : Bytes;
+  NewWeight   : Integer;
+  SkipDelta   : Integer;
+  DesiredSkip : Integer;
+  Count       : Integer;
+  Idx         : Integer;
+  Dist        : Integer;
+  GenNum      : Integer;
+  GenHash     : Bytes;
+  GenChain    : TChainState;
+  LeaderIdx   : Integer;
+  H           : Bytes;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as StakeChainDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 2:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 3:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 4:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 5:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 6:
-      require(SignedBy(ctx.TxInfo, D.upgrade_approval));
-      require(UpgradeApprovalPinnedByLinearStateThread(ctx.TxInfo, D.upgrade_approval));
-      accept;
+  Tag := 0;
+  OldStateIdx := 0;
+  NewStateIdx := 0;
+  NewStakeIdx := 0;
+  OldStakeIdx := 0;
+  HolderIdx := 0;
+  ProdRefIdx := 0;
+  Elected := 0;
+  Secret := '';
+  Sig := '';
+  AuxD := IData(0);
+  AddedWeight := 0;
+  AddedId := '';
+  NewWeight := 0;
+  SkipDelta := 0;
+  DesiredSkip := 0;
+  Count := 0;
+  Idx := 0;
+  Dist := 0;
+  GenNum := 0;
+  GenHash := '';
+  LeaderIdx := 0;
+  H := '';
+  StakeTok := TToken('', '');
+  AuthTok := TToken('', '');
+  PrevIn := IData(0);
+  RedD := Ctx.Redeemer as Data;
+  Tag := UnConstrTag(RedD);
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  PrevState := (Spend.Datum as Data) as TState;
+  PP := PrevState.ParamsData as TParams;
+  StakeTok := PP.StakeCoin as TToken;
+  AuthTok := PP.StakeholderAuthNft as TToken;
+  PrevRegs := PrevState.HolderRegs as THolderRegs;
+  PrevChain := PrevState.ChainState as TChainState;
+  PrevProducer := PrevState.ProducerState as TProducer;
+
+  if Tag = 6 then
+  begin
+    { UpgradeProtocol (stakechain_v1.py:538-541). }
+    require(OwnerSigned(Ctx.TxInfo, PP.UpgradeApproval));
+    accept
   end;
+
+  require((Tag = 2) or (Tag = 3) or (Tag = 4) or (Tag = 5));
+
+  { Shared prelude (stakechain_v1.py:543-558). }
+  if Tag = 2 then
+  begin
+    OldStateIdx := UnIData(NthField(RedD, 0));
+    NewStateIdx := UnIData(NthField(RedD, 1));
+    NewStakeIdx := UnIData(NthField(RedD, 2))
+  end;
+  if Tag = 3 then
+  begin
+    OldStateIdx := UnIData(NthField(RedD, 0));
+    NewStateIdx := UnIData(NthField(RedD, 1));
+    OldStakeIdx := UnIData(NthField(RedD, 2));
+    HolderIdx := UnIData(NthField(RedD, 3))
+  end;
+  if Tag = 4 then
+  begin
+    OldStateIdx := UnIData(NthField(RedD, 0));
+    NewStateIdx := UnIData(NthField(RedD, 1));
+    OldStakeIdx := UnIData(NthField(RedD, 2));
+    NewStakeIdx := UnIData(NthField(RedD, 3));
+    HolderIdx := UnIData(NthField(RedD, 4))
+  end;
+  if Tag = 5 then
+  begin
+    OldStateIdx := UnIData(NthField(RedD, 0));
+    NewStateIdx := UnIData(NthField(RedD, 1));
+    ProdRefIdx := UnIData(NthField(RedD, 2));
+    Elected := UnIData(NthField(RedD, 3));
+    Secret := UnBData(NthField(RedD, 4));
+    Sig := UnBData(NthField(RedD, 5));
+    AuxD := NthField(RedD, 6);
+    OldStakeIdx := UnIData(NthField(RedD, 7));
+    NewStakeIdx := UnIData(NthField(RedD, 8));
+    HolderIdx := UnIData(NthField(RedD, 9))
+  end;
+
+
+
+
+
+
+
+  PrevIn := InputAt(Ctx.TxInfo, OldStateIdx);
+  require(PrevIn.OutRef = Spend.TxOutRef);
+  PrevOut := InOutput(PrevIn);
+  Count := 0;
+  for In in Ctx.TxInfo.Inputs do
+  begin
+    if InOutput(In).Address = PrevOut.Address then Count := Count + 1
+  end;
+  require(Count = 1);
+  NextOut := OutputAt(Ctx.TxInfo, NewStateIdx);
+  require(NextOut.Address = PrevOut.Address);
+  Count := 0;
+  for O in Ctx.TxInfo.Outputs do
+  begin
+    if O.Address = PrevOut.Address then Count := Count + 1
+  end;
+  require(Count = 1);
+  NextState := DatumOfOut(NextOut) as TState;
+  NextRegs := NextState.HolderRegs as THolderRegs;
+  NextChain := NextState.ChainState as TChainState;
+  NextProducer := NextState.ProducerState as TProducer;
+  require((Length(Serialise(NextOut as Data)) <= 15000) and (Length(Serialise(DatumOfOut(NextOut))) <= 15000) and (Serialise(NextState.ParamsData) = Serialise(PrevState.ParamsData)) and (Serialise(NextState.SpentFor) = Serialise(Spend.TxOutRef as Data)));
+
+  if Tag = 2 then
+  begin
+    require(ArmRegister(Ctx.TxInfo, PrevState, NextState, PrevOut, NextOut, NewStakeIdx));
+    accept
+  end;
+  if Tag = 3 then
+  begin
+    require(ArmDeregister(Ctx.TxInfo, PrevState, NextState, PrevOut, NextOut, OldStakeIdx, HolderIdx));
+    accept
+  end;
+  if Tag = 4 then
+  begin
+    require(ArmUpdate(Ctx.TxInfo, PrevState, NextState, PrevOut, NextOut, OldStakeIdx, NewStakeIdx, HolderIdx));
+    accept
+  end;
+  if Tag = 5 then
+  begin
+    require(ArmMine(Ctx.TxInfo, PrevState, NextState, PrevOut, NextOut, OldStakeIdx, NewStakeIdx, HolderIdx, ProdRefIdx, Elected, Secret, Sig, AuxD));
+    accept
+  end;
+
+  reject
 end.
+
+

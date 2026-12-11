@@ -45,6 +45,8 @@
 - mechanical state: refused-located-gap
 - diagnostic: KARD-E2905 line 239, column 5-line 239, column 41: unknown function `NodeMultisigAuthorizesSettingsUpdate`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
 
+- Lane w4c3 (Wave 4c-3 FAITHFUL): `_build/default/src/pascard/pascard_main.exe check CU-059-charli3-pull-oracle-contracts.pascard` exit 0; compile at default and -O1 with --params r37-batteries/CU-059.params.json exit 0; live battery r37-batteries/CU-059.json via scripts/test/pascard/run_battery.py (pinned pluc, 25 rows: rows acc-aggregate-odd-median, acc-aggregate-rate-conversion, acc-aggregate-single-node and acc-aggregate-divergency-outlier accept at default and -O1; rows rej-aggregate-wrong-median, rej-aggregate-missing-signer, rej-aggregate-outlier-rewarded and rej-aggregate-msg-on-reward-account reject at default and -O1): RESULT CLAIM-VERIFIED FAITHFUL.
+
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
