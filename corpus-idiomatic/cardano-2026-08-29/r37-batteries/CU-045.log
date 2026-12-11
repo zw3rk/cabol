@@ -1,0 +1,82 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-045.json
+unit: CU-045-minswap-stableswap  corpus-row: CC-0045
+oracle: {"repo": "minswap/minswap-stableswap", "commit": "0f093d57f158572437f7fb02b967672508867a19", "path": "validators/pool_validator.ak", "fetched_blob_sha256": "3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc", "note": "verdicts derived from the pinned pool_validator.ak (validate_pool :19-56, validate_apply_pool :63-258, validate_withdraw_admin_fee :259-352, validate_update_amp_or_update_stake_credential :355-452, apply_orders and the five order steps :454-1162, check_pool_value :1171-1189, find_license_deadline :1191-1198), lib/stableswap/pool_utils.ak (get_d/get_y/get_y_d Newton iterations), lib/stableswap/utils.ak (bytearray_to_int, zip_with, list_at_index, is_list_unique, must_find_script_datum) and lib/stableswap/types.ak (PoolDatum/OrderDatum/OrderStep/PoolRedeemer/PoolParams wire shapes); expected order outputs computed by the same integer formulas at amp 2000, fee 100/10000, admin fee 5000/10000"}
+claim: FAITHFUL
+cli: _build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MinswapStableswap
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-045-minswap-stableswap/CU-045-minswap-stableswap.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-045.params.json
+params sha256: 5f57b5818fff5ecd19c90e5b33b154c8947c7e1f001ef24c8f83481cf1eb0bff
+params body: {"params": [{"name": "Prm", "data": "d8798ad87982581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc47504f4f4c4e4654d87982581cdddddddddddddddddddddddddddddddddddddddddddddddddddddddd424c50581cffffffffffffffffffffffffffffffffffffffffffffffffffffffffd87982581ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee4541444d494e1a05f5e10082d87982581caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa424130d87982581cbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb4242318201011864191388192710"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x2637 (post-opt x1289, pre-opt x1348); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 888 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-apply-exchange                         expect=accept default=accept o1=accept OK
+  why: ApplyPool Exchange 0->1 with 100000 of asset A in (pool_validator.ak:63-258, calculate_exchange :840-900): amount_out=98996 by get_y (pool_utils get_y) with the 100/10000 fee and 50% admin fee; pool datum balances [1100000, 900505], value balances [1100000, 901004], total_liquidity unchanged, zero mint
+row acc-apply-deposit                          expect=accept default=accept o1=accept OK
+  why: ApplyPool Deposit [100000,100000] (:618-700, calculate_deposit :640-690): lp=200000 minted, pool datum [1100000, 1100000], value [1100000, 1100000], total_liquidity 2200000; order output is exactly output_ada plus the LP amount
+row acc-apply-deposit-empty                    expect=accept default=accept o1=accept OK
+  why: ApplyPool Deposit into an empty pool (total_liquidity 0, calculate_deposit zero branch): lp = get_d of the new balances = 100000, datum [50000, 50000], value [50000, 50000]
+row acc-apply-withdraw                         expect=accept default=accept o1=accept OK
+  why: ApplyPool Withdraw burning 100000 LP (:718-790): asset amounts [50000, 50000] meet the exact minimums [50000, 50000] (verify_non_negative_amounts requires a positive sum), pool datum [950000, 950000], value [950000, 950000], total_liquidity 1900000, mint burns 100000 LP
+row acc-apply-withdraw-imbalance               expect=accept default=accept o1=accept OK
+  why: ApplyPool WithdrawImbalance [40000,60000] (:930-1030): necessary LP 100101 of the 200000 offered, change 99899 LP returned, fee-adjusted datum [959975, 939976], value [960000, 940000], mint burns 100101
+row acc-apply-withdraw-one-coin                expect=accept default=accept o1=accept OK
+  why: ApplyPool WithdrawOneCoin asset 1 burning 100000 LP (:1090-1160, calculate_withdraw_one_coin :1032-1088 with get_y_d): amount_out=99499, datum [1000000, 900251] (admin fee 250 retained), value [1000000, 900501]
+row acc-apply-two-orders-reversed              expect=accept default=accept o1=accept OK
+  why: ApplyPool two exchanges with input_indexes [0,1] (the push fold :180-189 prepends each mapped user input, so user input 1 is processed first, paired with the first user output): amounts 49500 then 29702, final datum [1020148, 980251], value [1020298, 980500]
+row acc-apply-pool-datum-by-hash               expect=accept default=accept o1=accept OK
+  why: ApplyPool Exchange as acc-apply-exchange but the pool output datum is a hash resolved through the witness datums (must_find_script_datum, :118-122)
+row rej-apply-license-expired                  expect=reject default=reject o1=reject OK
+  why: license deadline 1500000 is before the validity upper bound 2000000 (find_license_deadline :1191-1198, fence :151-165)
+row rej-apply-license-name-nondigit            expect=reject default=reject o1=reject OK
+  why: license token name 20000X0 is not decimal ASCII: bytearray_to_int fails (utils.ak)
+row rej-apply-amp-changed                      expect=reject default=reject o1=reject OK
+  why: pool output amp 3000 differs from the input amp 2000 in ApplyPool (:141-149)
+row rej-apply-exchange-underpaid               expect=reject default=reject o1=reject OK
+  why: order output pays 98995 of asset B, one below the calculated amount_out 98996 (validate_exchange :880-920)
+row rej-apply-deposit-below-minimum            expect=reject default=reject o1=reject OK
+  why: Deposit minimum_lp 200001 exceeds the calculated lp 200000 (validate_deposit :692-716)
+row rej-apply-duplicate-indexes                expect=reject default=reject o1=reject OK
+  why: input_indexes [0,0] is not unique (is_list_unique, :199-209)
+row rej-apply-pool-output-missing              expect=reject default=reject o1=reject OK
+  why: no output at the pool input address: the [pool_output] filter is empty (:91-103)
+row rej-apply-mint-extra-token                 expect=reject default=reject o1=reject OK
+  why: an extra token is minted beside the zero LP delta: from_minted_value(mint) is not the expected LP-only value (:246-258)
+row rej-apply-order-receiver-mismatch          expect=reject default=reject o1=reject OK
+  why: order receiver is the admin address but the paired output pays the user address (:484-513)
+row acc-wfee-valid                             expect=accept default=accept o1=accept OK
+  why: WithdrawAdminFee (:259-352): pool value balances exceed the datum by [1000,2000], the fee_to output at index 1 pays exactly that, datum unchanged, admin token held once, zero mint, single redeemer
+row acc-wfee-datum-by-hash                     expect=accept default=accept o1=accept OK
+  why: WithdrawAdminFee with the pool output datum supplied by hash through the witness datums (:275-284)
+row rej-wfee-fee-underpaid                     expect=reject default=reject o1=reject OK
+  why: fee_to output pays 999 of asset A against the accumulated 1000 (:330-340)
+row rej-wfee-datum-changed                     expect=reject default=reject o1=reject OK
+  why: pool output datum total_liquidity differs from the input datum (:315)
+row rej-wfee-second-redeemer                   expect=reject default=reject o1=reject OK
+  why: a second script redeemer is present: dict.size(redeemers) == 2 (:310)
+row rej-wfee-admin-token-missing               expect=reject default=reject o1=reject OK
+  why: the admin input holds no admin token (:341-348)
+row acc-upd-amp-changed                        expect=accept default=accept o1=accept OK
+  why: UpdateAmpOrStakeCredential with only the amp changed 2000 -> 3000 (:355-452); balances, total_liquidity, order_hash and value balances unchanged
+row acc-upd-stake-changed                      expect=accept default=accept o1=accept OK
+  why: UpdateAmpOrStakeCredential with only the stake credential changed at the same payment credential (:355-452)
+row rej-upd-value-changed                      expect=reject default=reject o1=reject OK
+  why: pool output value balance of asset A differs by one (:424-441)
+row rej-upd-pool-output-two                    expect=reject default=reject o1=reject OK
+  why: two outputs at the pool payment credential (:374-382)
+row rej-purpose-minting                        expect=reject default=reject o1=reject OK
+  why: a minting-purpose ScriptInfo under the spending-shaped transaction fails closed at the purpose gate (expect Spend(pool_ref), :27)
+rows_tested=28 accepts_matched=12 rejects_matched=16
+
+RESULT: CLAIM-VERIFIED FAITHFUL

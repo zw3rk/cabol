@@ -75,3 +75,31 @@ artifacts this wave).
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): CBL-42 → CBL-44, KRD-30 → KRD-31.
+
+## pascard w4c2b provenance
+
+- 2026-12-11 (lane w4c2b): the pascard artifact
+  (CU-045-minswap-stableswap.pascard deployed with
+  r37-batteries/CU-045.params.json) renders the full pinned
+  pool_validator.ak: ApplyPool with the five order steps
+  (acc-apply-exchange, acc-apply-deposit, acc-apply-deposit-empty,
+  acc-apply-withdraw, acc-apply-withdraw-imbalance,
+  acc-apply-withdraw-one-coin, acc-apply-two-orders-reversed,
+  acc-apply-pool-datum-by-hash; rejects rej-apply-license-expired,
+  rej-apply-license-name-nondigit, rej-apply-amp-changed,
+  rej-apply-exchange-underpaid, rej-apply-deposit-below-minimum,
+  rej-apply-duplicate-indexes, rej-apply-pool-output-missing,
+  rej-apply-mint-extra-token, rej-apply-order-receiver-mismatch),
+  WithdrawAdminFee (acc-wfee-valid, acc-wfee-datum-by-hash;
+  rej-wfee-fee-underpaid, rej-wfee-datum-changed,
+  rej-wfee-second-redeemer, rej-wfee-admin-token-missing),
+  UpdateAmpOrStakeCredential (acc-upd-amp-changed,
+  acc-upd-stake-changed; rej-upd-value-changed,
+  rej-upd-pool-output-two) and the purpose gate (rej-purpose-minting).
+  Battery r37-batteries/CU-045.json (28 rows: 12 accepts, 16 rejects)
+  verifies CLAIM-VERIFIED FAITHFUL at default (-O3) and -O1 under
+  the pinned pluc; see r37-batteries/CU-045.log. Verdicts were derived
+  from the pinned pool_validator.ak, lib/stableswap/pool_utils.ak,
+  lib/stableswap/utils.ak and lib/stableswap/types.ak at the pinned
+  commit, with the expected order outputs computed by the same
+  integer formulas (amp 2000, fee 100/10000, admin fee 5000/10000).

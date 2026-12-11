@@ -1,33 +1,56 @@
 (** Family CU-045 Minswap StableSwap: the parameterized stableswap pool
-   spending validator (validators/pool_validator.ak, validate_pool) under
-   the locked PasCard surface, spending purpose, shell 2 of style-guide
-   PAS-17. The source PoolRedeemer type: ApplyPool, WithdrawAdminFee, UpdateAmpOrStakeCredential (types.ak:52-56):
-   ApplyPool (batcher-executed user orders, :63-256), WithdrawAdminFee
-   (:259-352) and UpdateAmpOrStakeCredential (:355-452). The redeemer
-   dispatch renders in source constructor order (ApplyPool = 0,
-   WithdrawAdminFee = 1, UpdateAmpOrStakeCredential = 2); constructor
-   payloads (input_indexes/license_index/admin_index/fee_to_index) have
-   no operand channel. No datum record is declared (PoolDatum/OrderDatum
-   field types List/ValidatorHash/Address/Option/variant are
-   undeclarable); compile-time PoolParams feed only inexpressible legs
-   and nothing is fabricated. RECORDED GAP (lane 88 r27): the unit ships
-   no artifact. The r22 form carried require(SignedBy(nobody)) in every
-   arm, which is VACUOUS: it rejects every source-shaped transaction,
-   including the source-accepted correctly licensed, correctly priced
-   swaps, deposits, withdrawals, admin-fee withdrawals and amp updates (UpdateAmpOrStakeCredential)
-   (pool_validator.ak:30-56,140-165,248-256,308-352,412-452 —
-   value-proven on source-shaped data at default and -O1, r27 battery
-   CU-045.prefail). The guards cannot be restored on the locked
-   surface — the order engine, the stableswap invariant solvers, value
-   algebra, the license fence, address/credential comparisons, datum
-   continuation checks and the redeemers-dict census sit below the
-   expressive subset — so the unit refuses instead of shipping the
-   vacuous compile: the honest guards below spell the source's per-arm
-   policy legs, but none has a surface predicate, so `pascard check` and
-   `pascard compile` (default and -O1) refuse with the located
-   unknown-predicate diagnostic and no artifact is written (the redeemer
-   stands in as a shape placeholder; the refusal is the unknown predicate
-   itself, independent of the operands).
+   spending validator (validators/pool_validator.ak, validate_pool) in
+   PasCard under the open-world surface, spending purpose. The script
+   parameter is PoolParams (types.ak:58-69), bound whole through the
+   deployment sidecar (r37-batteries/CU-045.params.json); the datum is
+   PoolDatum Constr 0 [balances, total_liquidity, amp, order_hash]
+   (types.ak:45-50) and the redeemer is ApplyPool Constr 0
+   [input_indexes, license_index], WithdrawAdminFee Constr 1
+   [admin_index, fee_to_index], UpdateAmpOrStakeCredential Constr 2
+   [admin_index] (types.ak:52-56), dispatched in source order; any other
+   purpose fails closed at the dispatch.
+
+   ApplyPool (:63-258) is rendered in full: the single pool output at the
+   pool input address and the single pool-credential input, the output
+   datum resolved inline or through the witness datums, the pool NFT
+   held once in and out, check_pool_value (:1171-1189), amp and
+   order_hash unchanged, the license deadline read from the single
+   license token name (bytearray_to_int over decimal ASCII, utils.ak)
+   against both validity bounds and maximum_deadline_range, the
+   reversed input_indexes order fold over the script order inputs
+   (payment credential = order_hash), the user outputs excluding the
+   pool and batcher addresses, and the per-order state threading
+   through Exchange, Deposit, Withdraw, WithdrawImbalance and
+   WithdrawOneCoin (:454-1162) with the StableSwap D and y Newton
+   iterations bounded at 255 rounds (pool_utils.ak), ending in
+   the pool-state equality and the LP-only mint equality. Pinned by
+   rows acc-apply-exchange, acc-apply-deposit-empty, acc-apply-withdraw,
+   acc-apply-withdraw-imbalance, acc-apply-withdraw-one-coin,
+   acc-apply-two-orders-reversed, acc-apply-pool-datum-by-hash,
+   rej-apply-license-expired, rej-apply-license-name-nondigit,
+   rej-apply-amp-changed, rej-apply-exchange-underpaid,
+   rej-apply-deposit-below-minimum, rej-apply-duplicate-indexes,
+   rej-apply-pool-output-missing and rej-apply-mint-extra-token.
+
+   WithdrawAdminFee (:259-352) and UpdateAmpOrStakeCredential
+   (:355-452) are rendered in full, including the redeemers-map size
+   (`dict.size(redeemers) == 1`, read through the Tx.Redeemers fold):
+   the unique pool output (full address for the fee withdrawal,
+   payment credential for the amp update), the datum continuation
+   (unchanged datum for the fee withdrawal; balances, total_liquidity
+   and order_hash unchanged with the amp free for the update), the
+   pool value census, the exact accumulated admin fee at the fee_to
+   output, the unchanged pool value balances for the update, the
+   admin token held once and the zero mint. Pinned by rows
+   acc-wfee-valid, acc-wfee-datum-by-hash, acc-upd-amp-changed,
+   acc-upd-stake-changed, rej-wfee-fee-underpaid, rej-wfee-datum-changed,
+   rej-upd-value-changed, rej-wfee-second-redeemer,
+   rej-wfee-admin-token-missing and rej-upd-pool-output-two.
+
+   Disclosed corners: the LP mint equality tolerates a single explicit
+   zero-quantity LP mint entry when the liquidity delta is zero (the
+   source's from_minted_value zero-entry shape is not row-tested);
+   trace and assert message strings are dropped (no message channel).
 
    unit-id: CU-045-minswap-stableswap
    corpus-row: CC-0045
@@ -38,34 +61,1542 @@
    license: GPL-3.0-only
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-30
-   lane: w7-cu-0045-pascard
-   reviewer: queued (a senior review is pending; you never self-accept)
-   r27 lane-88-b4 refusal: replaced the vacuous nobody-key fail-closed
-   body with the honest per-arm policy guards; parse stays exit 0,
-   check/compile refuse located PASC-EP-E008, no artifact ships;
-   batteries CU-045.prefail (vacuous proof) and CU-045 (refusal).
+   date: 2026-12-11
+   lane: w4c2b-cu-0045-pascard
+   reviewer: queued
+   superseded: the r27 refusal form (unknown-predicate guards, no
+   artifact) is retired; the live claim rests on
+   r37-batteries/CU-045.json.
 *)
 program MinswapStableswap;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; Prm: Data;
+
+type
+  TValue = map of Bytes to map of Bytes to Integer;
+  TIntList = list of Integer;
+
+  { Asset (types.ak:8-11): Constr 0 [policy_id, asset_name]. }
+  TAsset = record [constr 0]
+    Pol: Bytes;
+    Name: Bytes;
+  end;
+  TAssetList = list of TAsset;
+
+  { PoolParams (types.ak:58-69). }
+  TPoolParams = record [constr 0]
+    Nft: TAsset;
+    Lp: TAsset;
+    LicSym: Bytes;
+    Adm: TAsset;
+    MaxDl: Integer;
+    Assets: TAssetList;
+    Mults: TIntList;
+    Fee: Integer;
+    Af: Integer;
+    FDen: Integer;
+  end;
+
+  { PoolDatum (types.ak:45-50). }
+  TPoolDatum = record [constr 0]
+    Bal: TIntList;
+    Tl: Integer;
+    Amp: Integer;
+    Oh: Bytes;
+  end;
+
+  { Raw validity range bounds (find_posix_time_range reads the finite
+    values, pool_validator.ak:1162-1168). }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+  { OrderStep (types.ak:24-30). }
+  TStep = (
+    Exchange [constr 0] (Ii: Integer; Oi: Integer; MinOut: Integer),
+    Deposit [constr 1] (MinLp: Integer),
+    Withdraw [constr 2] (Mins: TIntList),
+    WithdrawImb [constr 3] (Amts: TIntList),
+    WithdrawOne [constr 4] (OI: Integer; MinOut: Integer)
+  );
+
+  TBytesOpt = (
+    SomeH [constr 0] (H: Bytes),
+    NoneH [constr 1]
+  );
+
+  { OrderDatum (types.ak:32-39); sender is carried unread. }
+  TOrderDatum = record [constr 0]
+    Sender: Data;
+    Receiver: Data;
+    RDH: TBytesOpt;
+    Step: TStep;
+    BatcherFee: Integer;
+    OutputAda: Integer;
+  end;
+
+  { PoolRedeemer (types.ak:52-56). }
+  TRedeemer = (
+    Apply [constr 0] (Idxs: TIntList; Lic: Integer),
+    Wfee [constr 1] (AdmI: Integer; FeeToI: Integer),
+    Upd [constr 2] (AdmI: Integer)
+  );
+
+  { The raw TxOut record, for datum-field reads. }
+  TTxIn = record [constr 0]
+    OutRef: Data;
+    Resolved: Data;
+  end;
+  TOutRec = record [constr 0]
+    Address: Data;
+    Value: Data;
+    Datum: Data;
+    RefScr: Data;
+  end;
+  TAddress = record [constr 0]
+    Pay: Data;
+    Stake: Data;
+  end;
+  TOutRef = record [constr 0]
+    TxId: Bytes;
+    Idx: Integer;
+  end;
+
+{ Pool state threaded through the order fold: datum balances, value
+  balances and total liquidity. }
+  TState = record [constr 0]
+    DB: TIntList;
+    VB: TIntList;
+    Tl: Integer;
+  end;
+
+  TApplyCtx = record [constr 0]
+    POut: Data;
+    POutDatum: TPoolDatum;
+    BatcherAddr: Data;
+    DB: TIntList;
+    VB: TIntList;
+  end;
+  TFeePair = record [constr 0]
+    NDB: TIntList;
+    WF: TIntList;
+  end;
+  TPairInt = record [constr 0]
+    Sum: Integer;
+    Min: Integer;
+  end;
+  TInScan = record [constr 0]
+    InD: Data;
+    Cnt: Integer;
+    Found: Integer;
+  end;
+  TOutScan = record [constr 0]
+    OutD: Data;
+    Cnt: Integer;
+  end;
+  TMintScan = record [constr 0]
+    Ok: Boolean;
+    Cnt: Integer;
+  end;
+  TPairSC = record [constr 0]
+    S: Integer;
+    Cc: Integer;
+  end;
+  TOrderPick = record [constr 0]
+    OD: TOrderDatum;
+    InV: TValue;
+    OutV: TValue;
+  end;
+
+
+{ utils.abs. }
+function AbsI(const X: Integer): Integer;
+begin
+  if X >= 0 then
+    AbsI := X
+  else
+    AbsI := 0 - X
+end;
+
+
+{ utils.sum_ints. }
+
+{ list_at_index_step: an out-of-range index rejects. }
+function AtInt(const L: TIntList; const I: Integer): Integer;
+begin
+  case ListAt(L, I) of
+    Some(V): AtInt := V;
+    None: reject
+  end
+end;
+
+function AtAsset(const L: TAssetList; const I: Integer): TAsset;
+begin
+  case ListAt(L, I) of
+    Some(V): AtAsset := V;
+    None: reject
+  end
+end;
+
+{ List equality (length and pointwise), for balances lists. }
+function ListSumMin(const L: TIntList): TPairInt;
+var
+  X: Integer;
+  S: Integer;
+  Mn: Integer;
+  First: Integer;
+begin
+  S := 0;
+  Mn := 0;
+  First := 1;
+  for X in L do
+  begin
+    S := S + X;
+    if First = 1 then
+    begin
+      Mn := X;
+      First := 0
+    end
+    else if X < Mn then
+      Mn := X
+  end;
+  ListSumMin := TPairInt(S, Mn)
+end;
+
+{ One comparison loop: mode 0 equality, mode 1 pointwise >=. }
+function CmpListMode(const A: TIntList; const B: TIntList;
+  const Mode: Integer): Boolean;
+var
+  I: Integer;
+  Ok: Boolean;
+begin
+  Ok := (Length(A) = Length(B));
+  I := 0;
+  for I := 0 to Length(A) do
+    if I < Length(A) then
+      if I >= Length(B) then
+        Ok := false
+      else if Mode = 0 then
+      begin
+        if AtInt(A, I) <> AtInt(B, I) then
+          Ok := false
+      end
+      else if AtInt(A, I) < AtInt(B, I) then
+        Ok := false;
+  CmpListMode := Ok
+end;
+
+
+
+
+{ utils.verify_non_negative_amounts: all >= 0 and sum > 0. }
+
+{ utils.verify_positive_ints. }
+
+{ utils.compare_list_with (actual >= expected), equal lengths. }
+
+{ utils.is_list_unique. }
+function ListUnique(const L: TIntList): Boolean;
+var
+  I: Integer;
+  J: Integer;
+  Ok: Boolean;
+begin
+  Ok := true;
+  for I := 0 to Length(L) do
+    for J := 0 to Length(L) do
+      if (J > I) and (J < Length(L)) then
+        if AtInt(L, I) = AtInt(L, J) then
+          Ok := false;
+  ListUnique := Ok
+end;
+
+{ value.quantity_of. }
+function QtyOf(const V: TValue; const Pol: Bytes; const Name: Bytes): Integer;
+begin
+  QtyOf := ValueQtyOf(V, Pol, Name)
+end;
+
+{ list.length(value.flatten(v)): the (policy, token) entry count. }
+function EntryCount(const V: TValue): Integer;
+var
+  E: Entry;
+  F: Entry;
+  C: Integer;
+begin
+  C := 0;
+  for E in MapEntries(V) do
+    for F in MapEntries(E.Value) do
+      C := C + 1;
+  EntryCount := C
+end;
+
+{ check_pool_value (:1171-1189): entries = positive stable assets + 2. }
+
+{ The resolved output of a TxInInfo, and its out-ref. }
+function ResolvedOut(const InD: Data): TTxOut;
+begin
+  ResolvedOut := (InD as TTxIn).Resolved as TTxOut
+end;
+
+function RefOf(const InD: Data): TOutRef;
+begin
+  RefOf := (InD as TTxIn).OutRef as TOutRef
+end;
+
+{ The payment credential of an address, as raw Data. }
+function PayCred(const Addr: Data): Data;
+begin
+  PayCred := (Addr as TAddress).Pay
+end;
+
+{ The hash bytes of a credential Data; fails closed unless BData. }
+function CredHash(const Cred: Data): Bytes;
+var
+  Fields: list of Data;
+begin
+  Fields := UnConstrFields(Cred);
+  CredHash := UnBData(ListAt(Fields, 0))
+end;
+
+{ utils.bytearray_to_int: decimal ASCII, optional leading '-'. }
+function ByteArrayToInt(const Bs: Bytes): Integer;
+var
+  I: Integer;
+  B: Integer;
+  Acc: Integer;
+  Neg: Boolean;
+begin
+  Acc := 0;
+  Neg := false;
+  for I := 0 to Length(Bs) do
+  begin
+    B := ByteAt(Bs, I);
+    if (I = 0) and (B = 45) then
+      Neg := true
+    else
+    begin
+      require((B >= 48) and (B <= 57));
+      Acc := Acc * 10 + (B - 48)
+    end
+  end;
+  if Neg then
+    ByteArrayToInt := 0 - Acc
+  else
+    ByteArrayToInt := Acc
+end;
+
+{ find_license_deadline (:1191-1198): exactly one token of quantity 1
+  under the license policy; its name is the deadline. }
+function LicenseDeadline(const V: TValue; const Sym: Bytes): Integer;
+var
+  E: Entry;
+  F: Entry;
+  Cnt: Integer;
+  Amt: Integer;
+  Name: Bytes;
+begin
+  Cnt := 0;
+  Amt := 0;
+  Name := '';
+  for E in MapEntries(V) do
+    if E.Key = Sym then
+      for F in MapEntries(E.Value) do
+      begin
+        Cnt := Cnt + 1;
+        Amt := F.Value;
+        Name := F.Key
+      end;
+  require((Cnt = 1) and (Amt = 1));
+  LicenseDeadline := ByteArrayToInt(Name)
+end;
+
+{ do_d_converging (pool_utils.ak:7-27) bounded at 255 rounds. }
+function GetD(const Mul: TIntList; const Amp: Integer): Integer;
+var
+  N: Integer;
+  Sum: Integer;
+  Ann: Integer;
+  Cur: Integer;
+  NewD: Integer;
+  Dp: Integer;
+  R: Integer;
+  J: Integer;
+  Done: Integer;
+begin
+  N := Length(Mul);
+  Sum := ListSumMin(Mul).Sum;
+  Ann := Amp * N;
+  Cur := Sum;
+  Done := 0;
+  NewD := 0;
+  Dp := 0;
+  if Sum = 0 then
+    GetD := 0
+  else
+  begin
+    for R := 0 to 255 do
+      if Done = 0 then
+      begin
+        Dp := Cur;
+        for J := 0 to N do
+          Dp := Dp * Cur div (AtInt(Mul, J) * N);
+        NewD := (Ann * Sum + Dp * N) * Cur
+          div ((Ann - 1) * Cur + (N + 1) * Dp);
+        if AbsI(NewD - Cur) <= 1 then
+          Done := 1;
+        Cur := NewD
+      end;
+    GetD := Cur
+  end
+end;
+
+{ get_d_mem: zip_with(balances, multiples, *) then get_d. }
+function ListMap2(const A: TIntList; const B: TIntList;
+  const Op: Integer; const P1: Integer; const P2: Integer;
+  const P3: Integer; const P4: Integer; const P5: Integer;
+  const P6: Integer): TIntList;
+var
+  Tmp: TIntList;
+  J: Integer;
+  Av: Integer;
+  Vv: Integer;
+  Diff: Integer;
+begin
+  Tmp := Nil;
+  J := 0;
+  Av := 0;
+  Vv := 0;
+  Diff := 0;
+  for J := 0 to Length(A) do
+  begin
+    Av := AtInt(A, J);
+    Vv := Av;
+    if Op = 1 then
+      Vv := Av + P1 * AtInt(B, J)
+    else if Op = 2 then
+      Vv := Av * AtInt(B, J)
+    else if Op = 3 then
+      Vv := Av * P1 div P2
+    else if Op = 4 then
+    begin
+      if J = P1 then
+        Vv := P2
+    end
+    else
+    begin
+      if J = P1 then
+        Diff := Av * P3 div P4 - P5
+      else
+        Diff := Av - Av * P3 div P4;
+      Vv := Av - P2 * Diff div P6
+    end;
+    Tmp := Cons(Vv, Tmp)
+  end;
+  ListMap2 := ListRev(Tmp)
+end;
+
+function ZipMul(const A: TIntList; const B: TIntList): TIntList;
+begin
+  ZipMul := ListMap2(A, B, 2, 0, 0, 0, 0, 0, 0)
+end;
+
+
+function GetDMem(const Bal: TIntList; const Mults: TIntList;
+  const Amp: Integer): Integer;
+begin
+  GetDMem := GetD(ZipMul(Bal, Mults), Amp)
+end;
+
+{ do_get_y_converging (pool_utils.ak:54-68) bounded at 255 rounds. }
+function NewtonY(const Cur0: Integer; const B: Integer; const C: Integer;
+  const Dd: Integer): Integer;
+var
+  Cur: Integer;
+  Next: Integer;
+  R: Integer;
+  Done: Integer;
+begin
+  Cur := Cur0;
+  Done := 0;
+  for R := 0 to 255 do
+    if Done = 0 then
+    begin
+      Next := (Cur * Cur + C) div (2 * Cur + B - Dd);
+      if AbsI(Next - Cur) <= 1 then
+        Done := 1;
+      Cur := Next
+    end;
+  NewtonY := Cur
+end;
+
+{ get_y (pool_utils.ak:70-102). }
+function FoldY(const Xp: TIntList; const Skip: Integer;
+  const RepIdx: Integer; const RepVal: Integer; const DoRep: Integer;
+  const D: Integer): TPairSC;
+var
+  N: Integer;
+  Idx: Integer;
+  S: Integer;
+  Cc: Integer;
+  Yv: Integer;
+  Temp: Integer;
+begin
+  N := Length(Xp);
+  Idx := 0;
+  S := 0;
+  Cc := D;
+  for Yv in Xp do
+  begin
+    if Idx = Skip then
+      Idx := Idx + 1
+    else
+    begin
+      Temp := Yv;
+      if (DoRep = 1) and (Idx = RepIdx) then
+        Temp := RepVal;
+      S := S + Temp;
+      Cc := Cc * D div (Temp * N);
+      Idx := Idx + 1
+    end
+  end;
+  FoldY := TPairSC(S, Cc)
+end;
+
+function GetY(const I: Integer; const J: Integer; const X: Integer;
+  const Xp: TIntList; const Amp: Integer): Integer;
+var
+  N: Integer;
+  D: Integer;
+  Ann: Integer;
+  FR: TPairSC;
+  B: Integer;
+  C2: Integer;
+begin
+  N := Length(Xp);
+  require((I <> J) and (I >= 0) and (J >= 0) and (I < N) and (J < N));
+  D := GetD(Xp, Amp);
+  Ann := Amp * N;
+  FR := FoldY(Xp, J, I, X, 1, D);
+  B := FR.S + D div Ann;
+  C2 := FR.Cc * D div (Ann * N);
+  GetY := NewtonY(D, B, C2, D)
+end;
+
+{ get_y_d (pool_utils.ak:104-128). }
+function GetYD(const OutI: Integer; const Xp: TIntList; const Amp: Integer;
+  const D: Integer): Integer;
+var
+  N: Integer;
+  Ann: Integer;
+  FR: TPairSC;
+  B: Integer;
+  C2: Integer;
+begin
+  N := Length(Xp);
+  require((OutI >= 0) and (OutI < N));
+  Ann := Amp * N;
+  FR := FoldY(Xp, OutI, 0 - 1, 0, 0, D);
+  B := FR.S + D div Ann;
+  C2 := FR.Cc * D div (Ann * N);
+  GetYD := NewtonY(D, B, C2, D)
+end;
+
+{ The expected order output value (ada plus one token) exactly:
+  every entry is one of the two, and both quantities match. }
+function ExactTwo(const V: TValue; const Pol: Bytes; const Name: Bytes;
+  const Q2: Integer; const AdaAmt: Integer): Boolean;
+begin
+  ExactTwo := (EntryCount(V) = 2) and (QtyOf(V, '', '') = AdaAmt)
+    and (QtyOf(V, Pol, Name) = Q2)
+end;
+
+{ value.is_zero(value.from_minted_value(mint)): every entry zero. }
+{ One mint fold: mode 0 every entry zero, mode 1 every entry the
+  singleton (Pol, Name, Delta). }
+function MintScan(const Tx: TTxInfo; const Mode: Integer;
+  const Pol: Bytes; const Name: Bytes; const Delta: Integer): TMintScan;
+var
+  E: Entry;
+  F: Entry;
+  Cnt: Integer;
+  Ok: Boolean;
+begin
+  Cnt := 0;
+  Ok := true;
+  for E in MapEntries(Tx.MintData) do
+    for F in MapEntries(E.Value) do
+    begin
+      Cnt := Cnt + 1;
+      if Mode = 0 then
+      begin
+        if F.Value <> 0 then
+          Ok := false
+      end
+      else if (E.Key <> Pol) or (F.Key <> Name) or (F.Value <> Delta) then
+        Ok := false
+    end;
+  MintScan := TMintScan(Ok, Cnt)
+end;
+
+
+{ from_minted_value(mint) is the LP singleton: every mint entry is the LP
+  token at Delta, present exactly once when Delta is nonzero. }
+function MintLpOk(const Tx: TTxInfo; const Pol: Bytes; const Name: Bytes;
+  const Delta: Integer): Boolean;
+var
+  SC: TMintScan;
+  Ok: Boolean;
+begin
+  SC := MintScan(Tx, 1, Pol, Name, Delta);
+  Ok := SC.Ok;
+  if Delta <> 0 then
+    Ok := Ok and (SC.Cnt = 1);
+  MintLpOk := Ok
+end;
+
+{ txInfo.inputs.at(idx): no input at idx rejects. }
+
+{ txInfo.outputs.at(idx): no output at idx rejects. }
+
+
+{ Shared list rebuilds: one fold site each, called from the steps. }
+{ One int-list map fold: op 1 zip-linear, 2 zip-mul, 3 scale,
+  4 set-at, 5 the withdraw-one MB reduction. }
+
+
+function ZipLin(const A: TIntList; const B: TIntList;
+  const Sign: Integer): TIntList;
+begin
+  ZipLin := ListMap2(A, B, 1, Sign, 0, 0, 0, 0, 0)
+end;
+
+
+
+
+function BuildQty(const V: TValue; const Assets: TAssetList): TIntList;
+var
+  Tmp: TIntList;
+  A: TAsset;
+begin
+  Tmp := Nil;
+  for A in Assets do
+    Tmp := Cons(QtyOf(V, A.Pol, A.Name), Tmp);
+  BuildQty := ListRev(Tmp)
+end;
+
+{ The deposit/withdraw-imbalance fee pair (calculate_deposit). }
+function FeePair(const DB: TIntList; const NewDBNF: TIntList;
+  const D0: Integer; const D1: Integer; const Spec: Integer;
+  const FDen: Integer; const Af: Integer): TFeePair;
+var
+  Tmp: TIntList;
+  Tmp2: TIntList;
+  J: Integer;
+  Ideal: Integer;
+  Diff: Integer;
+  Trad: Integer;
+  AdmF: Integer;
+begin
+  Tmp := Nil;
+  Tmp2 := Nil;
+  J := 0;
+  Ideal := 0;
+  Diff := 0;
+  Trad := 0;
+  AdmF := 0;
+  for J := 0 to Length(DB) do
+  begin
+    Ideal := D1 * AtInt(DB, J) div D0;
+    Diff := AbsI(AtInt(NewDBNF, J) - Ideal);
+    Trad := Spec * Diff div FDen;
+    AdmF := Trad * Af div FDen;
+    Tmp := Cons(AtInt(NewDBNF, J) - AdmF, Tmp);
+    Tmp2 := Cons(AtInt(NewDBNF, J) - Trad, Tmp2)
+  end;
+  FeePair := TFeePair(ListRev(Tmp), ListRev(Tmp2))
+end;
+
+{ One asset-scan fold: mode 0 quantity equality, 1 withdraw count
+  (amts>0, ada checked), 2 imbalance count (qty>0), 3 positive count.
+  Returns Ok-as-int for mode 0, the count or -1 otherwise. }
+function QtyScan(const V: TValue; const Assets: TAssetList;
+  const L: TIntList; const Mode: Integer;
+  const OutputAda: Integer): Integer;
+var
+  J: Integer;
+  Ok: Boolean;
+  Pos: Integer;
+  Q: Integer;
+begin
+  Ok := true;
+  J := 0;
+  Pos := 0;
+  Q := 0;
+  for J := 0 to Length(Assets) do
+  begin
+    Q := QtyOf(V, AtAsset(Assets, J).Pol, AtAsset(Assets, J).Name);
+    if Mode = 0 then
+    begin
+      if Q <> AtInt(L, J) then
+        Ok := false
+    end
+    else if Mode = 3 then
+    begin
+      if Q > 0 then
+        Pos := Pos + 1
+    end
+    else
+    begin
+      if Mode = 1 then
+      begin
+        if AtInt(L, J) > 0 then
+          Pos := Pos + 1
+      end
+      else if Q > 0 then
+        Pos := Pos + 1;
+      if Q <> AtInt(L, J) then
+        Ok := false
+    end
+  end;
+  if Mode = 1 then
+  begin
+    if QtyOf(V, '', '') <> OutputAda then
+      Ok := false
+  end;
+  if Mode = 0 then
+  begin
+    if Ok then
+      QtyScan := 1
+    else
+      QtyScan := 0
+  end
+  else if Ok then
+    QtyScan := Pos
+  else
+    QtyScan := 0 - 1
+end;
+
+
+
+{ Withdraw output check: returns the positive-asset count, or -1. }
+
+function CountPosEqM(const V: TValue; const Assets: TAssetList;
+  const Amts: TIntList; const OutputAda: Integer;
+  const Mode: Integer): Integer;
+begin
+  CountPosEqM := QtyScan(V, Assets, Amts, Mode + 1, OutputAda)
+end;
+
+
+function PoolValueOk(const V: TValue; const Assets: TAssetList): Boolean;
+begin
+  PoolValueOk := EntryCount(V) = QtyScan(V, Assets, Nil, 3, 0) + 2
+end;
+
+
+
+{ validate_exchange / calculate_exchange (:840-920). }
+function DoExchange(const Assets: TAssetList; const Mults: TIntList;
+  const Fee: Integer; const Af: Integer; const FDen: Integer;
+  const Amp: Integer; const DB: TIntList; const VB: TIntList;
+  const Tl: Integer; const InV: TValue; const OutV: TValue;
+  const OutputAda: Integer; const Ii: Integer; const Oi: Integer;
+  const MinOut: Integer): TState;
+var
+  AIn: TAsset;
+  AOut: TAsset;
+  AmtIn: Integer;
+  AmtOut: Integer;
+  MB: TIntList;
+  Xv: Integer;
+  Yv: Integer;
+  Dy: Integer;
+  DyFee: Integer;
+  DyAdm: Integer;
+  NewDBIn: Integer;
+  NewDBOut: Integer;
+begin
+  AIn := TAsset('', '');
+  AOut := TAsset('', '');
+  AmtIn := 0;
+  AmtOut := 0;
+  MB := Nil;
+  Xv := 0;
+  Yv := 0;
+  Dy := 0;
+  DyFee := 0;
+  DyAdm := 0;
+  NewDBIn := 0;
+  NewDBOut := 0;
+  require(MinOut > 0);
+  AIn := AtAsset(Assets, Ii);
+  AOut := AtAsset(Assets, Oi);
+  AmtIn := QtyOf(InV, AIn.Pol, AIn.Name);
+  MB := ZipMul(DB, Mults);
+  Xv := AtInt(MB, Ii) + AmtIn * AtInt(Mults, Ii);
+  Yv := GetY(Ii, Oi, Xv, MB, Amp);
+  Dy := AtInt(MB, Oi) - Yv;
+  DyFee := Dy * Fee div FDen;
+  DyAdm := DyFee * Af div FDen;
+  AmtOut := (Dy - DyFee) div AtInt(Mults, Oi);
+  require((AmtIn > 0) and (AmtOut >= MinOut) and ExactTwo(OutV, AOut.Pol, AOut.Name, AmtOut, OutputAda));
+  NewDBIn := Xv div AtInt(Mults, Ii);
+  NewDBOut := (Yv + (DyFee - DyAdm)) div AtInt(Mults, Oi);
+  DoExchange := TState(
+    ListMap2(ListMap2(DB, Nil, 4, Ii, NewDBIn, 0, 0, 0, 0), Nil, 4, Oi, NewDBOut, 0, 0, 0, 0),
+    ListMap2(ListMap2(VB, Nil, 4, Ii, AtInt(VB, Ii) + AmtIn, 0, 0, 0, 0), Nil, 4, Oi, AtInt(VB, Oi) - AmtOut, 0, 0, 0, 0), Tl)
+end;
+
+{ validate_deposit / calculate_deposit (:618-716). }
+function DoDeposit(const Assets: TAssetList; const Mults: TIntList;
+  const Fee: Integer; const Af: Integer; const FDen: Integer;
+  const Amp: Integer; const DB: TIntList; const VB: TIntList;
+  const Tl: Integer; const InV: TValue; const OutV: TValue;
+  const OutputAda: Integer; const LpPol: Bytes; const LpName: Bytes;
+  const MinLp: Integer): TState;
+var
+  N: Integer;
+  Amai: TIntList;
+  NewDBNF: TIntList;
+  NDB: TIntList;
+  NVB: TIntList;
+  FP: TFeePair;
+  D0v: Integer;
+  D1v: Integer;
+  D2v: Integer;
+  Spec: Integer;
+  LpAmt: Integer;
+begin
+  N := Length(Assets);
+  Amai := Nil;
+  NewDBNF := Nil;
+  NDB := Nil;
+  NVB := Nil;
+  FP := TFeePair(Nil, Nil);
+  D0v := 0;
+  D1v := 0;
+  D2v := 0;
+  Spec := 0;
+  LpAmt := 0;
+  require(MinLp > 0);
+  Amai := BuildQty(InV, Assets);
+  NVB := ZipLin(VB, Amai, 1);
+  if Tl = 0 then
+  begin
+    require((ListSumMin(Amai).Min > 0));
+    NDB := ZipLin(DB, Amai, 1);
+    D1v := GetDMem(NDB, Mults, Amp);
+    require(D1v > 0);
+    LpAmt := D1v
+  end
+  else
+  begin
+    NewDBNF := ZipLin(DB, Amai, 1);
+    D0v := GetDMem(DB, Mults, Amp);
+    D1v := GetDMem(NewDBNF, Mults, Amp);
+    Spec := Fee * N div (4 * (N - 1));
+    FP := FeePair(DB, NewDBNF, D0v, D1v, Spec, FDen, Af);
+    NDB := FP.NDB;
+    require((ListSumMin(FP.WF).Min > 0));
+    D2v := GetDMem(FP.WF, Mults, Amp);
+    LpAmt := Tl * (D2v - D0v) div D0v;
+    require(D1v > D0v)
+  end;
+  require((LpAmt >= MinLp) and ExactTwo(OutV, LpPol, LpName, LpAmt, OutputAda));
+  DoDeposit := TState(NDB, NVB, Tl + LpAmt)
+end;
+
+{ validate_withdraw / calculate_withdraw (:718-790). }
+function DoWithdraw(const Assets: TAssetList; const DB: TIntList;
+  const VB: TIntList; const Tl: Integer; const InV: TValue;
+  const OutV: TValue; const OutputAda: Integer;
+  const LpPol: Bytes; const LpName: Bytes;
+  const Mins: TIntList): TState;
+var
+  LpAmt: Integer;
+  AmtL: TIntList;
+  Pos: Integer;
+begin
+  LpAmt := 0;
+  AmtL := Nil;
+  Pos := 0;
+  require(((ListSumMin(Mins).Min >= 0) and (ListSumMin(Mins).Sum > 0)));
+  LpAmt := QtyOf(InV, LpPol, LpName);
+  AmtL := ListMap2(DB, Nil, 3, LpAmt, Tl, 0, 0, 0, 0);
+  require(CmpListMode(AmtL, Mins, 1));
+  Pos := QtyScan(OutV, Assets, AmtL, 1, OutputAda);
+  require((Pos >= 0) and (EntryCount(OutV) = Pos + 1));
+  DoWithdraw := TState(ZipLin(DB, AmtL, 0 - 1), ZipLin(VB, AmtL, 0 - 1), Tl - LpAmt)
+end;
+
+{ validate_withdraw_imbalance / calculate_withdraw_imbalance
+  (:930-1030). }
+function DoWithdrawImb(const Assets: TAssetList; const Mults: TIntList;
+  const Fee: Integer; const Af: Integer; const FDen: Integer;
+  const Amp: Integer; const DB: TIntList; const VB: TIntList;
+  const Tl: Integer; const InV: TValue; const OutV: TValue;
+  const OutputAda: Integer; const LpPol: Bytes; const LpName: Bytes;
+  const Amts: TIntList): TState;
+var
+  N: Integer;
+  NewDBNF: TIntList;
+  FP: TFeePair;
+  D0v: Integer;
+  D1v: Integer;
+  D2v: Integer;
+  Spec: Integer;
+  LpIn: Integer;
+  Nec: Integer;
+  ChLp: Integer;
+  Pos: Integer;
+  Exp: Integer;
+begin
+  N := Length(Assets);
+  NewDBNF := Nil;
+  FP := TFeePair(Nil, Nil);
+  D0v := 0;
+  D1v := 0;
+  D2v := 0;
+  Spec := 0;
+  LpIn := 0;
+  Nec := 0;
+  ChLp := 0;
+  Pos := 0;
+  Exp := 0;
+  require(((ListSumMin(Amts).Min >= 0) and (ListSumMin(Amts).Sum > 0)) and (Length(Amts) = N));
+  NewDBNF := ZipLin(DB, Amts, 0 - 1);
+  require((ListSumMin(NewDBNF).Min > 0));
+  D0v := GetDMem(DB, Mults, Amp);
+  D1v := GetDMem(NewDBNF, Mults, Amp);
+  Spec := Fee * N div (4 * (N - 1));
+  FP := FeePair(DB, NewDBNF, D0v, D1v, Spec, FDen, Af);
+  require((ListSumMin(FP.WF).Min > 0));
+  D2v := GetDMem(FP.WF, Mults, Amp);
+  LpIn := QtyOf(InV, LpPol, LpName);
+  Nec := Tl * (D0v - D2v) div D0v + 1;
+  require((Nec > 1) and (LpIn >= Nec));
+  Pos := QtyScan(OutV, Assets, Amts, 2, 0);
+  require((Pos >= 0) and (QtyOf(OutV, '', '') = OutputAda));
+  ChLp := QtyOf(OutV, LpPol, LpName);
+  require(ChLp = LpIn - Nec);
+  if ChLp > 0 then
+    Exp := Pos + 2
+  else
+    Exp := Pos + 1;
+  require(EntryCount(OutV) = Exp);
+  DoWithdrawImb := TState(FP.NDB, ZipLin(VB, Amts, 0 - 1), Tl - Nec)
+end;
+
+{ validate_withdraw_one_coin_amount / calculate_withdraw_one_coin
+  (:1032-1160). }
+function DoWithdrawOne(const Assets: TAssetList; const Mults: TIntList;
+  const Fee: Integer; const Af: Integer; const FDen: Integer;
+  const Amp: Integer; const DB: TIntList; const VB: TIntList;
+  const Tl: Integer; const InV: TValue; const OutV: TValue;
+  const OutputAda: Integer; const LpPol: Bytes; const LpName: Bytes;
+  const Oi: Integer; const MinOut: Integer): TState;
+var
+  N: Integer;
+  AOut: TAsset;
+  LpIn: Integer;
+  MB: TIntList;
+  MBred: TIntList;
+  D0v: Integer;
+  D1v: Integer;
+  Yv: Integer;
+  MultOut: Integer;
+  OutNF: Integer;
+  Spec: Integer;
+  AmtOut: Integer;
+  FeeAmt: Integer;
+  AdmF: Integer;
+begin
+  N := Length(Assets);
+  AOut := TAsset('', '');
+  LpIn := 0;
+  MB := Nil;
+  MBred := Nil;
+  D0v := 0;
+  D1v := 0;
+  Yv := 0;
+  MultOut := 0;
+  OutNF := 0;
+  Spec := 0;
+  AmtOut := 0;
+  FeeAmt := 0;
+  AdmF := 0;
+  require(MinOut > 0);
+  AOut := AtAsset(Assets, Oi);
+  LpIn := QtyOf(InV, LpPol, LpName);
+  require(LpIn > 0);
+  MB := ZipMul(DB, Mults);
+  D0v := GetD(MB, Amp);
+  D1v := D0v - LpIn * D0v div Tl;
+  Yv := GetYD(Oi, MB, Amp, D1v);
+  MultOut := AtInt(Mults, Oi);
+  OutNF := (AtInt(MB, Oi) - Yv) div MultOut;
+  Spec := Fee * N div (4 * (N - 1));
+  MBred := ListMap2(MB, Nil, 5, Oi, Spec, D1v, D0v, Yv, FDen);
+  AmtOut := (AtInt(MBred, Oi) - GetYD(Oi, MBred, Amp, D1v) - 1) div MultOut;
+  FeeAmt := OutNF - AmtOut;
+  require(AmtOut >= MinOut);
+  AdmF := FeeAmt * Af div FDen;
+  require(ExactTwo(OutV, AOut.Pol, AOut.Name, AmtOut, OutputAda));
+  DoWithdrawOne := TState(
+    ListMap2(DB, Nil, 4, Oi, AtInt(DB, Oi) - AmtOut - AdmF, 0, 0, 0, 0),
+    ListMap2(VB, Nil, 4, Oi, AtInt(VB, Oi) - AmtOut, 0, 0, 0, 0), Tl - LpIn)
+end;
+
+
+{ One input fold, three selection modes: 0 = index, 1 = by out-ref,
+  2 = the SelIdx-th script-credential input with hash Oh. }
+function ScanInSel(const Tx: TTxInfo; const Mode: Integer;
+  const K: Integer; const TxId: Bytes; const Idx: Integer;
+  const Oh: Bytes): TInScan;
+var
+  In: Data;
+  R: Data;
+  Sel: Integer;
+  Cnt: Integer;
+  Found: Integer;
+  PayC: Data;
+begin
+  Sel := 0;
+  Cnt := 0;
+  Found := 0;
+  for In in Tx.Inputs do
+  begin
+    if Sel = 0 then
+      R := In;
+    PayC := PayCred(ResolvedOut(In).Address);
+    if Mode = 0 then
+    begin
+      if Sel = K then
+      begin
+        Found := 1;
+        R := In
+      end
+    end
+    else if Mode = 1 then
+    begin
+      if Found = 0 then
+        if (RefOf(In).TxId = TxId)
+           and (RefOf(In).Idx = Idx) then
+        begin
+          Found := 1;
+          R := In
+        end
+    end
+    else if UnConstrTag(PayC) = 1 then
+      if CredHash(PayC) = Oh then
+      begin
+        if Cnt = K then
+        begin
+          Found := 1;
+          R := In
+        end;
+        Cnt := Cnt + 1
+      end;
+    Sel := Sel + 1
+  end;
+  require(Found = 1);
+  ScanInSel := TInScan(R, Cnt, Found)
+end;
+
+function ScanInCnt(const Tx: TTxInfo; const Mode: Integer;
+  const Pay: Data; const Hash: Bytes): Integer;
+var
+  In: Data;
+  Cnt: Integer;
+  PayC: Data;
+begin
+  Cnt := 0;
+  for In in Tx.Inputs do
+  begin
+    PayC := PayCred(ResolvedOut(In).Address);
+    if Mode = 0 then
+    begin
+      if PayC = Pay then
+        Cnt := Cnt + 1
+    end
+    else if UnConstrTag(PayC) = 1 then
+      if CredHash(PayC) = Hash then
+        Cnt := Cnt + 1
+  end;
+  ScanInCnt := Cnt
+end;
+
+{ One output fold, two selection modes: 0 = index, 1 = the K-th
+  output at neither excluded address. }
+function ScanOutSel(const Tx: TTxInfo; const Mode: Integer;
+  const K: Integer; const A1: Data; const A2: Data): Data;
+var
+  O: TTxOut;
+  R: TTxOut;
+  Sel: Integer;
+  Found: Integer;
+begin
+  Sel := 0;
+  Found := 0;
+  for O in Tx.Outputs do
+  begin
+    if Sel = 0 then
+      R := O;
+    if Mode = 0 then
+    begin
+      if Sel = K then
+      begin
+        Found := 1;
+        R := O
+      end;
+      Sel := Sel + 1
+    end
+    else if (O.Address <> A1) and (O.Address <> A2) then
+    begin
+      if Sel = K then
+      begin
+        Found := 1;
+        R := O
+      end;
+      Sel := Sel + 1
+    end
+  end;
+  require(Found = 1);
+  ScanOutSel := R as Data
+end;
+
+{ One output fold, three census modes: 0 = unique by address,
+  1 = unique by payment credential, 2 = count at neither address. }
+function ScanOutCnt(const Tx: TTxInfo; const Mode: Integer;
+  const A1: Data; const A2: Data): TOutScan;
+var
+  O: TTxOut;
+  R: TTxOut;
+  Cnt: Integer;
+begin
+  Cnt := 0;
+  for O in Tx.Outputs do
+  begin
+    if Cnt = 0 then
+      R := O;
+    if Mode = 0 then
+    begin
+      if O.Address = A1 then
+      begin
+        Cnt := Cnt + 1;
+        R := O
+      end
+    end
+    else if Mode = 1 then
+    begin
+      if PayCred(O.Address) = A1 then
+      begin
+        Cnt := Cnt + 1;
+        R := O
+      end
+    end
+    else if (O.Address <> A1) and (O.Address <> A2) then
+      Cnt := Cnt + 1
+  end;
+  ScanOutCnt := TOutScan(R as Data, Cnt)
+end;
+
+function InAt(const Tx: TTxInfo; const Idx: Integer): Data;
+begin
+  InAt := ScanInSel(Tx, 0, Idx, '', 0, '').InD
+end;
+
+function OutAt(const Tx: TTxInfo; const Idx: Integer): TTxOut;
+begin
+  OutAt := ScanOutSel(Tx, 0, Idx, InAt(Tx, 0), InAt(Tx, 0)) as TTxOut
+end;
+
+{ datum_of: the inline datum, or the witness datum by hash
+  (must_find_script_datum). }
+function DatumDataOf(const Tx: TTxInfo; const OutD: Data): Data;
+var
+  Rec: TOutRec;
+  Fields: list of Data;
+  H: Bytes;
+  Dd: Data;
+  E: Entry;
+  Found: Integer;
+begin
+  Rec := OutD as TOutRec;
+  Fields := UnConstrFields(Rec.Datum);
+  H := '';
+  Dd := Rec.Datum;
+  Found := 0;
+  case UnConstrTag(Rec.Datum) of
+    2:
+      Dd := ListAt(Fields, 0);
+    1:
+      begin
+        H := UnBData(ListAt(Fields, 0));
+        for E in Tx.Datums do
+          if E.Key = H then
+          begin
+            Found := 1;
+            Dd := E.Value
+          end;
+        require(Found = 1)
+      end
+  else
+    reject
+  end;
+  DatumDataOf := Dd
+end;
+
+
+
+{ find_input(inputs, pool_ref) (:28). }
+
+
+{ Shared transaction censuses: one fold site each. }
+function UniqueOutAddr(const Tx: TTxInfo; const Addr: Data): TTxOut;
+var
+  SC: TOutScan;
+begin
+  SC := ScanOutCnt(Tx, 0, Addr, InAt(Tx, 0));
+  require(SC.Cnt = 1);
+  UniqueOutAddr := SC.OutD as TTxOut
+end;
+
+function UniquePayOut(const Tx: TTxInfo; const Pay: Data): TTxOut;
+var
+  SC: TOutScan;
+begin
+  SC := ScanOutCnt(Tx, 1, Pay, InAt(Tx, 0));
+  require(SC.Cnt = 1);
+  UniquePayOut := SC.OutD as TTxOut
+end;
+
+
+
+function CountOutNotAddr(const Tx: TTxInfo; const A1: Data;
+  const A2: Data): Integer;
+begin
+  CountOutNotAddr := ScanOutCnt(Tx, 2, A1, A2).Cnt
+end;
+
+function UserInAt(const Tx: TTxInfo; const Oh: Bytes;
+  const SelIdx: Integer): Data;
+begin
+  UserInAt := ScanInSel(Tx, 2, SelIdx, '', 0, Oh).InD
+end;
+
+
+function RedeemerCount(const Tx: TTxInfo): Integer;
+var
+  E: Entry;
+  Cnt: Integer;
+begin
+  Cnt := 0;
+  for E in Tx.Redeemers do
+    Cnt := Cnt + 1;
+  RedeemerCount := Cnt
+end;
+
+{ find_posix_time_range (:1162-1168): both bounds finite. }
+function BoundTimes(const Tx: TTxInfo): TPairInt;
+var
+  Iv: TInterval;
+  StartT: Integer;
+  EndT: Integer;
+begin
+  Iv := Tx.Validity as TInterval;
+  StartT := 0;
+  EndT := 0;
+  case Iv.Lo.Ext of
+    Finite(T1): StartT := T1;
+    NegInf: reject;
+    PosInf: reject
+  end;
+  case Iv.Hi.Ext of
+    Finite(T2): EndT := T2;
+    NegInf: reject;
+    PosInf: reject
+  end;
+  BoundTimes := TPairInt(EndT, StartT)
+end;
+
+{ The shared pool-output fence: unique pool output at the pool
+  address, its datum, the NFT once in and out and the value census.
+  Mode 0 (ApplyPool/Wfee): full-address uniqueness; the amp leg is
+  checked by the caller. Mode 1 (UpdateAmp): payment-credential
+  uniqueness. Returns the pool output datum. }
+function PoolOutCheck(const Tx: TTxInfo; const PP: TPoolParams;
+  const D: TPoolDatum; const PoolInV: TValue; const PoolAddr: Data;
+  const Pay: Data; const Mode: Integer): TPoolDatum;
+var
+  SC: TOutScan;
+  POut: TTxOut;
+  POutDatum: TPoolDatum;
+begin
+  SC := ScanOutCnt(Tx, Mode, PoolAddr, InAt(Tx, 0));
+  POut := SC.OutD as TTxOut;
+  POutDatum := D;
+  require(SC.Cnt = 1);
+  POutDatum := DatumDataOf(Tx, POut as Data) as TPoolDatum;
+  require((QtyOf(PoolInV, PP.Nft.Pol, PP.Nft.Name) = 1) and (QtyOf(POut.ValueData, PP.Nft.Pol, PP.Nft.Name) = 1) and PoolValueOk(POut.ValueData, PP.Assets));
+  PoolOutCheck := POutDatum
+end;
+
+{ validate_apply_pool prologue (:91-245): the pool output and datum,
+  the license fence, the user census and the initial pool state. }
+function ApplyPrep(const Tx: TTxInfo; const PP: TPoolParams;
+  const D: TPoolDatum; const PoolInV: TValue; const PoolAddr: Data;
+  const PoolPay: Data; const Idxs: TIntList;
+  const LicI: Integer): TApplyCtx;
+var
+  N: Integer;
+  POut: TTxOut;
+  POutDatum: TPoolDatum;
+  LicOut: TTxOut;
+  BatcherAddr: Data;
+  Deadline: Integer;
+  BT: TPairInt;
+begin
+  N := Length(PP.Assets);
+  POut := OutAt(Tx, 0);
+  POutDatum := D;
+  LicOut := POut;
+  BatcherAddr := PoolAddr;
+  Deadline := 0;
+  BT := TPairInt(0, 0);
+  POutDatum := PoolOutCheck(Tx, PP, D, PoolInV, PoolAddr, PoolPay, 0);
+  POut := UniqueOutAddr(Tx, PoolAddr);
+  require((POutDatum.Amp = D.Amp) and (POutDatum.Oh = D.Oh) and (Length(D.Bal) = N) and (Length(POutDatum.Bal) = N) and (ScanInCnt(Tx, 0, PoolPay, '') = 1));
+  LicOut := (InAt(Tx, LicI) as TTxIn).Resolved as TTxOut;
+  BatcherAddr := LicOut.Address;
+  Deadline := LicenseDeadline(LicOut.ValueData, PP.LicSym);
+  BT := BoundTimes(Tx);
+  require((Deadline >= BT.Sum) and (Deadline <= BT.Min + PP.MaxDl) and ListUnique(Idxs) and (Length(Idxs) = ScanInCnt(Tx, 1, InAt(Tx, 0), D.Oh)) and (CountOutNotAddr(Tx, PoolAddr, BatcherAddr) = Length(Idxs)));
+  ApplyPrep := TApplyCtx(POut as Data, POutDatum, BatcherAddr, D.Bal,
+    BuildQty(PoolInV, PP.Assets))
+end;
+
+{ One apply_orders step pick (:484-513): the K-th user output paired
+  with the user input named by Idxs[M-1-K]. }
+function NextOrder(const Tx: TTxInfo; const Oh: Bytes;
+  const PoolAddr: Data; const BatcherAddr: Data;
+  const Idxs: TIntList; const K: Integer; const M: Integer): TOrderPick;
+var
+  UIn: Data;
+  UOut0: TTxOut;
+  UOut: TTxOut;
+  OD: TOrderDatum;
+  Rec: TOutRec;
+  Fields: list of Data;
+  TagU: Integer;
+begin
+  UIn := UserInAt(Tx, Oh, AtInt(Idxs, M - 1 - K));
+  UOut := ScanOutSel(Tx, 1, K, PoolAddr, BatcherAddr) as TTxOut;
+  UOut0 := ResolvedOut(UIn);
+  OD := DatumDataOf(Tx, UOut0 as Data) as TOrderDatum;
+  Rec := (UOut as Data) as TOutRec;
+  Fields := UnConstrFields(Rec.Datum);
+  TagU := UnConstrTag(Rec.Datum);
+  case OD.RDH of
+    SomeH(Hx):
+      begin
+        require(TagU = 1);
+        require(UnBData(ListAt(Fields, 0)) = Hx)
+      end;
+    NoneH:
+      require(TagU = 0)
+  end;
+  require((OD.Receiver = UOut.Address) and (OD.BatcherFee > 0) and (OD.OutputAda > 0));
+  NextOrder := TOrderPick(OD, UOut0.ValueData, UOut.ValueData)
+end;
+
+{ validate_withdraw_admin_fee (:259-352). }
+function WfeeArm(const Tx: TTxInfo; const PP: TPoolParams;
+  const D: TPoolDatum; const PoolInV: TValue; const PoolAddr: Data;
+  const AdmI: Integer; const FeeToI: Integer): Boolean;
+var
+  N: Integer;
+  POutDatum: TPoolDatum;
+begin
+  N := Length(PP.Assets);
+  POutDatum := D;
+  require(Length(D.Bal) = N);
+  POutDatum := PoolOutCheck(Tx, PP, D, PoolInV, PoolAddr, PoolAddr, 0);
+  require((RedeemerCount(Tx) = 1) and CmpListMode(POutDatum.Bal, D.Bal, 0) and (POutDatum.Tl = D.Tl) and (POutDatum.Amp = D.Amp) and (POutDatum.Oh = D.Oh));
+  require((QtyScan(UniqueOutAddr(Tx, PoolAddr).ValueData, PP.Assets, D.Bal, 0, 0) = 1));
+  require((QtyScan(OutAt(Tx, FeeToI).ValueData, PP.Assets, ZipLin(BuildQty(PoolInV, PP.Assets), D.Bal, 0 - 1), 0, 0) = 1));
+  require(QtyOf(((InAt(Tx, AdmI) as TTxIn).Resolved as TTxOut).ValueData,
+    PP.Adm.Pol, PP.Adm.Name) = 1);
+  require(MintScan(Tx, 0, '', '', 0).Ok);
+  WfeeArm := true
+end;
+
+{ validate_update_amp_or_update_stake_credential (:355-452). }
+function UpdArm(const Tx: TTxInfo; const PP: TPoolParams;
+  const D: TPoolDatum; const PoolInV: TValue; const PoolPay: Data;
+  const AdmI: Integer): Boolean;
+var
+  POutDatum: TPoolDatum;
+begin
+  POutDatum := D;
+  POutDatum := PoolOutCheck(Tx, PP, D, PoolInV, PoolPay, PoolPay, 1);
+  require((RedeemerCount(Tx) = 1) and CmpListMode(POutDatum.Bal, D.Bal, 0) and (POutDatum.Tl = D.Tl) and (POutDatum.Oh = D.Oh));
+  require((QtyScan(UniquePayOut(Tx, PoolPay).ValueData, PP.Assets, BuildQty(PoolInV, PP.Assets), 0, 0) = 1));
+  require(QtyOf(((InAt(Tx, AdmI) as TTxIn).Resolved as TTxOut).ValueData,
+    PP.Adm.Pol, PP.Adm.Name) = 1);
+  require(MintScan(Tx, 0, '', '', 0).Ok);
+  UpdArm := true
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
+  PP: TPoolParams;
+  D: TPoolDatum;
+  Rdmr: TRedeemer;
+  PoolIn: Data;
+  PoolOut0: TTxOut;
+  PoolInV: TValue;
+  PoolAddr: Data;
+  PoolPay: Data;
+  N: Integer;
+  M: Integer;
+  K: Integer;
+  J: Integer;
+  DB: TIntList;
+  VB: TIntList;
+  TL: Integer;
+  AmpIn: Integer;
+  St: TState;
+  CtxA: TApplyCtx;
+  Pick: TOrderPick;
+  POutDatum: TPoolDatum;
+  POutV: TValue;
+  RawDatum: Data;
+  Ok: Boolean;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(StableSwapInvariantHolds(ctx.TxInfo, ctx.Redeemer));
-      accept;
-    constr 1:
-      require(AdminFeeWithdrawalValid(ctx.TxInfo, ctx.Redeemer));
-      accept;
-    constr 2:
-      require(AmpUpdateLicensed(ctx.TxInfo, ctx.Redeemer));
-      accept;
-  end;
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        PP := Prm as TPoolParams;
+        RawDatum := Spend.Datum as Data;
+        D := RawDatum as TPoolDatum;
+        Rdmr := ctx.Redeemer as TRedeemer;
+        N := Length(PP.Assets);
+        PoolIn := ScanInSel(ctx.TxInfo, 1, 0, (Spend.TxOutRef as TOutRef).TxId, (Spend.TxOutRef as TOutRef).Idx, '').InD;
+        PoolOut0 := ResolvedOut(PoolIn);
+        PoolInV := PoolOut0.ValueData;
+        PoolAddr := PoolOut0.Address;
+        PoolPay := PayCred(PoolAddr);
+        DB := Nil;
+        VB := Nil;
+        TL := 0;
+        AmpIn := 0;
+        M := 0;
+        K := 0;
+        J := 0;
+        St := TState(Nil, Nil, 0);
+        POutDatum := D;
+        POutV := PoolInV;
+        Ok := false;
+        CtxA := TApplyCtx(PoolOut0 as Data, D, PoolAddr, Nil, Nil);
+        Pick := TOrderPick(TOrderDatum(PoolIn, PoolIn, NoneH,
+          WithdrawOne(0, 0), 0, 0), PoolInV, PoolInV);
+        case Rdmr of
+          Apply(AIdxs, ALic):
+            begin
+              require(Length(AIdxs) > 0);
+              CtxA := ApplyPrep(ctx.TxInfo, PP, D, PoolInV, PoolAddr,
+                PoolPay, AIdxs, ALic);
+              DB := CtxA.DB;
+              VB := CtxA.VB;
+              TL := D.Tl;
+              AmpIn := D.Amp;
+              POutDatum := CtxA.POutDatum;
+              POutV := (CtxA.POut as TTxOut).ValueData;
+              M := Length(AIdxs);
+              for K := 0 to M do
+              begin
+                Pick := NextOrder(ctx.TxInfo, D.Oh, PoolAddr,
+                  CtxA.BatcherAddr, AIdxs, K, M);
+                St := TState(DB, VB, TL);
+                case Pick.OD.Step of
+                  Exchange(Ii, Oi, MinOut):
+                    begin
+                      St := DoExchange(PP.Assets, PP.Mults, PP.Fee,
+                        PP.Af, PP.FDen, AmpIn, DB, VB, TL,
+                        Pick.InV, Pick.OutV, Pick.OD.OutputAda,
+                        Ii, Oi, MinOut);
+                      DB := St.DB;
+                      VB := St.VB;
+                      TL := St.Tl
+                    end;
+                  Deposit(MinLp):
+                    begin
+                      St := DoDeposit(PP.Assets, PP.Mults, PP.Fee,
+                        PP.Af, PP.FDen, AmpIn, DB, VB, TL,
+                        Pick.InV, Pick.OutV, Pick.OD.OutputAda,
+                        PP.Lp.Pol, PP.Lp.Name, MinLp);
+                      DB := St.DB;
+                      VB := St.VB;
+                      TL := St.Tl
+                    end;
+                  Withdraw(Mins):
+                    begin
+                      St := DoWithdraw(PP.Assets, DB, VB, TL,
+                        Pick.InV, Pick.OutV, Pick.OD.OutputAda,
+                        PP.Lp.Pol, PP.Lp.Name, Mins);
+                      DB := St.DB;
+                      VB := St.VB;
+                      TL := St.Tl
+                    end;
+                  WithdrawImb(Amts):
+                    begin
+                      St := DoWithdrawImb(PP.Assets, PP.Mults, PP.Fee,
+                        PP.Af, PP.FDen, AmpIn, DB, VB, TL,
+                        Pick.InV, Pick.OutV, Pick.OD.OutputAda,
+                        PP.Lp.Pol, PP.Lp.Name, Amts);
+                      DB := St.DB;
+                      VB := St.VB;
+                      TL := St.Tl
+                    end;
+                  WithdrawOne(OI, MinOut2):
+                    begin
+                      St := DoWithdrawOne(PP.Assets, PP.Mults, PP.Fee,
+                        PP.Af, PP.FDen, AmpIn, DB, VB, TL,
+                        Pick.InV, Pick.OutV, Pick.OD.OutputAda,
+                        PP.Lp.Pol, PP.Lp.Name, OI, MinOut2);
+                      DB := St.DB;
+                      VB := St.VB;
+                      TL := St.Tl
+                    end
+                end
+              end;
+              require(CmpListMode(DB, POutDatum.Bal, 0) and (QtyScan(POutV, PP.Assets, VB, 0, 0) = 1) and (TL = POutDatum.Tl));
+              require(MintLpOk(ctx.TxInfo, PP.Lp.Pol, PP.Lp.Name,
+                TL - D.Tl))
+            end;
+          Wfee(WAdmI, WFeeToI):
+            require(WfeeArm(ctx.TxInfo, PP, D, PoolInV, PoolAddr,
+              WAdmI, WFeeToI));
+          Upd(UAdmI):
+            require(UpdArm(ctx.TxInfo, PP, D, PoolInV, PoolPay, UAdmI))
+        end;
+        accept
+      end
+  end
 end.
+

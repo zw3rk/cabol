@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'StableSwapInvariantHolds'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "vacuous fail-closed (rejects source-accepted swaps/admin actions); invariant/license legs inexpressible; located refusal, no artifact ships"
+ "reason": "vacuous fail-closed (rejects source-accepted swaps/admin actions); invariant/license legs inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-045.json (Wave 4c-2b (lane w4c2b): CU-045 re-expressed with validate_pool in full (ApplyPool order steps, WithdrawAdminFee, UpdateAmpOrStakeCredential, license fence); 28-row FAITHFUL battery)"
 }

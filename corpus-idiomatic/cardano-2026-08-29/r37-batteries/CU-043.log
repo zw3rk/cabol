@@ -1,0 +1,94 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-043.json
+unit: CU-043-sundaeswap-v3-contracts  corpus-row: CC-0043
+oracle: {"repo": "SundaeSwap-finance/sundae-contracts", "commit": "be33466b7dbe0f8e6c0e0f46ff23737897f45835", "path": "validators/pool.ak", "fetched_blob_sha256": "ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a", "note": "verdicts derived from the pinned validators/pool.ak (pool spend :84-333, mint :337-557, has_expected_pool_value :603-682), lib/types/pool.ak (PoolDatum/PoolRedeemer/PoolMintRedeemer/ManageRedeemer wire), lib/types/settings.ak (SettingsDatum, find_settings_datum), lib/types/order.ak (OrderDatum/Order/Destination/SignedStrategyExecution wire), lib/calculation/{process,swap,deposit,withdrawal,donation,record,strategy,shared}.ak and lib/shared.ak (count_orders, is_sqrt, fees_in_legal_range); expected takes computed by the same integer formulas at bid/ask 30/10000, base fee 1000, simple fee 200, strategy fee 500, pool_creation_fee 10000"}
+claim: FAITHFUL
+cli: _build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SundaeswapV3Contracts
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-043.params.json
+params sha256: 4bda23d7a5f4ec29107e83ccb64dd845b2fd9c00c6d8931a62596902945a7c25
+params body: {"params": [{"name": "ManageH", "data": "581c44444444444444444444444444444444444444444444444444444444"}, {"name": "SettingsP", "data": "581c55555555555555555555555555555555555555555555555555555555"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x8 (post-opt x4, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 905 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-scoop-donation                         expect=accept default=accept o1=accept OK
+  why: PoolScoop Donation (process.ak donation branch): order gives 10000 A and 20000 B, fee 1200 (amortized 1000 + simple 200), remainder output exact, pool reserves grow to 1010000/1020000 and protocol fees to 101200 (pool.ak:84-304)
+row acc-scoop-swap-offer-full                  expect=accept default=accept o1=accept OK
+  why: PoolScoop Swap offering the full 100000 A (lib/calculation/swap.ak): give_takes 90661 at bid fee 30/10000, pool reserves 1100000/909339, minimum received met
+row acc-scoop-swap-bid                         expect=accept default=accept o1=accept OK
+  why: PoolScoop Swap B->A at the ask fee (swap.ak else branch): takes 90661 of A, pool reserves 909339/1100000
+row acc-scoop-swap-partial-takes               expect=accept default=accept o1=accept OK
+  why: PoolScoop Swap with order_give 10 below the offer 11 (swap.ak): offer_takes equals give_takes 9 by integer rounding, one_less below takes
+row acc-scoop-deposit                          expect=accept default=accept o1=accept OK
+  why: PoolScoop Deposit (lib/calculation/deposit.ak): gives capped at the offered singletons 100000/100000, issued 100000 LP minted under the pool policy, reserves and circulating LP grow in step
+row acc-scoop-withdraw                         expect=accept default=accept o1=accept OK
+  why: PoolScoop Withdrawal (lib/calculation/withdrawal.ak): 100000 LP burned, 100000/100000 released, reserves and circulating LP fall to 900000
+row acc-scoop-record                           expect=accept default=accept o1=accept OK
+  why: PoolScoop Record (lib/calculation/record.ak): the order output is the input less the fee plus one unit of the recorded asset, pool reserves unchanged
+row acc-scoop-strategy-signature               expect=accept default=accept o1=accept OK
+  why: PoolScoop Strategy with Signature authorization (lib/calculation/strategy.ak): the Ed25519 signature over the serialised execution verifies for the signer key, the inner Swap pays 90661 and the strategy fee 1500 is collected
+row acc-scoop-strategy-script                  expect=accept default=accept o1=accept OK
+  why: PoolScoop Strategy with Script authorization (strategy.ak): the script hash appears in the withdrawals, the inner Swap pays 90661 of A and the strategy fee is collected
+row acc-scoop-order-datum-by-hash              expect=accept default=accept o1=accept OK
+  why: PoolScoop Donation with the order datum supplied by hash through the witness datums (datum_of, process.ak): same verdict path as acc-scoop-donation
+row acc-scoop-two-orders                       expect=accept default=accept o1=accept OK
+  why: PoolScoop two orders (Donation then Swap) with real_order_count 2: amortized fee 500 each, total collected 1400, reserves 1060000/972025
+row rej-scoop-market-closed                    expect=reject default=reject o1=reject OK
+  why: validity starts at 400000, at or before market_open 500000: the StartsAfter fence fails (pool.ak:261)
+row rej-scoop-unauthorized-scooper             expect=reject default=reject o1=reject OK
+  why: signatory_index 0 names a key that is not the authorized scooper in the settings datum (pool.ak:232-244)
+row rej-scoop-order-missing                    expect=reject default=reject o1=reject OK
+  why: input_order is empty while the script-input census counts one real order: simple_count + strategy_count = 0 != 1 (pool.ak:221)
+row rej-scoop-fee-undercollected               expect=reject default=reject o1=reject OK
+  why: pool output protocol_fees is one below spent fees plus the expected collection (pool.ak:222-228)
+row rej-scoop-max-fee-too-low                  expect=reject default=reject o1=reject OK
+  why: order maximum_protocol_fee 1199 is below the order fee 1200 (process.ak)
+row rej-scoop-swap-overpaid                    expect=reject default=reject o1=reject OK
+  why: order output pays 90662 of B, one above give_takes 90661 (swap.ak output_value equality)
+row rej-scoop-datum-changed                    expect=reject default=reject o1=reject OK
+  why: pool output datum bid fee differs from the spent datum (pool.ak:270-280 field equalities)
+row rej-scoop-duplicate-order                  expect=reject default=reject o1=reject OK
+  why: the same input index appears twice in input_order: the uniqueness bit flag rejects the second use (process.ak)
+row acc-manage-withdraw-fees                   expect=accept default=accept o1=accept OK
+  why: Manage with a WithdrawFees redeemer of the manage stake script naming pool input index 1 (pool.ak:305-333, own_input_index)
+row acc-manage-update-fees                     expect=accept default=accept o1=accept OK
+  why: Manage with an UpdatePoolFees redeemer of the manage stake script naming pool input index 1 (pool.ak:305-333)
+row rej-manage-wrong-pool-input                expect=reject default=reject o1=reject OK
+  why: the WithdrawFees redeemer names input 0, not this pool input at index 1 (pool.ak:305-333)
+row rej-manage-no-withdrawal                   expect=reject default=reject o1=reject OK
+  why: no redeemer of the manage stake script is present: the fold finds no WithdrawFees/UpdatePoolFees (pool.ak:305-333)
+row acc-createpool-token-pair                  expect=accept default=accept o1=accept OK
+  why: CreatePool over the token pair (pool.ak:343-518): canonical asset order, pool id from the first input, sqrt(100000*100000)=100000 LP, exact ref/NFT/LP mint, metadata output at the metadata admin with the ref token and a Void datum
+row acc-createpool-ada-pair                    expect=accept default=accept o1=accept OK
+  why: CreatePool over the ADA pair (pool.ak:343-518): the ADA leg is sans-fees 100000 against a 110000 lovelace entry, sqrt product 100000 LP
+row acc-mintlp-valid                           expect=accept default=accept o1=accept OK
+  why: MintLP (pool.ak:520-534): the pool NFT is held once in the first output and is not minted
+row acc-burnpool-valid                         expect=accept default=accept o1=accept OK
+  why: BurnPool (pool.ak:536-557): the mint is exactly the one pool-NFT burn
+row rej-createpool-lp-not-sqrt                 expect=reject default=reject o1=reject OK
+  why: initial LP 10001 is not the integer sqrt of the sans-fee product 100000*100000 (is_sqrt, pool.ak:343-518)
+row rej-createpool-assets-unordered            expect=reject default=reject o1=reject OK
+  why: the redeemer asset pair is not in canonical order: compare_asset_class must be Less (pool.ak:343-518)
+row rej-createpool-fee-too-low                 expect=reject default=reject o1=reject OK
+  why: datum protocol_fees 9999 is below the settings pool_creation_fee 10000 (pool.ak:343-518)
+row rej-createpool-wrong-identifier            expect=reject default=reject o1=reject OK
+  why: the datum identifier is not the derived pool id blake2b_256(txid ++ # ++ 0) (pool.ak:343-518)
+row rej-mintlp-nft-minted                      expect=reject default=reject o1=reject OK
+  why: MintLP with the pool NFT also minted in the same transaction (pool.ak:520-534)
+row rej-burnpool-extra-mint                    expect=reject default=reject o1=reject OK
+  why: BurnPool beside an extra minted token: the mint is not exactly the single NFT burn (pool.ak:536-557)
+row rej-purpose-certifying                     expect=reject default=reject o1=reject OK
+  why: a certifying-purpose ScriptInfo under the spending-shaped transaction fails closed at the dispatch (pool.ak:559-561)
+rows_tested=34 accepts_matched=17 rejects_matched=17
+
+RESULT: CLAIM-VERIFIED FAITHFUL

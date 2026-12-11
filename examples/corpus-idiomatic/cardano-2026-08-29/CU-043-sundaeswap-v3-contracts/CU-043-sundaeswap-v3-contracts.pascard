@@ -1,36 +1,84 @@
 (** Family CU-043 SundaeSwap v3 contracts: the core pooled-AMM
-   multivalidator (validators/pool.ak) under the locked PasCard surface,
-   spending purpose, shell 2 of style-guide PAS-17. The Aiken validator
-   pool dispatches PoolRedeemer = PoolScoop | Manage (lib/types/pool.ak)
-   and its mint entry plus the manage withdraw-0 stake validator are
-   disclosed and not rendered (PAS-01). Datum ABI: PoolDatum is declared
-   as its consumed subset - market_open only (Integer, UNIX
-   milliseconds); the other seven fields are non-declarable or feed only
-   dropped legs. Redeemer ABI is an exact wire match: PoolScoop =
-   Constr 0, Manage = Constr 1. Expressible subset: the market-open
-   fence `expect interval.is_entirely_after(validity_range,
-   datum.market_open)` (pool.ak:261) spells StartsAfter. RECORDED GAP
-   (lane 88 r27): the unit ships no artifact. The r22 form carried the
-   market-open fence plus require(SignedBy(nobody)) in both arms, which
-   is VACUOUS: it rejects every source-shaped transaction, including the
-   source-accepted authorized, correctly priced, post-market_open scoops
-   and manage invocations (pool.ak:243-255,261,305-333 — value-proven on
-   source-shaped data at default and -O1, r27 battery CU-043.prefail;
-   the pinned pool.ak fetch returns 404 this round, so the oracle is
-   derived from the SOURCE.md pin plus the LIMITATIONS.md line quotes).
-   The guards cannot be restored on the locked surface — the
-   authorized-scooper check reads the settings datum out of reference
-   inputs (no accessor) and indexes two lists by redeemer payloads, and
-   the scoop execution, fee arithmetic, mint census, value census and
-   continuing-output legs need recursion and value algebra — so the
-   unit refuses instead of shipping the vacuous compile: the honest
-   guards below spell the source's authorized-scooper leg
-   (pool.ak:243-255) and the manage-stake authorization leg
-   (pool.ak:305-333), but neither has a surface predicate, so `pascard
-   check` and `pascard compile` (default and -O1) refuse with the
-   located unknown-predicate diagnostic and no artifact is written (the
-   redeemer stands in as a shape placeholder; the refusal is the unknown
-   predicate itself, independent of the operands).
+   multivalidator (validators/pool.ak, validator pool) in PasCard under
+   the open-world surface: one multi-purpose program dispatching
+   Spending (PoolScoop and Manage) and Minting (MintLP, CreatePool,
+   BurnPool); any other purpose fails closed at the dispatch, like the
+   source else arm (pool.ak:559-561). The script parameters
+   manage_stake_script_hash and settings_policy_id (pool.ak:52-55) are
+   bound through the deployment sidecar
+   (r37-batteries/CU-043.params.json).
+
+   Spend: the spent pool input is found by the purpose out-ref and must
+   sit at a script credential, which is the pool policy; the settings
+   datum is read first for every redeemer (find_settings_datum,
+   lib/types/settings.ak: the first reference input holds exactly
+   the lovelace entry and one entry of settings_policy_id, the token
+   `settings` once, with an inline SettingsDatum). PoolScoop
+   (pool.ak:84-304) renders the batch in full: the pool output is the
+   first output with an inline PoolDatum at the pool payment
+   credential, the order count is the script-input census minus one
+   (count_orders, lib/shared.ak), the amortized base fee uses ceiling
+   division, and process_orders (lib/calculation/process.ak) walks the
+   redeemer input_order with the uniqueness bit flag, the script-input
+   and pool-ident fences, the order datum resolved inline or through
+   the witness datums, and the five order kinds of
+   lib/calculation/{swap,deposit,withdrawal,donation,record}.ak with
+   their protocol-fee floors, destination (Fixed/Self) fences and
+   exact output-value equalities; Strategy orders unpack the signed
+   execution (tx_ref fence, validity containment, Ed25519 signature
+   over the serialised execution or the withdrawals script fence,
+   lib/calculation/strategy.ak) and charge the strategy fee. The scoop
+   closes on the order census, the collected-fee equality, the minted
+   LP census, the authorized-scooper signatory match, the market-open
+   fence (pool.ak:261), has_expected_pool_value (pool.ak:603-682), the
+   circulating-LP equality and the unchanged datum fields and stake
+   credential. Pinned by rows acc-scoop-donation,
+   acc-scoop-swap-offer-full, acc-scoop-swap-bid,
+   acc-scoop-swap-partial-takes, acc-scoop-deposit, acc-scoop-withdraw,
+   acc-scoop-record, acc-scoop-strategy-signature,
+   acc-scoop-strategy-script, acc-scoop-order-datum-by-hash,
+   acc-scoop-two-orders, rej-scoop-market-closed,
+   rej-scoop-unauthorized-scooper, rej-scoop-order-missing,
+   rej-scoop-fee-undercollected, rej-scoop-max-fee-too-low,
+   rej-scoop-swap-overpaid, rej-scoop-datum-changed and
+   rej-scoop-duplicate-order.
+
+   Manage (pool.ak:305-333): the redeemers map must hold the manage
+   stake script's WithdrawFees or UpdatePoolFees redeemer naming this
+   pool input index (own_input_index over the inputs), read through
+   the Tx.Redeemers fold and TxRedeemerOf-shaped purpose key
+   Constr 2 [Script(manage_stake_script_hash)]. Pinned by rows
+   acc-manage-withdraw-fees, acc-manage-update-fees,
+   rej-manage-wrong-pool-input and rej-manage-no-withdrawal.
+
+   Mint (pool.ak:337-557): MintLP checks the pool NFT once in the
+   first output and never minted; BurnPool is exactly the one pool-NFT
+   burn; CreatePool (pool.ak:343-518) checks the canonical asset order
+   (compare_asset_class by lexicographic bytes `<`), the pool id
+   blake2b_256(first-input txid ++ "#" ++ index byte) dropping 4 bytes,
+   the exact ref/NFT/LP mint (is_sqrt over the sans-fee product,
+   lib/shared.ak), has_expected_pool_value
+   on the initial reserves, protocol_fees at or above the settings
+   pool_creation_fee, the metadata output at the metadata admin with
+   the ref token once and a Void inline datum, the datum identity,
+   assets and fee ranges, the pool payment credential and an
+   authorized staking key. Pinned by rows acc-createpool-token-pair,
+   acc-createpool-ada-pair, acc-mintlp-valid, acc-burnpool-valid,
+   rej-createpool-lp-not-sqrt, rej-createpool-assets-unordered,
+   rej-createpool-fee-too-low, rej-createpool-wrong-identifier,
+   rej-mintlp-nft-minted and rej-burnpool-extra-mint.
+
+   Disclosed: the separate `manage` stake validator (the withdraw-0
+   rewarding script, pool.ak:702-871, with the multisig walk of
+   sundae/multisig) is a distinct script and is not rendered; this
+   program renders the pool validator whose Manage spend arm consumes
+   that script's redeemers. The settings datum's nested multisig,
+   address and rational fields are carried as the decoded record
+   fields the pool reads; malformed nested settings shapes beyond the
+   pool-read fields are not row-tested. Explicit zero-quantity value
+   entries are tolerated by the value-equality legs (the ledger value
+   shape in every row is canonical). Trace and assert strings are
+   dropped (no message channel).
 
    unit-id: CU-043-sundaeswap-v3-contracts
    corpus-row: CC-0043
@@ -39,42 +87,1624 @@
    source-path: validators/pool.ak
    source-sha256: ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a
    license: unknown
-   purpose: spending/minting (the spending entry is rendered here; the mint entry and the manage validator are disclosed and not rendered per PAS-01; never swapped)
+   purpose: spending/minting
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-30
-   lane: w7-cu-0043-pascard
+   date: 2026-12-11
+   lane: w4c2b-cu-0043-pascard
    reviewer: queued
-   r27 lane-88-b4 refusal: replaced the vacuous nobody-key fail-closed
-   body with the honest authorization guards; parse stays exit 0,
-   check/compile refuse located PASC-EP-E008, no artifact ships;
-   batteries CU-043.prefail (vacuous proof) and CU-043 (refusal).
+   superseded: the r27 refusal form (unknown-predicate guards, no
+   artifact) is retired; the live claim rests on
+   r37-batteries/CU-043.json.
 *)
 program SundaeswapV3Contracts;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; ManageH: Bytes; SettingsP: Bytes;
 
 type
-  PoolDatum = record
-    market_open: Integer;
+  TValue = map of Bytes to map of Bytes to Integer;
+  TDataList = list of Data;
+  TBytesPair = list of Bytes;
+  TAssetsPairList = list of TBytesPair;
+  TIntList = list of Integer;
+
+  { PoolDatum (lib/types/pool.ak:12-34): identifier and the asset pair
+    ride as bytes / lists of byte pairs on the wire; fee_manager is the
+    multisig option carried as raw Data. }
+  TPoolDatum = record [constr 0]
+    Ident: Bytes;
+    Assets: TAssetsPairList;
+    Lp: Integer;
+    Bid: Integer;
+    Ask: Integer;
+    FeeMgr: Data;
+    MarketOpen: Integer;
+    ProtoFees: Integer;
   end;
+
+  { SingletonValue (PolicyId, AssetName, Int) rides as a three-element
+    Data list; decoded positionally by the Sing* helpers. }
+  TSingList = list of Data;
+
+  { Destination (lib/types/order.ak:38-49). }
+  TDestination = (
+    Fixed [constr 0] (Addr: Data; Datum: Data),
+    SelfD [constr 1]
+  );
+
+  { Order (lib/types/order.ak:60-115). }
+  TOrder = (
+    Strategy [constr 0] (Auth: Data),
+    Swap [constr 1] (Offer: TSingList; MinRecv: TSingList),
+    Deposit [constr 2] (Assets: list of TSingList),
+    Withdrawal [constr 3] (Amount: TSingList),
+    Donation [constr 4] (Assets: list of TSingList),
+    RecordO [constr 5] (Policy: TBytesPair)
+  );
+
+  { OrderDatum (lib/types/order.ak:10-35); owner rides as raw Data. }
+  TOrderDatum = record [constr 0]
+    PoolIdent: Data;
+    Owner: Data;
+    MaxFee: Integer;
+    Dest: TDestination;
+    Details: TOrder;
+    Ext: Data;
+  end;
+
+  TBytesOpt = (
+    SomeB [constr 0] (V: Bytes),
+    NoneB [constr 1]
+  );
+
+  { OutputReference and the raw validity interval. }
+  TOutRef = record [constr 0]
+    TxId: Bytes;
+    Idx: Integer;
+  end;
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+  { StrategyExecution and SignedStrategyExecution
+    (lib/types/order.ak:96-115). }
+  TStrategyExecution = record [constr 0]
+    TxRef: TOutRef;
+    Range: TInterval;
+    Details: TOrder;
+    Ext: Data;
+  end;
+  TSSE = record [constr 0]
+    Exec: TStrategyExecution;
+    Sig: TBytesOpt;
+  end;
+
+  { PoolRedeemer (lib/types/pool.ak:38-61); input_order elements are
+    Data triples decoded positionally. }
+  TPoolRedeemer = (
+    PoolScoop [constr 0] (SigIdx: Integer; ScooperIdx: Integer;
+      InputOrder: TDataList),
+    Manage [constr 1]
+  );
+
+  { PoolMintRedeemer (lib/types/pool.ak:64-88). }
+  TMintRedeemer = (
+    MintLP [constr 0] (Ident: Bytes),
+    CreatePool [constr 1] (Assets: TAssetsPairList; PoolOutIx: Integer;
+      MetaIx: Integer),
+    BurnPool [constr 2] (Ident: Bytes)
+  );
+
+  { ManageRedeemer (lib/types/pool.ak:91-96). }
+  TManageRedeemer = (
+    WithdrawFees [constr 0] (Amount: Integer; TreasuryOut: Integer;
+      PoolInput: Integer),
+    UpdatePoolFees [constr 1] (PoolInput: Integer)
+  );
+
+  TScriptCred = record [constr 1]
+    Hash: Bytes;
+  end;
+  TWithdrawPurpose = record [constr 2]
+    Cred: TScriptCred;
+  end;
+
+  TScoopersOpt = (
+    SomeScoopers [constr 0] (Vals: list of Bytes),
+    NoneScoopers [constr 1]
+  );
+  TSomeData = (
+    SomeD [constr 0] (V: Data),
+    NoneD [constr 1]
+  );
+
+  { SettingsDatum (lib/types/settings.ak:12-52); the multisig, address,
+    rational and credential fields ride as Data / int lists. }
+  TSettingsDatum = record [constr 0]
+    SAdmin: Data;
+    MetaAdmin: Data;
+    TAdmin: Data;
+    TreasuryAddr: Data;
+    Allowance: TIntList;
+    Scoopers: TScoopersOpt;
+    StakingKeys: TDataList;
+    BaseFee: Integer;
+    SimpleFee: Integer;
+    StrategyFee: Integer;
+    PoolCreationFee: Integer;
+    Ext: Data;
+  end;
+
+  TTxIn = record [constr 0]
+    OutRef: Data;
+    Resolved: Data;
+  end;
+  TOutRec = record [constr 0]
+    Address: Data;
+    Value: Data;
+    Datum: Data;
+    RefScr: Data;
+  end;
+  TAddress = record [constr 0]
+    Pay: Data;
+    Stake: Data;
+  end;
+
+  { Pool reserves threaded through the scoop fold. }
+  TPoolState = record [constr 0]
+    QA: Integer;
+    QB: Integer;
+    QLP: Integer;
+    OutI: Integer;
+  end;
+
+  { Scoop phase records (stage-2 depth split of the scoop arm). }
+  TPrep043 = record [constr 0]
+    POut: Data;
+    OD0: TPoolDatum;
+    APol: Bytes;
+    AName: Bytes;
+    BPol: Bytes;
+    BName: Bytes;
+    QA: Integer;
+    QB: Integer;
+    QLP: Integer;
+    BidF: Integer;
+    AskF: Integer;
+    RealCnt: Integer;
+    Amort: Integer;
+  end;
+  TOrd043 = record [constr 0]
+    Dest: TDestination;
+    Details: TOrder;
+    InV: TValue;
+    OrdOut0: Data;
+    IsStrat: Integer;
+    FeeKind: Integer;
+    MaxFee: Integer;
+  end;
+  TStep043 = record [constr 0]
+    QA: Integer;
+    QB: Integer;
+    QLP: Integer;
+    OutIdx: Integer;
+    Flag: Integer;
+    SimpleCnt: Integer;
+    StratCnt: Integer;
+  end;
+
+{ value.quantity_of. }
+function QtyOf(const V: TValue; const Pol: Bytes; const Name: Bytes): Integer;
+begin
+  QtyOf := ValueQtyOf(V, Pol, Name)
+end;
+
+function MinI(const A: Integer; const B: Integer): Integer;
+begin
+  if A < B then
+    MinI := A
+  else
+    MinI := B
+end;
+
+{ The payment credential of an address, as raw Data. }
+function PayCred(const Addr: Data): Data;
+begin
+  PayCred := (Addr as TAddress).Pay
+end;
+
+function StakeOf(const Addr: Data): Data;
+begin
+  StakeOf := (Addr as TAddress).Stake
+end;
+
+{ The hash bytes of a credential Data; fails closed unless BData. }
+function CredHash(const Cred: Data): Bytes;
+var
+  Fields: list of Data;
+begin
+  Fields := UnConstrFields(Cred);
+  CredHash := UnBData(ListAt(Fields, 0))
+end;
+
+function AtPair(const L: TAssetsPairList; const I: Integer): TBytesPair;
+begin
+  AtPair := Nil;
+  case ListAt(L, I) of
+    Some(V): AtPair := V;
+    None: reject
+  end
+end;
+
+function PairPol(const P: TBytesPair): Bytes;
+begin
+  PairPol := '';
+  case ListAt(P, 0) of
+    Some(V): PairPol := V;
+    None: reject
+  end
+end;
+
+function PairName(const P: TBytesPair): Bytes;
+begin
+  PairName := '';
+  case ListAt(P, 1) of
+    Some(V): PairName := V;
+    None: reject
+  end
+end;
+
+{ SingletonValue positional reads over its Data list. }
+function SingPol(const S: TSingList): Bytes;
+begin
+  SingPol := UnBData(ListAt(S, 0))
+end;
+
+function SingName(const S: TSingList): Bytes;
+begin
+  SingName := UnBData(ListAt(S, 1))
+end;
+
+function SingAmt(const S: TSingList): Integer;
+begin
+  SingAmt := UnIData(ListAt(S, 2))
+end;
+
+{ The two singletons of a deposit/donation assets pair. }
+function AssetA(const L: list of TSingList): TSingList;
+begin
+  AssetA := Nil;
+  case ListAt(L, 0) of
+    Some(V): AssetA := V;
+    None: reject
+  end
+end;
+
+function AssetB(const L: list of TSingList): TSingList;
+begin
+  AssetB := Nil;
+  case ListAt(L, 1) of
+    Some(V): AssetB := V;
+    None: reject
+  end
+end;
+
+{ small_pow2 (lib/calculation/shared.ak) by repeated doubling. }
+function Pow2(const I: Integer): Integer;
+var
+  R: Integer;
+  K: Integer;
+begin
+  R := 1;
+  for K := 0 to I do
+    R := R * 2;
+  Pow2 := R
+end;
+
+{ shared.is_sqrt(self, x): x*x <= self < (x+1)*(x+1), decided directly
+  (the scan form exceeds the bounded-loop iteration cap at the
+  pool-creation magnitudes; the predicate is the same). }
+function IsSqrt(const P: Integer; const X: Integer): Boolean;
+begin
+  IsSqrt := ((X = 0) and (P < 1))
+    or ((X > 0) and (X * X <= P) and (P < (X + 1) * (X + 1)))
+end;
+
+{ shared.fees_in_legal_range. }
+function FeesOk(const F: Integer): Boolean;
+begin
+  FeesOk := (F >= 0) and (F <= 10000)
+end;
+
+{ shared.pool_*_name (CIP-68 prefixes). }
+function RefName(const Id: Bytes): Bytes;
+begin
+  RefName := Append(Hex('000643b0'), Id)
+end;
+
+function NftName(const Id: Bytes): Bytes;
+begin
+  NftName := Append(Hex('000de140'), Id)
+end;
+
+function LpName(const Id: Bytes): Bytes;
+begin
+  LpName := Append(Hex('0014df10'), Id)
+end;
+
+{ txInfo.inputs.at(idx) / outputs.at(idx): out of range rejects. }
+function InAt(const Tx: TTxInfo; const Idx: Integer): Data;
+begin
+  InAt := ListAt(Tx.Inputs, Idx)
+end;
+
+function OutAt(const Tx: TTxInfo; const Idx: Integer): TTxOut;
+begin
+  OutAt := ListAt(Tx.Outputs, Idx) as TTxOut
+end;
+
+{ has_expected_pool_value (pool.ak:603-682): the value census.
+  ADA is first; entries fold into lovelace / A / B / NFT amounts and
+  the expected tuple is compared whole. }
+function HasExpected(const PoolHash: Bytes; const Ident: Bytes;
+  const V: TValue; const PolA: Bytes; const NameA: Bytes;
+  const QA: Integer; const PolB: Bytes; const NameB: Bytes;
+  const QB: Integer; const FinalLp: Integer;
+  const FinalFees: Integer): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  NftN: Bytes;
+  Cnt: Integer;
+  Love: Integer;
+  AmtA: Integer;
+  AmtB: Integer;
+  NftAmt: Integer;
+  Bad: Boolean;
+  ExpCnt: Integer;
+  ExpLove: Integer;
+  ExpA: Integer;
+  ExpB: Integer;
+begin
+  NftN := NftName(Ident);
+  Cnt := 0;
+  Love := 0;
+  AmtA := 0;
+  AmtB := 0;
+  NftAmt := 0;
+  Bad := false;
+  for E in MapEntries(V) do
+    for F in MapEntries(E.Value) do
+    begin
+      Cnt := Cnt + 1;
+      if E.Key = '' then
+        Love := Love + F.Value
+      else if (E.Key = PolA) and (F.Key = NameA) then
+        AmtA := AmtA + F.Value
+      else if (E.Key = PolB) and (F.Key = NameB) then
+        AmtB := AmtB + F.Value
+      else if (E.Key = PoolHash) and (F.Key = NftN) and (F.Value = 1) then
+        NftAmt := NftAmt + 1
+      else
+        Bad := true
+    end;
+  ExpA := QA;
+  ExpB := QB;
+  if FinalLp = 0 then
+  begin
+    if (QA <> 0) or (QB <> 0) then
+      Bad := true;
+    ExpCnt := 2;
+    ExpLove := FinalFees;
+    ExpA := 0;
+    ExpB := 0
+  end
+  else if PolA = '' then
+  begin
+    ExpCnt := 3;
+    ExpLove := FinalFees + QA;
+    ExpA := 0
+  end
+  else
+  begin
+    ExpCnt := 4;
+    ExpLove := FinalFees
+  end;
+  HasExpected := (not Bad) and (Cnt = ExpCnt) and (Love = ExpLove)
+    and (AmtA = ExpA) and (AmtB = ExpB) and (NftAmt = 1)
+end;
+
+{ Value equality against the input value adjusted by four singleton
+  deltas (assets.add chains in the calculation modules): every entry
+  of either side matches the adjusted quantity on the other side. }
+function EqAdj4(const InV: TValue; const OutV: TValue;
+  const P1: Bytes; const N1: Bytes; const A1: Integer;
+  const P2: Bytes; const N2: Bytes; const A2: Integer;
+  const P3: Bytes; const N3: Bytes; const A3: Integer;
+  const P4: Bytes; const N4: Bytes; const A4: Integer): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Ok: Boolean;
+  Exp: Integer;
+begin
+  Ok := true;
+  for E in MapEntries(InV) do
+    for F in MapEntries(E.Value) do
+    begin
+      Exp := F.Value;
+      if (E.Key = P1) and (F.Key = N1) then
+        Exp := Exp + A1;
+      if (E.Key = P2) and (F.Key = N2) then
+        Exp := Exp + A2;
+      if (E.Key = P3) and (F.Key = N3) then
+        Exp := Exp + A3;
+      if (E.Key = P4) and (F.Key = N4) then
+        Exp := Exp + A4;
+      if QtyOf(OutV, E.Key, F.Key) <> Exp then
+        Ok := false
+    end;
+  for E in MapEntries(OutV) do
+    for F in MapEntries(E.Value) do
+    begin
+      Exp := QtyOf(InV, E.Key, F.Key);
+      if (E.Key = P1) and (F.Key = N1) then
+        Exp := Exp + A1;
+      if (E.Key = P2) and (F.Key = N2) then
+        Exp := Exp + A2;
+      if (E.Key = P3) and (F.Key = N3) then
+        Exp := Exp + A3;
+      if (E.Key = P4) and (F.Key = N4) then
+        Exp := Exp + A4;
+      if F.Value <> Exp then
+        Ok := false
+    end;
+  EqAdj4 := Ok
+end;
+
+{ The destination fence (swap/deposit/withdrawal/donation): Fixed
+  pins address and datum; Self pins the input's own address and
+  datum. Datum fields compare as raw Data. }
+function DestOk(const Dest: TDestination; const OU: TTxOut;
+  const IU: TTxOut): Boolean;
+var
+  Res: Boolean;
+begin
+  Res := false;
+  case Dest of
+    Fixed(DAddr, DDatum):
+      Res := (OU.Address = DAddr)
+        and (((OU as Data) as TOutRec).Datum = DDatum);
+    SelfD:
+      Res := (OU.Address = IU.Address)
+        and (((OU as Data) as TOutRec).Datum
+          = ((IU as Data) as TOutRec).Datum)
+  end;
+  DestOk := Res
+end;
+
+{ contains_interval points (lib/calculation/strategy.ak). }
+function LoPoint(const B: TBound): Integer;
+begin
+  case B.Ext of
+    Finite(T): LoPoint := T + 1;
+    NegInf: LoPoint := 0;
+    PosInf: LoPoint := 0
+  end;
+  if B.Closed then
+    case B.Ext of
+      Finite(T): LoPoint := T;
+      NegInf: LoPoint := 0;
+      PosInf: LoPoint := 0
+    end
+end;
+
+function HiPoint(const B: TBound): Integer;
+begin
+  case B.Ext of
+    Finite(T): HiPoint := T - 1;
+    NegInf: HiPoint := 99999999999;
+    PosInf: HiPoint := 99999999999
+  end;
+  if B.Closed then
+    case B.Ext of
+      Finite(T): HiPoint := T;
+      NegInf: HiPoint := 99999999999;
+      PosInf: HiPoint := 99999999999
+    end
+end;
+
+function ContainsInterval(const Outer: TInterval;
+  const Inner: TInterval): Boolean;
+var
+  LoP: Integer;
+  HiP: Integer;
+  LoOk: Boolean;
+  HiOk: Boolean;
+begin
+  LoP := LoPoint(Inner.Lo);
+  HiP := HiPoint(Inner.Hi);
+  LoOk := true;
+  HiOk := true;
+  case Outer.Lo.Ext of
+    Finite(Lo):
+      begin
+        if Outer.Lo.Closed then
+          LoOk := Lo <= LoP
+        else
+          LoOk := Lo < LoP
+      end;
+    NegInf: LoOk := true;
+    PosInf: LoOk := true
+  end;
+  case Outer.Hi.Ext of
+    Finite(Hi):
+      begin
+        if Outer.Hi.Closed then
+          HiOk := Hi >= HiP
+        else
+          HiOk := Hi > HiP
+      end;
+    NegInf: HiOk := true;
+    PosInf: HiOk := true
+  end;
+  ContainsInterval := LoOk and HiOk
+end;
+
+{ find_settings_datum (lib/types/settings.ak): the first
+  reference input, exactly the lovelace entry plus one entry of
+  settings_policy_id holding the token `settings` once, with an
+  inline SettingsDatum. }
+function SettingsOf(const Tx: TTxInfo; const Pol: Bytes): TSettingsDatum;
+var
+  In: Data;
+  Res: TTxOut;
+  Rec: TOutRec;
+  Fields: list of Data;
+  E: Entry;
+  F: Entry;
+  CntPol: Integer;
+  CntTok: Integer;
+  NamedPol: Bytes;
+  TokName: Bytes;
+  TokQty: Integer;
+  Found: Integer;
+begin
+  CntPol := 0;
+  CntTok := 0;
+  NamedPol := '';
+  TokName := '';
+  TokQty := 0;
+  { ListAt rejects when no reference input is present. }
+  Res := (ListAt(Tx.ReferenceInputs, 0) as TTxIn).Resolved as TTxOut;
+  for E in MapEntries(Res.ValueData) do
+  begin
+    CntPol := CntPol + 1;
+    if E.Key <> '' then
+    begin
+      NamedPol := E.Key;
+      for F in MapEntries(E.Value) do
+      begin
+        CntTok := CntTok + 1;
+        TokName := F.Key;
+        TokQty := F.Value
+      end
+    end
+  end;
+  require((CntPol = 2) and (NamedPol = Pol) and (CntTok = 1)
+    and (TokName = Hex('73657474696e6773')) and (TokQty = 1));
+  require(UnConstrTag(((Res as Data) as TOutRec).Datum) = 2);
+  SettingsOf := ListAt(UnConstrFields(((Res as Data) as TOutRec).Datum), 0) as TSettingsDatum
+end;
+
+{ process_swap (lib/calculation/swap.ak). }
+function DoSwap043(const Tx: TTxInfo; const OutIdx: Integer;
+  const Dest: TDestination; const OrdOut0: TTxOut; const InV: TValue;
+  const QA: Integer; const QB: Integer; const QLP: Integer;
+  const BidF: Integer; const AskF: Integer; const Fee: Integer;
+  const APol: Bytes; const AName: Bytes; const BPol: Bytes;
+  const BName: Bytes; const Offer: TSingList;
+  const MinRecv: TSingList): TPoolState;
+var
+  OU: TTxOut;
+  OutV: TValue;
+  GPol: Bytes;
+  GName: Bytes;
+  TPol: Bytes;
+  TName: Bytes;
+  MinPol: Bytes;
+  MinName: Bytes;
+  MinAmt: Integer;
+  OAmt: Integer;
+  Give: Integer;
+  Takes: Integer;
+  FeePer: Integer;
+  Diff10k: Integer;
+  PTD: Integer;
+  PG10k: Integer;
+  Num: Integer;
+  Den: Integer;
+  OneLess: Integer;
+  OfferT: Integer;
+  OkT: Integer;
+  Dir: Integer;
+  NQA: Integer;
+  NQB: Integer;
+begin
+  GPol := '';
+  GName := '';
+  TPol := '';
+  TName := '';
+  MinPol := '';
+  MinName := '';
+  MinAmt := 0;
+  OAmt := 0;
+  Give := 0;
+  Takes := 0;
+  FeePer := 0;
+  Diff10k := 0;
+  PTD := 0;
+  PG10k := 0;
+  Num := 0;
+  Den := 0;
+  OneLess := 0;
+  OfferT := 0;
+  OkT := 0;
+  Dir := 0;
+  NQA := QA;
+  NQB := QB;
+  OU := OutAt(Tx, OutIdx);
+  OutV := OU.ValueData;
+  require(DestOk(Dest, OU, OrdOut0));
+  OAmt := SingAmt(Offer);
+  if (SingPol(Offer) = APol) and (SingName(Offer) = AName) then
+  begin
+    Dir := 1;
+    GPol := APol;
+    GName := AName;
+    TPol := BPol;
+    TName := BName;
+    FeePer := BidF;
+    Takes := QB
+  end
+  else if (SingPol(Offer) = BPol) and (SingName(Offer) = BName) then
+  begin
+    Dir := 2;
+    GPol := BPol;
+    GName := BName;
+    TPol := APol;
+    TName := AName;
+    FeePer := AskF;
+    Takes := QA
+  end;
+  require((Dir <> 0) and (SingPol(MinRecv) = TPol) and (SingName(MinRecv) = TName));
+  Diff10k := 10000 - FeePer;
+  Give := QtyOf(InV, GPol, GName) - QtyOf(OutV, GPol, GName);
+  if GPol = '' then
+    Give := Give - Fee;
+  require(Give > 0);
+  PTD := Takes * Diff10k;
+  if Dir = 1 then
+    PG10k := QA * 10000
+  else
+    PG10k := QB * 10000;
+  Takes := (PTD * Give) div (PG10k + Give * Diff10k);
+  require(Takes > 0);
+  if Give < OAmt then
+  begin
+    OfferT := (PTD * OAmt) div (PG10k + OAmt * Diff10k);
+    if OfferT = Takes then
+      OkT := 1
+  end
+  else if Give = OAmt then
+    OkT := 1;
+  require(OkT = 1);
+  OneLess := ((PTD * Give) - PTD) div ((PG10k + Give * Diff10k) - Diff10k);
+  require((OneLess < Takes)
+    and EqAdj4(InV, OutV, GPol, GName, 0 - Give, '', '', 0 - Fee,
+      TPol, TName, Takes, '', '', 0)
+    and (Takes >= SingAmt(MinRecv)));
+  if Dir = 1 then
+  begin
+    NQA := QA + Give;
+    NQB := QB - Takes
+  end
+  else
+  begin
+    NQB := QB + Give;
+    NQA := QA - Takes
+  end;
+  DoSwap043 := TPoolState(NQA, NQB, QLP, OutIdx + 1)
+end;
+
+{ process_deposit_order (lib/calculation/deposit.ak). }
+function DoDeposit043(const Tx: TTxInfo; const OutIdx: Integer;
+  const Dest: TDestination; const OrdOut0: TTxOut; const InV: TValue;
+  const QA: Integer; const QB: Integer; const QLP: Integer;
+  const Fee: Integer; const PoolHash: Bytes; const Ident: Bytes;
+  const APol: Bytes; const AName: Bytes; const BPol: Bytes;
+  const BName: Bytes; const SAssets: list of TSingList): TPoolState;
+var
+  OU: TTxOut;
+  OutV: TValue;
+  SaPol: Bytes;
+  SaName: Bytes;
+  SaAmt: Integer;
+  SbPol: Bytes;
+  SbName: Bytes;
+  SbAmt: Integer;
+  ExtraAda: Integer;
+  GivesA: Integer;
+  GivesB: Integer;
+  BInA: Integer;
+  DepA: Integer;
+  DepB: Integer;
+  Issued: Integer;
+begin
+  SaPol := '';
+  SaName := '';
+  SaAmt := 0;
+  SbPol := '';
+  SbName := '';
+  SbAmt := 0;
+  ExtraAda := 0;
+  GivesA := 0;
+  GivesB := 0;
+  BInA := 0;
+  DepA := 0;
+  DepB := 0;
+  Issued := 0;
+  OU := OutAt(Tx, OutIdx);
+  OutV := OU.ValueData;
+  SaPol := SingPol(AssetA(SAssets));
+  SaName := SingName(AssetA(SAssets));
+  SaAmt := SingAmt(AssetA(SAssets));
+  SbPol := SingPol(AssetB(SAssets));
+  SbName := SingName(AssetB(SAssets));
+  SbAmt := SingAmt(AssetB(SAssets));
+  require((SaPol = APol) and (SaName = AName)
+    and (SbPol = BPol) and (SbName = BName));
+  if SaPol = '' then
+    ExtraAda := 2000000 + Fee;
+  GivesA := MinI(SaAmt, QtyOf(InV, APol, AName) - ExtraAda);
+  require(GivesA > 0);
+  GivesB := MinI(SbAmt, QtyOf(InV, BPol, BName));
+  BInA := GivesB * QA div QB;
+  if BInA > GivesA then
+  begin
+    DepA := GivesA;
+    DepB := (QB * GivesA - 1) div QA + 1
+  end
+  else
+  begin
+    DepA := BInA;
+    DepB := GivesB
+  end;
+  Issued := DepA * QLP div QA;
+  require((Issued > 0) and DestOk(Dest, OU, OrdOut0)
+    and EqAdj4(InV, OutV, APol, AName, 0 - DepA, BPol, BName,
+      0 - DepB, '', '', 0 - Fee, PoolHash, LpName(Ident), Issued));
+  DoDeposit043 := TPoolState(QA + DepA, QB + DepB, QLP + Issued,
+    OutIdx + 1)
+end;
+
+{ process_withdraw_order (lib/calculation/withdrawal.ak). }
+function DoWithdraw043(const Tx: TTxInfo; const OutIdx: Integer;
+  const Dest: TDestination; const OrdOut0: TTxOut; const InV: TValue;
+  const QA: Integer; const QB: Integer; const QLP: Integer;
+  const Fee: Integer; const PoolHash: Bytes; const Ident: Bytes;
+  const APol: Bytes; const AName: Bytes; const BPol: Bytes;
+  const BName: Bytes; const Amount: TSingList): TPoolState;
+var
+  OU: TTxOut;
+  OutV: TValue;
+  WAmt: Integer;
+  Withdrawn: Integer;
+  WA: Integer;
+  WB: Integer;
+begin
+  WAmt := 0;
+  Withdrawn := 0;
+  WA := 0;
+  WB := 0;
+  OU := OutAt(Tx, OutIdx);
+  OutV := OU.ValueData;
+  require((SingPol(Amount) = PoolHash)
+    and (SingName(Amount) = LpName(Ident)));
+  WAmt := SingAmt(Amount);
+  Withdrawn := MinI(WAmt, QtyOf(InV, PoolHash, LpName(Ident)));
+  WA := Withdrawn * QA div QLP;
+  WB := Withdrawn * QB div QLP;
+  require(EqAdj4(InV, OutV, PoolHash, LpName(Ident), 0 - Withdrawn,
+    '', '', 0 - Fee, APol, AName, WA, BPol, BName, WB)
+    and DestOk(Dest, OU, OrdOut0));
+  DoWithdraw043 := TPoolState(QA - WA, QB - WB, QLP - Withdrawn,
+    OutIdx + 1)
+end;
+
+{ process_donation_order (lib/calculation/donation.ak). }
+function DoDonation043(const Tx: TTxInfo; const OutIdx: Integer;
+  const Dest: TDestination; const OrdOut0: TTxOut; const InV: TValue;
+  const QA: Integer; const QB: Integer; const QLP: Integer;
+  const Fee: Integer; const APol: Bytes; const AName: Bytes;
+  const BPol: Bytes; const BName: Bytes;
+  const DAssets: list of TSingList): TPoolState;
+var
+  OU: TTxOut;
+  OutV: TValue;
+  SaPol: Bytes;
+  SaName: Bytes;
+  SaAmt: Integer;
+  SbPol: Bytes;
+  SbName: Bytes;
+  SbAmt: Integer;
+  HasRem: Integer;
+  Net: Integer;
+  E: Entry;
+  F: Entry;
+  NextI: Integer;
+begin
+  OU := OutAt(Tx, 0);
+  OutV := OU.ValueData;
+  SaPol := '';
+  SaName := '';
+  SaAmt := 0;
+  SbPol := '';
+  SbName := '';
+  SbAmt := 0;
+  HasRem := 0;
+  Net := 0;
+  NextI := OutIdx;
+  SaPol := SingPol(AssetA(DAssets));
+  SaName := SingName(AssetA(DAssets));
+  SaAmt := SingAmt(AssetA(DAssets));
+  SbPol := SingPol(AssetB(DAssets));
+  SbName := SingName(AssetB(DAssets));
+  SbAmt := SingAmt(AssetB(DAssets));
+  require((SaPol = APol) and (SaName = AName)
+    and (SbPol = BPol) and (SbName = BName));
+  for E in MapEntries(InV) do
+    for F in MapEntries(E.Value) do
+    begin
+      Net := F.Value;
+      if (E.Key = APol) and (F.Key = AName) then
+        Net := Net - SaAmt;
+      if (E.Key = BPol) and (F.Key = BName) then
+        Net := Net - SbAmt;
+      if (E.Key = '') and (F.Key = '') then
+        Net := Net - Fee;
+      if Net <> 0 then
+        HasRem := 1
+    end;
+  Net := QtyOf(InV, APol, AName) - SaAmt;
+  if APol = '' then
+    Net := Net - Fee;
+  if Net <> 0 then
+    HasRem := 1;
+  Net := QtyOf(InV, BPol, BName) - SbAmt;
+  if BPol = '' then
+    Net := Net - Fee;
+  if Net <> 0 then
+    HasRem := 1;
+  Net := QtyOf(InV, '', '') - Fee;
+  if APol = '' then
+    Net := Net - SaAmt;
+  if BPol = '' then
+    Net := Net - SbAmt;
+  if Net <> 0 then
+    HasRem := 1;
+  if HasRem = 1 then
+  begin
+    OU := OutAt(Tx, OutIdx);
+    OutV := OU.ValueData;
+    require(EqAdj4(InV, OutV, APol, AName, 0 - SaAmt, BPol, BName,
+      0 - SbAmt, '', '', 0 - Fee, '', '', 0)
+      and DestOk(Dest, OU, OrdOut0));
+    NextI := OutIdx + 1
+  end;
+  DoDonation043 := TPoolState(QA + SaAmt, QB + SbAmt, QLP, NextI)
+end;
+
+{ process_record_order (lib/calculation/record.ak). }
+function DoRecord043(const Tx: TTxInfo; const OutIdx: Integer;
+  const Dest: TDestination; const OrdOut0: TTxOut; const InV: TValue;
+  const QA: Integer; const QB: Integer; const QLP: Integer;
+  const Fee: Integer; const RPol: TBytesPair): TPoolState;
+var
+  OU: TTxOut;
+  OutV: TValue;
+  SPol: Bytes;
+  SName: Bytes;
+begin
+  SPol := '';
+  SName := '';
+  OU := OutAt(Tx, OutIdx);
+  OutV := OU.ValueData;
+  SPol := PairPol(RPol);
+  SName := PairName(RPol);
+  require(EqAdj4(InV, OutV, '', '', 0 - Fee, SPol, SName, 1, '', '', 0,
+    '', '', 0));
+  case Dest of
+    Fixed(DAddr2, DDatum2):
+      require(OU.Address = DAddr2);
+    SelfD: reject
+  end;
+  DoRecord043 := TPoolState(QA, QB, QLP, OutIdx + 1)
+end;
+
+function ScoopPrep043(const Tx: TTxInfo; const D: TPoolDatum;
+  const SD: TSettingsDatum; const PoolInV: TValue;
+  const PoolPay: Data): TPrep043;
+var
+  OD0: TPoolDatum;
+  In: Data;
+  CntS: Integer;
+  POut: TTxOut;
+  Rec: TOutRec;
+  Fields: list of Data;
+  TmpD: Data;
+  APol: Bytes;
+  AName: Bytes;
+  BPol: Bytes;
+  BName: Bytes;
+  QA: Integer;
+  QB: Integer;
+  QLP: Integer;
+  BidF: Integer;
+  AskF: Integer;
+  RealCnt: Integer;
+  Amort: Integer;
+begin
+              { find_pool_output: the first output, inline datum
+                (:117-127, :563-573). }
+              POut := OutAt(Tx, 0);
+              OD0 := ListAt(UnConstrFields(((POut as Data) as TOutRec).Datum), 0) as TPoolDatum;
+              require((UnConstrTag(((POut as Data) as TOutRec).Datum) = 2)
+                and (PayCred(POut.Address) = PoolPay));
+              { count_orders and the amortized base fee (:137-140). }
+              CntS := 0;
+              for In in Tx.Inputs do
+                if UnConstrTag(PayCred(((In as TTxIn).Resolved as TTxOut).Address)) = 1 then
+                  CntS := CntS + 1;
+              RealCnt := CntS - 1;
+              Amort := (SD.BaseFee + RealCnt - 1) div RealCnt;
+              require(Amort >= 0);
+              { pool_input_to_state (process.ak:44-95). }
+              QA := QtyOf(PoolInV, PairPol(AtPair(D.Assets, 0)), PairName(AtPair(D.Assets, 0)));
+              if PairPol(AtPair(D.Assets, 0)) = '' then
+                QA := QA - D.ProtoFees;
+              QB := QtyOf(PoolInV, PairPol(AtPair(D.Assets, 1)), PairName(AtPair(D.Assets, 1)));
+              QLP := D.Lp;
+  ScoopPrep043 := TPrep043(POut as Data, OD0, PairPol(AtPair(D.Assets, 0)), PairName(AtPair(D.Assets, 0)), PairPol(AtPair(D.Assets, 1)), PairName(AtPair(D.Assets, 1)), QA, QB,
+    QLP, D.Bid, D.Ask, RealCnt, Amort)
+end;
+
+{ Strategy authorization (strategy.ak): signature or script-withdrawal
+  check, returning the inner order details. }
+function StratAuth043(const Tx: TTxInfo; const AuthD: Data;
+  const SSEOpt: Data; const OrdIn: Data; const TxRange: TInterval): TOrder;
+var
+  SSE: TSSE;
+  Signer: Bytes;
+  SigB: Bytes;
+  AuthHash: Bytes;
+  Cred: TScriptCred;
+  W: Entry;
+  Found: Integer;
+begin
+  SSE := TSSE(TStrategyExecution(TOutRef('', 0),
+    TInterval(TBound(Finite(0), true), TBound(PosInf, true)),
+    Swap(Nil, Nil), OrdIn), NoneB);
+  Signer := '';
+  SigB := '';
+  AuthHash := '';
+  Cred := TScriptCred('');
+  Found := 0;
+                      require(UnConstrTag(SSEOpt) = 0);
+                      SSE := ListAt(UnConstrFields(SSEOpt), 0) as TSSE;
+                      require((SSE.Exec.TxRef.TxId
+                        = ((OrdIn as TTxIn).OutRef as TOutRef).TxId)
+                        and (SSE.Exec.TxRef.Idx
+                        = ((OrdIn as TTxIn).OutRef as TOutRef).Idx)
+                        and ContainsInterval(SSE.Exec.Range, TxRange));
+                      if UnConstrTag(AuthD) = 0 then
+                      begin
+                        Signer := UnBData(ListAt(UnConstrFields(AuthD), 0));
+                        case SSE.Sig of
+                          SomeB(SigV): SigB := SigV;
+                          NoneB: reject
+                        end;
+                        require(VerifyEd25519(Signer,
+                          Serialise(SSE.Exec), SigB))
+                      end
+                      else
+                      begin
+                        require(UnConstrTag(AuthD) = 1);
+                        AuthHash := UnBData(ListAt(UnConstrFields(AuthD), 0));
+                        Cred := TScriptCred(AuthHash);
+                        Found := 0;
+                        for W in Tx.Withdrawals do
+                          if W.Key = Cred then
+                            Found := 1;
+                        require(Found = 1)
+                      end;
+  StratAuth043 := SSE.Exec.Details
+end;
+
+function ScoopDecode043(const Tx: TTxInfo; const D: TPoolDatum;
+  const SD: TSettingsDatum; const TxRange: TInterval;
+  const OrdIn: Data; const SSEOpt: Data): TOrd043;
+var
+  Found: Integer;
+  Rec: TOutRec;
+  Fields: list of Data;
+  TmpD: Data;
+  Hh: Bytes;
+  Idx: Integer;
+  OrdOut0: TTxOut;
+  InV: TValue;
+  OrdD: TOrderDatum;
+  Details: TOrder;
+  IsStrat: Integer;
+  FeeKind: Integer;
+  AuthD: Data;
+begin
+  OrdD := TOrderDatum(OrdIn, OrdIn, 0, SelfD, Swap(Nil, Nil), OrdIn);
+  Details := Swap(Nil, Nil);
+  IsStrat := 0;
+  FeeKind := SD.SimpleFee;
+  AuthD := OrdIn;
+  TmpD := OrdIn;
+                OrdOut0 := (OrdIn as TTxIn).Resolved as TTxOut;
+                require(UnConstrTag(PayCred(OrdOut0.Address)) = 1);
+                { datum_of: inline, or the witness datum by hash
+                  (lib/shared.ak, process.ak:520-535). }
+                Rec := (OrdOut0 as Data) as TOutRec;
+                TmpD := Rec.Datum;
+                Hh := '';
+                case UnConstrTag(Rec.Datum) of
+                  2:
+                    TmpD := ListAt(UnConstrFields(Rec.Datum), 0);
+                  1:
+                    begin
+                      Hh := UnBData(ListAt(UnConstrFields(Rec.Datum), 0));
+                      case Tx.DatumByHash(Hh) of
+                        Some(Dd): TmpD := Dd;
+                        None: reject
+                      end
+                    end
+                else
+                  reject
+                end;
+                OrdD := TmpD as TOrderDatum;
+                { validate_pool_id (process.ak:100-106). }
+                if UnConstrTag(OrdD.PoolIdent) = 0 then
+                  require(UnBData(ListAt(UnConstrFields(OrdD.PoolIdent), 0))
+                    = D.Ident)
+                else
+                  require(UnConstrTag(OrdD.PoolIdent) = 1);
+                Details := OrdD.Details;
+                case OrdD.Details of
+                  Strategy(Auth):
+                    begin
+                      IsStrat := 1;
+                      FeeKind := SD.StrategyFee;
+                      Details := StratAuth043(Tx, Auth, SSEOpt, OrdIn, TxRange)
+                    end;
+                  Swap(SOp, SMin): begin end;
+                  Deposit(SAs): begin end;
+                  Withdrawal(SAm): begin end;
+                  Donation(SAs2): begin end;
+                  RecordO(SPol2): begin end
+                end;
+  ScoopDecode043 := TOrd043(OrdD.Dest, Details, OrdOut0.ValueData, OrdOut0 as Data, IsStrat,
+    FeeKind, OrdD.MaxFee)
+end;
+
+{ One scoop step's order-kind dispatch (process.ak): runs the matching
+  calculation and returns the threaded pool state. }
+function StepDispatch043(const Tx: TTxInfo; const D: TPoolDatum;
+  const Details: TOrder; const Dest: TDestination;
+  const OrdOut0: TTxOut; const InV: TValue;
+  const QA: Integer; const QB: Integer; const QLP: Integer;
+  const OutIdx: Integer; const BidF: Integer; const AskF: Integer;
+  const Fee: Integer; const PoolHash: Bytes;
+  const APol: Bytes; const AName: Bytes; const BPol: Bytes;
+  const BName: Bytes): TPoolState;
+var
+  PSt: TPoolState;
+begin
+  PSt := TPoolState(QA, QB, QLP, OutIdx);
+                case Details of
+                  Strategy(SAuth2): reject;
+                  Swap(Offer, MinRecv):
+                    begin
+                      PSt := DoSwap043(Tx, OutIdx, Dest,
+                        OrdOut0, InV, QA, QB, QLP, BidF, AskF, Fee,
+                        APol, AName, BPol, BName, Offer, MinRecv);
+                    end;
+                  Deposit(SAssets):
+                    begin
+                      PSt := DoDeposit043(Tx, OutIdx, Dest,
+                        OrdOut0, InV, QA, QB, QLP, Fee, PoolHash,
+                        D.Ident, APol, AName, BPol, BName, SAssets);
+                    end;
+                  Withdrawal(Amount):
+                    begin
+                      PSt := DoWithdraw043(Tx, OutIdx, Dest,
+                        OrdOut0, InV, QA, QB, QLP, Fee, PoolHash,
+                        D.Ident, APol, AName, BPol, BName, Amount);
+                    end;
+                  Donation(DAssets):
+                    begin
+                      PSt := DoDonation043(Tx, OutIdx, Dest,
+                        OrdOut0, InV, QA, QB, QLP, Fee, APol, AName,
+                        BPol, BName, DAssets);
+                    end;
+                  RecordO(RPol):
+                    begin
+                      PSt := DoRecord043(Tx, OutIdx, Dest,
+                        OrdOut0, InV, QA, QB, QLP, Fee, RPol);
+                    end
+                end;
+  StepDispatch043 := PSt
+end;
+
+function ScoopStep043(const Tx: TTxInfo; const D: TPoolDatum;
+  const SD: TSettingsDatum; const TxRange: TInterval;
+  const PoolHash: Bytes; const APol: Bytes; const AName: Bytes;
+  const BPol: Bytes; const BName: Bytes; const BidF: Integer;
+  const AskF: Integer; const Amort: Integer; const El: Data;
+  const InQA: Integer; const InQB: Integer; const InQLP: Integer;
+  const InOutIdx: Integer; const InFlag: Integer;
+  const InSimpleCnt: Integer; const InStratCnt: Integer): TStep043;
+var
+  QA: Integer;
+  QB: Integer;
+  QLP: Integer;
+  SimpleCnt: Integer;
+  StratCnt: Integer;
+  Flag: Integer;
+  Bit: Integer;
+  OutIdx: Integer;
+  F3: TDataList;
+  Idx: Integer;
+  SSEOpt: Data;
+  OrdIn: Data;
+  OrdOut0: TTxOut;
+  InV: TValue;
+  Details: TOrder;
+  IsStrat: Integer;
+  FeeKind: Integer;
+  Fee: Integer;
+  PSt: TPoolState;
+  Ord: TOrd043;
+begin
+  Flag := InFlag;
+  SimpleCnt := InSimpleCnt;
+  StratCnt := InStratCnt;
+                Idx := UnIData(ListAt(El as TDataList, 0));
+                Bit := Pow2(Idx);
+                require((Idx >= 0)
+                  and (((Flag + Bit) mod (2 * Bit))
+                    > (Flag mod (2 * Bit))));
+                Flag := Flag + Bit;
+                OrdIn := InAt(Tx, Idx);
+                Ord := ScoopDecode043(Tx, D, SD, TxRange, OrdIn, ListAt(El as TDataList, 1));
+                if Ord.IsStrat = 1 then
+                  StratCnt := StratCnt + 1
+                else
+                  SimpleCnt := SimpleCnt + 1;
+                Fee := Amort + Ord.FeeKind;
+                require(Ord.MaxFee >= Fee);
+                PSt := StepDispatch043(Tx, D, Ord.Details, Ord.Dest,
+                        Ord.OrdOut0 as TTxOut, Ord.InV, InQA, InQB, InQLP, InOutIdx, BidF, AskF, Fee,
+                        PoolHash, APol, AName, BPol, BName);
+  ScoopStep043 := TStep043(PSt.QA, PSt.QB, PSt.QLP, PSt.OutI, Flag, SimpleCnt, StratCnt)
+end;
+
+{ Pool mint census at scoop close (pool.ak:222-258): no mint when the
+  LP supply is unchanged, exactly the LP delta otherwise. }
+function CloseMint043(const Tx: TTxInfo; const D: TPoolDatum;
+  const PoolHash: Bytes; const QLP: Integer): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  CntM: Integer;
+  QtyM: Integer;
+  NameM: Bytes;
+begin
+  CntM := 0;
+  QtyM := 0;
+  NameM := '';
+              if D.Lp = QLP then
+              begin
+                CntM := 0;
+                for E in MapEntries(Tx.MintData) do
+                  if E.Key = PoolHash then
+                    for F in MapEntries(E.Value) do
+                      CntM := CntM + 1;
+                require(CntM = 0)
+              end
+              else
+              begin
+                CntM := 0;
+                QtyM := 0;
+                NameM := '';
+                for E in MapEntries(Tx.MintData) do
+                  if E.Key = PoolHash then
+                    for F in MapEntries(E.Value) do
+                    begin
+                      CntM := CntM + 1;
+                      QtyM := F.Value;
+                      NameM := F.Key
+                    end;
+                require((CntM = 1) and (NameM = LpName(D.Ident))
+                  and (QtyM = QLP - D.Lp))
+              end;
+  CloseMint043 := true
+end;
+
+{ Pool output datum equalities at scoop close (pool.ak:270-280). }
+function CloseDatum043(const PoolIn0: TTxOut; const POut0: TTxOut;
+  const D: TPoolDatum; const OD0: TPoolDatum; const QLP: Integer;
+  const APol: Bytes; const AName: Bytes; const BPol: Bytes;
+  const BName: Bytes): Boolean;
+begin
+              require((OD0.Lp = QLP) and (OD0.Ident = D.Ident)
+                and (PairPol(AtPair(OD0.Assets, 0)) = APol)
+                and (PairName(AtPair(OD0.Assets, 0)) = AName)
+                and (PairPol(AtPair(OD0.Assets, 1)) = BPol)
+                and (PairName(AtPair(OD0.Assets, 1)) = BName));
+              require((OD0.Bid = D.Bid) and (OD0.Ask = D.Ask)
+                and (OD0.MarketOpen = D.MarketOpen));
+              require(StakeOf(PoolIn0.Address) = StakeOf(POut0.Address));;
+  CloseDatum043 := true
+end;
+
+function ScoopClose043(const Tx: TTxInfo; const D: TPoolDatum;
+  const SD: TSettingsDatum; const PoolIn0: TTxOut; const PoolHash: Bytes;
+  const POut: Data; const OD0: TPoolDatum; const APol: Bytes;
+  const AName: Bytes; const BPol: Bytes; const BName: Bytes;
+  const QA: Integer; const QB: Integer; const QLP: Integer;
+  const RealCnt: Integer; const Amort: Integer;
+  const SimpleCnt: Integer; const StratCnt: Integer;
+  const SigI: Integer; const ScoopI: Integer): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  CntM: Integer;
+  ExpFees: Integer;
+  QtyM: Integer;
+  NameM: Bytes;
+  Sig: Bytes;
+  POut0: TTxOut;
+begin
+  POut0 := POut as TTxOut;
+  Sig := '';
+  ExpFees := 0;
+              ExpFees := Amort * RealCnt + SimpleCnt * SD.SimpleFee
+                + StratCnt * SD.StrategyFee;
+              require((SimpleCnt + StratCnt = RealCnt)
+                and (OD0.ProtoFees = D.ProtoFees + ExpFees)
+                and CloseMint043(Tx, D, PoolHash, QLP));
+                            case SD.Scoopers of
+                SomeScoopers(Vals):
+                  begin
+                    case ListAt(Vals, ScoopI) of
+                      Some(V): require(ListAt(Tx.Signatories, SigI) = V);
+                      None: reject
+                    end
+                  end;
+                NoneScoopers: begin end
+              end;
+              require((Tx.Validity.Start > D.MarketOpen)
+                and HasExpected(PoolHash, D.Ident, POut0.ValueData,
+                  APol, AName, QA, BPol, BName, QB, QLP, OD0.ProtoFees)
+                and CloseDatum043(PoolIn0, POut0, D, OD0, QLP, APol, AName, BPol, BName));
+  ScoopClose043 := true
+end;
+
+function ScoopArm043(const Tx: TTxInfo; const D: TPoolDatum;
+  const SD: TSettingsDatum; const PoolIn0: TTxOut; const PoolInV: TValue;
+  const PoolPay: Data; const PoolHash: Bytes; const SigI: Integer;
+  const ScoopI: Integer; const InputOrder: TDataList;
+  const TxRange: TInterval): Boolean;
+var
+  Prep: TPrep043;
+  St: TStep043;
+  QA: Integer;
+  QB: Integer;
+  QLP: Integer;
+  BidF: Integer;
+  AskF: Integer;
+  OutIdx: Integer;
+  Flag: Integer;
+  SimpleCnt: Integer;
+  StratCnt: Integer;
+  El: Data;
+begin
+  Prep := ScoopPrep043(Tx, D, SD, PoolInV, PoolPay);
+  QA := Prep.QA;
+  QB := Prep.QB;
+  QLP := Prep.QLP;
+  SimpleCnt := 0;
+  StratCnt := 0;
+  Flag := 0;
+  OutIdx := 1;
+  for El in InputOrder do
+  begin
+    St := ScoopStep043(Tx, D, SD, TxRange, PoolHash, Prep.APol, Prep.AName,
+      Prep.BPol, Prep.BName, Prep.BidF, Prep.AskF, Prep.Amort, El, QA, QB, QLP,
+      OutIdx, Flag, SimpleCnt, StratCnt);
+    QA := St.QA;
+    QB := St.QB;
+    QLP := St.QLP;
+    OutIdx := St.OutIdx;
+    Flag := St.Flag;
+    SimpleCnt := St.SimpleCnt;
+    StratCnt := St.StratCnt
+  end;
+  require(ScoopClose043(Tx, D, SD, PoolIn0, PoolHash, Prep.POut, Prep.OD0,
+    Prep.APol, Prep.AName, Prep.BPol, Prep.BName, QA, QB, QLP, Prep.RealCnt,
+    Prep.Amort, SimpleCnt, StratCnt, SigI, ScoopI));
+  ScoopArm043 := true
+end;
+
+function ManageArm043(const Tx: TTxInfo; const PoolInIdx: Integer;
+  const ManageH: Bytes): Boolean;
+var
+  Mgr: TManageRedeemer;
+  FoundM: Integer;
+  Cred: TScriptCred;
+  Purp: TWithdrawPurpose;
+  W: Entry;
+  PSt: TPoolState;
+begin
+        FoundM := 0;
+        Cred := TScriptCred('');
+        Purp := TWithdrawPurpose(Cred);
+        Mgr := WithdrawFees(0, 0, 0);
+        PSt := TPoolState(0, 0, 0, 0);
+              Cred := TScriptCred(ManageH);
+              Purp := TWithdrawPurpose(Cred);
+              Mgr := WithdrawFees(0, 0, 0);
+        PSt := TPoolState(0, 0, 0, 0);
+              FoundM := 0;
+              for W in Tx.Redeemers do
+                if W.Key = Purp then
+                begin
+                  Mgr := W.Value as TManageRedeemer;
+                  case Mgr of
+                    WithdrawFees(FAmt, FTreas, FPoolIn):
+                      if FPoolIn = PoolInIdx then
+                        FoundM := 1;
+                    UpdatePoolFees(FPoolIn2):
+                      if FPoolIn2 = PoolInIdx then
+                        FoundM := 1
+                  end
+                end;
+              require(FoundM = 1);
+  ManageArm043 := true
+end;
+
+{ CreatePool (pool.ak:343-518): canonical asset order, derived pool
+  id, sqrt initial LP, exact ref/NFT/LP mint and metadata output. }
+function MintCreate043(const Tx: TTxInfo;
+  const Mnt: PlutusV3.MintingScript; const CAssets: TAssetsPairList;
+  const PoolIx: Integer; const MetaIx: Integer;
+  const SettingsP: Bytes): Boolean;
+var
+  SD: TSettingsDatum;
+  E: Entry;
+  F: Entry;
+  CntM: Integer;
+  POut: TTxOut;
+  Rec: TOutRec;
+  Fields: list of Data;
+  APol: Bytes;
+  AName: Bytes;
+  BPol: Bytes;
+  BName: Bytes;
+  CoinA: Integer;
+  CoinB: Integer;
+  SansA: Integer;
+  InitLq: Integer;
+  FIdx: Integer;
+  NewId: Bytes;
+  IdxByte: Bytes;
+  FirstIn: Data;
+  PD0: TPoolDatum;
+  MOut: TTxOut;
+  RecM: TOutRec;
+  FldsM: list of Data;
+  VoidD: Data;
+  FoundK: Integer;
+  KCred: Data;
+  Cred: TScriptCred;
+begin
+              POut := OutAt(Tx, PoolIx);
+              Rec := (POut as Data) as TOutRec;
+              Fields := UnConstrFields(Rec.Datum);
+              require(UnConstrTag(Rec.Datum) = 2);
+              PD0 := ListAt(Fields, 0) as TPoolDatum;
+              APol := PairPol(AtPair(CAssets, 0));
+              AName := PairName(AtPair(CAssets, 0));
+              BPol := PairPol(AtPair(CAssets, 1));
+              BName := PairName(AtPair(CAssets, 1));
+              require((APol < BPol)
+                or ((APol = BPol) and (AName < BName)));
+              FirstIn := InAt(Tx, 0);
+              FIdx := FirstIn.OutRefIdx;
+              require((FIdx >= 0) and (FIdx < 256));
+              IdxByte := Cons(FIdx, '');
+              NewId := Slice(4, 28, Blake2b_256(Append(
+                Append(((FirstIn as TTxIn).OutRef as TOutRef).TxId, Hex('23')), IdxByte)));
+              SD := SettingsOf(Tx, SettingsP);
+              CoinA := QtyOf(POut.ValueData, APol, AName);
+              CoinB := QtyOf(POut.ValueData, BPol, BName);
+              require(PD0.ProtoFees >= SD.PoolCreationFee);
+              SansA := CoinA;
+              if APol = '' then
+                SansA := CoinA - PD0.ProtoFees;
+              InitLq := PD0.Lp;
+              require(IsSqrt(SansA * CoinB, InitLq)
+                and (MintQty(Tx, Mnt.Policy,
+                  RefName(NewId)) = 1)
+                and (MintQty(Tx, Mnt.Policy,
+                  NftName(NewId)) = 1)
+                and (MintQty(Tx, Mnt.Policy,
+                  LpName(NewId)) = InitLq));
+              CntM := 0;
+              for E in MapEntries(Tx.MintData) do
+                for F in MapEntries(E.Value) do
+                  CntM := CntM + 1;
+              if InitLq = 0 then
+                require(CntM = 2)
+              else
+                require(CntM = 3);
+              require(HasExpected(Mnt.Policy, NewId, POut.ValueData,
+                APol, AName, SansA, BPol, BName, CoinB, InitLq,
+                PD0.ProtoFees));
+              MOut := OutAt(Tx, MetaIx);
+              require((MOut.Address = SD.MetaAdmin)
+                and (QtyOf(MOut.ValueData, Mnt.Policy,
+                  RefName(NewId)) = 1));
+              RecM := (MOut as Data) as TOutRec;
+              require(UnConstrTag(RecM.Datum) = 2);
+              FldsM := UnConstrFields(RecM.Datum);
+              VoidD := ListAt(FldsM, 0);
+              require((UnConstrTag(VoidD) = 0)
+                and (Length(UnConstrFields(VoidD)) = 0)
+                and (PD0.Ident = NewId)
+                and (PairPol(AtPair(PD0.Assets, 0)) = APol)
+                and (PairName(AtPair(PD0.Assets, 0)) = AName));
+              require((PairPol(AtPair(PD0.Assets, 1)) = BPol)
+                and (PairName(AtPair(PD0.Assets, 1)) = BName)
+                and FeesOk(PD0.Bid) and FeesOk(PD0.Ask));
+              Cred := TScriptCred(Mnt.Policy);
+              require(PayCred(POut.Address) = Cred);
+              FoundK := 0;
+              for KCred in SD.StakingKeys do
+                if StakeOf(POut.Address) = SomeD(KCred) then
+                  FoundK := 1;
+              require(FoundK = 1);
+  MintCreate043 := true
+end;
+
+function MintArm043(const Tx: TTxInfo; const Mnt: PlutusV3.MintingScript;
+  const MRdmr: TMintRedeemer; const SettingsP: Bytes): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  CntM: Integer;
+  POut: TTxOut;
+begin
+  POut := OutAt(Tx, 0);
+  CntM := 0;
+        case MRdmr of
+          MintLP(MIdent):
+            begin
+              POut := OutAt(Tx, 0);
+              require((QtyOf(POut.ValueData, Mnt.Policy,
+                NftName(MIdent)) = 1)
+                and (MintQty(Tx, Mnt.Policy,
+                  NftName(MIdent)) = 0))
+            end;
+          BurnPool(BIdent):
+            begin
+              require(MintQty(Tx, Mnt.Policy,
+                NftName(BIdent)) = -1);
+              CntM := 0;
+              for E in MapEntries(Tx.MintData) do
+                for F in MapEntries(E.Value) do
+                  CntM := CntM + 1;
+              require(CntM = 1)
+            end;
+          CreatePool(CAssets, PoolIx, MetaIx):
+            begin
+              require(MintCreate043(Tx, Mnt, CAssets, PoolIx, MetaIx, SettingsP))
+            end
+        end;
+  MintArm043 := true
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: PoolDatum;
+  Mnt: PlutusV3.MintingScript;
+  D: TPoolDatum;
+  SD: TSettingsDatum;
+  Rdmr: TPoolRedeemer;
+  MRdmr: TMintRedeemer;
+  In: Data;
+  PoolIn: Data;
+  PoolInIdx: Integer;
+  PoolIn0: TTxOut;
+  PoolInV: TValue;
+  PoolAddr: Data;
+  PoolPay: Data;
+  PoolHash: Bytes;
+  Found: Integer;
+  Sel: Integer;
+  TxRange: TInterval;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as PoolDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(StartsAfter(ctx.TxInfo.Validity, D.market_open));
-      require(AuthorizedScooperPresent(ctx.TxInfo, ctx.Redeemer));
-      accept;
-    constr 1:
-      require(ManageStakeAuthorized(ctx.TxInfo, ctx.Redeemer));
-      accept;
-  end;
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        D := Spend.Datum as TPoolDatum;
+        Rdmr := ctx.Redeemer as TPoolRedeemer;
+        TxRange := ctx.TxInfo.Validity as TInterval;
+        { spent_output and the pool script credential (:83-89). }
+        PoolIn := InAt(ctx.TxInfo, 0);
+        PoolInIdx := 0;
+        Found := 0;
+        Sel := 0;
+        for In in ctx.TxInfo.Inputs do
+          if Found = 0 then
+            if In.OutRef = Spend.TxOutRef then
+            begin
+              Found := 1;
+              PoolIn := In;
+              PoolInIdx := Sel
+            end
+          else
+            Sel := Sel + 1;
+        PoolIn0 := (PoolIn as TTxIn).Resolved as TTxOut;
+        PoolPay := PayCred(PoolIn0.Address);
+        require((Found = 1) and (UnConstrTag(PoolPay) = 1));
+        PoolHash := CredHash(PoolPay);
+        SD := SettingsOf(ctx.TxInfo, SettingsP);
+        case Rdmr of
+          PoolScoop(SigI, ScoopI, InputOrder):
+            require(ScoopArm043(ctx.TxInfo, D, SD, PoolIn0, PoolIn0.ValueData,
+              PoolPay, PoolHash, SigI, ScoopI, InputOrder, TxRange));
+          Manage:
+            require(ManageArm043(ctx.TxInfo, PoolInIdx, ManageH))
+        end;
+        accept
+      end;
+    Minting:
+      begin
+        Mnt := ctx.ScriptInfo as PlutusV3.MintingScript;
+        MRdmr := ctx.Redeemer as TMintRedeemer;
+        require(MintArm043(ctx.TxInfo, Mnt, MRdmr, SettingsP));
+        accept
+      end;
+    Rewarding: reject;
+    Certifying: reject;
+    Voting: reject;
+    Proposing: reject
+  end
 end.
