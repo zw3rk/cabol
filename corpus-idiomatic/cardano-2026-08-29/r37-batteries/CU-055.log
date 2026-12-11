@@ -2,7 +2,7 @@ battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-055.json
 unit: CU-055-cardano-options  corpus-row: CC-0055
 oracle: {"repo": "fallen-icarus/cardano-options", "commit": "b69127fd6db0bc48d49aa1f7ab278fc4095b68a8", "path": "aiken/validators/cardano-options.ak", "fetched_blob_sha256": "0b8be87670b2eb40b15b2ab7f2fae7c809502e82a193c4443239598e906867ab", "note": "w4c3 FAITHFUL rewrite in the ORIGINAL wire shape: options_script five arms (cardano-options.ak:33-226), ProposalDatum Constr 0/13 fields and ActiveDatum Constr 1/14 fields (datums.ak:12-76), staking_credential_approves (utils.ak:60-77), script_executed_with_redeemer (utils.ak:126-141); verdicts read from the pinned cardano-options.ak (SOURCE.md sha256 verified)"}
 claim: FAITHFUL
-cli: ./_build/default/src/pascard/pascard_main.exe
+cli: _build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: CardanoOptions
@@ -12,14 +12,16 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x337 (post-opt x162, pre-opt x175); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x342 (post-opt x164, pre-opt x178); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 181 substitutions
+  CPS optimizations: 185 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-close-signed-no-beacon                 expect=accept default=accept o1=accept OK
   why: source accepts: ProposalDatum (:56-59), staking pubkey among signatories (:64-66) and no proposal-beacon tokens in the spent value, so the co-execution gate (:69-79) is vacuous
+row rej-close-stake-without-inline             expect=reject default=reject o1=reject OK
+  why: source rejects: the spent input staking credential is Some(VerificationKeyCredential) without the Inline StakeCredential wrapper; staking_credential_approves matches Some(Inline(VerificationKeyCredential(skey))) (utils.ak:60-77)
 row acc-close-script-approved                  expect=accept default=accept o1=accept OK
   why: source accepts: staking script credential present in withdrawals approves (utils.staking_credential_approves, utils.ak:60-77, spender leg cardano-options.ak:64-66); no beacon tokens
 row acc-close-no-stake                         expect=accept default=accept o1=accept OK
@@ -42,6 +44,8 @@ row rej-purchase-no-beacon                     expect=reject default=reject o1=r
   why: source rejects: no Mint(active_beacon) entry in the redeemers map (cardano-options.ak:104-108)
 row rej-purchase-wrong-redeemer                expect=reject default=reject o1=reject OK
   why: source rejects: the mint redeemer carries a different proposal beacon policy id than the datum (cardano-options.ak:99-108)
+row rej-purchase-beacon-tag1                   expect=reject default=reject o1=reject OK
+  why: source rejects: the Mint(active_beacon) redeemer is BurnActiveBeacons (Constr 1), not PurchaseExecuteOrCloseExpired (Constr 0) carrying the datum proposal beacon id (redeemers.ak:33-40; cardano-options.ak:104-108)
 row rej-purchase-active-datum                  expect=reject default=reject o1=reject OK
   why: source rejects: PurchaseContract on an ActiveDatum errors UTxO is not a Proposal UTxO (cardano-options.ak:93-97)
 row acc-execute-beacon                         expect=accept default=accept o1=accept OK
@@ -69,7 +73,7 @@ row rej-update-unsigned                        expect=reject default=reject o1=r
 row rej-update-proposal-datum                  expect=reject default=reject o1=reject OK
   why: source rejects: UpdatePaymentAddress on a ProposalDatum errors UTxO is not an Active UTxO (cardano-options.ak:188-223)
 row rej-unknown-redeemer                       expect=reject default=reject o1=reject OK
-  why: source rejects: no OptionsRedeemer arm matches Constr 5 (exhaustive when, cardano-options.ak:36-223)
-rows_tested=26 accepts_matched=10 rejects_matched=16
+  why: source rejects: no OptionsRedeemer arm matches Constr 5 (exhaustive when, cardano-options.ak:33-226)
+rows_tested=28 accepts_matched=10 rejects_matched=18
 
 RESULT: CLAIM-VERIFIED FAITHFUL

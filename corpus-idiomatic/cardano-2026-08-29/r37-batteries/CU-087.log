@@ -15,10 +15,10 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x2005 (post-opt x1002, pre-opt x1003); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x2007 (post-opt x1003, pre-opt x1004); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 260 substitutions
+  CPS optimizations: 268 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-single-script-input                    expect=accept default=accept o1=accept OK
@@ -93,6 +93,8 @@ row rej-with-redeemer-indices-descending       expect=reject default=reject o1=r
   why: reject: the second pair (0, 0) does not ascend after (1, 1), fail "Input and output indices must be in ascending orders" (multi-utxo-indexer.ak:112-125)
 row rej-with-redeemer-malformed-spend-redeemer expect=reject default=reject o1=reject OK
   why: reject: the Spend redeemer is the integer 5, not the coercer's Constr 0 [value, credential] shape; the coercer decode fails inside the foldr (multi-utxo-indexer.ak:88-90)
-rows_tested=36 accepts_matched=11 rejects_matched=25
+row rej-with-redeemer-mint-purpose-not-spend   expect=reject default=reject o1=reject OK
+  why: source rejects: both redeemers ride Mint purposes, and the script_redeemers fold keeps only Spend(_) purposes (multi-utxo-indexer.ak:81-100), so no script redeemer remains for the two indices
+rows_tested=37 accepts_matched=11 rejects_matched=26
 
 RESULT: CLAIM-VERIFIED FAITHFUL

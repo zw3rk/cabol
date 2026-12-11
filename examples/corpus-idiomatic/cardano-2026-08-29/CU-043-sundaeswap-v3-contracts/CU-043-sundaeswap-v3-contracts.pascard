@@ -62,10 +62,11 @@
    pool_creation_fee, the metadata output at the metadata admin with
    the ref token once and a Void inline datum, the datum identity,
    assets and fee ranges, the pool payment credential and an
-   authorized staking key. Pinned by rows acc-createpool-token-pair,
-   acc-createpool-ada-pair, acc-mintlp-valid, acc-burnpool-valid,
-   rej-createpool-lp-not-sqrt, rej-createpool-assets-unordered,
-   rej-createpool-fee-too-low, rej-createpool-wrong-identifier,
+   authorized staking key as Some(Inline(key)). Pinned by rows
+   acc-createpool-token-pair, acc-createpool-ada-pair, acc-mintlp-valid,
+   acc-burnpool-valid, rej-createpool-lp-not-sqrt,
+   rej-createpool-assets-unordered, rej-createpool-fee-too-low,
+   rej-createpool-wrong-identifier, rej-createpool-stake-without-inline,
    rej-mintlp-nft-minted and rej-burnpool-extra-mint.
 
    Disclosed: the separate `manage` stake validator (the withdraw-0
@@ -1596,7 +1597,7 @@ begin
               require(PayCred(POut.Address) = Cred);
               FoundK := 0;
               for KCred in SD.StakingKeys do
-                if StakeOf(POut.Address) = SomeD(KCred) then
+                if StakeOf(POut.Address) = SomeD(ConstrData(0, Cons(KCred, Nil))) then
                   FoundK := 1;
               require(FoundK = 1);
   MintCreate043 := true

@@ -117,10 +117,10 @@ artifacts this wave).
   (acc-createpool-token-pair, acc-createpool-ada-pair,
   acc-mintlp-valid, acc-burnpool-valid; rej-createpool-lp-not-sqrt,
   rej-createpool-assets-unordered, rej-createpool-fee-too-low,
-  rej-createpool-wrong-identifier, rej-mintlp-nft-minted,
-  rej-burnpool-extra-mint) and the purpose gate
+  rej-createpool-wrong-identifier, rej-createpool-stake-without-inline,
+  rej-mintlp-nft-minted, rej-burnpool-extra-mint) and the purpose gate
   (rej-purpose-certifying). Battery r37-batteries/CU-043.json
-  (34 rows: 17 accepts, 17 rejects) verifies CLAIM-VERIFIED
+  (35 rows: 17 accepts, 18 rejects) verifies CLAIM-VERIFIED
   FAITHFUL at default (-O3) and -O1 under the pinned pluc; see
   r37-batteries/CU-043.log. Verdicts were derived from the pinned
   validators/pool.ak, lib/types/{pool,settings,order}.ak,

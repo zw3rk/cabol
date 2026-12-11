@@ -71,6 +71,8 @@ row acc-createpool-token-pair                  expect=accept default=accept o1=a
   why: CreatePool over the token pair (pool.ak:343-518): canonical asset order, pool id from the first input, sqrt(100000*100000)=100000 LP, exact ref/NFT/LP mint, metadata output at the metadata admin with the ref token and a Void datum
 row acc-createpool-ada-pair                    expect=accept default=accept o1=accept OK
   why: CreatePool over the ADA pair (pool.ak:343-518): the ADA leg is sans-fees 100000 against a 110000 lovelace entry, sqrt product 100000 LP
+row rej-createpool-stake-without-inline        expect=reject default=reject o1=reject OK
+  why: source rejects: the pool output stake credential is Some(Credential) without the Inline StakeCredential wrapper; pool.ak:504-508 pool_output.address.stake_credential == Some(Inline(a)) for some authorized staking key is required
 row acc-mintlp-valid                           expect=accept default=accept o1=accept OK
   why: MintLP (pool.ak:520-534): the pool NFT is held once in the first output and is not minted
 row acc-burnpool-valid                         expect=accept default=accept o1=accept OK
@@ -89,6 +91,6 @@ row rej-burnpool-extra-mint                    expect=reject default=reject o1=r
   why: BurnPool beside an extra minted token: the mint is not exactly the single NFT burn (pool.ak:536-557)
 row rej-purpose-certifying                     expect=reject default=reject o1=reject OK
   why: a certifying-purpose ScriptInfo under the spending-shaped transaction fails closed at the dispatch (pool.ak:559-561)
-rows_tested=34 accepts_matched=17 rejects_matched=17
+rows_tested=35 accepts_matched=17 rejects_matched=18
 
 RESULT: CLAIM-VERIFIED FAITHFUL

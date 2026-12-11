@@ -32,14 +32,15 @@ Lane uncertainties for the reviewer: locked-surface forms used are all attested 
   harness decode and accept, and the index fold (:101-131) consumes pairs
   and script redeemers in lockstep. Every battery row matches the source
   verdict at default and -O1 under the pinned pluc
-  (r37-batteries/CU-087.json, 36 rows: 11 accepts, 25 rejects).
+  (r37-batteries/CU-087.json, 37 rows: 11 accepts, 26 rejects).
 - With-redeemer rows: acc-with-redeemer-two-pairs and
   acc-with-redeemer-ignores-nonstake-and-withdraw accept;
   rej-with-redeemer-leftover-script-redeemer (:130),
   rej-with-redeemer-too-many-indices (:108-110),
   rej-with-redeemer-index-not-script-input (:115-116),
-  rej-with-redeemer-indices-descending (:112) and
-  rej-with-redeemer-malformed-spend-redeemer (:88-90) reject.
+  rej-with-redeemer-indices-descending (:112),
+  rej-with-redeemer-malformed-spend-redeemer (:88-90) and
+  rej-with-redeemer-mint-purpose-not-spend reject.
 - Datum encoding (disclosed): the harness datum is a stand-in datum Constr 0 [mode] (one-field, Constr 0/1); the source library declares no datum type (multi-utxo-indexer.ak:18-56), a consumed-subset stand-in per review r31 B2(a).
 - Harness, disclosed: the spending shell, the mode datum, the bare
   indices redeemer, the Constr 0 [value, credential] spend-redeemer shape
