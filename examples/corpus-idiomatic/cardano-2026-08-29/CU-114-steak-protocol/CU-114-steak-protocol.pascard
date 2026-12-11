@@ -94,7 +94,8 @@
    rej-update-wrong-weight-claim, acc-mine-block, rej-mine-wrong-leader,
    rej-mine-bad-secret, rej-mine-committed-shift-wrong,
    rej-mine-slot-not-multiple, rej-mine-value-wrong,
-   rej-register-moved-funds, rej-unknown-redeemer.
+   rej-register-moved-funds, rej-unknown-redeemer,
+   rej-mine-slot-lo-inclusive, rej-register-fee-omitted-zero-reserve.
 *)
 program SteakProtocol;
 uses PlutusV3;
@@ -163,6 +164,7 @@ type
   TBounds = record [constr 0]
     LoFinite    : Boolean;
     Lo          : Integer;
+    LoInclusive : Boolean;
     HiTag       : Integer;
     Hi          : Integer;
     HiInclusive : Boolean;
@@ -418,6 +420,10 @@ begin
   AdaD := 0;
   if (DPol = '') and (DName = '') then AdaD := DQty;
   if Next.Lovelace < Prev.Lovelace + AdaD then Ok := false;
+  if DPol <> '' then
+  begin
+    if AssetOf(Next.Value, DPol, DName) <> AssetOf(Prev.Value, DPol, DName) + DQty then Ok := false
+  end;
   for E in MapEntries(Next.ValueData) do
   begin
     if E.Key <> '' then
@@ -578,7 +584,7 @@ var
   LoExt: Data;
   HiExt: Data;
 begin
-  B := TBounds(false, 0, 2, 0, false);
+  B := TBounds(false, 0, false, 2, 0, false);
   Lo := NthField(VR, 0);
   Hi := NthField(VR, 1);
   LoExt := NthField(Lo, 0);
@@ -587,6 +593,7 @@ begin
     B.LoFinite := true;
     B.Lo := UnIData(NthField(LoExt, 0))
   end;
+  B.LoInclusive := UnConstrTag(NthField(Lo, 1)) = 1;
   HiExt := NthField(Hi, 0);
   B.HiTag := UnConstrTag(HiExt);
   if B.HiTag = 1 then B.Hi := UnIData(NthField(HiExt, 0));
@@ -603,7 +610,7 @@ begin
   Ok := false;
   if B.LoFinite and (B.HiTag = 1) then
   begin
-    if B.Lo >= ExLo then
+    if (B.Lo > ExLo) or ((B.Lo = ExLo) and (not B.LoInclusive)) then
     begin
       if B.Hi < ExHi then Ok := true;
       if (B.Hi = ExHi) and (not B.HiInclusive) then Ok := true
@@ -612,10 +619,15 @@ begin
   SlotOk := Ok
 end;
 
-{ bytes_big_from_unsigned_int (opshin std/math.py). }
+{ bytes_big_from_unsigned_int (opshin std/math.py): 0 maps to the
+  single byte b"\x00", not the empty bytestring. }
 function BytesBig(const N: Integer): Bytes;
+var
+  Res: Bytes;
 begin
-  BytesBig := IntegerToByteString(true, 0, N)
+  Res := IntegerToByteString(true, 0, N);
+  if N = 0 then Res := Cons(0, '');
+  BytesBig := Res
 end;
 
 { random_uniform (utils/random.py). }
@@ -1271,7 +1283,9 @@ begin
 
   if Tag = 6 then
   begin
-    { UpgradeProtocol (stakechain_v1.py:538-541). }
+    { UpgradeProtocol (stakechain_v1.py:538-541): the OpShin dataclass
+      decode requires the 0-arity Constr 6. }
+    require(Length(UnConstrFields(RedD)) = 0);
     require(OwnerSigned(Ctx.TxInfo, PP.UpgradeApproval));
     accept
   end;

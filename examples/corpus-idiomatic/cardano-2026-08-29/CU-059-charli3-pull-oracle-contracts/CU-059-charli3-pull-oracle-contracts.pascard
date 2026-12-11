@@ -18,19 +18,13 @@
    lane: w4c3-cu-059-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Wave 4c-3 FAITHFUL re-expression (lane w4c3) on the original wire
-   shape: the r27 recorded-gap form (unknown-predicate guard, no
-   artifact) is retired. Subject: oracle_manager's OdvAggregate
-   aggregation arm (oracle.ak:262-345) — the pull-oracle core. The
-   remaining (redeemer, datum) arms of oracle_manager
-   (OdvAggregateMsg continuation oracle.ak:252-260, RedeemRewards
-   :347-380, ManageSettings :382-465, ScaleDown :467-498,
-   DismissRewards :500-535) and the companion oracle_nfts minting
-   validator (:51-207) are disclosed dropped subjects: every other
-   (redeemer, datum) pair rejects here (row
-   rej-aggregate-msg-on-reward-account pins the source's E3 unmatched
-   pair, oracle.ak:530-541), where the source's other matched arms would
-   judge on their own legs. The validator parameter oracle_conf
+   Gate 4c re-expression (BF-11/BF-12) on the authentic Plutus wire
+   shape: all six oracle_manager (redeemer, datum) arms of
+   oracle.ak:209-541 render, and every Aiken Pairs<K, V> field
+   (AggregateMessage, PriceMap, nodes_to_rewards) decodes as Plutus
+   MapData. The companion oracle_nfts minting validator
+   (oracle.ak:51-207) remains a disclosed dropped subject outside
+   this spending entry; the validator parameter oracle_conf
    (OracleConfiguration, datum.ak:79-95) rides the deployment sidecar
    r37-batteries/CU-059.params.json; the module config constants
    (aiken.toml [config.default] at the pinned commit: token names
@@ -38,77 +32,110 @@
 
    Wire ABI (datums/redeemers at the pinned commit): OracleDatum
    AggState Constr 0, OracleSettings Constr 1, RewardAccount Constr 2;
-   PriceData GenericData Constr 2 carrying a Pairs price map;
-   OracleRedeemer OdvAggregate(AggregateMessage) Constr 0 with
-   OdvAggregateMsg Constr 1 (the continuation redeemer the spent
-   AggState input must carry). AggregateMessage is a list of
-   Pair(FeedVkh, NodeFeed) = Constr 0 [vkh, feed].
+   PriceData GenericData Constr 2 carrying a MapData price map;
+   OracleRedeemer OdvAggregate(AggregateMessage) Constr 0,
+   OdvAggregateMsg Constr 1, RedeemRewards Constr 2, ManageSettings
+   Constr 3, ScaleDown Constr 4, DismissRewards Constr 5.
+   AggregateMessage and nodes_to_rewards are MapData of
+   FeedVkh -> Int read in ledger order; PriceMap is MapData of
+   Int -> Int.
 
-   Arm legs, in source order (oracle.ak:262-345):
-   - oracle.ak:213-248 prelude: the spent datum is a RewardAccount;
-     the spent input is the ScriptInfo out-ref input, its payment
-     credential is a script credential (own hash); its value holds
-     exactly one (policy, C3RA, 1) entry naming the protocol policy.
-   - find_referenced_datum (core/checks.ak:193-206): exactly one reference
-     input at the own script address holding (policy, C3CS, 1) with
-     an inline OracleSettings datum.
-   - find_out_datum_and_value_with_allowing_asset (core/checks.ak:143-170
-     with protocol_token.ak:71-96): exactly one output at the own
-     script address whose non-ADA tokens, ignoring the fee asset
-     policy, are exactly [(policy, C3RA, 1)], carrying the continuing
-     RewardAccount datum.
-   - validate_message_and_count_nodes (core/checks.ak:557-575): feeds are
-     non-decreasing in message order (the message arrives sorted by
-     feed); the count is the message length.
-   - median (consensus.ak:10-22 quantile (consensus.ak:31-40)): the 0.5
-     quantile of the sorted feeds with round-even, read at rank
-     position from the validated order (insertion-rank median).
-   - must_have_correct_datum (oracle.ak:289-314): exactly one
-     AggState output (protocol_token.ak:55-66) whose GenericData
-     price map begins Pair(0, price), Pair(1, time_creation),
-     Pair(2, time_expiration); get_current_time (time.ak:11-25)
-     requires finite bounds with width at most
-     time_uncertainty_aggregation and returns their midpoint; the
-     checks are current == time_creation, current == continuing
-     last_update_time, time_expiration == current +
-     aggregation_liveness_period, median == price.
-   - convert_reward_prices (core/checks.ak:360-400): with a rate NFT, the
-     referenced AggState price over coin_precision 1_000_000 (rational.ak
-     ext) scales both fees by ceiling; the rate validity must end
-     entirely before its expiration (std interval.ak
-     is_entirely_before).
-   - not paused (datum.ak:152-154), fee net change in the fee asset
-     (ADA when fee_token is None) at least node_fee * count +
-     platform_fee (core/checks.ak:404-428), multisig consumption over
-     settings nodes and signatories reaching
-     required_node_signatures_count (core/multisig.ak:4-85), the utxo
-     safety buffer on the continuing output (core/checks.ak:466-474), and
-     reward distribution (core/checks.ak:477-540 with consensus.ak:28-66
-    ): consensus nodes (IQR fence at/above the
-     threshold, divergency fence below it or on zero IQR) gain
-     exactly node_fee over their incoming reward, others gain
-     nothing, every incoming entry is consumed, additions stay
-     positive.
-   - spends_one_script_utxo_with_nft (core/checks.ak:61-76): exactly one
-     spent input at the own script address holds (policy, C3AS, 1)
-     and its TxRedeemers entry under Spend(its out-ref) is
-     OdvAggregateMsg.
+   Shared prelude (oracle.ak:213-248): the spent datum selects the
+   protocol token name (C3AS/C3CS/C3RA by datum tag); the spent input
+   is the ScriptInfo out-ref input at the own script credential; its
+   value holds exactly one (policy, token, 1) entry naming the
+   protocol policy.
 
-   Battery rows: acc-aggregate-odd-median, acc-aggregate-even-median,
+   OdvAggregate arm (oracle.ak:262-345), legs in source order:
+   settings by exactly one C3CS reference input at the own script
+   address with inline OracleSettings datum (find_referenced_datum,
+   core/checks.ak:193-206); the continuing RewardAccount output by
+   the allowing-asset token search (protocol_token.ak:71-96); feeds
+   non-decreasing in message order (core/checks.ak:557-575); the 0.5
+   quantile median with round-even equal to the AggState MapData
+   price at keys 0,1,2 in ledger order (consensus.ak:10-40,
+   oracle.ak:289-314) with get_current_time midpoint equalities
+   (time.ak:11-25); rate-NFT fee conversion over coin_precision
+   (core/checks.ak:360-400); not paused; fee-token net change at
+   least node_fee * count + platform_fee; node multisig over settings
+   nodes and signatories (core/multisig.ak:4-85); utxo safety buffer;
+   IQR/divergency reward distribution over the MapData distributions
+   (core/checks.ak:477-540); exactly one AggState input spent with
+   OdvAggregateMsg (core/checks.ak:61-76). Pinned by rows
+   acc-aggregate-odd-median, acc-aggregate-even-median,
    acc-aggregate-median-rounds-to-even-down,
-   acc-aggregate-median-rounds-to-even-up,
-   acc-aggregate-single-node, acc-aggregate-divergency-outlier,
-   acc-aggregate-iqr-zero-fallback, acc-aggregate-prior-reward,
-   acc-aggregate-rate-conversion, acc-aggregate-rate-ceiling,
-   rej-aggregate-wrong-median, rej-aggregate-unsorted-feeds,
-   rej-aggregate-missing-signer,
+   acc-aggregate-median-rounds-to-even-up, acc-aggregate-single-node,
+   acc-aggregate-divergency-outlier, acc-aggregate-iqr-zero-fallback,
+   acc-aggregate-prior-reward, acc-aggregate-rate-conversion,
+   acc-aggregate-rate-ceiling, rej-aggregate-wrong-median,
+   rej-aggregate-unsorted-feeds, rej-aggregate-missing-signer,
    rej-aggregate-insufficient-signatures, rej-aggregate-paused,
    rej-aggregate-insufficient-fee, rej-aggregate-wrong-reward,
    rej-aggregate-outlier-rewarded, rej-aggregate-stale-creation,
    rej-aggregate-wrong-expiration, rej-aggregate-validity-too-wide,
    rej-aggregate-missing-aggstate-input,
-   rej-aggregate-wrong-aggstate-redeemer,
-   rej-aggregate-output-missing-nft, rej-aggregate-msg-on-reward-account.
+   rej-aggregate-wrong-aggstate-redeemer and
+   rej-aggregate-output-missing-nft.
+
+   OdvAggregateMsg arm (oracle.ak:252-260): exactly one continuing
+   AggState output at the own address, exactly one RewardAccount
+   script input spent with an OdvAggregate redeemer
+   (spends_one_account_utxo_for_aggregation, core/checks.ak:78-94),
+   the spent AggState price expiry entirely before the validity
+   range with a missing key defaulting to expired
+   (is_aggstate_expired, core/checks.ak:349-357), and strict whole
+   value conservation (core/checks.ak:447-450). Pinned by rows
+   acc-aggmsg-continuation and rej-aggmsg-value-changed.
+
+   RedeemRewards arm (oracle.ak:347-380): the settings reference
+   input; every RewardAccount script input spent with the same
+   collector and strictly increasing corresponding_out_ix values
+   whose count equals the RewardAccount output count
+   (check_reward_accounts_in_to_out_mapping, core/checks.ak:247-302);
+   the output at corresponding_out_ix judged by collector:
+   PlatformCollect keeps distribution and last update, receives a
+   positive fee-token reward above the node rewards and buffer, and
+   returns the platform auth NFT (check_platform_received_reward
+   core/checks.ak:708-750, auth_by_nft
+   lib/services/nft_based_auth.ak:7-31); NodeCollect removes the
+   first signatory entry, pays exactly its reward in the fee token,
+   preserves the buffer rule and last update
+   (check_node_received_reward core/checks.ak:654-706). Pinned by
+   rows acc-redeem-node, rej-redeem-node-amount and
+   acc-redeem-platform.
+
+   ManageSettings arm (oracle.ak:382-465) over last settings actions
+   UpdateSettings 0, AddNodes 1, DelNodes 2, PauseOracle 3,
+   ResumeOracle 4, RemoveOracle 5: RemoveOracle requires platform
+   auth, no own-NFT outputs, and the validity range entirely after
+   pause start plus pause_period_length; the other actions continue
+   exactly one OracleSettings output under platform auth with
+   UpdateSettings conserving tokens and settings form
+   (core/checks.ak:585-623), AddNodes/DelNodes conserving tokens
+   with exactly the directed node-set change and unchanged rest
+   (core/checks.ak:752-786), PauseOracle conserving strictly with
+   pause-only change stamped at the platform midpoint, and
+   ResumeOracle conserving strictly from paused to unpaused.
+   Pinned by rows acc-manage-update, acc-manage-add-node,
+   acc-manage-pause, acc-manage-resume, acc-manage-remove and
+   rej-manage-remove-too-early, rej-manage-del-with-add.
+
+   ScaleDown arms (oracle.ak:467-498): RewardAccount requires
+   platform auth, no own-NFT outputs, and an empty distribution or
+   the dismissing period elapsed (core/checks.ak:826-836); AggState
+   requires the same auth legs plus the expired price map. Pinned
+   by rows acc-scaledown-aggstate, acc-scaledown-empty-reward and
+   rej-scaledown-unexpired.
+
+   DismissRewards arm (oracle.ak:500-535): the settings reference
+   input; every RewardAccount script input spent with
+   DismissRewards (core/checks.ak:209-229); exactly as many
+   RewardAccount outputs, each with an empty distribution above the
+   safety buffer (core/checks.ak:107-128); platform auth; and the
+   dismissing period elapsed. Pinned by rows acc-dismiss-rewards
+   and rej-dismiss-too-early. Any other (redeemer, datum) pair
+   rejects like the source E3 arm (oracle.ak:530-541), pinned by row
+   rej-aggregate-msg-on-reward-account.
 *)
 program Charli3PullOracleContracts;
 uses PlutusV3;
@@ -118,6 +145,9 @@ params Ctx: TScriptContext; oracleConf: Data;
 type
   TDataList = list of Data;
   TBytesList = list of Bytes;
+  TIntList = list of Integer;
+  TPriceMap = map of Integer to Integer;
+  TPairsBI = map of Bytes to Integer;
   TAddress = record [constr 0]
     PayCred : Data;
     Stake   : Data;
@@ -147,11 +177,11 @@ type
     PausedAt    : Data;
   end;
   TRewardAcc = record [constr 0]
-    Dist        : TDataList;
+    Dist        : TPairsBI;
     LastUpdate  : Integer;
   end;
   TGeneric = record [constr 0]
-    PriceMap : TDataList;
+    PriceMap : TPriceMap;
   end;
   TConf = record [constr 0]
     PlatformAuth : Bytes;
@@ -171,9 +201,19 @@ type
   TBounds = record [constr 0]
     LoFinite    : Boolean;
     Lo          : Integer;
+    LoInclusive : Boolean;
+    LoTag       : Integer;
     HiTag       : Integer;
     Hi          : Integer;
     HiInclusive : Boolean;
+  end;
+  TPriceRes = record [constr 0]
+    Found : Boolean;
+    Val   : Integer;
+  end;
+  TFindRes = record [constr 0]
+    Datum : Data;
+    Count : Integer;
   end;
 
 { Item N of a Constr's fields; a missing item fails. }
@@ -213,25 +253,85 @@ begin
   ListAtData := Got
 end;
 
-function PairVkh(const P: Data): Bytes;
+{ Item N of a map entry, which arrives as the Data pair [key, value]
+  when a MapData is walked with 'for'. }
+function PairItem(const E: Data; const Ix: Integer): Data;
+var
+  Item : Data;
+  At   : Integer;
+  Found: Data;
 begin
-  PairVkh := UnBData(NthField(P, 0))
+  At := 0;
+  Found := E;
+  for Item in (E as list of Data) do
+  begin
+    if At = Ix then Found := Item;
+    At := At + 1
+  end;
+  PairItem := Found
 end;
 
-function PairInt(const P: Data): Integer;
+{ Bytes key of a TPairsBI entry. }
+function EntryVkh(const E: Data): Bytes;
 begin
-  PairInt := UnIData(NthField(P, 1))
+  EntryVkh := UnBData(PairItem(E, 0))
 end;
 
-function PairKeyInt(const P: Data): Integer;
+{ Integer value of a TPairsBI entry. }
+function EntryIntVal(const E: Data): Integer;
 begin
-  PairKeyInt := UnIData(NthField(P, 0))
+  EntryIntVal := UnIData(PairItem(E, 1))
 end;
 
-{ Feed at rank position in the (validated ascending) message. }
-function FeedAt(const Msg: TDataList; const Idx: Integer): Integer;
+{ Integer key of a TPriceMap entry. }
+function EntryKeyInt(const E: Data): Integer;
 begin
-  FeedAt := PairInt(ListAtData(Msg, Idx))
+  EntryKeyInt := UnIData(PairItem(E, 0))
+end;
+
+function IntAtList(const L: TIntList; const N: Integer): Integer;
+var
+  Res: Integer;
+begin
+  Res := 0;
+  case ListAt(L, N) of
+    Some(V): Res := V;
+    None: reject
+  end;
+  IntAtList := Res
+end;
+
+function ContainsBytes(const L: TBytesList; const X: Bytes): Boolean;
+var
+  Y  : Bytes;
+  Hit: Boolean;
+begin
+  Hit := false;
+  for Y in L do
+    if Y = X then Hit := true;
+  ContainsBytes := Hit
+end;
+
+function ListEqBytes(const A: TBytesList; const B: TBytesList): Boolean;
+var
+  X  : Bytes;
+  Idx: Integer;
+  Ok : Boolean;
+begin
+  Ok := Length(A) = Length(B);
+  Idx := 0;
+  for X in A do
+  begin
+    if Ok then
+    begin
+      case ListAt(B, Idx) of
+        Some(V): if V <> X then Ok := false;
+        None: Ok := false
+      end
+    end;
+    Idx := Idx + 1
+  end;
+  ListEqBytes := Ok
 end;
 
 { Remove the first occurrence of X; Found=false leaves Rest=X-free
@@ -267,7 +367,7 @@ begin
   RemoveFirstBytes := R
 end;
 
-{ Remove the first pair with key X from a Pairs list. }
+{ Remove the first pair with key X from a Pairs entry list. }
 function RemoveFirstPair(const L: TDataList; const X: Bytes): TPairResult;
 var
   R    : TPairResult;
@@ -282,10 +382,10 @@ begin
   Pos := -1;
   for P in L do
   begin
-    if (PairVkh(P) = X) and (Pos = -1) then
+    if (EntryVkh(P) = X) and (Pos = -1) then
     begin
       Pos := Idx;
-      R.Amount := PairInt(P)
+      R.Amount := EntryIntVal(P)
     end;
     Idx := Idx + 1
   end;
@@ -385,7 +485,7 @@ end;
 { quantile (consensus.ak:28-66) at Pct percent, scaled by 100 exactly:
   linear interpolation between ranks floor(Pct*(n-1)/100) and the
   next. }
-function Quantile100(const Msg: TDataList; const Pct: Integer): Integer;
+function Quantile100(const Feeds: TIntList; const Pct: Integer): Integer;
 var
   N   : Integer;
   Num : Integer;
@@ -394,21 +494,21 @@ var
   Xj  : Integer;
   Res : Integer;
 begin
-  N := Length(Msg);
+  N := Length(Feeds);
   require(N >= 1);
   Num := Pct * (N - 1);
   J := Num div 100;
   Rem := Num mod 100;
-  Xj := FeedAt(Msg, J);
+  Xj := IntAtList(Feeds, J);
   Res := Xj * 100;
-  if Rem <> 0 then Res := Xj * 100 + (FeedAt(Msg, J + 1) - Xj) * Rem;
+  if Rem <> 0 then Res := Xj * 100 + (IntAtList(Feeds, J + 1) - Xj) * Rem;
   Quantile100 := Res
 end;
 
 { median (consensus.ak:10-22): 0.5 quantile, round-even. }
-function MedianFeeds(const Msg: TDataList): Integer;
+function MedianFeeds(const Feeds: TIntList): Integer;
 begin
-  MedianFeeds := RoundEvenDiv(Quantile100(Msg, 50), 100)
+  MedianFeeds := RoundEvenDiv(Quantile100(Feeds, 50), 100)
 end;
 
 { Raw validity interval bounds (get_current_time, time.ak:11-25). }
@@ -420,20 +520,39 @@ var
   LoExt: Data;
   HiExt: Data;
 begin
-  B := TBounds(false, 0, 2, 0, false);
+  B := TBounds(false, 0, false, 2, 2, 0, false);
   Lo := NthField(VR, 0);
   Hi := NthField(VR, 1);
   LoExt := NthField(Lo, 0);
+  B.LoTag := UnConstrTag(LoExt);
   if UnConstrTag(LoExt) = 1 then
   begin
     B.LoFinite := true;
     B.Lo := UnIData(NthField(LoExt, 0))
   end;
+  B.LoInclusive := UnConstrTag(NthField(Lo, 1)) = 1;
   HiExt := NthField(Hi, 0);
   B.HiTag := UnConstrTag(HiExt);
   if B.HiTag = 1 then B.Hi := UnIData(NthField(HiExt, 0));
   B.HiInclusive := UnConstrTag(NthField(Hi, 1)) = 1;
   BoundsOf := B
+end;
+
+{ is_entirely_after (aiken interval.ak): Finite(low) ->
+  point < low when inclusive, point <= low when exclusive;
+  NegativeInfinity -> False; PositiveInfinity -> True. }
+function IsEntirelyAfter(const B: TBounds; const Point: Integer): Boolean;
+var
+  Ok: Boolean;
+begin
+  Ok := false;
+  if B.LoTag = 2 then Ok := true;
+  if B.LoTag = 1 then
+  begin
+    if B.LoInclusive then Ok := Point < B.Lo;
+    if not B.LoInclusive then Ok := Point <= B.Lo
+  end;
+  IsEntirelyAfter := Ok
 end;
 
 { is_entirely_before (aiken interval.ak). }
@@ -525,220 +644,117 @@ begin
   HasExactNft := AssetOf(Out.Value, Policy, Name) = 1
 end;
 
-{ get_price_data (datum.ak:35-38): pairs.get_first by key. }
-function PriceByKey(const M: TDataList; const Key: Integer): Integer;
+{ get_price_data (datum.ak:35-38): pairs.get_first by key on the
+  Plutus MapData price map. }
+function PriceLookup(const M: TPriceMap; const Key: Integer): TPriceRes;
 var
-  P    : Data;
-  Got  : Integer;
-  Found: Boolean;
+  R: TPriceRes;
 begin
-  Got := 0;
-  Found := false;
-  for P in M do
-  begin
-    if (PairKeyInt(P) = Key) and not Found then
-    begin
-      Found := true;
-      Got := PairInt(P)
-    end
+  R := TPriceRes(false, 0);
+  case Lookup(M, Key) of
+    Some(V): R := TPriceRes(true, V);
+    None: R := TPriceRes(false, 0)
   end;
-  require(Found);
-  PriceByKey := Got
+  PriceLookup := R
 end;
 
+function IntLookup(const M: TPairsBI; const Key: Bytes): TPriceRes;
 var
-  Spend      : TSpendingScript;
-  Conf       : TConf;
-  DD         : Data;
-  RedD       : Data;
-  Inner      : Data;
-  PriceDataD : Data;
-  SettingsD  : Data;
-  OutAccD    : Data;
-  AggOutD    : Data;
-  RateDatumD : Data;
-  VR         : Data;
-  FeeInfoD   : Data;
-  InAcc      : TRewardAcc;
-  OutAcc     : TRewardAcc;
-  St         : TSettings;
-  FI         : TFeeInfo;
-  Pr         : TPrices;
-  Gen        : TDataList;
-  RateGen    : TDataList;
-  FeeAsset   : TAsset;
-  RateAsset  : TAsset;
-  Bnd        : TBounds;
-  Msg        : TDataList;
-  InDist     : TDataList;
-  Allowed    : TBytesList;
-  AllowedNodes: TBytesList;
-  Signers    : TBytesList;
-  Rewarded   : TBytesList;
-  OwnOut     : TTxOut;
-  OutAccOut  : TTxOut;
-  CandOut    : TTxOut;
-  In         : Data;
-  P          : Data;
-  S          : Bytes;
-  E          : Entry;
-  F          : Entry;
-  OwnHash    : Bytes;
-  NftPolicy  : Bytes;
-  FeePolicy  : Bytes;
-  FeeName    : Bytes;
-  HasFeeAsset: Boolean;
-  HasRate    : Boolean;
-  FoundRate  : Boolean;
-  R1         : TBytesResult;
-  R2         : TBytesResult;
-  RA         : TBytesResult;
-  RR         : TBytesResult;
-  RP         : TPairResult;
-  Count      : Integer;
-  Idx        : Integer;
-  Prev       : Integer;
-  First      : Boolean;
-  Median     : Integer;
-  Price      : Integer;
-  Tc         : Integer;
-  Te         : Integer;
-  Current    : Integer;
-  UseNodeFee : Integer;
-  UsePlatFee : Integer;
-  RatePrice  : Integer;
-  RateTe     : Integer;
-  Processed  : Integer;
-  LoF        : Integer;
-  HiF        : Integer;
-  Q25        : Integer;
-  Q75        : Integer;
-  Iqr100     : Integer;
-  Feed       : Integer;
-  Vkh        : Bytes;
-  Amt        : Integer;
-  Base       : Integer;
-  ExpR       : Integer;
-  AggCount   : Integer;
-  AggRefD    : Data;
-  PurposeD   : Data;
-  NftCount   : Integer;
-  NftQty     : Integer;
+  R: TPriceRes;
+begin
+  R := TPriceRes(false, 0);
+  case Lookup(M, Key) of
+    Some(V): R := TPriceRes(true, V);
+    None: R := TPriceRes(false, 0)
+  end;
+  IntLookup := R
+end;
 
+function PriceByKey(const M: TPriceMap; const Key: Integer): Integer;
+var
+  R: TPriceRes;
+begin
+  R := PriceLookup(M, Key);
+  require(R.Found);
+  PriceByKey := R.Val
+end;
+
+function MapCountBI(const M: TPairsBI): Integer;
+var
+  E: Data;
+  N: Integer;
+begin
+  N := 0;
+  for E in M do N := N + 1;
+  MapCountBI := N
+end;
+
+function MapEqBI(const A: TPairsBI; const B: TPairsBI): Boolean;
+var
+  E : Data;
+  Ok: Boolean;
+  R : TPriceRes;
+begin
+  Ok := MapCountBI(A) = MapCountBI(B);
+  for E in A do
+  begin
+    R := IntLookup(B, EntryVkh(E));
+    if (not R.Found) or (R.Val <> EntryIntVal(E)) then Ok := false
+  end;
+  MapEqBI := Ok
+end;
+
+{ is_aggstate_expired (core/checks.ak:349-357): missing expiry key
+  defaults True, else the validity range is entirely after it. }
+function IsAggExpired(const M: TPriceMap; const B: TBounds): Boolean;
+var
+  R : TPriceRes;
+  Ok: Boolean;
+begin
+  R := PriceLookup(M, 2);
+  Ok := true;
+  if R.Found then Ok := IsEntirelyAfter(B, R.Val);
+  IsAggExpired := Ok
+end;
+
+{ get_current_time (time.ak:11-25) midpoint, both bounds finite. }
+function MidpointCurrent(const B: TBounds; const Acc: Integer): Integer;
+begin
+  require(B.LoTag = 1);
+  require(B.HiTag = 1);
+  require(B.Hi - B.Lo <= Acc);
+  MidpointCurrent := (B.Hi + B.Lo) div 2
+end;
+
+{ Output at index (list.at). }
+function OutputAtIdx(const Tx: TTxInfo; const Ix: Integer): TTxOut;
+var
+  O  : TTxOut;
+  Got: Data;
+  Id : Integer;
+begin
+  Got := IData(0);
+  Id := 0;
+  for O in Tx.Outputs do
+  begin
+    if Id = Ix then Got := O as Data;
+    Id := Id + 1
+  end;
+  require((Id > Ix) and (Ix >= 0));
+  OutputAtIdx := Got as TTxOut
+end;
+
+{ find_referenced_datum (core/checks.ak:193-206): the settings. }
+function FindSettings(const Tx: TTxInfo; const OwnHash: Bytes; const NftPolicy: Bytes): TSettings;
+var
+  CandOut: TTxOut;
+  In     : Data;
+  Count  : Integer;
+  SD     : Data;
 begin
   Count := 0;
-  Idx := 0;
-  Prev := 0;
-  First := true;
-  Median := 0;
-  Price := 0;
-  Tc := 0;
-  Te := 0;
-  Current := 0;
-  UseNodeFee := 0;
-  UsePlatFee := 0;
-  RatePrice := 0;
-  RateTe := 0;
-  Processed := 0;
-  LoF := 0;
-  HiF := 0;
-  Q25 := 0;
-  Q75 := 0;
-  Iqr100 := 0;
-  Feed := 0;
-  Vkh := '';
-  Amt := 0;
-  Base := 0;
-  ExpR := 0;
-  AggCount := 0;
-  NftCount := 0;
-  NftQty := 0;
-  OwnHash := '';
-  NftPolicy := '';
-  FeePolicy := '';
-  FeeName := '';
-  HasFeeAsset := false;
-  HasRate := false;
-  FoundRate := false;
-  AggRefD := IData(0);
-  FeeAsset := TAsset('', '');
-  RateAsset := TAsset('', '');
-  Gen := Nil;
-  RateGen := Nil;
-  DD := IData(0);
-  RedD := IData(0);
-  Inner := IData(0);
-  PriceDataD := IData(0);
-  SettingsD := IData(0);
-  OutAccD := IData(0);
-  AggOutD := IData(0);
-  RateDatumD := IData(0);
-  VR := IData(0);
-  FeeInfoD := IData(0);
-  PurposeD := IData(0);
-  R1 := TBytesResult(false, Nil);
-  R2 := TBytesResult(false, Nil);
-  RA := TBytesResult(false, Nil);
-  RR := TBytesResult(false, Nil);
-  RP := TPairResult(false, 0, Nil);
-  Spend := Ctx.ScriptInfo as TSpendingScript;
-  Conf := oracleConf as TConf;
-  if UnConstrTag(Conf.FeeToken) = 0 then
-  begin
-    HasFeeAsset := true;
-    FeeAsset := NthField(Conf.FeeToken, 0) as TAsset;
-    FeePolicy := FeeAsset.Policy;
-    FeeName := FeeAsset.Name
-  end;
-  DD := Spend.Datum as Data;
-  RedD := Ctx.Redeemer as Data;
-  require(UnConstrTag(RedD) = 0);
-  require(UnConstrTag(DD) = 2);
-  Msg := NthField(RedD, 0) as TDataList;
-  InAcc := NthField(DD, 0) as TRewardAcc;
-
-  { Own input (oracle.ak:224-231): the ScriptInfo out-ref input, its
-    payment credential a script credential naming own_hash. }
-  Count := 0;
-  Inner := IData(0);
-  for In in Ctx.TxInfo.Inputs do
-    if In.OutRef = Spend.TxOutRef then
-    begin
-      Count := Count + 1;
-      Inner := InOutput(In) as Data
-    end;
-  require(Count = 1);
-  OwnOut := Inner as TTxOut;
-  OwnHash := ScriptHashOf(OwnOut.Address);
-  require(OwnHash <> '');
-
-  { find_own_protocol_policy_id (protocol_token.ak:14-27): exactly
-    one (policy, C3RA, 1) entry in the spent value. }
-  NftCount := 0;
-  NftQty := 0;
-  NftPolicy := '';
-  for E in MapEntries(OwnOut.ValueData) do
-  begin
-    if E.Key <> '' then
-    begin
-      for F in MapEntries(E.Value) do
-      begin
-        if F.Key = 'C3RA' then
-        begin
-          NftCount := NftCount + 1;
-          NftQty := F.Value;
-          NftPolicy := E.Key
-        end
-      end
-    end
-  end;
-  require(NftCount = 1);
-  require(NftQty = 1);
-
-  { find_referenced_datum (core/checks.ak:193-206): the settings. }
-  Count := 0;
-  SettingsD := IData(0);
-  for In in Ctx.TxInfo.ReferenceInputs do
+  SD := IData(0);
+  for In in Tx.ReferenceInputs do
   begin
     CandOut := InOutput(In);
     if IsScriptAtFull(CandOut.Address, OwnHash) then
@@ -747,102 +763,801 @@ begin
       begin
         Count := Count + 1;
         require(CandOut.HasInlineDatum);
-        SettingsD := CandOut.InlineDatum
+        SD := CandOut.InlineDatum
       end
     end
   end;
   require(Count = 1);
-  require(UnConstrTag(SettingsD) = 1);
-  St := NthField(SettingsD, 0) as TSettings;
-  FI := St.FeeInfo as TFeeInfo;
-  Pr := FI.Prices as TPrices;
+  require(UnConstrTag(SD) = 1);
+  FindSettings := NthField(SD, 0) as TSettings
+end;
 
-  { find_out_datum_and_value_with_allowing_asset (oracle.ak:270-276):
-    the continuing RewardAccount output. }
-  Count := 0;
-  OutAccD := IData(0);
-  Inner := IData(0);
-  for CandOut in Ctx.TxInfo.Outputs do
+{ find_out_datum_and_value[_with_allowing_asset]: exactly the script
+  outputs whose non-ADA tokens (ignoring Allowed's policy) are the one
+  protocol token; Count reports the match census. }
+function FindOutToken(const Tx: TTxInfo; const OwnHash: Bytes; const Policy: Bytes; const Name: Bytes; const Allowed: Bytes; const HasAllowed: Boolean): TFindRes;
+var
+  CandOut: TTxOut;
+  Res    : TFindRes;
+begin
+  Res := TFindRes(IData(0), 0);
+  for CandOut in Tx.Outputs do
   begin
     if IsScriptAt(CandOut.Address, OwnHash) then
     begin
-      if OwnTokenOk(CandOut, NftPolicy, 'C3RA', FeePolicy, HasFeeAsset) then
+      if OwnTokenOk(CandOut, Policy, Name, Allowed, HasAllowed) then
+      begin
+        Res.Count := Res.Count + 1;
+        require(CandOut.HasInlineDatum);
+        Res.Datum := CandOut.InlineDatum
+      end
+    end
+  end;
+  FindOutToken := Res
+end;
+
+{ The single matching output itself (same census as FindOutToken). }
+function FindOutValue(const Tx: TTxInfo; const OwnHash: Bytes; const Policy: Bytes; const Name: Bytes; const Allowed: Bytes; const HasAllowed: Boolean): TTxOut;
+var
+  CandOut: TTxOut;
+  Got    : TTxOut;
+  Count  : Integer;
+begin
+  Count := 0;
+  Got := OutputAtIdx(Tx, 0);
+  for CandOut in Tx.Outputs do
+  begin
+    if IsScriptAt(CandOut.Address, OwnHash) then
+    begin
+      if OwnTokenOk(CandOut, Policy, Name, Allowed, HasAllowed) then
       begin
         Count := Count + 1;
-        require(CandOut.HasInlineDatum);
-        OutAccD := CandOut.InlineDatum;
-        Inner := CandOut as Data
+        Got := CandOut
       end
     end
   end;
   require(Count = 1);
-  OutAccOut := Inner as TTxOut;
-  require(UnConstrTag(OutAccD) = 2);
-  OutAcc := NthField(OutAccD, 0) as TRewardAcc;
+  FindOutValue := Got
+end;
 
-  { validate_message_and_count_nodes (core/checks.ak:557-575). }
-  Count := Length(Msg);
+{ conserves_utxo_value_strict (core/checks.ak:447-450): whole-value
+  equality (lovelace plus every non-ADA asset both ways). }
+function ValueEqStrict(const A: TTxOut; const B: TTxOut): Boolean;
+var
+  E : Entry;
+  F : Entry;
+  Ok: Boolean;
+begin
+  Ok := A.Lovelace = B.Lovelace;
+  for E in MapEntries(A.ValueData) do
+  begin
+    if E.Key <> '' then
+    begin
+      for F in MapEntries(E.Value) do
+        if AssetOf(B.Value, E.Key, F.Key) <> F.Value then Ok := false
+    end
+  end;
+  for E in MapEntries(B.ValueData) do
+  begin
+    if E.Key <> '' then
+    begin
+      for F in MapEntries(E.Value) do
+        if AssetOf(A.Value, E.Key, F.Key) <> F.Value then Ok := false
+    end
+  end;
+  ValueEqStrict := Ok
+end;
+
+{ conserves_utxo_value (core/checks.ak:452-464): non-ADA tokens equal,
+  lovelace non-decreasing. }
+function ConservesValue(const A: TTxOut; const B: TTxOut): Boolean;
+var
+  E : Entry;
+  F : Entry;
+  Ok: Boolean;
+begin
+  Ok := B.Lovelace >= A.Lovelace;
+  for E in MapEntries(A.ValueData) do
+  begin
+    if E.Key <> '' then
+    begin
+      for F in MapEntries(E.Value) do
+        if AssetOf(B.Value, E.Key, F.Key) <> F.Value then Ok := false
+    end
+  end;
+  for E in MapEntries(B.ValueData) do
+  begin
+    if E.Key <> '' then
+    begin
+      for F in MapEntries(E.Value) do
+        if AssetOf(A.Value, E.Key, F.Key) <> F.Value then Ok := false
+    end
+  end;
+  ConservesValue := Ok
+end;
+
+{ Token names held under policy Pol in an output value. }
+function TokenNames(const Out: TTxOut; const Pol: Bytes): TBytesList;
+var
+  E   : Entry;
+  F   : Entry;
+  Res : TBytesList;
+begin
+  Res := Nil;
+  for E in MapEntries(Out.ValueData) do
+  begin
+    if E.Key = Pol then
+    begin
+      for F in MapEntries(E.Value) do Res := Cons(F.Key, Res)
+    end
+  end;
+  TokenNames := ListRev(Res)
+end;
+
+{ auth_by_nft (nft_based_auth.ak:7-31): the first input and first
+  output carrying a token under Pol share address and token map. }
+function AuthByNftOk(const Tx: TTxInfo; const Pol: Bytes): Boolean;
+var
+  In     : Data;
+  CandOut: TTxOut;
+  InOut  : TTxOut;
+  OutOut : TTxOut;
+  FoundIn: Boolean;
+  FoundOt: Boolean;
+  Names  : TBytesList;
+  Nm     : Bytes;
+  Ok     : Boolean;
+begin
+  FoundIn := false;
+  FoundOt := false;
+  OutOut := OutputAtIdx(Tx, 0);
+  InOut := OutOut;
+  Names := Nil;
+  Ok := false;
+  for In in Tx.Inputs do
+  begin
+    CandOut := InOutput(In);
+    if (not FoundIn) and (Length(TokenNames(CandOut, Pol)) > 0) then
+    begin
+      FoundIn := true;
+      InOut := CandOut
+    end
+  end;
+  for CandOut in Tx.Outputs do
+  begin
+    if (not FoundOt) and (Length(TokenNames(CandOut, Pol)) > 0) then
+    begin
+      FoundOt := true;
+      OutOut := CandOut
+    end
+  end;
+  if FoundIn and FoundOt then
+  begin
+    Ok := InOut.Address = OutOut.Address;
+    Names := TokenNames(InOut, Pol);
+    for Nm in Names do
+      if AssetOf(OutOut.Value, Pol, Nm) <> AssetOf(InOut.Value, Pol, Nm) then Ok := false;
+    Names := TokenNames(OutOut, Pol);
+    for Nm in Names do
+      if AssetOf(InOut.Value, Pol, Nm) <> AssetOf(OutOut.Value, Pol, Nm) then Ok := false
+  end;
+  AuthByNftOk := Ok
+end;
+
+{ does_not_produce_own_nft_outputs (core/checks.ak:334-347). }
+function DoesNotProduceOwn(const Tx: TTxInfo; const Policy: Bytes): Boolean;
+var
+  O  : TTxOut;
+  E  : Entry;
+  Hit: Boolean;
+begin
+  Hit := false;
+  for O in Tx.Outputs do
+  begin
+    for E in MapEntries(O.ValueData) do
+      if E.Key = Policy then Hit := true
+  end;
+  DoesNotProduceOwn := not Hit
+end;
+
+function PricesOf(const S: TSettings): TPrices;
+var
+  FI: TFeeInfo;
+begin
+  FI := S.FeeInfo as TFeeInfo;
+  PricesOf := FI.Prices as TPrices
+end;
+
+{ validate_settings_form (core/checks.ak:589-605). }
+function SettingsFormOk(const Conf: TConf; const S: TSettings): Boolean;
+var
+  Pr: TPrices;
+begin
+  Pr := PricesOf(S);
+  SettingsFormOk := (S.Required > 0) and (S.Required <= Length(S.Nodes))
+    and (S.Liveness > S.TUPlat) and (Conf.PauseLen > S.TUPlat)
+    and (Conf.DismissLen > S.TUPlat)
+    and (S.TUPlat > S.TUAgg) and (S.TUAgg > 0)
+    and (S.IqrMult > 100) and (S.DivFactor >= 1)
+    and (S.Buffer > 0)
+    and (Pr.NodeFee >= 0) and (Pr.PlatformFee >= 0)
+end;
+
+{ check_pause_does_not_change_settings (core/checks.ak:607-623). }
+function PauseNoChange(const A: TSettings; const B: TSettings): Boolean;
+begin
+  PauseNoChange := ListEqBytes(A.Nodes, B.Nodes)
+    and (A.Buffer = B.Buffer)
+    and (A.IqrMult = B.IqrMult)
+    and (A.DivFactor = B.DivFactor)
+    and (Serialise(A.FeeInfo) = Serialise(B.FeeInfo))
+    and (A.Liveness = B.Liveness)
+    and (A.TUPlat = B.TUPlat)
+    and (A.TUAgg = B.TUAgg)
+end;
+
+{ check_nodes_update (core/checks.ak:752-786): AddNodes only adds,
+  DelNodes only deletes, out nodes strictly ordered (nonempty), and
+  every non-nodes field is unchanged. }
+function NodesUpdateOk(const A: TSettings; const B: TSettings; const Act: Integer): Boolean;
+var
+  X     : Bytes;
+  DelCnt: Integer;
+  AddCnt: Integer;
+  PrevB : Bytes;
+  First : Boolean;
+  OrdOk : Boolean;
+  Perf  : Boolean;
+begin
+  DelCnt := 0;
+  AddCnt := 0;
+  for X in A.Nodes do
+    if not ContainsBytes(B.Nodes, X) then DelCnt := DelCnt + 1;
+  for X in B.Nodes do
+    if not ContainsBytes(A.Nodes, X) then AddCnt := AddCnt + 1;
+  Perf := ((Act = 1) and (DelCnt = 0) and (AddCnt > 0))
+    or ((Act = 2) and (DelCnt > 0) and (AddCnt = 0));
+  OrdOk := Length(B.Nodes) >= 1;
+  PrevB := '';
+  First := true;
+  for X in B.Nodes do
+  begin
+    if not First then
+    begin
+      if not (PrevB < X) then OrdOk := false
+    end;
+    PrevB := X;
+    First := false
+  end;
+  NodesUpdateOk := Perf and OrdOk
+    and (B.Required > 0) and (B.Required <= Length(B.Nodes))
+    and (Serialise(A.FeeInfo) = Serialise(B.FeeInfo))
+    and (A.Liveness = B.Liveness)
+    and (A.TUPlat = B.TUPlat)
+    and (A.TUAgg = B.TUAgg)
+    and (A.IqrMult = B.IqrMult)
+    and (A.DivFactor = B.DivFactor)
+    and (A.Buffer = B.Buffer)
+    and (Serialise(A.PausedAt) = Serialise(B.PausedAt))
+end;
+
+{ (OdvAggregateMsg, AggState) arm (oracle.ak:252-260). }
+function ArmAggMsg(const Tx: TTxInfo; const OwnOut: TTxOut; const OwnHash: Bytes; const NftPolicy: Bytes; const DD: Data): Boolean;
+var
+  Res     : TFindRes;
+  CandOut : TTxOut;
+  In      : Data;
+  PriceDataD: Data;
+  PM      : TPriceMap;
+  Bnd     : TBounds;
+  Count   : Integer;
+  PurposeD: Data;
+begin
+  Res := FindOutToken(Tx, OwnHash, NftPolicy, 'C3AS', '', false);
+  require(Res.Count = 1);
+  require(UnConstrTag(Res.Datum) = 0);
+  Count := 0;
+  for In in Tx.Inputs do
+  begin
+    CandOut := InOutput(In);
+    if IsScriptAtFull(CandOut.Address, OwnHash) then
+    begin
+      if HasExactNft(CandOut, NftPolicy, 'C3RA') then
+      begin
+        Count := Count + 1;
+        PurposeD := ConstrData(1, Cons(In.OutRef, Nil));
+        case TxRedeemerOf(Tx, PurposeD) of
+          Some(R): require(UnConstrTag(R) = 0);
+          None: reject
+        end
+      end
+    end
+  end;
+  require(Count = 1);
+  PriceDataD := NthField(DD, 0);
+  require(UnConstrTag(PriceDataD) = 2);
+  PM := NthField(PriceDataD, 0) as TPriceMap;
+  Bnd := BoundsOf(Tx.Validity as Data);
+  require(IsAggExpired(PM, Bnd));
+  require(ValueEqStrict(OwnOut, FindOutValue(Tx, OwnHash, NftPolicy, 'C3AS', '', false)));
+  ArmAggMsg := true
+end;
+
+{ (ScaleDown, AggState) arm (oracle.ak:493-498). }
+function ArmScaleDownAgg(const Tx: TTxInfo; const OwnHash: Bytes; const NftPolicy: Bytes; const Conf: TConf; const DD: Data): Boolean;
+var
+  PriceDataD: Data;
+  PM      : TPriceMap;
+  Bnd     : TBounds;
+begin
+  PriceDataD := NthField(DD, 0);
+  require(UnConstrTag(PriceDataD) = 2);
+  PM := NthField(PriceDataD, 0) as TPriceMap;
+  Bnd := BoundsOf(Tx.Validity as Data);
+  require(AuthByNftOk(Tx, Conf.PlatformAuth));
+  require(DoesNotProduceOwn(Tx, NftPolicy));
+  require(IsAggExpired(PM, Bnd));
+  ArmScaleDownAgg := true
+end;
+
+{ (ScaleDown, RewardAccount) arm (oracle.ak:467-491). }
+function ArmScaleDownReward(const Tx: TTxInfo; const OwnHash: Bytes; const NftPolicy: Bytes; const Conf: TConf; const DD: Data): Boolean;
+var
+  InAcc: TRewardAcc;
+  Bnd  : TBounds;
+begin
+  InAcc := NthField(DD, 0) as TRewardAcc;
+  Bnd := BoundsOf(Tx.Validity as Data);
+  require(AuthByNftOk(Tx, Conf.PlatformAuth));
+  require(DoesNotProduceOwn(Tx, NftPolicy));
+  if MapCountBI(InAcc.Dist) > 0 then
+    require(IsEntirelyAfter(Bnd, InAcc.LastUpdate + Conf.DismissLen));
+  ArmScaleDownReward := true
+end;
+
+{ (DismissRewards, RewardAccount) arm (oracle.ak:500-535). }
+function ArmDismiss(const Tx: TTxInfo; const OwnHash: Bytes; const NftPolicy: Bytes; const Conf: TConf; const DD: Data): Boolean;
+var
+  St      : TSettings;
+  InAcc   : TRewardAcc;
+  Bnd     : TBounds;
+  CandOut : TTxOut;
+  In      : Data;
+  O       : TTxOut;
+  Count   : Integer;
+  OutCount: Integer;
+  PurposeD: Data;
+  DDatum  : Data;
+begin
+  St := FindSettings(Tx, OwnHash, NftPolicy);
+  InAcc := NthField(DD, 0) as TRewardAcc;
+  Count := 0;
+  for In in Tx.Inputs do
+  begin
+    CandOut := InOutput(In);
+    if IsScriptAtFull(CandOut.Address, OwnHash) then
+    begin
+      if HasExactNft(CandOut, NftPolicy, 'C3RA') then
+      begin
+        Count := Count + 1;
+        PurposeD := ConstrData(1, Cons(In.OutRef, Nil));
+        case TxRedeemerOf(Tx, PurposeD) of
+          Some(R): require(R = ConstrData(5, Nil));
+          None: reject
+        end
+      end
+    end
+  end;
+  OutCount := 0;
+  for O in Tx.Outputs do
+  begin
+    if IsScriptAt(O.Address, OwnHash) then
+    begin
+      if OwnTokenOk(O, NftPolicy, 'C3RA', '', false) then
+      begin
+        OutCount := OutCount + 1;
+        require(O.HasInlineDatum);
+        DDatum := O.InlineDatum;
+        require(UnConstrTag(DDatum) = 2);
+        require(MapCountBI((NthField(DDatum, 0) as TRewardAcc).Dist) = 0);
+        require(O.Lovelace >= St.Buffer)
+      end
+    end
+  end;
+  require(OutCount = Count);
+  require(AuthByNftOk(Tx, Conf.PlatformAuth));
+  Bnd := BoundsOf(Tx.Validity as Data);
+  require(IsEntirelyAfter(Bnd, InAcc.LastUpdate + Conf.DismissLen));
+  ArmDismiss := true
+end;
+
+{ (ManageSettings, OracleSettings) arm (oracle.ak:382-465). }
+function ArmManage(const Tx: TTxInfo; const OwnOut: TTxOut; const OwnHash: Bytes; const NftPolicy: Bytes; const Conf: TConf; const DD: Data; const RedD: Data): Boolean;
+var
+  ActD  : Data;
+  Act   : Integer;
+  InSt  : TSettings;
+  OutSt : TSettings;
+  OutVal: TTxOut;
+  Res   : TFindRes;
+  Bnd   : TBounds;
+  Cur   : Integer;
+begin
+  ActD := NthField(RedD, 0);
+  Act := UnConstrTag(ActD);
+  require(Length(UnConstrFields(ActD)) = 0);
+  InSt := NthField(DD, 0) as TSettings;
+  OutSt := InSt;
+  OutVal := OwnOut;
+  Res := TFindRes(IData(0), 0);
+  Bnd := BoundsOf(Tx.Validity as Data);
+  Cur := 0;
+  if Act = 5 then
+  begin
+    require(AuthByNftOk(Tx, Conf.PlatformAuth));
+    require(DoesNotProduceOwn(Tx, NftPolicy));
+    require(UnConstrTag(InSt.PausedAt) = 0);
+    require(IsEntirelyAfter(Bnd, UnIData(NthField(InSt.PausedAt, 0)) + Conf.PauseLen))
+  end
+  else
+  begin
+    Res := FindOutToken(Tx, OwnHash, NftPolicy, 'C3CS', '', false);
+    require(Res.Count = 1);
+    OutVal := FindOutValue(Tx, OwnHash, NftPolicy, 'C3CS', '', false);
+    require(UnConstrTag(Res.Datum) = 1);
+    OutSt := NthField(Res.Datum, 0) as TSettings;
+    require(AuthByNftOk(Tx, Conf.PlatformAuth));
+    if Act = 0 then
+    begin
+      require(ConservesValue(OwnOut, OutVal));
+      require(ListEqBytes(InSt.Nodes, OutSt.Nodes));
+      require(Serialise(InSt.PausedAt) = Serialise(OutSt.PausedAt));
+      require(SettingsFormOk(Conf, OutSt))
+    end;
+    if (Act = 1) or (Act = 2) then
+    begin
+      require(ConservesValue(OwnOut, OutVal));
+      require(NodesUpdateOk(InSt, OutSt, Act))
+    end;
+    if Act = 3 then
+    begin
+      require(ValueEqStrict(OwnOut, OutVal));
+      require(PauseNoChange(InSt, OutSt));
+      require(UnConstrTag(InSt.PausedAt) = 1);
+      require(UnConstrTag(OutSt.PausedAt) = 0);
+      Cur := MidpointCurrent(Bnd, InSt.TUPlat);
+      require(UnIData(NthField(OutSt.PausedAt, 0)) = Cur)
+    end;
+    if Act = 4 then
+    begin
+      require(ValueEqStrict(OwnOut, OutVal));
+      require(PauseNoChange(InSt, OutSt));
+      require(UnConstrTag(InSt.PausedAt) = 0);
+      require(UnConstrTag(OutSt.PausedAt) = 1)
+    end;
+    require((Act >= 0) and (Act <= 4))
+  end;
+  ArmManage := true
+end;
+
+{ (RedeemRewards, RewardAccount) arm (oracle.ak:347-380). }
+function ArmRedeem(const Tx: TTxInfo; const OwnOut: TTxOut; const OwnHash: Bytes; const NftPolicy: Bytes; const Conf: TConf; const DD: Data; const RedD: Data): Boolean;
+var
+  St       : TSettings;
+  InAcc    : TRewardAcc;
+  OutAcc   : TRewardAcc;
+  CollTag  : Integer;
+  Ix       : Integer;
+  CandOut  : TTxOut;
+  In       : Data;
+  O        : TTxOut;
+  Count    : Integer;
+  OutCount : Integer;
+  PrevIx   : Integer;
+  CurIx    : Integer;
+  First    : Boolean;
+  PurposeD : Data;
+  RewardOut: TTxOut;
+  FeeAsset : TAsset;
+  HasFee   : Boolean;
+  FeePolicy: Bytes;
+  FeeName  : Bytes;
+  Tot      : Integer;
+  E        : Data;
+  OutTotal : Integer;
+  Actual   : Integer;
+  FirstSig : Bytes;
+  SigCount : Integer;
+  S        : Bytes;
+  ReqRes   : TPriceRes;
+  Ok       : Boolean;
+  R        : TPriceRes;
+begin
+  St := FindSettings(Tx, OwnHash, NftPolicy);
+  InAcc := NthField(DD, 0) as TRewardAcc;
+  CollTag := UnConstrTag(NthField(RedD, 0));
+  require((CollTag = 0) or (CollTag = 1));
+  Ix := UnIData(NthField(RedD, 1));
+  HasFee := false;
+  FeePolicy := '';
+  FeeName := '';
+  FeeAsset := TAsset('', '');
+  if UnConstrTag(Conf.FeeToken) = 0 then
+  begin
+    HasFee := true;
+    FeeAsset := NthField(Conf.FeeToken, 0) as TAsset;
+    FeePolicy := FeeAsset.Policy;
+    FeeName := FeeAsset.Name
+  end;
+  Count := 0;
+  PrevIx := 0;
+  CurIx := 0;
+  First := true;
+  Tot := 0;
+  OutTotal := 0;
+  Actual := 0;
+  FirstSig := '';
+  SigCount := 0;
+  ReqRes := TPriceRes(false, 0);
+  R := TPriceRes(false, 0);
+  Ok := false;
+  for In in Tx.Inputs do
+  begin
+    CandOut := InOutput(In);
+    if IsScriptAtFull(CandOut.Address, OwnHash) then
+    begin
+      if HasExactNft(CandOut, NftPolicy, 'C3RA') then
+      begin
+        PurposeD := ConstrData(1, Cons(In.OutRef, Nil));
+        case TxRedeemerOf(Tx, PurposeD) of
+          Some(Rd): begin
+            require(UnConstrTag(Rd) = 2);
+            require(UnConstrTag(NthField(Rd, 0)) = CollTag);
+            CurIx := UnIData(NthField(Rd, 1));
+            if not First then require(PrevIx < CurIx);
+            PrevIx := CurIx;
+            First := false
+          end;
+          None: reject
+        end;
+        Count := Count + 1
+      end
+    end
+  end;
+  OutCount := 0;
+  for O in Tx.Outputs do
+  begin
+    if IsScriptAt(O.Address, OwnHash) then
+    begin
+      if OwnTokenOk(O, NftPolicy, 'C3RA', FeePolicy, HasFee) then OutCount := OutCount + 1
+    end
+  end;
+  require(OutCount = Count);
+  RewardOut := OutputAtIdx(Tx, Ix);
+  require(RewardOut.HasInlineDatum);
+  require(UnConstrTag(RewardOut.InlineDatum) = 2);
+  OutAcc := NthField(RewardOut.InlineDatum, 0) as TRewardAcc;
+  if CollTag = 1 then
+  begin
+    Tot := 0;
+    for E in InAcc.Dist do Tot := Tot + EntryIntVal(E);
+    require(MapEqBI(OutAcc.Dist, InAcc.Dist));
+    require(OutAcc.LastUpdate = InAcc.LastUpdate);
+    OutTotal := AssetOf(RewardOut.Value, FeePolicy, FeeName);
+    Actual := AssetOf(OwnOut.Value, FeePolicy, FeeName) - OutTotal;
+    if HasFee then
+    begin
+      require(OutTotal >= Tot);
+      require(RewardOut.Lovelace >= St.Buffer)
+    end
+    else
+    begin
+      require(OutTotal >= Tot + St.Buffer)
+    end;
+    require(Actual > 0);
+    require(AuthByNftOk(Tx, Conf.PlatformAuth))
+  end;
+  if CollTag = 0 then
+  begin
+    SigCount := 0;
+    FirstSig := '';
+    for S in Tx.Signatories do
+    begin
+      if SigCount = 0 then FirstSig := S;
+      SigCount := SigCount + 1
+    end;
+    require(SigCount >= 1);
+    ReqRes := IntLookup(InAcc.Dist, FirstSig);
+    require(ReqRes.Found);
+    require(ReqRes.Val > 0);
+    Ok := MapCountBI(OutAcc.Dist) = MapCountBI(InAcc.Dist) - 1;
+    for E in OutAcc.Dist do
+    begin
+      R := IntLookup(InAcc.Dist, EntryVkh(E));
+      if (not R.Found) or (R.Val <> EntryIntVal(E)) then Ok := false
+    end;
+    for E in InAcc.Dist do
+    begin
+      if EntryVkh(E) <> FirstSig then
+      begin
+        R := IntLookup(OutAcc.Dist, EntryVkh(E));
+        if (not R.Found) or (R.Val <> EntryIntVal(E)) then Ok := false
+      end
+    end;
+    require(Ok);
+    require(OutAcc.LastUpdate = InAcc.LastUpdate);
+    Actual := AssetOf(OwnOut.Value, FeePolicy, FeeName) - AssetOf(RewardOut.Value, FeePolicy, FeeName);
+    require(Actual = ReqRes.Val);
+    if HasFee then
+    begin
+      require(RewardOut.Lovelace = OwnOut.Lovelace);
+      require(RewardOut.Lovelace >= St.Buffer)
+    end
+    else
+    begin
+      require(RewardOut.Lovelace >= St.Buffer)
+    end
+  end;
+  ArmRedeem := true
+end;
+
+{ (OdvAggregate, RewardAccount) arm (oracle.ak:262-345) over the
+  Plutus MapData AggregateMessage / PriceMap / nodes_to_rewards. }
+function ArmOdv(const Tx: TTxInfo; const OwnOut: TTxOut; const OwnHash: Bytes; const NftPolicy: Bytes; const Conf: TConf; const DD: Data; const RedD: Data): Boolean;
+var
+  St          : TSettings;
+  FI          : TFeeInfo;
+  Pr          : TPrices;
+  InAcc       : TRewardAcc;
+  OutAcc      : TRewardAcc;
+  Msg         : TPairsBI;
+  Vkhs        : TBytesList;
+  Feeds       : TIntList;
+  Keys        : TIntList;
+  E           : Data;
+  Feed        : Integer;
+  Count       : Integer;
+  Prev        : Integer;
+  First       : Boolean;
+  Median      : Integer;
+  ResAcc      : TFindRes;
+  ResAgg      : TFindRes;
+  AccOut      : TTxOut;
+  PriceDataD  : Data;
+  Gen         : TPriceMap;
+  Price       : Integer;
+  Tc          : Integer;
+  Te          : Integer;
+  Bnd         : TBounds;
+  Current     : Integer;
+  FeeAsset    : TAsset;
+  HasFee      : Boolean;
+  FeePolicy   : Bytes;
+  FeeName     : Bytes;
+  UseNodeFee  : Integer;
+  UsePlatFee  : Integer;
+  HasRate     : Boolean;
+  FoundRate   : Boolean;
+  RateAsset   : TAsset;
+  CandOut     : TTxOut;
+  In          : Data;
+  RateDatumD  : Data;
+  RateGen     : TPriceMap;
+  RatePrice   : Integer;
+  RateTe      : Integer;
+  Allowed     : TBytesList;
+  Signers     : TBytesList;
+  S           : Bytes;
+  Vkh         : Bytes;
+  R1          : TBytesResult;
+  R2          : TBytesResult;
+  Processed   : Integer;
+  Q25         : Integer;
+  Q75         : Integer;
+  Iqr100      : Integer;
+  LoF         : Integer;
+  HiF         : Integer;
+  Rewarded    : TBytesList;
+  InPairs     : TDataList;
+  AllowedNodes: TBytesList;
+  RA          : TBytesResult;
+  RR          : TBytesResult;
+  RP          : TPairResult;
+  Amt         : Integer;
+  Base        : Integer;
+  ExpR        : Integer;
+  AggCount    : Integer;
+  AggRefD     : Data;
+  PurposeD    : Data;
+begin
+  R1 := TBytesResult(false, Nil);
+  R2 := TBytesResult(false, Nil);
+  RA := TBytesResult(false, Nil);
+  RR := TBytesResult(false, Nil);
+  RP := TPairResult(false, 0, Nil);
+  Q25 := 0;
+  Q75 := 0;
+  Iqr100 := 0;
+  LoF := 0;
+  HiF := 0;
+  Processed := 0;
+  AggCount := 0;
+  St := FindSettings(Tx, OwnHash, NftPolicy);
+  FI := St.FeeInfo as TFeeInfo;
+  Pr := FI.Prices as TPrices;
+  InAcc := NthField(DD, 0) as TRewardAcc;
+  HasFee := false;
+  FeePolicy := '';
+  FeeName := '';
+  FeeAsset := TAsset('', '');
+  if UnConstrTag(Conf.FeeToken) = 0 then
+  begin
+    HasFee := true;
+    FeeAsset := NthField(Conf.FeeToken, 0) as TAsset;
+    FeePolicy := FeeAsset.Policy;
+    FeeName := FeeAsset.Name
+  end;
+  ResAcc := FindOutToken(Tx, OwnHash, NftPolicy, 'C3RA', FeePolicy, HasFee);
+  require(ResAcc.Count = 1);
+  AccOut := FindOutValue(Tx, OwnHash, NftPolicy, 'C3RA', FeePolicy, HasFee);
+  require(UnConstrTag(ResAcc.Datum) = 2);
+  OutAcc := NthField(ResAcc.Datum, 0) as TRewardAcc;
+  Msg := NthField(RedD, 0) as TPairsBI;
+  Vkhs := Nil;
+  Feeds := Nil;
+  for E in Msg do
+  begin
+    Vkhs := Cons(EntryVkh(E), Vkhs);
+    Feeds := Cons(EntryIntVal(E), Feeds)
+  end;
+  Vkhs := ListRev(Vkhs);
+  Feeds := ListRev(Feeds);
+  Count := Length(Feeds);
   require(Count >= 1);
   First := true;
   Prev := 0;
-  for P in Msg do
+  for Feed in Feeds do
   begin
-    Feed := PairInt(P);
     if not First then require(Prev <= Feed);
     Prev := Feed;
     First := false
   end;
-  Median := MedianFeeds(Msg);
-
-  { must_have_correct_datum, AggState side (oracle.ak:289-314). }
-  Idx := 0;
-  AggOutD := IData(0);
-  for CandOut in Ctx.TxInfo.Outputs do
-  begin
-    if IsScriptAt(CandOut.Address, OwnHash) then
-    begin
-      if OwnTokenOk(CandOut, NftPolicy, 'C3AS', '', false) then
-      begin
-        Idx := Idx + 1;
-        require(CandOut.HasInlineDatum);
-        AggOutD := CandOut.InlineDatum
-      end
-    end
-  end;
-  require(Idx = 1);
-  require(UnConstrTag(AggOutD) = 0);
-  PriceDataD := NthField(AggOutD, 0);
+  Median := MedianFeeds(Feeds);
+  ResAgg := FindOutToken(Tx, OwnHash, NftPolicy, 'C3AS', '', false);
+  require(ResAgg.Count = 1);
+  require(UnConstrTag(ResAgg.Datum) = 0);
+  PriceDataD := NthField(ResAgg.Datum, 0);
   require(UnConstrTag(PriceDataD) = 2);
-  Gen := NthField(PriceDataD, 0) as TDataList;
-  require(PairKeyInt(ListAtData(Gen, 0)) = 0);
-  require(PairKeyInt(ListAtData(Gen, 1)) = 1);
-  require(PairKeyInt(ListAtData(Gen, 2)) = 2);
-  Price := PairInt(ListAtData(Gen, 0));
-  Tc := PairInt(ListAtData(Gen, 1));
-  Te := PairInt(ListAtData(Gen, 2));
-
-  { get_current_time (time.ak:11-25) + datum equalities. }
-  VR := Ctx.TxInfo.Validity as Data;
-  Bnd := BoundsOf(VR);
-  require(Bnd.LoFinite);
-  require(Bnd.HiTag = 1);
-  require(Bnd.Hi - Bnd.Lo <= St.TUAgg);
-  Current := (Bnd.Hi + Bnd.Lo) div 2;
+  Gen := NthField(PriceDataD, 0) as TPriceMap;
+  Keys := Nil;
+  for E in Gen do Keys := Cons(EntryKeyInt(E), Keys);
+  Keys := ListRev(Keys);
+  require(IntAtList(Keys, 0) = 0);
+  require(IntAtList(Keys, 1) = 1);
+  require(IntAtList(Keys, 2) = 2);
+  Price := PriceByKey(Gen, 0);
+  Tc := PriceByKey(Gen, 1);
+  Te := PriceByKey(Gen, 2);
+  Bnd := BoundsOf(Tx.Validity as Data);
+  Current := MidpointCurrent(Bnd, St.TUAgg);
   require(Current = Tc);
   require(Current = OutAcc.LastUpdate);
   require(Te = Current + St.Liveness);
   require(Median = Price);
-
-  { convert_reward_prices (core/checks.ak:360-400). }
   UseNodeFee := Pr.NodeFee;
   UsePlatFee := Pr.PlatformFee;
+  RateGen := Gen;
+  RatePrice := 0;
+  RateTe := 0;
   HasRate := UnConstrTag(FI.RateNft) = 0;
+  FoundRate := false;
+  RateDatumD := IData(0);
+  RateAsset := TAsset('', '');
+  CandOut := OwnOut;
   if HasRate then
   begin
     RateAsset := NthField(FI.RateNft, 0) as TAsset;
-    FoundRate := false;
-    RateDatumD := IData(0);
-    for In in Ctx.TxInfo.ReferenceInputs do
+    for In in Tx.ReferenceInputs do
     begin
       CandOut := InOutput(In);
       if (not FoundRate) and HasExactNft(CandOut, RateAsset.Policy, RateAsset.Name) then
@@ -856,27 +1571,22 @@ begin
     require(UnConstrTag(RateDatumD) = 0);
     PriceDataD := NthField(RateDatumD, 0);
     require(UnConstrTag(PriceDataD) = 2);
-    RateGen := NthField(PriceDataD, 0) as TDataList;
+    RateGen := NthField(PriceDataD, 0) as TPriceMap;
     RatePrice := PriceByKey(RateGen, 0);
     RateTe := PriceByKey(RateGen, 2);
     require(IsEntirelyBefore(Bnd, RateTe));
     UseNodeFee := CeilDiv(Pr.NodeFee * RatePrice, 1000000);
     UsePlatFee := CeilDiv(Pr.PlatformFee * RatePrice, 1000000)
   end;
-
-  { not paused; fee net change (oracle.ak:322-330). }
   require(UnConstrTag(St.PausedAt) = 1);
-  require(AssetOf(OutAccOut.Value, FeePolicy, FeeName) - AssetOf(OwnOut.Value, FeePolicy, FeeName) >= UseNodeFee * Count + UsePlatFee);
-
-  { check_nodes_multisig (core/multisig.ak:4-85). }
+  require(AssetOf(AccOut.Value, FeePolicy, FeeName) - AssetOf(OwnOut.Value, FeePolicy, FeeName) >= UseNodeFee * Count + UsePlatFee);
   Allowed := St.Nodes;
   Signers := Nil;
-  for S in Ctx.TxInfo.Signatories do Signers := Cons(S, Signers);
+  for S in Tx.Signatories do Signers := Cons(S, Signers);
   Signers := ListRev(Signers);
   Processed := 0;
-  for P in Msg do
+  for Vkh in Vkhs do
   begin
-    Vkh := PairVkh(P);
     R1 := RemoveFirstBytes(Allowed, Vkh);
     require(R1.Found);
     Allowed := R1.Rest;
@@ -887,11 +1597,7 @@ begin
   end;
   require(Processed = Count);
   require(Processed >= St.Required);
-
-  { check_utxo_size_safety_buffer (core/checks.ak:466-474). }
-  require(OutAccOut.Lovelace >= St.Buffer);
-
-  { check_reward_distribution (core/checks.ak:477-540): consensus fence. }
+  require(AccOut.Lovelace >= St.Buffer);
   if Count < 4 then
   begin
     LoF := RoundEvenDiv(Median * (1000 - St.DivFactor), 1000);
@@ -899,8 +1605,8 @@ begin
   end;
   if Count >= 4 then
   begin
-    Q25 := Quantile100(Msg, 25);
-    Q75 := Quantile100(Msg, 75);
+    Q25 := Quantile100(Feeds, 25);
+    Q75 := Quantile100(Feeds, 75);
     Iqr100 := Q75 - Q25;
     LoF := RoundEvenDiv(Median * (1000 - St.DivFactor), 1000);
     HiF := RoundEvenDiv(Median * (1000 + St.DivFactor), 1000);
@@ -911,37 +1617,38 @@ begin
     end
   end;
   Rewarded := Nil;
-  for P in Msg do
+  for E in Msg do
   begin
-    Feed := PairInt(P);
+    Feed := EntryIntVal(E);
     if (Count = 1) or ((Feed >= LoF) and (Feed <= HiF)) then
     begin
-      Rewarded := Cons(PairVkh(P), Rewarded)
+      Rewarded := Cons(EntryVkh(E), Rewarded)
     end
   end;
   Rewarded := ListRev(Rewarded);
   if Count = 1 then
   begin
     Rewarded := Nil;
-    for P in Msg do Rewarded := Cons(PairVkh(P), Rewarded);
+    for E in Msg do Rewarded := Cons(EntryVkh(E), Rewarded);
     Rewarded := ListRev(Rewarded)
   end;
-
-  InDist := InAcc.Dist;
+  InPairs := Nil;
+  for E in InAcc.Dist do InPairs := Cons(E, InPairs);
+  InPairs := ListRev(InPairs);
   AllowedNodes := St.Nodes;
-  for P in OutAcc.Dist do
+  for E in OutAcc.Dist do
   begin
-    Vkh := PairVkh(P);
-    Amt := PairInt(P);
+    Vkh := EntryVkh(E);
+    Amt := EntryIntVal(E);
     RA := ConsumeAllowedFeed(AllowedNodes, Vkh);
     require(RA.Found);
     AllowedNodes := RA.Rest;
     Base := 0;
-    RP := RemoveFirstPair(InDist, Vkh);
+    RP := RemoveFirstPair(InPairs, Vkh);
     if RP.Found then
     begin
       Base := RP.Amount;
-      InDist := RP.Rest
+      InPairs := RP.Rest
     end;
     ExpR := 0;
     RR := RemoveFirstBytes(Rewarded, Vkh);
@@ -954,13 +1661,10 @@ begin
     require(Amt > 0)
   end;
   require(Length(Rewarded) = 0);
-  require(Length(InDist) = 0);
-
-  { spends_one_script_utxo_with_nft (core/checks.ak:61-76): the AggState
-    continuation input spent with OdvAggregateMsg. }
+  require(Length(InPairs) = 0);
   AggCount := 0;
   AggRefD := IData(0);
-  for In in Ctx.TxInfo.Inputs do
+  for In in Tx.Inputs do
   begin
     CandOut := InOutput(In);
     if IsScriptAtFull(CandOut.Address, OwnHash) then
@@ -974,11 +1678,118 @@ begin
   end;
   require(AggCount = 1);
   PurposeD := ConstrData(1, Cons(AggRefD, Nil));
-  case TxRedeemerOf(Ctx.TxInfo, PurposeD) of
+  case TxRedeemerOf(Tx, PurposeD) of
     Some(R): require(R = ConstrData(1, Nil));
     None: reject
   end;
-  accept
+  ArmOdv := true
+end;
+
+var
+  Spend    : TSpendingScript;
+  Conf     : TConf;
+  DD       : Data;
+  RedD     : Data;
+  DatumTag : Integer;
+  RedTag   : Integer;
+  TokName  : Bytes;
+  Inner    : Data;
+  OwnOut   : TTxOut;
+  OwnHash  : Bytes;
+  NftPolicy: Bytes;
+  In       : Data;
+  E        : Entry;
+  F        : Entry;
+  Count    : Integer;
+  NftCount : Integer;
+  NftQty   : Integer;
+
+begin
+  Conf := oracleConf as TConf;
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  DD := Spend.Datum as Data;
+  RedD := Ctx.Redeemer as Data;
+  DatumTag := UnConstrTag(DD);
+  RedTag := UnConstrTag(RedD);
+  TokName := '';
+  if DatumTag = 0 then TokName := 'C3AS';
+  if DatumTag = 1 then TokName := 'C3CS';
+  if DatumTag = 2 then TokName := 'C3RA';
+  require(TokName <> '');
+  Count := 0;
+  Inner := IData(0);
+  for In in Ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      Count := Count + 1;
+      Inner := InOutput(In) as Data
+    end;
+  require(Count = 1);
+  OwnOut := Inner as TTxOut;
+  OwnHash := ScriptHashOf(OwnOut.Address);
+  require(OwnHash <> '');
+  NftCount := 0;
+  NftQty := 0;
+  NftPolicy := '';
+  for E in MapEntries(OwnOut.ValueData) do
+  begin
+    if E.Key <> '' then
+    begin
+      for F in MapEntries(E.Value) do
+      begin
+        if F.Key = TokName then
+        begin
+          NftCount := NftCount + 1;
+          NftQty := F.Value;
+          NftPolicy := E.Key
+        end
+      end
+    end
+  end;
+  require(NftCount = 1);
+  require(NftQty = 1);
+  if (RedTag = 0) and (DatumTag = 2) then
+  begin
+    require(ArmOdv(Ctx.TxInfo, OwnOut, OwnHash, NftPolicy, Conf, DD, RedD));
+    accept
+  end;
+  if (RedTag = 1) and (DatumTag = 0) then
+  begin
+    require(Length(UnConstrFields(RedD)) = 0);
+    require(ArmAggMsg(Ctx.TxInfo, OwnOut, OwnHash, NftPolicy, DD));
+    accept
+  end;
+  if (RedTag = 2) and (DatumTag = 2) then
+  begin
+    require(ArmRedeem(Ctx.TxInfo, OwnOut, OwnHash, NftPolicy, Conf, DD, RedD));
+    accept
+  end;
+  if (RedTag = 3) and (DatumTag = 1) then
+  begin
+    require(ArmManage(Ctx.TxInfo, OwnOut, OwnHash, NftPolicy, Conf, DD, RedD));
+    accept
+  end;
+  if RedTag = 4 then
+  begin
+    require(Length(UnConstrFields(RedD)) = 0);
+    if DatumTag = 2 then
+    begin
+      require(ArmScaleDownReward(Ctx.TxInfo, OwnHash, NftPolicy, Conf, DD));
+      accept
+    end;
+    if DatumTag = 0 then
+    begin
+      require(ArmScaleDownAgg(Ctx.TxInfo, OwnHash, NftPolicy, Conf, DD));
+      accept
+    end
+  end;
+  if (RedTag = 5) and (DatumTag = 2) then
+  begin
+    require(Length(UnConstrFields(RedD)) = 0);
+    require(ArmDismiss(Ctx.TxInfo, OwnHash, NftPolicy, Conf, DD));
+    accept
+  end;
+  reject
 end.
 
 
