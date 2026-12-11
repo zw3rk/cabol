@@ -76,6 +76,10 @@ let rec names_of_expr (e : expr) : string list =
   | E_call (c, args, _) -> names_of_expr c @ List.concat_map names_of_expr args
   | E_cast (e', _, _) | E_unop (_, e', _) -> names_of_expr e'
   | E_binop (_, a, b, _) -> names_of_expr a @ names_of_expr b
+  | E_foldcase (root, _, arms, _) ->
+      names_of_expr root
+      @ List.concat_map (fun a -> names_of_expr a.fa_body) arms
+  | E_lambda _ -> []
 
 (* ------------------------------------------------------------------ *)
 (* Environment helpers                                                 *)
@@ -92,6 +96,7 @@ let value_of_sty (s : C.sty) (e : IR.expr) : C.v =
   | C.S_out -> C.Out e
   | C.S_val -> C.Val e
   | C.S_pseudo p -> C.Pseudo p
+  | C.S_fn _ -> C.fail dummy_span "a callback value has no IR expression form"
 
 let reserved_prefixes = [ "cir_"; "cirjoin_" ]
 
@@ -601,6 +606,62 @@ and lower_case ctx (m : mode) env scrut arms def at cont : IR.expr =
           "cast the scrutinee first ('as T'), or use 'constr N' / integer arms \\
            to dispatch on raw Data")
   | C.Ir (e, (IR.TInt | IR.TPosixTime)) -> lower_int_case ctx m env e arms def at inline run
+  | C.Ir (e, IR.TList elem) ->
+      (* List case: [Nil] / [Cons(head, tail)] arms -> [IR.EMatchList]. *)
+      let find_named nm =
+        List.find_opt
+          (fun (a : case_arm) ->
+            match a.pat with P_ctor (id, _) -> key id.text = nm | _ -> false)
+          arms
+      in
+      let nil_arm = find_named "nil" and cons_arm = find_named "cons" in
+      List.iter
+        (fun (a : case_arm) ->
+          if not (List.memq a (List.filter_map Fun.id [ nil_arm; cons_arm ])) then
+            C.fail a.arm_at
+              "a list case uses 'Nil:' and 'Cons(head, tail):' arms")
+        arms;
+      let nil_body =
+        match nil_arm with
+        | Some a -> (
+            match a.pat with
+            | P_ctor (_, []) -> a.body
+            | _ -> C.fail a.arm_at "'Nil' binds no fields")
+        | None -> (
+            match def with
+            | Some ss -> ss
+            | None -> C.fail at "list case does not cover 'Nil' (add an arm or an else branch)")
+      in
+      let dummy_id txt = { text = txt; at }
+      in
+      let cons_binders, cons_body =
+        match cons_arm with
+        | Some a -> (
+            match a.pat with
+            | P_ctor (_, [ h; t ]) ->
+                ( [ (h, C.fresh ctx h.text, elem); (t, C.fresh ctx t.text, IR.TList elem) ],
+                  a.body )
+            | _ -> C.fail a.arm_at "'Cons' binds exactly two fields: Cons(head, tail)")
+        | None -> (
+            match def with
+            | Some ss ->
+                ( [ (dummy_id "_head", C.fresh ctx "unused", elem);
+                      (dummy_id "_tail", C.fresh ctx "unused", IR.TList elem) ],
+                  ss )
+            | None -> C.fail at "list case does not cover 'Cons' (add an arm or an else branch)")
+      in
+      let head_v = (match cons_binders with (_, n, _) :: _ -> n | [] -> failwith "cons") in
+      let tail_v = (match List.nth cons_binders 1 with (_, n, _) -> n) in
+      run (fun leaf jm ->
+          IR.EMatchList
+            ( {
+                IR.ml_list = e;
+                ml_nil = (finish nil_body) leaf jm;
+                ml_head = head_v;
+                ml_tail = tail_v;
+                ml_cons = (finish ~binders:cons_binders cons_body) leaf jm;
+              },
+              C.sp at ))
   | _ -> C.fail at (Printf.sprintf "cannot dispatch on %s" (C.v_name sv))
 
 and lower_int_case ctx _m env scrut_e arms def at inline run =
@@ -897,31 +958,11 @@ let define_const ctx (env : C.env) (cd : const_decl) : C.env =
     { C.sty; cur = Some v; assignable = false }
     env
 
-let define_routine ctx (env : C.env) (r : routine) : IR.fn_decl =
-  check_name r.r_name;
+let lower_routine_body ctx (env : C.env) (r : routine) ~ir_name
+    ~(params : (ident * C.sty) list) ~(ret : C.sty option)
+    ~(fn_bindings : (string * C.fn_ref) list) : IR.fn_decl =
   let k = key r.r_name.text in
-  if SMap.mem k ctx.C.fns then
-    C.fail_name r.r_name.at (Printf.sprintf "routine '%s' is declared twice" r.r_name.text);
-  let params =
-    List.map
-      (fun p ->
-        check_name p.p_name;
-        (p.p_name, C.resolve_ty ctx p.p_ty))
-      r.r_params
-  in
-  let ret = Option.map (C.resolve_ty ctx) r.r_ret in
-  (match ret with
-  | Some (C.S_pseudo _) -> C.fail r.r_name.at "a function cannot return a compile-time value"
-  | _ -> ());
-  let fsig =
-    {
-      C.fs_name = r.r_name.text;
-      fs_params = List.map (fun (id, s) -> (id.text, s)) params;
-      fs_ret = ret;
-    }
-  in
-  (* Visible during its own body only so a self call reports recursion. *)
-  ctx.C.fns <- SMap.add k fsig ctx.C.fns;
+  let saved_fn = ctx.C.current_fn in
   ctx.C.current_fn <- Some r.r_name.text;
   let ir_params, env =
     List.fold_left
@@ -929,6 +970,19 @@ let define_routine ctx (env : C.env) (r : routine) : IR.fn_decl =
         match s with
         | C.S_pseudo p ->
             (ps, SMap.add (key id.text) { C.sty = s; cur = Some (C.Pseudo p); assignable = false } env)
+        | C.S_fn _ ->
+            let fr =
+              match List.assoc_opt (key id.text) fn_bindings with
+              | Some fr -> fr
+              | None ->
+                  C.fail id.at
+                    "internal: a callback parameter reached lowering \
+                     without a concrete callback (specialisation bug)"
+            in
+            ( ps,
+              SMap.add (key id.text)
+                { C.sty = s; cur = Some (C.Fn_ref fr); assignable = false }
+                env )
         | _ ->
             let n = C.fresh ctx id.text in
             let t = C.ir_of_sty id.at s in
@@ -971,14 +1025,133 @@ let define_routine ctx (env : C.env) (r : routine) : IR.fn_decl =
                 C.fail r.r_name.at
                   (Printf.sprintf "function '%s' never assigns its result" r.r_name.text)))
   in
-  ctx.C.current_fn <- None;
+  ctx.C.current_fn <- saved_fn;
   {
-    IR.fn_name = r.r_name.text;
+    IR.fn_name = ir_name;
     fn_params = ir_params;
     fn_return = ret_ty;
     fn_body = body;
     fn_span = C.sp r.r_at;
   }
+
+let define_routine ctx (env : C.env) (r : routine) : IR.fn_decl option =
+  check_name r.r_name;
+  let k = key r.r_name.text in
+  if SMap.mem k ctx.C.fns then
+    C.fail_name r.r_name.at (Printf.sprintf "routine '%s' is declared twice" r.r_name.text);
+  let params =
+    List.map
+      (fun p ->
+        check_name p.p_name;
+        (p.p_name, C.resolve_ty ctx p.p_ty))
+      r.r_params
+  in
+  let ret = Option.map (C.resolve_ty ctx) r.r_ret in
+  (match ret with
+  | Some (C.S_pseudo _) -> C.fail r.r_name.at "a function cannot return a compile-time value"
+  | Some (C.S_fn _) -> C.fail r.r_name.at "a function cannot return a callback"
+  | _ -> ());
+  let fsig =
+    {
+      C.fs_name = r.r_name.text;
+      fs_params = List.map (fun (id, s) -> (id.text, s)) params;
+      fs_ret = ret;
+    }
+  in
+  (* Visible during its own body only so a self call reports recursion. *)
+  ctx.C.fns <- SMap.add k fsig ctx.C.fns;
+  if List.exists (fun (_, s) -> match s with C.S_fn _ -> true | _ -> false) params then (
+    (* Higher-order helper: no first-order body is emitted. Every call
+       site clones it via [specialize] with a concrete callback. *)
+    ctx.C.ho_fns <- SMap.add k { C.ho_routine = r; ho_env = env; ho_sig = fsig } ctx.C.ho_fns;
+    None)
+  else
+    Some
+      (lower_routine_body ctx env r ~ir_name:r.r_name.text ~params ~ret
+         ~fn_bindings:[])
+
+(** Clone a higher-order helper as a fresh first-order [H__spec_<n>]
+    with callback parameters substituted by the concrete routines
+    passed at this call site. Identical clones are shared. *)
+let specialize ctx ho_key (assigns : (string * C.fn_ref) list) _at : string =
+  let cache_key =
+    ho_key ^ "|"
+    ^ String.concat "," (List.map (fun (n, fr) -> n ^ "=" ^ fr.C.fr_name) assigns)
+  in
+  match SMap.find_opt cache_key ctx.C.spec_cache with
+  | Some n -> n
+  | None -> (
+      match SMap.find_opt ho_key ctx.C.ho_fns with
+      | None -> C.fail dummy_span "internal: unknown higher-order helper"
+      | Some ho ->
+          let spec_name =
+            C.fresh ctx (Printf.sprintf "%s__spec" ho.C.ho_routine.r_name.text)
+          in
+          let params =
+            List.map2 (fun p (_, s) -> (p.p_name, s)) ho.C.ho_routine.r_params
+              ho.C.ho_sig.fs_params
+          in
+          let bindings =
+            List.map (fun (n, fr) -> (key n, fr)) assigns
+          in
+          let decl =
+            lower_routine_body ctx ho.C.ho_env ho.C.ho_routine
+              ~ir_name:spec_name ~params ~ret:ho.C.ho_sig.fs_ret
+              ~fn_bindings:bindings
+          in
+          ctx.C.spec_fns <- ctx.C.spec_fns @ [ decl ];
+          ctx.C.spec_cache <- SMap.add cache_key spec_name ctx.C.spec_cache;
+          spec_name)
+
+(** Materialise an anonymous [function ... end] as a fresh named
+    routine. Capture is limited to compile-time values (pseudos, the
+    raw redeemer/datum), declared-but-unassigned variables and script
+    parameters: mutable locals of the enclosing routine are not
+    captured (the IR is first-order; pass values as parameters). *)
+let materialize_lambda ctx (env : C.env) (l : lambda) : C.fn_ref =
+  let name_text = C.fresh ctx "lambda" in
+  let syn : ident = { text = name_text; at = l.la_at } in
+  let result_id : ident = { text = "Result"; at = l.la_at } in
+  let params : param_decl list =
+    List.map (fun (n, ty) -> { p_name = n; p_ty = ty }) l.la_params
+  in
+  let vars : var_decl list =
+    List.map (fun (n, ty) -> { v_name = n; v_ty = ty }) l.la_vars
+    @ [ { v_name = result_id; v_ty = l.la_ret } ]
+  in
+  let routine =
+    {
+      r_name = syn;
+      r_params = params;
+      r_ret = Some l.la_ret;
+      r_vars = vars;
+      r_body =
+        l.la_body
+        @ [ S_assign (E_name syn, E_name result_id, l.la_at) ];
+      r_at = l.la_at;
+    }
+  in
+  let env' =
+    SMap.filter
+      (fun k b ->
+        match b.C.cur with
+        | None -> true
+        | Some (C.Pseudo _ | C.Redeemer | C.Datum) -> true
+        | Some (C.Ir (IR.EVar (n, _), _)) -> key n = k
+        | Some (C.Ir ((IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _), _)) ->
+            true
+        | _ -> false)
+      env
+  in
+  match define_routine ctx env' routine with
+  | Some decl ->
+      ctx.C.spec_fns <- ctx.C.spec_fns @ [ decl ];
+      let fsig = SMap.find (key name_text) ctx.C.fns in
+      { C.fr_name = decl.IR.fn_name; fr_params = fsig.fs_params; fr_ret = fsig.fs_ret }
+  | None ->
+      C.fail l.la_at
+        "an anonymous function cannot take a callback parameter \
+         (declare a named helper instead)"
 
 (* ------------------------------------------------------------------ *)
 (* Units                                                               *)
@@ -1024,9 +1197,10 @@ let process_decls ctx (env : C.env) (decls : decl list) : C.env * IR.fn_decl lis
       match d with
       | D_type td -> define_type ctx td; (env, fns)
       | D_const cd -> (define_const ctx env cd, fns)
-      | D_routine r ->
-          let f = define_routine ctx env r in
-          (env, fns @ [ f ])
+      | D_routine r -> (
+          match define_routine ctx env r with
+          | Some f -> (env, fns @ [ f ])
+          | None -> (env, fns))
       | D_var _ | D_params _ -> (env, fns))
     (env, []) decls
 
@@ -1045,6 +1219,8 @@ let lower_program ~filename ?(check_policy = IR.Strict_lengths)
           C.fail p.name.at
             "PasCard targets Plutus V3: declare it with 'plutus v3;'";
         let ctx = C.create ~file:filename in
+        ctx.C.on_ho_call <- Some specialize;
+        ctx.C.on_lambda <- Some materialize_lambda;
         (* Units first. *)
         let env, unit_fns =
           List.fold_left
@@ -1125,7 +1301,7 @@ let lower_program ~filename ?(check_policy = IR.Strict_lengths)
             script_params = !script_params;
             check_policy;
             source_path = filename;
-            fns = unit_fns @ fns;
+            fns = unit_fns @ fns @ ctx.C.spec_fns;
             body;
           }
   with C.Fail d -> Error d

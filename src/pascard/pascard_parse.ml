@@ -64,6 +64,33 @@ let rec parse_type st : ty_expr =
       let e = parse_type st in
       T_list (e, join t.L.span (ty_span e))
   | L.K_ident s
+    when String.lowercase_ascii s = "fn" && (peek st 1).L.kind = L.K_lparen ->
+      advance st;
+      advance st;
+      let fs =
+        let rec go acc =
+          if (cur st).L.kind = L.K_rparen then List.rev acc
+          else
+            let n = parse_ident st in
+            expect st L.K_colon |> ignore;
+            let ty = parse_type st in
+            let acc = (n, ty) :: acc in
+            if accept_kind st L.K_semi || accept_kind st L.K_comma then go acc
+            else if (cur st).L.kind = L.K_rparen then List.rev acc
+            else unexpected st "';'"
+        in
+        go []
+      in
+      let r = expect st L.K_rparen in
+      let ret =
+        if accept_kind st L.K_colon then Some (parse_type st) else None
+      in
+      T_fn
+        ( fs,
+          ret,
+          join t.L.span (match ret with Some rt -> ty_span rt | None -> r.L.span)
+        )
+  | L.K_ident s
     when String.lowercase_ascii s = "option" && (peek st 1).L.kind = L.K_of ->
       advance st;
       advance st;
@@ -94,7 +121,7 @@ let rec parse_type st : ty_expr =
   | _ -> unexpected st "a type"
 
 and ty_span = function
-  | T_name (_, s) | T_list (_, s) | T_option (_, s) | T_map (_, _, s) -> s
+  | T_name (_, s) | T_list (_, s) | T_option (_, s) | T_map (_, _, s) | T_fn (_, _, s) -> s
 
 (** [[constr N]] or [constr N]. *)
 let parse_constr_tag_opt st : int option =
@@ -263,7 +290,15 @@ and parse_postfix st =
     match t.L.kind with
     | L.K_dot ->
         advance st;
-        let f = parse_ident st in
+        let f =
+          (* [Validity.End]: the field name collides with the [end]
+             keyword, so accept it after a dot. *)
+          if (cur st).L.kind = L.K_end then (
+            let t = cur st in
+            advance st;
+            { text = "end"; at = t.L.span })
+          else parse_ident st
+        in
         go (E_field (e, f, join (span_of_expr e) f.at))
     | L.K_lparen ->
         advance st;
@@ -292,6 +327,10 @@ and parse_primary st =
   match t.L.kind with
   | L.K_int s -> advance st; E_int (Z.of_string s, t.L.span)
   | L.K_string s -> advance st; E_str (s, t.L.span)
+  | L.K_function -> parse_lambda st
+  | L.K_ident _
+    when is_word t "fold" && (peek st 1).L.kind = L.K_case ->
+      parse_foldcase st
   | L.K_ident _ -> E_name (parse_ident st)
   | L.K_lparen ->
       advance st;
@@ -305,7 +344,7 @@ and parse_primary st =
 (* ------------------------------------------------------------------ *)
 
 (** True at the start of a [case] arm label. *)
-let is_label_start st =
+and is_label_start st =
   let t = cur st in
   match t.L.kind with
   | L.K_constr -> true
@@ -329,7 +368,7 @@ let is_label_start st =
       | _ -> false)
   | _ -> false
 
-let rec parse_stmt st : stmt =
+and parse_stmt st : stmt =
   let t = cur st in
   match t.L.kind with
   | L.K_begin ->
@@ -416,6 +455,116 @@ and parse_stmt_list st ~stop : stmt list =
       else unexpected st "';'"
   in
   go []
+
+and parse_fold_fields st : fold_field list =
+  (* [x: T] leaf / [child x] / [children xs] / bare [x], separated by ';'. *)
+  let one () =
+    let t = cur st in
+    if is_word t "child" then (
+      advance st;
+      let n = parse_ident st in
+      { ff_name = n; ff_kind = F_child; ff_at = join t.L.span n.at })
+    else if is_word t "children" then (
+      advance st;
+      let n = parse_ident st in
+      { ff_name = n; ff_kind = F_childlist; ff_at = join t.L.span n.at })
+    else (
+      let n = parse_ident st in
+      if accept_kind st L.K_colon then
+        let ty = parse_type st in
+        { ff_name = n; ff_kind = F_leaf (Some ty); ff_at = join n.at (ty_span ty) }
+      else { ff_name = n; ff_kind = F_auto; ff_at = n.at })
+  in
+  let rec go acc =
+    if (cur st).L.kind = L.K_rparen then List.rev acc
+    else
+      let f = one () in
+      if accept_kind st L.K_semi || accept_kind st L.K_comma then go (f :: acc)
+      else if (cur st).L.kind = L.K_rparen then List.rev (f :: acc)
+      else unexpected st "';'"
+  in
+  go []
+
+and parse_foldcase st : expr =
+  let t = cur st in
+  advance st (* fold *);
+  expect st L.K_case |> ignore;
+  let root = parse_expr st in
+  expect st L.K_colon |> ignore;
+  let ret = parse_type st in
+  expect st L.K_of |> ignore;
+  let rec arms acc =
+    while accept_kind st L.K_semi do () done;
+    match (cur st).L.kind with
+    | L.K_end -> List.rev acc
+    | _ ->
+        let lt = cur st in
+        let fa_ctor, fa_tag =
+          match (cur st).L.kind with
+          | L.K_constr ->
+              advance st;
+              let n = cur st in
+              (match n.L.kind with
+              | L.K_int s -> advance st; (None, Some (int_of_string s))
+              | _ -> unexpected st "a constructor tag")
+          | L.K_ident _ -> (Some (parse_ident st), None)
+          | _ -> unexpected st "a fold arm constructor"
+        in
+        let fa_fields =
+          if accept_kind st L.K_lparen then (
+            let fs = parse_fold_fields st in
+            expect st L.K_rparen |> ignore;
+            fs)
+          else []
+        in
+        expect st L.K_colon |> ignore;
+        let fa_body = parse_expr st in
+        arms
+          ({ fa_ctor; fa_tag; fa_fields; fa_body; fa_at = join lt.L.span (span_of_expr fa_body) }
+           :: acc)
+  in
+  let arms = arms [] in
+  let e = expect st L.K_end in
+  E_foldcase (root, ret, arms, join t.L.span e.L.span)
+
+and parse_lambda st : expr =
+  let t = cur st in
+  advance st (* function *);
+  let params =
+    if accept_kind st L.K_lparen then (
+      let fs = parse_fields st ~stop:L.K_rparen in
+      expect st L.K_rparen |> ignore;
+      List.map (fun f -> (f.f_name, f.f_ty)) fs)
+    else []
+  in
+  expect st L.K_colon |> ignore;
+  let ret = parse_type st in
+  let rec vars acc =
+    if (cur st).L.kind = L.K_var then (
+      advance st;
+      let rec go acc =
+        match (cur st).L.kind with
+        | L.K_ident _ ->
+            let rec names ns =
+              let n = parse_ident st in
+              if accept_kind st L.K_comma then names (n :: ns)
+              else List.rev (n :: ns)
+            in
+            let ns = names [] in
+            expect st L.K_colon |> ignore;
+            let ty = parse_type st in
+            expect st L.K_semi |> ignore;
+            go (List.rev_append (List.map (fun n -> (n, ty)) ns) acc)
+        | _ -> List.rev acc
+      in
+      vars (go acc))
+    else List.rev acc
+  in
+  let la_vars = vars [] in
+  expect st L.K_begin |> ignore;
+  let la_body = parse_stmt_list st ~stop:(fun k -> k = L.K_end) in
+  let e = expect st L.K_end in
+  E_lambda { la_params = params; la_ret = ret; la_vars; la_body; la_at = join t.L.span e.L.span }
 
 and parse_case st : stmt =
   let t = expect st L.K_case in

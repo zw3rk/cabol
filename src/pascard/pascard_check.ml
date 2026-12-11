@@ -52,6 +52,8 @@ type pseudo =
   | Ctx
   | TxInfo
   | Validity
+  | Validity_start
+  | Validity_end
   | ScriptInfo
   | Purpose of SC.purpose
   | OutRef
@@ -71,14 +73,43 @@ type v =
   | Redeemer  (** [Ctx.Redeemer], not yet decoded *)
   | Datum  (** [Spend.Datum], not yet decoded *)
   | Coll of IR.collection * elem
+  | Fn_ref of fn_ref
+      (** A concrete named routine (or specialised callback) used as a
+          first-class callback argument; never an IR value. *)
+  | Lambda_v of lambda  (** An anonymous [function ... end] expression. *)
+  | List_nil  (** [Nil]: element type fixed by coercion to a list type. *)
+
+and fn_ref = {
+  fr_name : string;
+  fr_params : (string * sty) list;
+  fr_ret : sty option;
+}
 
 (** Surface (declared) types. *)
-type sty = S_ir of IR.ty | S_out | S_val | S_pseudo of pseudo
+and sty =
+  | S_ir of IR.ty
+  | S_out
+  | S_val
+  | S_pseudo of pseudo
+  | S_fn of sty list * sty option
+      (** Callback type [fn(...): R]; specialised at every call site. *)
+
+let rec sty_eq a b =
+  match (a, b) with
+  | S_ir x, S_ir y -> IR.equal_ty x y
+  | S_out, S_out | S_val, S_val -> true
+  | S_pseudo p, S_pseudo q -> p = q
+  | S_fn (ps, r), S_fn (qs, s) ->
+      List.length ps = List.length qs
+      && List.for_all2 sty_eq ps qs
+      && (match (r, s) with None, None -> true | Some x, Some y -> sty_eq x y | _ -> false)
+  | _ -> false
 
 let ir_of_sty at = function
   | S_ir t -> t
   | S_out | S_val -> IR.TOpaqueData
   | S_pseudo _ -> fail at "this type exists only at compile time"
+  | S_fn _ -> fail at "a callback type ('fn(...)') has no first-order IR type"
 
 let is_pseudo_sty = function S_pseudo _ -> true | _ -> false
 
@@ -113,12 +144,17 @@ let v_name = function
   | Pseudo Ctx -> "ScriptContext"
   | Pseudo TxInfo -> "TxInfo"
   | Pseudo Validity -> "ValidityRange"
+  | Pseudo Validity_start -> "Validity.Start"
+  | Pseudo Validity_end -> "Validity.End"
   | Pseudo ScriptInfo -> "ScriptInfo"
   | Pseudo (Purpose _) -> "purpose script"
   | Pseudo OutRef -> "TxOutRef"
   | Redeemer -> "raw redeemer (cast it with 'as T')"
   | Datum -> "raw datum (cast it with 'as T')"
   | Coll _ -> "ledger collection"
+  | Fn_ref _ -> "a named function (callback)"
+  | Lambda_v _ -> "an anonymous function (callback)"
+  | List_nil -> "Nil (empty list)"
 
 (* ------------------------------------------------------------------ *)
 (* Context                                                             *)
@@ -132,6 +168,20 @@ type fn_sig = {
 
 type tbind = Ty of sty
 
+(** Variables in scope. [cur = None]: declared, not yet assigned. *)
+type binding = { sty : sty; cur : v option; assignable : bool }
+
+type env = binding SMap.t
+
+type ho_entry = {
+  ho_routine : routine;
+  ho_env : env;
+  ho_sig : fn_sig;
+}
+(** A routine with a callback parameter: its body is lowered afresh at
+    every call site with the concrete callback substituted, producing a
+    fresh first-order [IR.fn_decl] named [H__spec_<n>]. *)
+
 type ctx = {
   file : string;
   mutable types : tbind SMap.t;
@@ -141,6 +191,15 @@ type ctx = {
   mutable counter : int;
   mutable purpose : SC.purpose option;
   mutable current_fn : string option;
+  mutable ho_fns : ho_entry SMap.t;
+  mutable spec_fns : IR.fn_decl list;
+      (** Specialised/materialised helpers created during lowering;
+          drained into [program.fns] at assembly. *)
+  mutable spec_cache : string SMap.t;
+      (** [(helper key, callback names)] -> specialised IR name. *)
+  mutable on_ho_call :
+    (ctx -> string -> (string * fn_ref) list -> span -> string) option;
+  mutable on_lambda : (ctx -> env -> lambda -> fn_ref) option;
 }
 
 let fresh ctx base =
@@ -306,6 +365,11 @@ let create ~file : ctx =
     counter = 0;
     purpose = None;
     current_fn = None;
+    ho_fns = SMap.empty;
+    spec_fns = [];
+    spec_cache = SMap.empty;
+    on_ho_call = None;
+    on_lambda = None;
   }
 
 (* ------------------------------------------------------------------ *)
@@ -314,6 +378,10 @@ let create ~file : ctx =
 
 let rec resolve_ty ctx (t : ty_expr) : sty =
   match t with
+  | T_fn (ps, ret, _) ->
+      S_fn
+        ( List.map (fun (_, pt) -> resolve_ty ctx pt) ps,
+          Option.map (resolve_ty ctx) ret )
   | T_list (e, _) -> S_ir (IR.TList (data_ty ctx e))
   | T_option (e, _) ->
       S_ir (IR.TOption { some_tag = 0; none_tag = 1; elem = data_ty ctx e })
@@ -336,7 +404,8 @@ and data_ty ctx (t : ty_expr) : IR.ty =
   | S_ir ty -> ty
   | _ ->
       fail (match t with
-        | T_name (_, at) | T_list (_, at) | T_option (_, at) | T_map (_, _, at) -> at)
+        | T_name (_, at) | T_list (_, at) | T_option (_, at) | T_map (_, _, at)
+        | T_fn (_, _, at) -> at)
         "this type exists only at compile time and cannot be a Plutus Data \
          field"
 
@@ -356,8 +425,18 @@ let retag at (e : IR.expr) ~(from_ : IR.ty) ~(to_ : IR.ty) : IR.expr =
 
 (** Coerce [v] to the declared type [target]. Decoding Data into a typed
     value is never implicit: it needs [as T]. *)
+let fence_fail at (v : v) : unit =
+  match v with
+  | Pseudo (Validity_start | Validity_end) ->
+      fail_code "PASC-E2403" at
+        "Validity.Start / Validity.End are fence bounds, not plain integers; \
+         compare with >=/> (Start) or <=/< (End), or inspect RawValidity \
+         explicitly"
+  | _ -> ()
+
 let coerce ctx at (v : v) (target : sty) : v =
   ignore ctx;
+  fence_fail at v;
   let mismatch () =
     fail at
       (Printf.sprintf "type mismatch: expected %s, found %s"
@@ -365,7 +444,8 @@ let coerce ctx at (v : v) (target : sty) : v =
          | S_ir t -> ty_name t
          | S_out -> "TxOut"
          | S_val -> "Value"
-         | S_pseudo _ -> "a compile-time value")
+         | S_pseudo _ -> "a compile-time value"
+         | S_fn _ -> "a callback type")
          (v_name v))
   in
   match (v, target) with
@@ -383,16 +463,23 @@ let coerce ctx at (v : v) (target : sty) : v =
       Ir (e, IR.TOpaqueData)
   | Pseudo p, S_pseudo p' when p = p' -> v
   | Pseudo TxInfo, S_pseudo Validity -> Pseudo Validity
+  | List_nil, S_ir (IR.TList t) -> Ir (IR.EListNil (t, sp at), IR.TList t)
+  | List_nil, S_ir IR.TOpaqueData ->
+      Ir
+        ( IR.EUnop (IR.EncodeData (IR.TList IR.TOpaqueData), IR.EListNil (IR.TOpaqueData, sp at), sp at),
+          IR.TOpaqueData )
+  | (Fn_ref _ | Lambda_v _), S_fn _ -> v
   | _ -> mismatch ()
 
 (** The [(expr, ty)] of a stored (non-pseudo) value. *)
 let to_ir at (v : v) : IR.expr * IR.ty =
+  fence_fail at v;
   match v with
   | Ir (e, t) -> (e, t)
   | Out e | Val e -> (e, IR.TOpaqueData)
   | Some_hash _ | View _ ->
       fail at "a PaymentKey/ScriptHash view can only be compared with SomeKey/SomeScript"
-  | Pseudo _ | Redeemer | Datum | Coll _ ->
+  | Pseudo _ | Redeemer | Datum | Coll _ | Fn_ref _ | Lambda_v _ | List_nil ->
       fail at
         (Printf.sprintf "%s is a compile-time value and has no run-time form"
            (v_name v))
@@ -406,11 +493,13 @@ let expr_of_bool ctx at v = want ctx at v IR.TBool
 
 (** Expression of a bytes-like value (any flavour). *)
 let bytes_arg at v : IR.expr * IR.ty =
+  fence_fail at v;
   match v with
   | Ir (e, t) when IR.is_bytes_like t -> (e, t)
   | _ -> fail at ("expected bytes, found " ^ v_name v)
 
 let int_arg at v : IR.expr =
+  fence_fail at v;
   match v with
   | Ir (e, t) when IR.is_int_like t -> e
   | _ -> fail at ("expected Integer, found " ^ v_name v)
@@ -458,7 +547,7 @@ let default_value at (s : sty) : v option =
   | S_ir t -> Option.map (fun e -> Ir (e, t)) (default_ir at t)
   | S_out -> Option.map (fun e -> Out e) (default_ir at IR.TOpaqueData)
   | S_val -> Option.map (fun e -> Val e) (default_ir at IR.TOpaqueData)
-  | S_pseudo _ -> None
+  | S_pseudo _ | S_fn _ -> None
 
 (* ------------------------------------------------------------------ *)
 (* IR builders                                                         *)
@@ -537,11 +626,6 @@ let hex_decode at (s : string) : string =
 (* Elaboration                                                         *)
 (* ------------------------------------------------------------------ *)
 
-(** Variables in scope. [cur = None]: declared, not yet assigned. *)
-type binding = { sty : sty; cur : v option; assignable : bool }
-
-type env = binding SMap.t
-
 let collection_of_field ctx at name : v option =
   ignore ctx;
   ignore at;
@@ -566,6 +650,12 @@ let collection_of_field ctx at name : v option =
                     IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData };
                   ]) ))
   | "mint" -> Some (Coll (IR.TxMintFlattened, Mint_elem))
+  | "redeemers" ->
+      Some
+        (Coll
+           (IR.TxRedeemers, Raw (IR.TTuple [ IR.TOpaqueData; IR.TOpaqueData ])))
+  | "datums" ->
+      Some (Coll (IR.TxDatums, Raw (IR.TTuple [ IR.THash32; IR.TOpaqueData ])))
   | _ -> None
 
 let find_field_index (fields : (string * IR.ty) list) name =
@@ -585,12 +675,15 @@ let rec elab ctx (env : env) (e : expr) : v =
   | E_cast (e', ty, at) -> elab_cast ctx env e' ty at
   | E_unop (op, e', at) -> (
       let v = elab ctx env e' in
+      fence_fail at v;
       match op with
       | U_not ->
           Ir (IR.EUnop (IR.Not, want ctx at v IR.TBool, sp at), IR.TBool)
       | U_neg ->
           Ir (IR.EUnop (IR.Neg, int_arg at v, sp at), IR.TInt))
   | E_binop (op, a, b, at) -> elab_binop ctx env op a b at
+  | E_foldcase (root, ret, arms, at) -> elab_foldcase ctx env root ret arms at
+  | E_lambda l -> Lambda_v l
 
 and elab_name ctx env (id : ident) : v =
   match SMap.find_opt (key id.text) env with
@@ -602,6 +695,8 @@ and elab_name ctx env (id : ident) : v =
       match key id.text with
       | "true" -> Ir (e_bool id.at true, IR.TBool)
       | "false" -> Ir (e_bool id.at false, IR.TBool)
+      | "validity" -> Pseudo Validity
+      | "nil" -> List_nil
       | k -> (
           match SMap.find_opt k ctx.ctors with
           | Some (vty, a) ->
@@ -647,6 +742,12 @@ and elab_field ctx env (base : v) (f : ident) at : v =
           match collection_of_field ctx at f.text with
           | Some c -> c
           | None -> bad ()))
+  | Pseudo Validity -> (
+      match key f.text with
+      | "start" -> Pseudo Validity_start
+      | "end" -> Pseudo Validity_end
+      | _ -> bad ())
+  | Pseudo (Validity_start | Validity_end) -> fence_fail f.at base; bad ()
   | Pseudo (Purpose p) -> (
       let subject () = IR.EScriptSubject (sp at) in
       match (p, key f.text) with
@@ -724,6 +825,7 @@ and elab_field ctx env (base : v) (f : ident) at : v =
 and elab_cast ctx env e' ty at : v =
   let target = resolve_ty ctx ty in
   let v = elab ctx env e' in
+  fence_fail at v;
   match (v, target) with
   | Pseudo ScriptInfo, S_pseudo (Purpose p) ->
       (match ctx.purpose with
@@ -752,11 +854,73 @@ and elab_cast ctx env e' ty at : v =
 
 and elab_binop ctx env op a b at : v =
   let va = elab ctx env a and vb = elab ctx env b in
+  (* [Validity.Start]/[Validity.End] fence sugar (PASC-E2401..E2403):
+     the only legal uses are the eight symmetric fence comparisons,
+     lowered directly to [IR.EFence]; every other use is refused. *)
+  let fence_kind = function
+    | Pseudo Validity_start -> Some true
+    | Pseudo Validity_end -> Some false
+    | _ -> None
+  in
+  let e2401 () =
+    fail_code "PASC-E2401" at
+      "reversed validity fence: Validity.Start < d (or <=) can be bypassed \
+       by -Inf or an unbounded upper bound; use Validity.End < d (or <=) to \
+       require execution before a deadline"
+  in
+  let e2402 () =
+    fail_code "PASC-E2402" at
+      "reversed validity fence: Validity.End > d (or >=) can be bypassed by \
+       +Inf or an unbounded lower bound; use Validity.Start > d (or >=) to \
+       require execution after a deadline"
+  in
+  let e2403 () : v option =
+    fence_fail at va;
+    fence_fail at vb;
+    None
+  in
+  let fence_result f df dv =
+    Ir (IR.EFence (f, int_arg df dv, sp at), IR.TBool)
+  in
+  let fence_v =
+    match (fence_kind va, fence_kind vb) with
+    | Some _, Some _ -> e2403 ()
+    | Some true, None -> (
+        match op with
+        | B_ge -> Some (fence_result IR.StartsAtOrAfter (span_of_expr b) vb)
+        | B_gt -> Some (fence_result IR.StartsAfter (span_of_expr b) vb)
+        | B_lt | B_le -> e2401 ()
+        | _ -> e2403 ())
+    | Some false, None -> (
+        match op with
+        | B_le -> Some (fence_result IR.EndsAtOrBefore (span_of_expr b) vb)
+        | B_lt -> Some (fence_result IR.EndsBefore (span_of_expr b) vb)
+        | B_gt | B_ge -> e2402 ()
+        | _ -> e2403 ())
+    | None, Some true -> (
+        match op with
+        | B_le -> Some (fence_result IR.StartsAtOrAfter (span_of_expr a) va)
+        | B_lt -> Some (fence_result IR.StartsAfter (span_of_expr a) va)
+        | B_gt | B_ge -> e2401 ()
+        | _ -> e2403 ())
+    | None, Some false -> (
+        match op with
+        | B_ge -> Some (fence_result IR.EndsAtOrBefore (span_of_expr a) va)
+        | B_gt -> Some (fence_result IR.EndsBefore (span_of_expr a) va)
+        | B_lt | B_le -> e2402 ()
+        | _ -> e2403 ())
+    | None, None -> None
+  in
   let arith irop =
     Ir (binop at irop (int_arg (span_of_expr a) va) (int_arg (span_of_expr b) vb), IR.TInt)
   in
   let cmp irop =
-    Ir (binop at irop (int_arg (span_of_expr a) va) (int_arg (span_of_expr b) vb), IR.TBool)
+    match (va, vb) with
+    | Ir (ea, ta), Ir (eb, tb)
+      when IR.is_bytes_like ta && IR.is_bytes_like tb ->
+        Ir (binop at irop ea eb, IR.TBool)
+    | _ ->
+        Ir (binop at irop (int_arg (span_of_expr a) va) (int_arg (span_of_expr b) vb), IR.TBool)
   in
   let logic irop =
     Ir
@@ -765,6 +929,9 @@ and elab_binop ctx env op a b at : v =
           (want ctx (span_of_expr b) vb IR.TBool),
         IR.TBool )
   in
+  match fence_v with
+  | Some fv -> fv
+  | None -> (
   match op with
   | B_add -> arith IR.Add
   | B_sub -> arith IR.Sub
@@ -791,6 +958,7 @@ and elab_binop ctx env op a b at : v =
           fail at
             "'in' needs a list or Tx.Signatories on the right (other ledger \
              collections hold Data: loop over them and compare decoded values)")
+  )
 
 (** Structural [=]/[<>]: typed values compare as typed Data; a TxOut view
     compares with [SomeKey]/[SomeScript]. *)
@@ -836,6 +1004,101 @@ and equality at va vb ~negate : v =
         fail at
           (Printf.sprintf "cannot compare %s with %s" (ty_name ta) (ty_name tb))
 
+and elab_foldcase ctx env root ret arms at : v =
+  let ret_ty =
+    match resolve_ty ctx ret with
+    | S_ir t -> t
+    | _ -> fail at "a 'fold case' result type must be a plain type"
+  in
+  let root_e =
+    match elab ctx env root with
+    | Datum -> IR.EDatum (IR.TOpaqueData, sp at)
+    | Redeemer -> IR.ERedeemer (IR.TOpaqueData, sp at)
+    | Ir (e, IR.TOpaqueData) -> e
+    | Ir (e, t) when is_data_rep t -> IR.EUnop (IR.EncodeData t, e, sp at)
+    | v -> fail (span_of_expr root) ("'fold case' needs a Data root, found " ^ v_name v)
+  in
+  if arms = [] then fail at "'fold case' needs at least one arm";
+  let seen_tags = ref [] in
+  let ir_arms =
+    List.map
+      (fun (a : fold_arm) ->
+        let tag, declared =
+          match (a.fa_ctor, a.fa_tag) with
+          | _, Some n -> (n, [])
+          | Some id, None -> (
+              match SMap.find_opt (key id.text) ctx.ctors with
+              | Some (_, va) -> (va.IR.arm_tag, va.IR.arm_fields)
+              | None ->
+                  fail_name id.at
+                    (Printf.sprintf
+                       "unknown constructor '%s' in 'fold case' (declare the \
+                        recursive type, or write 'constr N')" id.text))
+          | None, None -> fail a.fa_at "internal: fold arm without a constructor"
+        in
+        if List.mem tag !seen_tags then
+          fail a.fa_at
+            (Printf.sprintf "two 'fold case' arms use tag %d" tag);
+        seen_tags := tag :: !seen_tags;
+        let seen_names = ref [] in
+        let specs_binders =
+          List.mapi
+            (fun i (f : fold_field) ->
+              if List.mem (key f.ff_name.text) !seen_names then
+                fail_name f.ff_name.at
+                  (Printf.sprintf "fold binder '%s' is bound twice" f.ff_name.text);
+              seen_names := key f.ff_name.text :: !seen_names;
+              let fresh_name = fresh ctx f.ff_name.text in
+              match f.ff_kind with
+              | F_leaf (Some ty) ->
+                  let t = data_ty ctx ty in
+                  (IR.TfLeaf (fresh_name, t), (f.ff_name, fresh_name, t))
+              | F_leaf None -> (
+                  match List.nth_opt declared i with
+                  | Some (_, t) ->
+                      (IR.TfLeaf (fresh_name, t), (f.ff_name, fresh_name, t))
+                  | None ->
+                      fail f.ff_at
+                        "a leaf fold binder needs a type (write 'x: T')")
+              | F_child ->
+                  (IR.TfChild fresh_name, (f.ff_name, fresh_name, ret_ty))
+              | F_childlist ->
+                  ( IR.TfChildList fresh_name,
+                    (f.ff_name, fresh_name, IR.TList ret_ty) )
+              | F_auto -> (
+                  match List.nth_opt declared i with
+                  | Some (_, IR.TOpaqueData) ->
+                      (IR.TfChild fresh_name, (f.ff_name, fresh_name, ret_ty))
+                  | Some (_, IR.TList IR.TOpaqueData) ->
+                      ( IR.TfChildList fresh_name,
+                        (f.ff_name, fresh_name, IR.TList ret_ty) )
+                  | Some (_, t) ->
+                      (IR.TfLeaf (fresh_name, t), (f.ff_name, fresh_name, t))
+                  | None ->
+                      fail f.ff_at
+                        "a bare fold binder needs a declared constructor \
+                         field (write 'x: T', 'child x' or 'children xs')"))
+            a.fa_fields
+        in
+        let specs = List.map fst specs_binders in
+        let env' =
+          List.fold_left
+            (fun env (id, n, t) ->
+              SMap.add (key id.text)
+                { sty = S_ir t; cur = Some (Ir (IR.EVar (n, sp id.at), t)); assignable = false }
+                env)
+            env (List.map snd specs_binders)
+        in
+        let body_v = elab ctx env' a.fa_body in
+        let body_e = fst (to_ir a.fa_at (coerce ctx a.fa_at body_v (S_ir ret_ty))) in
+        { IR.ta_tag = tag; ta_arity = IR.Exact_arity; ta_fields = specs; ta_body = body_e })
+      arms
+  in
+  Ir
+    ( IR.EFoldTree
+        ({ ft_root = root_e; ft_result_ty = ret_ty; ft_arms = ir_arms }, sp at),
+      ret_ty )
+
 and elab_call ctx env callee args at : v =
   match callee with
   | E_field (base, f, _)
@@ -860,6 +1123,123 @@ and elab_call_named ctx env callee args at : v =
     | _ -> unsupported at "only named routines can be called"
   in
   let k = key name.text in
+  (* Direct call through a callback parameter: [cb(x)] where [cb] is
+     bound (by specialisation) to a concrete named routine. *)
+  let env_cb =
+    match (callee, SMap.find_opt k env) with
+    | E_name _, Some { cur = Some (Fn_ref fr); _ } -> Some fr
+    | _ -> None
+  in
+  match env_cb with
+  | Some fr ->
+      if List.length args <> List.length fr.fr_params then
+        fail at
+          (Printf.sprintf "'%s' takes %d argument(s), found %d" name.text
+             (List.length fr.fr_params) (List.length args));
+      let ir_args =
+        List.fold_right2
+          (fun a (_, pty) acc ->
+            let v = elab ctx env a in
+            let v = coerce ctx (span_of_expr a) v pty in
+            if is_pseudo_sty pty then acc else fst (to_ir at v) :: acc)
+          args fr.fr_params []
+      in
+      let call = IR.ECall (fr.fr_name, ir_args, sp at) in
+      (match fr.fr_ret with
+      | Some (S_ir t) -> Ir (call, t)
+      | Some S_out -> Out call
+      | Some S_val -> Val call
+      | Some (S_pseudo _ | S_fn _) | None -> Ir (call, IR.TUnit))
+  | None -> (
+  match SMap.find_opt k ctx.ho_fns with
+  | Some ho ->
+      (* Static higher-order specialisation: clone the helper as a fresh
+         first-order [H__spec_<n>] with each callback parameter
+         substituted by the concrete routine passed here. *)
+      if Some k = Option.map key ctx.current_fn then
+        unsupported name.at
+          "recursion is refused: PasCard routines must have an acyclic call \
+           graph";
+      if List.length args <> List.length ho.ho_sig.fs_params then
+        fail at
+          (Printf.sprintf "'%s' takes %d argument(s), found %d" name.text
+             (List.length ho.ho_sig.fs_params) (List.length args));
+      let materialize l =
+        match ctx.on_lambda with
+        | Some f -> f ctx env l
+        | None -> fail name.at "internal: anonymous functions are not available here"
+      in
+      let resolve_cb a pty =
+        let fr : fn_ref =
+          match a with
+          | E_name id2 -> (
+              match SMap.find_opt (key id2.text) env with
+              | Some { cur = Some (Fn_ref fr); _ } -> fr
+              | _ -> (
+                  match SMap.find_opt (key id2.text) ctx.fns with
+                  | Some fs2 ->
+                      if SMap.mem (key id2.text) ctx.ho_fns then
+                        fail (span_of_expr a)
+                          "a higher-order helper cannot itself be passed as \
+                           a callback; pass a concrete named function or lambda"
+                      else
+                        { fr_name = fs2.fs_name; fr_params = fs2.fs_params; fr_ret = fs2.fs_ret }
+                  | None ->
+                      fail_name id2.at
+                        (Printf.sprintf "unknown function '%s'" id2.text)))
+          | E_lambda _ -> materialize (match elab ctx env a with Lambda_v l -> l | _ -> fail (span_of_expr a) "internal: lambda")
+          | _ -> (
+              match elab ctx env a with
+              | Fn_ref fr -> fr
+              | Lambda_v l -> materialize l
+              | v ->
+                  fail (span_of_expr a)
+                    ("a callback argument must be a named function or an \
+                      anonymous 'function', found " ^ v_name v))
+        in
+        (match pty with
+        | S_fn (ps, r) ->
+            let ok =
+              List.length fr.fr_params = List.length ps
+              && List.for_all2 sty_eq (List.map snd fr.fr_params) ps
+              && (match (fr.fr_ret, r) with
+                  | None, None -> true
+                  | Some x, Some y -> sty_eq x y
+                  | _ -> false)
+            in
+            if not ok then
+              fail (span_of_expr a)
+                (Printf.sprintf
+                   "'%s' does not have the callback type expected by '%s'"
+                   fr.fr_name name.text)
+        | _ -> fail (span_of_expr a) "internal: callback resolution");
+        fr
+      in
+      let ir_args, assigns =
+        List.fold_left2
+          (fun (acc_args, acc_as) a (pname, pty) ->
+            match pty with
+            | S_fn _ ->
+                (acc_args, (pname, resolve_cb a pty) :: acc_as)
+            | _ ->
+                let v = elab ctx env a in
+                let v = coerce ctx (span_of_expr a) v pty in
+                if is_pseudo_sty pty then (acc_args, acc_as)
+                else (fst (to_ir at v) :: acc_args, acc_as))
+          ([], []) args ho.ho_sig.fs_params
+      in
+      let spec_name =
+        match ctx.on_ho_call with
+        | Some f -> f ctx k (List.rev assigns) at
+        | None -> fail name.at "internal: higher-order specialisation is not available here"
+      in
+      let call = IR.ECall (spec_name, List.rev ir_args, sp at) in
+      (match ho.ho_sig.fs_ret with
+      | Some (S_ir t) -> Ir (call, t)
+      | Some S_out -> Out call
+      | Some S_val -> Val call
+      | Some (S_pseudo _ | S_fn _) | None -> Ir (call, IR.TUnit))
+  | None -> (
   match SMap.find_opt k ctx.fns with
   | Some fs ->
       if Some k = Option.map key ctx.current_fn then
@@ -883,7 +1263,7 @@ and elab_call_named ctx env callee args at : v =
       | Some (S_ir t) -> Ir (call, t)
       | Some S_out -> Out call
       | Some S_val -> Val call
-      | Some (S_pseudo _) | None ->
+      | Some (S_pseudo _ | S_fn _) | None ->
           (* A procedure: only legal as a statement ([Unit]). *)
           Ir (call, IR.TUnit))
   | None -> (
@@ -917,7 +1297,7 @@ and elab_call_named ctx env callee args at : v =
                   args a.IR.arm_fields
               in
               Ir (IR.EMakeVariant (vty, a.IR.arm_tag, fs, sp at), vty)
-          | None -> elab_builtin ctx env name args at))
+          | None -> elab_builtin ctx env name args at))))
 
 (** [PaymentKeyHash('hex')], [Integer(x)], [AssetName('TKN')] ... *)
 and type_conversion ctx env name (t : IR.ty) args at : v =
@@ -1076,9 +1456,51 @@ and elab_builtin ctx env (name : ident) args at : v =
              Data: the element type is exact, so positional reads are
              sound. Typed non-Data lists keep the 'for' loop. *)
           find (IR.UserList l) (fun e -> Ir (e, IR.TOpaqueData))
+      | Ir (l, IR.TList t) ->
+          (* Typed lists: total positional read as [option of T]. *)
+          Ir
+            ( IR.EListAt (l, intv 1, sp at),
+              IR.TOption { some_tag = 0; none_tag = 1; elem = t } )
       | _ ->
           fail (at_arg 0)
             "ListAt needs a ledger collection (Tx.Inputs, Tx.Outputs, Tx.Mint, ...) or a Data list; loop over a typed list with 'for' instead")
+  | "nil" ->
+      arity 0;
+      List_nil
+  | "listrev" -> (
+      arity 1;
+      match el 0 with
+      | Ir (l, IR.TList t) -> Ir (IR.EListRev (l, sp at), IR.TList t)
+      | Ir (l, IR.TOpaqueData) ->
+          Ir (IR.EListRev (l, sp at), IR.TList IR.TOpaqueData)
+      | v ->
+          fail (at_arg 0)
+            ("ListRev needs a typed list, found " ^ v_name v))
+  | "mapat" -> (
+      arity 2;
+      let idx = intv 1 in
+      let opt_tuple k vt =
+        IR.TOption { some_tag = 0; none_tag = 1; elem = IR.TTuple [ k; vt] }
+      in
+      match el 0 with
+      | Ir (m, IR.TMap { key; value }) ->
+          Ir (IR.EMapAt (m, idx, sp at), opt_tuple key value)
+      | Coll (IR.TxWithdrawals, _) ->
+          Ir
+            ( IR.EMapAt (IR.ETxWithdrawals (sp at), idx, sp at),
+              opt_tuple IR.TOpaqueData IR.TInt )
+      | Coll (IR.TxRedeemers, _) ->
+          Ir
+            ( IR.EMapAt (IR.ETxRedeemers (sp at), idx, sp at),
+              opt_tuple IR.TOpaqueData IR.TOpaqueData )
+      | Coll (IR.TxDatums, _) ->
+          Ir
+            ( IR.EMapAt (IR.ETxDatums (sp at), idx, sp at),
+              opt_tuple IR.THash32 IR.TOpaqueData )
+      | v ->
+          fail (at_arg 0)
+            ("MapAt needs a 'map of K to V' value or Tx.Withdrawals / \
+              Tx.Redeemers / Tx.Datums, found " ^ v_name v))
   | "somekey" | "somescript" ->
       arity 1;
       let e, t = bytes 0 in
@@ -1106,9 +1528,20 @@ and elab_builtin ctx env (name : ident) args at : v =
   | "append" ->
       arity 2;
       Ir (binop at IR.AppendBytes (bytes_e 0) (bytes_e 1), IR.TBytes)
-  | "cons" ->
+  | "cons" -> (
       arity 2;
-      Ir (binop at IR.ConsByte (intv 0) (bytes_e 1), IR.TBytes)
+      match el 1 with
+      | Ir (tl, IR.TList t) ->
+          let hd = want ctx (at_arg 0) (el 0) t in
+          Ir (IR.EListCons (hd, tl, sp at), IR.TList t)
+      | List_nil -> (
+          match el 0 with
+          | Ir (hd, t) ->
+              Ir (IR.EListCons (hd, IR.EListNil (t, sp at), sp at), IR.TList t)
+          | v ->
+              fail (at_arg 0)
+                ("Cons needs a typed head element, found " ^ v_name v))
+      | _ -> Ir (binop at IR.ConsByte (intv 0) (bytes_e 1), IR.TBytes))
   | "byteat" ->
       arity 2;
       Ir (binop at IR.IndexByte (bytes_e 0) (intv 1), IR.TInt)

@@ -47,6 +47,10 @@ type ty_expr =
   | T_list of ty_expr * span  (** [list of T] *)
   | T_option of ty_expr * span  (** [option of T] *)
   | T_map of ty_expr * ty_expr * span  (** [map of K to V] *)
+  | T_fn of (ident * ty_expr) list * ty_expr option * span
+      (** Callback type [fn(x: T; ...): R] (return optional for a
+          procedure-shaped callback). First-order only in the IR:
+          elaboration specialises every call site (Wave 4b-2a). *)
 
 type field = { f_name : ident; f_ty : ty_expr }
 
@@ -70,7 +74,33 @@ type binop =
   | B_eq | B_ne | B_lt | B_le | B_gt | B_ge
   | B_and | B_or | B_in
 
-type expr =
+type fold_field_kind = F_leaf of ty_expr option | F_child | F_childlist | F_auto
+(** One [fold case] binder: [x: T] leaf, [child x] recursive child,
+    [children xs] recursive children, bare [x] inferred from the
+    constructor arm (Data -> child, list of Data -> children, else
+    leaf of the declared field type). *)
+
+and fold_field = { ff_name : ident; ff_kind : fold_field_kind; ff_at : span }
+
+and fold_arm = {
+  fa_ctor : ident option;  (** Arm name ([constr N] alternatives below). *)
+  fa_tag : int option;  (** [constr N]. *)
+  fa_fields : fold_field list;
+  fa_body : expr;
+  fa_at : span;
+}
+
+and lambda = {
+  la_params : (ident * ty_expr) list;
+  la_ret : ty_expr;
+  la_vars : (ident * ty_expr) list;
+  la_body : stmt list;
+  la_at : span;
+}
+(** Anonymous [function(...): R begin ... end] expression. The body
+    assigns the Pascal [Result] variable. *)
+
+and expr =
   | E_int of Z.t * span
   | E_str of string * span
   | E_name of ident
@@ -79,19 +109,17 @@ type expr =
   | E_cast of expr * ty_expr * span  (** [e as T] *)
   | E_unop of unop * expr * span
   | E_binop of binop * expr * expr * span
+  | E_foldcase of expr * ty_expr * fold_arm list * span
+      (** [fold case e: R of Arm(...): body; ... end] — structural
+          Data catamorphism; no recursion binder reaches arm bodies. *)
+  | E_lambda of lambda
 
-let span_of_expr = function
-  | E_int (_, s) | E_str (_, s) | E_field (_, _, s) | E_call (_, _, s)
-  | E_cast (_, _, s) | E_unop (_, _, s) | E_binop (_, _, _, s) ->
-      s
-  | E_name i -> i.at
-
-type pattern =
+and pattern =
   | P_ctor of ident * ident list  (** [Ctor] / [Ctor(a, b)] *)
   | P_constr of int * field list * span  (** [constr N (x: T; ...)] *)
   | P_int of Z.t * span
 
-type stmt =
+and stmt =
   | S_empty
   | S_assign of expr * expr * span
   | S_call of expr * span
@@ -108,6 +136,14 @@ type stmt =
   | S_reject of string option * span
 
 and case_arm = { pat : pattern; body : stmt list; arm_at : span }
+
+let span_of_expr = function
+  | E_int (_, s) | E_str (_, s) | E_field (_, _, s) | E_call (_, _, s)
+  | E_cast (_, _, s) | E_unop (_, _, s) | E_binop (_, _, _, s)
+  | E_foldcase (_, _, _, s) ->
+      s
+  | E_lambda l -> l.la_at
+  | E_name i -> i.at
 
 type var_decl = { v_name : ident; v_ty : ty_expr }
 type param_decl = { p_name : ident; p_ty : ty_expr }
