@@ -293,3 +293,11 @@
  (name test_constr_case_sop)
  (modules test_constr_case_sop)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith ounit2 unix))
+
+; Wave 4c perf fix: depth-guarded O3 tail rescue (CU-176 BE-UPLC-DEPTH
+; regression at depth 1090 > 1024).
+(test
+ (name reg_depth_guard)
+ (modules reg_depth_guard)
+ (libraries cabol.backend cabol.uplc cabol.common cabol.cps zarith ounit2 unix))
+

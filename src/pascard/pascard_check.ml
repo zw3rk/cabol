@@ -1459,7 +1459,7 @@ and elab_builtin ctx env (name : ident) args at : v =
       | Ir (l, IR.TList t) ->
           (* Typed lists: total positional read as [option of T]. *)
           Ir
-            ( IR.EListAt (l, intv 1, sp at),
+            ( IR.EListAt (l, idx, sp at),
               IR.TOption { some_tag = 0; none_tag = 1; elem = t } )
       | _ ->
           fail (at_arg 0)
@@ -1541,7 +1541,11 @@ and elab_builtin ctx env (name : ident) args at : v =
           | v ->
               fail (at_arg 0)
                 ("Cons needs a typed head element, found " ^ v_name v))
-      | _ -> Ir (binop at IR.ConsByte (intv 0) (bytes_e 1), IR.TBytes))
+      | v ->
+          (* Reuse the already-elaborated tail: re-elaborating arg 1
+             here made nested Cons chains exponential (each level
+             elaborated its tail twice), which hung CU-106. *)
+          Ir (binop at IR.ConsByte (intv 0) (fst (bytes_arg (at_arg 1) v)), IR.TBytes))
   | "byteat" ->
       arity 2;
       Ir (binop at IR.IndexByte (bytes_e 0) (intv 1), IR.TInt)
@@ -1742,7 +1746,7 @@ and elab_builtin ctx env (name : ident) args at : v =
       tx 0;
       let cred =
         match el 1 with
-        | Ir (_, IR.THash28) -> cred_data ctx at (el 1)
+        | (Ir (_, IR.THash28) as v) -> cred_data ctx at v
         | Ir (e, IR.TOpaqueData) -> e
         | _ -> fail (at_arg 1) "WithdrawalOf needs a credential (PaymentKeyHash or Data)"
       in

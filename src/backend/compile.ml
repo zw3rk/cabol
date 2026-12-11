@@ -777,7 +777,8 @@ let compile_once ?requested_optimization (config : Backend_config.t)
                           uplc_prog.term
                       in
                       ( level_term,
-                        Cabol_uplc.Optimize.ensure_encodable_depth level_term )))
+                        Cabol_uplc.Optimize.ensure_encodable_depth
+                          ~pre_opt:uplc_prog.term level_term )))
             in
             let finish optimized_term =
               note_uplc_stage "post-uplc-opt" optimization optimized_term;

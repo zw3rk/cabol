@@ -266,12 +266,18 @@ val depth_rescues : int ref
     the rescue ladder (a term over [max_encodable_program_depth]) in this
     process. A real [-O1] lowering must leave it unchanged. *)
 
-val ensure_encodable_depth : Uplc_ast.term -> Uplc_ast.term option
+val ensure_encodable_depth :
+  ?pre_opt:Uplc_ast.term -> Uplc_ast.term -> Uplc_ast.term option
 (** Depth guard (lane 91 r9b, R2-B2; ruling 1, lane 91 r10): a term at
     or under [max_encodable_program_depth] returns physically unchanged
     ([Some] the identical value); a deeper term climbs a
     semantics-preserving ladder (beta plus dead bindings, then constant
-    folding, then the full O3 UPLC shaping) until it fits. When the
-    ladder ends still over the limit, the result is [None]: the backend
-    refuses with a located compile diagnostic instead of emitting an
-    artifact the evaluator cannot load. *)
+    folding, then the full O3 UPLC shaping) until it fits. When
+    [~pre_opt] (the term before [optimize_at_level]) is supplied and
+    the plain ladder still ends over the limit, a final rung reruns
+    the O3 shaping from [pre_opt] with the tail passes depth-guarded:
+    any tail pass that would push a fitting term back over the limit
+    is rolled back. When the ladder ends still over the limit, the
+    result is [None]: the backend refuses with a located compile
+    diagnostic instead of emitting an artifact the evaluator cannot
+    load. *)

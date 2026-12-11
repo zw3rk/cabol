@@ -6136,7 +6136,23 @@ let note_uplc_pass name term =
     except the final factoring pass, so other O3 savings cannot mask a
     factoring fee regression (round 5: the full-O3 comparisons are
     paired factor-disabled versus enabled). *)
-let optimize_o3_term ~factor term =
+let optimize_o3_term ~factor ?depth_guard term =
+  (* Depth-guarded tail (depth-rescue rung of [ensure_encodable_depth]):
+     when [depth_guard] is supplied (the [depth_fits] predicate), a tail
+     shaping pass that would push a fitting term over the encodable
+     nesting limit is rolled back. The pv11pair/pv11list rewrites trade
+     projections for Case+lambda nests and CSE/fbprelude trade terms for
+     shared lets — each can re-deepen a spine that the earlier passes
+     just compressed under the limit (CU-176: 1018 after lazycase, 1090
+     after the tail). Rollback is semantics-free (skipping an optional
+     rewrite) and, with no [depth_guard], the pipeline is unchanged. *)
+  let guarded pass t =
+    match depth_guard with
+    | None -> pass t
+    | Some fits ->
+        let t' = pass t in
+        if fits t && not (fits t') then t else t'
+  in
   (* Maximum: all O2 passes + force/delay, eta, Z sharing, CSE.
      [timed] is the default-off per-pass timer (CABOL_PHASE_TIMINGS=1);
      round 0 is outside the fixpoint loop. Single-shot passes run in
@@ -6680,25 +6696,25 @@ let optimize_o3_term ~factor term =
     |> note_uplc_pass "o3-lazycase"
     |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
     |> note_uplc_pass "o3-pv11drop"
-    |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_destructure_to_case)
+    |> timed ~round:0 "pv11pair" (gate "pv11pair" (guarded pair_destructure_to_case))
     |> note_uplc_pass "o3-pv11pair"
-    |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)
+    |> timed ~round:0 "pv11list" (gate "pv11list" (guarded nulltest_to_list_case))
     |> note_uplc_pass "o3-pv11list"
-    |> timed ~round:0 "beta2" (gate "beta2" beta2_reduce)
+    |> timed ~round:0 "beta2" (gate "beta2" (guarded beta2_reduce))
     |> note_uplc_pass "o3-beta2"
-    |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
+    |> timed ~round:0 "cse" (gate "cse" (guarded Cse.apply_cse)) (* CSE on the fully reduced term *)
     |> note_uplc_pass "o3-cse"
-    |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
+    |> timed ~round:0 "deadbind-cse" (guarded eliminate_dead_bindings_fixpoint)  (* Clean up after CSE *)
     |> note_uplc_pass "o3-deadbind-cse"
-    |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)
+    |> timed ~round:0 "fbprelude" (gate "fbprelude" (guarded share_forced_builtins)) (* Hoist forced builtins last — must be *)
                                 (* outermost to avoid scope issues with CSE *)
     |> note_uplc_pass "o3-fbprelude"
   in
   if factor then
     after_fb
-    |> timed ~round:0 "factor" (gate "factor" factor_repeated_subtrees) (* Size-driven code factoring last: *)
+    |> timed ~round:0 "factor" (gate "factor" (guarded factor_repeated_subtrees)) (* Size-driven code factoring last: *)
     |> note_uplc_pass "o3-factor" (* O0/O1/O2 never reach it *)
-    |> timed ~round:0 "postshare" (gate "postshare" (Share_post_factor.share_post_factor ~is_z:is_z_combinator))
+    |> timed ~round:0 "postshare" (gate "postshare" (guarded (Share_post_factor.share_post_factor ~is_z:is_z_combinator)))
     |> note_uplc_pass "o3-postshare" (* Post-factor UPLC sharing, lane 43; O0/O1/O2 never reach it *)
   else after_fb
 
@@ -6723,7 +6739,10 @@ let optimize_o3_without_factor term = optimize_o3_term ~factor:false term
     under the limit returns physically unchanged (zero byte impact on
     every encodable program in every language); a term over the limit
     climbs a semantics-preserving ladder (beta plus dead bindings, then
-    constant folding, then the full O3 UPLC shaping) until it fits.
+    constant folding, then the full O3 UPLC shaping, then a
+    depth-guarded O3 rerun from the pre-optimization term that rolls
+    back any tail pass re-deepening a fitting term past the limit)
+    until it fits.
     Spans ride the rewritten nodes exactly as in the named passes, and
     the backend emits source maps after this step, so maps stay
     consistent. *)
@@ -6799,7 +6818,7 @@ let depth_fits term =
    term silently. *)
 let depth_rescues = ref 0
 
-let ensure_encodable_depth term =
+let ensure_encodable_depth ?pre_opt term =
   if depth_fits term then Some term
   else
     let () = incr depth_rescues in
@@ -6820,7 +6839,22 @@ let ensure_encodable_depth term =
         let rung3 =
           optimize_o3_term ~factor:true rung2
         in
-        if depth_fits rung3 then Some rung3 else None
+        if depth_fits rung3 then Some rung3
+        else (
+          (* Depth-guarded O3 rung: rerun the O3 shaping from the
+             pre-optimization term, rolling back any tail pass that
+             would push a fitting term back over the limit (see
+             [guarded] in [optimize_o3_term]). This rescues terms the
+             plain O3 tail re-deepens past the limit after the early
+             passes compressed them under it (CU-176) without touching
+             any term the earlier rungs already rescue. *)
+          match pre_opt with
+          | None -> None
+          | Some pre_opt -> (
+              let guarded =
+                optimize_o3_term ~factor:true ~depth_guard:depth_fits pre_opt
+              in
+              if depth_fits guarded then Some guarded else None))
 
 (** Apply optimizations based on level *)
 let optimize_at_level level term =
