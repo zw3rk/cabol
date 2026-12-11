@@ -24,9 +24,26 @@ type st = {
   mutable fns : IR.fn_decl list;  (** Reverse generation order. *)
   memo : (string, string) Hashtbl.t;
   mutable n : int;
+  mutable specn : int;
+  mutable meta_sub : (string * C.pred * string list) option;
+      (** Active meta-predicate substitution while a specialized
+          [H__spec_<n>] clone is generated: [(goal variable, concrete
+          predicate, closure parameter names)]. *)
 }
 
-type cx = { st : st; cid : int }
+(** Active EFoldTree arm context while a tree clause body is lowered. *)
+type tree_ctx = {
+  tpred : C.pred;
+  tri : int;
+  tret : IR.ty;
+  tchild : (string * string) list;  (** Source var -> TfChild binder. *)
+  tlist : (string * string) list;  (** Source var -> TfChildList binder. *)
+  telems : string list;
+      (** Variables already holding a child result (list_elem elements
+          and fold step elements over a TfChildList field). *)
+}
+
+type cx = { st : st; cid : int; tree : tree_ctx option }
 
 let fresh st prefix =
   st.n <- st.n + 1;
@@ -124,7 +141,9 @@ let rec build cx env (t : A.term) : IR.expr =
           match c.C.c_ty with
           | IR.TRecord _ -> IR.EMakeRecord (c.C.c_ty, es, loc)
           | _ -> IR.EMakeVariant (c.C.c_ty, c.C.c_tag, es, loc)))
-  | A.List _ -> lerr loc "list terms cannot be built"
+  | A.List elems ->
+      build_list_as cx env (list_head_ty cx env elems) t
+  | A.Cons (h, _) -> build_list_as cx env (term_ty cx env h) t
 
 and term_ty cx env (t : A.term) : IR.ty =
   match t.A.t with
@@ -144,7 +163,32 @@ and term_ty cx env (t : A.term) : IR.ty =
       IR.TBytes
   | A.Atom a | A.Cmp (a, _) -> (
       match find_ctor cx a with Some c -> c.C.c_ty | None -> IR.TOpaqueData)
-  | A.List _ -> IR.TOpaqueData
+  | A.List elems -> IR.TList (list_head_ty cx env elems)
+  | A.Cons (h, _) -> IR.TList (term_ty cx env h)
+
+and list_head_ty cx env = function
+  | [] -> IR.TOpaqueData
+  | e :: _ -> term_ty cx env e
+
+(** Build a list term as a [TList ety] value: [EListCons] chain ending
+    in [EListNil ety] (or a coerced tail variable). *)
+and build_list_as cx env ety (t : A.term) : IR.expr =
+  let loc = t.A.tloc in
+  match t.A.t with
+  | A.List [] -> IR.EListNil (ety, loc)
+  | A.List (e :: es) ->
+      let tail = A.mk_term loc (A.List es) in
+      IR.EListCons
+        (coerce (build cx env e) (term_ty cx env e) ety loc,
+         build_list_as cx env ety tail, loc)
+  | A.Cons (h, tl) ->
+      let tl_e =
+        match tl.A.t with
+        | A.List _ | A.Cons _ -> build_list_as cx env ety tl
+        | _ -> coerce (build cx env tl) (term_ty cx env tl) (IR.TList ety) loc
+      in
+      IR.EListCons (coerce (build cx env h) (term_ty cx env h) ety loc, tl_e, loc)
+  | _ -> build cx env t
 
 
 let rec arith cx env (t : A.term) : IR.expr =
@@ -185,6 +229,30 @@ let rec match_pat cx env ~fail value vty (pat : A.term) (k : env -> IR.expr) :
           IR.ELet (irname v, vty, value, k ((v, Val (irname v, vty)) :: env), loc))
   | A.Int _ | A.Str _ -> test ()
   | A.Cmp (f, [ { A.t = A.Atom _; _ } ]) when is_const_functor f -> test ()
+  | A.List _ | A.Cons _ ->
+      let elem_ty =
+        match vty with IR.TList t -> t | _ -> IR.TOpaqueData
+      in
+      let headv = fresh cx.st "lh" and tailv = fresh cx.st "lt" in
+      let nil_arm, cons_arm =
+        match pat.A.t with
+        | A.List [] -> (k env, fail ())
+        | A.List (h :: tl) ->
+            ( fail (),
+              match_pat cx env ~fail (evar headv loc) elem_ty h (fun env1 ->
+                  match_pat cx env1 ~fail (evar tailv loc) (IR.TList elem_ty)
+                    (A.mk_term loc (A.List tl)) k) )
+        | A.Cons (h, tl) ->
+            ( fail (),
+              match_pat cx env ~fail (evar headv loc) elem_ty h (fun env1 ->
+                  match_pat cx env1 ~fail (evar tailv loc) (IR.TList elem_ty)
+                    tl k) )
+        | _ -> (fail (), fail ())
+      in
+      IR.EMatchList
+        ( { IR.ml_list = value; ml_nil = nil_arm; ml_head = headv;
+            ml_tail = tailv; ml_cons = cons_arm },
+          loc )
   | A.Atom a | A.Cmp (a, _) -> (
       if all_bound env pat then test ()
       else
@@ -220,7 +288,6 @@ let rec match_pat cx env ~fail value vty (pat : A.term) (k : env -> IR.expr) :
                     in
                     IR.EMatchVariant (evar vn loc, arms, loc)
                 | _ -> lerr loc "constructor over a non-data type"))
-  | A.List _ -> lerr loc "list patterns are not admitted"
 
 and chain_pats cx env ~fail items k =
   match items with
@@ -240,7 +307,11 @@ let slot_params cx (p : C.pred) =
   (* In-mode, non-handle parameters, in order. *)
   List.filter_map
     (fun i ->
-      if p.C.p_modes.(i) <> C.In then None
+      let is_meta =
+        match p.C.p_meta with Some (mi, _) -> i = mi | None -> false
+      in
+      if is_meta then None
+      else if p.C.p_modes.(i) <> C.In then None
       else
         match handle_of cx p.C.p_params.(i) with
         | Some C.H_tx -> None
@@ -257,12 +328,19 @@ let head_args (c : A.clause) = match c.A.head.A.t with A.Cmp (_, a) -> a | _ -> 
 
 let pred_ty cx (p : C.pred) i =
   ignore cx;
-  C.resolve p.C.p_params.(i)
+  if p.C.p_tree && i = p.C.p_tree_arg then IR.TOpaqueData
+  else C.resolve p.C.p_params.(i)
 
 let out_index (p : C.pred) =
   let r = ref None in
   Array.iteri (fun i m -> if m = C.Out then r := Some i) p.C.p_modes;
   !r
+
+let literal_pred (t : A.term) =
+  match t.A.t with
+  | A.Atom a -> Some (a, [])
+  | A.Cmp (a, xs) -> Some (a, xs)
+  | _ -> None
 
 let rec lower_goals cx env mode (goals : A.goal list) (final : env -> IR.expr) :
     IR.expr =
@@ -286,7 +364,19 @@ and lower_goal cx env mode (goal : A.goal) rest final : IR.expr =
   | A.True -> k env
   | A.Unify (a, b) -> (
       let ba = all_bound env a and bb = all_bound env b in
+      let is_list_term (t : A.term) =
+        match t.A.t with A.List _ | A.Cons _ -> true | _ -> false
+      in
+      let elem_of (t : A.term) =
+        match term_ty cx env t with IR.TList et -> et | _ -> IR.TOpaqueData
+      in
       match (ba, bb) with
+      | true, true when is_list_term a ->
+          match_pat cx env ~fail
+            (build_list_as cx env (elem_of b) a) (term_ty cx env b) b k
+      | true, true when is_list_term b ->
+          match_pat cx env ~fail
+            (build_list_as cx env (elem_of a) b) (term_ty cx env a) a k
       | true, true ->
           test_then cx mode (binop IR.Eq (build cx env a) (build cx env b) loc) loc (fun () -> k env)
       | true, false -> match_pat cx env ~fail (build cx env a) (term_ty cx env a) b k
@@ -295,12 +385,24 @@ and lower_goal cx env mode (goal : A.goal) rest final : IR.expr =
   | A.Is (x, e) ->
       match_pat cx env ~fail (arith cx env e) IR.TInt x k
   | A.Compare (op, a, b) ->
-      let o =
-        match op with
-        | A.Ge -> IR.Gte | A.Le -> IR.Lte | A.Gt -> IR.Gt | A.Lt -> IR.Lt
-        | A.Num_eq -> IR.Eq | A.Num_ne -> IR.Neq
-      in
-      test_then cx mode (binop o (arith cx env a) (arith cx env b) loc) loc (fun () -> k env)
+      (match op with
+      | A.BLt | A.BLe | A.BGt | A.BGe ->
+          let o =
+            match op with
+            | A.BLt -> IR.Lt | A.BLe -> IR.Lte | A.BGt -> IR.Gt | A.BGe -> IR.Gte
+            | _ -> assert false
+          in
+          test_then cx mode (binop o (build cx env a) (build cx env b) loc) loc
+            (fun () -> k env)
+      | _ ->
+          let o =
+            match op with
+            | A.Ge -> IR.Gte | A.Le -> IR.Lte | A.Gt -> IR.Gt | A.Lt -> IR.Lt
+            | A.Num_eq -> IR.Eq | A.Num_ne -> IR.Neq
+            | _ -> assert false
+          in
+          test_then cx mode (binop o (arith cx env a) (arith cx env b) loc) loc
+            (fun () -> k env))
   | A.Not gs ->
       test_then cx mode (IR.EUnop (IR.Not, bool_conj cx env gs, loc)) loc (fun () -> k env)
   | A.Or (a, b) ->
@@ -315,7 +417,9 @@ and lower_goal cx env mode (goal : A.goal) rest final : IR.expr =
   | A.Call (name, args) -> (
       match C.find_pred cx.st.an name (List.length args) with
       | Some p -> lower_user_call cx env mode goal p args k
-      | None -> lower_builtin cx env mode goal name args rest final k)
+      | None ->
+          if name = "call" then lower_static_call cx env mode goal args rest final k
+          else lower_builtin cx env mode goal name args rest final k)
 
 (* ---- aggregates and generators ------------------------------------ *)
 
@@ -385,6 +489,26 @@ and gen_items cx env (g : A.goal) =
           Some
             ( IR.TxProposals, IR.TOpaqueData,
               fun idx el -> [ (idx, IR.TInt, i); (el, IR.TOpaqueData, p) ] )
+      | "tx_redeemer", [ _; i; purp; red ] ->
+          Some
+            ( IR.TxRedeemers,
+              IR.TTuple [ IR.TOpaqueData; IR.TOpaqueData ],
+              fun idx el ->
+                [
+                  (idx, IR.TInt, i);
+                  (IR.EProject (el, 0, loc), IR.TOpaqueData, purp);
+                  (IR.EProject (el, 1, loc), IR.TOpaqueData, red);
+                ] )
+      | "tx_datum", [ _; i; h; d ] ->
+          Some
+            ( IR.TxDatums,
+              IR.TTuple [ IR.THash32; IR.TOpaqueData ],
+              fun idx el ->
+                [
+                  (idx, IR.TInt, i);
+                  (IR.EProject (el, 0, loc), IR.THash32, h);
+                  (IR.EProject (el, 1, loc), IR.TOpaqueData, d);
+                ] )
       | "tx_vote", [ _; i; voter; votes ] ->
           let vty = IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData } in
           Some
@@ -642,20 +766,141 @@ and call_args cx env (p : C.pred) (args : A.term list) =
 
 and lower_user_call cx env mode (goal : A.goal) (p : C.pred) args k =
   let loc = goal.A.gloc in
-  match out_index p with
-  | Some oi ->
-      let fn = func_fn cx.st p in
-      let call = IR.ECall (fn, call_args cx env p args, loc) in
-      match_pat cx env ~fail:(fun () -> fail_expr mode loc) call (pred_ty cx p oi)
-        (List.nth args oi) k
-  | None -> (
-      match (mode, p.C.p_exclusive) with
-      | Req _, Some _ ->
-          let e = inline_pred cx env p args loc in
-          IR.ELet (fresh cx.st "k", ty_unit, e, k env, loc)
+  (* Inside an EFoldTree arm, a recursive call on a child binder is the
+     child's already-computed result; a list-helper call folds the
+     TfChildList binder with its step specialized likewise. *)
+  match cx.tree with
+  | Some ctx when (p.C.p_name, p.C.p_arity) = (ctx.tpred.C.p_name, ctx.tpred.C.p_arity) && p.C.p_tree ->
+      let arg = List.nth args ctx.tri in
+      let bind_result value =
+        match out_index p with
+        | Some oi ->
+            match_pat cx env ~fail:(fun () -> fail_expr mode loc) value
+              ctx.tret (List.nth args oi) k
+        | None -> test_then cx mode value loc (fun () -> k env)
+      in
+      (match arg.A.t with
+      | A.Var v -> (
+          match List.assoc_opt v ctx.tchild with
+          | Some binder -> bind_result (evar binder loc)
+          | None -> (
+              if List.mem v ctx.telems then
+                bind_result (build cx env arg)
+              else
+                lerr ~code:"CLOG-E3202" loc
+                  "tree-recursive call argument is not a strict subterm (checker descent violation)"))
       | _ ->
-          let fn = bool_fn cx.st p in
-          test_then cx mode (IR.ECall (fn, call_args cx env p args, loc)) loc (fun () -> k env))
+          lerr ~code:"CLOG-E3202" loc
+            "tree-recursive call argument is not a strict subterm variable")
+  | Some ctx -> (
+      match p.C.p_helper with
+      | Some (tk, li) when tk = (ctx.tpred.C.p_name, ctx.tpred.C.p_arity) ->
+          lower_tree_helper cx env mode goal ctx p li args k
+      | _ -> lower_user_call_inner cx env mode goal p args k)
+  | None -> lower_user_call_inner cx env mode goal p args k
+
+and lower_user_call_inner cx env mode (goal : A.goal) (p : C.pred) args k =
+  let loc = goal.A.gloc in
+  match p.C.p_meta with
+  | Some (mi, rest_arity) ->
+      (* Static meta-predicate specialization: clone the helper as a
+         fresh first-order H__spec_<n> with the concrete predicate
+         substituted for the goal parameter. *)
+      let clo = List.nth args mi in
+      let cname, extra =
+        match literal_pred clo with
+        | Some r -> r
+        | None ->
+            lerr ~code:"CLOG-E2813" clo.A.tloc
+              "a meta-predicate argument must be a concrete predicate at the call site"
+      in
+      let cp =
+        match C.find_pred cx.st.an cname (List.length extra + rest_arity) with
+        | Some cp -> cp
+        | None ->
+            lerr ~code:"CLOG-E3004" clo.A.tloc
+              (Printf.sprintf "unknown concrete predicate %s/%d" cname
+                 (List.length extra + rest_arity))
+      in
+      let spec_args =
+        call_args cx env p args
+        @ List.mapi
+            (fun j et ->
+              coerce (build cx env et) (term_ty cx env et) (pred_ty cx cp j)
+                et.A.tloc)
+            extra
+      in
+      (match out_index p with
+      | Some oi ->
+          let fn = spec_func_fn cx.st p cp (List.length extra) in
+          let call = IR.ECall (fn, spec_args, loc) in
+          match_pat cx env ~fail:(fun () -> fail_expr mode loc) call
+            (pred_ty cx p oi) (List.nth args oi) k
+      | None ->
+          let fn = spec_bool_fn cx.st p cp (List.length extra) in
+          test_then cx mode (IR.ECall (fn, spec_args, loc)) loc (fun () -> k env))
+  | None -> (
+      match out_index p with
+      | Some oi ->
+          let fn = func_fn cx.st p in
+          let call = IR.ECall (fn, call_args cx env p args, loc) in
+          match_pat cx env ~fail:(fun () -> fail_expr mode loc) call
+            (pred_ty cx p oi) (List.nth args oi) k
+      | None -> (
+          match (mode, p.C.p_exclusive) with
+          | Req _, Some _ ->
+              let e = inline_pred cx env p args loc in
+              IR.ELet (fresh cx.st "k", ty_unit, e, k env, loc)
+          | _ ->
+              let fn = bool_fn cx.st p in
+              test_then cx mode (IR.ECall (fn, call_args cx env p args, loc)) loc
+                (fun () -> k env)))
+
+and lower_static_call cx env mode (goal : A.goal) args rest final k =
+  let loc = goal.A.gloc in
+  match args with
+  | [] -> lerr ~code:"CLOG-E2813" loc "call/0 has no goal argument"
+  | h :: rest_args -> (
+      match literal_pred h with
+      | Some (cname, extra) ->
+          let total = extra @ rest_args in
+          if cname = "true" && extra = [] && rest_args = [] then k env
+          else (
+            match C.find_pred cx.st.an cname (List.length total) with
+            | Some cp -> lower_user_call cx env mode goal cp total k
+            | None -> (
+                match C.builtin cname (List.length total) with
+                | Some _ ->
+                    let g2 = A.mk_goal loc (A.Call (cname, total)) in
+                    lower_builtin cx env mode g2 cname total rest final k
+                | None ->
+                    lerr ~code:"CLOG-E3004" loc
+                      (Printf.sprintf "call/…: unknown concrete predicate %s/%d"
+                         cname (List.length total))))
+      | None -> (
+          match h.A.t with
+          | A.Var v -> (
+              match cx.st.meta_sub with
+              | Some (mv, cp, spnames) when mv = v ->
+                  let env' =
+                    List.mapi
+                      (fun j spn ->
+                        (Printf.sprintf "$%s" spn, Val (spn, pred_ty cx cp j)))
+                      spnames
+                    @ env
+                  in
+                  let fake =
+                    List.map
+                      (fun spn -> A.mk_term loc (A.Var (Printf.sprintf "$%s" spn)))
+                      spnames
+                  in
+                  lower_user_call cx env' mode goal cp (fake @ rest_args) k
+              | _ ->
+                  lerr ~code:"CLOG-E2813" loc
+                    "dynamic meta-call: the goal variable is not the enclosing predicate's static meta-predicate parameter")
+          | _ ->
+              lerr ~code:"CLOG-E2813" loc
+                "call/… needs a concrete predicate or the meta-predicate parameter as its first argument"))
 
 (* Clause head: bind handles, match In patterns against [values]. *)
 and head_chain cx (p : C.pred) (c : A.clause) ~values ~skip ~fail k =
@@ -767,6 +1012,391 @@ and fn_params_values cx (p : C.pred) =
   in
   (params, values)
 
+and spec_name st (p : C.pred) (cp : C.pred) extra_len ~func =
+  let key =
+    Printf.sprintf "spec:%s/%d>%s/%d+%d:%s" p.C.p_name p.C.p_arity cp.C.p_name
+      cp.C.p_arity extra_len (if func then "f" else "b")
+  in
+  match Hashtbl.find_opt st.memo key with
+  | Some n -> (n, false)
+  | None ->
+      st.specn <- st.specn + 1;
+      let name = Printf.sprintf "%s__spec_%d" p.C.p_name st.specn in
+      Hashtbl.add st.memo key name;
+      (name, true)
+
+and with_meta_sub st (p : C.pred) (cp : C.pred) spnames f =
+  let mi = fst (Option.get p.C.p_meta) in
+  let mv =
+    match (List.nth (head_args (snd (List.hd p.C.p_clauses))) mi).A.t with
+    | A.Var v -> v
+    | _ -> lerr (snd (List.hd p.C.p_clauses)).A.cloc "meta parameter head is not a variable"
+  in
+  let saved = st.meta_sub in
+  st.meta_sub <- Some (mv, cp, spnames);
+  let r = f () in
+  st.meta_sub <- saved;
+  r
+
+and spec_params cx0 (p : C.pred) (cp : C.pred) extra_len =
+  let params0, values = fn_params_values cx0 p in
+  let spnames = List.init extra_len (fun j -> Printf.sprintf "sp%d" j) in
+  let extra_params =
+    List.mapi (fun j spn -> (spn, pred_ty cx0 cp j)) spnames
+  in
+  (params0 @ extra_params, values, spnames)
+
+and spec_func_fn st (p : C.pred) (cp : C.pred) extra_len =
+  let name, fresh = spec_name st p cp extra_len ~func:true in
+  if not fresh then name
+  else
+    let cx0 = { st; cid = fst (List.hd p.C.p_clauses); tree = None } in
+    let params, values, spnames = spec_params cx0 p cp extra_len in
+    let oi = Option.get (out_index p) in
+    let ret = pred_ty cx0 p oi in
+    let loc = (snd (List.hd p.C.p_clauses)).A.cloc in
+    let body =
+      with_meta_sub st p cp spnames (fun () ->
+          clauses_expr cx0 p ~values (Req ret) ~clause_final:(fun cx' c env ->
+              build cx' env (List.nth (head_args c) oi)))
+    in
+    register_fn st name ~params ~ret ~body ~span:loc;
+    name
+
+and spec_bool_fn st (p : C.pred) (cp : C.pred) extra_len =
+  let name, fresh = spec_name st p cp extra_len ~func:false in
+  if not fresh then name
+  else
+    let cx0 = { st; cid = fst (List.hd p.C.p_clauses); tree = None } in
+    let params, values, _spnames = spec_params cx0 p cp extra_len in
+    let loc = (snd (List.hd p.C.p_clauses)).A.cloc in
+    let clause_expr (cid, (c : A.clause)) =
+      let cx' = { st; cid; tree = None } in
+      with_meta_sub st p cp _spnames (fun () ->
+          head_chain cx' p c ~values ~skip:(-1)
+            ~fail:(fun () -> ebool false c.A.cloc)
+            (fun env ->
+              let e = bool_conj cx' env c.A.body in
+              if c.A.body = [] then ebool true c.A.cloc else e))
+    in
+    let body =
+      match List.map clause_expr p.C.p_clauses with
+      | [] -> ebool false loc
+      | e :: es -> List.fold_left (fun acc e -> binop IR.Or acc e loc) e es
+    in
+    register_fn st name ~params ~ret:IR.TBool ~body ~span:loc;
+    name
+
+(** Inside a tree arm: fold a TfChildList binder (already-computed
+    child results) with a step predicate whose recursive call on its
+    element is specialized to the identity. *)
+and lower_tree_fold cx env mode (goal : A.goal) ctx (step_p : C.pred)
+    list_binder extra_terms init_term out_term k =
+  let loc = goal.A.gloc in
+  let fail () = fail_expr mode loc in
+  let oi =
+    match out_index step_p with
+    | Some i -> i
+    | None ->
+        lerr ~code:"CLOG-E3202" loc
+          "a tree fold step must be a det function (one output)"
+  in
+  let acc_ty = pred_ty cx step_p oi in
+  let arity = step_p.C.p_arity in
+  let elem_idx = arity - 3 and acc0_idx = arity - 2 and acc1_idx = arity - 1 in
+  let (scid, sclause) =
+    match step_p.C.p_clauses with
+    | [ one ] -> one
+    | _ ->
+        lerr ~code:"CLOG-E3202" loc
+          "a tree fold step must have exactly one clause"
+  in
+  let shead = head_args sclause in
+  let elem_var =
+    match (List.nth shead elem_idx).A.t with
+    | A.Var v -> v
+    | _ -> lerr ~code:"CLOG-E3202" loc "tree fold step element head must be a variable"
+  in
+  let ctx' = { ctx with telems = elem_var :: ctx.telems } in
+  let scx = { cx with cid = scid; tree = Some ctx' } in
+  let acc = fresh cx.st "tacc" and el = fresh cx.st "tel" and ix = fresh cx.st "tix" in
+  let extra_items =
+    List.mapi
+      (fun j et ->
+        (coerce (build cx env et) (term_ty cx env et) (pred_ty cx step_p j)
+           et.A.tloc,
+         pred_ty cx step_p j, List.nth shead j))
+      extra_terms
+  in
+  let items =
+    extra_items
+    @ [
+        (evar el loc, ctx.tret, List.nth shead elem_idx);
+        (evar acc loc, acc_ty, List.nth shead acc0_idx);
+      ]
+  in
+  let body =
+    chain_pats scx env ~fail:(fun () -> evar acc loc) items (fun env' ->
+        lower_goals scx env' (Req acc_ty) sclause.A.body (fun env'' ->
+            build scx env'' (List.nth shead acc1_idx)))
+  in
+  let init_e =
+    coerce (build cx env init_term) (term_ty cx env init_term) acc_ty
+      init_term.A.tloc
+  in
+  let fold =
+    IR.EFold
+      ( { IR.fold_coll = IR.UserList (evar list_binder loc);
+          fold_acc_ty = acc_ty; fold_acc_init = init_e; fold_acc = acc;
+          fold_elem = el; fold_index = ix; fold_pred = None;
+          fold_body = body },
+        loc )
+  in
+  match_pat cx env ~fail fold acc_ty out_term k
+
+(** A list-helper call inside a tree arm: the helper's single
+    foldl_list folds the TfChildList binder instead of the raw list. *)
+and lower_tree_helper cx env mode (goal : A.goal) ctx (hp : C.pred) li args k =
+  let loc = goal.A.gloc in
+  let list_term = List.nth args li in
+  let binder =
+    match list_term.A.t with
+    | A.Var v -> (
+        match List.assoc_opt v ctx.tlist with
+        | Some b -> b
+        | None ->
+            lerr ~code:"CLOG-E3202" loc
+              "list-helper argument in a tree clause must be a child-list field variable")
+    | _ ->
+        lerr ~code:"CLOG-E3202" loc
+          "list-helper argument in a tree clause must be a child-list field variable"
+  in
+  let (_hcid, hclause) =
+    match hp.C.p_clauses with
+    | [ one ] -> one
+    | _ -> lerr ~code:"CLOG-E3202" loc "a tree list helper must have one clause"
+  in
+  let clo, init_term, _out_term =
+    match hclause.A.body with
+    | [ { A.g = A.Call ("foldl_list", [ clo; _; init; out ]); _ } ] ->
+        (clo, init, out)
+    | _ ->
+        lerr ~code:"CLOG-E3202" loc
+          "a tree list helper body must be one foldl_list/4 goal"
+  in
+  let sname, extra_terms =
+    match literal_pred clo with
+    | Some r -> r
+    | None -> lerr ~code:"CLOG-E3202" clo.A.tloc "list helper step must be concrete"
+  in
+  let step_p =
+    match C.find_pred cx.st.an sname (List.length extra_terms + 4) with
+    | Some sp -> sp
+    | None ->
+        lerr ~code:"CLOG-E3202" clo.A.tloc
+          (Printf.sprintf "unknown list-helper step %s/%d" sname
+             (List.length extra_terms + 4))
+  in
+  (* Bind the helper's other head parameters from the call arguments so
+     closure/init terms built in the helper env see caller values. *)
+  let fail () = fail_expr mode loc in
+  let oi =
+    match out_index hp with
+    | Some i -> i
+    | None ->
+        lerr ~code:"CLOG-E3202" loc
+          "a tree list helper must be a det function (one output)"
+  in
+  let items =
+    List.filter_map
+      (fun (i, ha) ->
+        if i = oi then None
+        else
+          let ty = pred_ty cx hp i in
+          Some
+            (coerce (build cx env (List.nth args i))
+               (term_ty cx env (List.nth args i)) ty ha.A.tloc,
+             ty, ha))
+      (List.mapi (fun i ha -> (i, ha)) (head_args hclause))
+  in
+  chain_pats cx env ~fail items (fun env_h ->
+      lower_tree_fold cx env_h mode goal ctx step_p binder extra_terms
+        init_term (List.nth args oi) k)
+
+(** One EFoldTree arm per clause of a tree predicate: field patterns
+    classify as TfChild / TfChildList / TfLeaf by their recursive uses
+    in the clause body (mirroring the checker descent scan). *)
+and tree_arm cx0 (p : C.pred) ~values ret (cid, (c : A.clause)) =
+  let cx = { cx0 with cid } in
+  let loc = c.A.cloc in
+  let ri = p.C.p_tree_arg in
+  let ctor_name, fields =
+    match (List.nth (head_args c) ri).A.t with
+    | A.Atom a -> (a, [])
+    | A.Cmp (a, fs) -> (a, fs)
+    | t ->
+        lerr ~code:"CLOG-E3202" loc
+          (Printf.sprintf "tree head pattern is not a constructor (tag %d)" (match t with _ -> ri))
+  in
+  let ctor =
+    match find_ctor cx ctor_name with
+    | Some ct -> ct
+    | None ->
+        lerr ~code:"CLOG-E3202" (List.nth (head_args c) ri).A.tloc
+          (Printf.sprintf "unknown tree constructor %s" ctor_name)
+  in
+  let field_vars =
+    let acc = ref [] in
+    List.iter
+      (fun f ->
+        match f.A.t with A.Var v when v <> "_" -> acc := v :: !acc | _ -> ())
+      fields;
+    !acc
+  in
+  let field_kind v =
+    let idx =
+      let r = ref (-1) in
+      List.iteri
+        (fun i f ->
+          match f.A.t with A.Var w when w = v -> r := i | _ -> ())
+        fields;
+      !r
+    in
+    if idx < 0 then `Other
+    else
+      match (List.nth ctor.C.c_raw idx).A.t with
+      | A.Atom a when a = ctor.C.c_type -> `Child
+      | A.Cmp ("list", [ { A.t = A.Atom a; _ } ]) when a = ctor.C.c_type ->
+          `ChildList
+      | _ -> `Other
+  in
+  let elem_map =
+    let acc = ref [] in
+    List.iter
+      (fun gl ->
+        match gl.A.g with
+        | A.Call ("list_elem", [ { A.t = A.Var fv; _ }; _; { A.t = A.Var ev; _ } ])
+          when List.mem fv field_vars ->
+            acc := (ev, fv) :: !acc
+        | _ -> ())
+      c.A.body;
+    !acc
+  in
+  let direct = ref [] and list_fields = ref [] in
+  let classify_call args =
+    match (List.nth args ri).A.t with
+    | A.Var v when field_kind v = `Child -> direct := v :: !direct
+    | A.Var v -> (
+        match List.assoc_opt v elem_map with
+        | Some fv -> list_fields := fv :: !list_fields
+        | None -> ())
+    | _ -> ()
+  in
+  let key = (p.C.p_name, p.C.p_arity) in
+  List.iter
+    (fun gl ->
+      match gl.A.g with
+      | A.Call (n, args) ->
+          if (n, List.length args) = key then classify_call args
+          else if n = "call" then (
+            match args with
+            | h :: rest -> (
+                match literal_pred h with
+                | Some (cn, extra)
+                  when (cn, List.length extra + List.length rest) = key ->
+                    classify_call (extra @ rest)
+                | _ -> ())
+            | [] -> ())
+          else if n = "foldl_list" then (
+            match args with
+            | [ clo; { A.t = A.Var v; _ }; _; _ ] -> (
+                match literal_pred clo with
+                | Some (sn, extra) -> (
+                    match C.find_pred cx.st.an sn (List.length extra + 4) with
+                    | Some spp when spp.C.p_step_tree = Some key
+                      && field_kind v = `ChildList ->
+                        list_fields := v :: !list_fields
+                    | _ -> ())
+                | None -> ())
+            | _ -> ())
+          else (
+            match C.find_pred cx.st.an n (List.length args) with
+            | Some hp -> (
+                match hp.C.p_helper with
+                | Some (tk, li) when tk = key -> (
+                    match (List.nth args li).A.t with
+                    | A.Var v when field_kind v = `ChildList ->
+                        list_fields := v :: !list_fields
+                    | _ -> ())
+                | _ -> ())
+            | None -> ())
+      | _ -> ())
+    c.A.body;
+  let env_add = ref [] in
+  let pre_items = ref [] in
+  let child_map = ref [] and list_map = ref [] in
+  let specs =
+    List.mapi
+      (fun i fterm ->
+        let schema_ty = List.nth ctor.C.c_fields i in
+        let binder = fresh cx.st "tf" in
+        match fterm.A.t with
+        | A.Var v when v <> "_" && List.mem v !direct ->
+            env_add := (v, Val (binder, ret)) :: !env_add;
+            child_map := (v, binder) :: !child_map;
+            IR.TfChild binder
+        | A.Var v when v <> "_" && List.mem v !list_fields ->
+            env_add := (v, Val (binder, IR.TList ret)) :: !env_add;
+            list_map := (v, binder) :: !list_map;
+            IR.TfChildList binder
+        | A.Var v when v <> "_" ->
+            env_add := (v, Val (binder, schema_ty)) :: !env_add;
+            IR.TfLeaf (binder, schema_ty)
+        | _ ->
+            pre_items :=
+              (evar binder fterm.A.tloc, schema_ty, fterm) :: !pre_items;
+            IR.TfLeaf (binder, schema_ty))
+      fields
+  in
+  let pre_items = List.rev !pre_items in
+  let tchild = !child_map in
+  let tlist = !list_map in
+  let ctx =
+    { tpred = p; tri = ri; tret = ret; tchild; tlist;
+      telems = List.map fst elem_map }
+  in
+  let mode =
+    match out_index p with Some _ -> Req ret | None -> Bool
+  in
+  let arm_body =
+    head_chain cx p c ~values ~skip:ri ~fail:(fun () -> fail_expr mode loc)
+      (fun env0 ->
+        let env1 = !env_add @ env0 in
+        chain_pats cx env1 ~fail:(fun () -> fail_expr mode loc) pre_items
+          (fun env2 ->
+            lower_goals { cx with tree = Some ctx } env2 mode c.A.body
+              (fun env3 ->
+                match out_index p with
+                | Some oi -> build cx env3 (List.nth (head_args c) oi)
+                | None -> ebool true loc)))
+  in
+  { IR.ta_tag = ctor.C.c_tag; ta_arity = IR.Exact_arity; ta_fields = specs;
+    ta_body = arm_body }
+
+and tree_body st (p : C.pred) =
+  let cx0 = { st; cid = fst (List.hd p.C.p_clauses); tree = None } in
+  let _params, values = fn_params_values cx0 p in
+  let ret =
+    match out_index p with
+    | Some oi -> pred_ty cx0 p oi
+    | None -> IR.TBool
+  in
+  let loc = (snd (List.hd p.C.p_clauses)).A.cloc in
+  let root = Printf.sprintf "a%d" p.C.p_tree_arg in
+  let arms = List.map (tree_arm cx0 p ~values ret) p.C.p_clauses in
+  IR.EFoldTree
+    ( { IR.ft_root = evar root loc; ft_result_ty = ret; ft_arms = arms }, loc )
+
 and bool_fn st (p : C.pred) =
   let key = Printf.sprintf "bool:%s/%d" p.C.p_name p.C.p_arity in
   match Hashtbl.find_opt st.memo key with
@@ -774,20 +1404,22 @@ and bool_fn st (p : C.pred) =
   | None ->
       let name = Printf.sprintf "t_%s_%d" p.C.p_name p.C.p_arity in
       Hashtbl.add st.memo key name;
-      let cx0 = { st; cid = fst (List.hd p.C.p_clauses) } in
+      let cx0 = { st; cid = fst (List.hd p.C.p_clauses); tree = None } in
       let params, values = fn_params_values cx0 p in
       let loc = (snd (List.hd p.C.p_clauses)).A.cloc in
       let clause_expr (cid, (c : A.clause)) =
-        let cx' = { st; cid } in
+        let cx' = { st; cid; tree = None } in
         head_chain cx' p c ~values ~skip:(-1)
           ~fail:(fun () -> ebool false c.A.cloc)
           (fun env -> bool_conj cx' env c.A.body |> fun e ->
              if c.A.body = [] then ebool true c.A.cloc else e)
       in
       let body =
-        match List.map clause_expr p.C.p_clauses with
-        | [] -> ebool false loc
-        | e :: es -> List.fold_left (fun acc e -> binop IR.Or acc e loc) e es
+        if p.C.p_tree then tree_body st p
+        else
+          match List.map clause_expr p.C.p_clauses with
+          | [] -> ebool false loc
+          | e :: es -> List.fold_left (fun acc e -> binop IR.Or acc e loc) e es
       in
       register_fn st name ~params ~ret:IR.TBool ~body ~span:loc;
       name
@@ -799,14 +1431,16 @@ and func_fn st (p : C.pred) =
   | None ->
       let name = Printf.sprintf "f_%s_%d" p.C.p_name p.C.p_arity in
       Hashtbl.add st.memo key name;
-      let cx0 = { st; cid = fst (List.hd p.C.p_clauses) } in
+      let cx0 = { st; cid = fst (List.hd p.C.p_clauses); tree = None } in
       let params, values = fn_params_values cx0 p in
       let oi = Option.get (out_index p) in
       let ret = pred_ty cx0 p oi in
       let loc = (snd (List.hd p.C.p_clauses)).A.cloc in
       let body =
-        clauses_expr cx0 p ~values (Req ret) ~clause_final:(fun cx' c env ->
-            build cx' env (List.nth (head_args c) oi))
+        if p.C.p_tree then tree_body st p
+        else
+          clauses_expr cx0 p ~values (Req ret) ~clause_final:(fun cx' c env ->
+              build cx' env (List.nth (head_args c) oi))
       in
       register_fn st name ~params ~ret ~body ~span:loc;
       name
@@ -921,6 +1555,24 @@ and lower_optdata cx env mode (goal : A.goal) opt (pat : A.term) k =
           let ty = IR.TOption { some_tag = 0; none_tag = 1; elem = IR.TOpaqueData } in
           IR.ELet (irname v, ty, opt, k ((v, Val (irname v, ty)) :: env), loc))
   | _ -> lerr pat.A.tloc "an option position takes just(Pattern), nothing or a variable"
+
+(** Match an [Option] IR value: [Some] payload to [some_body] (binder
+    [vv]), [None] to the mode's failure. *)
+and match_option cx _env mode loc opt elem_ty some_body =
+  let vv = fresh cx.st "mv" in
+  let fail_none () =
+    match mode with
+    | Fold acc -> evar acc loc
+    | _ -> fail_expr mode loc
+  in
+  let arms =
+    [
+      { IR.arm_tag = 0; binders = [ (vv, elem_ty) ];
+        arm_body = some_body vv };
+      { IR.arm_tag = 1; binders = []; arm_body = fail_none () };
+    ]
+  in
+  IR.EMatchVariant (opt, arms, loc)
 
 and lower_builtin cx env mode (goal : A.goal) name args rest final k =
   let loc = goal.A.gloc in
@@ -1063,7 +1715,8 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
                 { IR.arm_tag = 1; binders = []; arm_body = evar acc loc } ],
               loc ))
   | "tx_output" | "tx_signer" | "tx_withdrawal" | "tx_input" | "tx_ref_input"
-  | "tx_mint" | "tx_cert" | "tx_proposal" | "tx_vote" | "list_elem" | "map_entry" | "between" ->
+  | "tx_mint" | "tx_cert" | "tx_proposal" | "tx_vote" | "tx_redeemer"
+  | "tx_datum" | "list_elem" | "map_entry" | "between" ->
       lower_existential cx env mode goal rest final
   | "foldl_between" -> lower_foldl_between cx env mode goal args k
   | "foldl_list" -> lower_foldl_list cx env mode goal args k
@@ -1163,6 +1816,59 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
       bind 2 (IR.EBinop (IR.BlsMulMlResult, out_arg 0, out_arg 1, loc)) IR.TBlsMlResult
   | "bls_final_verify" ->
       test (IR.EBinop (IR.BlsFinalVerify, out_arg 0, out_arg 1, loc))
+  | "bytes_lt" -> test (binop IR.Lt (out_arg 0) (out_arg 1) loc)
+  | "bytes_lte" -> test (binop IR.Lte (out_arg 0) (out_arg 1) loc)
+  | "bytes_gt" -> test (binop IR.Gt (out_arg 0) (out_arg 1) loc)
+  | "bytes_gte" -> test (binop IR.Gte (out_arg 0) (out_arg 1) loc)
+  | "tx_inputs" -> bind 1 (IR.ETxInputs loc) (IR.TList IR.TOpaqueData)
+  | "tx_ref_inputs" -> bind 1 (IR.ETxRefInputs loc) (IR.TList IR.TOpaqueData)
+  | "tx_outputs" -> bind 1 (IR.ETxOutputs loc) (IR.TList IR.TOpaqueData)
+  | "tx_withdrawals" ->
+      bind 1 (IR.ETxWithdrawals loc)
+        (IR.TMap { key = IR.TOpaqueData; value = IR.TInt })
+  | "tx_signatories" -> bind 1 (IR.ETxSignatories loc) (IR.TList IR.TBytes)
+  | "tx_redeemers" ->
+      bind 1 (IR.ETxRedeemers loc)
+        (IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData })
+  | "tx_datums" ->
+      bind 1 (IR.ETxDatums loc)
+        (IR.TMap { key = IR.THash32; value = IR.TOpaqueData })
+  | "reverse" ->
+      let src_ty = term_ty cx env (nth 0) in
+      let rev_ty =
+        match src_ty with IR.TList t -> IR.TList t | _ -> IR.TList IR.TOpaqueData
+      in
+      bind 1 (IR.EListRev (out_arg 0, loc)) rev_ty
+  | ("nth0" | "list_at") ->
+      let elem_ty =
+        match term_ty cx env (nth 0) with
+        | IR.TList t -> t
+        | _ -> IR.TOpaqueData
+      in
+      let opt = IR.EListAt (out_arg 0, out_arg 1, loc) in
+      match_option cx env mode loc opt elem_ty (fun vv ->
+          match_pat cx env ~fail:(fun () -> fail_expr mode loc)
+            (evar vv loc) elem_ty (nth 2) k)
+  | ("map_at" | "map_nth0") ->
+      let kt, vt =
+        match term_ty cx env (nth 0) with
+        | IR.TMap { key; value } -> (key, value)
+        | _ -> (IR.TOpaqueData, IR.TOpaqueData)
+      in
+      let opt = IR.EMapAt (out_arg 0, out_arg 1, loc) in
+      let pair_ty = IR.TTuple [ kt; vt ] in
+      if List.length args = 4 then
+        match_option cx env mode loc opt pair_ty (fun vv ->
+            chain_pats cx env ~fail:(fun () -> fail_expr mode loc)
+              [
+                (IR.EProject (evar vv loc, 0, loc), kt, nth 2);
+                (IR.EProject (evar vv loc, 1, loc), vt, nth 3);
+              ]
+              k)
+      else
+        match_option cx env mode loc opt pair_ty (fun vv ->
+            match_pat cx env ~fail:(fun () -> fail_expr mode loc)
+              (evar vv loc) pair_ty (nth 2) k)
   | _ -> (
       (* Script parameter. *)
       match List.assoc_opt name cx.st.an.C.script_params with
@@ -1243,6 +1949,23 @@ and lower_foldl_list cx env mode (goal : A.goal) args k =
         | Some i -> i
         | None -> lerr clo.A.tloc (Printf.sprintf "step predicate %s/%d has no output argument" name arity)
       in
+      (* Inside a tree arm, a foldl_list over a child-list field folds
+         the TfChildList binder with the step specialized. *)
+      (match (cx.tree, p.C.p_step_tree) with
+      | Some ctx, Some tk
+        when tk = (ctx.tpred.C.p_name, ctx.tpred.C.p_arity) -> (
+          match lst.A.t with
+          | A.Var lv -> (
+              match List.assoc_opt lv ctx.tlist with
+              | Some binder ->
+                  lower_tree_fold cx env mode goal ctx p binder extra v0 v k
+              | None ->
+                  lerr ~code:"CLOG-E3202" lst.A.tloc
+                    "foldl_list in a tree clause must fold a child-list field variable")
+          | _ ->
+              lerr ~code:"CLOG-E3202" lst.A.tloc
+                "foldl_list in a tree clause must fold a child-list field variable")
+      | _ ->
       let acc_ty = pred_ty cx p oi in
       let ety = match list_coll_ty cx env lst with IR.TList t -> t | _ -> IR.TOpaqueData in
       let acc = fresh cx.st "fa" and idx = fresh cx.st "fi" and el = fresh cx.st "fe" in
@@ -1264,7 +1987,7 @@ and lower_foldl_list cx env mode (goal : A.goal) args k =
               fold_pred = None; fold_body = body },
             loc )
       in
-      match_pat cx env ~fail:(fun () -> fail_expr mode loc) fold acc_ty v k
+      match_pat cx env ~fail:(fun () -> fail_expr mode loc) fold acc_ty v k)
   | _ -> lerr loc "foldl_list/4 takes (Step, List, V0, V)"
 
 (* [between/3]: bounded integer range (EForRange) in existential
@@ -1339,7 +2062,7 @@ and lower_existential cx env mode (goal : A.goal) rest final =
 (* ------------------------------------------------------------------ *)
 
 let entry_body st (e : C.entry) : IR.expr =
-  let cx = { st; cid = e.C.e_cid } in
+  let cx = { st; cid = e.C.e_cid; tree = None } in
   let clause = e.C.e_clause in
   let loc = clause.A.cloc in
   let env0 =
@@ -1372,7 +2095,9 @@ let entry_body st (e : C.entry) : IR.expr =
   wrap_subject (lower_goals cx env1 (Req ty_unit) clause.A.body (fun _ -> IR.EUnit loc))
 
 let to_program ?(check_policy = IR.Strict_lengths) (an : C.analysis) =
-  let st = { an; fns = []; memo = Hashtbl.create 16; n = 0 } in
+  let st =
+    { an; fns = []; memo = Hashtbl.create 16; n = 0; specn = 0; meta_sub = None }
+  in
   try
     let entries = an.C.entries in
     let body =

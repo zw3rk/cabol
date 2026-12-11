@@ -80,6 +80,18 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Wave 4b-2c unlock battery: EFoldTree tree predicates, byte comparisons,
+; ledger collections/list ops, static meta-predicate specialization.
+(test
+ (name test_clog_wave4b)
+ (modules test_clog_wave4b)
+ (libraries clog_support cabol.cardalog cabol.backend cabol.common cabol.kernel
+  cabol.uplc ounit2 zarith unix)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Midnight offline check routes through the cardalog executable.
 (test
  (name test_clog_midnight_cli)

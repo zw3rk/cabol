@@ -18,7 +18,7 @@ let dynamic_db_names =
   [ "assert"; "asserta"; "assertz"; "retract"; "retractall"; "abolish" ]
 
 let meta_call_names =
-  [ "call"; "findall"; "bagof"; "setof"; "forall"; "aggregate_all"; "apply" ]
+  [ "findall"; "bagof"; "setof"; "forall"; "aggregate_all"; "apply" ]
 
 let legacy_dsl_words = [ "FACT"; "RULE"; "THRESHOLD" ]
 
@@ -102,7 +102,7 @@ let infix_op = function
   | ":-" -> Some (1200, Xfx)
   | "->" -> Some (1050, Xfy)
   | "=" | "\\=" | "==" | "\\==" | "is" | "=:=" | "=\\=" | "<" | ">" | "=<"
-  | ">=" ->
+  | ">=" | "@<" | "@=<" | "@>" | "@>=" ->
       Some (700, Xfx)
   | "+" | "-" -> Some (500, Yfx)
   | "*" | "/" | "//" | "mod" | "rem" | "div" -> Some (400, Yfx)
@@ -212,7 +212,18 @@ and parse_primary st ~max ~in_arg =
               let e = cur st in
               advance st;
               (A.mk_term (span_of t.L.loc e.L.loc) (A.List (List.rev (a :: acc))), 0)
-          | L.Bar -> syntax_error st "list tails `|` are not supported"
+          | L.Bar ->
+              advance st;
+              let tail = parse_term st ~max:1200 ~in_arg:true in
+              expect st L.Rbracket "the `]` closing the list tail";
+              let elems = List.rev (a :: acc) in
+              let rec chain = function
+                | [] -> tail
+                | h :: rest ->
+                    let tl = chain rest in
+                    A.mk_term (span_of h.A.tloc tl.A.tloc) (A.Cons (h, tl))
+              in
+              (chain elems, 0)
           | _ -> syntax_error st "expected `,` or `]` in list"
         in
         go []
@@ -261,6 +272,10 @@ let cmp_of = function
   | "<" -> Some A.Lt
   | "=:=" -> Some A.Num_eq
   | "=\\=" -> Some A.Num_ne
+  | "@>=" -> Some A.BGe
+  | "@=<" -> Some A.BLe
+  | "@>" -> Some A.BGt
+  | "@<" -> Some A.BLt
   | _ -> None
 
 let rec goal_of_term (t : A.term) : A.goal =
@@ -271,7 +286,7 @@ let rec goal_of_term (t : A.term) : A.goal =
   | A.Var _ ->
       fail_at Nongoal.meta_call t.A.tloc
         "a variable cannot be a goal (meta-call is not CardaLog)"
-  | A.Int _ | A.Str _ | A.List _ ->
+  | A.Int _ | A.Str _ | A.List _ | A.Cons _ ->
       fail_at "CLOG-E1002" t.A.tloc "this term is not a goal"
   | A.Cmp (",", _) -> fail_at "CLOG-E1002" t.A.tloc "nested conjunction"
   | A.Cmp (";", [ a; b ]) -> mk (A.Or (goals_of_term_exn a, goals_of_term_exn b))
