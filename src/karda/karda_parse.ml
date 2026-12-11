@@ -84,6 +84,12 @@ and cond_start st =
 and term st : expr =
   let t = peek st in
   match t.tok with
+  | T_verb "|" when (peek2 st).tok = T_colon ->
+      (* [|: xs]: list reverse (the K [|:] verb). *)
+      advance st;
+      advance st;
+      let x = term st in
+      Monad ("|:", x, join t.sp (span_of x))
   | T_verb v when not (cond_start st) -> (
       advance st;
       match (peek st).tok with
