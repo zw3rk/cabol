@@ -45,13 +45,16 @@
      Battery rows: acc-close-signed-no-beacon,
      acc-close-script-approved, acc-close-beacon-mint,
      acc-close-beacon-withdraw, acc-close-no-stake,
-     rej-close-unsigned-writer, rej-close-missing-beacon,
-     rej-close-active-datum, rej-close-own-input-missing.
+     rej-close-unsigned-writer, rej-close-stake-without-inline,
+     rej-close-missing-beacon, rej-close-active-datum,
+     rej-close-own-input-missing.
    - PurchaseContract (:83-109): a ProposalDatum (:93-99) and
      TxRedeemerOf(Mint(active_beacon_policy_id)) equal to
      PurchaseExecuteOrCloseExpired(proposal_beacon_policy_id)
-     (:104-108). Battery rows: acc-purchase-beacon,
-     rej-purchase-no-beacon, rej-purchase-wrong-redeemer,
+     (:104-108), the beacon redeemer being
+     PurchaseExecuteOrCloseExpired Constr 0. Battery rows:
+     acc-purchase-beacon, rej-purchase-no-beacon,
+     rej-purchase-wrong-redeemer, rej-purchase-beacon-tag1,
      rej-purchase-active-datum.
    - ExecuteContract (:111-144): an ActiveDatum (:129-135) and the
      same Mint(active_beacon) redeemer equality (:139-143). Battery
@@ -142,9 +145,11 @@ begin
 end;
 
 { utils.staking_credential_approves (utils.ak:60-77) over the spent
-  input's address: no staking credential approves, a staking pubkey
-  must appear among the signatories, any other staking credential
-  must be a key of TxWithdrawals. }
+  input's address: no staking credential approves; the stake field is
+  Some(Inline(credential)) (Option Constr 0 wrapping StakeCredential
+  Constr 0), unwrapped here before branching on the inner credential:
+  a staking pubkey must appear among the signatories, any other
+  staking credential must be a key of TxWithdrawals. }
 function WriterApproves(const Tx: TTxInfo; const Addr: Data): Boolean;
 var
   A    : TAddress;
@@ -164,13 +169,17 @@ begin
     Cred := NthField(Stake, 0);
     if UnConstrTag(Cred) = 0 then
     begin
-      for S in Tx.Signatories do
-        if S = UnBData(NthField(Cred, 0)) then Ok := true
-    end;
-    if UnConstrTag(Cred) <> 0 then
-    begin
-      for E in Tx.Withdrawals do
-        if E.Key = Cred then Ok := true
+      Cred := NthField(Cred, 0);
+      if UnConstrTag(Cred) = 0 then
+      begin
+        for S in Tx.Signatories do
+          if S = UnBData(NthField(Cred, 0)) then Ok := true
+      end;
+      if UnConstrTag(Cred) <> 0 then
+      begin
+        for E in Tx.Withdrawals do
+          if E.Key = Cred then Ok := true
+      end
     end
   end;
   WriterApproves := Ok
@@ -306,7 +315,7 @@ begin
           redeemer carrying this datum's proposal policy id. }
         require(UnConstrTag(DD) = 0);
         PD := DD as TProposal;
-        Req := ConstrData(1, Cons(BData(PD.ProposalPolicy), Nil));
+        Req := ConstrData(0, Cons(BData(PD.ProposalPolicy), Nil));
         require(MintRedeemerIs(Ctx.TxInfo, PD.ActivePolicy, Req));
         accept
       end;
@@ -315,7 +324,7 @@ begin
         { ExecuteContract: ActiveDatum and the same beacon equality. }
         require(UnConstrTag(DD) = 1);
         AD := DD as TActive;
-        Req := ConstrData(1, Cons(BData(AD.ProposalPolicy), Nil));
+        Req := ConstrData(0, Cons(BData(AD.ProposalPolicy), Nil));
         require(MintRedeemerIs(Ctx.TxInfo, AD.ActivePolicy, Req));
         accept
       end;
@@ -340,7 +349,7 @@ begin
         require(WriterApproves(Ctx.TxInfo, OwnAddr));
         if TokensPresent(OwnOut, AD.ActivePolicy) then
         begin
-          Req := ConstrData(1, Cons(BData(AD.ProposalPolicy), Nil));
+          Req := ConstrData(0, Cons(BData(AD.ProposalPolicy), Nil));
           require(MintRedeemerIs(Ctx.TxInfo, AD.ActivePolicy, Req))
         end;
         accept

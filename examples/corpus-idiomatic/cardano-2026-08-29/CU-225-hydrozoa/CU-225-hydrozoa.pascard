@@ -61,7 +61,8 @@
 
     The Tally arm pairs the own box with the single other same-address
     input (rows acc-tally-continuing, acc-tally-removed,
-    rej-tally-no-other-input; :405-413), selects continuing/removed by
+    acc-tally-other-input-first, rej-tally-no-other-input; :405-413),
+    selects continuing/removed by
     the TallyRedeemer (:416-428), requires one shared non-ADA token
     identity (row rej-tally-token-mismatch; :432-434) and the key/link
     chain removed.key > continuing.key and == continuing.link (row
@@ -297,12 +298,15 @@ begin
   BeaconSingleton := TBeacon(Name, (Count = 1) and (Qty = 1) and (Slice(0, 4, Name) = Prefix))
 end;
 
-{ the inline datum of a raw TxOut, or the raw option itself when absent
-  (a datum decode of Constr 1 [] then fails closed). }
+{ the inline datum of a raw TxOut: the Plutus V3 OutputDatum field is
+  NoOutputDatum Constr 0, OutputDatumHash Constr 1, OutputDatum
+  Constr 2 [datum]; only Constr 2 unwraps, anything else rides as the
+  raw option itself (a datum decode of it then fails closed). }
 function InlineDatumOf(const R : TRawOut): Data;
 begin
   case R.Datum of
-    constr 0 (D : Data): InlineDatumOf := D;
+    constr 2 (D : Data): InlineDatumOf := D;
+    constr 0: InlineDatumOf := R.Datum;
     constr 1: InlineDatumOf := R.Datum
   end
 end;
@@ -568,28 +572,26 @@ begin
             end;
           Tally(T0):
             begin
-              { own + other inputs (:405-413) }
+              { own + other inputs (:405-413): two passes, so the
+                other input is found wherever it sits in tx.inputs }
               OwnFound := 0;
               OtherFound := 0;
               for In in Ctx.TxInfo.Inputs do
-              begin
                 if OwnFound = 0 then
-                begin
                   if In.OutRef = Spend.TxOutRef then
                   begin
                     OwnFound := 1;
                     OwnRef := In.OutRef;
                     TmpData := In.Output; OwnRaw := TmpData as TRawOut
-                  end
-                end
-                else if In.OutRef <> Spend.TxOutRef then
+                  end;
+              for In in Ctx.TxInfo.Inputs do
+                if In.OutRef <> Spend.TxOutRef then
                   if In.Output.Address = OwnRaw.Address then
                   begin
                     OtherFound := OtherFound + 1;
                     OtherRef := In.OutRef;
                     TmpData := In.Output; OtherRaw := TmpData as TRawOut
-                  end
-              end;
+                  end;
               require(OwnFound = 1);
               require(OtherFound = 1);
               case T0 of

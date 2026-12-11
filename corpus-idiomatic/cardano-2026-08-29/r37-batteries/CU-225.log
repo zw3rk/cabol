@@ -2,7 +2,7 @@ battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-225.json
 unit: CU-225-hydrozoa  corpus-row: CC-0225
 oracle: {"repo": "cardano-hydrozoa/hydrozoa", "commit": "c75b9d7c06272020edd5bc61e95e7de64da0456d", "path": "cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala", "fetched_blob_sha256": "ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878", "note": "w4c FAITHFUL: verdicts from an independent Python transcription of DisputeResolutionValidator.spend all four arms (DisputeResolutionScript.scala:151-631) with onlyNonAdaAsset/containsCurrencySymbol (ValueExtensions.scala:19-75), findRegimeReference (RuleBasedTreasuryScript.scala:145-160) and maxVote (:633-650); ed25519 keys/signatures generated with PyNaCl over a Python serialiseData(SEC) encoding, cross-checked by the artifact Serialise+VerifyEd25519 legs; SOURCE.md sha256 verified"}
 claim: FAITHFUL
-cli: ./_build/default/src/pascard/pascard_main.exe
+cli: _build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: HydrozoaDisputeResolution
@@ -15,7 +15,7 @@ compile default exit=0
   warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x14 (post-opt x7, pre-opt x7); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 663 substitutions
+  CPS optimizations: 661 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-vote-awaiting-signed                   expect=accept default=accept o1=accept OK
@@ -30,6 +30,8 @@ row acc-tally-continuing                       expect=accept default=accept o1=a
   why: accept: Tally Continuing pairs own continuing box (key 0, link 2) with the single other same-address input (key 2) (DisputeResolutionScript.scala:405-443), token identity matches (:432-434), no third HEADMP input (:448-456), Unresolved treasury headMp (:485-492) and regime disputeId (:493-496) match, validity start >= deadlineVoting (:498-505), continuing output holds combined tokens and ADA >= cont + max(0, rem - fee) (:512-526), output datum is maxVote (Voted minor 2 wins, :537-542, :633-650) with grafted link and preserved key (:544-548)
 row acc-tally-removed                          expect=accept default=accept o1=accept OK
   why: accept: Tally Removed swaps roles so the non-own box continues (DisputeResolutionScript.scala:423-428); every other Tally leg as in acc-tally-continuing
+row acc-tally-other-input-first                expect=accept default=accept o1=accept OK
+  why: accept: same Tally(Continuing) transaction as acc-tally-continuing with the other ballot-box input first in tx.inputs; ownInput is found by outRef and otherInput by same-address scan regardless of order (DisputeResolutionScript.scala:405-413)
 row acc-resolve-treasury-spent                 expect=accept default=accept o1=accept OK
   why: accept: a spent treasury input holds exactly one HEADMP token, the CIP-67 beacon at quantity 1 (DisputeResolutionScript.scala:558-572), its datum is Unresolved (:575-579) and headMp matches the vote input (:584)
 row acc-abstain-peer-signed                    expect=accept default=accept o1=accept OK
@@ -118,6 +120,6 @@ row rej-abstain-output-status-voted            expect=reject default=reject o1=r
   why: reject: output datum voteStatus is not Abstain (DisputeResolutionScript.scala:626-629)
 row rej-abstain-cospent-box                    expect=reject default=reject o1=reject OK
   why: reject: a second spent input carries the head policy by containsCurrencySymbol (DisputeResolutionScript.scala:593-601)
-rows_tested=50 accepts_matched=8 rejects_matched=42
+rows_tested=51 accepts_matched=9 rejects_matched=42
 
 RESULT: CLAIM-VERIFIED FAITHFUL

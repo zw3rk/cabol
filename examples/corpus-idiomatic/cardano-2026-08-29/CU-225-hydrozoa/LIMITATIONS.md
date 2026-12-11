@@ -26,7 +26,7 @@ Lane uncertainties for the reviewer: 1) WS-HEAD-MULTISIG-SCRIPT pins the regime 
 
 - FAITHFUL (lane w4c, 2026-12-11): the open-world PasCard artifact decides
   all four DisputeRedeemer arms exactly as the pinned source, value-proven
-  on the 50-row battery r37-batteries/CU-225.json (8 accepts, 42 rejects,
+  on the 51-row battery r37-batteries/CU-225.json (9 accepts, 42 rejects,
   default and -O1, pinned pluc). Vote: single-box bound (rows
   acc-vote-awaiting-signed, rej-vote-cospent-box), phase ladder (rows
   acc-vote-ratchet-from-voted, acc-vote-ratchet-from-abstain,
@@ -47,7 +47,8 @@ Lane uncertainties for the reviewer: 1) WS-HEAD-MULTISIG-SCRIPT pins the regime 
   rej-vote-output-status-awaiting, rej-vote-output-minor-mismatch,
   rej-vote-output-commitment-mismatch, rej-vote-output-key-mismatch).
 - Tally: pair selection and Continuing/Removed roles (rows
-  acc-tally-continuing, acc-tally-removed, rej-tally-no-other-input),
+  acc-tally-continuing, acc-tally-removed, acc-tally-other-input-first,
+  rej-tally-no-other-input),
   token identity (row rej-tally-token-mismatch), key/link chain (row
   rej-tally-key-link-mismatch), third-input exclusion (row
   rej-tally-third-input), finite validity start (rows

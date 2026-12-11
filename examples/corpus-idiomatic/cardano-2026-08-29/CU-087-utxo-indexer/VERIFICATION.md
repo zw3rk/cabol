@@ -84,3 +84,7 @@
 ## Wave 4c FAITHFUL (lane w4c-trees-ho, 2026-12-11)
 
 - pascard: `scripts/test/pascard/run_battery.py r37-batteries/CU-087.json --cli _build/default/src/pascard/pascard_main.exe --pluc <pinned pluc>`: RESULT CLAIM-VERIFIED FAITHFUL, rows_tested=36 accepts_matched=11 rejects_matched=25 at default and -O1; new mode-1 rows acc-with-redeemer-two-pairs through rej-with-redeemer-malformed-spend-redeemer match.
+- pascard Gate 4c fix (BF-13): the script_redeemers fold now keeps
+  Spend-purpose (Constr 1) redeemers and invokes the Coerce callback;
+  rows_tested=37 accepts_matched=11 rejects_matched=26 at default and
+  -O1, with rej-with-redeemer-mint-purpose-not-spend rejecting.

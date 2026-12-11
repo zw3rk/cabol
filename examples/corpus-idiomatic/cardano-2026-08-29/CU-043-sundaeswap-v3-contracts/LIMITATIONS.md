@@ -84,12 +84,13 @@ Lane uncertainties for the reviewer: License recorded exactly `unknown` per the 
   pool id and the bounded-`for` is_sqrt (acc-createpool-token-pair,
   acc-createpool-ada-pair; rej-createpool-lp-not-sqrt,
   rej-createpool-assets-unordered, rej-createpool-fee-too-low,
-  rej-createpool-wrong-identifier), MintLP (acc-mintlp-valid;
+  rej-createpool-wrong-identifier, rej-createpool-stake-without-inline),
+  MintLP (acc-mintlp-valid;
   rej-mintlp-nft-minted) and BurnPool (acc-burnpool-valid;
   rej-burnpool-extra-mint); other purposes reject
   (rej-purpose-certifying).
-- Battery refs: r37-batteries/CU-043.json (34 rows: 17 accepts,
-  17 rejects; runner reports CLAIM-VERIFIED FAITHFUL at default and
+- Battery refs: r37-batteries/CU-043.json (35 rows: 17 accepts,
+  18 rejects; runner reports CLAIM-VERIFIED FAITHFUL at default and
   -O1 under the pinned pluc) plus CU-043.params.json and CU-043.log.
 - Disclosed: the separate `manage` stake validator (the withdraw-0
   rewarding script, pool.ak:702-871, with the multisig walk) is a

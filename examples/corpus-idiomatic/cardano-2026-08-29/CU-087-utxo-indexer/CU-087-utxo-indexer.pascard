@@ -53,7 +53,8 @@
     end check (:130). Rows acc-with-redeemer-two-pairs,
     acc-with-redeemer-ignores-nonstake-and-withdraw, rej-with-redeemer-leftover-script-redeemer,
     rej-with-redeemer-too-many-indices, rej-with-redeemer-index-not-script-input,
-    rej-with-redeemer-indices-descending and rej-with-redeemer-malformed-spend-redeemer
+    rej-with-redeemer-indices-descending, rej-with-redeemer-malformed-spend-redeemer and
+    rej-with-redeemer-mint-purpose-not-spend
     accept or reject exactly as the source does; every no_redeemer battery
     row continues to match.
 
@@ -132,12 +133,16 @@ function CollectScriptRedeemers(const Tx: TTxInfo; const Hash: Bytes;
 var
   Acc: list of Data;
   E: Entry;
+  Coerced: TCoerced;
 begin
   Acc := Nil;
   for E in Tx.Redeemers do
-    if UnConstrTag(E.Key) = 0 then
-      if IsScriptCred((E.Value as TCoerced).Cred, Hash) then
-        Acc := Cons((E.Value as TCoerced).V, Acc);
+    if UnConstrTag(E.Key) = 1 then
+    begin
+      Coerced := Coerce(E.Value);
+      if IsScriptCred(Coerced.Cred, Hash) then
+        Acc := Cons(Coerced.V, Acc)
+    end;
   CollectScriptRedeemers := ListRev(Acc)
 end;
 
