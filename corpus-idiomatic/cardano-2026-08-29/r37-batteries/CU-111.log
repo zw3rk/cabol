@@ -1,13 +1,13 @@
-battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-111.json
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-111.json
 unit: CU-111-opshin-example-simple-script  corpus-row: CC-0111
-oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/simple_script.py", "fetched_blob_sha256": "768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c", "note": "w3d2 PARTIAL: verdicts hand-derived from the pinned simple_script.py validate_script (:54-108) and validator (:113-116) for the Script tree in CU-111.params.json: RequireAllOf[RequireMOf(2,[Sig a,Sig b,Sig c]), RequireAnyOf[RequireAfter(1000), RequireAllOf[Sig d, RequireBefore(5000)]]] with a=11.., b=22.., c=33.., d=44.. (28 bytes each); the artifact was not run to derive them (SOURCE.md sha256 verified)"}
-claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/simple_script.py", "fetched_blob_sha256": "768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c", "note": "w4c FAITHFUL: verdicts hand-derived from the pinned simple_script.py validate_script (:54-108) and validator (:113-116) for the Script tree in CU-111.params.json: RequireAllOf[RequireMOf(2,[Sig a,Sig b,Sig c]), RequireAnyOf[RequireAfter(1000), RequireAllOf[Sig d, RequireBefore(5000)]]] with a=11.., b=22.., c=33.., d=44.. (28 bytes each); the fold is generic over the sidecar tree (depth unbounded), SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: _build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: OpshinExampleSimpleScript
 check exit=0
-  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.pascard
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.pascard
 params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-111.params.json
 params sha256: e89fb9ffeb5a1335d715aa938e018b1cdeec9a3fd1af755bb9fb76be7e3626d7
 params body: {
@@ -22,10 +22,10 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x642 (post-opt x86, pre-opt x556); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x44 (post-opt x26, pre-opt x18); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 297 substitutions
+  CPS optimizations: 55 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-ab-after-closed                        expect=accept default=accept o1=accept OK
@@ -90,4 +90,4 @@ row acc-redeemer-ignored                       expect=accept default=accept o1=a
   why: the redeemer is not read by validator(script, context) (:113-116)
 rows_tested=30 accepts_matched=15 rejects_matched=15
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

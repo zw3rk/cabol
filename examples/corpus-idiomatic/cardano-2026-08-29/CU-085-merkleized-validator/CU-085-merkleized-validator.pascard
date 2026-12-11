@@ -46,17 +46,19 @@
     that decode as neither type. The two wrappers are told apart by the
     redeemer's field count (two or one), a harness dispatch.
 
-    PARTIAL (lane w3f, value-proven, r37-batteries/CU-085.json): PasCard has
-    no positional view of the transaction redeemers map (the map is reachable
-    only through the keyed TxRedeemerOf), so the positional list.at over the
-    redeemers (utils.ak:23) is rendered as the first-match lookup of the
-    purpose Withdraw(Script(staking_validator)): redeemer_index is decoded and
-    ignored. Where the source rejects a wrong, negative or out-of-range index
-    although the entry exists elsewhere, the artifact ACCEPTS (accept-more);
-    rows div-compute-index-points-at-spend, div-compute-index-out-of-range,
-    div-compute-index-negative, div-validation-index-points-at-spend and
-    div-validation-index-negative record exactly that. Every other battery row
-    matches the source verdict at the default level and at -O1.
+    FAITHFUL (lane w4c, value-proven, r37-batteries/CU-085.json at default
+    and -O1 under the pinned pluc): the positional list.at over the
+    transaction redeemers (utils.ak:23) is rendered exactly with MapAt
+    over TxInfo.Redeemers in ledger order, the purpose check is
+    Withdraw(Script(staking_validator)) equality (utils.ak:24), and the
+    input/output data coercers (:58-59, :86), the computation function
+    (:106) and the validation (:118) are static fn(...) parameters
+    specialized to the harness identity coercers, the source's summation
+    example (:26-35) and the accepting validation. Rows
+    rej-compute-index-points-at-spend, rej-compute-index-out-of-range,
+    rej-compute-index-negative, rej-validation-index-points-at-spend and
+    rej-validation-index-negative reject on the redeemer index alone,
+    exactly as the source does.
 
     Harness, disclosed: the spending shell, the Constr 0 [] unit datum (the
     source declares none), the redeemer-selected export, the identity coercers,
@@ -113,6 +115,115 @@ type
     Cred: TScriptCred;
   end;
 
+{ Harness coercer: the caller-supplied input_data_coercer /
+  output_data_coercer (merkelized-validator.ak:58-59, :86), fixed to the
+  identity. }
+function CoerceIdentity(const D: Data): Data;
+begin
+  CoerceIdentity := D
+end;
+
+{ delegated_compute (merkelized-validator.ak:53-77): the redeemer pair at
+  redeemer_index must be keyed Withdraw(Script(staking_validator))
+  (utils.ak:18-26) and decode as the two-field ComputationRedeemer
+  (:61-67); the coerced input_arg must equal function_input (:73) and the
+  coerced result is returned (:76, checked by the caller). }
+function DelegatedCompute(const Tx: TTxInfo; const Ri: Integer;
+  const Hash: Bytes; const Fi: Data;
+  const InC: fn(d: Data): Data; const OutC: fn(d: Data): Data): Boolean;
+var
+  Want: TWithdrawPurpose;
+  Ok: Boolean;
+  Coerced: Data;
+begin
+  Ok := false;
+  Coerced := Fi;
+  Want := TWithdrawPurpose(TScriptCred(Hash));
+  case MapAt(Tx.Redeemers, Ri) of
+    Some(E):
+      if UnConstrTag(E.Key) = 2 then
+        if UnConstrTag(E.Value) = 0 then
+          if Length(UnConstrFields(E.Value)) = 2 then
+            begin
+              Coerced := OutC((E.Value as TComputationRedeemer).Result);
+              if ((E.Key as TWithdrawPurpose) = Want)
+                and (InC((E.Value as TComputationRedeemer).InputArg) = Fi) then
+                Ok := (Coerced = Coerced)
+              else
+                Ok := false
+            end
+          else
+            Ok := false
+        else
+          Ok := false
+      else
+        Ok := false;
+    None: Ok := false
+  end;
+  DelegatedCompute := Ok
+end;
+
+{ delegated_validation (merkelized-validator.ak:81-99): a
+  ValidationRedeemer (:88) whose coerced input_arg equals function_input
+  (:94-98). }
+function DelegatedValidation(const Tx: TTxInfo; const Ri: Integer;
+  const Hash: Bytes; const Fi: Data;
+  const InC: fn(d: Data): Data): Boolean;
+var
+  Want: TWithdrawPurpose;
+  Ok: Boolean;
+begin
+  Ok := false;
+  Want := TWithdrawPurpose(TScriptCred(Hash));
+  case MapAt(Tx.Redeemers, Ri) of
+    Some(E):
+      if (UnConstrTag(E.Key) = 2) and (UnConstrTag(E.Value) = 0)
+        and (Length(UnConstrFields(E.Value)) = 1) then
+          Ok := ((E.Key as TWithdrawPurpose) = Want)
+            and (InC((E.Value as TValidationRedeemer).InputArg) = Fi)
+      else
+        Ok := false;
+    None: Ok := false
+  end;
+  DelegatedValidation := Ok
+end;
+
+{ The source's summation example (:26-35): sum a List<Int>. }
+function SumInts(const Xs: Data): Integer;
+var
+  X: Data;
+  S: Integer;
+begin
+  S := 0;
+  for X in UnListData(Xs) do
+    S := S + UnIData(X);
+  SumInts := S
+end;
+
+{ computation_withdrawal_wrapper (:104-111) with the function as a static
+  callback parameter. }
+function ComputationWrapper(const Rd: Data;
+  const F: fn(x: Data): Integer): Boolean;
+begin
+  ComputationWrapper :=
+    UnIData((Rd as TComputationRedeemer).Result)
+      = F((Rd as TComputationRedeemer).InputArg)
+end;
+
+{ Harness validation for validation_withdrawal_wrapper (:116-121): accept. }
+function AcceptData(const A: Data): Boolean;
+begin
+  AcceptData := true
+end;
+
+{ validation_withdrawal_wrapper (:116-121) with the validation as a static
+  callback parameter. }
+function ValidationWrapper(const Rd: Data;
+  const V: fn(a: Data): Boolean): Boolean;
+begin
+  ValidationWrapper := V((Rd as TValidationRedeemer).InputArg)
+end;
+
 var
   Spend : TSpendingScript;
   Rew   : TRewardingScript;
@@ -121,8 +232,6 @@ var
   Y     : Data;
   NFields : Integer;
   WRed  : Data;
-  X     : Data;
-  Sum   : Integer;
 
 begin
   P := TWithdrawPurpose(TScriptCred(StakingValidator));
@@ -130,29 +239,15 @@ begin
     Spending:
       begin
         Spend := Ctx.ScriptInfo as TSpendingScript;
+        require(UnConstrTag(Ctx.Redeemer as Data) <= 1);
         D := Ctx.Redeemer as TDelegRed;
         case D of
-          { delegated_compute (:53-77): the redeemer pair for the staking
-            validator (utils.ak:18-26) must be a ComputationRedeemer (:61)
-            whose input_arg, passed through the harness identity coercer,
-            equals function_input (:73); output_data_coercer is the harness
-            identity, so any result is returned. The positional lookup is
-            the first-match purpose lookup, the index is not honoured
-            (disclosed divergence). }
           DelegatedCompute(Fi, Ri):
-            case TxRedeemerOf(Ctx.TxInfo, P) of
-              Some(Rd):
-                require((Rd as TComputationRedeemer).InputArg = Fi);
-              None: reject
-            end;
-          { delegated_validation (:81-99): a ValidationRedeemer (:88) whose
-            input_arg equals function_input (:98). }
+            require(DelegatedCompute(Ctx.TxInfo, Ri, StakingValidator, Fi,
+              CoerceIdentity, CoerceIdentity));
           DelegatedValidation(Fi, Ri):
-            case TxRedeemerOf(Ctx.TxInfo, P) of
-              Some(Rd):
-                require((Rd as TValidationRedeemer).InputArg = Fi);
-              None: reject
-            end
+            require(DelegatedValidation(Ctx.TxInfo, Ri, StakingValidator, Fi,
+              CoerceIdentity))
         end;
         accept
       end;
@@ -169,15 +264,10 @@ begin
         NFields := Length(UnConstrFields(WRed));
         require((NFields = 1) or (NFields = 2));
         Y := WRed;
-        Sum := 0;
         if NFields = 2 then
-        begin
-          for X in UnListData((WRed as TComputationRedeemer).InputArg) do
-            Sum := Sum + UnIData(X);
-          require(UnIData((WRed as TComputationRedeemer).Result) = Sum)
-        end
+          require(ComputationWrapper(WRed, SumInts))
         else
-          Y := (WRed as TValidationRedeemer).InputArg;
+          require(ValidationWrapper(WRed, AcceptData));
         accept
       end
   end

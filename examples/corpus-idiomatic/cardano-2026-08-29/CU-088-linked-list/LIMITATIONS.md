@@ -82,12 +82,40 @@ Lane uncertainties for the reviewer: Purpose token: I recorded 'spending/minting
 - Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-field.abas (ABA-08), ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-function-helper.abas (ABA-20), ABA-20-function-ok.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-21-validity-end-fence.abas (ABA-21).
 
 ## karda
-
-- Wave 3f (PARTIAL, 2026-12-09): the library declares no validator (2022 lines, ~15 public helpers), so the verdict oracle is the pin's own example instance, validators/examples/linked-list.ak: one multi-purpose validator parameterized by the init nonce out-ref (:65), its list NFT policy equal to its own script hash, `root_key` empty and the node prefix NODE. Rendered as `PlutusV3.dispatch[PlutusV3.spending[SR; spendLogic]; PlutusV3.minting[MR; mintLogic]]` with the nonce as a `PlutusV3.param[`data]` from the `--params` sidecar r36-batteries/CU-088-linked-list.params.json; the Element datum (linked-list.ak:460-478), the redeemers (:45-60) are strict `PlutusV3.constr`/`variant`/`option` codecs; every other purpose rejects (else, :220-222).
-- Rendered legs: spend PermitListStateTransition (:150-170) with spend_for_adding_or_removing_an_element (linked-list.ak:1193-1199: a token entry under the policy exists in `tx.mint.pol`); spend UpdateRootData (:172-216) with spend_for_updating_elements_data (linked-list.ak:1216-1318: the double-satisfaction guard :1237, the singular one_to_one out-ref and index expects, the authentic-element reads of internal.ak:29-55 and utils.ak:93-110 stated with nested `PlutusV3.mapFold` probes over the decoded value map, no reference script on the continuation :1484, address/NFT/link preserved :1267-1269, Root stays Root under the empty root key :1275-1278, version + 1, lovelace non-decreasing, and a Node update fails the callback's None check); mint Init (:68-102) with init (linked-list.ak:519-559) and is_only_mint_under_policy (internal.ak:66-86): nonce consumed, the selected output an authentic singleton at the own credential with Root datum {version 0, link None}, exactly the root NFT minted under the policy.
-- Surface hole and unstated legs (disclosed, fail-closed): the InsertAscending mint arm (:104-137) runs insert_ascending (linked-list.ak:648-664) through insert_ordered and common_insertion_validations (:1808-2020) over the stateful single-anchor fold validate_singular_authentic_input (:1552-1620: a foldr with a found-state accumulator that also rejects a second singleton list input) plus the neighbour-key ordering (internal.ak:96-117); it is not stated, so an InsertAscending mint rejects where the instance accepts a valid insertion (the two diff-insert-ascending rows are disclosed DIFFs, expect = original accept, artifact = reject). No missing construct is claimed for it: the fold could be stated with the available forms and was left out for scope. insert_descending, append_unordered, prepend_unordered, remove, fold_from_root, deinit, get_*_element_info, the nested and advanced modules are not instantiated by the example and are not rendered.
-- The authentic-element value probe checks the ADA policy is present once with a non-empty inner map, and reads the lovelace with `PlutusV3.valueLovelace` (the quantity under the empty name), where utils.ak:101-103 takes the head of the ADA inner map; the two agree on every canonical ledger value.
-- Net acceptance relation: 54-row original-shaped battery, 11 original accepts, 43 original rejects, 52 MATCH + 2 disclosed DIFFs. Claim: PARTIAL.
+- FAITHFUL over the pin's example instance (Wave 4c, lane w4c-trees-ho):
+  the library declares no validator (2022 lines, ~15 public helpers), so
+  the verdict oracle is validators/examples/linked-list.ak: one
+  multi-purpose validator parameterized by the init nonce out-ref (:65),
+  its list NFT policy equal to its own script hash, root_key empty and
+  node prefix NODE. Rendered as PlutusV3.dispatch over spending and
+  minting arms (raw-Data redeemer dispatch with explicit tag tests;
+  rewarding/certifying/voting/proposing arms fail closed like the
+  instance else arm, validators/examples/linked-list.ak:220-222) with the
+  nonce as a PlutusV3.param[`data] from the sidecar
+  r36-batteries/CU-088-linked-list.params.json. Every battery row matches
+  the instance verdict at default and -O1 under the pinned pluc
+  (r36-batteries/CU-088-linked-list.json, 60 rows: 12 accepts, 48 rejects).
+- Rendered arms: spend PermitListStateTransition (:150-170) and
+  UpdateRootData (:172-216); mint Init (:68-102) and InsertAscending
+  (:104-137) through insert_ascending (linked-list.ak:648-664),
+  insert_ordered (:1808-1906) and common_insertion_validations
+  (:1910-2020): one authentic anchor input (validate_singular_authentic_input
+  :1552-1620 as a one-candidate mask), continuation preservation, NODE
+  namespace with a 28-byte key (instance :129), exactly-one mint
+  (internal.ak:66-86), Less neighbour ordering (internal.ak:96-117) over
+  byte comparisons. Rows acc-insert-ascending-empty-list,
+  acc-insert-ascending-before-successor and
+  acc-insert-ascending-node-anchor accept;
+  insert-ascending-key-after-successor-rejects,
+  rej-insert-key-not-below-anchor, rej-insert-second-authentic-input,
+  rej-insert-anchor-link-not-new-node, rej-insert-mint-wrong-asset and
+  rej-insert-new-node-datum-root reject.
+- Not instantiated by the example and not rendered: insert_descending,
+  append_unordered, prepend_unordered, remove, fold_from_root, deinit,
+  get_*_element_info, the nested and advanced modules. The
+  authentic-element value probe uses the canonical ADA-first singleton
+  shape (utils.ak:93-110), as before. Earlier PARTIAL history is in git
+  history.
 
 ## cardalog
 

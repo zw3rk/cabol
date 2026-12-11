@@ -1,21 +1,21 @@
-battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C2/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-046.json
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-046.json
 unit: CU-046-sundaeswap-yield-farming-v2-freezer  corpus-row: CC-0046
-oracle: {"repo": "SundaeSwap-finance/sundae-yield-v2", "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4", "path": "contracts/freezer/validators/freezer.ak", "fetched_blob_sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d", "note": "w3f: verdicts derived from freezer.ak can_unlock (:21-33, whole policy = multisig.satisfied(datum.owner, extra_signatories, validity_range) :27-31; StakeDatum :9-12; _r: Void :24). The pinned snapshot carries no lib/, so the sundae/multisig walk (Signature = list.has, AllOf = all, AnyOf = any, AtLeast = counted threshold, Before/After = closure-aware bound compares, non-finite bound False) is read from the same library's aicone copy lib/sundae/multisig.ak:21-63 and the freezer's own compiled blueprint (six constructors); semantics only, off the pinned blob (disclosed)."}
-claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C2/_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "SundaeSwap-finance/sundae-yield-v2", "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4", "path": "contracts/freezer/validators/freezer.ak", "fetched_blob_sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d", "note": "w4c FAITHFUL: verdicts derived from freezer.ak can_unlock (:21-33, whole policy = multisig.satisfied(datum.owner, extra_signatories, validity_range) :27-31; StakeDatum :9-12; _r: Void :24). The pinned snapshot carries no lib/, so the sundae/multisig walk (Signature = list.has, AllOf = all, AnyOf = any, AtLeast = counted threshold, Before/After = closure-aware bound compares, non-finite bound False) is read from the same library's aicone copy lib/sundae/multisig.ak:21-63 and the freezer's own compiled blueprint (six constructors); semantics only, off the pinned blob (disclosed). Children are decoded with the typed owner datum, so an undecodable sibling rejects (rej-anyof-malformed-sibling)"}
+claim: FAITHFUL
+cli: _build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: SundaeswapYieldFarmingV2Freezer
 check exit=0
-  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard-C2/examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.pascard
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.pascard
 compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x496 (post-opt x117, pre-opt x379); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x37 (post-opt x26, pre-opt x11); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 290 substitutions
+  CPS optimizations: 48 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-sig-signed                             expect=accept default=accept o1=accept OK
@@ -54,14 +54,16 @@ row rej-nested-inner-anyof-fails               expect=reject default=reject o1=r
   why: freezer.ak:27-31 (the nested AnyOf has no satisfied child)
 row acc-nested-anyof-allof                     expect=accept default=accept o1=accept OK
   why: freezer.ak:27-31 (AnyOf[AllOf, Signature]: the AllOf branch carries)
-row acc-anyof-short-circuits                   expect=accept default=accept o1=accept OK
-  why: freezer.ak:27-31 (AnyOf stops at the first satisfied child; later children are not decoded)
+row acc-anyof-first-satisfied                  expect=accept default=accept o1=accept OK
+  why: freezer.ak:27-31 (AnyOf: the first child Signature(a1) is signed; the second child Signature(b2) is not, so the count is one and the AnyOf holds)
+row rej-anyof-malformed-sibling                expect=reject default=reject o1=reject OK
+  why: reject: the second AnyOf child is the integer 99, not a MultisigScript; the typed StakeDatum owner cast (freezer.ak:9-12) decodes the whole tree before multisig.satisfied runs (:27-31), so the spend fails regardless of the first satisfied child
 row acc-depth-four-levels                      expect=accept default=accept o1=accept OK
   why: freezer.ak:27-31 (AllOf nested three deep, Signature leaf at level four)
 row rej-depth-four-levels-unsigned             expect=reject default=reject o1=reject OK
   why: freezer.ak:27-31 (the same four-level tree without the signature)
-row div-depth-five-levels-accepts              expect=reject default=reject o1=reject OK
-  why: SOURCE ACCEPTS freezer.ak:27-31 (recursive walk has no depth limit); artifact rejects trees deeper than four levels (static unrolling bound)
+row acc-depth-five-levels                      expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS freezer.ak:27-31 (recursive walk has no depth limit); five nested AllOf around a signed Signature, accepted by the unbounded fold
 row acc-before-closed-equal                    expect=accept default=accept o1=accept OK
   why: freezer.ak:27-31 (Before 100, closed upper 100: 100 <= 100)
 row rej-before-closed-late                     expect=reject default=reject o1=reject OK
@@ -98,6 +100,6 @@ row rej-no-datum                               expect=reject default=reject o1=r
   why: freezer.ak:21-23 (the spend has no datum to decode)
 row rej-purpose-minting                        expect=reject default=reject o1=reject OK
   why: freezer.ak:21-33 (a spending validator never serves the minting purpose)
-rows_tested=40 accepts_matched=17 rejects_matched=22
+rows_tested=41 accepts_matched=18 rejects_matched=23
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

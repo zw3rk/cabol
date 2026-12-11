@@ -1,13 +1,13 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-085.json
 unit: CU-085-merkleized-validator  corpus-row: CC-0085
-oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/merkelized-validator.ak", "fetched_blob_sha256": "249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4", "note": "w3f PARTIAL: verdicts come from the pinned delegated_compute (merkelized-validator.ak:53-77), delegated_validation (:81-99), computation_withdrawal_wrapper (:104-111) and validation_withdrawal_wrapper (:116-121) with get_withdraw_scripts_redeemer_at (utils.ak:142-150), read directly; the harness fixes both data coercers to the identity, the validation function to accept, and the computation function to the source's own summation example (:26-35); the redeemers index is decoded but not honoured (div- rows)"}
-claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/merkelized-validator.ak", "fetched_blob_sha256": "249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4", "note": "w4c FAITHFUL: verdicts come from the pinned delegated_compute (merkelized-validator.ak:53-77), delegated_validation (:81-99), computation_withdrawal_wrapper (:104-111) and validation_withdrawal_wrapper (:116-121) with get_withdraw_scripts_redeemer_at (utils.ak:142-150), read directly; the harness fixes both data coercers to the identity, the validation function to accept, and the computation function to the source's own summation example (:26-35); redeemer_index is honoured exactly"}
+claim: FAITHFUL
+cli: _build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: MerkleizedValidator
 check exit=0
-  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.pascard
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.pascard
 params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-085.params.json
 params sha256: e5420d98cfe642f563f686dd8b3e0a3cb29b5eed53775925aaccd2bd8accaaf7
 params body: {"params": [{"data": "581ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "name": "StakingValidator"}]}
@@ -15,10 +15,10 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x79 (post-opt x13, pre-opt x66); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x85 (post-opt x39, pre-opt x46); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 36 substitutions
+  CPS optimizations: 74 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-compute-matching-input                 expect=accept default=accept o1=accept OK
@@ -47,12 +47,12 @@ row rej-compute-redeemer-wrong-constructor     expect=reject default=reject o1=r
   why: reject: ComputationRedeemer is Constr 0, a Constr 1 value fails the expect (:61-67)
 row rej-compute-redeemer-one-field             expect=reject default=reject o1=reject OK
   why: reject: a one-field Constr 0 lacks result, the two-field expect fails (:61-67)
-row div-compute-index-points-at-spend          expect=accept default=accept o1=accept OK
-  why: SOURCE REJECTS: redeemers[0] is the Spend entry (utils.ak:18-26); the artifact looks the Withdraw(Script(staking_validator)) purpose up by key and ACCEPTS because the entry exists at index 1
-row div-compute-index-out-of-range             expect=accept default=accept o1=accept OK
-  why: SOURCE REJECTS: list.at(redeemers, 1) over a one-entry list is None (utils.ak:23); the artifact ACCEPTS because the entry exists
-row div-compute-index-negative                 expect=accept default=accept o1=accept OK
-  why: SOURCE REJECTS: a negative index is None (utils.ak:23); the artifact ACCEPTS because the entry exists
+row rej-compute-index-points-at-spend          expect=reject default=reject o1=reject OK
+  why: reject: redeemers[0] is the Spend entry (utils.ak:18-26)
+row rej-compute-index-out-of-range             expect=reject default=reject o1=reject OK
+  why: reject: list.at(redeemers, 1) over a one-entry list is None (utils.ak:23)
+row rej-compute-index-negative                 expect=reject default=reject o1=reject OK
+  why: reject: a negative index is None (utils.ak:23)
 row acc-validation-matching-input              expect=accept default=accept o1=accept OK
   why: accept: the ValidationRedeemer's input_arg equals function_input, the function returns True (:88-98)
 row acc-validation-redeemer-at-index-1         expect=accept default=accept o1=accept OK
@@ -67,10 +67,10 @@ row rej-validation-redeemer-not-constr         expect=reject default=reject o1=r
   why: reject: the redeemer is not a ValidationRedeemer record, the typed expect fails (:88)
 row rej-validation-redeemer-no-field           expect=reject default=reject o1=reject OK
   why: reject: a zero-field Constr 0 lacks input_arg, the expect fails (:88)
-row div-validation-index-points-at-spend       expect=accept default=accept o1=accept OK
-  why: SOURCE REJECTS: redeemers[0] is the Spend entry (utils.ak:18-26); the artifact ACCEPTS because the Withdraw entry exists at index 1
-row div-validation-index-negative              expect=accept default=accept o1=accept OK
-  why: SOURCE REJECTS: a negative index is None (utils.ak:23); the artifact ACCEPTS because the entry exists
+row rej-validation-index-points-at-spend       expect=reject default=reject o1=reject OK
+  why: reject: redeemers[0] is the Spend entry (utils.ak:18-26)
+row rej-validation-index-negative              expect=reject default=reject o1=reject OK
+  why: reject: a negative index is None (utils.ak:23)
 row acc-compute-wrapper-sum                    expect=accept default=accept o1=accept OK
   why: accept: result 15 equals the sum 1+2+3+4+5 of the input list, the source's own summation example (:26-35, :108-110)
 row acc-compute-wrapper-empty-list             expect=accept default=accept o1=accept OK
@@ -93,6 +93,6 @@ row rej-malformed-spend-redeemer-unknown-constructor expect=reject default=rejec
   why: reject: harness spend redeemer with an unknown constructor index fails the strict decode
 row rej-non-spending-non-rewarding-purpose     expect=reject default=reject o1=reject OK
   why: reject: harness shell, a Minting purpose fails closed at the dispatch tag
-rows_tested=36 accepts_matched=9 rejects_matched=22
+rows_tested=36 accepts_matched=9 rejects_matched=27
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

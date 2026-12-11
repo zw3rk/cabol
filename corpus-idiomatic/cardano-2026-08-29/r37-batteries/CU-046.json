@@ -7,11 +7,11 @@
   "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4",
   "path": "contracts/freezer/validators/freezer.ak",
   "fetched_blob_sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d",
-  "note": "w3f: verdicts derived from freezer.ak can_unlock (:21-33, whole policy = multisig.satisfied(datum.owner, extra_signatories, validity_range) :27-31; StakeDatum :9-12; _r: Void :24). The pinned snapshot carries no lib/, so the sundae/multisig walk (Signature = list.has, AllOf = all, AnyOf = any, AtLeast = counted threshold, Before/After = closure-aware bound compares, non-finite bound False) is read from the same library's aicone copy lib/sundae/multisig.ak:21-63 and the freezer's own compiled blueprint (six constructors); semantics only, off the pinned blob (disclosed)."
+  "note": "w4c FAITHFUL: verdicts derived from freezer.ak can_unlock (:21-33, whole policy = multisig.satisfied(datum.owner, extra_signatories, validity_range) :27-31; StakeDatum :9-12; _r: Void :24). The pinned snapshot carries no lib/, so the sundae/multisig walk (Signature = list.has, AllOf = all, AnyOf = any, AtLeast = counted threshold, Before/After = closure-aware bound compares, non-finite bound False) is read from the same library's aicone copy lib/sundae/multisig.ak:21-63 and the freezer's own compiled blueprint (six constructors); semantics only, off the pinned blob (disclosed). Children are decoded with the typed owner datum, so an undecodable sibling rejects (rej-anyof-malformed-sibling)"
  },
- "claim": "PARTIAL",
- "disclosure": "PARTIAL: the freezer's whole policy rendered over the full MultisigScript tree (Signature, AllOf, AnyOf, AtLeast, closure-exact Before/After); the recursive walk is unrolled to four levels (static termination bound), trees nested deeper reject where the source accepts (div- rows); multisig library semantics read from the unpinned aicone copy; unit header + LIMITATIONS.md ## pascard (lane w3f); live battery r37-batteries/CU-046.json",
- "reason": "Wave 3f PARTIAL: every row agrees with the source-derived oracle at default and -O1 except the disclosed depth-bound rows",
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; can_unlock (freezer.ak:21-33) is the unbounded EFoldTree catamorphism over the datum owner MultisigScript (Signature/AllOf/AnyOf/AtLeast/Before/After, freezer.ak:27-31) with a strict Void redeemer (:24) and the two-field StakeDatum (:9-12); no depth bound remains (acc-depth-five-levels); see unit header + LIMITATIONS.md ## pascard (lane w4c); live battery r37-batteries/CU-046.json",
+ "reason": "Wave 4c FAITHFUL: the four-level unroll is replaced by the unbounded EFoldTree; every row where the source accepts is accepted and every row where the source rejects is rejected at default and -O1 under the pinned pluc",
  "rows": [
   {
    "name": "acc-sig-signed",
@@ -158,11 +158,19 @@
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 2 [List [Constr 1 [List [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2]]], Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3]]], I 0]]]]))"
   },
   {
-   "name": "acc-anyof-short-circuits",
+   "name": "acc-anyof-first-satisfied",
    "original_verdict": "accept",
    "artifact_verdict": "accept",
    "expect": "accept",
-   "why": "freezer.ak:27-31 (AnyOf stops at the first satisfied child; later children are not decoded)",
+   "why": "freezer.ak:27-31 (AnyOf: the first child Signature(a1) is signed; the second child Signature(b2) is not, so the count is one and the AnyOf holds)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 2 [List [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2]]], I 0]]]]))"
+  },
+  {
+   "name": "rej-anyof-malformed-sibling",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the second AnyOf child is the integer 99, not a MultisigScript; the typed StakeDatum owner cast (freezer.ak:9-12) decodes the whole tree before multisig.satisfied runs (:27-31), so the spend fails regardless of the first satisfied child",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 2 [List [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], I 99]], I 0]]]]))"
   },
   {
@@ -182,11 +190,11 @@
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]]]], I 0]]]]))"
   },
   {
-   "name": "div-depth-five-levels-accepts",
+   "name": "acc-depth-five-levels",
    "original_verdict": "accept",
-   "artifact_verdict": "reject",
-   "expect": "reject",
-   "why": "SOURCE ACCEPTS freezer.ak:27-31 (recursive walk has no depth limit); artifact rejects trees deeper than four levels (static unrolling bound)",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS freezer.ak:27-31 (recursive walk has no depth limit); five nested AllOf around a signed Signature, accepted by the unbounded fold",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 1 [List [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]]]]]], I 0]]]]))"
   },
   {

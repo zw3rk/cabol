@@ -7,11 +7,11 @@
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
   "path": "lib/aiken-design-patterns/merkelized-validator.ak",
   "fetched_blob_sha256": "249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4",
-  "note": "w3f PARTIAL: verdicts come from the pinned delegated_compute (merkelized-validator.ak:53-77), delegated_validation (:81-99), computation_withdrawal_wrapper (:104-111) and validation_withdrawal_wrapper (:116-121) with get_withdraw_scripts_redeemer_at (utils.ak:142-150), read directly; the harness fixes both data coercers to the identity, the validation function to accept, and the computation function to the source's own summation example (:26-35); the redeemers index is decoded but not honoured (div- rows)"
+  "note": "w4c FAITHFUL: verdicts come from the pinned delegated_compute (merkelized-validator.ak:53-77), delegated_validation (:81-99), computation_withdrawal_wrapper (:104-111) and validation_withdrawal_wrapper (:116-121) with get_withdraw_scripts_redeemer_at (utils.ak:142-150), read directly; the harness fixes both data coercers to the identity, the validation function to accept, and the computation function to the source's own summation example (:26-35); redeemer_index is honoured exactly"
  },
- "claim": "PARTIAL",
- "disclosure": "PARTIAL: the spend-side delegated_compute/delegated_validation require a redeemer entry keyed Withdraw(Script(staking_validator)) whose ComputationRedeemer/ValidationRedeemer input_arg equals function_input (:73, :98), rendered exactly except the positional list.at(redeemers, redeemer_index) (utils.ak:147), which is the first-match purpose lookup so a wrong, out-of-range or negative index (source rejects) is accepted when the purpose exists elsewhere (div- rows); the withdrawal-side wrappers are rendered on the Rewarding purpose with the harness functions (summation, accept); spending shell and unit datum harness; LIMITATIONS.md ## pascard; live battery r37-batteries/CU-085.json",
- "reason": "w3f PARTIAL: every non-div row matches the source verdict at default and -O1; disclosed accept-more rows on the positional redeemer index",
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; positional list.at over the redeemers is MapAt in ledger order with the Withdraw(Script(staking_validator)) purpose check (merkelized-validator.ak:53-99, utils.ak:18-26), input/output coercers are static fn parameters specialized to the harness identity, and the staking half runs computation_withdrawal_wrapper (:104-111) with the source summation function (:26-35) and validation_withdrawal_wrapper (:116-121) with the harness accepting validation as fn parameters; see unit header + LIMITATIONS.md ## pascard (lane w4c); live battery r37-batteries/CU-085.json",
+ "reason": "Wave 4c FAITHFUL: MapAt over TxInfo.Redeemers honours redeemer_index exactly (the retired keyed lookup accepted five index-mismatch rows the source rejects); every row matches at default and -O1 under the pinned pluc",
  "rows": [
   {
    "name": "acc-compute-matching-input",
@@ -118,27 +118,27 @@
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5]])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
   },
   {
-   "name": "div-compute-index-points-at-spend",
+   "name": "rej-compute-index-points-at-spend",
    "original_verdict": "reject",
-   "artifact_verdict": "accept",
-   "expect": "accept",
-   "why": "SOURCE REJECTS: redeemers[0] is the Spend entry (utils.ak:18-26); the artifact looks the Withdraw(Script(staking_validator)) purpose up by key and ACCEPTS because the entry exists at index 1",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: redeemers[0] is the Spend entry (utils.ak:18-26)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
   },
   {
-   "name": "div-compute-index-out-of-range",
+   "name": "rej-compute-index-out-of-range",
    "original_verdict": "reject",
-   "artifact_verdict": "accept",
-   "expect": "accept",
-   "why": "SOURCE REJECTS: list.at(redeemers, 1) over a one-entry list is None (utils.ak:23); the artifact ACCEPTS because the entry exists",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: list.at(redeemers, 1) over a one-entry list is None (utils.ak:23)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
   },
   {
-   "name": "div-compute-index-negative",
+   "name": "rej-compute-index-negative",
    "original_verdict": "reject",
-   "artifact_verdict": "accept",
-   "expect": "accept",
-   "why": "SOURCE REJECTS: a negative index is None (utils.ak:23); the artifact ACCEPTS because the entry exists",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a negative index is None (utils.ak:23)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I 15])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 1, I 2, I 3, I 4, I 5], I -1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
   },
   {
@@ -198,19 +198,19 @@
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
   },
   {
-   "name": "div-validation-index-points-at-spend",
+   "name": "rej-validation-index-points-at-spend",
    "original_verdict": "reject",
-   "artifact_verdict": "accept",
-   "expect": "accept",
-   "why": "SOURCE REJECTS: redeemers[0] is the Spend entry (utils.ak:18-26); the artifact ACCEPTS because the Withdraw entry exists at index 1",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: redeemers[0] is the Spend entry (utils.ak:18-26)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0]], I 9), (Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5]])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
   },
   {
-   "name": "div-validation-index-negative",
+   "name": "rej-validation-index-negative",
    "original_verdict": "reject",
-   "artifact_verdict": "accept",
-   "expect": "accept",
-   "why": "SOURCE REJECTS: a negative index is None (utils.ak:23); the artifact ACCEPTS because the entry exists",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a negative index is None (utils.ak:23)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 2 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee]], Constr 0 [List [I 1, I 2, I 3, I 4, I 5]])], Map [], B #abababababababababababababababababababababababababababababababab, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [I 1, I 2, I 3, I 4, I 5], I -1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 []]]]))"
   },
   {

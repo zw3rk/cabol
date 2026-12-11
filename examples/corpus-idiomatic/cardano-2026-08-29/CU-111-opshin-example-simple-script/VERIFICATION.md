@@ -77,3 +77,8 @@
 ## lane 90 r37 provenance
 
 - lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 20 rows, 9 original accepts, 11 original rejects, all MATCH except disclosed DIFFs, 0 ledger-reachable wrong-accepts at both levels.
+
+## Wave 4c FAITHFUL (lane w4c-trees-ho, 2026-12-11)
+
+- pascard: `scripts/test/pascard/run_battery.py r37-batteries/CU-111.json --cli _build/default/src/pascard/pascard_main.exe --pluc <pinned pluc>`: RESULT CLAIM-VERIFIED FAITHFUL, rows_tested=30 accepts_matched=15 rejects_matched=15 at default and -O1; every row (acc-ab-after-closed through acc-redeemer-ignored) matches its source verdict.
+- Depth probe: alternate sidecar with a depth-9 AllOf chain over Sig a compiles and accepts a signed context and rejects an unsigned one under the pinned pluc.

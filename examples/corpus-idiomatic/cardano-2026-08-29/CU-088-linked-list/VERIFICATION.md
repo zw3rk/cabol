@@ -43,7 +43,7 @@
 
 - command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3f karda executable
 - exit: 0 (check), 0 (compile default), 0 (compile -O1)
-- Wave 3f battery: 54-row, 11 original accepts, 43 original rejects, 52 MATCH + 2 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-088-linked-list.log). Rows: 54 tested. Example accept row accept-update-root-version-bump; example reject row reject-update-version-unchanged; disclosed DIFF rows diff-insert-ascending-empty-list-accepts-artifact-rejects and diff-insert-ascending-before-successor-accepts-artifact-rejects. Verdicts were derived from the example instance validators/examples/linked-list.ak and linked-list.ak, internal.ak, utils.ak and singular-utxo-indexer.ak of the same pin.
+- Wave 4c battery: 60-row, 12 original accepts, 48 original rejects, 60 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-088-linked-list.log). Rows: 60 tested. Example accept row accept-update-root-version-bump; example reject row reject-update-version-unchanged; insert accept rows acc-insert-ascending-empty-list and acc-insert-ascending-before-successor. Verdicts were derived from the example instance validators/examples/linked-list.ak and linked-list.ak, internal.ak, utils.ak and singular-utxo-indexer.ak of the same pin.
 
 ## cardalog
 
@@ -90,3 +90,7 @@
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## Wave 4c FAITHFUL (lane w4c-trees-ho, 2026-12-11)
+
+- karda: `KARDA_BIN=_build/default/src/karda/karda_main.exe python3 scripts/test/family/regen_karda_battery_logs.py CU-088-linked-list`: REGEN ok, rows_tested=60 accepts_matched=12 rejects_matched=48, RESULT CLAIM-VERIFIED at default and -O1; acc-insert-ascending-empty-list and rej-insert-second-authentic-input match their instance verdicts.

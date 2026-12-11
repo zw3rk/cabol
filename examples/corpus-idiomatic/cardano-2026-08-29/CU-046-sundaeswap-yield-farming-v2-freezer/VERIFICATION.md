@@ -54,3 +54,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## Wave 4c FAITHFUL (lane w4c-trees-ho, 2026-12-11)
+
+- pascard: `scripts/test/pascard/run_battery.py r37-batteries/CU-046.json --cli _build/default/src/pascard/pascard_main.exe --pluc <pinned pluc>`: RESULT CLAIM-VERIFIED FAITHFUL, rows_tested=41 accepts_matched=18 rejects_matched=23 at default and -O1; acc-depth-five-levels accepts and rej-anyof-malformed-sibling rejects as derived in the battery.

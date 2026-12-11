@@ -45,21 +45,28 @@
 /    an authentic singleton at the own script credential carrying Root
 /    datum ExampleRootState{0} under the empty root key with no link, and
 /    the transaction mints exactly that one root NFT under the policy.
-/ Open surface (disclosed, fail-closed): the instance's InsertAscending arm
-/ (:104-137) runs insert_ascending (:648-664) through insert_ordered and
-/ common_insertion_validations (:1808-2020) over the stateful
-/ validate_singular_authentic_input fold (:1552-1620); that single-anchor
-/ scan with its found-state accumulator and the neighbour-key ordering is
-/ not stated here, so an InsertAscending mint rejects where the instance
-/ accepts a valid insertion (disclosed DIFF cases of the battery). The
+/  - mint InsertAscending (the instance :104-137) through insert_ascending
+/    (linked-list.ak:648-664) via insert_ordered (:1808-1906) and
+/    common_insertion_validations (:1910-2020): exactly one authentic
+/    anchor input (validate_singular_authentic_input :1552-1620, stated as
+/    a one-candidate mask over the input values), the continued anchor and
+/    new node authenticated as elements (internal.ak:29-55), full address
+/    and NFT and data preservation for the anchor, payment-credential
+/    sharing for the new node, NODE-prefix namespace with a 28-byte key
+/    (instance :129), exactly the new node NFT minted under the policy
+/    (internal.ak:66-86), anchor rewired to the new node and the new node
+/    inheriting the old successor link, and the Less neighbour ordering
+/    (internal.ak:96-117) stated with byte comparisons; the example's
+/    node-state decode (:128) is the strict nodeState record below.
 / other public helpers (insert_descending, append_unordered,
 / prepend_unordered, remove, fold_from_root, deinit, the info readers and
 / the nested and advanced modules) are not instantiated by the example.
-/ Claim: PARTIAL (see the battery log for the tallies, default and -O1
-/ under the pinned pluc).
+/ Claim: FAITHFUL over the example instance (see the battery log for
+/ the tallies, default and -O1 under the pinned pluc).
 imports:`PlutusV3;
 nonce: PlutusV3.param[`data];
 RS: PlutusV3.constr[0; `version ! ,`int];
+nodeState: PlutusV3.constr[0; `label ! ,`bytes];
 Lnk: PlutusV3.option[`bytes];
 ElemD: PlutusV3.variant[`Root`Node ! (
          PlutusV3.constr[0; `rd ! ,`data];
@@ -113,7 +120,10 @@ permit: {[tx;ii]
   ((tx.in.ref @ ii) ~ tx.spent)
     & ((tx.mint.pol ? tx.in.script @ ii) < #tx.mint.pol)};
 spendLogic: {[tx;r;own]
-  $[r.tag ~ `Permit; permit[tx; r.pix]; upd[tx; r.uix; r.uox; r.upol]]};
+  t: PlutusV3.unConstrTag[r];
+  $[t = 0; [sr: SR $ r; $[sr.tag ~ `Permit; permit[tx; sr.pix]; 0b]];
+    t = 1; [sr: SR $ r; $[sr.tag ~ `Update; upd[tx; sr.uix; sr.uox; sr.upol]; 0b]];
+    0b]};
 initOk: {[tx;oi;own]
   e: Elem $ tx.out.datum @ oi;
   v: tx.out.val @ oi;
@@ -132,7 +142,60 @@ initOk: {[tx;oi;own]
         & ((tx.out.script @ oi) = own) ];
       0b];
     0b]};
+/ insert_ascending (linked-list.ak:648) through insert_ordered (:1808) and
+/ common_insertion_validations (:1910): one authentic anchor input
+/ (:1552-1620 stated as a one-candidate mask; a second singleton candidate
+/ makes the count two, as the fold's found-state rejection does), anchor
+/ continuation preserved, new node wired between anchor and old successor,
+/ Less ordering (internal.ak:96-117)
+ins: {[tx;ai;ni;pol]
+  ea: Elem $ tx.out.datum @ ai;
+  en: Elem $ tx.out.datum @ ni;
+  va: tx.out.val @ ai;
+  vn: tx.out.val @ ni;
+  cand: {[v] nftValue[v; pol]}' tx.in.val;
+  cidx: & cand;
+  $[1 = #cidx;
+    [ci: *cidx;
+     ein: Elem $ tx.in.datum @ ci;
+     vin: tx.in.val @ ci;
+     anm: nftName[vin; pol];
+     nnm: nftName[vn; pol];
+     nkey: 4 _ nnm;
+     nextOk: $[ein.link.tag ~ `Some; nkey < ein.link.v; 1b];
+     ordOk: $[ea.data.tag ~ `Root;
+                (anm = 0x) & nextOk;
+              ea.data.tag ~ `Node;
+                ((4 # anm) = 0x4e4f4445) & ((4 _ anm) < nkey) & nextOk;
+              0b];
+     $[en.data.tag ~ `Node;
+       [ns: nodeState $ en.data.nd;
+        ordOk
+        & ((tx.out.dkind @ ai) = 2) & ((tx.out.rscript @ ai) = 0x) & nftValue[va; pol]
+        & ((tx.out.dkind @ ni) = 2) & ((tx.out.rscript @ ni) = 0x) & nftValue[vn; pol]
+        & ((tx.in.dkind @ ci) = 2)
+        & ((tx.in.addr @ ci) ~ (tx.out.addr @ ai))
+        & ((tx.out.script @ ni) = (tx.in.script @ ci))
+        & (anm = (nftName[va; pol]))
+        & (ein.data ~ ea.data)
+        & ((4 # nnm) = 0x4e4f4445)
+        & ((PlutusV3.valueQty[tx.mintdata; pol; nnm]) = 1)
+        & (1 = #& tx.mint.pol = pol)
+        & ((PlutusV3.mapFold[0; {[a;k;q] a + $[k = pol; cnt[q]; 0]}; tx.mintdata]) = 1)
+        & $[ea.link.tag ~ `Some; ea.link.v = nkey; 0b]
+        & (en.link ~ ein.link)
+        & ((#nkey) = 28)];
+       0b]
+    ];
+    0b]};
 mintLogic: {[tx;r;own]
-  $[r.tag ~ `Init; initOk[tx; r.rix; own]; 0b]};
-validator: PlutusV3.dispatch[PlutusV3.spending[SR; spendLogic]; PlutusV3.minting[MR; mintLogic]];
+  t: PlutusV3.unConstrTag[r];
+  $[t = 0; [mr: MR $ r; $[mr.tag ~ `Init; initOk[tx; mr.rix; own]; 0b]];
+    t = 1; [mr: MR $ r; $[mr.tag ~ `Insert; ins[tx; mr.aix; mr.nix; own]; 0b]];
+    0b]};
+validator: PlutusV3.dispatch[PlutusV3.spending[`data; spendLogic]; PlutusV3.minting[`data; mintLogic];
+  PlutusV3.rewarding[`data; {[tx;r;own] 0b}];
+  PlutusV3.certifying[`data; {[tx;r;own] 0b}];
+  PlutusV3.voting[`data; {[tx;r;own] 0b}];
+  PlutusV3.proposing[`data; {[tx;r;own] 0b}]];
 PlutusV3.export[`validator; validator];

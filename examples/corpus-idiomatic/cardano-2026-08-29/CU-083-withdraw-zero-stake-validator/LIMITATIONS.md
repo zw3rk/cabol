@@ -22,56 +22,33 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: W7 disclosure: CU-083 is a user-ruling makeup-wave promotion (2026-09-30 rulings); the license token records the ask's value MIT exactly, not re-derived. Two wire encodings could not be pinned in-repo: (1) the ScriptPurpose Withdraw constructor tag — plutus_v3.ml pins ScriptInfo tags only, and the snapshot's only vendored cardano stdlibs are a pre-V3 vintage with a divergent ScriptPurpose (Mint/Spend/Withdraw/Publish), so the purpose-key leg is a recorded gap, never a guessed tag; (2) the withdrawals map key wrapper — rendered as the source's bare Credential; if the served V3 key is StakingCredential-wrapped the check never fires (fail-closed direction). The other three artifacts in the unit directory (.abas/.clog/.karda/.pascard, timestamps 10:10-10:20) are sibling language lanes' work, not mine; I wrote only the .cabol. The wrong-purpose-entry gap row proves the fail-open direction of gap (1); gap (2) stays prose-only (no StakingCredential-wrapped test shape exists in-repo).
 
 ## pascard
-- Lane w3f (PARTIAL, 2026-12-09): the unit ships a compiling artifact. validate_withdraw_minimal over the withdrawals list.at (stake-validator.ak:69-77) is rendered: the positional ListAt over the transaction withdrawals and the Script(withdraw_script_hash) credential equality (rows acc-minimal-index-0, acc-minimal-index-1, acc-minimal-ignores-amount, rej-minimal-index-out-of-range, rej-minimal-index-negative, rej-minimal-wrong-script-hash, rej-minimal-key-credential-same-hash, rej-minimal-script-at-other-index). validate_withdraw_with_amount (:44-64) and validate_withdraw (:27-39, utils.ak:18-26) require a redeemer entry keyed Withdraw(Script(hash)) through TxRedeemerOf (:57; rows acc-with-amount-indices-0-0, acc-withdraw-redeemer-at-index-1, rej-with-amount-redeemer-wrong-hash, rej-with-amount-redeemer-key-credential, rej-with-amount-redeemer-mint-purpose, rej-withdraw-wrong-hash, rej-withdraw-spend-purpose) and, for the amount variant, the withdrawals entry at withdrawal_index with the same credential (:59-61; rows rej-with-amount-withdrawal-index-out-of-range, rej-with-amount-withdrawal-wrong-credential, rej-with-amount-withdrawal-index-at-other-entry).
-- Datum stand-in: the source entry point reads no datum (validate_withdraw_minimal takes withdrawals only, stake-validator.ak:69-77), so accept rows carry the stand-in datum Constr 0[]; the datum encoding is a harness stand-in the artifact never decodes.
-- Disclosed divergence (accept-more): the positional list.at(redeemers, withdraw_redeemer_index) (:54, utils.ak:23) has no PasCard rendering, because the transaction redeemers map is reachable only through the keyed TxRedeemerOf. The redeemer index is decoded and not honoured, so a wrong, negative or out-of-range redeemer index that the source rejects (:54-57) is accepted when the Withdraw(Script(hash)) entry exists elsewhere: rows div-with-amount-redeemer-index-points-at-spend, div-with-amount-redeemer-index-out-of-range, div-with-amount-redeemer-index-negative, div-withdraw-index-points-at-spend, div-withdraw-index-negative (SOURCE REJECTS, artifact accepts). The withdrawals-side index (:59, :74) is honoured exactly. The missing construct is a positional (map-entries) view of the transaction redeemers map.
-- Harness, disclosed: the spending shell, the Constr 0 [] unit datum, the redeemer-selected export, and the caller-supplied withdraw_redeemer_validator fixed to accept (:31, :50, :63) are harness; the redeemer and the amount handed to the callback are therefore unused.
-- Battery refs: r37-batteries/CU-083.json (37 rows, 10 original accepts, 27 original rejects of which 5 are div- rows; runner reports CLAIM-VERIFIED PARTIAL at default and -O1); script parameter in r37-batteries/CU-083.params.json.
-- (retired form, superseded w3f) Lane l88 r27 (batch C5, verified centrally):
-- (retired form, superseded w3f) RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
-  bare-accept shell was fail-OPEN at consumer level: it accepted spends
-  with no withdrawals map and spends whose withdrawals entry carries a key
-  credential, both rejected by a consumer built on validate_withdraw_minimal
-  (stake-validator.ak:74, :76) — value-proven by r27 battery CU-083.prefail
-  (reject rows mismatch at -O1: retired form accepted, consumer rejects).
-- (retired form, superseded w3f) Every leg is inexpressible: positional redeemer/withdrawals lookups [CAP:INPUT-ENUM] [CAP:DATUM-LIST]
-  behind expect Some need collection access and Option partial lookups
-  (PAS-15(6)/(8)); ScriptPurpose construction/equality and
-  credential equality stays unrendered (`=` is evidenced per CU-022/CU-058
-  precedent; the retired wording claimed only >= (retired form,
-  superseded r32)); the Credential operand type has no surface form
-  (PAS-15(10));
-  the generic Pairs parameters and higher-order callbacks are
-  undeclarable (PAS-15(9)/(7)); no accessor exposes the redeemer map or
-  withdrawals list (PAS-11 bars invented accessors).
-- (retired form, superseded w3f) Honest guard: require(WithdrawDelegationPresent(ctx.TxInfo,
-  ctx.Redeemer)) spells the minimal helper's gate — the withdrawals entry
-  at withdrawal_index carries Script(withdraw_script_hash)
-  (stake-validator.ak:69-77). WithdrawDelegationPresent has no surface
-  predicate, so check/compile refuse located [PASC-EP-E008] naming it
-  (withdraw_script_hash is a parameter of every export and none is
-  fabricated, A7).
-- (retired form, superseded w3f) Net acceptance relation vs the source module: neither stronger nor weaker
-  (the module defines no acceptance relation of its own); strictly weaker
-  against any consumer spending validator built on these helpers. The
-  recorded cost is the delegation check's liveness. Review sets the
-  posture (PAS-19).
+- FAITHFUL (Wave 4c, lane w4c-trees-ho): all three library exports are
+  rendered with positional ledger-order lookups (MapAt over
+  TxInfo.Redeemers, utils.ak:18-26; ListAt over withdrawals,
+  stake-validator.ak:59-61) and the withdraw_redeemer_validator callbacks
+  as static fn(...) parameters specialized to the harness accept
+  callbacks. Every battery row matches the source verdict at default and
+  -O1 under the pinned pluc (r37-batteries/CU-083.json, 37 rows:
+  10 accepts, 27 rejects).
+- validate_withdraw (:27-39) rejects when the redeemer index points at a
+  Spend entry or is negative (rej-withdraw-index-points-at-spend,
+  rej-withdraw-index-negative) and accepts at index 0 and 1
+  (acc-withdraw-redeemer-at-index-0, acc-withdraw-redeemer-at-index-1).
+  validate_withdraw_with_amount (:44-64) honours both indices
+  (acc-with-amount-separate-indices) and rejects index mismatches
+  (rej-with-amount-redeemer-index-points-at-spend,
+  rej-with-amount-redeemer-index-out-of-range,
+  rej-with-amount-redeemer-index-negative). validate_withdraw_minimal
+  (:69-77) checks only the credential at its index
+  (acc-minimal-index-1, rej-minimal-script-at-other-index).
+- Datum encoding (disclosed): the harness datum is a stand-in datum Constr 0 [] (0-field); the source library declares no datum type (stake-validator.ak:27-39), a consumed-subset stand-in per review r31 B2(a).
+- Harness, disclosed: the spending shell, the Constr 0 [] unit datum (the
+  source declares none), the redeemer-selected export and the fixed
+  accept callbacks. Non-Spending purposes fail closed
+  (rej-non-spending-purpose); an unknown harness constructor fails the
+  strict decode (rej-malformed-redeemer-unknown-constructor). Earlier
+  PARTIAL history is in git history.
 
-- (retired form, superseded w3f) Library module with no validator entry: rendered as one entry program shell; this surface has no library/module form (PAS-15(1)) — subject choice disclosed in header.
-- (retired form, superseded w3f) validate_withdraw: positional redeemer lookup list.at(index) behind expect Some inexpressible (PAS-15(8), (6)) — narrative only. [CAP:DATUM-LIST]
-- (retired form, superseded w3f) ScriptPurpose construction/equality Withdraw(Script(h)) == rdmr_pair.1st: the artifact pins the spending clause and carries this check as narrative only; the ScriptPurpose and Credential operand types sit below the locked surface (PAS-15(10)).
-- (retired form, superseded w3f) Credential build/equality Script(withdraw_script_hash) and withdrawal_pair.1st == withdrawal_credential stay unspelled (PAS-15(10); CU-088 same-repo precedent) — narrative only.
-- (retired form, superseded w3f) Generic Pairs<ScriptPurpose, Redeemer> / Pairs<Credential, Lovelace> parameter types undeclarable (PAS-15(9)) — narrative only.
-- (retired form, superseded w3f) Higher-order callbacks fn(Redeemer) -> Bool and fn(Redeemer, Lovelace) -> Bool undeclarable (PAS-15(7)) — the withdrawal-side logic stays outside the artifact, as it already does in the source.
-- (retired form, superseded w3f) No evidenced accessor exposes the transaction's redeemer map or withdrawals list; invented accessors barred (PAS-11) — none invented.
-- (retired form, superseded w3f) Posture: bare accept, documented fail-open (PAS-19(c)); no reject channel exists (PAS-15(4)); net relation — neither stronger nor weaker against the module itself, strictly weaker (accepts a strict superset) against any consumer spending validator built on these helpers.
-- (retired form, superseded w3f) withdraw_script_hash is a parameter, not a source literal: not relocated (PAS-21(3) has no datum/redeemer landing place) and not fabricated (A7).
-- (retired form, superseded w3f) Source declares no redeemer enum (the callbacks play the redeemer role), so PAS-18 has no constructor order to preserve.
-- (retired form, superseded w3f) Purpose preserved as spending (all exports serve spending validators per source docstrings); the rewarding delegation target is narrative-only, never swapped.
-- (retired form, superseded w3f) Dependency utils.get_withdraw_scripts_redeemer_at is inlined in the header narrative, not a separate artifact (one-file interlock I-6).
-
-Lane uncertainties for the reviewer: License: this W7 row is a user-ruling promotion under the 2026-09-30 license caveat; the header records MIT exactly as the ask directs, with no independent corpus license record checked. Purpose: the source declares no script purpose of its own; I preserved spending per the source's own docstrings ("validation for spending UTxOs", :19-26) and the CU-084 same-repo precedent (all exports serve spending validators); a reviewer could prefer the rewarding/withdrawal framing since the delegation target is a staking script — the choice is disclosed in the header, not silent. Subject: the library is rendered as one entry program (no library form, PAS-15(1)). Parse gate NOT run — the ask forbids running parsers; the shell is CU-084-identical (expected to parse) but unverified by me; the controller verifies. Reviewer left queued per PAS-21(1); senior review pending.
-- (retired form, superseded w3f) Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface. Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2d.json CU-083-withdraw-zero-stake-validator agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

@@ -37,14 +37,25 @@
     out1 < the number of outputs (out1 is never negative there because
     out1 > out0 >= -1).
 
-    PARTIAL (lane w3f, value-proven, r37-batteries/CU-087.json):
-    one_to_one_with_redeemer (:68-131) is NOT rendered. It foldr-s over the
-    transaction redeemers map, keeping the redeemer of every Spend purpose
-    whose coerced stake credential matches (:81-100), and PasCard has no view
-    of that map beyond the keyed TxRedeemerOf. No battery row exercises it and
-    no accept or reject claim is made for it; the harness redeemer has no
-    constructor for it. Every battery row, all for one_to_one_no_redeemer,
-    matches the source verdict at the default level and at -O1.
+    FAITHFUL (lane w4c, value-proven, r37-batteries/CU-087.json at default
+    and -O1 under the pinned pluc): both exports are rendered. The harness
+    datum (Constr 0 [mode], a harness choice; the source declares no datum)
+    selects the export: mode 0 is one_to_one_no_redeemer (:18-56) exactly as
+    before, mode 1 is one_to_one_with_redeemer (:68-131). There the
+    script_redeemers fold (:81-100) is a ledger-order walk over
+    TxInfo.Redeemers keeping every Spend-purpose redeemer whose coerced
+    stake credential matches (the source foldr+push preserves ledger
+    order), the coercer (:75-76) and the validation_logic (:77) are static
+    fn(...) parameters specialized to the harness decode and the accept
+    validation, and the index fold (:101-131) consumes pairs and script
+    redeemers in lockstep with ascending checks (:112), input/output
+    existence and credential expects (:113-116) and the empty-remainder
+    end check (:130). Rows acc-with-redeemer-two-pairs,
+    acc-with-redeemer-ignores-nonstake-and-withdraw, rej-with-redeemer-leftover-script-redeemer,
+    rej-with-redeemer-too-many-indices, rej-with-redeemer-index-not-script-input,
+    rej-with-redeemer-indices-descending and rej-with-redeemer-malformed-spend-redeemer
+    accept or reject exactly as the source does; every no_redeemer battery
+    row continues to match.
 
     Harness, disclosed: the spending shell, the Constr 0 [] unit datum (the
     source declares none), the bare indices redeemer and the fixed
@@ -73,10 +84,77 @@
 program UtxoIndexer;
 uses PlutusV3;
 plutus v3;
-params Ctx: TScriptContext; SpendingScriptHash: Bytes;
+params Ctx: TScriptContext; SpendingScriptHash: Bytes; StakeScriptHash: Bytes;
 
 type
   TIndices = map of Integer to Integer;
+  { Harness datum: export selector (the source declares no datum). }
+  TMode = record [constr 0]
+    Mode: Integer;
+  end;
+  { Credential (multi-utxo-indexer.ak:34, :80, :91): key or script hash. }
+  TCredential = (
+    KeyCred [constr 0] (Hash: Bytes),
+    ScriptCred [constr 1] (Hash: Bytes)
+  );
+  { Harness shape of a spend redeemer after the coercer (:75-90): the
+    coerced value and the stake credential it carries. }
+  TCoerced = record [constr 0]
+    V: Data;
+    Cred: TCredential;
+  end;
+
+{ Harness coercer (:75-76, :88-90): decode the spend redeemer Data into
+  the coerced value and its stake credential. }
+function CoerceSpendRedeemer(const D: Data): TCoerced;
+begin
+  CoerceSpendRedeemer := D as TCoerced
+end;
+
+{ The credential is Script(hash) (:80, :91). }
+function IsScriptCred(const C: TCredential; const Hash: Bytes): Boolean;
+var
+  Ok: Boolean;
+begin
+  Ok := false;
+  case C of
+    ScriptCred(H): Ok := (H = Hash);
+    KeyCred(H): Ok := false
+  end;
+  IsScriptCred := Ok
+end;
+
+{ script_redeemers (:81-100): foldr over the redeemers keeping the coerced
+  redeemer of every Spend purpose whose stake credential matches; the
+  foldr+push preserves ledger order, rendered as accumulate + ListRev. }
+function CollectScriptRedeemers(const Tx: TTxInfo; const Hash: Bytes;
+  const Coerce: fn(d: Data): TCoerced): list of Data;
+var
+  Acc: list of Data;
+  E: Entry;
+begin
+  Acc := Nil;
+  for E in Tx.Redeemers do
+    if UnConstrTag(E.Key) = 0 then
+      if IsScriptCred((E.Value as TCoerced).Cred, Hash) then
+        Acc := Cons((E.Value as TCoerced).V, Acc);
+  CollectScriptRedeemers := ListRev(Acc)
+end;
+
+{ Harness validation_logic (:77): accept. }
+function AcceptIndexValidation(const I1: Integer; const Rd: Data;
+  const O1: Integer): Boolean;
+begin
+  AcceptIndexValidation := true
+end;
+
+{ validation_logic application (:117-121) as a static callback. }
+function RunIndexValidation(const I1: Integer; const Rd: Data;
+  const O1: Integer;
+  const V: fn(i1: Integer; rd: Data; o1: Integer): Boolean): Boolean;
+begin
+  RunIndexValidation := V(I1, Rd, O1)
+end;
 
 var
   Spend : TSpendingScript;
@@ -86,12 +164,37 @@ var
   E     : Entry;
   F     : Entry;
   I, K, J, Found, In0, Out0, In1, Out1, NOut, NPairs : Integer;
+  M    : TMode;
+  SR   : list of Data;
+  Rd   : Data;
+  R    : Data;
+  NSR, KK : Integer;
+  RdOk : Boolean;
 
 begin
   case Ctx.ScriptInfo of
     Spending:
       begin
         Spend := Ctx.ScriptInfo as TSpendingScript;
+        M := Spend.Datum as TMode;
+        Rd := Ctx.Redeemer as Data;
+        Idx := Ctx.Redeemer as TIndices;
+        SR := Nil;
+        NSR := 0;
+        KK := 0;
+        In0 := -1;
+        Out0 := -1;
+        In1 := 0;
+        Out1 := 0;
+        NPairs := 0;
+        NOut := 0;
+        I := 0;
+        K := 0;
+        J := 0;
+        Found := 0;
+        RdOk := false;
+        if M.Mode = 0 then
+          begin
         { The indices: Pairs<Int, Int> (multi-utxo-indexer.ak:19), Aiken
           pairs are a Data map and keep their order and duplicates. }
         Idx := Ctx.Redeemer as TIndices;
@@ -148,6 +251,89 @@ begin
         end;
         { expect processed_indices == [] (:54). }
         require(K = NPairs);
+          end
+        else if M.Mode = 1 then
+          begin
+            { one_to_one_with_redeemer (:68-131): script redeemers in
+              ledger order, consumed in lockstep with the pairs. }
+            SR := CollectScriptRedeemers(Ctx.TxInfo, StakeScriptHash,
+              CoerceSpendRedeemer);
+            NSR := Length(SR);
+            NPairs := 0;
+            for E in MapEntries(Idx) do
+              NPairs := NPairs + 1;
+            In0 := -1;
+            Out0 := -1;
+            RdOk := false;
+            for KK := 0 to NPairs do
+            begin
+              { The KK-th pair: MapEntries lists reverse map order, so it
+                sits at position NPairs - 1 - KK (as in mode 0). }
+              Found := 0;
+              In1 := 0;
+              Out1 := 0;
+              J := 0;
+              for F in MapEntries(Idx) do
+              begin
+                if J = NPairs - 1 - KK then
+                begin
+                  Found := 1;
+                  In1 := F.Key;
+                  Out1 := F.Value
+                end;
+                J := J + 1
+              end;
+              require(Found = 1);
+              { in1 > in0 && out1 > out0 (:112). }
+              require(In1 > In0);
+              require(Out1 > Out0);
+              { remaining_script_redeemers exhausted (:108-110). }
+              require(KK < NSR);
+              RdOk := false;
+              J := 0;
+              for R in SR do
+              begin
+                if J = KK then
+                begin
+                  Rd := R;
+                  RdOk := true
+                end;
+                J := J + 1
+              end;
+              require(RdOk);
+              { in_utxo = inputs at in1, payment credential is the
+                spending script (:113-116). }
+              Found := 0;
+              J := 0;
+              for In in Ctx.TxInfo.Inputs do
+              begin
+                if J = In1 then
+                begin
+                  Found := 1;
+                  require(In.ScriptHash = SomeScript(SpendingScriptHash))
+                end;
+                J := J + 1
+              end;
+              require(Found = 1);
+              { out_utxo = outputs at out1 (:114); validation_logic (:117). }
+              Found := 0;
+              J := 0;
+              for O in Ctx.TxInfo.Outputs do
+              begin
+                if J = Out1 then Found := 1;
+                J := J + 1
+              end;
+              require(Found = 1);
+              require(RunIndexValidation(In1, Rd, Out1,
+                AcceptIndexValidation));
+              In0 := In1;
+              Out0 := Out1
+            end;
+            { processed_redeemers == [] (:130). }
+            require(NPairs = NSR)
+          end
+        else
+          require(false);
         accept
       end
   end

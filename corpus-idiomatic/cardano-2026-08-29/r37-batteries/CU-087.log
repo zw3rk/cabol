@@ -1,24 +1,24 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-087.json
 unit: CU-087-utxo-indexer  corpus-row: CC-0087
-oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/multi-utxo-indexer.ak", "fetched_blob_sha256": "1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420", "note": "w3f PARTIAL: verdicts come from the pinned one_to_one_no_redeemer (multi-utxo-indexer.ak:18-56) read directly, with validation_logic fixed to accept and the indices carried as the bare spend redeemer; one_to_one_with_redeemer (:68-131) is not rendered because it folds over the transaction redeemers map, which has no view in the surface"}
-claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/multi-utxo-indexer.ak", "fetched_blob_sha256": "1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420", "note": "w4c FAITHFUL: verdicts come from the pinned one_to_one_no_redeemer (multi-utxo-indexer.ak:18-56) and one_to_one_with_redeemer (:68-131) read directly, with validation_logic fixed to accept and the indices carried as the spend redeemer; the harness datum Constr 0 [mode] selects the export (0 = no_redeemer, 1 = with_redeemer) and the spend-redeemer coercer decodes Constr 0 [value, credential]"}
+claim: FAITHFUL
+cli: _build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: UtxoIndexer
 check exit=0
-  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3f-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.pascard
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.pascard
 params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-087.params.json
-params sha256: 277a673f13245c7ba5e43a2460aa2aeead8bec5a8bfe2fb2ff4ec8799beea6b8
-params body: {"params": [{"data": "581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "name": "SpendingScriptHash"}]}
+params sha256: 0f1e212b6cea476be31f8b1bff8241962e860f11bc30b33a0fb1c63d35c6532a
+params body: {"params": [{"data": "581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "name": "SpendingScriptHash"}, {"name": "StakeScriptHash", "data": "581ccdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}]}
 compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x324 (post-opt x15, pre-opt x309); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x2005 (post-opt x1002, pre-opt x1003); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 86 substitutions
+  CPS optimizations: 260 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-single-script-input                    expect=accept default=accept o1=accept OK
@@ -79,6 +79,20 @@ row rej-malformed-indices-non-int-pair         expect=reject default=reject o1=r
   why: reject: a pair with a bytes index fails the Pairs<Int, Int> decode (:19)
 row rej-non-spending-purpose                   expect=reject default=reject o1=reject OK
   why: reject: harness spending shell, any other purpose fails closed at the dispatch tag
-rows_tested=29 accepts_matched=9 rejects_matched=20
+row acc-with-redeemer-two-pairs                expect=accept default=accept o1=accept OK
+  why: accept: pairs (0, 0) and (1, 1) ascend (multi-utxo-indexer.ak:112), both inputs carry Script(spending_script_hash) (:115-116), outputs exist (:113-114), two stake-matching Spend redeemers are consumed in ledger order (:81-100, :130)
+row acc-with-redeemer-ignores-nonstake-and-withdraw expect=accept default=accept o1=accept OK
+  why: accept: the Withdraw-purpose redeemer (:97) and the Spend redeemer whose stake credential is another script (:91-95) are skipped by the foldr (:81-100); the one stake-matching Spend redeemer is consumed by the single pair (:110-130)
+row rej-with-redeemer-leftover-script-redeemer expect=reject default=reject o1=reject OK
+  why: reject: one pair consumes one of two stake-matching script redeemers; processed_redeemers is non-empty, the end expect fails (multi-utxo-indexer.ak:130)
+row rej-with-redeemer-too-many-indices         expect=reject default=reject o1=reject OK
+  why: reject: the second pair finds no script redeemer left, fail "Too many indices specified" (multi-utxo-indexer.ak:108-110)
+row rej-with-redeemer-index-not-script-input   expect=reject default=reject o1=reject OK
+  why: reject: pair (0, 0) names input 0, a wallet input; its payment credential is not Script(spending_script_hash), the expect fails (multi-utxo-indexer.ak:115-116)
+row rej-with-redeemer-indices-descending       expect=reject default=reject o1=reject OK
+  why: reject: the second pair (0, 0) does not ascend after (1, 1), fail "Input and output indices must be in ascending orders" (multi-utxo-indexer.ak:112-125)
+row rej-with-redeemer-malformed-spend-redeemer expect=reject default=reject o1=reject OK
+  why: reject: the Spend redeemer is the integer 5, not the coercer's Constr 0 [value, credential] shape; the coercer decode fails inside the foldr (multi-utxo-indexer.ak:88-90)
+rows_tested=36 accepts_matched=11 rejects_matched=25
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

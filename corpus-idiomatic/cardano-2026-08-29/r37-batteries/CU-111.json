@@ -7,11 +7,11 @@
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
   "path": "examples/smart_contracts/simple_script.py",
   "fetched_blob_sha256": "768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c",
-  "note": "w3d2 PARTIAL: verdicts hand-derived from the pinned simple_script.py validate_script (:54-108) and validator (:113-116) for the Script tree in CU-111.params.json: RequireAllOf[RequireMOf(2,[Sig a,Sig b,Sig c]), RequireAnyOf[RequireAfter(1000), RequireAllOf[Sig d, RequireBefore(5000)]]] with a=11.., b=22.., c=33.., d=44.. (28 bytes each); the artifact was not run to derive them (SOURCE.md sha256 verified)"
+  "note": "w4c FAITHFUL: verdicts hand-derived from the pinned simple_script.py validate_script (:54-108) and validator (:113-116) for the Script tree in CU-111.params.json: RequireAllOf[RequireMOf(2,[Sig a,Sig b,Sig c]), RequireAnyOf[RequireAfter(1000), RequireAllOf[Sig d, RequireBefore(5000)]]] with a=11.., b=22.., c=33.., d=44.. (28 bytes each); the fold is generic over the sidecar tree (depth unbounded), SOURCE.md sha256 verified"
  },
- "claim": "PARTIAL",
- "disclosure": "PARTIAL: a generic Script-tree interpreter (all six constructors, source semantics for signatures, MOf/AllOf/AnyOf counting and RequireAfter/RequireBefore over the raw validity interval, evaluated for every purpose) with the tree as the Data script parameter; static divergence: composite nesting deeper than 3 levels is refused where the source evaluates it; the battery exercises one tree per sidecar; see unit header + LIMITATIONS.md ## pascard (lane w3d2); live battery r37-batteries/CU-111.json",
- "reason": "Wave 3d-2 PARTIAL: every row matches the source verdict; the interpreter has a static depth bound of 3 composite levels (source recursion is unbounded) and the battery pins one tree",
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the generic Script-tree interpreter is one structural fold (EFoldTree) with no depth bound, evaluating every child eagerly (simple_script.py:62-79), RequireAfter/RequireBefore over the raw validity interval including the PosInf/NegInf quirks (:80-105), the same verdict at every purpose because the validator never reads it (:113-116); see unit header + LIMITATIONS.md ## pascard (lane w4c); live battery r37-batteries/CU-111.json",
+ "reason": "Wave 4c FAITHFUL: the depth-3 stratified unroll is replaced by the unbounded EFoldTree catamorphism; every row where the source accepts is accepted and every row where the source rejects is rejected at default and -O1 under the pinned pluc",
  "rows": [
   {
    "name": "acc-ab-after-closed",

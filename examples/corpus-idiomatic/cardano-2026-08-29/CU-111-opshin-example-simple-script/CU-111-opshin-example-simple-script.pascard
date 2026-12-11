@@ -9,14 +9,16 @@
     license: MIT
     purpose: every purpose (the source validator never reads the purpose)
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-12-08
-    lane: w3d2-cu-111-pascard
+    date: 2026-12-11
+    lane: w4c-trees-ho
     reviewer: queued
 
-    Wave 3d-2 PARTIAL closure pass: the retired r32 form hard-coded ONE
-    tree (MOf 2-of-3 and AnyOf[After, Sig d]) over leaf parameters and
-    pinned the spending purpose. This form is the source's own generic
-    interpreter.
+    Wave 4c FAITHFUL closure: the retired Wave 3d-2 form unrolled the
+    recursive walk into a stratified chain E0..E3 (at most three composite
+    levels). This form is the unbounded tree catamorphism: one
+    [fold case] over the Script parameter lowers to a structural fixpoint
+    (EFoldTree), so a tree of any depth evaluates exactly as
+    validate_script does (:54-108).
 
     The script is a contract parameter (validator(script, context),
     simple_script.py:113-116; "the script is a contract parameter, pass it
@@ -26,42 +28,35 @@
     constructor order (:5-51): RequireSignature 0, RequireAllOf 1,
     RequireAnyOf 2, RequireMOf 3, RequireBefore 4, RequireAfter 5.
 
-    validate_script semantics (:54-108):
+    validate_script semantics (:54-108), each battery-proven on the pinned
+    tree AllOf[MOf(2,[a,b,c]), AnyOf[After 1000, AllOf[Sig d, Before 5000]]]:
       - RequireSignature: the key hash is a member of the signatories
-        (:60-61).
+        (:60-61; rows acc-ab-after-closed, rej-no-signers).
       - RequireAllOf / RequireAnyOf / RequireMOf evaluate EVERY child (the
-        source builds a full list comprehension, :62-79, so a malformed
-        child anywhere rejects even when the verdict could short-circuit)
-        and then require: all children true (an empty AllOf is true),
-        at least one true (an empty AnyOf is false), or at least `num`
-        true (:70-79).
+        source builds a full list comprehension, :62-79): the fold
+        materializes every child result before counting, so a malformed
+        child anywhere rejects even when the verdict could short-circuit,
+        and then requires all children true (an empty AllOf is true), at
+        least one true (an empty AnyOf is false), or at least `num` true
+        (:62-79; rows acc-a-twice-only counted as rej-a-twice-only,
+        rej-a-only-after, acc-ab-after-closed).
       - RequireAfter reads the LOWER bound of the raw validity interval
         (`Validity as TInterval`): finite closed t >= ts, finite open
-        t > ts, PosInf True, NegInf False (:93-105).
+        t > ts, PosInf True, NegInf False (:93-105; rows
+        acc-ab-lower-closed-1000-exact, rej-ab-lower-open-1000,
+        acc-ab-lower-posinf, rej-ab-lower-neginf).
       - RequireBefore reads the UPPER bound: finite closed t <= ts, finite
-        open t < ts, PosInf False, NegInf True (:80-92).
-      - A constructor outside the six rejects (strict decode; source
+        open t < ts, PosInf False, NegInf True (:80-92; rows
+        acc-ab-d-before-closed-5000, rej-ab-d-before-open-5000,
+        rej-ab-d-before-posinf, acc-ab-d-before-neginf).
+      - A constructor outside the six rejects (strict fold dispatch; source
         `assert False, "Invalid simple script passed"`, :106-107).
-    The validator applies the same verdict under every one of the six
-    script purposes (:113-116 never reads the purpose); the redeemer is
-    not read.
-
-    Disclosed divergences (class PARTIAL, not FAITHFUL):
-      - PasCard has no recursion (acyclic call graph, static termination),
-        so the interpreter is a stratified chain E0..E3: E0 evaluates
-        leaves only and each higher level evaluates one more level of
-        composite nodes, i.e. a tree nests at most 3 composite levels
-        (RequireAllOf/AnyOf/MOf inside RequireAllOf/AnyOf/MOf inside
-        ...). A deeper tree is refused (rejects) where the source would
-        evaluate it. Out-of-battery probe (pinned pluc): three nested
-        AllOf around a signature accept when signed, four nested AllOf
-        reject.
-      - A battery carries one --params sidecar, so the battery pins one
-        tree (AllOf[MOf(2,[a,b,c]), AnyOf[After 1000, AllOf[Sig d,
-        Before 5000]]]); the interpreter is generic over the sidecar
-        (probed out of battery with a bare signature, empty AllOf true,
-        empty AnyOf false, constructor 6 rejected).
-      - assert message strings are dropped (no reject channel). *)
+    The validator applies the same verdict under every script purpose
+    (:113-116 never reads the purpose; rows acc-minting-purpose,
+    rej-minting-purpose-failing-tree, acc-rewarding-purpose,
+    rej-rewarding-purpose-failing-tree); the redeemer is not read
+    (row acc-redeemer-ignored). Assert-message strings are dropped (no
+    reject channel); no other divergence is known. *)
 program OpshinExampleSimpleScript;
 uses PlutusV3;
 plutus v3;
@@ -91,233 +86,74 @@ type
     Hi: TBound;
   end;
 
-{ The leaf cases of validate_script (simple_script.py:60-61, :80-105). A
-  composite node never reaches this function; at depth 0 it is refused. }
-function Leaf(const X: TScript): Boolean;
+{ Number of true child results (:70-79). }
+function CountTrue(const Xs: list of Boolean): Integer;
+var
+  B: Boolean;
+  N: Integer;
+begin
+  N := 0;
+  for B in Xs do
+    if B then N := N + 1;
+  CountTrue := N
+end;
+
+{ RequireAfter leaf (:93-105): the raw lower bound, with the source's
+  PosInf-true / NegInf-false quirk. }
+function AfterHolds(const Ts: Integer): Boolean;
 var
   Iv: TInterval;
   R: Boolean;
 begin
   Iv := ctx.TxInfo.Validity as TInterval;
   R := false;
-  case X of
-    RequireSignature(Key): R := SignedBy(ctx.TxInfo, Key);
-    RequireAfter(AfterTs):
-      case Iv.Lo.Ext of
-        Finite(LoT):
-          if Iv.Lo.Closed then R := LoT >= AfterTs
-          else R := LoT > AfterTs;
-        PosInf: R := true;
-        NegInf: R := false
-      end;
-    RequireBefore(BeforeTs):
-      case Iv.Hi.Ext of
-        Finite(HiT):
-          if Iv.Hi.Closed then R := HiT <= BeforeTs
-          else R := HiT < BeforeTs;
-        PosInf: R := false;
-        NegInf: R := true
-      end
-  else
-    require(false)
+  case Iv.Lo.Ext of
+    Finite(LoT):
+      if Iv.Lo.Closed then R := LoT >= Ts
+      else R := LoT > Ts;
+    PosInf: R := true;
+    NegInf: R := false
   end;
-  Leaf := R
+  AfterHolds := R
 end;
 
-{ Depth 0: only leaf nodes can be evaluated; a composite node here is
-  beyond the static depth bound and the whole script is refused. }
-function E0(const S: Data): Boolean;
+{ RequireBefore leaf (:80-92): the raw upper bound, with the source's
+  NegInf-true / PosInf-false quirk. }
+function BeforeHolds(const Ts: Integer): Boolean;
 var
-  X: TScript;
-begin
-  X := S as TScript;
-  E0 := Leaf(X)
-end;
-
-function E1(const S: Data): Boolean;
-var
-  X: TScript;
-  Kid: Data;
-  Kids: Data;
-  Mode: Integer;
-  Need: Integer;
-  Cnt: Integer;
-  Tot: Integer;
+  Iv: TInterval;
   R: Boolean;
 begin
-  X := S as TScript;
-  Mode := 0;
-  Need := 0;
-  Cnt := 0;
-  Tot := 0;
-  Kids := S;
-  case X of
-    RequireAllOf(AllKs):
-      begin
-        Mode := 1;
-        Kids := AllKs
-      end;
-    RequireAnyOf(AnyKs):
-      begin
-        Mode := 2;
-        Kids := AnyKs
-      end;
-    RequireMOf(Num, MKs):
-      begin
-        Mode := 3;
-        Need := Num;
-        Kids := MKs
-      end
-  else
-    Mode := 0
-  end;
+  Iv := ctx.TxInfo.Validity as TInterval;
   R := false;
-  if Mode = 0 then
-    R := Leaf(X)
-  else
-    begin
-      Cnt := 0;
-      Tot := 0;
-      for Kid in (Kids as list of Data) do
-      begin
-        Tot := Tot + 1;
-        if E0(Kid) then Cnt := Cnt + 1
-      end;
-      case Mode of
-        1: R := Cnt = Tot;
-        2: R := Cnt >= 1
-      else
-        R := Cnt >= Need
-      end
-    end;
-  E1 := R
-end;
-
-function E2(const S: Data): Boolean;
-var
-  X: TScript;
-  Kid: Data;
-  Kids: Data;
-  Mode: Integer;
-  Need: Integer;
-  Cnt: Integer;
-  Tot: Integer;
-  R: Boolean;
-begin
-  X := S as TScript;
-  Mode := 0;
-  Need := 0;
-  Cnt := 0;
-  Tot := 0;
-  Kids := S;
-  case X of
-    RequireAllOf(AllKs):
-      begin
-        Mode := 1;
-        Kids := AllKs
-      end;
-    RequireAnyOf(AnyKs):
-      begin
-        Mode := 2;
-        Kids := AnyKs
-      end;
-    RequireMOf(Num, MKs):
-      begin
-        Mode := 3;
-        Need := Num;
-        Kids := MKs
-      end
-  else
-    Mode := 0
+  case Iv.Hi.Ext of
+    Finite(HiT):
+      if Iv.Hi.Closed then R := HiT <= Ts
+      else R := HiT < Ts;
+    PosInf: R := false;
+    NegInf: R := true
   end;
-  R := false;
-  if Mode = 0 then
-    R := Leaf(X)
-  else
-    begin
-      Cnt := 0;
-      Tot := 0;
-      for Kid in (Kids as list of Data) do
-      begin
-        Tot := Tot + 1;
-        if E1(Kid) then Cnt := Cnt + 1
-      end;
-      case Mode of
-        1: R := Cnt = Tot;
-        2: R := Cnt >= 1
-      else
-        R := Cnt >= Need
-      end
-    end;
-  E2 := R
-end;
-
-function E3(const S: Data): Boolean;
-var
-  X: TScript;
-  Kid: Data;
-  Kids: Data;
-  Mode: Integer;
-  Need: Integer;
-  Cnt: Integer;
-  Tot: Integer;
-  R: Boolean;
-begin
-  X := S as TScript;
-  Mode := 0;
-  Need := 0;
-  Cnt := 0;
-  Tot := 0;
-  Kids := S;
-  case X of
-    RequireAllOf(AllKs):
-      begin
-        Mode := 1;
-        Kids := AllKs
-      end;
-    RequireAnyOf(AnyKs):
-      begin
-        Mode := 2;
-        Kids := AnyKs
-      end;
-    RequireMOf(Num, MKs):
-      begin
-        Mode := 3;
-        Need := Num;
-        Kids := MKs
-      end
-  else
-    Mode := 0
-  end;
-  R := false;
-  if Mode = 0 then
-    R := Leaf(X)
-  else
-    begin
-      Cnt := 0;
-      Tot := 0;
-      for Kid in (Kids as list of Data) do
-      begin
-        Tot := Tot + 1;
-        if E2(Kid) then Cnt := Cnt + 1
-      end;
-      case Mode of
-        1: R := Cnt = Tot;
-        2: R := Cnt >= 1
-      else
-        R := Cnt >= Need
-      end
-    end;
-  E3 := R
+  BeforeHolds := R
 end;
 
 var
   Ok: Boolean;
 
 begin
-  { validator(script, context) never inspects the purpose (simple_script.py:113-116):
-    the verdict is computed once and every one of the six purposes applies it. }
-  Ok := E3(Script);
+  { validator(script, context) never inspects the purpose
+    (simple_script.py:113-116) and the redeemer is not read: compute the
+    tree verdict once as a structural fold and apply it at every purpose.
+    [children Subs] materializes every child's verdict first, matching the
+    eager list comprehensions at :63-77. }
+  require(UnConstrTag(Script) <= 5);
+  Ok := fold case (Script) : Boolean of
+    RequireSignature(Key): SignedBy(ctx.TxInfo, Key);
+    RequireAllOf(children Subs): CountTrue(Subs) = Length(Subs);
+    RequireAnyOf(children Subs): CountTrue(Subs) >= 1;
+    RequireMOf(Num: Integer; children Subs): CountTrue(Subs) >= Num;
+    RequireBefore(Ts: Integer): BeforeHolds(Ts);
+    RequireAfter(Ts: Integer): AfterHolds(Ts)
+  end;
   case ctx.ScriptInfo of
     Spending: begin require(Ok); accept end;
     Minting: begin require(Ok); accept end;

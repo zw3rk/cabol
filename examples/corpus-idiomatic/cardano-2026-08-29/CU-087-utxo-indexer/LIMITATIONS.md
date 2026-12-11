@@ -22,55 +22,31 @@ Lane uncertainties for the reviewer: locked-surface forms used are all attested 
 
 
 ## pascard
-- Datum stand-in: the source entry point reads no datum, so accept rows carry the stand-in datum Constr 0[]; the datum encoding is a harness stand-in the artifact never decodes.
-- Lane w3f (PARTIAL, 2026-12-09): the unit ships a compiling artifact. one_to_one_no_redeemer over the indices (multi-utxo-indexer.ak:18-56) is rendered: a loop over the transaction inputs that gates on the Script(spending_script_hash) payment credential (:34), consumes one remaining pair per script input (rows rej-more-script-inputs-than-pairs, rej-script-input-without-any-pairs), checks i == in1 && in1 > in0 && out1 > out0 (:38; rows rej-input-index-wrong-position, rej-first-script-input-skipped, rej-input-index-negative, rej-pairs-listed-in-reverse, rej-output-indices-descending, rej-output-index-duplicate, rej-output-index-negative), requires the output to exist (:39; rows rej-output-index-out-of-range, rej-no-outputs) and rejects leftover pairs (:54; rows rej-more-pairs-than-script-inputs, rej-pairs-without-script-inputs, rej-other-script-credential, rej-key-credential-same-hash, rej-duplicate-input-index-pairs). Rows acc-single-script-input, acc-two-script-inputs-ascending, acc-three-script-inputs, acc-wallet-inputs-interleaved, acc-output-index-gap, acc-last-output, acc-no-script-inputs-no-pairs, acc-script-input-with-stake-credential and acc-output-count-exceeds-pairs accept.
-- NOT rendered (recorded gap, no divergence rows): one_to_one_with_redeemer (:68-131) folds over the transaction redeemers map, collecting the redeemer of every Spend purpose whose coerced stake credential matches (:81-100); PasCard has no iterable or positional view of that map (only the keyed TxRedeemerOf), so the export has no rendering and the harness redeemer has no constructor for it. The missing construct is a Data-map view of the transaction redeemers (TxInfo field 9) usable with MapEntries.
-- Harness, disclosed: the spending shell, the Constr 0 [] unit datum, the bare Pairs<Int, Int> indices redeemer, and the caller-supplied validation_logic fixed to accept (:23, :40) are harness; the in1/input/out1/output values handed to the callback are therefore unused. MapEntries lists the redeemer map in reverse, so the K-th pair is read at position N - 1 - K (rows with two and three pairs prove the order).
-- Battery refs: r37-batteries/CU-087.json (29 rows: 9 accepts, 20 rejects; runner reports CLAIM-VERIFIED PARTIAL at default and -O1); script parameter in r37-batteries/CU-087.params.json.
-- (retired form, superseded w3f) Lane l88 r27 (batch C5, verified centrally):
-- (retired form, superseded w3f) RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
-  bare-accept shell was fail-OPEN at consumer level: it accepted spends with
-  overspent index pairs and spends with a missing paired output, both rejected
-  by the fail arm (multi-utxo-indexer.ak:36, :39). The consumer is built on
-  one_to_one_no_redeemer — value-proven by r27 battery CU-087.prefail
-  (reject rows mismatch at -O1: retired form accepted, consumer rejects).
-- (retired form, superseded w3f) Every leg is inexpressible: the per-input walk with positional list.at [CAP:LOOPS] [CAP:INPUT-ENUM]
-  lookups has no loop or collection access (PAS-15(6),(8)); the
-  payment-credential/Script-hash equality reads address internals beyond
-  the evidenced comparison (= and >=, CU-022/CU-058, with the shipped
-  SpendingScript cast); ScriptPurpose inspection with
-  Spend filtering has no surface; index arithmetic and ==/&& chains sit
-  outside the operator surface (PAS-15(11)); the helpers' indices list,
-  script-hash parameters and callbacks have no declarable form (PAS-15(7),
-  PAS-04, PAS-15(9)).
-- (retired form, superseded w3f) Honest guard: require(IndexPairsOrdered(ctx.TxInfo, ctx.Redeemer))
-  spells the pairing discipline — indices strictly ascending against the
-  previously processed pair with matching credential and callback
-  (multi-utxo-indexer.ak:25-54; with-redeemer twin :68-132).
-  IndexPairsOrdered has no surface predicate, so check/compile refuse
-  located [PASC-EP-E008] naming it (the indices list and script hashes are
-  parameters, none fabricated, A7).
-- (retired form, superseded w3f) Net acceptance relation vs the source module: neither stronger nor weaker
-  (the module defines no acceptance relation of its own); strictly weaker
-  against any consumer spending validator built on these helpers. The
-  recorded cost is the pairing check's liveness. Review sets the posture
-  (PAS-19).
+- FAITHFUL (Wave 4c, lane w4c-trees-ho): both exports are rendered,
+  selected by the harness datum mode (Constr 0 [mode]; the source declares
+  no datum): mode 0 is one_to_one_no_redeemer (:18-56), mode 1 is
+  one_to_one_with_redeemer (:68-131). There the script_redeemers fold
+  (:81-100) walks TxInfo.Redeemers in ledger order keeping stake-matching
+  Spend redeemers (foldr+push order preserved), the coercer (:75-76) and
+  validation_logic (:77) are static fn(...) parameters specialized to the
+  harness decode and accept, and the index fold (:101-131) consumes pairs
+  and script redeemers in lockstep. Every battery row matches the source
+  verdict at default and -O1 under the pinned pluc
+  (r37-batteries/CU-087.json, 36 rows: 11 accepts, 25 rejects).
+- With-redeemer rows: acc-with-redeemer-two-pairs and
+  acc-with-redeemer-ignores-nonstake-and-withdraw accept;
+  rej-with-redeemer-leftover-script-redeemer (:130),
+  rej-with-redeemer-too-many-indices (:108-110),
+  rej-with-redeemer-index-not-script-input (:115-116),
+  rej-with-redeemer-indices-descending (:112) and
+  rej-with-redeemer-malformed-spend-redeemer (:88-90) reject.
+- Datum encoding (disclosed): the harness datum is a stand-in datum Constr 0 [mode] (one-field, Constr 0/1); the source library declares no datum type (multi-utxo-indexer.ak:18-56), a consumed-subset stand-in per review r31 B2(a).
+- Harness, disclosed: the spending shell, the mode datum, the bare
+  indices redeemer, the Constr 0 [value, credential] spend-redeemer shape
+  and the fixed accept validation_logic. Earlier PARTIAL history is in
+  git history.
 
-- (retired form, superseded w3f) No library/module form (PAS-15(1)): the two helper functions cannot ship as callables; rendered as one entry program, modular structure dropped.
-- (retired form, superseded w3f) No function declarations or higher-order values (PAS-15(7)): validation_logic and the spend_redeemer_coercer/stake_credential_extractor callbacks are undeclarable; their per-pair policy legs dropped. [CAP:LOOPS]
-- (retired form, superseded w3f) No loops, collection iteration, or tx inputs/outputs/redeemers accessor (PAS-15(6)): the per-input walk and list.at positional lookups (source :26-53, :101-129) dropped. [CAP:LOOPS] [CAP:INPUT-ENUM]
-- (retired form, superseded w3f) Address/credential reads stay outside the evidenced forms (comparison covers >= and =, CU-022/CU-058, with the shipped SpendingScript cast): payment_credential == Script(spending_script_hash) (:34) and stake-credential equality (:91, :115-116) read address internals beyond those forms, dropped.
-- (retired form, superseded w3f) ScriptPurpose inspection stays outside the surface: the Spend(_)-only redeemer filter (:87) dropped.
-- (retired form, superseded w3f) No Option/Some partial lookups (PAS-15(8)): expect Some(x) = list.at(i) (:39, :113-114) dropped.
-- (retired form, superseded w3f) No arithmetic/equality/boolean operator surface (PAS-15(11)): i+1, ==, && ascending-index discipline (:38, :112) dropped. [CAP:ARITH]
-- (retired form, superseded w3f) Generic Pairs<Int,Int> index-plan parameter and generic type parameter a undeclarable (PAS-15(9), PAS-04); source declares no datum/redeemer, so PAS-21(3) relocation has nothing to relocate. [CAP:DATUM-ABSENT]
-- (retired form, superseded w3f) Posture of the retired form (retired form): bare accept failed OPEN where both helpers reject; net acceptance strictly weaker (strict superset) vs any consumer spending validator; no acceptance relation vs the module itself; review sets posture (PAS-19).
-- (retired form, superseded w3f) All five source abort messages dropped — no reject channel exists (PAS-15(4)).
-- (retired form, superseded w3f) Parse gate not run by this lane (forbidden); controller owns parse verification.
-- (retired form, superseded w3f) Fidelity for this unit is purpose preservation plus documented policy; semantic equivalence is out of scope for this record.
 
-Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids builds/parsers; the controller owns `dune exec pascard -- parse`; the shell-4 clause order is byte-identical to parse-verified precedents CU-084:48-54 and CU-086:51-57. Purpose attribution: the module declares no validator; `purpose: spending` follows the helpers' documented use ("performing spending validation", Spend-redeemer traversal) and the CU-084/CU-086 precedent; the AdaBasic sibling artifact (landed mid-task, same subject and precedent) confirms PAS-20 cross-language consistency so far. A reviewer could instead read the row as contract-free under PAS-20, but the helpers' spending role is the module's only on-chain content. Reviewer queued; final posture (documented fail-open vs another rung) is the senior review's call per PAS-19.
-- (retired form, superseded w3f) Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-087-utxo-indexer agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 ## adabasic
 
 - RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-087-utxo-indexer.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-087-utxo-indexer.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).

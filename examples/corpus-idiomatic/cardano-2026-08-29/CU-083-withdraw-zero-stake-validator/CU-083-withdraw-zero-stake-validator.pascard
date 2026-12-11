@@ -44,19 +44,21 @@
     rej-withdraw-wrong-hash, rej-withdraw-spend-purpose and
     rej-withdraw-key-credential reject.
 
-    PARTIAL (lane w3f, value-proven, r37-batteries/CU-083.json): PasCard has
-    no positional view of the transaction redeemers map (the map is reachable
-    only through the keyed TxRedeemerOf), so the positional list.at over the
-    redeemers (:54, utils.ak:23) is rendered as the first-match lookup of the
-    purpose Withdraw(Script(hash)): the redeemer index is decoded and ignored.
-    Where the source rejects a wrong, negative or out-of-range redeemer index
-    although the Withdraw entry exists elsewhere, the artifact ACCEPTS
-    (accept-more); rows div-with-amount-redeemer-index-points-at-spend,
-    div-with-amount-redeemer-index-out-of-range,
-    div-with-amount-redeemer-index-negative, div-withdraw-index-points-at-spend
-    and div-withdraw-index-negative record exactly that. The withdrawals-side
-    index is honoured exactly. Every other battery row matches the source
-    verdict at the default level and at -O1.
+    FAITHFUL (lane w4c, value-proven, r37-batteries/CU-083.json at default
+    and -O1 under the pinned pluc): the positional list.at over the
+    transaction redeemers map (:54, utils.ak:23) is rendered exactly with
+    MapAt over TxInfo.Redeemers in ledger order, and the caller-supplied
+    withdraw_redeemer_validator callbacks are static fn(...) parameters
+    specialized to the harness accept callbacks below. Every battery row
+    matches the source verdict: rows acc-with-amount-indices-0-0,
+    acc-with-amount-separate-indices, acc-with-amount-nonzero-amount,
+    acc-withdraw-redeemer-at-index-0, acc-withdraw-redeemer-at-index-1 and
+    acc-withdraw-ignores-withdrawals accept; rows
+    rej-with-amount-redeemer-index-points-at-spend,
+    rej-with-amount-redeemer-index-out-of-range,
+    rej-with-amount-redeemer-index-negative, rej-withdraw-index-points-at-spend
+    and rej-withdraw-index-negative reject on the redeemer index alone
+    (:54-57, utils.ak:18-26), exactly as the source does.
 
     Harness, disclosed: the spending shell, the Constr 0 [] unit datum (the
     source declares none), the redeemer-selected export and the fixed
@@ -112,9 +114,67 @@ var
   Cred  : TScriptCred;
   P     : TWithdrawPurpose;
 
-{ The redeemer pair keyed Withdraw(Script(withdraw_script_hash)) (utils.ak:18-26, stake-validator.ak:54-57) is looked up by purpose: the positional
-  list.at over the redeemers map has no rendering, so the index is decoded
-  and not honoured (disclosed divergence). }
+{ Harness callback: the caller-supplied withdraw_redeemer_validator
+  (stake-validator.ak:31, :50), fixed to accept. }
+function AcceptRedeemer(const Rdmr: Data): Boolean;
+begin
+  AcceptRedeemer := true
+end;
+
+{ Harness callback for the amount form (:63): both arguments are handed
+  over, the verdict is accept. }
+function AcceptRedeemerAmount(const Rdmr: Data; const Amt: Integer): Boolean;
+begin
+  AcceptRedeemerAmount := true
+end;
+
+{ get_withdraw_scripts_redeemer_at (utils.ak:18-26): the redeemer pair at
+  the positional index must exist (expect Some, utils.ak:23) and be keyed
+  Withdraw(Script(withdraw_script_hash)) (utils.ak:24); the redeemer is
+  then handed to the callback (stake-validator.ak:33-38). }
+function ValidateWithdraw(const Tx: TTxInfo; const Ri: Integer;
+  const Hash: Bytes; const Cb: fn(r: Data): Boolean): Boolean;
+var
+  Want: TWithdrawPurpose;
+  Ok: Boolean;
+begin
+  Ok := false;
+  Want := TWithdrawPurpose(TScriptCred(Hash));
+  case MapAt(Tx.Redeemers, Ri) of
+    Some(E):
+      if UnConstrTag(E.Key) = 2 then
+        Ok := ((E.Key as TWithdrawPurpose) = Want) and Cb(E.Value)
+      else
+        Ok := false;
+    None: Ok := false
+  end;
+  ValidateWithdraw := Ok
+end;
+
+{ validate_withdraw_with_amount (:44-64): additionally the withdrawals
+  pair at withdrawal_index must carry the same credential (:59-61), and
+  the callback receives the redeemer and the amount (:63). }
+function ValidateWithdrawWithAmount(const Tx: TTxInfo; const Ri: Integer;
+  const Wi: Integer; const Hash: Bytes;
+  const Cb: fn(r: Data; amt: Integer): Boolean): Boolean;
+var
+  Want: TWithdrawPurpose;
+  Ok: Boolean;
+begin
+  Ok := false;
+  Want := TWithdrawPurpose(TScriptCred(Hash));
+  case MapAt(Tx.Redeemers, Ri) of
+    Some(E):
+      if UnConstrTag(E.Key) = 2 then
+        Ok := ((E.Key as TWithdrawPurpose) = Want)
+          and (ListAt(Tx.Withdrawals, Wi).Key = TScriptCred(Hash))
+          and Cb(E.Value, ListAt(Tx.Withdrawals, Wi).Value)
+      else
+        Ok := false;
+    None: Ok := false
+  end;
+  ValidateWithdrawWithAmount := Ok
+end;
 
 begin
   case Ctx.ScriptInfo of
@@ -123,29 +183,17 @@ begin
         Spend := Ctx.ScriptInfo as TSpendingScript;
         Cred := TScriptCred(WithdrawScriptHash);
         P := TWithdrawPurpose(Cred);
+        require(UnConstrTag(Ctx.Redeemer as Data) <= 2);
         R := Ctx.Redeemer as TWithdrawRed;
         case R of
-          { validate_withdraw (:27-39): the withdraw-purpose redeemer is
-            handed to withdraw_redeemer_validator, fixed to accept. }
+          { validate_withdraw (:27-39) }
           ValidateWithdraw(Ri):
-            begin
-              case TxRedeemerOf(Ctx.TxInfo, P) of
-                Some(Rdmr): require(true);
-                None: reject
-              end
-            end;
-          { validate_withdraw_with_amount (:44-64): the redeemer pair (:54-57)
-            and the withdrawals pair at withdrawal_index (:59) with the same
-            credential (:61); the callback receives the redeemer and the
-            amount and is fixed to accept. }
+            require(ValidateWithdraw(Ctx.TxInfo, Ri, WithdrawScriptHash,
+              AcceptRedeemer));
+          { validate_withdraw_with_amount (:44-64) }
           ValidateWithdrawWithAmount(Ri, Wi):
-            begin
-              case TxRedeemerOf(Ctx.TxInfo, P) of
-                Some(Rdmr): require(true);
-                None: reject
-              end;
-              require(ListAt(Ctx.TxInfo.Withdrawals, Wi).Key = Cred)
-            end;
+            require(ValidateWithdrawWithAmount(Ctx.TxInfo, Ri, Wi,
+              WithdrawScriptHash, AcceptRedeemerAmount));
           { validate_withdraw_minimal (:69-77): only the credential of the
             withdrawals pair at withdrawal_index, regardless of amount or
             redeemer. }

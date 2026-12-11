@@ -4,27 +4,30 @@
    can_unlock(datum: StakeDatum, _r: Void, ctx) (freezer.ak:21-33), whose
    whole policy is the delegation multisig.satisfied(datum.owner,
    ctx.transaction.extra_signatories, ctx.transaction.validity_range)
-   (freezer.ak:27-31). Wave 3f renders that delegation in full over the
-   datum-carried tree. StakeDatum is Constr 0 [owner, data] (freezer.ak:9-12);
-   the payload is never read. The redeemer is decoded as Void (freezer.ak:20-30).
+   (freezer.ak:27-31). Wave 4c renders that delegation as one unbounded
+   tree catamorphism ([fold case] -> EFoldTree) over the datum-carried
+   tree, replacing the retired four-level unroll (Sat0..Sat3).
+   StakeDatum is Constr 0 [owner, data] (freezer.ak:9-12); the payload is
+   never read. The redeemer is decoded as Void (freezer.ak:20-30).
    The MultisigScript tree has the six constructors of the pinned blueprint
    (Signature 0, AllOf 1, AnyOf 2, AtLeast 3, Before 4, After 5); the walk
    follows sundae/multisig.satisfied: Signature is key membership in the
-   signatories, AllOf and AnyOf stop at the first deciding child, AtLeast
-   counts satisfied children down to its threshold, Before compares the
-   closed or open upper bound (<= or <) and After the lower bound (>= or >),
-   both False on a non-finite bound. Rows acc-sig-signed, acc-allof-both,
-   acc-anyof-short-circuits, acc-atleast-2of3, acc-nested-allof-anyof and
+   signatories, AllOf requires every child satisfied, AnyOf requires one,
+   AtLeast counts satisfied children against its threshold, Before
+   compares the closed or open upper bound (<= or <) and After the lower
+   bound (>= or >), both False on a non-finite bound. Every child is
+   evaluated before the count (the fold materializes child results, as
+   the Aiken typed datum cast decodes the whole owner tree first:
+   owner is MultisigScript-typed, freezer.ak:9-12), so an undecodable
+   sibling rejects even after a deciding child (rows
+   acc-anyof-first-satisfied, rej-anyof-malformed-sibling). Rows
+   acc-sig-signed, acc-allof-both, acc-anyof-first-satisfied,
+   acc-atleast-2of3, acc-nested-allof-anyof, acc-depth-five-levels and
    acc-before-closed-equal accept; rows rej-sig-other-signer,
    rej-allof-one-missing, rej-anyof-empty, rej-atleast-1of3,
    rej-before-open-equal, rej-after-open-equal and rej-redeemer-not-void
-   reject (r37 battery CU-046).
-   PARTIAL, one disclosed divergence: the library walk is recursive, and
-   PasCard routines are acyclic with static termination bounds, so the walk
-   is unrolled to four levels (Sat0..Sat3). A tree nested deeper than four
-   levels rejects where the source accepts (row div-depth-five-levels-accepts,
-   SOURCE ACCEPTS, artifact rejects); rows acc-depth-four-levels and
-   rej-depth-four-levels-unsigned pin the supported depth. The pinned
+   reject (r37 battery CU-046). The walk has no depth bound: the tree of
+   row acc-depth-five-levels nests five levels and accepts. The pinned
    sundae-yield-v2 snapshot ships no lib/, so the multisig semantics above
    are read from the same library's aicone copy (its multisig module)
    and the freezer's compiled blueprint, not from a pinned blob.
@@ -38,8 +41,8 @@
    license: unknown
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-30
-   lane: w3f-pascard-C2
+   date: 2026-12-11
+   lane: w4c-trees-ho
    reviewer: queued (a senior review is pending; you never self-accept)
 *)
 program SundaeswapYieldFarmingV2Freezer;
@@ -58,8 +61,7 @@ type
   TVoid = record [constr 0]
   end;
   { MultisigScript (sundae/multisig): six constructors in the pinned
-    blueprint order. The nested script lists stay Data and are decoded
-    node by node, the way the recursive walk visits them. }
+    blueprint order. }
   TMulti = (
     Signature [constr 0] (Key: Bytes),
     AllOf     [constr 1] (Scripts: list of Data),
@@ -92,8 +94,7 @@ begin
   Iv := Tx.Validity as TInterval;
   R := false;
   case Iv.Hi.Ext of
-    Finite(H):
-      if Iv.Hi.Closed then R := H <= Time else R := H < Time;
+    Finite(H): if Iv.Hi.Closed then R := H <= Time else R := H < Time;
     NegInf: R := false;
     PosInf: R := false
   end;
@@ -109,202 +110,23 @@ begin
   Iv := Tx.Validity as TInterval;
   R := false;
   case Iv.Lo.Ext of
-    Finite(L):
-      if Iv.Lo.Closed then R := Time <= L else R := Time < L;
+    Finite(L): if Iv.Lo.Closed then R := Time <= L else R := Time < L;
     NegInf: R := false;
     PosInf: R := false
   end;
   AfterOk := R
 end;
 
-
-function Sat3(const N: Data; const Tx: TTxInfo): Boolean;
+{ Number of satisfied children. }
+function CountTrue(const Xs: list of Boolean): Integer;
 var
-  M: TMulti;
-  X: Data;
-  Lst: list of Data;
-  Ok, AllMode, Dead, IsList: Boolean;
-  Rem: Integer;
+  B: Boolean;
+  N: Integer;
 begin
-  M := N as TMulti;
-  Ok := false;
-  Rem := 0;
-  Dead := false;
-  AllMode := false;
-  Lst := UnConstrFields(N);
-  IsList := false;
-  case M of
-    Signature(K): Ok := SignedBy(Tx, K);
-    AllOf(Ss): Ok := false;
-    AnyOf(Ss): Ok := false;
-    AtLeast(R, Ss): Ok := false;
-    Before(T): Ok := BeforeOk(Tx, T);
-    After(T): Ok := AfterOk(Tx, T)
-  end;
-  Sat3 := Ok
-end;
-
-function Sat2(const N: Data; const Tx: TTxInfo): Boolean;
-var
-  M: TMulti;
-  X: Data;
-  Lst: list of Data;
-  Ok, AllMode, Dead, IsList: Boolean;
-  Rem: Integer;
-begin
-  M := N as TMulti;
-  Ok := false;
-  Rem := 0;
-  Dead := false;
-  AllMode := false;
-  Lst := UnConstrFields(N);
-  IsList := false;
-  case M of
-    Signature(K): Ok := SignedBy(Tx, K);
-    AllOf(Ss):
-      begin
-        IsList := true;
-        AllMode := true;
-        Lst := Ss
-      end;
-    AnyOf(Ss):
-      begin
-        IsList := true;
-        Rem := 1;
-        Lst := Ss
-      end;
-    AtLeast(R, Ss):
-      begin
-        IsList := true;
-        Rem := R;
-        Lst := Ss
-      end;
-    Before(T): Ok := BeforeOk(Tx, T);
-    After(T): Ok := AfterOk(Tx, T)
-  end;
-  { AllOf, AnyOf and AtLeast share one walk over the child list: a child
-    is decoded only while it can still change the verdict (list.all and
-    list.any stop early, the AtLeast fold stops counting at zero). }
-  if IsList then
-  begin
-    for X in Lst do
-      if (not Dead) and (AllMode or (Rem <> 0)) then
-        if Sat3(X, Tx) then
-        begin
-          if not AllMode then Rem := Rem - 1
-        end
-        else if AllMode then Dead := true;
-    Ok := (not Dead) and (Rem = 0)
-  end;
-  Sat2 := Ok
-end;
-function Sat1(const N: Data; const Tx: TTxInfo): Boolean;
-var
-  M: TMulti;
-  X: Data;
-  Lst: list of Data;
-  Ok, AllMode, Dead, IsList: Boolean;
-  Rem: Integer;
-begin
-  M := N as TMulti;
-  Ok := false;
-  Rem := 0;
-  Dead := false;
-  AllMode := false;
-  Lst := UnConstrFields(N);
-  IsList := false;
-  case M of
-    Signature(K): Ok := SignedBy(Tx, K);
-    AllOf(Ss):
-      begin
-        IsList := true;
-        AllMode := true;
-        Lst := Ss
-      end;
-    AnyOf(Ss):
-      begin
-        IsList := true;
-        Rem := 1;
-        Lst := Ss
-      end;
-    AtLeast(R, Ss):
-      begin
-        IsList := true;
-        Rem := R;
-        Lst := Ss
-      end;
-    Before(T): Ok := BeforeOk(Tx, T);
-    After(T): Ok := AfterOk(Tx, T)
-  end;
-  { AllOf, AnyOf and AtLeast share one walk over the child list: a child
-    is decoded only while it can still change the verdict (list.all and
-    list.any stop early, the AtLeast fold stops counting at zero). }
-  if IsList then
-  begin
-    for X in Lst do
-      if (not Dead) and (AllMode or (Rem <> 0)) then
-        if Sat2(X, Tx) then
-        begin
-          if not AllMode then Rem := Rem - 1
-        end
-        else if AllMode then Dead := true;
-    Ok := (not Dead) and (Rem = 0)
-  end;
-  Sat1 := Ok
-end;
-function Sat0(const N: Data; const Tx: TTxInfo): Boolean;
-var
-  M: TMulti;
-  X: Data;
-  Lst: list of Data;
-  Ok, AllMode, Dead, IsList: Boolean;
-  Rem: Integer;
-begin
-  M := N as TMulti;
-  Ok := false;
-  Rem := 0;
-  Dead := false;
-  AllMode := false;
-  Lst := UnConstrFields(N);
-  IsList := false;
-  case M of
-    Signature(K): Ok := SignedBy(Tx, K);
-    AllOf(Ss):
-      begin
-        IsList := true;
-        AllMode := true;
-        Lst := Ss
-      end;
-    AnyOf(Ss):
-      begin
-        IsList := true;
-        Rem := 1;
-        Lst := Ss
-      end;
-    AtLeast(R, Ss):
-      begin
-        IsList := true;
-        Rem := R;
-        Lst := Ss
-      end;
-    Before(T): Ok := BeforeOk(Tx, T);
-    After(T): Ok := AfterOk(Tx, T)
-  end;
-  { AllOf, AnyOf and AtLeast share one walk over the child list: a child
-    is decoded only while it can still change the verdict (list.all and
-    list.any stop early, the AtLeast fold stops counting at zero). }
-  if IsList then
-  begin
-    for X in Lst do
-      if (not Dead) and (AllMode or (Rem <> 0)) then
-        if Sat1(X, Tx) then
-        begin
-          if not AllMode then Rem := Rem - 1
-        end
-        else if AllMode then Dead := true;
-    Ok := (not Dead) and (Rem = 0)
-  end;
-  Sat0 := Ok
+  N := 0;
+  for B in Xs do
+    if B then N := N + 1;
+  CountTrue := N
 end;
 
 var
@@ -319,6 +141,16 @@ begin
     Spend.Datum as TStakeDatum;
   R :=
     ctx.Redeemer as TVoid;
-  require(Sat0(D.Owner, ctx.TxInfo));
+  require(UnConstrTag(D.Owner) <= 5);
+  { multisig.satisfied(datum.owner, extra_signatories, validity_range)
+    (freezer.ak:27-31) as one structural fold over the owner tree. }
+  require(fold case (D.Owner as Data) : Boolean of
+    Signature(K: Bytes): SignedBy(ctx.TxInfo, K);
+    AllOf(children Subs): CountTrue(Subs) = Length(Subs);
+    AnyOf(children Subs): CountTrue(Subs) >= 1;
+    AtLeast(Need: Integer; children Subs): CountTrue(Subs) >= Need;
+    Before(T: Integer): BeforeOk(ctx.TxInfo, T);
+    After(T: Integer): AfterOk(ctx.TxInfo, T)
+  end);
   accept
 end.

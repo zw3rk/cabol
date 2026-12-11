@@ -103,3 +103,7 @@ fixtures through the reference evaluator).
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-083-withdraw-zero-stake-validator.clog: purpose `spending+withdrawal` -> `spending/withdrawal`); coverage.jsonl artifact_sha256 updated for the touched artifact; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## Wave 4c FAITHFUL (lane w4c-trees-ho, 2026-12-11)
+
+- pascard: `scripts/test/pascard/run_battery.py r37-batteries/CU-083.json --cli _build/default/src/pascard/pascard_main.exe --pluc <pinned pluc>`: RESULT CLAIM-VERIFIED FAITHFUL, rows_tested=37 accepts_matched=10 rejects_matched=27 at default and -O1; the five retired index-mismatch rows now reject as rej-with-amount-redeemer-index-negative and siblings.
