@@ -13,8 +13,10 @@
 / ROUTE (Wave 3a, open-world surface): PlutusV3.minting[Action; mintLogic]. The
 / source script is one Scalus validator with two endpoints under one script
 / hash (Crowdfunding.scala:253-777): `mint` (campaign NFT, :674-777) and
-/ `spend` (:255-672). A Karda module exports one validator; this artifact
-/ states the MINT endpoint, exactly. The Action variant is decoded strictly
+/ `spend` (:255-672). A Karda module exports one validator: this artifact
+/ states both endpoints of that validator, dispatched together in the
+/ final PlutusV3.dispatch export (spending Donate/Withdraw/Reclaim below
+/ and minting Create/burn), exactly. The Action variant is decoded strictly
 / (Create Constr 0, Donate 1, Withdraw 2, Reclaim 3; :76-135).
 / DECIDED: Create (handleCreateMint, :686-767): recipient signed (:694), goal
 / > 0 (:700), the validity range entirely before the deadline
@@ -96,7 +98,7 @@ donTokOk: {[v;pol] lk: v @ pol; $[lk.tag ~ `Some; ((PlutusV3.mapFold[0; {[acc;k;
 burnedOk: {[inVal;mintd;pol;idxs]
   eachOk: PlutusV3.forRange[0; #idxs; 4096; 1b; {[acc;i] o: PlutusV3.listAt[idxs; i]; acc & $[o.tag ~ `Some; donTokOk[inVal @ o.v; pol]; 0b]}];
   eachOk & ((PlutusV3.valueOf[mintd; pol; 0x]) = 0 - (#idxs))};
-ascOk: {[xs] PlutusV3.forRange[1; #xs; 4096; 1b; {[acc;i] a: PlutusV3.listAt[xs; i - 1]; b: PlutusV3.listAt[xs; i]; acc & $[a.tag ~ `Some; $[b.tag ~ `Some; a.v < b.v; 0b]; 0b]}]};
+ascOk: {[xs] $[0 = #xs; 1b; ((xs @ 0) >= 0) & PlutusV3.forRange[1; #xs; 4096; 1b; {[acc;i] a: PlutusV3.listAt[xs; i - 1]; b: PlutusV3.listAt[xs; i]; acc & $[a.tag ~ `Some; $[b.tag ~ `Some; a.v < b.v; 0b]; 0b]}]]};
 containsI: {[xs;x] PlutusV3.forRange[0; #xs; 4096; 0b; {[acc;i] o: PlutusV3.listAt[xs; i]; acc | $[o.tag ~ `Some; o.v = x; 0b]}]};
 maskOf: {[len;idxs] PlutusV3.forRange[0; len; 4096; PlutusV3.nil[`bool]; {[acc;k] i: len - 1 - k; (containsI[idxs; i]) , acc}]};
 pow2I12: {[n] PlutusV3.forRange[0; n; 4096; 1; {[acc;i] acc * 2}]};

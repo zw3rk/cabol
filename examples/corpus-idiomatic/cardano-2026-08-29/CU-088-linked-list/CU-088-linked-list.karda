@@ -145,7 +145,9 @@ initOk: {[tx;oi;own]
 / insert_ascending (linked-list.ak:648) through insert_ordered (:1808) and
 / common_insertion_validations (:1910): one authentic anchor input
 / (:1552-1620 stated as a one-candidate mask; a second singleton candidate
-/ makes the count two, as the fold's found-state rejection does), anchor
+/ makes the count two, as the fold's found-state rejection does; Gate 4c
+/ BF-6 fail-closed census: exactly one input carries exactly two policies,
+/ the authenticated anchor itself), anchor
 / continuation preserved, new node wired between anchor and old successor,
 / Less ordering (internal.ak:96-117)
 ins: {[tx;ai;ni;pol]
@@ -155,7 +157,9 @@ ins: {[tx;ai;ni;pol]
   vn: tx.out.val @ ni;
   cand: {[v] nftValue[v; pol]}' tx.in.val;
   cidx: & cand;
+  twoPol: {[v] (cnt[v]) = 2}' tx.in.val;
   $[1 = #cidx;
+    $[1 = #& twoPol;
     [ci: *cidx;
      ein: Elem $ tx.in.datum @ ci;
      vin: tx.in.val @ ci;
@@ -171,6 +175,7 @@ ins: {[tx;ai;ni;pol]
      $[en.data.tag ~ `Node;
        [ns: nodeState $ en.data.nd;
         ordOk
+        & nftValue[vin; pol]
         & ((tx.out.dkind @ ai) = 2) & ((tx.out.rscript @ ai) = 0x) & nftValue[va; pol]
         & ((tx.out.dkind @ ni) = 2) & ((tx.out.rscript @ ni) = 0x) & nftValue[vn; pol]
         & ((tx.in.dkind @ ci) = 2)
@@ -187,6 +192,7 @@ ins: {[tx;ai;ni;pol]
         & ((#nkey) = 28)];
        0b]
     ];
+    0b];
     0b]};
 mintLogic: {[tx;r;own]
   t: PlutusV3.unConstrTag[r];

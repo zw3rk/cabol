@@ -42,8 +42,8 @@
 / NFT continuity and licence deadline. Order inputs decode the typed
 / OrderDatum; the DirectSwap batcher-input approximation above is
 / unchanged.
-/ Claim: FAITHFUL (48-row battery: 16 original accepts, 32 original rejects,
-/ 48 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ Claim: FAITHFUL (50-row battery: 16 original accepts, 34 original rejects,
+/ 50 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
 Coin: PlutusV3.constr[0; `cs`tn ! (`bytes;`bytes)];
 PP: PlutusV3.constr[0; `nft`lp`fcoin`blic`slic ! (`bytes;`bytes;Coin;`bytes;`bytes)];
@@ -139,9 +139,9 @@ direct: {[tx;d;li]
     0b]};
 atL: {[xs;i] o: PlutusV3.listAt[xs; i]; $[o.tag ~ `Some; o.v; 0]};
 isAdaC: {[c] (c.cs = "") & (c.tn = "")};
-/ calSqrt (Utils.hs:28-38): Newton iteration over the (i1,i2) pair list, 256 bounded steps
+/ calSqrt (Utils.hs:33-45): Newton iteration over the (i1,i2) pair list, 256 bounded steps; a negative argument traps (error (), fail-closed per Gate 4c BF-7)
 calSqrt: {[x]
-  $[x < 0; 0 - 1;
+  $[x < 0; 1 % 0;
     $[x < 3; $[x = 2; 1; x];
       [ s: PlutusV3.forRange[0; 256; 256; ((x) , ((x % 2) + 1) , PlutusV3.nil[`int]);
           {[acc;i] i1: atL[acc; 0]; i2: atL[acc; 1]; $[i2 < i1; ((i2) , (((x % i2) + i2) % 2) , PlutusV3.nil[`int]); acc]}];
@@ -171,9 +171,10 @@ outDatumOf: {[tx;i]
   $[dk = 2; tx.out.datum @ i;
     $[dk = 1; [ lk: tx.datums @ (tx.out.dhb @ i); $[lk.tag ~ `Some; lk.v; PlutusV3.bData[0x]] ];
       PlutusV3.bData[0x]] ]};
+/ validOutDatum (Utils.hs:126-130): Nothing accepts any output datum; Just dh requires OutputDatumHash dh; every other pairing rejects
 validOutDatum: {[tx;od;oi]
   $[od.rdh.tag ~ `Some; ((tx.out.dkind @ oi) = 1) & ((tx.out.dhb @ oi) = od.rdh.v);
-    (tx.out.dkind @ oi) = 0]};
+    1b]};
 / applyStep (OnChain.hs:405-427): returns [a;b;tl;ls;ok]; st=[a;b;tl;ls]
 applyStep: {[tx;od;st;ii;oi;ca;cb;fee;tnIn]
   a: atL[st; 0];

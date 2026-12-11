@@ -4,9 +4,9 @@ oracle: {"blob_sha": "7e75df13a033fdd57de10e5fadb4e6e9d9f5d83b", "commit": "19f5
 claim: FAITHFUL
 params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-128-muesliswap-pool-contracts.params.json
 compile default exit=0
-  diag: 2367 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 2347 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 2383 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 2363 backend warnings [BE-UPLC-STRUCT-W]
 row accept-direct-swap-a-to-b  expect=accept artifact=accept
   why: source accepts: DirectSwap with the pool value of 5 non-zero entries, the NFT, factory coin and LP quantity kept, no mint, a fee-adjusted constant-product bound met by the minimal reserve B, an unchanged datum, a swapper license whose deadline is after the validity range and no batcher input (OnChain.hs:137-238)
   arg-sha: 07e84e6aba59e5f08d27e57b06ae03adc58016b32aaf2c9ccd0d0dc8c86c6ffb
@@ -247,6 +247,16 @@ row apply-deposit-pool-datum-tampered-rejected  expect=reject artifact=reject
   arg-sha: 497b49c81c0cd1a0768fd76fc1e78d819185fb7fbd82494693620524a1b7aa24
   default=reject o1=reject OK
   encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
-rows_tested=48 accepts_matched=16 rejects_matched=32
+row apply-deposit-receiver-inline-datum-hash-demanded-rejected  expect=reject artifact=reject
+  why: Gate 4c BF-7 probe: ApplyPool deposit whose order datum demands a receiver datum hash (odReceiverDatumHash = Just) while the receiver output carries an inline datum instead of OutputDatumHash (OnChain.hs:520 validReceiver); validOutDatum rejects every pairing other than a matching hash (Utils.hs:126-130), so the step and the batch reject
+  arg-sha: 3baefbdab72e4385bc69193d37bfe5a3ac8f1602a599275c40357e02fec6860e
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row apply-oneside-negative-sqrt-argument-rejected  expect=reject artifact=reject
+  why: Gate 4c BF-7 probe: ApplyPool one-side deposit (desired B, input ADA) with a 1 ADA pool reserve and a 0.05 ADA order input net of batcher and output fees, so calculateSwapAmount (Utils.hs:107-113) calls calSqrt on a negative argument; calSqrt traps on x < 0 (Utils.hs:33-45, error ()), so the batch rejects
+  arg-sha: e5e0196f8c106ff119db9cc353e1644bf16f8aca92fc1c24a1a74dc1d2859e12
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+rows_tested=50 accepts_matched=16 rejects_matched=34
 
 RESULT: CLAIM-VERIFIED

@@ -94,7 +94,7 @@ Lane uncertainties for the reviewer: Purpose token: I recorded 'spending/minting
   nonce as a PlutusV3.param[`data] from the sidecar
   r36-batteries/CU-088-linked-list.params.json. Every battery row matches
   the instance verdict at default and -O1 under the pinned pluc
-  (r36-batteries/CU-088-linked-list.json, 60 rows: 12 accepts, 48 rejects).
+  (r36-batteries/CU-088-linked-list.json, 61 rows: 12 accepts, 49 rejects).
 - Rendered arms: spend PermitListStateTransition (:150-170) and
   UpdateRootData (:172-216); mint Init (:68-102) and InsertAscending
   (:104-137) through insert_ascending (linked-list.ak:648-664),
