@@ -1798,7 +1798,10 @@ and lower_matchlist cx s scrut arms rest k =
         let e, t = view_expr loc c in
         match t.ir with
         | IR.TList el -> (e, el)
-        | IR.TMap { key; value } -> (e, IR.TTuple [ key; value ])
+        | IR.TMap _ ->
+            fail ~code:"ABAS-E2315" scrut.loc
+              "SELECT LIST needs a LIST (or a ledger list view); a MAP \
+               view is not a list (iterate it with FOR EACH instead)"
         | _ ->
             fail ~code:"ABAS-E2315" scrut.loc
               "SELECT LIST needs a LIST (or a ledger list view)")

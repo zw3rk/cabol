@@ -450,12 +450,16 @@ type cx = {
       (** This clause's static meta-predicate goal variable, if any. *)
   mutable cur_key : (string * int) option;
       (** The predicate whose clause is being walked. *)
+  mutable head_vars : SS.t;
+      (** Every variable occurring in the current clause head. *)
+  mutable head_arg_vars : string option list;
+      (** Per head-argument plain variable (when the argument is one). *)
 }
 
 let mk_cx d vars =
   { d; vars; sd = false; negd = 0; tr_pred = None; tr_direct = SS.empty;
     tr_elems = SS.empty; step_tree = None; step_elem = None; meta_var = None;
-    cur_key = None }
+    cur_key = None; head_vars = SS.empty; head_arg_vars = [] }
 
 let var_ty cx v =
   match Hashtbl.find_opt cx.vars v with
@@ -933,7 +937,46 @@ and walk_user_call g cx bound (goal : A.goal) p args =
           | A.Var v when cx.step_elem = Some v -> ()
           | _ -> descent_err ())
       else if cx.tr_pred <> None || cx.step_tree <> None then descent_err ()
-      else () (* external entry call into the tree fold: unrestricted *)
+      else () (* external entry call into the tree fold: unrestricted *);
+      (* A recursive call also cannot modify a non-tree `in` argument:
+         EFoldTree arms recompute subtrees from the head parameters
+         alone, so any other term (a body-bound variable such as
+         [N1 is N - 1], a literal, a compound) would be silently
+         dropped for the root value. Require the exact head parameter
+         variable (same position for a direct self-call; any head
+         variable of the step clause for a step-mediated call). *)
+      if (cx.tr_pred = Some key || cx.step_tree = Some key) && cx.negd = 0 then
+        List.iteri
+          (fun j (a : A.term) ->
+            if j <> p.p_tree_arg && j < p.p_arity && p.p_modes.(j) = In then (
+              let is_meta =
+                match p.p_meta with Some (mi, _) -> j = mi | None -> false
+              in
+              let is_tx =
+                match repr p.p_params.(j) with H H_tx -> true | _ -> false
+              in
+              if not is_meta && not is_tx then
+                let ok =
+                  match a.A.t with
+                  | A.Var v when not (is_anon v) ->
+                      if cx.cur_key = Some key then
+                        (match List.nth_opt cx.head_arg_vars j with
+                         | Some (Some hv) -> v = hv
+                         | _ -> SS.mem v cx.head_vars)
+                      else SS.mem v cx.head_vars
+                  | _ -> false
+                in
+                if not ok then
+                  err "CLOG-E3202" goal.A.gloc
+                    ~help:"EFoldTree recursion carries the tree predicate's \
+                           other `in` arguments unchanged from the clause \
+                           head; compute derived values outside the \
+                           recursive call"
+                    (Printf.sprintf
+                       "recursive call %s/%d modifies non-tree `in` \
+                        argument %d: it must pass the exact head parameter \
+                        variable unchanged" p.p_name p.p_arity (j + 1))))
+          args
   | false -> ());
   let seen =
     match Hashtbl.find_opt g.out_seen (p.p_name, p.p_arity) with
@@ -1941,6 +1984,17 @@ let analyze (program : A.program) =
   let setup_clause_cx cx (p : pred) (c : A.clause) =
     cx.cur_key <- Some (p.p_name, p.p_arity);
     let hargs = head_args c in
+    cx.head_arg_vars <-
+      List.map
+        (fun (a : A.term) ->
+          match a.A.t with
+          | A.Var v when not (is_anon v) -> Some v
+          | _ -> None)
+        hargs;
+    cx.head_vars <-
+      List.fold_left (fun acc v -> SS.add v acc) SS.empty
+        (List.filter (fun v -> not (is_anon v))
+           (List.fold_left (fun acc a -> A.term_vars acc a) [] hargs));
     let var_at i =
       match (List.nth hargs i).A.t with A.Var v -> Some v | _ -> None
     in

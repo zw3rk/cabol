@@ -373,6 +373,45 @@ VALIDATOR Main SPENDING CONTEXT Ctx
   ACCEPT
 END VALIDATOR|}))
 
+(* ABAS-E2315: SELECT LIST over a MAP ledger view is a clean frontend
+   refusal, not a backend CIR-E-TYPE leak. *)
+let test_select_list_map_view _ =
+  ignore
+    (expect_error ~code:"ABAS-E2315" ~filename:"slm.abas"
+       (wrap
+          {|
+VALIDATOR Main SPENDING CONTEXT Ctx
+  SELECT LIST TxWithdrawals
+    CASE EMPTY
+      REQUIRE TRUE
+    CASE CONS Hd, Tl
+      REQUIRE TRUE
+  END SELECT
+  ACCEPT
+END VALIDATOR|}));
+  (* The [ViewV] form: a map view bound through a view-typed parameter
+     reaches [lower_matchlist] as [IR.TMap] and must refuse in the
+     frontend, not leak a backend [CIR-E-TYPE]. *)
+  ignore
+    (expect_error ~code:"ABAS-E2315" ~filename:"slm2.abas"
+       (wrap
+          {|
+FUNCTION CountW(Ws AS RedeemerList) AS Integer
+  DIM N AS Integer = 0
+  SELECT LIST Ws
+    CASE EMPTY
+      N = 0
+    CASE CONS Hd, Tl
+      N = 1
+  END SELECT
+  RETURN N
+END FUNCTION
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  REQUIRE CountW(Ctx.Redeemers) = 0
+  ACCEPT
+END VALIDATOR|}))
+
 let suite =
   "adabasic_wave4b"
   >::: [
@@ -386,6 +425,7 @@ let suite =
          "fold-tree" >:: test_fold_tree;
          "callbacks" >:: test_callbacks;
          "wave4b-guardrails" >:: test_wave4b_guardrails;
+         "select-list-map-view" >:: test_select_list_map_view;
        ]
 
 let () = run_test_tt_main suite

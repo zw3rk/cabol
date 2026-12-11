@@ -432,6 +432,46 @@ let test_meta _ =
 
 (* ------------------------------------------------------------------ *)
 
+(* BF-5: a recursive EFoldTree call cannot modify a non-tree `in`
+   argument (the fold would silently substitute the root value). *)
+let test_tree_non_tree_in_arg _ =
+  let decl =
+    ":- data dtree/0 = [dleaf(integer) -> constr(0), \
+     dfork(integer, dtree) -> constr(1)].\n"
+  in
+  let entry = spend_head_r ^ " :-\n    decode_data(Datum, T), eval(3, T, R), R =:= 8.\n" in
+  (* Direct-child recursion with a modified non-tree argument. *)
+  refused ~code:"CLOG-E3202"
+    (decl ^ entry
+    ^ "eval(N, dleaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, dfork(_, Child), R) :- N1 is N - 1, eval(N1, Child, R).\n");
+  (* Step-mediated recursion (foldl_list step) with a modified
+     non-tree argument threaded through the closure. *)
+  refused ~code:"CLOG-E3202"
+    (tree_decl
+    ^ spend_head_r ^ " :-\n    decode_data(Datum, T), eval(3, T, R), R =:= 8.\n"
+    ^ "eval(N, leaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, node(Children), R) :- foldl_list(step(N), Children, 0, R).\n"
+    ^ "step(N, _, Elem, Acc0, Acc) :-\n"
+    ^ "    N1 is N - 1, eval(N1, Elem, X), Acc is Acc0 + X.\n");
+  (* A literal in the non-tree `in` position is likewise not the
+     exact head parameter variable. *)
+  refused ~code:"CLOG-E3202"
+    (decl ^ entry
+    ^ "eval(N, dleaf(M), R) :- R is N + M.\n"
+    ^ "eval(_, dfork(_, Child), R) :- eval(0, Child, R).\n");
+  (* Unchanged non-tree argument: admitted, evaluates normally. *)
+  let src =
+    prelude "tbf5" ^ decl ^ entry
+    ^ "eval(N, dleaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, dfork(_, Child), R) :- eval(N, Child, R).\n"
+  in
+  let p = progs ~filename:"tbf5.clog" src in
+  check_accept ~label:"BF5 unchanged N through direct child" p
+    (ctx ~datum:(uC 1 [ uI 0; uC 0 [ uI 5 ] ]) ());
+  check_reject ~label:"BF5 unchanged N wrong leaf" p
+    (ctx ~datum:(uC 1 [ uI 0; uC 0 [ uI 6 ] ]) ())
+
 let suite =
   "clog_wave4b"
   >::: [
@@ -443,6 +483,7 @@ let suite =
          "tree-direct-child" >:: test_tree_direct_child;
          "tree-direct-foldl" >:: test_tree_direct_foldl;
          "tree-negatives" >:: test_tree_negatives;
+         "tree-non-tree-in-arg" >:: test_tree_non_tree_in_arg;
          "meta-specialization" >:: test_meta;
        ]
 

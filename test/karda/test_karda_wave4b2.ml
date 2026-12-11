@@ -408,6 +408,82 @@ let test_refusals _ =
   refuses ~code:"KARD-E1024" ~contains:"reverse" "rev-nonlist"
     (spend_src ~dty:"`int" "(|: d) = 0")
 
+(* BF-3: [xs , ys] concat order ([1;2] , [3;4] = [1;2;3;4]).        *)
+let test_list_concat_order _ =
+  let dty = "PlutusV3.list[`int]" in
+  let ys = "(3 , (4 , PlutusV3.nil[`int]))" in
+  let body =
+    Printf.sprintf
+      "(((d , %s) @ 0) = 1) & (((d , %s) @ 1) = 2) & (((d , %s) @ 2) = 3) \
+       & (((d , %s) @ 3) = 4)"
+      ys ys ys ys
+  in
+  let join = progs ~path:"listjoin_order.karda" (spend_src ~dty body) in
+  check_accept ~label:"BF3 join order [1;2;3;4]" join
+    (spend_ctx ~datum:(ints [ 1; 2 ]) ());
+  check_reject ~label:"BF3 join order swapped left" join
+    (spend_ctx ~datum:(ints [ 2; 1 ]) ());
+  check_reject ~label:"BF3 join order reversed right" join
+    (spend_ctx ~datum:(ints [ 1; 2; 4; 3 ]) ());
+  (* Empty-operand edges of the same fold. *)
+  let nil_r =
+    progs ~path:"listjoin_nilr.karda"
+      (spend_src ~dty "(((d , PlutusV3.nil[`int]) @ 1) = 2)")
+  in
+  check_accept ~label:"BF3 join with empty right" nil_r
+    (spend_ctx ~datum:(ints [ 1; 2 ]) ());
+  let nil_l =
+    progs ~path:"listjoin_nill.karda"
+      (spend_src ~dty "(((PlutusV3.nil[`int] , d) @ 0) = 1)")
+  in
+  check_accept ~label:"BF3 join with empty left" nil_l
+    (spend_ctx ~datum:(ints [ 1; 2 ]) ())
+
+(* BF-4: dispatch arms share one specialization registry.            *)
+let dispatch_spec_src mint_body =
+  prelude
+  ^ "apply2: {[x;f] f[f[x]]};\n"
+  ^ "bump: {[x] x + 1};\n"
+  ^ "spendLogic: {[tx;d;r;own] apply2[40; bump] = 42};\n"
+  ^ "mintLogic: {[tx;r;own] " ^ mint_body ^ "};\n"
+  ^ "v: PlutusV3.dispatch[PlutusV3.spending[`data; `data; spendLogic]; \
+     PlutusV3.minting[`data; mintLogic]];\n"
+  ^ "PlutusV3.export[`v; v];\n"
+
+let mint_ctx () =
+  ctx_of ~inputs:[] ~outputs:[] ~range:range_all ~sigs:[] ~redeemer:(uI 0)
+    ~scriptinfo:(script_info SC.Minting 1) ()
+
+let spec_fn_names src =
+  List.filter
+    (fun n -> String.length n > 8 && String.sub n 0 8 = "H__spec_")
+    (spec_names src)
+
+let test_dispatch_specialization _ =
+  (* Distinct callbacks per arm: two distinct [H__spec_<n>] decls, no
+     [H__spec_1] collision (CIR-E-DUP). *)
+  let src = dispatch_spec_src "apply2[40; {[x] x + 2}] = 44" in
+  let names = spec_fn_names src in
+  assert_equal ~msg:"BF4 distinct arm callbacks give 2 spec fns"
+    ~printer:string_of_int 2 (List.length names);
+  assert_equal ~msg:"BF4 spec fn names are distinct"
+    ~printer:string_of_int 2
+    (List.length (List.sort_uniq compare names));
+  let p = progs ~path:"bf4_dispatch.karda" src in
+  check_accept ~label:"BF4 dispatch spending arm" p (spend_ctx ());
+  check_accept ~label:"BF4 dispatch minting arm" p (mint_ctx ());
+  check_reject ~label:"BF4 dispatch minting wrong purpose datum" p
+    (ctx_of ~inputs:[] ~outputs:[] ~range:range_all ~sigs:[]
+       ~redeemer:(uI 0) ~scriptinfo:(script_info SC.Rewarding 1) ());
+  (* Identical (helper, callback) in both arms: one shared decl. *)
+  let src2 = dispatch_spec_src "apply2[40; bump] = 42" in
+  let names2 = spec_fn_names src2 in
+  assert_equal ~msg:"BF4 identical arm callbacks deduplicate to 1 spec fn"
+    ~printer:string_of_int 1 (List.length names2);
+  let p2 = progs ~path:"bf4_dispatch_same.karda" src2 in
+  check_accept ~label:"BF4 dispatch same spending arm" p2 (spend_ctx ());
+  check_accept ~label:"BF4 dispatch same minting arm" p2 (mint_ctx ())
+
 let suite =
   "karda_wave4b2"
   >::: [
@@ -416,6 +492,8 @@ let suite =
          "list-ops" >:: test_list_ops;
          "foldtree" >:: test_foldtree;
          "specialization" >:: test_specialization;
+         "bf3-list-concat-order" >:: test_list_concat_order;
+         "bf4-dispatch-specialization" >:: test_dispatch_specialization;
          "sql-ban" >:: test_sql_ban;
          "refusals" >:: test_refusals;
        ]

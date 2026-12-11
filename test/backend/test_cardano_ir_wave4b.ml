@@ -814,6 +814,200 @@ let test_foldtree_validation _ =
           eunit))
 
 (* ------------------------------------------------------------------ *)
+(* BF-1/BF-2 regressions (Gate 4c): fused [EFoldTree] double SOP      *)
+(* encoding, and [EListCons] encoding by the tail element type.       *)
+(* ------------------------------------------------------------------ *)
+
+let t_bf1_res =
+  IR.TVariant
+    {
+      name = "BF1Res";
+      arms =
+        [
+          { IR.arm_tag = 0; arm_name = "Val"; arm_fields = [ ("n", IR.TInt) ] };
+          { IR.arm_tag = 1; arm_name = "End"; arm_fields = [] };
+        ];
+    }
+
+let t_bf1_pair =
+  IR.TRecord
+    {
+      name = "BF1Pair";
+      constr_tag = 0;
+      arity = IR.Exact_arity;
+      fields = [ ("a", IR.TInt); ("b", IR.TInt) ];
+    }
+
+(** [DecodeData] leaf body (Rep_data) keeps the fold-tree joined rep
+    at [Rep_data] while the fused fold accumulator stays [Rep_sop]
+    ([EMakeVariant]/[EMakeRecord] init and body): exactly the BF-1
+    shape where [walk] must not encode and [start_app] encodes once. *)
+let bf1_leaf_body ty fields =
+  eunop (IR.DecodeData ty)
+    (ebinop IR.ConstrData (eint 0)
+       (List.fold_right
+          (fun f acc -> elist_cons (eunop IR.IData f) acc)
+          fields (elist_nil IR.TOpaqueData)))
+
+let test_bf1_foldtree_double_encode _ =
+  let arms =
+    [
+      tree_arm 0 IR.Exact_arity [ IR.TfLeaf ("n", IR.TInt) ]
+        (bf1_leaf_body t_bf1_res [ evar "n" ]);
+      tree_arm 1 IR.Exact_arity [ IR.TfChildList "subs" ]
+        (efold_user (evar "subs") t_bf1_res
+           (emake_variant t_bf1_res 1 [])
+           "acc" "c" "i"
+           (eif (ebinop IR.Eq (evar "i") (eint 0)) (evar "acc") (evar "acc")));
+    ]
+  in
+  let root = IR.ERedeemer (IR.TOpaqueData, fresh_sp ()) in
+  let prog =
+    o3
+      (mini "bf1-variant"
+         (elet "r" t_bf1_res (efold_tree root t_bf1_res arms)
+            (ematch (evar "r")
+               [
+                 {
+                   IR.arm_tag = 0;
+                   binders = [ ("v", IR.TInt) ];
+                   arm_body =
+                     reqn "bf1-val" (ebinop IR.Eq (evar "v") (eint 7)) eunit;
+                 };
+                 { IR.arm_tag = 1; binders = []; arm_body = eunit };
+               ])))
+  in
+  check_accept ~label:"BF1 variant leaf (not double-encoded)"
+    prog (bare_tree ~redeemer:(uC 0 [ uI 7 ]));
+  check_accept ~label:"BF1 variant node fused fold (not double-encoded)"
+    prog (bare_tree ~redeemer:(uC 1 [ uL [ uC 0 [ uI 1 ]; uC 0 [ uI 2 ] ] ]));
+  check_reject ~label:"BF1 variant leaf wrong value" prog
+    (bare_tree ~redeemer:(uC 0 [ uI 8 ]));
+  (* Pair (TRecord) result through the same fused/Data-join shape. *)
+  let parms =
+    [
+      tree_arm 0 IR.Exact_arity [ IR.TfLeaf ("n", IR.TInt) ]
+        (bf1_leaf_body t_bf1_pair [ evar "n"; eint 0 ]);
+      tree_arm 1 IR.Exact_arity [ IR.TfChildList "subs" ]
+        (efold_user (evar "subs") t_bf1_pair
+           (emake_record t_bf1_pair [ eint 3; eint 4 ])
+           "acc" "c" "i"
+           (eif (ebinop IR.Eq (evar "i") (eint 0)) (evar "acc") (evar "acc")));
+    ]
+  in
+  let pprog =
+    o3
+      (mini "bf1-pair"
+         (req_int "bf1-pair-a"
+            (eproject
+               (efold_tree
+                  (IR.ERedeemer (IR.TOpaqueData, fresh_sp ()))
+                  t_bf1_pair parms)
+               0)
+            3 eunit))
+  in
+  check_accept ~label:"BF1 pair node fused fold"
+    pprog (bare_tree ~redeemer:(uC 1 [ uL [ uC 0 [ uI 9 ] ] ]));
+  check_reject ~label:"BF1 pair leaf a is n, not 3" pprog
+    (bare_tree ~redeemer:(uC 0 [ uI 9 ]));
+  (* Scalar fused fold: arm body is exactly the child fold. *)
+  let sarms =
+    [
+      tree_arm 0 IR.Exact_arity [ IR.TfLeaf ("n", IR.TInt) ] (evar "n");
+      tree_arm 1 IR.Exact_arity [ IR.TfChildList "subs" ]
+        (efold_user (evar "subs") IR.TInt (eint 0) "acc" "c" "i"
+           (ebinop IR.Add (evar "acc") (evar "c")));
+    ]
+  in
+  let sprog =
+    o3
+      (mini "bf1-scalar"
+         (req_int "bf1-scalar-sum"
+            (efold_tree
+               (IR.ERedeemer (IR.TOpaqueData, fresh_sp ()))
+               IR.TInt sarms)
+            6 eunit))
+  in
+  check_accept ~label:"BF1 scalar fused sum"
+    sprog
+    (bare_tree
+       ~redeemer:
+         (uC 1 [ uL [ uC 0 [ uI 1 ]; uC 1 [ uL [ uC 0 [ uI 2 ] ] ]; uC 0 [ uI 3 ] ] ]));
+  check_reject ~label:"BF1 scalar fused sum wrong" sprog
+    (bare_tree ~redeemer:(uC 1 [ uL [ uC 0 [ uI 1 ] ] ]))
+
+let test_bf2_list_cons_head_ty _ =
+  (* A [Data]-backed list tail (type [TOpaqueData]) whose head is a
+     [Rep_sop] variant/record/option must encode the head by its own
+     type, yielding faithful [Constr] cells, not raw SOP lambdas. *)
+  let data_tail =
+    elet "tl0" IR.TOpaqueData
+      (eunop IR.ListData
+         (elist_cons (eunop IR.IData (eint 9)) (elist_nil IR.TOpaqueData)))
+      (evar "tl0")
+  in
+  let cell_at idx =
+    ematch_opt IR.TOpaqueData (evar "v") (edata_of_data (uC 9 []))
+      (elist_at (evar "xs") (eint idx))
+  in
+  let head_cell = cell_at 0 in
+  let tail_cell = cell_at 1 in
+  let cases =
+    [
+      ( "variant",
+        elet "tl" IR.TOpaqueData data_tail
+          (elist_cons (emake_variant t_bf1_res 0 [ eint 5 ]) (evar "tl")),
+        uC 0 [ uI 5 ] );
+      ( "record",
+        elet "tl" IR.TOpaqueData data_tail
+          (elist_cons
+             (emake_record t_bf1_pair [ eint 1; eint 2 ])
+             (evar "tl")),
+        uC 0 [ uI 1; uI 2 ] );
+    ]
+  in
+  List.iter
+    (fun (label, lst, cell) ->
+      let prog =
+        o3
+          (mini ("bf2-" ^ label)
+             (elet "xs" (IR.TList IR.TOpaqueData) lst
+                (reqn ("bf2-" ^ label ^ "-cell")
+                   (ebinop IR.Eq head_cell (edata_of_data cell))
+                   (reqn ("bf2-" ^ label ^ "-tail")
+                      (ebinop IR.Eq tail_cell (edata_of_data (uI 9)))
+                      eunit))))
+      in
+      check_accept ~label:("BF2 " ^ label ^ " head onto Data list")
+        prog (bare ~inputs:[] ~outputs:[] ()))
+    cases;
+  (* [TOption] head from a SOP [EMapLookup]. *)
+  let t_map_i = IR.TMap { key = IR.TOpaqueData; value = IR.TInt } in
+  let opt_head =
+    IR.EMapLookup
+      ( IR.EDatum (t_map_i, fresh_sp ()),
+        eunop IR.IData (eint 1),
+        fresh_sp () )
+  in
+  let oprog =
+    o3
+      (mini ~purpose:SC.Spending "bf2-option"
+         (elet "tl" IR.TOpaqueData data_tail
+            (elet "xs" (IR.TList IR.TOpaqueData)
+               (elist_cons opt_head (evar "tl"))
+               (reqn "bf2-option-cell"
+                  (ebinop IR.Eq head_cell (edata_of_data (uC 0 [ uI 7 ])))
+                  eunit))))
+  in
+  let datum = uM [ (uI 1, uI 7) ] in
+  check_accept ~label:"BF2 option head onto Data list" oprog
+    (ctx2 ~inputs:[] ~outputs:[] ~sigs:[] ~redeemer:(uC 1 [])
+       ~scriptinfo:(scriptinfo_spending spent_ref datum) ());
+  check_reject ~label:"BF2 option head lookup misses" oprog
+    (ctx2 ~inputs:[] ~outputs:[] ~sigs:[] ~redeemer:(uC 1 [])
+       ~scriptinfo:(scriptinfo_spending spent_ref (uM [])) ())
+
+(* ------------------------------------------------------------------ *)
 (* Source Map v3 validation over a compiled artifact.                 *)
 (* ------------------------------------------------------------------ *)
 
@@ -873,6 +1067,8 @@ let suite =
          "foldtree short-circuit" >:: test_foldtree_short_circuit;
          "foldtree sum" >:: test_foldtree_sum;
          "foldtree validation" >:: test_foldtree_validation;
+         "bf1 foldtree double-encode" >:: test_bf1_foldtree_double_encode;
+         "bf2 list-cons head type" >:: test_bf2_list_cons_head_ty;
          "source map v3" >:: test_source_map;
        ]
 

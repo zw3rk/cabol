@@ -4904,7 +4904,12 @@ let lower_list_nil cx sp k =
     tail's native cell list, rewrapping as [ListData]. *)
 let lower_list_cons (lower : lower_fn) (ltv : ltv_fn) cx env sp hd tl k =
   ignore lower;
-  let elem = list_elem_ty_of cx env tl sp in
+  (* Encode by the head's own type/rep: a [Data]-backed tail yields
+     [TOpaqueData] as its element type, which would misclassify a
+     [Rep_sop] head (variant/option/record) as already-Data and bake
+     the raw SOP lambda into the cell list. When the head already is
+     [Data], [encode_as_rep] on its type is the identity. *)
+  let elem = tyof cx env hd in
   ltv cx env hd (fun hv ->
       ltv cx env tl (fun tv ->
           let kd = fresh cx "kd" in
@@ -5337,9 +5342,12 @@ let lower_fold_tree (lower : lower_fn) (ltv : ltv_fn) cx env sp
     in
     let guarded_term hdv tlv =
       let step_term = cons_term hdv tlv in
+      (* Loop exits return the raw accumulator: [start_app] applies
+         [ret_var] once to the loop result, so encoding here would
+         double-encode a [Rep_sop] accumulator as Data. *)
       match shortcut with
-      | Some `And -> B.if_ sp (B.var sp facc) step_term (ret_var facc)
-      | Some `Or -> B.if_ sp (B.var sp facc) (ret_var facc) step_term
+      | Some `And -> B.if_ sp (B.var sp facc) step_term (C.TVar facc)
+      | Some `Or -> B.if_ sp (B.var sp facc) (C.TVar facc) step_term
       | None -> step_term
     in
     let walk =
@@ -5347,11 +5355,11 @@ let lower_fold_tree (lower : lower_fn) (ltv : ltv_fn) cx env sp
         let hdv = fresh cx "hd" in
         let tlv = fresh cx "tl" in
         B.case_ sp (B.var sp fxs)
-          [ lam_wrap [ hdv; tlv ] (guarded_term hdv tlv); ret_var facc ]
+          [ lam_wrap [ hdv; tlv ] (guarded_term hdv tlv); C.TVar facc ]
       else
         bind_prim cx sp C.PNullList [ B.var sp fxs ] (fresh cx "isnil")
           (fun isnil ->
-            B.if_ sp (B.var sp isnil) (ret_var facc)
+            B.if_ sp (B.var sp isnil) (C.TVar facc)
               (bind_prim cx sp C.PHeadList [ B.var sp fxs ]
                  (fresh cx "hd") (fun hdv ->
                    bind_prim cx sp C.PTailList [ B.var sp fxs ]

@@ -1896,10 +1896,10 @@ and elab_dyad ?(mt = false) cx v a b sp : kv =
           in
           match (elem_of tx, elab cx b) with
           | Some elem, KS (y, ty) when elem_of ty = Some elem -> (
-              (* [xs , ys]: join two lists. Fold the reversed right
-                 list onto the left, appending one element at a time
-                 (reverse-cons-reverse per step), so the result keeps
-                 ledger/source order. *)
+              (* [xs , ys]: join two lists. Fold the reversed left
+                 list onto the right with plain cons: [rev xs] yields
+                 xs's last element first, so consing each onto [ys]
+                 rebuilds [xs] in front of [ys] in source order. *)
               let xs_ty =
                 match tx with
                 | IR.TOpaqueData -> IR.TList IR.TOpaqueData
@@ -1909,20 +1909,13 @@ and elab_dyad ?(mt = false) cx v a b sp : kv =
               let acc = fresh cx "ja" and el = fresh cx "je"
               and ix = fresh cx "ji" in
               let ev = IR.EVar (el, sp) in
-              let body =
-                IR.EListRev
-                  ( IR.EListCons
-                      ( ev,
-                        IR.EListRev (IR.EVar (acc, sp), sp),
-                        sp ),
-                    sp )
-              in
+              let body = IR.EListCons (ev, IR.EVar (acc, sp), sp) in
               KS
                 ( IR.EFold
                     ( { fold_coll =
-                          IR.UserList (IR.EListRev (ys, sp));
+                          IR.UserList (IR.EListRev (xs, sp));
                         fold_acc_ty = xs_ty;
-                        fold_acc_init = xs;
+                        fold_acc_init = ys;
                         fold_acc = acc;
                         fold_elem = el;
                         fold_index = ix;
@@ -3571,10 +3564,20 @@ let scalar_arg name ty sp = KS (IR.EVar (name, sp), ty)
 (** Elaborate one dispatch arm: bind the transaction view, the arm's
     datum (spending only), redeemer and subject, then elaborate the arm
     body to a Boolean. Returns the prelude lets and the body. *)
-let elab_arm (c : checked) (s : arm_spec) :
+let elab_arm (c : checked) (shared : cx) (s : arm_spec) :
     (string * IR.ty * IR.expr) list * IR.expr * IR.fn_decl list =
   let open Cabol_kernel.Script_context in
-  let cx = new_cx c.c_globals in
+  (* Share one specialization registry across every dispatch arm: a
+     fresh registry per arm resets [spec_counter], colliding
+     [H__spec_<n>] names (CIR-E-DUP) when several arms specialize. *)
+  let cx =
+    { (new_cx c.c_globals) with
+      spec_fns = shared.spec_fns;
+      spec_done = shared.spec_done;
+      spec_busy = shared.spec_busy;
+      spec_counter = shared.spec_counter }
+  in
+  let fns_before = !(cx.spec_fns) in
   let sp = s.a_span in
   let ps = s.a_ps in
   let take i =
@@ -3662,17 +3665,24 @@ let elab_arm (c : checked) (s : arm_spec) :
         err "KARD-E1023" lsp
           (Printf.sprintf "a dispatch arm must return a Boolean, got %s" (kv_name v))
   in
-  (!binds, logic, List.rev !(cx.spec_fns))
+  let n_new = List.length !(cx.spec_fns) - List.length fns_before in
+  let rec take_new n = function
+    | [] -> []
+    | f :: rest when n > 0 -> f :: take_new (n - 1) rest
+    | _ -> []
+  in
+  (!binds, logic, List.rev (take_new n_new !(cx.spec_fns)))
 
 (** Elaborate every dispatch arm of a multi-purpose validator to a
     [Cardano_ir.dispatch_arm] (each arm body is the prelude lets around
     an [ERequire] of the arm logic), together with the specialised
     [H__spec_<n>] declarations the arms emitted. *)
 let dispatch_arms (c : checked) : IR.dispatch_arm list * IR.fn_decl list =
+  let shared = new_cx c.c_globals in
   let arms, fns =
     List.fold_left
       (fun (arms, fns) (s : arm_spec) ->
-        let binds, logic, arm_fns = elab_arm c s in
+        let binds, logic, arm_fns = elab_arm c shared s in
         let sp = s.a_span in
         let body =
           List.fold_right
