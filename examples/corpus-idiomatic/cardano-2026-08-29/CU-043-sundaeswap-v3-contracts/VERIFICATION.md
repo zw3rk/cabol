@@ -96,3 +96,35 @@ artifacts this wave).
 ## compile-examples provenance
 
 - 2026-10-15 (lane family/compile-examples): one-token source fix in the cabol artifact (:681): the nested bare `APPEND-BYTES(...)` call spelled `FUNCTION APPEND-BYTES(...)` — the grammar's only function-call form is `FUNCTION name(args)` (parser.mly), a bare `NAME(...)` parses as an array subscript on an undeclared name and died as `[BE-CPS-WF] Free variable: APPEND-BYTES`. Meaning unchanged (same builtin, same operands); the artifact now compiles at -O 1.
+
+## pascard w4c2b provenance
+
+- 2026-12-11 (lane w4c2b): the pascard artifact
+  (CU-043-sundaeswap-v3-contracts.pascard deployed with
+  r37-batteries/CU-043.params.json) renders the pinned pool
+  multivalidator: PoolScoop over all five order kinds and Strategy
+  (acc-scoop-donation, acc-scoop-swap-offer-full, acc-scoop-swap-bid,
+  acc-scoop-swap-partial-takes, acc-scoop-deposit, acc-scoop-withdraw,
+  acc-scoop-record, acc-scoop-strategy-signature,
+  acc-scoop-strategy-script, acc-scoop-order-datum-by-hash,
+  acc-scoop-two-orders; rejects rej-scoop-market-closed,
+  rej-scoop-unauthorized-scooper, rej-scoop-order-missing,
+  rej-scoop-fee-undercollected, rej-scoop-max-fee-too-low,
+  rej-scoop-swap-overpaid, rej-scoop-datum-changed,
+  rej-scoop-duplicate-order), Manage (acc-manage-withdraw-fees,
+  acc-manage-update-fees; rej-manage-wrong-pool-input,
+  rej-manage-no-withdrawal), CreatePool / MintLP / BurnPool
+  (acc-createpool-token-pair, acc-createpool-ada-pair,
+  acc-mintlp-valid, acc-burnpool-valid; rej-createpool-lp-not-sqrt,
+  rej-createpool-assets-unordered, rej-createpool-fee-too-low,
+  rej-createpool-wrong-identifier, rej-mintlp-nft-minted,
+  rej-burnpool-extra-mint) and the purpose gate
+  (rej-purpose-certifying). Battery r37-batteries/CU-043.json
+  (34 rows: 17 accepts, 17 rejects) verifies CLAIM-VERIFIED
+  FAITHFUL at default (-O3) and -O1 under the pinned pluc; see
+  r37-batteries/CU-043.log. Verdicts were derived from the pinned
+  validators/pool.ak, lib/types/{pool,settings,order}.ak,
+  lib/calculation/{process,swap,deposit,withdrawal,donation,record,strategy,shared}.ak
+  and lib/shared.ak at the pinned commit, with the expected takes
+  computed by the same integer formulas (bid/ask 30/10000, base fee
+  1000, simple fee 200, strategy fee 500, pool_creation_fee 10000).

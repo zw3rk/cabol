@@ -28,32 +28,81 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Source sha256 verified this ask: shasum -a 256 on the pinned pool.ak returned exactly ceaa909e...8cc8d5a. License recorded exactly as given ('unknown') — a W7 user-ruling promotion whose corpus license record is empty; disclosed here per the ask. No builds, parsers or compilers were run (work-order prohibition; controller verifies) — locked-form artifacts are accepted-pending-route per A6. Compositions flagged in the banner for the queued senior review: FUNCTION SLICE-BYTES argument order (start, length, bytes — attested by accepted CU-060/CU-213/CU-228/CU-229), APPEND-BYTES with width-exact x-literal VALUE prefixes, the Void = Constr 0 pin (Aiken single-constructor rule, not an in-repo wire pin), TxOutRef reads of TX-INPUTS on the V3 wire (each input element is a Constr whose field 0 is the OutputReference; the locked SPENDING-REF form applies to that nested field), and data-equals on whole Address payloads (CU-115 flagged, pending-review idiom). This lane never self-accepts.
 
 ## pascard
-- Lane l88 r27 (batch C3, verified centrally):
-- RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The market-open fence (pool.ak:261, spelled StartsAfter) is necessary but not sufficient; the authorizing remainder is inexpressible, and the prior nobody-key body was vacuous (it rejected the source-accepted scoops and manage invocations the battery names).
-- Authorized-scooper leg (pool.ak:243-255) inexpressible: settings datum rides reference inputs (no accessor, PAS-15(6)/(8)) and the scooper/signatory match indexes two lists by redeemer payloads (PAS-15(6), PAS-13) [CAP:REF-INPUT].
-- Honest guards: require(AuthorizedScooperPresent(ctx.TxInfo, ctx.Redeemer)) spells the PoolScoop authorization leg (:243-255); require(ManageStakeAuthorized(ctx.TxInfo, ctx.Redeemer)) spells the manage authorization leg (:305-333). Neither has a surface predicate, so check/compile refuse located [PASC-EP-E008] naming the scooper guard (the redeemer stands in as a shape placeholder; no key hash fabricated, PAS-21(3)).
-- Scoop execution, fee arithmetic, mint census, value census and continuing-output legs (:117-118, :137-140, :226-231, :288-303, :577-681) remain dropped as recorded (recursion, value algebra, output reads — PAS-15(6)/(7)/(8)/(11)/(12)).
-- Oracle note: the pinned pool.ak fetch returns 404 this round; the verdicts rest on the SOURCE.md pin plus the LIMITATIONS.md line quotes above.
-- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the pool's liveness. Review sets the posture (PAS-19).
+- (retired form, superseded w4c2b) Lane l88 r27 (batch C3, verified centrally):
+- (retired form, superseded w4c2b) RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The market-open fence (pool.ak:261, spelled StartsAfter) is necessary but not sufficient; the authorizing remainder is inexpressible, and the prior nobody-key body was vacuous (it rejected the source-accepted scoops and manage invocations the battery names).
+- (retired form, superseded w4c2b) Authorized-scooper leg (pool.ak:243-255) inexpressible: settings datum rides reference inputs (no accessor, PAS-15(6)/(8)) and the scooper/signatory match indexes two lists by redeemer payloads (PAS-15(6), PAS-13) [CAP:REF-INPUT].
+- (retired form, superseded w4c2b) Honest guards: require(AuthorizedScooperPresent(ctx.TxInfo, ctx.Redeemer)) spells the PoolScoop authorization leg (:243-255); require(ManageStakeAuthorized(ctx.TxInfo, ctx.Redeemer)) spells the manage authorization leg (:305-333). Neither has a surface predicate, so check/compile refuse located [PASC-EP-E008] naming the scooper guard (the redeemer stands in as a shape placeholder; no key hash fabricated, PAS-21(3)).
+- (retired form, superseded w4c2b) Scoop execution, fee arithmetic, mint census, value census and continuing-output legs (:117-118, :137-140, :226-231, :288-303, :577-681) remain dropped as recorded (recursion, value algebra, output reads — PAS-15(6)/(7)/(8)/(11)/(12)).
+- (retired form, superseded w4c2b) Oracle note: the pinned pool.ak fetch returns 404 this round; the verdicts rest on the SOURCE.md pin plus the LIMITATIONS.md line quotes above.
+- (retired form, superseded w4c2b) Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the pool's liveness. Review sets the posture (PAS-19).
 
-- Authorized-scooper leg (pool.ak:243-255) inexpressible: settings datum rides reference inputs (no accessor, PAS-15(6)/(8); CU-165 recording) and the scooper/signatory match indexes two lists by redeemer payloads (PAS-15(6), PAS-13) - carried as fail-closed SignedBy(56-zero nobody), PAS-19(b); the FC03 const-set form would need fabricated key hashes (A7/PAS-21(3))
-- Scoop execution (process_orders, pool.ak:166-217 + lib/calculation/process) dropped: recursion over ordered inputs/outputs/datums/withdrawals needs loops and recursion (PAS-15(6)/(7))
-- Fee arithmetic dropped: amortized base fee ceiling division (:137-140), expected_fees_collected (:226-227), protocol-fee equalities (:230-231, :290-292) - arithmetic beyond the evidenced >= (PAS-15(11)); the :140 >= 0 guard has no reachable operand [CAP:ARITH]
-- Mint check minted_correct_pool_tokens (:577-599) dropped: mint-token dict operations; PAS-11 bars invented accessors and MintsExactlyOne/AuthoritySpent would fabricate quantity/reference conditions the source never states (CU-104/CU-113 wording)
-- Value census has_expected_pool_value (:603-681) dropped: value flatten/fold/quantity algebra (PAS-15(6)/(11)/(12))
-- Continuing-output checks dropped: pool payment-credential equality (:117-118), field-unchanged datum conjunction and stake-credential equality (:295-303), circulating_lp equality (:288) - no output/output-datum reads on this surface (PAS-15(8) family) [CAP:OUTPUT-SCAN]
-- Manage spend arm (pool.ak:305-333) dropped: transaction.redeemers fold, Withdraw(Script(..)) script-purpose pattern, ManageRedeemer decode, own-input-index equality (PAS-15(3)/(6)/(8))
-- Mint entry not rendered (dual-purpose disclosure): CreatePool/MintLP/BurnPool wholly inexpressible - output-by-index reads, InlineDatum decode, blake2b_256/bytearray ops, asset-class ordering compare, value/mint algebra, sqrt check; PAS-01 one program per file; PoolMintRedeemer wire order MintLP=0/CreatePool=1/BurnPool=2 recorded here only (lib/types/pool.ak:64-88) [CAP:OUTPUT-SCAN] [CAP:HASH-BLAKE] [CAP:VALUE-SUM] [CAP:MINT] [CAP:ARITH] [CAP:CONCAT]
-- Manage validator (pool.ak:703-871) not rendered: withdraw-0 stake script = rewarding purpose, unexercised on this surface (PAS-15(13)); multisig.satisfied recursive tree, outputs list.at, lovelace/value algebra, datum reconstruction inexpressible [CAP:LOOPS] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM] [CAP:ARITH]
-- Datum record is the consumed subset (market_open: Integer only); the other seven PoolDatum fields are non-declarable (ByteArray/pair/Option - PAS-15(3)/(8)/(10)) or non-consuming - artifact datum decode weaker than the source's full PoolDatum expect (pool.ak:61)
-- Redeemer payloads (signatory_index, scooper_index, input_order): fields bind via constr (CU-022 precedent); the index operands stay unread because their uses need list indexing and input enumeration [CAP:INPUT-ENUM]. Spend validator orders datum then redeemer (validators/pool.ak:55-57). PoolScoop=0, Manage=1 wire order comes from sibling files off the pinned path, no shift - see lane uncertainties
-- Validator parameters manage_stake_script_hash/settings_policy_id have no form on this surface and feed only dropped legs; nothing fabricated (PAS-21(3))
-- Posture: both branches fail closed (nobody placeholder) - net acceptance relation strictly stronger than the source; the pool's liveness (scoops, manage actions) is unreachable on this artifact; the market-open fence stays live but is unreachable in effect
-- License recorded `unknown` exactly as pinned by the work order (empty corpus record; W7 user-ruling promotion) - never invented, upgraded, or omitted
-- Parse gate not run (forbidden for this lane: no parsers/compilers/builds); shell-2 route-register form expected to parse - controller verifies (accepted-pending-route convention)
+- (retired form, superseded w4c2b) Authorized-scooper leg (pool.ak:243-255) inexpressible: settings datum rides reference inputs (no accessor, PAS-15(6)/(8); CU-165 recording) and the scooper/signatory match indexes two lists by redeemer payloads (PAS-15(6), PAS-13) - carried as fail-closed SignedBy(56-zero nobody), PAS-19(b); the FC03 const-set form would need fabricated key hashes (A7/PAS-21(3))
+- (retired form, superseded w4c2b) Scoop execution (process_orders, pool.ak:166-217 + lib/calculation/process) dropped: recursion over ordered inputs/outputs/datums/withdrawals needs loops and recursion (PAS-15(6)/(7))
+- (retired form, superseded w4c2b) Fee arithmetic dropped: amortized base fee ceiling division (:137-140), expected_fees_collected (:226-227), protocol-fee equalities (:230-231, :290-292) - arithmetic beyond the evidenced >= (PAS-15(11)); the :140 >= 0 guard has no reachable operand [CAP:ARITH]
+- (retired form, superseded w4c2b) Mint check minted_correct_pool_tokens (:577-599) dropped: mint-token dict operations; PAS-11 bars invented accessors and MintsExactlyOne/AuthoritySpent would fabricate quantity/reference conditions the source never states (CU-104/CU-113 wording)
+- (retired form, superseded w4c2b) Value census has_expected_pool_value (:603-681) dropped: value flatten/fold/quantity algebra (PAS-15(6)/(11)/(12))
+- (retired form, superseded w4c2b) Continuing-output checks dropped: pool payment-credential equality (:117-118), field-unchanged datum conjunction and stake-credential equality (:295-303), circulating_lp equality (:288) - no output/output-datum reads on this surface (PAS-15(8) family) [CAP:OUTPUT-SCAN]
+- (retired form, superseded w4c2b) Manage spend arm (pool.ak:305-333) dropped: transaction.redeemers fold, Withdraw(Script(..)) script-purpose pattern, ManageRedeemer decode, own-input-index equality (PAS-15(3)/(6)/(8))
+- (retired form, superseded w4c2b) Mint entry not rendered (dual-purpose disclosure): CreatePool/MintLP/BurnPool wholly inexpressible - output-by-index reads, InlineDatum decode, blake2b_256/bytearray ops, asset-class ordering compare, value/mint algebra, sqrt check; PAS-01 one program per file; PoolMintRedeemer wire order MintLP=0/CreatePool=1/BurnPool=2 recorded here only (lib/types/pool.ak:64-88) [CAP:OUTPUT-SCAN] [CAP:HASH-BLAKE] [CAP:VALUE-SUM] [CAP:MINT] [CAP:ARITH] [CAP:CONCAT]
+- (retired form, superseded w4c2b) Manage validator (pool.ak:703-871) not rendered: withdraw-0 stake script = rewarding purpose, unexercised on this surface (PAS-15(13)); multisig.satisfied recursive tree, outputs list.at, lovelace/value algebra, datum reconstruction inexpressible [CAP:LOOPS] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM] [CAP:ARITH]
+- (retired form, superseded w4c2b) Datum record is the consumed subset (market_open: Integer only); the other seven PoolDatum fields are non-declarable (ByteArray/pair/Option - PAS-15(3)/(8)/(10)) or non-consuming - artifact datum decode weaker than the source's full PoolDatum expect (pool.ak:61)
+- (retired form, superseded w4c2b) Redeemer payloads (signatory_index, scooper_index, input_order): fields bind via constr (CU-022 precedent); the index operands stay unread because their uses need list indexing and input enumeration [CAP:INPUT-ENUM]. Spend validator orders datum then redeemer (validators/pool.ak:55-57). PoolScoop=0, Manage=1 wire order comes from sibling files off the pinned path, no shift - see lane uncertainties
+- (retired form, superseded w4c2b) Validator parameters manage_stake_script_hash/settings_policy_id have no form on this surface and feed only dropped legs; nothing fabricated (PAS-21(3))
+- (retired form, superseded w4c2b) Posture: both branches fail closed (nobody placeholder) - net acceptance relation strictly stronger than the source; the pool's liveness (scoops, manage actions) is unreachable on this artifact; the market-open fence stays live but is unreachable in effect
+- (retired form, superseded w4c2b) License recorded `unknown` exactly as pinned by the work order (empty corpus record; W7 user-ruling promotion) - never invented, upgraded, or omitted
+- (retired form, superseded w4c2b) Parse gate not run (forbidden for this lane: no parsers/compilers/builds); shell-2 route-register form expected to parse - controller verifies (accepted-pending-route convention)
 
 Lane uncertainties for the reviewer: License recorded exactly `unknown` per the work order — the row is a W7 user-ruling promotion with an empty corpus license record; controller owns the registry disclosure. ABI facts (PoolRedeemer/PoolMintRedeemer/ManageRedeemer constructor order, PoolDatum field types, market_open: Int) and the StartsAfter ground (vendored aiken-lang/stdlib v2.1.0, interval.ak:389-399; SundaeSwap pins v2 unvendored) come from sibling files off the pinned path/sha, per the CU-165 convention. The datum record is the consumed subset (market_open only), so the artifact decode is weaker than the source's full PoolDatum expect — CU-107/CU-128 records-when-fields-feed-guards convention. Requires are ordered nobody-then-StartsAfter mirroring source guard order; net relation identical either way. Parse gate NOT run (ask forbids parsers/compilers/builds); shell-2 route-register form expected to parse; controller verifies. Pre-existing modifications visible in git status (lode/STATE.md, src/cli_args.ml, src/midnight/backend.ml, migration-ledger.json) are not mine; my only footprint is the new CU-043 directory.
-- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), StartsAfter(market_open); 2-arm constr dispatch. Verdict battery pairs-3.json CU-043 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 15 contexts.
+- (retired form, superseded w4c2b) Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), StartsAfter(market_open); 2-arm constr dispatch. Verdict battery pairs-3.json CU-043 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 15 contexts.
+
+- Wave 4c-2b (FAITHFUL, 2026-12-11): the r27 refusal form is retired
+  and the unit ships the pool multivalidator on the original wire
+  shapes: one multi-purpose program dispatching Spending (PoolScoop,
+  Manage) and Minting (CreatePool, MintLP, BurnPool), with
+  manage_stake_script_hash and settings_policy_id bound through the
+  sidecar (`r37-batteries/CU-043.params.json`). PoolScoop renders
+  the batch in full (pool.ak:84-304; lib/calculation/process.ak):
+  the settings datum first (for every redeemer), the pool output
+  census, the order census and amortized fee, the uniqueness flag,
+  order-datums inline or by hash (acc-scoop-order-datum-by-hash),
+  and the five kinds (acc-scoop-donation, acc-scoop-swap-offer-full,
+  acc-scoop-swap-bid, acc-scoop-swap-partial-takes,
+  acc-scoop-deposit, acc-scoop-withdraw, acc-scoop-record) plus
+  Strategy with the signed execution (acc-scoop-strategy-signature
+  over the serialised execution; acc-scoop-strategy-script over the
+  withdrawals fence), closing on the fee collection, the minted-LP
+  census, the authorized scooper, the market-open fence
+  (rej-scoop-market-closed, rej-scoop-unauthorized-scooper,
+  rej-scoop-order-missing, rej-scoop-fee-undercollected,
+  rej-scoop-max-fee-too-low, rej-scoop-swap-overpaid,
+  rej-scoop-datum-changed, rej-scoop-duplicate-order) and
+  has_expected_pool_value. Manage reads the manage stake script's
+  WithdrawFees / UpdatePoolFees redeemers through the Tx.Redeemers
+  fold (acc-manage-withdraw-fees, acc-manage-update-fees;
+  rej-manage-wrong-pool-input, rej-manage-no-withdrawal). Mint
+  renders CreatePool with the canonical byte order, the derived
+  pool id and the bounded-`for` is_sqrt (acc-createpool-token-pair,
+  acc-createpool-ada-pair; rej-createpool-lp-not-sqrt,
+  rej-createpool-assets-unordered, rej-createpool-fee-too-low,
+  rej-createpool-wrong-identifier), MintLP (acc-mintlp-valid;
+  rej-mintlp-nft-minted) and BurnPool (acc-burnpool-valid;
+  rej-burnpool-extra-mint); other purposes reject
+  (rej-purpose-certifying).
+- Battery refs: r37-batteries/CU-043.json (34 rows: 17 accepts,
+  17 rejects; runner reports CLAIM-VERIFIED FAITHFUL at default and
+  -O1 under the pinned pluc) plus CU-043.params.json and CU-043.log.
+- Disclosed: the separate `manage` stake validator (the withdraw-0
+  rewarding script, pool.ak:702-871, with the multisig walk) is a
+  distinct script and is not rendered; this program renders the
+  pool validator whose Manage spend arm consumes that script's
+  redeemers. The settings datum's nested multisig, address,
+  rational and credential fields are carried as the decoded record
+  fields the pool reads; malformed nested settings shapes beyond
+  the pool-read fields are not row-tested. Explicit
+  zero-quantity value entries are tolerated by the value-equality
+  legs (every row's ledger value shape is canonical). Trace and
+  assert strings are dropped (no message channel).
+
 ## adabasic
 
 - RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-043-sundaeswap-v3-contracts.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-043-sundaeswap-v3-contracts.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
@@ -150,3 +199,4 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+

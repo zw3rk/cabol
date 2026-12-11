@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'AuthorizedScooperPresent'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "vacuous fail-closed (rejects source-accepted scoops/manage); authorized-scooper leg inexpressible; located refusal, no artifact ships"
+ "reason": "vacuous fail-closed (rejects source-accepted scoops/manage); authorized-scooper leg inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-043.json (Wave 4c-2b (lane w4c2b): CU-043 re-expressed with the full pool multivalidator (PoolScoop over all five order kinds and Strategy, Manage, CreatePool/MintLP/BurnPool); 34-row FAITHFUL battery)"
 }
