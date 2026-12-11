@@ -18,23 +18,37 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Parser acceptance NOT run (L-4; controller verifies). Flagged for review in the banner: (1) CONS-BYTES and REPLICATE-BYTE are compiler-registered (transform_expr.ml 1172-1173, 1203-1204, read this session) but absent from the GRAMMAR section 6 catalogue and corpus-unattested; (2) SLICE-BYTES(0,0,str) as empty-bytestring seed; (3) variable-index INDEX-BYTES / variable-start SLICE-BYTES; (4) the OCCURS 256 TIMES work table; (5) the five-target EVALUATE MATCHING bind (attested max two, CU-111); (6) the including-via-combined equivalence claim. Static checks I ran on the artifact: IF/END-IF 43/43, EVALUATE/END-EVALUATE 2/2, PERFORM VARYING/END-PERFORM 4/4 balanced; all 16 PERFORM paragraph targets defined; all 10 CALL RETURNING targets plain fields; every referenced WS field declared; no tabs, no C-family operators, no code line over 72 columns; header 12 A1 keys single-line in order. Evidence for every attestation cited in the banner was read this session (CU-228/CU-060/CU-087/CU-085/CU-111 artifacts, FC03/FC06, grammar, transform_expr.ml/transform.ml).
 
 ## pascard
-- Lane l88 r27 (batch E5, verified centrally):
-- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
-- Honest guard ForestryProofVerifiesAgainstRoot: the root/length/proof gates (MerklePatriciaForestry.scala:56-59, :66, :77, :89, :100-103, :112); no nibble-walk or hash-comparison spelling exists on the surface. [CAP:HASH-BLAKE] [CAP:LOOPS]
-- Battery refs: CU-229.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-229.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- Source declares validator/datum/redeemer never -> artifact is the program skeleton alone, without a purpose clause (PAS-20 subject choice, dropped alternative disclosed in header).
-- PAS-15(10): no ByteString type or byte-builtins (appendByteString/sliceByteString/consByteString/indexByteString/lengthOfByteString) -> all trie byte surgery untranslatable
-- PAS-13: blake2b_256 outside the one evidenced hash family (only Context.Redeemer.Sha256)
-- PAS-15(7)/(3)/(6): functions/recursion, constructor-payload data variants, list iteration -> doIncluding/doCombined proof traversals untranslatable
-- PAS-15(5): if/then/else on skip==0 in doCombined last-step arms
-- PAS-15(11): arithmetic and equality/inequality operators (cursor math, root==root gates, branch!=neighbor.nibble, length==32)
-- PAS-07/PAS-15(4): require(condition, message) strings have no message channel and no reject exists -> source error strings dropped, silent abort (CU-227 precedent)
-- PAS-19(c): bare accept documented fail-open; net relation: neither stronger nor weaker vs the library, strictly weaker vs any validator built on it (header)
-- Merkling.scala dependency (NullHash/combine/nibble/nibbles/suffix/merkle16/sparseMerkle16) lies outside the pinned path and is not translated (CU-085 utils.ak precedent)
+- FAITHFUL (lane w4c, 2026-12-11): the open-world PasCard artifact renders
+  the library's including decision exactly (verifyMembership/has,
+  MerklePatriciaForestry.scala:51-59), value-proven on the 16-row battery
+  r37-batteries/CU-229.json (6 accepts, 10 rejects, default and -O1,
+  pinned pluc), from the CU-228 harness precedent: a spending validator
+  whose redeemer carries (root, key, value, proof) and whose spent datum
+  is unread; a non-spending purpose fails closed at the dispatch tag
+  (row rej-non-spending-purpose). Empty-proof base (rows acc-empty-proof,
+  rej-empty-proof-wrong-root; MerklePatriciaForestry.scala:125-126),
+  Fork sparseMerkle16 wrap with the branch/neighbor nibble guard (rows
+  acc-fork-two-leaf, acc-deep-skip-fork, rej-fork-nibble-collision,
+  rej-skip-tampered; :135-138, :172-192), Leaf-to-Fork conversion (rows
+  acc-leaf-step, rej-leaf-value-tampered; :140-148), Branch merkle16 over
+  the four neighbor slices (rows acc-branch-step,
+  rej-branch-neighbors-tampered; :150-170), and multi-step cursor
+  advance with leaf-to-root wrapping (rows acc-two-step-branch-fork,
+  rej-truncated-proof; :128-148) are each decided as pinned.
+- insert/delete/update return new roots and the doCombined family
+  (:201-308) computes the excluding root those exports require against;
+  neither is a transaction acceptance relation, so the harness renders
+  the including decision only (rows acc-fork-two-leaf,
+  acc-two-step-branch-fork). NullHash2/4/8 sparse-fill constants are the
+  Merkling.scala:17-22 literals.
+- The spending-script datum is a harness stand-in datum: every battery row carries the unit datum Constr 0 [], so the (0, 0) row shape is disclosed and grounded here under the consumed-subset stand-in convention.
+  The case class is MerklePatriciaForestry(root) (MerklePatriciaForestry.scala:13).
+- No disclosed difference remains on the battery rows: every row matches
+  the source verdict derived by the independent Python transcription, so
+  the claim is FAITHFUL. The retired locked-surface refusal is
+  superseded history.
 
-Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids parsers/builds; the controller verifies at the wave gate. Shell 1 is the route-register shape expected to parse (PAS-17(1) parse-gate note; same shell as accepted CU-228). Merkling.scala was read only for header-prose accuracy; it is not the pinned source of this row and its bytes were not hash-verified. No per-lane work order was provided in the ask: base-commit (2c2700dc…) was taken from the campaign coverage baseline rows, and the lane id wave-cu-0229-pascard from PAS-21(2) plus the same-wave sibling CU-228 header — both consistent, but controller should confirm at reconciliation.
-- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-229-scalus-merkle-patricia-forestry agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 ## adabasic
 
 - RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-229-scalus-merkle-patricia-forestry.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-229-scalus-merkle-patricia-forestry.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).

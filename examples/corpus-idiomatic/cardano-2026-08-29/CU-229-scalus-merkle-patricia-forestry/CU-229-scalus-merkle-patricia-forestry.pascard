@@ -1,109 +1,57 @@
-(** Family CU-229 Scalus Merkle Patricia Forestry: radix-16 (nibble-addressed)
-    Merkle-Patricia trie library with full nibble prefix encoding - the
-    Aiken-compatible variant that encodes the full nibble values in branch
-    prefix hashes (source :8-12) - under the locked PasCard surface. The
-    source is a @Compile object library (scalus3/scalus, :15-16) over a
-    one-field case-class wrapper MerklePatriciaForestry(root: ByteString)
-    (:13): it declares no validator, no datum, and no redeemer, and its
-    exports are purpose-agnostic trie operations. Proof payload types:
-    Neighbor(nibble, prefix, root) (:23-28) and the three-variant enum
-    ProofStep - Branch(skip, neighbors), Fork(skip, neighbor),
-    Leaf(skip, key, value) (:33-36) - with Proof = List[ProofStep] (:41).
-    Exports: isEmpty (:48), has (:51-52), verifyMembership (:55-59),
-    verifyNonMembership (:62-66), insert (:71-78), delete (:83-90), and
-    update (:94-104); internals: apply(root) with its 32-byte length gate
-    (:111-113), including/doIncluding (:116-148), doBranch (:150-170),
-    doFork (:172-192), and the single-pass combined family
-    doCombined/doBranch2/doFork2 (:201-308) that parses each proof step once
-    and computes the excluding and including roots simultaneously, returning
-    a 64-byte excl[32] || incl[32] string (:194-195). All hashing is
-    blake2b_256 routed through the sibling Merkling helpers
-    combine/nibble/nibbles/suffix/merkle16/sparseMerkle16 imported at :17;
-    that dependency lies outside the pinned source path and is not
-    translated (the CU-085 utils.ak precedent). NullHash ByteString
-    (Merkling.scala:13). The NullHash 64-hex-zero empty-trie convention
-    is recorded here, not instantiated. NullHash2 NullHash4 NullHash8
-    ByteString (Merkling.scala:17-22). The precomputed literals are
-    recorded here, not instantiated.
+(** Family CU-229 Scalus Merkle Patricia Forestry: radix-16 Merkle-Patricia
+    trie library (scalus3/scalus, @Compile object MerklePatriciaForestry)
+    under the open-world PasCard surface. The source ships no validator of
+    its own: exports are isEmpty (:48), has (:51-52), verifyMembership
+    (:55-59), verifyNonMembership (:62-66), insert (:71-78), delete
+    (:83-90) and update (:94-104) over proof steps Branch/Fork/Leaf
+    (:33-36) with Neighbor(nibble, prefix, root) (:23-28), computed by the
+    private including/doIncluding walk (:116-148) through doBranch
+    (:150-170) and doFork (:172-192) over the sibling Merkling helpers
+    combine/nibble/nibbles/suffix/merkle16/sparseMerkle16 (imported :17;
+    Merkling.scala:24-205).
 
-    Subject choice for a library row (PAS-20): the source is a compiled
-    library object, not a validator - it declares no script purpose, no
-    datum, and no redeemer, and its single family of exports is
-    purpose-agnostic (usable from a spending validator, a minting policy,
-    or any other script), so no purpose clause is written: clauseless
-    shell 1 (PAS-17(1)), the CU-228/CU-085 same-repo disposition for
-    purpose-less library rows (CU-084/CU-086 took purpose spending only
-    where the source itself named spending validators, which
-    MerklePatriciaForestry does not). The artifact is the one entry-program
-    skeleton alone. The alternative reading - instantiating a
-    membership/non-membership verifier with the trie root relocated to
-    datum and key/value/proof to redeemer (PAS-21(3)) - was dropped for the
-    CU-228 reason: relocation is for parameters whose policy survives the
-    move, and here every leg of every trie check is below the expressive
-    subset regardless of where the operands live, so the instantiation
-    would fabricate an acceptance relation the subset cannot enforce.
-    Sibling-language lanes pick their own subject; the controller
-    reconciles per unit (PAS-20).
+    Subject choice for a library row (PAS-20, the CU-228 precedent): the
+    source declares no script purpose, datum or redeemer, so the harness
+    is a spending validator whose redeemer carries the quadruple
+    (root, key, value, proof) as Constr 0 [Root, Key, Value, Proof] and
+    whose spent datum is unread. The script accepts exactly when
+    including(key, value, proof) equals the presented root - the
+    verifyMembership (:55-59) / has (:51-52) decision - and rejects
+    otherwise; a non-spending purpose fails closed at the dispatch tag
+    as harness behavior, disclosed here (row rej-non-spending-purpose).
+    The insert/delete/update exports return new roots rather than
+    deciding acceptance, and the combined single-pass family
+    doCombined/doBranch2/doFork2 (:201-308) computes the excluding root
+    that insert/delete/update require against; that excluding half is a
+    consequence of the same walk plus the last-step arms (:218-268) and
+    is not a second acceptance relation, so the harness renders the
+    including decision only and every other export leg is a pure
+    root-computation with no transaction verdict to match.
 
-    Every policy leg is below the locked surface's expressive subset: the
-    whole library is parameterized over ByteString (root, key, value,
-    prefixes, neighbor slices), and the surface has no ByteString type or
-    byte-builtin form - appendByteString, sliceByteString, consByteString,
-    indexByteString, and lengthOfByteString have no spelling (PAS-15(10):
-    evidenced field types are PaymentKeyHash and Integer only; the CU-086
-    ByteArray-const-in-prose precedent); the path/value/leaf hashing is
-    blake2b_256 (:63, :72, :84, :116-117, via Merkling combine
-    Merkling.scala:25-26) outside the one evidenced hash family (PAS-13:
-    only Context.Redeemer.Sha256 is evidenced; blake appears in prior-wave
-    pascard artifacts only in header prose, never in a require); every
-    traversal is recursion over the proof list with a nested enum pattern
-    match and constructor-payload binding (doIncluding :124-148,
-    doCombined :206-268; PAS-15(7) functions/recursion, (3) data variant
-    with constructor payloads, (6) list iteration); the last-step arms
-    branch on skip == BigInt(0) with if/then/else expressions (:223-235;
-    PAS-15(5)); the cursor arithmetic cursor + 1 + skip and nextCursor - 1
-    and the nibble-index math (:131-133, :144, :157, :179) have no
-    arithmetic operator surface (PAS-15(11): only comparison >= is
-    evidenced); the verifier contracts are equality/inequality over
-    computed roots - self.root == NullHash (:48), including(...) ==
-    self.root (:52, :57, :101), exclRoot == self.root (:66, :77), inclRoot
-    == self.root (:89) - and branch != neighbor.nibble (:182, :303)
-    (PAS-15(11)); the constructor gate lengthOfByteString(root) ==
-    Blake2b256DigestSize (:112) combines the byte-length and equality
-    gaps; the Scalus require(condition, message) calls (:56-59, :66, :77,
-    :89, :100-103, :112) carry message strings, and the message channel
-    has no form here - a failed require aborts silently (PAS-07; the
-    CU-227 error-string-drop precedent); and the Neighbor/ProofStep/Proof
-    payload types are not declarable (ByteString fields, PAS-15(10);
-    constructor payloads, PAS-15(3); list-of-T, PAS-15(9) - only
-    set-of-T-max-N is evidenced). No leg survives, so the whole policy is
-    inexpressible.
-
-    PAS-18 has no redeemer ABI to preserve: the ProofStep enum (Branch,
-    Fork, Leaf in declaration order :33-36) and Neighbor are library
-    function-parameter types wire-encoded for the library's callers
-    (derives FromData, ToData :27-28, :33-36), not the artifact's
-    redeemer - the artifact declares no redeemer, so no constructor order
-    is carried and none is dropped.
-
-    Posture: bare accept, documented fail-open (PAS-19(c), the CU-228/
-    CU-085 same-repo precedent) - a recorded deviation, not a silence; no
-    fail-closed spelling exists (no reject channel, PAS-15(4)) and no leg
-    has an expressible guard. Net acceptance relation: the source module
-    defines no acceptance relation of its own (it is a function library,
-    never a transaction gate), so the artifact is neither stronger nor
-    weaker against the module itself, and strictly weaker (accepts a
-    strict superset) against any validator built on these helpers - a
-    forestry-backed state or mint gate - whose membership,
-    non-membership, insert, delete, and update proofs pass here with no
-    trie check at all. The source has no signers, deadlines, amounts, or
-    mint logic, and no hash literals in the pinned file - the 32-byte
-    root, key, value, and D-step proof are function parameters with no
-    literal values in the source, recorded here and not instantiated (A7;
-    no ByteString or hex-root-literal form exists on this surface, the
-    CU-086 ByteArray-const-in-prose precedent). The only literal bytes -
-    Merkling's NullHash (64 hex zeros) and precomputed NullHash2/4/8 -
-    live in the un-translated dependency above.
+    FAITHFUL (lane w4c, value-proven, r37-batteries/CU-229.json): every
+    battery row matches the source verdict at default and -O1 under the
+    pinned pluc. The empty-proof base combine(suffix(path, 0),
+    blake2b_256(value)) (rows acc-empty-proof, rej-empty-proof-wrong-root;
+    MerklePatriciaForestry.scala:125-126, Merkling.scala:33-37) and the
+    leaf hash blake2b_256(value) (row rej-wrong-value) follow :116-117.
+    The Fork arm (rows acc-fork-two-leaf, acc-deep-skip-fork) advances
+    nextCursor = cursor + 1 + skip (:135-138), requires branch nibble /=
+    neighbor nibble in doFork (:182; row rej-fork-nibble-collision), and
+    wraps sparseMerkle16 (Merkling.scala:135-158) under the nibbles
+    prefix (:180, Merkling.scala:56-62). The Leaf arm converts to the
+    neighbor Fork (rows acc-leaf-step, rej-leaf-value-tampered) exactly
+    as :143-147 prescribes. The Branch arm (rows acc-branch-step,
+    rej-branch-neighbors-tampered) slices neighbors at 0/32/64/96 (:165-168)
+    into merkle16 (Merkling.scala:85-102). Multi-step proofs recurse
+    head-first and wrap leaf-to-root (rows acc-two-step-branch-fork,
+    rej-truncated-proof, rej-skip-tampered; :128-148). A malformed
+    redeemer fails the strict Constr 0 decode (row
+    rej-malformed-redeemer), like the source typed unlift. The
+    NullHash2/4/8 sparse-fill constants are the Merkling.scala:17-22
+    literals, spelled as Hex constants. Error strings on failed require
+    legs have no channel here and abort silently (the CU-227
+    error-string-drop precedent); require messages at :56-59/:182 are
+    verdict-only.
 
     unit-id: CU-229-scalus-merkle-patricia-forestry
     corpus-row: CC-0229
@@ -112,30 +60,223 @@
     source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala
     source-sha256: 56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3
     license: Apache-2.0
-    purpose: none (library module - no validator or script purpose declared in source; every export is a purpose-agnostic trie operation, so no purpose clause is written)
+    purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-29
-    lane: wave-cu-0229-pascard
+    date: 2026-12-11
+    lane: w4c-cu-0229-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-229-scalus-merkle-patricia-forestry
-    (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E5): the artifact bare-accepts every well-formed spending context while the source aborts via require on the root/length/proof gates (MerklePatriciaForestry.scala:56-59, :66, :77, :89, :100-103, :112); value-proven fail-open at default and -O1 (r27 battery CU-229.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-229.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-229.json (refusal, CLAIM-VERIFIED).
 
+    superseded: the retired locked-surface shell and its r27/r36 refusal
+    batteries are history; the live claim rests on
+    r37-batteries/CU-229.json.
 *)
 program ScalusMerklePatriciaForestry;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
+type
+  TNeighbor = record [constr 0]
+    Nibble : Integer;
+    Prefix : Bytes;
+    Root   : Bytes;
+  end;
+  TProofStep = (
+    Branch [constr 0] (Skip : Integer; Neighbors : Bytes),
+    Fork [constr 1] (Skip : Integer; Neighbor : TNeighbor),
+    Leaf [constr 2] (Skip : Integer; Key : Bytes; Value : Bytes)
+  );
+  TForestryProof = record [constr 0]
+    Root  : Bytes;
+    Key   : Bytes;
+    Value : Bytes;
+    Proof : list of TProofStep;
+  end;
+
+function Combine(const A : Bytes; const B : Bytes): Bytes;
+begin
+  Combine := Blake2b_256(Append(A, B))
+end;
+
+function NibbleAt(const Path : Bytes; const Idx : Integer): Integer;
+begin
+  if Idx mod 2 = 0 then
+    NibbleAt := ByteAt(Path, Idx div 2) div 16
+  else
+    NibbleAt := ByteAt(Path, Idx div 2) mod 16
+end;
+
+function NibblesRange(const Path : Bytes; const Start : Integer; const EndIx : Integer): Bytes;
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Acc : Bytes;
+  I : Integer;
+  Cnt : Integer;
+begin
+  Acc := '';
+  Cnt := EndIx - Start;
+  for I := 0 to Cnt do
+    Acc := Append(Acc, Cons(NibbleAt(Path, Start + I), ''));
+  NibblesRange := Acc
+end;
+
+function SuffixOf(const Path : Bytes; const Cursor : Integer): Bytes;
+begin
+  if Cursor mod 2 = 0 then
+    SuffixOf := Cons(255, Slice(Cursor div 2, Length(Path), Path))
+  else
+    SuffixOf := Cons(0, Cons(ByteAt(Path, Cursor div 2) mod 16,
+      Slice((Cursor + 1) div 2, Length(Path), Path)))
+end;
+
+function StepSkip(const S : TProofStep): Integer;
+begin
+  case S of
+    Branch(Sk, Nb): StepSkip := Sk;
+    Fork(Sk, Nn): StepSkip := Sk;
+    Leaf(Sk, K, V): StepSkip := Sk
+  end
+end;
+
+function CursorAt(const Proof : list of TProofStep; const Idx : Integer): Integer;
+var
+  Acc : Integer;
+  I : Integer;
+  S : TProofStep;
+begin
+  Acc := 0;
+  for I := 0 to Idx do
+    case ListAt(Proof, I) of
+      Some(St): Acc := Acc + 1 + StepSkip(St);
+      None: Acc := Acc
+    end;
+  CursorAt := Acc
+end;
+
+function Merkle2(const Br : Integer; const Rt : Bytes; const Nb : Bytes): Bytes;
+begin
+  if Br <= 0 then Merkle2 := Combine(Rt, Nb) else Merkle2 := Combine(Nb, Rt)
+end;
+
+function Merkle4(const Br : Integer; const Rt : Bytes; const N2 : Bytes; const N1 : Bytes): Bytes;
+begin
+  if Br <= 1 then Merkle4 := Combine(Merkle2(Br, Rt, N1), N2)
+  else Merkle4 := Combine(N2, Merkle2(Br - 2, Rt, N1))
+end;
+
+function Merkle8(const Br : Integer; const Rt : Bytes; const N4 : Bytes; const N2 : Bytes; const N1 : Bytes): Bytes;
+begin
+  if Br <= 3 then Merkle8 := Combine(Merkle4(Br, Rt, N2, N1), N4)
+  else Merkle8 := Combine(N4, Merkle4(Br - 4, Rt, N2, N1))
+end;
+
+function Merkle16(const Br : Integer; const Rt : Bytes; const N8 : Bytes; const N4 : Bytes; const N2 : Bytes; const N1 : Bytes): Bytes;
+begin
+  if Br <= 7 then Merkle16 := Combine(Merkle8(Br, Rt, N4, N2, N1), N8)
+  else Merkle16 := Combine(N8, Merkle8(Br - 8, Rt, N4, N2, N1))
+end;
+
+function Sparse4(const Me : Integer; const Mh : Bytes; const Nb : Integer; const Nh : Bytes): Bytes;
+begin
+  if Me < 2 then
+  begin
+    if Nb < 2 then
+      Sparse4 := Combine(Merkle2(Me, Mh, Nh), Hex('0eb923b0cbd24df54401d998531feead35a47a99f4deed205de4af81120f9761'))
+    else
+      Sparse4 := Combine(Merkle2(Me, Mh, Hex('0000000000000000000000000000000000000000000000000000000000000000')),
+        Merkle2(Nb - 2, Nh, Hex('0000000000000000000000000000000000000000000000000000000000000000')))
+  end
+  else if Nb >= 2 then
+    Sparse4 := Combine(Hex('0eb923b0cbd24df54401d998531feead35a47a99f4deed205de4af81120f9761'), Merkle2(Me - 2, Mh, Nh))
+  else
+    Sparse4 := Combine(Merkle2(Nb, Nh, Hex('0000000000000000000000000000000000000000000000000000000000000000')),
+      Merkle2(Me - 2, Mh, Hex('0000000000000000000000000000000000000000000000000000000000000000')))
+end;
+
+function Sparse8(const Me : Integer; const Mh : Bytes; const Nb : Integer; const Nh : Bytes): Bytes;
+begin
+  if Me < 4 then
+  begin
+    if Nb < 4 then
+      Sparse8 := Combine(Sparse4(Me, Mh, Nb, Nh), Hex('85c09af929492a871e4fae32d9d5c36e352471cd659bcdb61de08f1722acc3b1'))
+    else
+      Sparse8 := Combine(Merkle4(Me, Mh, Hex('0eb923b0cbd24df54401d998531feead35a47a99f4deed205de4af81120f9761'), Hex('0000000000000000000000000000000000000000000000000000000000000000')),
+        Merkle4(Nb - 4, Nh, Hex('0eb923b0cbd24df54401d998531feead35a47a99f4deed205de4af81120f9761'), Hex('0000000000000000000000000000000000000000000000000000000000000000')))
+  end
+  else if Nb >= 4 then
+    Sparse8 := Combine(Hex('85c09af929492a871e4fae32d9d5c36e352471cd659bcdb61de08f1722acc3b1'), Sparse4(Me - 4, Mh, Nb - 4, Nh))
+  else
+    Sparse8 := Combine(Merkle4(Nb, Nh, Hex('0eb923b0cbd24df54401d998531feead35a47a99f4deed205de4af81120f9761'), Hex('0000000000000000000000000000000000000000000000000000000000000000')),
+      Merkle4(Me - 4, Mh, Hex('0eb923b0cbd24df54401d998531feead35a47a99f4deed205de4af81120f9761'), Hex('0000000000000000000000000000000000000000000000000000000000000000')))
+end;
+
+function Sparse16(const Me : Integer; const Mh : Bytes; const Nb : Integer; const Nh : Bytes): Bytes;
+begin
+  if Me < 8 then
+  begin
+    if Nb < 8 then
+      Sparse16 := Combine(Sparse8(Me, Mh, Nb, Nh), Hex('b22df1a126b5ba4e33c16fd6157507610e55ffce20dae7ac44cae168a463612a'))
+    else
+      Sparse16 := Combine(Merkle8(Me, Mh, Hex('85c09af929492a871e4fae32d9d5c36e352471cd659bcdb61de08f1722acc3b1'), Hex('0eb923b0cbd24df54401d998531feead35a47a99f4deed205de4af81120f9761'), Hex('0000000000000000000000000000000000000000000000000000000000000000')),
+        Merkle8(Nb - 8, Nh, Hex('85c09af929492a871e4fae32d9d5c36e352471cd659bcdb61de08f1722acc3b1'), Hex('0eb923b0cbd24df54401d998531feead35a47a99f4deed205de4af81120f9761'), Hex('0000000000000000000000000000000000000000000000000000000000000000')))
+  end
+  else if Nb >= 8 then
+    Sparse16 := Combine(Hex('b22df1a126b5ba4e33c16fd6157507610e55ffce20dae7ac44cae168a463612a'), Sparse8(Me - 8, Mh, Nb - 8, Nh))
+  else
+    Sparse16 := Combine(Merkle8(Nb, Nh, Hex('85c09af929492a871e4fae32d9d5c36e352471cd659bcdb61de08f1722acc3b1'), Hex('0eb923b0cbd24df54401d998531feead35a47a99f4deed205de4af81120f9761'), Hex('0000000000000000000000000000000000000000000000000000000000000000')),
+      Merkle8(Me - 8, Mh, Hex('85c09af929492a871e4fae32d9d5c36e352471cd659bcdb61de08f1722acc3b1'), Hex('0eb923b0cbd24df54401d998531feead35a47a99f4deed205de4af81120f9761'), Hex('0000000000000000000000000000000000000000000000000000000000000000')))
+end;
+
+
+var
+  Spend : TSpendingScript;
+  MP : TForestryProof;
+  PathB, HValue, Acc : Bytes;
+  N, I, J, Cur, NextCur, Br : Integer;
+  St : TProofStep;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  require(ForestryProofVerifiesAgainstRoot(ctx.TxInfo));
-  accept
+  case Ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := Ctx.ScriptInfo as TSpendingScript;
+        MP := Ctx.Redeemer as TForestryProof;
+        PathB := Blake2b_256(MP.Key);
+        HValue := Blake2b_256(MP.Value);
+        N := Length(MP.Proof);
+        Acc := Combine(SuffixOf(PathB, CursorAt(MP.Proof, N)), HValue);
+        for I := 0 to N do
+        begin
+          J := N - 1 - I;
+          Cur := CursorAt(MP.Proof, J);
+          case ListAt(MP.Proof, J) of
+            Some(St0):
+              begin
+                NextCur := Cur + 1 + StepSkip(St0);
+                Br := NibbleAt(PathB, NextCur - 1);
+                case St0 of
+                  Branch(Sk, Nb):
+                    Acc := Combine(NibblesRange(PathB, Cur, NextCur - 1),
+                      Merkle16(Br, Acc, Slice(0, 32, Nb), Slice(32, 32, Nb), Slice(64, 32, Nb), Slice(96, 32, Nb)));
+                  Fork(Sk, Nn):
+                    begin
+                      require(Br <> Nn.Nibble);
+                      Acc := Combine(NibblesRange(PathB, Cur, NextCur - 1),
+                        Sparse16(Br, Acc, Nn.Nibble, Combine(Nn.Prefix, Nn.Root)))
+                    end;
+                  Leaf(Sk, K2, V2):
+                    begin
+                      require(Br <> NibbleAt(K2, NextCur - 1));
+                      Acc := Combine(NibblesRange(PathB, Cur, NextCur - 1),
+                        Sparse16(Br, Acc, NibbleAt(K2, NextCur - 1),
+                          Combine(SuffixOf(K2, NextCur), V2)))
+                    end
+                end
+              end;
+            None: require(false)
+          end
+        end;
+        require(Acc = MP.Root);
+        accept
+      end
+  end
 end.

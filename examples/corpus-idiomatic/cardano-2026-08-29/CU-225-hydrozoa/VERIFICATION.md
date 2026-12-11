@@ -17,13 +17,12 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: HydrozoaDisputeResolution | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-225: BASE-vs-HEAD agree (pinned pluc, default and -O1, 18 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-225.prefail value-proves the pre-r27 form fail-open Abstain arm (box state, single-box bound, continuing bundle unread); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (209:15), no artifact. R27 battery CU-225.json: CLAIM-VERIFIED RECORDED-GAP.
+- command: `pascard parse <artifact>`, `pascard check <artifact>`, `pascard compile <artifact>` and `pascard compile -O 1 <artifact>` (executed via _build/default/src/pascard/pascard_main.exe, lane w4c)
+- exit: 0 (parse), 0 (check), 0 (compile default), 0 (compile -O1)
+- mechanical state: parsed-clean, artifacts shipped at both levels
+- diagnostic: name: HydrozoaDisputeResolution
+- lane w4c (2026-12-11): FAITHFUL. Value battery r37-batteries/CU.json: 50 rows (8 accepts, 42 rejects) match the pinned source verdicts at default and -O1 through the pinned pluc (rows acc-vote-awaiting-signed, acc-vote-ratchet-from-voted, acc-vote-ratchet-from-abstain, acc-vote-coil-stops-at-quorum, acc-tally-continuing, acc-tally-removed, acc-resolve-treasury-spent, acc-abstain-peer-signed, rej-vote-unsigned-awaiting, rej-vote-ratchet-not-monotonic, rej-vote-abstain-zero-minor, rej-vote-cospent-box, rej-vote-no-treasury-ref, rej-vote-treasury-two-tokens, rej-vote-headid-mismatch, rej-vote-treasury-resolved, rej-vote-treasury-headmp-mismatch, rej-vote-regime-dispute-mismatch, rej-vote-validity-above-deadline, rej-vote-validity-posinf, rej-vote-head-length-mismatch, rej-vote-bad-head-sig, rej-vote-coil-quorum-short, rej-vote-coil-invalid-sig, rej-vote-major-mismatch, rej-vote-output-missing, rej-vote-output-duplicated, rej-vote-output-wrong-address, rej-vote-output-refscript, rej-vote-output-status-awaiting, rej-vote-output-minor-mismatch, rej-vote-output-commitment-mismatch, rej-vote-output-key-mismatch, rej-tally-key-link-mismatch, rej-tally-token-mismatch, rej-tally-third-input, rej-tally-validity-before-deadline, rej-tally-validity-neginf, rej-tally-output-ada-short, rej-tally-output-wrong-maxvote, rej-tally-output-link-wrong, rej-tally-no-other-input, rej-tally-output-refscript, rej-resolve-treasury-not-spent, rej-resolve-headmp-mismatch, rej-resolve-treasury-resolved, rej-abstain-not-awaiting, rej-abstain-unsigned, rej-abstain-output-status-voted, rej-abstain-cospent-box); runner reports RESULT: CLAIM-VERIFIED FAITHFUL.
+- superseded: the retired locked-surface refusal record is history; the live claim rests on r37-batteries/CU.json above.
 
 ## adabasic
 

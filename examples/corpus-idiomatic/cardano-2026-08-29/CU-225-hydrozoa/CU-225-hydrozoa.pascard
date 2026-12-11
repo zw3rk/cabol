@@ -1,155 +1,97 @@
-(** Family CU-225 hydrozoa: Hydrozoa rule-based L1 dispute resolution (Scalus
-    PlutusV3 spending validator) under the locked PasCard surface,
-    params-before-purpose shell (PAS-17(2), the CU-145 arrangement), spending
-    purpose - the source entry is Validator.spend(datum, redeemer, tx,
-    ownRef) (DisputeResolutionScript.scala:151-156). The validator governs a
-    dispute's ballot boxes: one UTxO per peer at the script address, each
-    carrying a single non-ADA token under the head's minting policy headMp
-    whose asset name is the dispute id (the onlyNonAdaAsset identity,
-    :170-174), an inline VoteDatum (key: BigInt list position rooted at
-    key=0; link: BigInt successor pointer; voteStatus variant
-    AwaitingVote(peer) / Voted(commitment, versionMinor) / Abstain -
-    VoteState.scala:53-58, 84-87), and a four-way redeemer DisputeRedeemer =
-    Vote(VoteRedeemer) | Tally(TallyRedeemer) | Resolve | Abstain (:30-34).
-    Vote ratchets one box's status behind a multisigned standalone evacuation
-    commitment (Reserved phase: the named peer's one-shot permissioned
-    transition; Open phase: any multisigned SEC with strictly higher
-    versionMinor); Tally pairwise-contracts the box linked list after the
-    voting deadline, keeping the higher voteStatus; Resolve consumes a box
-    against the spent treasury; Abstain lets a reserved peer opt out.
+(** Family CU-225 Hydrozoa dispute resolution: the L1 ballot-box spending
+    validator (DisputeResolutionValidator, scalus @Compile Validator)
+    under the open-world PasCard surface. Wire shapes follow the derived
+    scalus encodings in declaration order: VoteDatum Constr 0 [key, link,
+    voteStatus] (VoteState.scala:53-59) with VoteStatus AwaitingVote
+    Constr 0 [peer] | Voted Constr 1 [commitment, versionMinor] |
+    Abstain Constr 2 [] (VoteState.scala:84-87); DisputeRedeemer Vote
+    Constr 0 [VoteRedeemer] | Tally Constr 1 [TallyRedeemer] | Resolve
+    Constr 2 [] | Abstain Constr 3 [] (DisputeResolutionScript.scala:30-34)
+    with VoteRedeemer Constr 0 [sec, headMultisig, coilMultisig] (:39-43)
+    and SEC Constr 0 [headId, versionMajor, versionMinor, commitment]
+    (VoteState.scala:112-117); RuleBasedTreasuryDatum Unresolved Constr 0
+    [headMp, deadlineVoting, versionMajor] and Resolved Constr 1
+    (TreasuryState.scala:28-37); RuleBasedRegimeDatum Constr 0
+    [disputeId, headPeers, headPeersN, coilPeers, coilQuorum,
+    setupG2Ladder] (RegimeState.scala:21-28). The spent datum must decode
+    as VoteDatum (rows construct it in every arm); a missing datum fails
+    the decode and rejects, as the source fail at :161-163 does.
 
-    Datum: this surface spells datums only as records (PAS-15(3)), so
-    VoteDatum is flattened to the record below - key and link in source
-    field order (VoteState.scala:52-63), then peer lifted from the
-    AwaitingVote payload (VoteState.scala:85); key and link are declared but
-    never dereferenced here (their only source uses are cross-UTxO and
-    output-datum comparisons, below - the CU-007 never-dereferenced
-    precedent). The voteStatus variant is dropped with its payloads:
-    Voted's commitment is a KZG compressed point (a ByteString - no
-    evidenced field type, PAS-15(10)) and its versionMinor an Integer no
-    expressible guard could read; the discriminant itself has no form, so
-    no guard distinguishes a Reserved box from an Open one.
+    FAITHFUL (lane w4c, value-proven, r37-batteries/CU-225.json): every
+    row matches the source verdict at default and -O1 under the pinned
+    pluc, with verdicts derived by an independent Python transcription of
+    spend (:151-631) whose ed25519 legs sign serialiseData(sec) under
+    generated PyNaCl keys. The Vote arm enforces the single-box bound by
+    token policy (rows acc-vote-awaiting-signed, rej-vote-cospent-box;
+    :178-186), the phase ladder peer-sign / strict versionMinor ratchet /
+    Abstain minor>0 (rows acc-vote-awaiting-signed,
+    acc-vote-ratchet-from-voted, acc-vote-ratchet-from-abstain,
+    rej-vote-unsigned-awaiting, rej-vote-ratchet-not-monotonic,
+    rej-vote-abstain-zero-minor; :188-206), and the treasury reference
+    beacon: a CIP-67 01349900 singleton under headMp whose full name
+    equals sec.headId (rows rej-vote-no-treasury-ref,
+    rej-vote-treasury-two-tokens, rej-vote-headid-mismatch; :214-243).
+    The beacon prefix is cip67BeaconTokenPrefix (RuleBasedTreasuryScript.scala:135-138). The
+    treasury datum must be Unresolved with matching headMp (rows
+    rej-vote-treasury-resolved, rej-vote-treasury-headmp-mismatch;
+    :246-252), the regime reference is the HRWT 012be4e0 singleton under
+    headMp with matching disputeId (rows acc-vote-awaiting-signed,
+    rej-vote-regime-dispute-mismatch; :256-257,
+    RuleBasedTreasuryScript.scala:145-160), and the finite validity upper
+    bound must not exceed deadlineVoting (rows
+    rej-vote-validity-above-deadline, rej-vote-validity-posinf;
+    :261-265).
 
-    Redeemer ABI: type DisputeAction = (Vote, Tally, Resolve, Abstain)
-    preserves the source declaration order (:30-34) - Vote binds Constr 0,
-    Tally Constr 1, Resolve Constr 2, Abstain Constr 3 (PAS-18). The
-    constructor payloads have no channel - redeemer operands ride only
-    through predicate checks (PAS-13): VoteRedeemer's sec
-    (StandaloneEvacuationCommitmentOnchain: headId, versionMajor,
-    versionMinor, commitment - VoteState.scala:112-117), headMultisig
-    (List[Signature]) and sparse position-aligned coilMultisig
-    (List[Option[Signature]]) (:39-43) are unreachable; the nested
-    TallyRedeemer = Continuing | Removed (:51-53) is dropped together with
-    its own wire positions (Continuing 0 / Removed 1), which does not shift
-    the outer ABI - the artifact's Tally branch cannot distinguish which of
-    the two voting inputs continues.
+    The Vote multisig legs run the lockstep verifySignatures walk
+    (rows acc-vote-awaiting-signed, rej-vote-head-length-mismatch,
+    rej-vote-bad-head-sig; :270-289) where msg is serialiseData(sec)
+    (:270) and each head peer signature is VerifyEd25519-checked, then
+    the sparse coil walk that verifies every Some slot until the count
+    reaches coilQuorum and stops there (rows acc-vote-coil-stops-at-quorum,
+    rej-vote-coil-quorum-short, rej-vote-coil-invalid-sig; :301-333,
+    early stop at :307-308). versionMajor must match the treasury datum
+    (row rej-vote-major-mismatch; :336-339). Exactly one continuing
+    output preserves the vote value at the same address with no
+    reference script, a Voted datum matching sec commitment and
+    versionMinor, and key/link preserved (rows rej-vote-output-missing,
+    rej-vote-output-duplicated, rej-vote-output-wrong-address,
+    rej-vote-output-refscript, rej-vote-output-status-awaiting,
+    rej-vote-output-minor-mismatch, rej-vote-output-commitment-mismatch,
+    rej-vote-output-key-mismatch; :343-376).
 
-    Shared inexpressible evidence (cited once, hit on every branch): the
-    single-box token-identity bound and the other-input policy exclusion
-    scan the transaction's inputs (:178-186, :405-456, :591-601) and the
-    treasury/regime identity rests on reference inputs and their inline
-    datums (:214-257, :468-496, :558-584) - no evidenced accessor reaches
-    inputs, reference inputs, outputs, or another UTxO's datum (PAS-15(6);
-    the CU-087/CU-088 precedent), and the CIP-67 beacon test itself
-    (tokenName.take(4) == hex"01349900", singleton amount 1,
-    RuleBasedTreasuryScript.scala:295-299) needs byte-slice and Value
-    operations (PAS-15(11)/(12)); the head and coil signature checks run
-    verifyEd25519Signature over serialiseData(sec) through local recursive
-    walkers (:270-289, :301-333) - no signature-primitive predicate, list
-    type, loop, or function form exists on this surface (PAS-15(6)/(7));
-    the Vote-side validity upper bound to <= deadlineVoting (:261-265)
-    needs an upper-bound endpoint method this surface does not evidence
-    (the CU-007 recorded gap - only StartsAfter/StartsAtOrAfter lower
-    fences exist) and the Tally-side lower fence deadlineVoting <= from
-    (:498-505), though in the StartsAtOrAfter family, reads deadlineVoting
-    from the treasury reference datum - cross-UTxO state, not a validator
-    parameter, so PAS-21(3) datum relocation does not reach it (a copied
-    field nothing binds would be client-trusted); and every continuing-
-    output check - value equality/arithmetic with the fee residual, address
-    equality, reference-script absence, the output datum's content
-    (:343-376, :512-532, :614-631) - needs output scans, Value operations,
-    and output-datum reads (PAS-12, PAS-15(11)/(12)).
+    The Tally arm pairs the own box with the single other same-address
+    input (rows acc-tally-continuing, acc-tally-removed,
+    rej-tally-no-other-input; :405-413), selects continuing/removed by
+    the TallyRedeemer (:416-428), requires one shared non-ADA token
+    identity (row rej-tally-token-mismatch; :432-434) and the key/link
+    chain removed.key > continuing.key and == continuing.link (row
+    rej-tally-key-link-mismatch; :440-443), rejects any third head-policy
+    input (row rej-tally-third-input; :448-456), re-checks the Unresolved
+    treasury headMp and regime disputeId (:468-496), and requires a
+    finite validity start at or after deadlineVoting (rows
+    rej-tally-validity-before-deadline, rej-tally-validity-neginf;
+    :498-505). Its continuing output holds the combined tokens at the
+    continuing address with ADA at least continuing + max(0, removed -
+    fee) (row rej-tally-output-ada-short; :512-526), no reference script
+    (row rej-tally-output-refscript; :530-532), voteStatus equal to
+    maxVote of the inputs (row rej-tally-output-wrong-maxvote; :537-542
+    with maxVote at :633-650), grafted link (row
+    rej-tally-output-link-wrong; :544-545) and preserved key (:548).
 
-    Per-branch rendering (PAS-19 rung cited per branch):
-    - Vote: the source's Reserved-phase leg tx.signatories.contains(pkh)
-      (:189-191) renders as Context.Tx.SignedBy(Datum.peer); the source
-      applies it only to AwaitingVote boxes while Open-phase ratchets
-      (:192-205) demand the SEC multisig instead of any tx signer, and that
-      multisig is the branch's load-bearing evidence - a peer-signed vote
-      without SEC verification would set an attacker-chosen commitment, the
-      consensus forgery the validator exists to prevent - so documented
-      fail-open is barred (the CU-061 bar) and the branch fails closed
-      (PAS-19(b), the CU-007 Join / CU-145 ProposePayment-Pay posture): it
-      additionally requires the 56-zero const nobody to have signed (a
-      fail-close device, not a source value - the source fixes no key hash
-      here; no real key satisfies it). Inexpressible legs: ratchet
-      monotonicity versionMinor > prev / > 0 (:192-205, redeemer payload),
-      the single-box bound (:178-186), the treasury beacon identity,
-      Unresolved-datum headMp match, and regime disputeId match
-      (:214-257), the time fences (:261-265), head + coil multisig
-      (:270-333), the versionMajor match (:336-339), and the
-      continuing-output bundle - one unique same-value output, same
-      address, no reference script, output datum Voted with the SEC's
-      commitment and versionMinor, key/link preserved (:343-376).
-    - Tally: no expressible leg - every check reads the second voting
-      input, the other inputs, the treasury/regime reference datums, or
-      the continuing output: the exactly-two-inputs scan (:405-413), the
-      Continuing/Removed selection (:415-428), the asset-class match
-      (:432-434), the linked-list adjacency removed.key > continuing.key =
-      continuing.link (:438-443), the other-input exclusion (:448-456),
-      the treasury and regime matches (:468-496), the deadline fence
-      (:498-505), the residual ADA max(0, removed - fee) (:512-515), the
-      continuing-output bundle (:517-532), and the maxVote inheritance -
-      precedence Voted > AwaitingVote > Abstain, Voted vs Voted by higher
-      versionMinor (:535-548, :633-650; output-datum read plus variant
-      comparison, and > itself is outside the evidenced operator surface,
-      PAS-15(11)). Tally consumes a ballot box, so unguarded acceptance is
-      an unverified state transition: the branch fails closed (PAS-19(b))
-      on nobody.
-    - Resolve: the branch's only checks are cross-UTxO - the treasury must
-      be a spent input holding the single head beacon (:558-572) with an
-      Unresolved datum matching headMp (:575-584). No expressible leg;
-      Resolve consumes the box alongside the treasury, so it fails closed
-      (PAS-19(b)) on nobody.
-    - Abstain: the source's own step evidence is expressible - the box
-      must be AwaitingVote(peer) and that peer must sign (:604-610) -
-      rendered as Context.Tx.SignedBy(Datum.peer), rung (a): the peer gate
-      matches the source demand on the Reserved boxes that are the only
-      boxes the source lets abstain. Residual recorded fail-open (the
-      CU-142 Guess / CU-145 Cancel treatment for a kept expressible leg):
-      the AwaitingVote discrimination is flattened away (an Open box whose
-      peer field signs would pass), and the single-box bound (:591-601)
-      and the continuing-output bundle - same value and address, no
-      reference script, output datum Abstain, key/link preserved
-      (:614-631) - are dropped with it.
-
-    Net acceptance relation against the source, on the artifact's redeemer
-    ABI: neither weaker nor stronger overall - the directions are mixed per
-    branch. Vote, Tally and Resolve are strictly stronger than the source:
-    each rejects every transaction (nobody satisfies no signature), so
-    every source-admitted vote, tally and resolve step is rejected too - a
-    disclosed liveness loss. Abstain is weaker than the source exactly by
-    the flattened status gate and the dropped conservation legs: any
-    Abstain-redeemer transaction whose signer matches the datum's peer
-    field is admitted regardless of the box's real status, the single-box
-    bound, value conservation, or the continuing output; it rejects
-    abstentions lacking the peer signature, as the source does.
-
-    Not translated: the DisputeResolutionScript companion
-    (compiledPlutusV3Program, the script hash, address(n), :654-671) - host
-    compilation and addressing, not on-chain policy (no host-language
-    code, A7; no procedures-as-effects, PAS-15(14)). findRegimeReference
-    and cip67BeaconTokenPrefix are consumed dependencies whose defining
-    validators are sibling units' subjects. findRegimeReference
-    RuleBasedRegimeDatum (RuleBasedTreasuryScript.scala:145).
-    cip67BeaconTokenPrefix ByteString hex (RuleBasedTreasuryScript.scala:135).
-    The RuleBasedTreasuryDatum Unresolved case and the RuleBasedRegimeDatum
-    state (TreasuryState.scala:21-32, RegimeState.scala:21-26) are consumed
-    dependencies whose defining validators are sibling units' subjects.
-    The source file fixes no signer key, deadline, amount, or hash literal
-    - every such value is cross-UTxO or redeemer-carried state - and none
-    is fabricated (A7); the only literal the artifact adds is the 56-zero
-    nobody placeholder. Posture choices are for the queued senior review.
+    Resolve spends the vote box against a spent treasury input holding
+    the singleton CIP-67 beacon under the same headMp (rows
+    acc-resolve-treasury-spent, rej-resolve-treasury-not-spent; :558-572)
+    whose datum is Unresolved with matching headMp (rows
+    rej-resolve-headmp-mismatch, rej-resolve-treasury-resolved; :575-584).
+    Abstain requires the single-box bound (row rej-abstain-cospent-box;
+    :593-601), an AwaitingVote spent box (row rej-abstain-not-awaiting;
+    :604-607) signed by its peer (rows acc-abstain-peer-signed,
+    rej-abstain-unsigned; :609-610), and the first value-preserving
+    output at the same address (:614-617) with no reference script
+    (:621-623), an Abstain datum (row rej-abstain-output-status-voted;
+    :626-629) and preserved key/link (:630-631). onlyNonAdaAsset reads
+    the vote token identity at :174/:432/:554/:592 by dropping the first
+    (ADA) map entry and requiring exactly one further policy and token.
 
     unit-id: CU-225-hydrozoa
     corpus-row: CC-0225
@@ -160,16 +102,13 @@
     license: Apache-2.0
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-28
-    lane: w4-cu-0225-pascard
+    date: 2026-12-11
+    lane: w4c-cu-0225-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E5): the Abstain arm (constr 3) accepts source-rejects - the AwaitingVote(peer) box state (:604-610), the single-box input bound (:591-601), and the continuing-output bundle (:611-631) are all unread; value-proven fail-open at default and -O1 (r27 battery CU-225.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-225.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-225.json (refusal, CLAIM-VERIFIED).
 
+    superseded: the retired locked-surface refusal and its r27/r36
+    batteries are history; the live claim rests on
+    r37-batteries/CU-225.json.
 *)
 program HydrozoaDisputeResolution;
 uses PlutusV3;
@@ -177,39 +116,664 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  VoteDatum = record
-    key: Integer;
-    link: Integer;
-    peer: PaymentKeyHash;
+  TSec = record [constr 0]
+    HeadId       : Bytes;
+    VersionMajor : Integer;
+    VersionMinor : Integer;
+    Commitment   : Bytes;
+  end;
+  TVoteStatus = (
+    AwaitingVote [constr 0] (Peer : Bytes),
+    Voted [constr 1] (Commitment : Bytes; VersionMinor : Integer),
+    StatusAbstain [constr 2]
+  );
+  TVoteDatum = record [constr 0]
+    Key        : Integer;
+    Link       : Integer;
+    VoteStatus : TVoteStatus;
+  end;
+  TVoteRedeemer = record [constr 0]
+    Sec         : TSec;
+    HeadMultisig : list of Bytes;
+    CoilMultisig : list of option of Bytes;
+  end;
+  TTally = (
+    Continuing [constr 0],
+    Removed [constr 1]
+  );
+  TDisputeRedeemer = (
+    Vote [constr 0] (Redeemer : TVoteRedeemer),
+    Tally [constr 1] (Redeemer : TTally),
+    Resolve [constr 2],
+    Abstain [constr 3]
+  );
+  TNone1 = record [constr 1]
+  end;
+  TPair = record [constr 0]
+    Fst : Integer;
+    Snd : Integer;
+  end;
+  TTreasuryDatum = (
+    Unresolved [constr 0] (HeadMp : Bytes; DeadlineVoting : Integer; VersionMajor : Integer),
+    Resolved [constr 1] (HeadMp : Bytes; EvacuationActive : Bytes; Version : TPair)
+  );
+  TRegimeDatum = record [constr 0]
+    DisputeId      : Bytes;
+    HeadPeers      : list of Bytes;
+    HeadPeersN     : Integer;
+    CoilPeers      : list of Bytes;
+    CoilQuorum     : Integer;
+    SetupG2Ladder  : Data;
+  end;
+  TValue = map of Bytes to map of Bytes to Integer;
+  TRawOut = record [constr 0]
+    Address   : Data;
+    Value     : TValue;
+    Datum     : Data;
+    RefScript : Data;
+  end;
+  TAAsset = record [constr 0]
+    Cs  : Bytes;
+    Tn  : Bytes;
+    Qty : Integer;
+    Ok  : Boolean;
+  end;
+  TBeacon = record [constr 0]
+    Name : Bytes;
+    Ok   : Boolean;
+  end;
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T : Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
   end;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+{ onlyNonAdaAsset (ValueExtensions.scala:54-75): drop the first map entry
+  (the ADA entry), then require exactly one further policy carrying
+  exactly one token name. }
+function OnlyNonAda(const V : TValue): TAAsset;
+var
+  E : Entry;
+  T : Entry;
+  First, SeenPol, SeenTok : Boolean;
+  Cs, Tn : Bytes;
+  Qty, PolCount, TokCount : Integer;
+begin
+  First := true;
+  SeenPol := false;
+  SeenTok := false;
+  Cs := '';
+  Tn := '';
+  Qty := 0;
+  PolCount := 0;
+  TokCount := 0;
+  for E in V do
+    if First then
+      First := false
+    else
+    begin
+      PolCount := PolCount + 1;
+      Cs := E.Key;
+      SeenPol := true;
+      for T in E.Value do
+      begin
+        TokCount := TokCount + 1;
+        Tn := T.Key;
+        Qty := T.Value;
+        SeenTok := true
+      end
+    end;
+  OnlyNonAda := TAAsset(Cs, Tn, Qty, (PolCount = 1) and (TokCount = 1) and SeenPol and SeenTok)
+end;
+
+{ containsCurrencySymbol (ValueExtensions.scala:19-26): the first entry is
+  dropped, then membership over the remaining policy keys. }
+function ContainsCs(const V : TValue; const Cs : Bytes): Boolean;
+var
+  E : Entry;
+  First, Found : Boolean;
+begin
+  First := true;
+  Found := false;
+  for E in V do
+    if First then
+      First := false
+    else if E.Key = Cs then
+      Found := true;
+  ContainsCs := Found
+end;
+
+{ exists a token under Cs with the CIP-67 beacon prefix and quantity 1
+  (the treasury find predicate, DisputeResolutionScript.scala:214-227). }
+function HasBeacon(const V : TValue; const Cs : Bytes; const Prefix : Bytes): Boolean;
+var
+  T : Entry;
+  Found : Boolean;
+begin
+  Found := false;
+  case Lookup(V, Cs) of
+    Some(Ts):
+      begin
+        for T in Ts do
+          if (Slice(0, 4, T.Key) = Prefix) and (T.Value = 1) then
+            Found := true
+      end;
+    None: Found := false
+  end;
+  HasBeacon := Found
+end;
+
+{ exactly one token under Cs, quantity 1, prefixed name (the singleton
+  beacon shapes at :232-243, :558-572 and RuleBasedTreasuryScript.scala:145-160). }
+function BeaconSingleton(const V : TValue; const Cs : Bytes; const Prefix : Bytes): TBeacon;
+var
+  T : Entry;
+  Name : Bytes;
+  Qty, Count : Integer;
+begin
+  Name := '';
+  Qty := 0;
+  Count := 0;
+  case Lookup(V, Cs) of
+    Some(Ts):
+      begin
+        for T in Ts do
+        begin
+          Count := Count + 1;
+          Name := T.Key;
+          Qty := T.Value
+        end
+      end;
+    None: Count := 0
+  end;
+  BeaconSingleton := TBeacon(Name, (Count = 1) and (Qty = 1) and (Slice(0, 4, Name) = Prefix))
+end;
+
+{ the inline datum of a raw TxOut, or the raw option itself when absent
+  (a datum decode of Constr 1 [] then fails closed). }
+function InlineDatumOf(const R : TRawOut): Data;
+begin
+  case R.Datum of
+    constr 0 (D : Data): InlineDatumOf := D;
+    constr 1: InlineDatumOf := R.Datum
+  end
+end;
+
+function RefScriptNone(const R : TRawOut): Boolean;
+begin
+  case R.RefScript of
+    constr 1: RefScriptNone := true;
+    constr 0 (S : Data): RefScriptNone := false
+  end
+end;
+
+{ maxVote (DisputeResolutionScript.scala:633-650): Voted > AwaitingVote >
+  Abstain, versionMinor breaks Voted ties (higher wins, else the second). }
+function DummyRaw(): TRawOut;
+begin
+  DummyRaw := TRawOut(TNone1(), MapData(Nil) as TValue, TNone1(), TNone1())
+end;
+
+function MaxVote(const A : TVoteStatus; const B : TVoteStatus): TVoteStatus;
+begin
+  case A of
+    StatusAbstain: MaxVote := B;
+    AwaitingVote(Pa):
+      case B of
+        StatusAbstain: MaxVote := A;
+        AwaitingVote(Pb): MaxVote := B;
+        Voted(Cb, Vb): MaxVote := B
+      end;
+    Voted(Ca, Va):
+      case B of
+        Voted(Cb, Vb):
+          if Va > Vb then MaxVote := A else MaxVote := B;
+        AwaitingVote(Pb): MaxVote := A;
+        StatusAbstain: MaxVote := A
+      end
+  end
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: VoteDatum;
+  Spend      : TSpendingScript;
+  VDatum     : TVoteDatum;
+  Disp       : TDisputeRedeemer;
+  VR         : TVoteRedeemer;
+  In         : Data;
+  Out        : TTxOut;
+  RefIn      : Data;
+  OwnFound   : Integer;
+  OwnRaw     : TRawOut;
+  OwnRef     : Data;
+  Bad        : Integer;
+  HeadMp     : Bytes;
+  DisputeId  : Bytes;
+  AAsset     : TAAsset;
+  Peer       : Bytes;
+  FoundT     : Integer;
+  TRaw       : TRawOut;
+  TDatum     : TTreasuryDatum;
+  THeadMp    : Bytes;
+  TDeadline  : Integer;
+  TMajor     : Integer;
+  FoundR     : Integer;
+  RRaw       : TRawOut;
+  RDatum     : TRegimeDatum;
+  Range      : TInterval;
+  Msg        : Bytes;
+  N          : Integer;
+  I          : Integer;
+  Pk         : Bytes;
+  Sg         : Bytes;
+  Sig        : Bytes;
+  CoilCnt    : Integer;
+  OutCount   : Integer;
+  OutRaw     : TRawOut;
+  ODatum     : TVoteDatum;
+  OtherFound : Integer;
+  OtherRaw   : TRawOut;
+  OtherRef   : Data;
+  ContRaw    : TRawOut;
+  RemRaw     : TRawOut;
+  ContRef    : Data;
+  RemRef     : Data;
+  ContA      : TAAsset;
+  RemA       : TAAsset;
+  ContD      : TVoteDatum;
+  RemD       : TVoteDatum;
+  Residual   : Integer;
+  ContAda    : Integer;
+  RemAda     : Integer;
+  Calc       : Integer;
+  Bc         : TBeacon;
+  OA         : TAAsset;
+  TmpData    : Data;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as VoteDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, D.peer));
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 2:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 3:
-      require(SignedBy(ctx.TxInfo, D.peer));
-      require(AbstainSpendsSingleAwaitingVoteBox(ctx.TxInfo, D.peer));
-      accept;
-  end;
+  case Ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := Ctx.ScriptInfo as TSpendingScript;
+        OwnRaw := DummyRaw();
+        TRaw := DummyRaw();
+        RRaw := DummyRaw();
+        OutRaw := DummyRaw();
+        OtherRaw := DummyRaw();
+        ContRaw := DummyRaw();
+        RemRaw := DummyRaw();
+        TmpData := TNone1();
+        OwnRef := TNone1();
+        OtherRef := TNone1();
+        ContRef := TNone1();
+        RemRef := TNone1();
+        Peer := '';
+        THeadMp := '';
+        TDeadline := 0;
+        TMajor := 0;
+        AAsset := TAAsset('', '', 0, false);
+        ContA := TAAsset('', '', 0, false);
+        RemA := TAAsset('', '', 0, false);
+        OA := TAAsset('', '', 0, false);
+        Bc := TBeacon('', false);
+        ContD := TVoteDatum(0, 0, StatusAbstain);
+        RemD := TVoteDatum(0, 0, StatusAbstain);
+        ODatum := TVoteDatum(0, 0, StatusAbstain);
+        VR := TVoteRedeemer(TSec('', 0, 0, ''), Nil, Nil);
+        RDatum := TRegimeDatum('', Nil, 0, Nil, 0, TNone1());
+        VDatum := Spend.Datum as TVoteDatum;
+        Disp := Ctx.Redeemer as TDisputeRedeemer;
+        Range := Ctx.TxInfo.Validity as TInterval;
+        case Disp of
+          Vote(R0):
+            begin
+              VR := R0;
+              { own input by out-ref (:170) }
+              OwnFound := 0;
+              for In in Ctx.TxInfo.Inputs do
+                if OwnFound = 0 then
+                  if In.OutRef = Spend.TxOutRef then
+                  begin
+                    OwnFound := 1;
+                    OwnRef := In.OutRef;
+                    TmpData := In.Output; OwnRaw := TmpData as TRawOut
+                  end;
+              require(OwnFound = 1);
+              AAsset := OnlyNonAda(OwnRaw.Value);
+              require(AAsset.Ok);
+              HeadMp := AAsset.Cs;
+              DisputeId := AAsset.Tn;
+              { one-box bound (:178-186) }
+              Bad := 0;
+              for In in Ctx.TxInfo.Inputs do
+                if In.OutRef <> Spend.TxOutRef then
+                  if ContainsCs(In.ValueData, HeadMp) then
+                    Bad := 1;
+              require(Bad = 0);
+              { phase ladder (:188-206) }
+              case VDatum.VoteStatus of
+                AwaitingVote(P0): require(SignedBy(Ctx.TxInfo, P0));
+                Voted(C0, Pv): require(VR.Sec.VersionMinor > Pv);
+                StatusAbstain: require(VR.Sec.VersionMinor > 0)
+              end;
+              { treasury reference input (:214-252) }
+              FoundT := 0;
+              for RefIn in Ctx.TxInfo.ReferenceInputs do
+                if FoundT = 0 then
+                  if HasBeacon(RefIn.ValueData, HeadMp, Hex('01349900')) then
+                  begin
+                    FoundT := 1;
+                    TmpData := RefIn.Output; TRaw := TmpData as TRawOut
+                  end;
+              require(FoundT = 1);
+              Bc := BeaconSingleton(TRaw.Value, HeadMp, Hex('01349900'));
+              require(Bc.Ok);
+              require(Bc.Name = VR.Sec.HeadId);
+              TDatum := InlineDatumOf(TRaw) as TTreasuryDatum;
+              case TDatum of
+                Unresolved(Hm, Dl, Vm):
+                  begin
+                    THeadMp := Hm;
+                    TDeadline := Dl;
+                    TMajor := Vm
+                  end;
+                Resolved(Hm2, Ea, Ver): reject
+              end;
+              require(THeadMp = HeadMp);
+              { regime reference input (:256-257, RuleBasedTreasuryScript.scala:145-160) }
+              FoundR := 0;
+              for RefIn in Ctx.TxInfo.ReferenceInputs do
+                if FoundR = 0 then
+                  if BeaconSingleton(RefIn.ValueData, HeadMp, Hex('012be4e0')).Ok then
+                  begin
+                    FoundR := 1;
+                    TmpData := RefIn.Output; RRaw := TmpData as TRawOut
+                  end;
+              require(FoundR = 1);
+              RDatum := InlineDatumOf(RRaw) as TRegimeDatum;
+              require(RDatum.DisputeId = DisputeId);
+              { validity upper bound (:261-265) }
+              case Range.Hi.Ext of
+                Finite(To): require(To <= TDeadline);
+                NegInf: reject;
+                PosInf: reject
+              end;
+              { head multisig lockstep (:270-289) }
+              Msg := Serialise(VR.Sec);
+              require(Length(RDatum.HeadPeers) = Length(VR.HeadMultisig));
+              N := Length(RDatum.HeadPeers);
+              for I := 0 to N do
+                case ListAt(RDatum.HeadPeers, I) of
+                  Some(P0):
+                    case ListAt(VR.HeadMultisig, I) of
+                      Some(S0): require(VerifyEd25519(P0, Msg, S0));
+                      None: require(false)
+                    end;
+                  None: require(false)
+                end;
+              { coil sparse quorum (:301-333) }
+              CoilCnt := 0;
+              N := Length(RDatum.CoilPeers);
+              for I := 0 to N do
+                if CoilCnt < RDatum.CoilQuorum then
+                  case ListAt(RDatum.CoilPeers, I) of
+                    Some(K0):
+                      case ListAt(VR.CoilMultisig, I) of
+                        Some(So):
+                          case So of
+                            Some(S1):
+                              begin
+                                require(VerifyEd25519(K0, Msg, S1));
+                                CoilCnt := CoilCnt + 1
+                              end;
+                            None: CoilCnt := CoilCnt
+                          end;
+                        None: CoilCnt := CoilCnt
+                      end;
+                    None: CoilCnt := CoilCnt
+                  end;
+              require(CoilCnt = RDatum.CoilQuorum);
+              require(VR.Sec.VersionMajor = TMajor);
+              { continuing output (:343-376) }
+              OutCount := 0;
+              for Out in Ctx.TxInfo.Outputs do
+                if Out.ValueData = OwnRaw.Value then
+                begin
+                  OutCount := OutCount + 1;
+                  TmpData := Out; OutRaw := TmpData as TRawOut
+                end;
+              require(OutCount = 1);
+              require(OutRaw.Address = OwnRaw.Address);
+              require(RefScriptNone(OutRaw));
+              ODatum := InlineDatumOf(OutRaw) as TVoteDatum;
+              case ODatum.VoteStatus of
+                Voted(C1, V1):
+                  begin
+                    require(V1 = VR.Sec.VersionMinor);
+                    require(C1 = VR.Sec.Commitment)
+                  end;
+                AwaitingVote(P1): reject;
+                StatusAbstain: reject
+              end;
+              require(VDatum.Key = ODatum.Key);
+              require(VDatum.Link = ODatum.Link);
+              accept
+            end;
+          Tally(T0):
+            begin
+              { own + other inputs (:405-413) }
+              OwnFound := 0;
+              OtherFound := 0;
+              for In in Ctx.TxInfo.Inputs do
+              begin
+                if OwnFound = 0 then
+                begin
+                  if In.OutRef = Spend.TxOutRef then
+                  begin
+                    OwnFound := 1;
+                    OwnRef := In.OutRef;
+                    TmpData := In.Output; OwnRaw := TmpData as TRawOut
+                  end
+                end
+                else if In.OutRef <> Spend.TxOutRef then
+                  if In.Output.Address = OwnRaw.Address then
+                  begin
+                    OtherFound := OtherFound + 1;
+                    OtherRef := In.OutRef;
+                    TmpData := In.Output; OtherRaw := TmpData as TRawOut
+                  end
+              end;
+              require(OwnFound = 1);
+              require(OtherFound = 1);
+              case T0 of
+                Continuing:
+                  begin
+                    ContRaw := OwnRaw;
+                    RemRaw := OtherRaw;
+                    ContRef := OwnRef;
+                    RemRef := OtherRef
+                  end;
+                Removed:
+                  begin
+                    ContRaw := OtherRaw;
+                    RemRaw := OwnRaw;
+                    ContRef := OtherRef;
+                    RemRef := OwnRef
+                  end
+              end;
+              ContA := OnlyNonAda(ContRaw.Value);
+              require(ContA.Ok);
+              RemA := OnlyNonAda(RemRaw.Value);
+              require(RemA.Ok);
+              require((ContA.Cs = RemA.Cs) and (ContA.Tn = RemA.Tn));
+              ContD := InlineDatumOf(ContRaw) as TVoteDatum;
+              RemD := InlineDatumOf(RemRaw) as TVoteDatum;
+              require(RemD.Key > ContD.Key);
+              require(RemD.Key = ContD.Link);
+              { no other inputs (:448-456) }
+              Bad := 0;
+              for In in Ctx.TxInfo.Inputs do
+                if (In.OutRef <> ContRef) and (In.OutRef <> RemRef) then
+                  if ContainsCs(In.ValueData, ContA.Cs) then
+                    Bad := 1;
+              require(Bad = 0);
+              { treasury reference (:468-492) }
+              FoundT := 0;
+              for RefIn in Ctx.TxInfo.ReferenceInputs do
+                if FoundT = 0 then
+                  if HasBeacon(RefIn.ValueData, ContA.Cs, Hex('01349900')) then
+                  begin
+                    FoundT := 1;
+                    TmpData := RefIn.Output; TRaw := TmpData as TRawOut
+                  end;
+              require(FoundT = 1);
+              TDatum := InlineDatumOf(TRaw) as TTreasuryDatum;
+              case TDatum of
+                Unresolved(Hm, Dl, Vm):
+                  begin
+                    THeadMp := Hm;
+                    TDeadline := Dl;
+                    TMajor := Vm
+                  end;
+                Resolved(Hm2, Ea, Ver): reject
+              end;
+              require(THeadMp = ContA.Cs);
+              { regime (:493-496) }
+              FoundR := 0;
+              for RefIn in Ctx.TxInfo.ReferenceInputs do
+                if FoundR = 0 then
+                  if BeaconSingleton(RefIn.ValueData, ContA.Cs, Hex('012be4e0')).Ok then
+                  begin
+                    FoundR := 1;
+                    TmpData := RefIn.Output; RRaw := TmpData as TRawOut
+                  end;
+              require(FoundR = 1);
+              RDatum := InlineDatumOf(RRaw) as TRegimeDatum;
+              require(RDatum.DisputeId = ContA.Tn);
+              { validity start (:498-505) }
+              case Range.Lo.Ext of
+                Finite(From): require(TDeadline <= From);
+                NegInf: reject;
+                PosInf: reject
+              end;
+              { continuing output (:512-548) }
+              RemAda := ValueLovelaceOf(RemRaw.Value);
+              ContAda := ValueLovelaceOf(ContRaw.Value);
+              Calc := RemAda - Ctx.TxInfo.Fee;
+              if Calc > 0 then Residual := Calc else Residual := 0;
+              OutCount := 0;
+              for Out in Ctx.TxInfo.Outputs do
+              begin
+                OA := OnlyNonAda(Out.ValueData);
+                if OA.Ok then
+                  if (Out.Address = ContRaw.Address) and (OA.Cs = ContA.Cs) and (OA.Tn = ContA.Tn)
+                     and (OA.Qty = ContA.Qty + RemA.Qty)
+                     and (ValueLovelaceOf(Out.ValueData) >= ContAda + Residual) then
+                  begin
+                    OutCount := OutCount + 1;
+                    TmpData := Out; OutRaw := TmpData as TRawOut
+                  end
+              end;
+              require(OutCount = 1);
+              require(RefScriptNone(OutRaw));
+              ODatum := InlineDatumOf(OutRaw) as TVoteDatum;
+              require(ODatum.VoteStatus = MaxVote(ContD.VoteStatus, RemD.VoteStatus));
+              require(ODatum.Link = RemD.Link);
+              require(ODatum.Key = ContD.Key);
+              accept
+            end;
+          Resolve:
+            begin
+              OwnFound := 0;
+              for In in Ctx.TxInfo.Inputs do
+                if OwnFound = 0 then
+                  if In.OutRef = Spend.TxOutRef then
+                  begin
+                    OwnFound := 1;
+                    TmpData := In.Output; OwnRaw := TmpData as TRawOut
+                  end;
+              require(OwnFound = 1);
+              AAsset := OnlyNonAda(OwnRaw.Value);
+              require(AAsset.Ok);
+              HeadMp := AAsset.Cs;
+              { spent treasury beacon (:558-572) }
+              FoundT := 0;
+              for In in Ctx.TxInfo.Inputs do
+                if FoundT = 0 then
+                  if BeaconSingleton(In.ValueData, HeadMp, Hex('01349900')).Ok then
+                  begin
+                    FoundT := 1;
+                    TmpData := In.Output; TRaw := TmpData as TRawOut
+                  end;
+              require(FoundT = 1);
+              TDatum := InlineDatumOf(TRaw) as TTreasuryDatum;
+              case TDatum of
+                Unresolved(Hm, Dl, Vm):
+                  begin
+                    THeadMp := Hm;
+                    TDeadline := Dl;
+                    TMajor := Vm
+                  end;
+                Resolved(Hm2, Ea, Ver): reject
+              end;
+              require(THeadMp = HeadMp);
+              accept
+            end;
+          Abstain:
+            begin
+              OwnFound := 0;
+              for In in Ctx.TxInfo.Inputs do
+                if OwnFound = 0 then
+                  if In.OutRef = Spend.TxOutRef then
+                  begin
+                    OwnFound := 1;
+                    TmpData := In.Output; OwnRaw := TmpData as TRawOut
+                  end;
+              require(OwnFound = 1);
+              AAsset := OnlyNonAda(OwnRaw.Value);
+              require(AAsset.Ok);
+              HeadMp := AAsset.Cs;
+              Bad := 0;
+              for In in Ctx.TxInfo.Inputs do
+                if In.OutRef <> Spend.TxOutRef then
+                  if ContainsCs(In.ValueData, HeadMp) then
+                    Bad := 1;
+              require(Bad = 0);
+              case VDatum.VoteStatus of
+                AwaitingVote(P0): Peer := P0;
+                Voted(C0, Pv): reject;
+                StatusAbstain: reject
+              end;
+              require(SignedBy(Ctx.TxInfo, Peer));
+              OutCount := 0;
+              for Out in Ctx.TxInfo.Outputs do
+                if OutCount = 0 then
+                  if Out.ValueData = OwnRaw.Value then
+                  begin
+                    OutCount := 1;
+                    TmpData := Out; OutRaw := TmpData as TRawOut
+                  end;
+              require(OutCount = 1);
+              require(OutRaw.Address = OwnRaw.Address);
+              require(RefScriptNone(OutRaw));
+              ODatum := InlineDatumOf(OutRaw) as TVoteDatum;
+              case ODatum.VoteStatus of
+                StatusAbstain: require(true);
+                AwaitingVote(P1): reject;
+                Voted(C1, V1): reject
+              end;
+              require(VDatum.Key = ODatum.Key);
+              require(VDatum.Link = ODatum.Link);
+              accept
+            end
+        end
+      end
+  end
 end.

@@ -1,0 +1,123 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-225.json
+unit: CU-225-hydrozoa  corpus-row: CC-0225
+oracle: {"repo": "cardano-hydrozoa/hydrozoa", "commit": "c75b9d7c06272020edd5bc61e95e7de64da0456d", "path": "cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala", "fetched_blob_sha256": "ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878", "note": "w4c FAITHFUL: verdicts from an independent Python transcription of DisputeResolutionValidator.spend all four arms (DisputeResolutionScript.scala:151-631) with onlyNonAdaAsset/containsCurrencySymbol (ValueExtensions.scala:19-75), findRegimeReference (RuleBasedTreasuryScript.scala:145-160) and maxVote (:633-650); ed25519 keys/signatures generated with PyNaCl over a Python serialiseData(SEC) encoding, cross-checked by the artifact Serialise+VerifyEd25519 legs; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: HydrozoaDisputeResolution
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x14 (post-opt x7, pre-opt x7); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 663 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-vote-awaiting-signed                   expect=accept default=accept o1=accept OK
+  why: accept: AwaitingVote peer signs (DisputeResolutionScript.scala:189-191), treasury beacon singleton with headId match (:232-242), Unresolved headMp match (:246-252), regime disputeId match (:256-257), finite upper bound <= deadlineVoting (:261-265), head lockstep verifyEd25519 over serialiseData(sec) (:270-289), coil quorum 2 of sparse Some slots (:301-333), versionMajor match (:336-339), single continuing output preserving value/address with Voted datum matching SEC (:343-372) and key/link preserved (:375-376)
+row acc-vote-ratchet-from-voted                expect=accept default=accept o1=accept OK
+  why: accept: open-phase Voted ratchet, sec.versionMinor 1 > prevVersionMinor 0 (DisputeResolutionScript.scala:192-198); all other Vote legs as in acc-vote-awaiting-signed
+row acc-vote-ratchet-from-abstain              expect=accept default=accept o1=accept OK
+  why: accept: Abstain-phase ratchet requires sec.versionMinor > 0 (DisputeResolutionScript.scala:199-205); all other Vote legs as in acc-vote-awaiting-signed
+row acc-vote-coil-stops-at-quorum              expect=accept default=accept o1=accept OK
+  why: accept: coil verification stops once count == coilQuorum (DisputeResolutionScript.scala:307-308), so the invalid third Some signature after quorum is never verified; count reaches quorum (:328-333)
+row acc-tally-continuing                       expect=accept default=accept o1=accept OK
+  why: accept: Tally Continuing pairs own continuing box (key 0, link 2) with the single other same-address input (key 2) (DisputeResolutionScript.scala:405-443), token identity matches (:432-434), no third HEADMP input (:448-456), Unresolved treasury headMp (:485-492) and regime disputeId (:493-496) match, validity start >= deadlineVoting (:498-505), continuing output holds combined tokens and ADA >= cont + max(0, rem - fee) (:512-526), output datum is maxVote (Voted minor 2 wins, :537-542, :633-650) with grafted link and preserved key (:544-548)
+row acc-tally-removed                          expect=accept default=accept o1=accept OK
+  why: accept: Tally Removed swaps roles so the non-own box continues (DisputeResolutionScript.scala:423-428); every other Tally leg as in acc-tally-continuing
+row acc-resolve-treasury-spent                 expect=accept default=accept o1=accept OK
+  why: accept: a spent treasury input holds exactly one HEADMP token, the CIP-67 beacon at quantity 1 (DisputeResolutionScript.scala:558-572), its datum is Unresolved (:575-579) and headMp matches the vote input (:584)
+row acc-abstain-peer-signed                    expect=accept default=accept o1=accept OK
+  why: accept: Abstain from AwaitingVote(peer) with the peer signing (DisputeResolutionScript.scala:604-610), single-box bound (:593-601), first value-preserving output at the same address (:614-617) with Abstain datum and key/link preserved (:625-631), no reference script (:621-623)
+row rej-vote-unsigned-awaiting                 expect=reject default=reject o1=reject OK
+  why: reject: AwaitingVote box without the peer signature aborts (DisputeResolutionScript.scala:189-191)
+row rej-vote-ratchet-not-monotonic             expect=reject default=reject o1=reject OK
+  why: reject: Voted ratchet with sec.versionMinor equal to prevVersionMinor, not strictly greater (DisputeResolutionScript.scala:192-198)
+row rej-vote-abstain-zero-minor                expect=reject default=reject o1=reject OK
+  why: reject: ratchet from Abstain requires sec.versionMinor > 0 (DisputeResolutionScript.scala:199-205)
+row rej-vote-cospent-box                       expect=reject default=reject o1=reject OK
+  why: reject: a second spent input carries the head policy, violating the single-ballot-box bound via containsCurrencySymbol (DisputeResolutionScript.scala:178-186)
+row rej-vote-no-treasury-ref                   expect=reject default=reject o1=reject OK
+  why: reject: no treasury reference input carrying the CIP-67 beacon under headMp (DisputeResolutionScript.scala:214-227)
+row rej-vote-treasury-two-tokens               expect=reject default=reject o1=reject OK
+  why: reject: treasury holds two headMp tokens; the singleton beacon match fails (DisputeResolutionScript.scala:232-243)
+row rej-vote-headid-mismatch                   expect=reject default=reject o1=reject OK
+  why: reject: sec.headId differs from the treasury beacon full token name (DisputeResolutionScript.scala:242)
+row rej-vote-treasury-resolved                 expect=reject default=reject o1=reject OK
+  why: reject: treasury datum is Resolved, not Unresolved (DisputeResolutionScript.scala:246-251)
+row rej-vote-treasury-headmp-mismatch          expect=reject default=reject o1=reject OK
+  why: reject: treasury datum headMp differs from the vote input policy (DisputeResolutionScript.scala:252)
+row rej-vote-regime-dispute-mismatch           expect=reject default=reject o1=reject OK
+  why: reject: regime datum disputeId differs from the vote token name (DisputeResolutionScript.scala:256-257)
+row rej-vote-validity-above-deadline           expect=reject default=reject o1=reject OK
+  why: reject: finite validity upper bound exceeds deadlineVoting (DisputeResolutionScript.scala:261-265)
+row rej-vote-validity-posinf                   expect=reject default=reject o1=reject OK
+  why: reject: non-finite validity upper bound fails the Finite match (DisputeResolutionScript.scala:261-265)
+row rej-vote-head-length-mismatch              expect=reject default=reject o1=reject OK
+  why: reject: headMultisig length differs from headPeers length (DisputeResolutionScript.scala:271-274)
+row rej-vote-bad-head-sig                      expect=reject default=reject o1=reject OK
+  why: reject: second head signature fails verifyEd25519Signature over serialiseData(sec) (DisputeResolutionScript.scala:279-289)
+row rej-vote-coil-quorum-short                 expect=reject default=reject o1=reject OK
+  why: reject: only one valid coil signature against coilQuorum 2 (DisputeResolutionScript.scala:328-333)
+row rej-vote-coil-invalid-sig                  expect=reject default=reject o1=reject OK
+  why: reject: an invalid Some coil signature fails verifyEd25519Signature and aborts even though quorum is otherwise reachable (DisputeResolutionScript.scala:317-323)
+row rej-vote-major-mismatch                    expect=reject default=reject o1=reject OK
+  why: reject: sec.versionMajor differs from treasury versionMajor (DisputeResolutionScript.scala:336-339)
+row rej-vote-output-missing                    expect=reject default=reject o1=reject OK
+  why: reject: no continuing output preserves the vote value (DisputeResolutionScript.scala:343-347)
+row rej-vote-output-duplicated                 expect=reject default=reject o1=reject OK
+  why: reject: two value-preserving outputs violate uniqueness (DisputeResolutionScript.scala:343-347)
+row rej-vote-output-wrong-address              expect=reject default=reject o1=reject OK
+  why: reject: continuing output address differs from the vote input address (DisputeResolutionScript.scala:349)
+row rej-vote-output-refscript                  expect=reject default=reject o1=reject OK
+  why: reject: vote output carries a referenceScript (DisputeResolutionScript.scala:353-355)
+row rej-vote-output-status-awaiting            expect=reject default=reject o1=reject OK
+  why: reject: output datum voteStatus is not Voted (DisputeResolutionScript.scala:361-372)
+row rej-vote-output-minor-mismatch             expect=reject default=reject o1=reject OK
+  why: reject: output versionMinor differs from sec.versionMinor (DisputeResolutionScript.scala:362-366)
+row rej-vote-output-commitment-mismatch        expect=reject default=reject o1=reject OK
+  why: reject: output commitment differs from sec.commitment (DisputeResolutionScript.scala:367-370)
+row rej-vote-output-key-mismatch               expect=reject default=reject o1=reject OK
+  why: reject: output key differs from the input datum key (DisputeResolutionScript.scala:375)
+row rej-tally-key-link-mismatch                expect=reject default=reject o1=reject OK
+  why: reject: removed key 3 is not the continuing link 2 (DisputeResolutionScript.scala:440-443)
+row rej-tally-token-mismatch                   expect=reject default=reject o1=reject OK
+  why: reject: continuing and removed onlyNonAdaAsset token names differ (DisputeResolutionScript.scala:432-434)
+row rej-tally-third-input                      expect=reject default=reject o1=reject OK
+  why: reject: a third input carries the head policy by containsCurrencySymbol (DisputeResolutionScript.scala:448-456)
+row rej-tally-validity-before-deadline         expect=reject default=reject o1=reject OK
+  why: reject: finite validity start precedes deadlineVoting (DisputeResolutionScript.scala:498-505)
+row rej-tally-validity-neginf                  expect=reject default=reject o1=reject OK
+  why: reject: non-finite validity start fails the Finite match (DisputeResolutionScript.scala:498-505)
+row rej-tally-output-ada-short                 expect=reject default=reject o1=reject OK
+  why: reject: continuing output ADA from getLovelace is below contAda + max(0, removedAda - fee) (DisputeResolutionScript.scala:512-526)
+row rej-tally-output-wrong-maxvote             expect=reject default=reject o1=reject OK
+  why: reject: output voteStatus is the lower Voted, not maxVote of the two inputs (DisputeResolutionScript.scala:537-542)
+row rej-tally-output-link-wrong                expect=reject default=reject o1=reject OK
+  why: reject: output link does not inherit the removed link (DisputeResolutionScript.scala:544-545)
+row rej-tally-no-other-input                   expect=reject default=reject o1=reject OK
+  why: reject: no second same-address voting input exists (DisputeResolutionScript.scala:405-413)
+row rej-tally-output-refscript                 expect=reject default=reject o1=reject OK
+  why: reject: tally continuing output carries a referenceScript (DisputeResolutionScript.scala:530-532)
+row rej-resolve-treasury-not-spent             expect=reject default=reject o1=reject OK
+  why: reject: the beacon treasury is only a reference input, never spent (DisputeResolutionScript.scala:558-572)
+row rej-resolve-headmp-mismatch                expect=reject default=reject o1=reject OK
+  why: reject: spent treasury datum headMp differs from the vote input policy (DisputeResolutionScript.scala:584)
+row rej-resolve-treasury-resolved              expect=reject default=reject o1=reject OK
+  why: reject: spent treasury datum is Resolved, not Unresolved (DisputeResolutionScript.scala:575-579)
+row rej-abstain-not-awaiting                   expect=reject default=reject o1=reject OK
+  why: reject: spent box is not AwaitingVote (DisputeResolutionScript.scala:604-607)
+row rej-abstain-unsigned                       expect=reject default=reject o1=reject OK
+  why: reject: the peer whose box abstains is absent from signatories (DisputeResolutionScript.scala:609-610)
+row rej-abstain-output-status-voted            expect=reject default=reject o1=reject OK
+  why: reject: output datum voteStatus is not Abstain (DisputeResolutionScript.scala:626-629)
+row rej-abstain-cospent-box                    expect=reject default=reject o1=reject OK
+  why: reject: a second spent input carries the head policy by containsCurrencySymbol (DisputeResolutionScript.scala:593-601)
+rows_tested=50 accepts_matched=8 rejects_matched=42
+
+RESULT: CLAIM-VERIFIED FAITHFUL
