@@ -132,14 +132,14 @@ Measure: fidelity on source-shaped data — FAITHFUL/PARTIAL: accept and reject 
 
 | class | units | share | what it means |
 | --- | ---: | ---: | --- |
-| FAITHFUL | 131 | 84.5% | accept AND reject rows match on source-shaped data, default and -O1 |
-| PARTIAL | 6 | 3.9% | a disclosed subset verified on source-shaped data; the rest is disclosed liveness loss |
-| RECORDED-GAP | 18 | 11.6% | no artifact ships; the refusal is located; the retired form's gap is wire-proven |
+| FAITHFUL | 143 | 92.3% | accept AND reject rows match on source-shaped data, default and -O1 |
+| PARTIAL | 1 | 0.6% | a disclosed subset verified on source-shaped data; the rest is disclosed liveness loss |
+| RECORDED-GAP | 11 | 7.1% | no artifact ships; the refusal is located; the retired form's gap is wire-proven |
 | total | 155 | 100.0% | |
 
-FAITHFUL (131): CU-001, CU-005, CU-006, CU-007, CU-008, CU-010, CU-011, CU-013, CU-014, CU-016, CU-017, CU-018, CU-019, CU-020, CU-021, CU-022, CU-023, CU-024, CU-025, CU-026, CU-027, CU-028, CU-029, CU-030, CU-031, CU-032, CU-033, CU-035, CU-037, CU-038, CU-039, CU-040, CU-041, CU-042, CU-047, CU-048, CU-050, CU-051, CU-052, CU-053, CU-056, CU-057, CU-058, CU-060, CU-061, CU-062, CU-063, CU-064, CU-081, CU-082, CU-086, CU-089, CU-092, CU-094, CU-095, CU-097, CU-103, CU-104, CU-105, CU-106, CU-107, CU-108, CU-110, CU-112, CU-113, CU-115, CU-116, CU-117, CU-118, CU-123, CU-124, CU-125, CU-127, CU-129, CU-130, CU-131, CU-132, CU-133, CU-134, CU-136, CU-137, CU-138, CU-139, CU-141, CU-142, CU-143, CU-144, CU-145, CU-146, CU-147, CU-148, CU-149, CU-150, CU-152, CU-153, CU-154, CU-157, CU-159, CU-160, CU-161, CU-162, CU-163, CU-164, CU-165, CU-166, CU-167, CU-175, CU-176, CU-182, CU-183, CU-201, CU-203, CU-204, CU-205, CU-207, CU-208, CU-210, CU-211, CU-212, CU-213, CU-214, CU-226, CU-227, CU-228, CU-230, CU-231, CU-232, CU-233, CU-234, CU-235, CU-236
-PARTIAL (6): CU-046, CU-083, CU-084, CU-085, CU-087, CU-111
-RECORDED-GAP (18): see the ledger for the per-unit record
+FAITHFUL (143): CU-001, CU-005, CU-006, CU-007, CU-008, CU-010, CU-011, CU-013, CU-014, CU-016, CU-017, CU-018, CU-019, CU-020, CU-021, CU-022, CU-023, CU-024, CU-025, CU-026, CU-027, CU-028, CU-029, CU-030, CU-031, CU-032, CU-033, CU-035, CU-037, CU-038, CU-039, CU-040, CU-041, CU-042, CU-043, CU-045, CU-046, CU-047, CU-048, CU-050, CU-051, CU-052, CU-053, CU-055, CU-056, CU-057, CU-058, CU-059, CU-060, CU-061, CU-062, CU-063, CU-064, CU-081, CU-082, CU-083, CU-085, CU-086, CU-087, CU-089, CU-092, CU-094, CU-095, CU-097, CU-103, CU-104, CU-105, CU-106, CU-107, CU-108, CU-110, CU-111, CU-112, CU-113, CU-114, CU-115, CU-116, CU-117, CU-118, CU-123, CU-124, CU-125, CU-127, CU-129, CU-130, CU-131, CU-132, CU-133, CU-134, CU-136, CU-137, CU-138, CU-139, CU-141, CU-142, CU-143, CU-144, CU-145, CU-146, CU-147, CU-148, CU-149, CU-150, CU-152, CU-153, CU-154, CU-157, CU-159, CU-160, CU-161, CU-162, CU-163, CU-164, CU-165, CU-166, CU-167, CU-175, CU-176, CU-182, CU-183, CU-201, CU-203, CU-204, CU-205, CU-207, CU-208, CU-210, CU-211, CU-212, CU-213, CU-214, CU-225, CU-226, CU-227, CU-228, CU-229, CU-230, CU-231, CU-232, CU-233, CU-234, CU-235, CU-236
+PARTIAL (1): CU-084
+RECORDED-GAP (11): see the ledger for the per-unit record
 
 - **Ledger moves:** B1 — CU-106 PARTIAL -> RECORDED-GAP (same-key TearDown: the retired both-signed form wrong-accepted same-key teardowns the source rejects; no key inequality on surface; located [PASC-EP-E008] KeysDiffer refusal, no artifact; r30-batteries/CU-106.json + cu106_samekey.r30.log). B2 — CU-231/235 FAITHFUL -> RECORDED-GAP (bare key-hash wire shape; surface decodes Constr-0 only, scalar bind E005; retired forms rejected every source-shaped datum and accepted Constr-0 datums the source rejects; DatumIsBareKeyHash refusals; r30-batteries/CU-231.json, CU-235.json + cu231_235_bare.r30.log) and CU-118 PARTIAL -> RECORDED-GAP (8-field SubscriptionDatum with Time/Token/Bool; retired 6-field form rejected every source-shaped datum; DatumHasEightFields refusal; r30-batteries/CU-118.json + cu118_sourcedatum.r30.log). CU-208 ledger row caught up to its r28 conversion (PARTIAL -> RECORDED-GAP, battery r28-batteries/CU-208.log). Live split 4/10/141.
 - **B3a (mechanical):** 9 corrupted header pins + CU-012 (49-hex, pre-existing) copied from SOURCE.md; provenance blocks added to CU-150/152/153; 41 battery oracle commits fixed to SOURCE.md; PROBE markers on 10 prefails; r27 CU-208 battery superseded; fetched_blob_sha256 recorded for every FAITHFUL/PARTIAL battery (r30 fetch verification: 9/9 + 11/11 keepers, sha256 == SOURCE.md in all cases; the r27 CU-057 404 does not reproduce); 48 stale accept/fail-open sentences reworded to marked retired form; all re-pins applied.
@@ -738,9 +738,9 @@ fetch provenance:
 `corpus-idiomatic/cardano-2026-08-29/karda-r34-fetch.jsonl`;
 batteries: `corpus-idiomatic/cardano-2026-08-29/r36-batteries/`.
 
-- **Tallies (Karda): 128 FAITHFUL / 19 PARTIAL / 8 RECORDED-GAP.**
-- FAITHFUL (128): 001, 005, 006, 007, 008, 010, 011, 013, 014, 016, 017, 018, 019, 020, 021, 022, 023, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 035, 037, 038, 039, 040, 041, 042, 047, 048, 050, 051, 052, 053, 057, 058, 060, 061, 062, 063, 064, 081, 082, 086, 089, 092, 094, 095, 097, 103, 104, 105, 106, 107, 108, 110, 112, 113, 115, 116, 117, 118, 123, 124, 125, 127, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 154, 157, 159, 160, 162, 163, 164, 166, 167, 169, 170, 171, 176, 182, 183, 201, 203, 204, 205, 207, 208, 210, 211, 212, 214, 227, 228, 230, 231, 232, 233, 234, 235, 236.
-- PARTIAL (19): 012, 043, 044, 045, 046, 083, 084, 085, 087, 088, 111, 128, 161, 165, 172, 174, 175, 213, 226.
+- **Tallies (Karda): 132 FAITHFUL / 15 PARTIAL / 8 RECORDED-GAP.**
+- FAITHFUL (132): 001, 005, 006, 007, 008, 010, 011, 012, 013, 014, 016, 017, 018, 019, 020, 021, 022, 023, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 035, 037, 038, 039, 040, 041, 042, 044, 047, 048, 050, 051, 052, 053, 057, 058, 060, 061, 062, 063, 064, 081, 082, 086, 088, 089, 092, 094, 095, 097, 103, 104, 105, 106, 107, 108, 110, 112, 113, 115, 116, 117, 118, 123, 124, 125, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 154, 157, 159, 160, 162, 163, 164, 166, 167, 169, 170, 171, 176, 182, 183, 201, 203, 204, 205, 207, 208, 210, 211, 212, 214, 227, 228, 230, 231, 232, 233, 234, 235, 236.
+- PARTIAL (15): 043, 045, 046, 083, 084, 085, 087, 111, 161, 165, 172, 174, 175, 213, 226.
 - RECORDED-GAP (8): refusing with a located check/compile
   diagnostic, no artifact ships, no accept language in the record.
 <!-- LANE90-TALLY-END -->
