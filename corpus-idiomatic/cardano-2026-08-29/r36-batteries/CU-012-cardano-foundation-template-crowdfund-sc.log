@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-012-cardano-foundation-template-crowdfund-sc.log
 unit: CU-012-cardano-foundation-template-crowdfund-sc  corpus-row: CC-0012
 oracle: {"blob_sha": "fc10d5efcd2b12a6c75a6f51a2a3883a7a1e6782", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Withdraw settlement path (Crowdfunding.scala:442-458); converted form refuses instead of shipping the guard-free Withdraw settlement path", "path": "crowdfund/fullstack/scalus/Crowdfunding.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 283 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 4975 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 495 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 4642 backend warnings [BE-UPLC-STRUCT-W]
 row MINT/create-valid  expect=accept artifact=accept
   why: recipient-signed Create before the deadline: id = blake2b_256(serialiseData(first input out ref)), one NFT minted and sent to the single script output with the initial datum; accepts; Crowdfunding.scala:686-767
   arg-sha: 9b386419e32046a87b9f519a708c1c4da70877b671c1394333821cbaf3a068fa
@@ -146,36 +146,86 @@ row SPEND/create-redeemer  expect=reject artifact=reject
   arg-sha: 21241aa8ece423c48e0a0ae5ba2b2ac0dc0d96de1900f3f3b9f38fc3c06ffafa
   default=reject o1=reject OK
   encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
-row SPEND/donate-valid  expect=accept artifact=reject
+row SPEND/donate-valid  expect=accept artifact=accept
   why: Donate before the deadline: campaign output datum totalSum + amount, a donation output at the script address with the donation token and DonationDatum, one token minted; accepts; Crowdfunding.scala:262-285,367-432
   arg-sha: 51bdabab507d8fc0ed67b9c27ff12372bdab61d482ae98eccaf63eda96963da7
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
 row SPEND/donate-after-deadline  expect=reject artifact=reject
   why: Donate with the validity range not entirely before the deadline rejects; Crowdfunding.scala:367-376
   arg-sha: 9c96800eda2c0e801a2438e9310cbeeab91218bf05efc595e56e41929ba7f1ff
   default=reject o1=reject OK
   encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
-row SPEND/withdraw-valid  expect=accept artifact=reject
+row SPEND/withdraw-valid  expect=accept artifact=accept
   why: Withdraw of the whole pot after the deadline with the goal reached, recipient signed, donation token burned; accepts; Crowdfunding.scala:285-330,434-506
   arg-sha: fa797effff23f754281679d00bc582b92eeea87c1bcb7a75582ecccbf21cb877
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
 row SPEND/withdraw-before-deadline  expect=reject artifact=reject
   why: Withdraw whose lower bound is not after the deadline rejects; Crowdfunding.scala:434-440
   arg-sha: 88e2dcc3b4759ea68c0b10a08cccbb914b217f4b7796d80290568f44566f8d4e
   default=reject o1=reject OK
   encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
-row SPEND/reclaim-valid  expect=accept artifact=reject
+row SPEND/reclaim-valid  expect=accept artifact=accept
   why: Reclaim of one donation after the deadline with the goal missed: refund to the donor of the exact UTxO lovelace, token burned; accepts; Crowdfunding.scala:330-380,508-606
   arg-sha: ee7cf383a4bfda6cdcf82d786aa14bce25104e96e3f69cd5345e69da3c6adecb
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
 row SPEND/reclaim-goal-reached  expect=reject artifact=reject
   why: Reclaim when the goal was reached rejects; Crowdfunding.scala:519-525
   arg-sha: 90188214d053462d79217dae46d4e11fc75c6e051d317691094281bfe2cc30fc
   default=reject o1=reject OK
   encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
-rows_tested=34 accepts_matched=10 rejects_matched=24
+row SPEND/donate-zero-amount-rejected  expect=reject artifact=reject
+  why: donate amount 0: handleDonateSpend requires amount > 0 (:384)
+  arg-sha: d08feda8488ad0609edea4dcb36b62cc3429a53a63dee9053f7de41f03fb7198
+  default=reject o1=reject OK
+  encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
+row SPEND/donate-wrong-campaign-datum-rejected  expect=reject artifact=reject
+  why: donate campaign output datum totalSum 999 != 0+amount: expectedDatum mismatch (:398-406)
+  arg-sha: 681b8de460267fcd55f2690abc68550996d24ce697c26f9f445fa3af606d91c8
+  default=reject o1=reject OK
+  encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
+row SPEND/donate-missing-token-mint-rejected  expect=reject artifact=reject
+  why: donate without the donation token mint (valueOf = 0 != 1): (:409)
+  arg-sha: 30af9e55fe9957e2cd7ab77622a7783c2771c63c5357b8bc417a2dc369422361
+  default=reject o1=reject OK
+  encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
+row SPEND/withdraw-duplicate-donation-index-rejected  expect=reject artifact=reject
+  why: withdraw donationInputs [1,1] not strictly ascending: (:129-134)
+  arg-sha: 9e66512e7a8eb3d48cbe65baaed4c3d6516f47765985d15e9da988439adb9b9e
+  default=reject o1=reject OK
+  encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
+row SPEND/withdraw-token-not-burned-rejected  expect=reject artifact=reject
+  why: withdraw donation token mint quantity 0 != -1: verifyDonationsBurned (:274-282)
+  arg-sha: 068495cf7495c68a683da0c8b7fd8420152d75ea6b921ef9e52e477cf89ed4de
+  default=reject o1=reject OK
+  encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
+row SPEND/withdraw-recipient-short-rejected  expect=reject artifact=reject
+  why: withdraw recipient output 1499999 lovelace < totalWithdrawn 1500000: (:463-466)
+  arg-sha: 87321b5d5842c32798f8e395a450776c20a8a4ab3051bbff07793d1ff0a95da8
+  default=reject o1=reject OK
+  encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
+row SPEND/withdraw-partial-valid  expect=accept artifact=accept
+  why: partial withdraw: newWithdrawn 1500000 != totalSum, campaign continuation output carries withdrawn=1500000 and the NFT (:468-501)
+  arg-sha: c32d68cc339c7f13a49b80dd58f0e864d987d420efe68abc6ee1d47380802981
+  default=accept o1=accept OK
+  encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
+row SPEND/reclaim-length-mismatch-rejected  expect=reject artifact=reject
+  why: reclaim #donationInputs 1 != #reclaimerOutputs 0: (:530)
+  arg-sha: e7183427873a22a2e755aad12baf286d747b0206668db664ff58fa1f707546f7
+  default=reject o1=reject OK
+  encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
+row SPEND/reclaim-duplicate-indices-rejected  expect=reject artifact=reject
+  why: reclaim duplicated donation/reclaimer indices: distinctness/ascending (:525-530)
+  arg-sha: 582b07c2307ee413727891d3621e150ef30731ea31907ccfc7cbdd656217313a
+  default=reject o1=reject OK
+  encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
+row SPEND/withdraw-donation-utxo-valid  expect=accept artifact=accept
+  why: donation-input spend branch: spent input is in donationInputs, campaign input untouched (:285-289)
+  arg-sha: 68c33fd8770a64c6b9f57cd17793f6497b3b1485cfbd6bb3020472c428ef9a0d
+  default=accept o1=accept OK
+  encode: CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)
+rows_tested=44 accepts_matched=12 rejects_matched=32
 
 RESULT: CLAIM-VERIFIED

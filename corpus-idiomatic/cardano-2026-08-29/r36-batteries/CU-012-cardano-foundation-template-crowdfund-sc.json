@@ -1,384 +1,570 @@
 {
-  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.karda",
-  "claim": "PARTIAL",
-  "corpus_row": "CC-0012",
-  "expect_compiles": true,
-  "oracle": {
-    "blob_sha": "fc10d5efcd2b12a6c75a6f51a2a3883a7a1e6782",
-    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-    "note": "spend Withdraw settlement path (Crowdfunding.scala:442-458); converted form refuses instead of shipping the guard-free Withdraw settlement path",
-    "path": "crowdfund/fullstack/scalus/Crowdfunding.scala",
-    "repo": "cardano-foundation/cardano-templates",
-    "sha256": "b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1"
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0012",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "fc10d5efcd2b12a6c75a6f51a2a3883a7a1e6782",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend Withdraw settlement path (Crowdfunding.scala:442-458); converted form refuses instead of shipping the guard-free Withdraw settlement path",
+  "path": "crowdfund/fullstack/scalus/Crowdfunding.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1"
+ },
+ "purpose": "spending",
+ "reason": "Wave 4c-2: CrowdfundingValidator stated in full for both purposes (Spending Donate/Withdraw/Reclaim with indexed inputs/outputs, distinct+ascending checks, donation-token burn accounting; Minting Create/WithdrawDonations). The separate DonationMintingPolicy script is not stated (a mint under its distinct policy rejects here as the validator rejects it). 44-row battery: 12 original accepts, 32 original rejects, 44 MATCH + 0 disclosed DIFFs at default and -O1 under the pinned pluc.",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "accept",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "accept",
+   "name": "MINT/create-valid",
+   "why": "recipient-signed Create before the deadline: id = blake2b_256(serialiseData(first input out ref)), one NFT minted and sent to the single script output with the initial datum; accepts; Crowdfunding.scala:686-767"
   },
-  "reason": "Wave 3d-2 open-world route: campaign NFT mint endpoint stated exactly (Create incl. blake2b256(serialiseData(first input ref)) via PlutusV3.serialise over tx.in.ref, exact at every index; burn arms); spending endpoint (redeemer integer indexing into ledger vectors, closure folds over redeemer index lists) not stated so spends reject; 31/34 rows MATCH, 3 disclosed fail-closed DIFFs (SPEND/donate-valid, SPEND/withdraw-valid, SPEND/reclaim-valid), 0 wrong-accepts, default and -O1 agree",
-  "rows": [
-    {
-      "name": "MINT/create-valid",
-      "expect": "accept",
-      "artifact": "accept",
-      "why": "recipient-signed Create before the deadline: id = blake2b_256(serialiseData(first input out ref)), one NFT minted and sent to the single script output with the initial datum; accepts; Crowdfunding.scala:686-767",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-valid-ix-30",
-      "expect": "accept",
-      "artifact": "accept",
-      "why": "a first input with index 30 (CBOR 18 1e) accepts; the artifact's one-byte index table covers 0..23 only so it rejects (fail-closed DIFF); Crowdfunding.scala:714-715",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 30], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #2137bf8a5a869da12a91b3c604949b135201f673370efac1cbf12ed4b9f3d505, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #2137bf8a5a869da12a91b3c604949b135201f673370efac1cbf12ed4b9f3d505, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-not-signed",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "recipient does not sign: Create rejects; Crowdfunding.scala:694-697",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-goal-zero",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "goal 0 rejects (goal must be positive); Crowdfunding.scala:700",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 0, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-deadline-passed",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "validity upper bound at the deadline is not entirely before it; rejects; Crowdfunding.scala:703-706",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 100000], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-unbounded-upper",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "an infinite validity upper bound is not entirely before the deadline; rejects; Crowdfunding.scala:703-706",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-id-from-second-input",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "the token name is the hash of the second input's out ref, not the first's; rejects; Crowdfunding.scala:709-722",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #43cf3750aa77855c6488f7a02d6078fe234fdd12f993fbf2a4f3dc5cdf0d1b68, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #43cf3750aa77855c6488f7a02d6078fe234fdd12f993fbf2a4f3dc5cdf0d1b68, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-two-mint-entries",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "a second token minted under the campaign policy rejects (V011 protection); Crowdfunding.scala:725-730",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1), (B #6578747261, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-quantity-two",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "quantity 2 of the campaign NFT rejects; Crowdfunding.scala:719-722",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 2)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-no-script-output",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "no output to the campaign script address rejects; Crowdfunding.scala:734-738",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-two-script-outputs",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "two outputs to the campaign script address reject; Crowdfunding.scala:734-738",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-output-without-nft",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "the script output does not hold the minted NFT; rejects; Crowdfunding.scala:741-744",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-output-with-stake-credential",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "the script output carries a staking credential, so its address is not Address.fromScriptHash(policyId); rejects; Crowdfunding.scala:734-738",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-datum-total-sum",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "initial datum with totalSum 1 rejects; Crowdfunding.scala:752-767",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 1, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-datum-goal-mismatch",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "datum goal differs from the redeemer goal; rejects; Crowdfunding.scala:752-767",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000001, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-datum-recipient-mismatch",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "datum recipient differs from the redeemer recipient; rejects; Crowdfunding.scala:752-767",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-datum-withdrawn",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "initial datum with withdrawn 5 rejects; Crowdfunding.scala:752-767",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 5, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-no-inline-datum",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "script output without an inline datum: `Campaign output must have inline datum`; rejects; Crowdfunding.scala:747-749",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-donation-policy-free",
-      "expect": "accept",
-      "artifact": "accept",
-      "why": "the donation policy id is read from the datum (computed off-chain); any 28-byte value accepts; Crowdfunding.scala:747-767",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #01010101010101010101010101010101010101010101010101010101]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-datum-deadline-mismatch",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "datum deadline differs from the redeemer deadline; rejects; Crowdfunding.scala:752-767",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100005, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/create-other-policy-minted-too",
-      "expect": "accept",
-      "artifact": "accept",
-      "why": "tokens minted under other policies are invisible to the checks (only the campaign policy is counted); accepts; Crowdfunding.scala:719-730",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)]), (B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, Map [(B #73696465, I 7)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/burn-withdraw-redeemer",
-      "expect": "accept",
-      "artifact": "accept",
-      "why": "Withdraw redeemer on the mint endpoint: only negative quantities under the policy; accepts; Crowdfunding.scala:674-684,768-777",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/burn-reclaim-redeemer",
-      "expect": "accept",
-      "artifact": "accept",
-      "why": "Reclaim redeemer, burn of the NFT; accepts; Crowdfunding.scala:768-777",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 0, I 0, List [I 1], List [I 0]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/burn-donate-redeemer-mints",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "Donate redeemer with a positive quantity under the policy rejects; Crowdfunding.scala:768-777",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 0, I 0, I 1], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/burn-ignores-other-policies",
-      "expect": "accept",
-      "artifact": "accept",
-      "why": "positive quantities under other policies do not matter to the burn check; accepts; Crowdfunding.scala:768-777",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I -1)]), (B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, Map [(B #73696465, I 7)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/burn-mixed-signs",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "one negative and one positive entry under the policy reject (forall amount < 0); Crowdfunding.scala:768-777",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I -1), (B #6f74686572, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "MINT/burn-zero-quantity-entry",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "a zero quantity entry is not strictly negative; rejects; Crowdfunding.scala:768-777",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
-      "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)"
-    },
-    {
-      "name": "SPEND/create-redeemer",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "Create is only valid for minting: the spend endpoint fails; Crowdfunding.scala:362-364",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
-      "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "I",
-          "I",
-          "B",
-          "I",
-          "I",
-          "B"
-        ]
-      }
-    },
-    {
-      "name": "SPEND/donate-valid",
-      "expect": "accept",
-      "artifact": "reject",
-      "why": "Donate before the deadline: campaign output datum totalSum + amount, a donation output at the script address with the donation token and DonationDatum, one token minted; accepts; Crowdfunding.scala:262-285,367-432",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 1000000]], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1000000, I 0, I 0, I 1], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
-      "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "I",
-          "I",
-          "B",
-          "I",
-          "I",
-          "B"
-        ]
-      }
-    },
-    {
-      "name": "SPEND/donate-after-deadline",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "Donate with the validity range not entirely before the deadline rejects; Crowdfunding.scala:367-376",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 1000000]], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100000], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1000000, I 0, I 0, I 1], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
-      "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "I",
-          "I",
-          "B",
-          "I",
-          "I",
-          "B"
-        ]
-      }
-    },
-    {
-      "name": "SPEND/withdraw-valid",
-      "expect": "accept",
-      "artifact": "reject",
-      "why": "Withdraw of the whole pot after the deadline with the goal reached, recipient signed, donation token burned; accepts; Crowdfunding.scala:285-330,434-506",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
-      "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "I",
-          "I",
-          "B",
-          "I",
-          "I",
-          "B"
-        ]
-      }
-    },
-    {
-      "name": "SPEND/withdraw-before-deadline",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "Withdraw whose lower bound is not after the deadline rejects; Crowdfunding.scala:434-440",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
-      "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "I",
-          "I",
-          "B",
-          "I",
-          "I",
-          "B"
-        ]
-      }
-    },
-    {
-      "name": "SPEND/reclaim-valid",
-      "expect": "accept",
-      "artifact": "reject",
-      "why": "Reclaim of one donation after the deadline with the goal missed: refund to the donor of the exact UTxO lovelace, token burned; accepts; Crowdfunding.scala:330-380,508-606",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 2000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 2000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 0, I 0, List [I 1], List [I 0]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 2000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
-      "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "I",
-          "I",
-          "B",
-          "I",
-          "I",
-          "B"
-        ]
-      }
-    },
-    {
-      "name": "SPEND/reclaim-goal-reached",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "Reclaim when the goal was reached rejects; Crowdfunding.scala:519-525",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 6000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 6000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 0, I 0, List [I 1], List [I 0]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 6000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
-      "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "I",
-          "I",
-          "B",
-          "I",
-          "I",
-          "B"
-        ]
-      }
-    }
-  ],
-  "unit": "CU-012-cardano-foundation-template-crowdfund-sc",
-  "purpose": "spending",
-  "wire": {
-    "cite": "Crowdfunding.scala:33-41",
-    "shapes": [
-      {
-        "tag": 0,
-        "fields": [
-          "I",
-          "I",
-          "B",
-          "I",
-          "I",
-          "B"
-        ]
-      }
-    ]
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 30], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #2137bf8a5a869da12a91b3c604949b135201f673370efac1cbf12ed4b9f3d505, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #2137bf8a5a869da12a91b3c604949b135201f673370efac1cbf12ed4b9f3d505, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "accept",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "accept",
+   "name": "MINT/create-valid-ix-30",
+   "why": "a first input with index 30 (CBOR 18 1e) accepts; the artifact's one-byte index table covers 0..23 only so it rejects (fail-closed DIFF); Crowdfunding.scala:714-715"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-not-signed",
+   "why": "recipient does not sign: Create rejects; Crowdfunding.scala:694-697"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 0, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-goal-zero",
+   "why": "goal 0 rejects (goal must be positive); Crowdfunding.scala:700"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 100000], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-deadline-passed",
+   "why": "validity upper bound at the deadline is not entirely before it; rejects; Crowdfunding.scala:703-706"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-unbounded-upper",
+   "why": "an infinite validity upper bound is not entirely before the deadline; rejects; Crowdfunding.scala:703-706"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #43cf3750aa77855c6488f7a02d6078fe234fdd12f993fbf2a4f3dc5cdf0d1b68, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #43cf3750aa77855c6488f7a02d6078fe234fdd12f993fbf2a4f3dc5cdf0d1b68, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-id-from-second-input",
+   "why": "the token name is the hash of the second input's out ref, not the first's; rejects; Crowdfunding.scala:709-722"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1), (B #6578747261, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-two-mint-entries",
+   "why": "a second token minted under the campaign policy rejects (V011 protection); Crowdfunding.scala:725-730"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 2)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-quantity-two",
+   "why": "quantity 2 of the campaign NFT rejects; Crowdfunding.scala:719-722"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-no-script-output",
+   "why": "no output to the campaign script address rejects; Crowdfunding.scala:734-738"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-two-script-outputs",
+   "why": "two outputs to the campaign script address reject; Crowdfunding.scala:734-738"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-output-without-nft",
+   "why": "the script output does not hold the minted NFT; rejects; Crowdfunding.scala:741-744"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-output-with-stake-credential",
+   "why": "the script output carries a staking credential, so its address is not Address.fromScriptHash(policyId); rejects; Crowdfunding.scala:734-738"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 1, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-datum-total-sum",
+   "why": "initial datum with totalSum 1 rejects; Crowdfunding.scala:752-767"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000001, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-datum-goal-mismatch",
+   "why": "datum goal differs from the redeemer goal; rejects; Crowdfunding.scala:752-767"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-datum-recipient-mismatch",
+   "why": "datum recipient differs from the redeemer recipient; rejects; Crowdfunding.scala:752-767"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 5, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-datum-withdrawn",
+   "why": "initial datum with withdrawn 5 rejects; Crowdfunding.scala:752-767"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-no-inline-datum",
+   "why": "script output without an inline datum: `Campaign output must have inline datum`; rejects; Crowdfunding.scala:747-749"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #01010101010101010101010101010101010101010101010101010101]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "accept",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "accept",
+   "name": "MINT/create-donation-policy-free",
+   "why": "the donation policy id is read from the datum (computed off-chain); any 28-byte value accepts; Crowdfunding.scala:747-767"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100005, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/create-datum-deadline-mismatch",
+   "why": "datum deadline differs from the redeemer deadline; rejects; Crowdfunding.scala:752-767"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)]), (B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, Map [(B #73696465, I 7)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "accept",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "accept",
+   "name": "MINT/create-other-policy-minted-too",
+   "why": "tokens minted under other policies are invisible to the checks (only the campaign policy is counted); accepts; Crowdfunding.scala:719-730"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "accept",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "accept",
+   "name": "MINT/burn-withdraw-redeemer",
+   "why": "Withdraw redeemer on the mint endpoint: only negative quantities under the policy; accepts; Crowdfunding.scala:674-684,768-777"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 0, I 0, List [I 1], List [I 0]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "accept",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "accept",
+   "name": "MINT/burn-reclaim-redeemer",
+   "why": "Reclaim redeemer, burn of the NFT; accepts; Crowdfunding.scala:768-777"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1, I 0, I 0, I 1], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/burn-donate-redeemer-mints",
+   "why": "Donate redeemer with a positive quantity under the policy rejects; Crowdfunding.scala:768-777"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I -1)]), (B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, Map [(B #73696465, I 7)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "accept",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "accept",
+   "name": "MINT/burn-ignores-other-policies",
+   "why": "positive quantities under other policies do not matter to the burn check; accepts; Crowdfunding.scala:768-777"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I -1), (B #6f74686572, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/burn-mixed-signs",
+   "why": "one negative and one positive entry under the policy reject (forall amount < 0); Crowdfunding.scala:768-777"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6161616161616161616161616161616161616161616161616161616161616161, I 0], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6262626262626262626262626262626262626262626262626262626262626262, I 1], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #ae2b5008b45d8db8ae3db20d5a90e14515f8af74fb87babc52696283bc5bbf6f, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "artifact": "reject",
+   "encoder": "Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); campaign NFT mint endpoint, Crowdfunding.scala:674-777; def: inline override def mint( (Crowdfunding.scala:674)",
+   "expect": "reject",
+   "name": "MINT/burn-zero-quantity-entry",
+   "why": "a zero quantity entry is not strictly negative; rejects; Crowdfunding.scala:768-777"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/create-redeemer",
+   "why": "Create is only valid for minting: the spend endpoint fails; Crowdfunding.scala:362-364"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 1000000]], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1000000, I 0, I 0, I 1], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "accept",
+   "name": "SPEND/donate-valid",
+   "why": "Donate before the deadline: campaign output datum totalSum + amount, a donation output at the script address with the donation token and DonationDatum, one token minted; accepts; Crowdfunding.scala:262-285,367-432"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 1000000]], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100000], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1000000, I 0, I 0, I 1], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/donate-after-deadline",
+   "why": "Donate with the validity range not entirely before the deadline rejects; Crowdfunding.scala:367-376"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "accept",
+   "name": "SPEND/withdraw-valid",
+   "why": "Withdraw of the whole pot after the deadline with the goal reached, recipient signed, donation token burned; accepts; Crowdfunding.scala:285-330,434-506"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/withdraw-before-deadline",
+   "why": "Withdraw whose lower bound is not after the deadline rejects; Crowdfunding.scala:434-440"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 2000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 2000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 0, I 0, List [I 1], List [I 0]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 2000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "accept",
+   "name": "SPEND/reclaim-valid",
+   "why": "Reclaim of one donation after the deadline with the goal missed: refund to the donor of the exact UTxO lovelace, token burned; accepts; Crowdfunding.scala:330-380,508-606"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 6000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 6000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 0, I 0, List [I 1], List [I 0]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 6000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/reclaim-goal-reached",
+   "why": "Reclaim when the goal was reached rejects; Crowdfunding.scala:519-525"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 1000000]], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0, I 0, I 0, I 1], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/donate-zero-amount-rejected",
+   "why": "donate amount 0: handleDonateSpend requires amount > 0 (:384)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 999, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 1000000]], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1000000, I 0, I 0, I 1], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/donate-wrong-campaign-datum-rejected",
+   "why": "donate campaign output datum totalSum 999 != 0+amount: expectedDatum mismatch (:398-406)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 1000000]], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 99999], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1000000, I 0, I 0, I 1], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 0, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/donate-missing-token-mint-rejected",
+   "why": "donate without the donation token mint (valueOf = 0 != 1): (:409)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1, I 1]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/withdraw-duplicate-donation-index-rejected",
+   "why": "withdraw donationInputs [1,1] not strictly ascending: (:129-134)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/withdraw-token-not-burned-rejected",
+   "why": "withdraw donation token mint quantity 0 != -1: verifyDonationsBurned (:274-282)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/withdraw-recipient-short-rejected",
+   "why": "withdraw recipient output 1499999 lovelace < totalWithdrawn 1500000: (:463-466)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 1500000, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 1, List [I 1]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "accept",
+   "name": "SPEND/withdraw-partial-valid",
+   "why": "partial withdraw: newWithdrawn 1500000 != totalSum, campaign continuation output carries withdrawn=1500000 and the NFT (:468-501)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 2000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 2000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 0, I 0, List [I 1], List []], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 2000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/reclaim-length-mismatch-rejected",
+   "why": "reclaim #donationInputs 1 != #reclaimerOutputs 0: (:530)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 2000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 2500000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 2000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [I 0, I 0, List [I 1, I 1], List [I 0, I 0]], Constr 1 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [I 2000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "reject",
+   "name": "SPEND/reclaim-duplicate-indices-rejected",
+   "why": "reclaim duplicated donation/reclaimer indices: distinctness/ascending (:525-530)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6363636363636363636363636363636363636363636363636363636363636363, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d706169676e, I 1)])], Constr 2 [Constr 0 [I 5000000, I 5000000, B #72727272727272727272727272727272727272727272727272727272, I 100000, I 0, B #71717171717171717171717171717171717171717171717171717171]], Constr 1 []]], Constr 0 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 0 [Constr 1 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 5000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 0, I 0, I 0, List [I 1]], Constr 1 [Constr 0 [B #6464646464646464646464646464646464646464646464646464646464646464, I 0], Constr 0 [Constr 2 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, I 5000000]]]]]))",
+   "artifact": "accept",
+   "datum_shape": {
+    "fields": [
+     "Constr"
+    ],
+    "tag": 2
+   },
+   "encoder": "CampaignDatum, Crowdfunding.scala:33-41; def: case class CampaignDatum( (Crowdfunding.scala:33-41); Action Create/Donate/Withdraw/Reclaim, Crowdfunding.scala:76-135; def: enum Action derives Data.FromData, Data.ToData: (Crowdfunding.scala:76); spend endpoint, Crowdfunding.scala:255-365; def: inline override def spend( (Crowdfunding.scala:255)",
+   "expect": "accept",
+   "name": "SPEND/withdraw-donation-utxo-valid",
+   "non_wire": "tag-variant; Crowdfunding.scala:60-64",
+   "why": "donation-input spend branch: spent input is in donationInputs, campaign input untouched (:285-289)"
   }
+ ],
+ "unit": "CU-012-cardano-foundation-template-crowdfund-sc",
+ "wire": {
+  "cite": "Crowdfunding.scala:33-41",
+  "shapes": [
+   {
+    "fields": [
+     "I",
+     "I",
+     "B",
+     "I",
+     "I",
+     "B"
+    ],
+    "tag": 0
+   }
+  ]
+ }
 }

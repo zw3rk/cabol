@@ -46,17 +46,18 @@
 / amounts on assets A and B (datum reserve minus value reserve, the ada
 / reserve minus min_pool_ada 4500000).
 /
-/ Disclosed gaps (the claim is PARTIAL):
-/  1. The second validator of the file, validate_pool_batching (rewarding,
-/     :141-391), is a separate script with its own parameters
-/     (authen_policy_id, pool_payment_cred); it runs the batch order
-/     processing (order_validation.ak, math.ak: swaps, deposits, withdrawals,
-/     zaps, multi-routing). It is not modelled in this artifact, which is the
-/     spending script: a rewarding purpose rejects here.
-/  2. Value equality (UpdatePoolParameters and WithdrawFeeSharing) uses the
-/     order-insensitive Plutus value equality with zero entries absent.
-/ Claim: PARTIAL (see the battery log for the tallies, default and -O1
-/ under the pinned pluc).
+/ Scope (Wave 4c-2): this artifact states the spending validator
+/ validate_pool (:22-139) in full. The file's second validator,
+/ validate_pool_batching (rewarding, :141-391), is a separate
+/ script with its own parameters (authen_policy_id,
+/ pool_payment_cred) and is not stated: a rewarding purpose
+/ rejects here, as the source spending script does. Value
+/ equality (UpdatePoolParameters and WithdrawFeeSharing) is
+/ the order-insensitive Plutus value equality with zero
+/ entries absent.
+/ Claim: FAITHFUL (54-row battery: 11 original accepts,
+/ 43 original rejects, 54 MATCH + 0 disclosed DIFFs,
+/ default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
 authen: PlutusV3.param[`bytes28];
 Asset: PlutusV3.constr[0; `pol`name ! (`bytes;`bytes)];
