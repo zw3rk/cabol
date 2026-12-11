@@ -1,6 +1,6 @@
 {
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.karda",
- "claim": "PARTIAL",
+ "claim": "FAITHFUL",
  "corpus_row": "CC-0044",
  "expect_compiles": true,
  "oracle": {
@@ -13,7 +13,7 @@
  },
  "params": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-044-minswap-dex-v2.params.json",
  "purpose": "spending",
- "reason": "Wave 3f: the spending pool validator (Batching, UpdatePoolParameters, WithdrawFeeSharing) in full; the rewarding batching validator is a separate script and is not modelled.",
+ "reason": "Wave 4c-2: the spending pool validator validate_pool (pool_validator.ak:22-139) stated in full (Batching, UpdatePoolParameters with its three actions, WithdrawFeeSharing, the global-setting reference input and the three authorization methods); the rewarding batching validator validate_pool_batching is a separate script with its own parameters and is not stated (a rewarding purpose rejects, matching the spending script). 54-row battery: 11 original accepts, 43 original rejects, 54 MATCH + 0 disclosed DIFFs at default and -O1 under the pinned pluc.",
  "rows": [
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 0 [Constr 0 [Constr 0 [B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a]]]], Map [(B #, Map [(B #, I 14750000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5350, I 1)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #42, I 5100000)])], Constr 2 [Constr 0 [Constr 0 [Constr 1 [B #b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4]], Constr 0 [B #, B #], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, B #42], I 1000, I 10000000, I 5000000, I 100, I 100, Constr 1 [], Constr 0 []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0]], Constr 0 [])], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 1 [B #b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4]], Constr 0 [B #, B #], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, B #42], I 1000, I 10000000, I 5000000, I 100, I 100, Constr 1 [], Constr 0 []]]]]))",

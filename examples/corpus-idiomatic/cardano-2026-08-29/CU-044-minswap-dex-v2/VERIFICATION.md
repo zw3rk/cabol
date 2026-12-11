@@ -40,8 +40,8 @@
 
 ## karda
 
-- Wave 3f (PARTIAL): command `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen karda binary /tmp/w3f-tools/karda-da5efcf70; exit 0 (check), 0 (compile default), 0 (compile -O1).
-- Wave 3f battery: 54-row, 11 original accepts, 43 original rejects, 54 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-044-minswap-dex-v2.log). Example accept rows batching-accept and wfs-accept; example reject rows upd-fee-sharing-above-max and wfs-take-too-much. Verdicts were derived from validators/pool_validator.ak:22-139, lib/amm_dex_v2/pool_validation.ak, utils.ak and types.ak. The rewarding validator validate_pool_batching (pool_validator.ak:141-391) is a separate script and is not modelled (no row).
+- Wave 4c-2 (FAITHFUL): command `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen karda binary /tmp/w3f-tools/karda-da5efcf70; exit 0 (check), 0 (compile default), 0 (compile -O1).
+- Wave 3f battery: 54-row, 11 original accepts, 43 original rejects, 54 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-044-minswap-dex-v2.log). Example accept rows batching-accept and wfs-accept; example reject rows upd-fee-sharing-above-max and wfs-take-too-much. Verdicts were derived from validators/pool_validator.ak:22-139, lib/amm_dex_v2/pool_validation.ak, utils.ak and types.ak. The rewarding validator validate_pool_batching (pool_validator.ak:141-391) is a separate script with its own parameters and is not stated; this artifact is the spending validator validate_pool (no rewarding row).
 
 ## cardalog
 

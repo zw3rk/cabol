@@ -31,21 +31,20 @@
 / inline CampaignDatum has totalSum 0, withdrawn 0 and goal, recipient and
 / deadline equal to the redeemer's (:747-767). Every other redeemer arm
 / (handleBurn, :768-777): no entry under the policy has a quantity >= 0.
-/ FAIL-CLOSED LEGS (disclosed DIFFs): the spend endpoint (:255-672) is not
-/ stated: it locates inputs and outputs by redeemer-supplied indices
-/ (inputs.at, outputs.at), folds over redeemer index lists
-/ (requireStrictlyAscending, donationInputIndices.foldLeft, zip), and
-/ compares input.outRef to the own out ref; the surface has no integer
-/ indexing into ledger vectors and no fold over a redeemer list with a
-/ closure. A spend therefore rejects. A campaign created through this
-/ artifact cannot be spent by it.
+/ Stated (Wave 4c-2): the spend endpoint (:255-672) in full, dispatched
+/ with the mint endpoint: Donate (:374-418), Withdraw (:442-502) and
+/ Reclaim (:506-595) locate inputs and outputs by redeemer-supplied
+/ indices, fold over the redeemer index lists with the distinct and
+/ strictly-ascending checks, burn accounting and the campaign
+/ continuation rule; a donation-input spend takes the (:285-313)
+/ branch. The DonationMintingPolicy (:144-244) is a separate script
+/ and is not stated.
 / The DonationMintingPolicy (:144-244) is a separate script and is not stated.
-/ Claim: PARTIAL (34-row battery: 10 original accepts, 24 original rejects,
-/ 31 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc).
-/ The 3 DIFFs are all fail-closed: spend donate-valid, spend withdraw-valid
-/ and spend reclaim-valid.
+/ Claim: FAITHFUL (44-row battery: 12 original accepts, 32 original rejects,
+/ 44 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
 Campaign: PlutusV3.constr[0; `totalSum`goal`recipient`deadline`withdrawn`donationPolicy ! (`int;`int;`pkh;`int;`int;`bytes28)];
+DD: PlutusV3.constr[0; `donor`amt ! (`pkh;`int)];
 Cred:     PlutusV3.variant[`PubKeyCred`ScriptCred ! (
             PlutusV3.constr[0; `h ! ,`bytes28];
             PlutusV3.constr[1; `h ! ,`bytes28])];
@@ -87,5 +86,149 @@ mintLogic: {[tx;r;own]
       0b];
     burnOk]
  };
-validator: PlutusV3.minting[Action; mintLogic];
+hasSig: {[sigs;who] (sigs ? who) < #sigs};
+scriptAddrOk: {[a;h] ad: Addr $ a; $[ad.cred.tag ~ `ScriptCred; $[ad.stake.tag ~ `NoStake; ad.cred.h = h; 0b]; 0b]};
+pkhAddrOk: {[a;h] ad: Addr $ a; $[ad.cred.tag ~ `PubKeyCred; $[ad.stake.tag ~ `NoStake; ad.cred.h = h; 0b]; 0b]};
+/ verifyCampaignNftPresent (:640-647): exactly one token under the policy, quantity 1
+nftOne: {[v;pol] lk: v @ pol; $[lk.tag ~ `Some; ((PlutusV3.mapFold[0; {[acc;k;vv] acc + 1}; lk.v]) = 1) & ((PlutusV3.mapFold[0; {[acc;k;vv] acc + vv}; lk.v]) = 1); 0b]};
+/ one donation token (empty name, quantity 1, sole entry under the policy) (:657-672)
+donTokOk: {[v;pol] lk: v @ pol; $[lk.tag ~ `Some; ((PlutusV3.mapFold[0; {[acc;k;vv] acc + 1}; lk.v]) = 1) & ((PlutusV3.mapFold[0; {[acc;k;vv] acc + $[((k = 0x) & (vv = 1)); 1; 0]}; lk.v]) = 1); 0b]};
+burnedOk: {[inVal;mintd;pol;idxs]
+  eachOk: PlutusV3.forRange[0; #idxs; 4096; 1b; {[acc;i] o: PlutusV3.listAt[idxs; i]; acc & $[o.tag ~ `Some; donTokOk[inVal @ o.v; pol]; 0b]}];
+  eachOk & ((PlutusV3.valueOf[mintd; pol; 0x]) = 0 - (#idxs))};
+ascOk: {[xs] PlutusV3.forRange[1; #xs; 4096; 1b; {[acc;i] a: PlutusV3.listAt[xs; i - 1]; b: PlutusV3.listAt[xs; i]; acc & $[a.tag ~ `Some; $[b.tag ~ `Some; a.v < b.v; 0b]; 0b]}]};
+containsI: {[xs;x] PlutusV3.forRange[0; #xs; 4096; 0b; {[acc;i] o: PlutusV3.listAt[xs; i]; acc | $[o.tag ~ `Some; o.v = x; 0b]}]};
+maskOf: {[len;idxs] PlutusV3.forRange[0; len; 4096; PlutusV3.nil[`bool]; {[acc;k] i: len - 1 - k; (containsI[idxs; i]) , acc}]};
+pow2I12: {[n] PlutusV3.forRange[0; n; 4096; 1; {[acc;i] acc * 2}]};
+distOk: {[xs]
+  r: PlutusV3.forRange[0; #xs; 4096; ((1) , (0) , PlutusV3.nil[`int]); {[acc;i]
+    ok: acc @ 0;
+    fl: acc @ 1;
+    o: PlutusV3.listAt[xs; i];
+    $[ok = 1;
+      $[o.tag ~ `Some;
+        [ bit: pow2I12[o.v];
+        nf: fl + bit;
+        $[(((2 * bit) ! nf) > ((2 * bit) ! fl)); ((1) , (nf) , PlutusV3.nil[`int]); ((0) , (nf) , PlutusV3.nil[`int])] ];
+        ((0) , (fl) , PlutusV3.nil[`int])];
+      acc ]}];
+  (r @ 0) = 1};
+inList: {[inRef;spent;idxs] PlutusV3.forRange[0; #idxs; 4096; 0b; {[acc;i] o: PlutusV3.listAt[idxs; i]; acc | $[o.tag ~ `Some; (inRef @ o.v) ~ spent; 0b]}]};
+sumLov: {[inLov;idxs] PlutusV3.forRange[0; #idxs; 4096; 0; {[acc;i] o: PlutusV3.listAt[idxs; i]; $[o.tag ~ `Some; acc + (inLov @ o.v); acc]}]};
+contOk: {[outDatumV;outDkindV;outValV;sh;d;nw;co]
+  $[nw = d.totalSum; 1b;
+    [ nd: Campaign $ outDatumV @ co;
+      ((outDkindV @ co) = 2) & (nd.totalSum = d.totalSum) & (nd.goal = d.goal)
+      & (nd.recipient = d.recipient) & (nd.deadline = d.deadline) & (nd.withdrawn = nw)
+      & (nd.donationPolicy = d.donationPolicy) & nftOne[outValV @ co; sh] ]] };
+/ handleDonateSpend (:374-418)
+donateSpend: {[tx;draw;amount;campIn;campOut;donOut]
+  $[((tx.in.ref @ campIn) ~ tx.spent) & ((tx.in.dkind @ campIn) = 2);
+    [ ia: Addr $ tx.in.addr @ campIn;
+      $[ia.cred.tag ~ `ScriptCred;
+        [ sh: ia.cred.h;
+          d: Campaign $ draw;
+          nd: Campaign $ tx.out.datum @ campOut;
+          dd: DD $ tx.out.datum @ donOut;
+          (tx.valid.before < d.deadline)
+          & (amount > 0)
+          & ((tx.out.dkind @ campOut) = 2)
+          & (nd.totalSum = d.totalSum + amount) & (nd.goal = d.goal)
+          & (nd.recipient = d.recipient) & (nd.deadline = d.deadline)
+          & (nd.withdrawn = d.withdrawn) & (nd.donationPolicy = d.donationPolicy)
+          & scriptAddrOk[tx.out.addr @ donOut; sh]
+          & ((tx.out.lovelace @ donOut) >= amount)
+          & ((PlutusV3.valueOf[tx.mintdata; d.donationPolicy; 0x]) = 1)
+          & ((PlutusV3.valueOf[tx.out.val @ donOut; d.donationPolicy; 0x]) = 1)
+          & ((tx.out.dkind @ donOut) = 2)
+          & (dd.amt = amount) ];
+        0b] ];
+    0b] };
+/ handleWithdrawSpend (:442-502); donation-input branch (:285-289)
+withdrawSpend: {[tx;draw;campIn;campOut;recipOut;donIns]
+  inRefV: tx.in.ref;
+  $[((inRefV @ campIn) ~ tx.spent);
+    [ inValV: tx.in.val;
+      inLovV: tx.in.lovelace;
+      inDkindV: tx.in.dkind;
+      inAddrV: tx.in.addr;
+      outAddrV: tx.out.addr;
+      outLovV: tx.out.lovelace;
+      outDatumV: tx.out.datum;
+      outDkindV: tx.out.dkind;
+      outValV: tx.out.val;
+      mintV: tx.mintdata;
+      sigsV: tx.sigs;
+      ia: Addr $ inAddrV @ campIn;
+      $[ia.cred.tag ~ `ScriptCred;
+        [ sh: ia.cred.h;
+          d: Campaign $ draw;
+          sumBurn: PlutusV3.forRange[0; #donIns; 4096; ((0) , (1) , PlutusV3.nil[`int]); {[acc;i]
+            o: PlutusV3.listAt[donIns; i];
+            $[o.tag ~ `Some;
+              [ sAcc: acc @ 0;
+                oAcc: acc @ 1;
+                ((sAcc + (inLovV @ o.v)) , (oAcc & $[donTokOk[inValV @ o.v; d.donationPolicy]; 1; 0]) , PlutusV3.nil[`int]) ];
+              acc ]}];
+          tot: sumBurn @ 0;
+          ((inDkindV @ campIn) = 2)
+          & nftOne[inValV @ campIn; sh]
+          & (tx.valid.from > d.deadline)
+          & (d.totalSum >= d.goal)
+          & hasSig[sigsV; d.recipient]
+          & ascOk[donIns]
+          & pkhAddrOk[outAddrV @ recipOut; d.recipient]
+          & ((outLovV @ recipOut) >= tot)
+          & ((sumBurn @ 1) = 1) & ((PlutusV3.valueOf[mintV; d.donationPolicy; 0x]) = 0 - (#donIns))
+          & contOk[outDatumV; outDkindV; outValV; sh; d; d.withdrawn + tot; campOut] ];
+        0b] ];
+    inList[inRefV; tx.spent; donIns] ] };
+/ handleReclaimSpend (:506-595); donation-input branch (:309-313)
+reclaimSpend: {[tx;draw;campIn;campOut;donIns;reclOuts]
+  inRefV: tx.in.ref;
+  $[((inRefV @ campIn) ~ tx.spent);
+    [ inValV: tx.in.val;
+      inLovV: tx.in.lovelace;
+      inDkindV: tx.in.dkind;
+      inAddrV: tx.in.addr;
+      inDatumV: tx.in.datum;
+      outAddrV: tx.out.addr;
+      outLovV: tx.out.lovelace;
+      outDatumV: tx.out.datum;
+      outDkindV: tx.out.dkind;
+      outValV: tx.out.val;
+      mintV: tx.mintdata;
+      ia: Addr $ inAddrV @ campIn;
+      $[ia.cred.tag ~ `ScriptCred;
+        [ sh: ia.cred.h;
+          d: Campaign $ draw;
+          zipR: PlutusV3.forRange[0; #donIns; 4096; ((1) , (0) , PlutusV3.nil[`int]); {[acc;i]
+            di: PlutusV3.listAt[donIns; i];
+            ro: PlutusV3.listAt[reclOuts; i];
+            $[di.tag ~ `Some; $[ro.tag ~ `Some;
+              [ dd: DD $ inDatumV @ di.v;
+                chk: ((inDkindV @ di.v) = 2) & pkhAddrOk[outAddrV @ ro.v; dd.donor] & ((outLovV @ ro.v) = (inLovV @ di.v));
+                nok: $[(acc @ 0) = 1; $[chk; 1; 0]; 0];
+                ((nok) , ((acc @ 1) + dd.amt) , PlutusV3.nil[`int]) ];
+              ((0) , (acc @ 1) , PlutusV3.nil[`int])];
+              ((0) , (acc @ 1) , PlutusV3.nil[`int])] }];
+          zipOk: (zipR @ 0) = 1;
+          totAmt: zipR @ 1;
+          ((inDkindV @ campIn) = 2)
+          & nftOne[inValV @ campIn; sh]
+          & (tx.valid.from > d.deadline)
+          & (d.totalSum < d.goal)
+          & ascOk[donIns]
+          & ((#donIns) = (#reclOuts))
+          & distOk[reclOuts]
+          & zipOk
+          & burnedOk[inValV; mintV; d.donationPolicy; donIns]
+          & contOk[outDatumV; outDkindV; outValV; sh; d; d.withdrawn + totAmt; campOut] ];
+        0b] ];
+    inList[inRefV; tx.spent; donIns] ] };
+spendLogic: {[tx;d;r;own]
+  $[r.tag ~ `Donate; donateSpend[tx; d; r.amount; r.campIn; r.campOut; r.donOut];
+    $[r.tag ~ `Withdraw; withdrawSpend[tx; d; r.campIn; r.campOut; r.recipOut; r.donIns];
+      $[r.tag ~ `Reclaim; reclaimSpend[tx; d; r.campIn; r.campOut; r.donIns; r.reclOuts]; 0b]]] };
+validator: PlutusV3.dispatch[PlutusV3.spending[`data; Action; spendLogic]; PlutusV3.minting[Action; mintLogic]];
 PlutusV3.export[`validator; validator];

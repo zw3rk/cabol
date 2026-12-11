@@ -13,7 +13,8 @@
 /
 / MuesliSwap constant-product pool validator (OnChain.hs, mkPoolValidator :105-123 with
 / validateDirectSwap :137-238 and validateApplyPool :254-390) on the open-world surface:
-/ PlutusV3.spending[PD; PR; logic] with the five compile-time pool parameters PoolParams
+/ PlutusV3.spending[PD; `data; logic] (raw redeemer, tag/arity guarded before the
+/ PR decode so an unknown constructor rejects instead of faulting the decode) with the five compile-time pool parameters PoolParams
 / (ConstantProductPool/Types.hs) bound as the script parameter pp (sidecar only). The datum is
 / PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin the pair
 / Constr 0 [currency symbol, token name] (Types.hs); the redeemer is ApplyPool Constr 0
@@ -34,10 +35,15 @@
 / field, BatchOrder/Types.hs:54) under constructor 0; the surface has no non-aborting typed
 / decode. A datum that carries that version string at the end but fails another
 / OrderDatum field check is treated as a batcher input (more rejecting than the source).
-/ NOT stated (disclosed DIFF rows): ApplyPool (the order fold applyOrders, :359-376, with
-/ the deposit, withdraw and one-side deposit steps :441-698 and the integer square root)
-/ rejects.
-/ Claim: PARTIAL, see the battery log for the tallies.
+/ Stated (Wave 4c-2): ApplyPool (validateApplyPool, :254-390) with the
+/ order fold applyOrders (:359-376), the deposit, withdraw and
+/ one-side deposit steps (:441-698) with the integer square root, the
+/ user input/output pairing in ledger order, the batcher signature,
+/ NFT continuity and licence deadline. Order inputs decode the typed
+/ OrderDatum; the DirectSwap batcher-input approximation above is
+/ unchanged.
+/ Claim: FAITHFUL (48-row battery: 16 original accepts, 32 original rejects,
+/ 48 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
 Coin: PlutusV3.constr[0; `cs`tn ! (`bytes;`bytes)];
 PP: PlutusV3.constr[0; `nft`lp`fcoin`blic`slic ! (`bytes;`bytes;Coin;`bytes;`bytes)];
@@ -52,6 +58,15 @@ Ext: PlutusV3.variant[`Neg`Fin`Pos ! (
         PlutusV3.constr[2; ()!()])];
 Bnd: PlutusV3.constr[0; `pos`inc ! (Ext;`bool)];
 Iv: PlutusV3.constr[0; `lo`hi ! (Bnd;Bnd)];
+CredT: PlutusV3.variant[`Key`Scr ! (
+            PlutusV3.constr[0; `h ! ,`bytes28];
+            PlutusV3.constr[1; `h ! ,`bytes28])];
+AddrT: PlutusV3.constr[0; `cred`stake ! (CredT;`data)];
+Step: PlutusV3.variant[`Deposit`Withdraw`OneSide ! (
+            PlutusV3.constr[0; `minlp ! ,`int];
+            PlutusV3.constr[1; `mina`minb ! (`int;`int)];
+            PlutusV3.constr[2; `desired`minlp ! (Coin;`int)])];
+ODT: PlutusV3.constr[0; `sender`receiver`rdh`step`bfee`oada`nftn`ver ! (`data;`data;PlutusV3.option[`bytes32];Step;`int;`int;`bytes;`bytes)];
 batchTail: 0x4e4d7565736c69537761705f414d4dff;
 / number of non-zero entries of a Value (flatten', OnChainUtils.hs:44-55)
 nz: {[v] +/ {[p] lk: v @ p; $[lk.tag ~ `Some; +/ {[e] $[e.v = 0; 0; 1]}' (lk.v); 0]}' !v};
@@ -93,7 +108,10 @@ direct: {[tx;d;li]
   $[1 = #& ocand;
     [ oj: *& ocand;
       outV: tx.out.val @ oj;
-      od: PD $ tx.out.datum @ oj;
+      odRaw: $[((tx.out.dkind @ oj) = 2); tx.out.datum @ oj;
+        $[((tx.out.dkind @ oj) = 1); [ lk2: tx.datums @ (tx.out.dhb @ oj); $[lk2.tag ~ `Some; lk2.v; PlutusV3.bData[0x]] ];
+          PlutusV3.bData[0x]] ];
+      od: PD $ odRaw;
       lpq: PlutusV3.valueOf[outV; pp.lp; tnIn];
       aIn: PlutusV3.valueOf[inV; d.a.cs; d.a.tn];
       bIn: PlutusV3.valueOf[inV; d.b.cs; d.b.tn];
@@ -119,7 +137,185 @@ direct: {[tx;d;li]
             0b]
         & noBatcher[tx] ];
     0b]};
+atL: {[xs;i] o: PlutusV3.listAt[xs; i]; $[o.tag ~ `Some; o.v; 0]};
+isAdaC: {[c] (c.cs = "") & (c.tn = "")};
+/ calSqrt (Utils.hs:28-38): Newton iteration over the (i1,i2) pair list, 256 bounded steps
+calSqrt: {[x]
+  $[x < 0; 0 - 1;
+    $[x < 3; $[x = 2; 1; x];
+      [ s: PlutusV3.forRange[0; 256; 256; ((x) , ((x % 2) + 1) , PlutusV3.nil[`int]);
+          {[acc;i] i1: atL[acc; 0]; i2: atL[acc; 1]; $[i2 < i1; ((i2) , (((x % i2) + i2) % 2) , PlutusV3.nil[`int]); acc]}];
+        atL[s; 0] ] ] ]};
+calcSwapAmt: {[reserve;delta;fee]
+  rp: (20000 - fee) * reserve;
+  num: calSqrt[(rp * rp) + (4 * (10000 - fee) * 10000 * delta * reserve)] - rp;
+  num % (2 * (10000 - fee))};
+getAmtOut: {[ra;rb;ia;fee]
+  wf: ia * (10000 - fee);
+  (wf * rb) % ((ra * 10000) + wf)};
+/ calculateDepositAmount (Utils.hs:48-64) as [da';db';dl;ok]
+calcDeposit: {[da;db;aa;ab;tl]
+  dla: (da * tl) % aa;
+    dlb: (db * tl) % ab;
+    da2: $[dla > dlb; (db * aa) % ab; da];
+    db2: $[dla < dlb; (da * ab) % aa; db];
+    dl: $[dla < dlb; dla; dlb];
+    $[((da2 > 0) & (db2 > 0) & (dl > 0)); ((da2) , (db2) , (dl) , (1) , PlutusV3.nil[`int]); ((da2) , (db2) , (dl) , (0) , PlutusV3.nil[`int])]};
+inDatumOf: {[tx;i]
+  dk: tx.in.dkind @ i;
+  $[dk = 2; tx.in.datum @ i;
+    $[dk = 1; [ lk: tx.datums @ (tx.in.dhb @ i); $[lk.tag ~ `Some; lk.v; PlutusV3.bData[0x]] ];
+      PlutusV3.bData[0x]] ]};
+outDatumOf: {[tx;i]
+  dk: tx.out.dkind @ i;
+  $[dk = 2; tx.out.datum @ i;
+    $[dk = 1; [ lk: tx.datums @ (tx.out.dhb @ i); $[lk.tag ~ `Some; lk.v; PlutusV3.bData[0x]] ];
+      PlutusV3.bData[0x]] ]};
+validOutDatum: {[tx;od;oi]
+  $[od.rdh.tag ~ `Some; ((tx.out.dkind @ oi) = 1) & ((tx.out.dhb @ oi) = od.rdh.v);
+    (tx.out.dkind @ oi) = 0]};
+/ applyStep (OnChain.hs:405-427): returns [a;b;tl;ls;ok]; st=[a;b;tl;ls]
+applyStep: {[tx;od;st;ii;oi;ca;cb;fee;tnIn]
+  a: atL[st; 0];
+  b: atL[st; 1];
+  tl: atL[st; 2];
+  ls: atL[st; 3];
+  val: tx.in.val @ ii;
+  ov: tx.out.val @ oi;
+  preOk: (od.bfee > 0) & (od.oada > 0) & ((od.nftn) ~ tnIn);
+  recvOk: ((tx.out.addr @ oi) ~ od.receiver) & (validOutDatum[tx; od; oi]);
+  lpOut: PlutusV3.valueOf[ov; pp.lp; tnIn];
+  adaOut: PlutusV3.valueOf[ov; 0x; 0x];
+  aAda: isAdaC[ca];
+  bAda: isAdaC[cb];
+  $[(preOk & recvOk);
+    $[od.step.tag ~ `Deposit;
+      [ da0: PlutusV3.valueOf[val; ca.cs; ca.tn];
+        db0: PlutusV3.valueOf[val; cb.cs; cb.tn];
+        da: $[aAda; da0 - (od.bfee + od.oada); da0];
+        db: $[bAda; db0 - (od.bfee + od.oada); db0];
+        cd: calcDeposit[da; db; a; b; tl];
+        da2: atL[cd; 0];
+        db2: atL[cd; 1];
+        dl: atL[cd; 2];
+        aOut: PlutusV3.valueOf[ov; ca.cs; ca.tn];
+        bOut: PlutusV3.valueOf[ov; cb.cs; cb.tn];
+        vAmt: $[db > db2;
+          $[bAda; (adaOut = db - db2 + od.oada) & (lpOut = dl);
+            (adaOut = od.oada) & (lpOut = dl) & ((db - db2) = bOut)];
+          $[da > da2;
+            $[aAda; (adaOut = da - da2 + od.oada) & (lpOut = dl);
+              (adaOut = od.oada) & (lpOut = dl) & ((da - da2) = aOut)];
+            (lpOut = dl) & (adaOut = od.oada)]];
+        $[((atL[cd; 3]) = 1) & (dl >= od.step.minlp) & vAmt;
+          ((a + da2) , (b + db2) , (tl + dl) , (ls) , (1) , PlutusV3.nil[`int]);
+          ((a) , (b) , (tl) , (ls) , (0) , PlutusV3.nil[`int])] ];
+      $[od.step.tag ~ `Withdraw;
+        [ dl: PlutusV3.valueOf[val; pp.lp; tnIn];
+          da: (dl * a) % tl;
+          db: (dl * b) % tl;
+          aOut: PlutusV3.valueOf[ov; ca.cs; ca.tn];
+          bOut: PlutusV3.valueOf[ov; cb.cs; cb.tn];
+          vAmt: $[aAda; ((aOut = da + od.oada) & (bOut = db));
+            $[bAda; ((bOut = db + od.oada) & (aOut = da));
+              (aOut = da) & (bOut = db) & (adaOut = od.oada)]];
+          $[((da >= od.step.mina) & (db >= od.step.minb)) & vAmt;
+            ((a - da) , (b - db) , (tl - dl) , (ls) , (1) , PlutusV3.nil[`int]);
+            ((a) , (b) , (tl) , (ls) , (0) , PlutusV3.nil[`int])] ];
+        $[od.step.tag ~ `OneSide;
+          [ dc: od.step.desired;
+            isA: (ca ~ dc);
+            rin: $[isA; b; a];
+            rout: $[isA; a; b];
+            cinCs: $[isA; cb.cs; ca.cs];
+            cinTn: $[isA; cb.tn; ca.tn];
+            cinAda: $[isA; bAda; aAda];
+            cinAmt: PlutusV3.valueOf[val; cinCs; cinTn];
+            dIn: $[cinAda; cinAmt - (od.bfee + od.oada); cinAmt];
+            dSwap: calcSwapAmt[rin; dIn; fee];
+            dDep: getAmtOut[rin; rout; dSwap; fee];
+            dl: (dDep * tl) % (rout - dDep);
+            vAmt: (lpOut = dl) & (adaOut = od.oada);
+            $[((dl >= od.step.minlp) & vAmt);
+              $[isA; ((a) , (b + dIn) , (tl + dl) , (ls) , (1) , PlutusV3.nil[`int]); ((a + dIn) , (b) , (tl + dl) , (ls) , (1) , PlutusV3.nil[`int])];
+              ((a) , (b) , (tl) , (ls) , (0) , PlutusV3.nil[`int])] ];
+          ((a) , (b) , (tl) , (ls) , (0) , PlutusV3.nil[`int])] ]];
+    ((a) , (b) , (tl) , (ls) , (0) , PlutusV3.nil[`int])]};
+/ the k-th user output index (addr differs from own-output addr and batcher addr):
+/ result [foundIndex; userOutputCount], foundIndex -1 when absent
+userOutAt: {[tx;n;ownAddr;bAddr]
+  PlutusV3.forRange[0; #tx.out.addr; 4096; ((0 - 1) , (0) , PlutusV3.nil[`int]); {[acc;i]
+    fi: atL[acc; 0];
+    cnt: atL[acc; 1];
+    isUO: $[((tx.out.addr @ i) ~ ownAddr); 0b; $[((tx.out.addr @ i) ~ bAddr); 0b; 1b]];
+    $[fi >= 0; acc;
+      $[isUO; $[cnt = n; ((i) , (cnt + 1) , PlutusV3.nil[`int]); ((fi) , (cnt + 1) , PlutusV3.nil[`int])]; acc]] }]};
+nUserOut: {[tx;ownAddr;bAddr]
+  PlutusV3.forRange[0; #tx.out.addr; 4096; 0; {[acc;i]
+    $[((tx.out.addr @ i) ~ ownAddr); acc; $[((tx.out.addr @ i) ~ bAddr); acc; acc + 1]] }]};
+/ validateApplyPool (OnChain.hs:269-393)
+applyPool: {[tx;d;baddr;li]
+  oi0: & (tx.in.ref ~ tx.spent);
+  $[1 = #oi0;
+    [ myi: *oi0;
+      ownAddr: tx.in.addr @ myi;
+      inV: tx.in.val @ myi;
+      tnIn: nftTn[inV; pp.nft];
+      ocand: & (tx.out.addr ~ ownAddr);
+      $[1 = #ocand;
+        [ oj: *ocand;
+          outV: tx.out.val @ oj;
+          odPool: PD $ outDatumOf[tx; oj];
+          lpq: PlutusV3.valueOf[outV; pp.lp; tnIn];
+          aIn: PlutusV3.valueOf[inV; d.a.cs; d.a.tn];
+          bIn: PlutusV3.valueOf[inV; d.b.cs; d.b.tn];
+          aOut: PlutusV3.valueOf[outV; d.a.cs; d.a.tn];
+          bOut: PlutusV3.valueOf[outV; d.b.cs; d.b.tn];
+          lsIn: PlutusV3.valueOf[inV; pp.lp; tnIn];
+          ba: AddrT $ baddr;
+          lic: tx.in.val @ li;
+          lk: lic @ pp.blic;
+          v: Iv $ tx.validity;
+          foldRes: PlutusV3.forRange[0; #tx.in.ref; 4096; ((aIn) , (bIn) , (d.tot) , (lsIn) , (0) , (1) , PlutusV3.nil[`int]); {[acc;i]
+            isU: $[((tx.in.ref @ i) ~ tx.spent); 0b; $[((tx.in.addr @ i) ~ baddr); 0b; 1b]];
+            $[isU;
+              [ cur: atL[acc; 4];
+                uo: userOutAt[tx; cur; ownAddr; baddr];
+                fi: atL[uo; 0];
+                $[fi >= 0;
+                  [ odIn: ODT $ inDatumOf[tx; i];
+                    ns: applyStep[tx; odIn; ((atL[acc; 0]) , (atL[acc; 1]) , (atL[acc; 2]) , (atL[acc; 3]) , PlutusV3.nil[`int]); i; fi; d.a; d.b; d.fee; tnIn];
+                    $[((atL[acc; 5]) = 1) & ((atL[ns; 4]) = 1);
+                      ((atL[ns; 0]) , (atL[ns; 1]) , (atL[ns; 2]) , (atL[ns; 3]) , (cur + 1) , (1) , PlutusV3.nil[`int]);
+                      ((atL[acc; 0]) , (atL[acc; 1]) , (atL[acc; 2]) , (atL[acc; 3]) , (cur + 1) , (0) , PlutusV3.nil[`int])] ];
+                  ((atL[acc; 0]) , (atL[acc; 1]) , (atL[acc; 2]) , (atL[acc; 3]) , (atL[acc; 4]) , (0) , PlutusV3.nil[`int])] ];
+              acc ]}];
+          $[ba.cred.tag ~ `Key;
+            poolValueOk[d.a; d.b; lpq; outV]
+            & ((tx.sigs ? ba.cred.h) < #tx.sigs)
+            & $[lk.tag ~ `Some;
+                $[1 = #?(lk.v); entAfter[v; PlutusV3.bytesToInt[1b; (!(lk.v)) @ 0]]; 0b];
+                0b]
+            & nftOk[inV; pp.nft] & nftOk[outV; pp.nft]
+            & ((nftTn[outV; pp.nft]) = tnIn)
+            & ((PlutusV3.valueOf[inV; pp.fcoin.cs; pp.fcoin.tn]) = 1)
+            & ((PlutusV3.valueOf[outV; pp.fcoin.cs; pp.fcoin.tn]) = 1)
+            & ((PlutusV3.valueOf[tx.mintdata; pp.lp; tnIn]) = odPool.tot - d.tot)
+            & (odPool.a ~ d.a) & (odPool.b ~ d.b) & (odPool.fee = d.fee)
+            & ((atL[foldRes; 5]) = 1)
+            & ((atL[foldRes; 0]) = aOut) & ((atL[foldRes; 1]) = bOut)
+            & ((atL[foldRes; 2]) = odPool.tot) & ((atL[foldRes; 3]) = lpq)
+            & ((atL[foldRes; 4]) = nUserOut[tx; ownAddr; baddr]);
+            0b] ];
+        0b] ];
+    0b]};
 logic: {[tx;d;r;own]
-  $[r.tag ~ `Direct; direct[tx;d;r.li]; 0b]};
-validator: PlutusV3.spending[PD; PR; logic];
+  t: PlutusV3.unConstrTag[r];
+  fs: PlutusV3.unConstrFields[r];
+  $[((t = 0) & ((#fs) = 2)) | ((t = 1) & ((#fs) = 1));
+    [ rr: PR $ r;
+      $[rr.tag ~ `Direct; direct[tx;d;rr.li];
+        $[rr.tag ~ `Apply; applyPool[tx; d; rr.addr; rr.li]; 0b] ] ];
+    0b ]};
+validator: PlutusV3.spending[PD; `data; logic];
 PlutusV3.export[`validator; validator];

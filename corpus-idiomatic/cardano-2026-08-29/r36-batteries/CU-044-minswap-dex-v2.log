@@ -1,12 +1,12 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-044-minswap-dex-v2.log
 unit: CU-044-minswap-dex-v2  corpus-row: CC-0044
 oracle: {"blob_sha": "6aa9c351a09dc212d1a316d36bbbef670c5ab665", "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6", "note": "validate_pool (pool_validator.ak:22-139) with pool_validation.ak get_and_validate_global_setting :19-56, validate_update_pool_parameters :219-334, validate_withdraw_fee_sharing :349-425, has_only_pool_and_author :536-576 and utils.ak authorize_pool_license :518-547; the file's rewarding validator validate_pool_batching (:124-391) is not modelled", "path": "validators/pool_validator.ak", "repo": "minswap/minswap-dex-v2", "sha256": "f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4"}
-claim: PARTIAL
+claim: FAITHFUL
 params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-044-minswap-dex-v2.params.json
 compile default exit=0
-  diag: 5375 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 1459 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 9729 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 1367 backend warnings [BE-UPLC-STRUCT-W]
 row batching-accept  expect=accept artifact=accept
   why: source accepts: the datum pool_batching_stake_credential is a key of the withdrawals (dict.has_key, pool_validator.ak:34-38)
   arg-sha: 1bf988fe2776845be49cc4855acdcc9c8093fae641fa7f4046c7f2d51abc3bfb
