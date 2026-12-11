@@ -60,6 +60,11 @@ let view_kinds : (string * (IR.collection * vty)) list =
     ("proposallist", (IR.TxProposals, opaque));
     ("withdrawallist",
      (IR.TxWithdrawals, plain (IR.TTuple [ IR.TOpaqueData; IR.TInt ])));
+    ("redeemerlist",
+     (IR.TxRedeemers,
+      plain (IR.TTuple [ IR.TOpaqueData; IR.TOpaqueData ])));
+    ("datumlist",
+     (IR.TxDatums, plain (IR.TTuple [ IR.THash32; IR.TOpaqueData ])));
   ]
 
 let kind_of_coll = function
@@ -72,6 +77,8 @@ let kind_of_coll = function
   | IR.TxProposals -> "proposallist"
   | IR.TxWithdrawals -> "withdrawallist"
   | IR.TxVotes -> "votelist"
+  | IR.TxRedeemers -> "redeemerlist"
+  | IR.TxDatums -> "datumlist"
   | IR.UserList _ -> "userlist"
 
 (** Surface types resolved to a value type or a view type. *)

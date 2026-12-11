@@ -79,6 +79,7 @@ type time_fence =
 type collection =
   | TxInputs | TxRefInputs | TxOutputs | TxSignatories | TxMintFlattened
   | TxWithdrawals | TxCerts | TxVotes | TxProposals
+  | TxRedeemers | TxDatums
   | UserList of expr
 
 and txout_proj =
@@ -134,6 +135,20 @@ and expr =
   | ETxVotes of span
   | ETxProposals of span
   | ETxMintData of span
+  | ETxInputs of span
+  | ETxRefInputs of span
+  | ETxOutputs of span
+  | ETxWithdrawals of span
+  | ETxSignatories of span
+  | ETxRedeemers of span
+  | ETxDatums of span
+  | EListNil of ty * span
+  | EListCons of expr * expr * span
+  | EListRev of expr * span
+  | EListAt of expr * expr * span
+  | EMapAt of expr * expr * span
+  | EMatchList of match_list_spec * span
+  | EFoldTree of fold_tree_spec * span
   | EMapKeys of expr * span
   | EMapEntries of expr * span
   | EWithdrawOf of expr * span
@@ -198,6 +213,32 @@ and map_fold_spec = {
   map_fold_key : var;
   map_fold_value : var;
   map_fold_body : expr;
+}
+
+and match_list_spec = {
+  ml_list : expr;
+  ml_nil : expr;
+  ml_head : var;
+  ml_tail : var;
+  ml_cons : expr;
+}
+
+and tree_field_spec =
+  | TfLeaf of var * ty
+  | TfChild of var
+  | TfChildList of var
+
+and tree_arm = {
+  ta_tag : int;
+  ta_arity : arity;
+  ta_fields : tree_field_spec list;
+  ta_body : expr;
+}
+
+and fold_tree_spec = {
+  ft_root : expr;
+  ft_result_ty : ty;
+  ft_arms : tree_arm list;
 }
 
 let max_for_range_bound = 4096
@@ -288,6 +329,8 @@ let collection_elem_ty = function
   | TxWithdrawals -> TTuple [ TOpaqueData; TInt ]
   | TxVotes ->
       TTuple [ TOpaqueData; TMap { key = TOpaqueData; value = TOpaqueData } ]
+  | TxRedeemers -> TTuple [ TOpaqueData; TOpaqueData ]
+  | TxDatums -> TTuple [ THash32; TOpaqueData ]
   | TxSignatories -> TBytes
   | TxMintFlattened -> TOpaqueData
   | UserList _ -> TOpaqueData
@@ -302,7 +345,11 @@ let span_of_expr = function
   | EOwnTxOutRef s | EOwnScriptHash s | EDatum (_, s) | ERedeemer (_, s)
   | EScriptSubject s | EScriptInfoArg (_, s) | ETxFee s | ETxId s
   | ETxDatumLookup (_, s) | ETxRedeemerLookup (_, s) | ETxCerts s
-  | ETxVotes s | ETxProposals s | ETxMintData s | EMapKeys (_, s)
+  | ETxVotes s | ETxProposals s | ETxMintData s | ETxInputs s
+  | ETxRefInputs s | ETxOutputs s | ETxWithdrawals s | ETxSignatories s
+  | ETxRedeemers s | ETxDatums s | EListNil (_, s) | EListCons (_, _, s)
+  | EListRev (_, s) | EListAt (_, _, s) | EMapAt (_, _, s)
+  | EMatchList (_, s) | EFoldTree (_, s) | EMapKeys (_, s)
   | EMapEntries (_, s) | EValidTime s | EFence (_, _, s)
   | ETxOutProj (_, _, s) | ETxInProj (_, _, s) | EWithdrawOf (_, s)
   | EMintQty (_, _, s) | EListLen (_, s) | EListMem (_, _, s)
@@ -347,6 +394,10 @@ let eq_compatible ta tb =
   || (is_data_ty ta && is_data_ty tb)
   || (is_bytes_like ta && is_bytes_like tb)
   || (is_int_like ta && is_int_like tb)
+
+let is_bls_ty = function
+  | TBlsG1 | TBlsG2 | TBlsMlResult -> true
+  | _ -> false
 
 let rec typeof_expr prog env e =
   let cx = { prog; env; errors = ref [] } in
@@ -511,6 +562,109 @@ and infer cx e =
   | ETxVotes _ -> TMap { key = TOpaqueData; value = TOpaqueData }
   | ETxProposals _ -> TList TOpaqueData
   | ETxMintData _ -> value_ty
+  | ETxInputs _ | ETxRefInputs _ | ETxOutputs _ -> TList TOpaqueData
+  | ETxWithdrawals _ -> TMap { key = TOpaqueData; value = TInt }
+  | ETxSignatories _ -> TList TBytes
+  | ETxRedeemers _ -> TMap { key = TOpaqueData; value = TOpaqueData }
+  | ETxDatums _ -> TMap { key = THash32; value = TOpaqueData }
+  | EListNil (ty, sp) -> (
+      match ty with
+      | TBlsG1 | TBlsG2 | TBlsMlResult ->
+          error cx "CIR-E-TYPE"
+            "EListNil of a BLS point has no Data cell encoding" sp;
+          TList ty
+      | _ -> TList ty)
+  | EListCons (hd, tl, sp) -> (
+      let thd = infer cx hd in
+      if is_bls_ty thd then
+        error cx "CIR-E-TYPE"
+          "EListCons of a BLS point has no Data cell encoding" sp;
+      match infer cx tl with
+      | TList t ->
+          if not (equal_ty thd t) then
+            error cx "CIR-E-TYPE" "EListCons head type mismatch" sp;
+          TList t
+      | TOpaqueData ->
+          if not (is_data_ty thd) then
+            error cx "CIR-E-TYPE"
+              "EListCons over a Data list needs a Data head" sp;
+          TList TOpaqueData
+      | _ ->
+          error cx "CIR-E-TYPE" "EListCons tail needs TList or Data" sp;
+          TList thd)
+  | EListRev (e, sp) -> (
+      match infer cx e with
+      | TList t ->
+          if is_bls_ty t then
+            error cx "CIR-E-TYPE"
+              "EListRev of a BLS list has no Data decoding" sp;
+          TList t
+      | TOpaqueData -> TList TOpaqueData
+      | _ ->
+          error cx "CIR-E-TYPE" "EListRev needs a TList or Data list" sp;
+          TList TOpaqueData)
+  | EListAt (xs, idx, sp) -> (
+      let tix = infer cx idx in
+      if not (is_int_like tix) then
+        error cx "CIR-E-TYPE" "EListAt index must be TInt/TPosixTime" sp;
+      match infer cx xs with
+      | TList t ->
+          if is_bls_ty t then
+            error cx "CIR-E-TYPE"
+              "EListAt over a BLS list has no Data decoding" sp;
+          TOption { some_tag = 0; none_tag = 1; elem = t }
+      | TOpaqueData ->
+          TOption { some_tag = 0; none_tag = 1; elem = TOpaqueData }
+      | _ ->
+          error cx "CIR-E-TYPE" "EListAt needs a TList or Data list" sp;
+          TOpaqueData)
+  | EMapAt (m, idx, sp) -> (
+      let tix = infer cx idx in
+      if not (is_int_like tix) then
+        error cx "CIR-E-TYPE" "EMapAt index must be TInt/TPosixTime" sp;
+      match infer cx m with
+      | TMap { key; value } -> (
+          match (key, value) with
+          | (TBlsG1 | TBlsG2 | TBlsMlResult), _
+          | _, (TBlsG1 | TBlsG2 | TBlsMlResult) ->
+              error cx "CIR-E-TYPE"
+                "EMapAt over BLS keys/values is not supported" sp;
+              TOpaqueData
+          | _ ->
+              TOption
+                {
+                  some_tag = 0;
+                  none_tag = 1;
+                  elem = TTuple [ key; value ];
+                })
+      | _ ->
+          error cx "CIR-E-TYPE" "EMapAt needs a TMap" sp;
+          TOpaqueData)
+  | EMatchList (s, sp) -> (
+      let elem =
+        match infer cx s.ml_list with
+        | TList t -> Some t
+        | TOpaqueData -> Some TOpaqueData
+        | _ ->
+            error cx "CIR-E-TYPE"
+              "EMatchList needs a TList or Data list" sp;
+            None
+      in
+      (match elem with
+      | Some t when is_bls_ty t ->
+          error cx "CIR-E-TYPE"
+            "EMatchList over a BLS list has no Data decoding" sp
+      | _ -> ());
+      let elem = match elem with Some t -> t | None -> TOpaqueData in
+      let tn = infer cx s.ml_nil in
+      let env' =
+        (s.ml_head, elem) :: (s.ml_tail, TList elem) :: cx.env
+      in
+      let tc = infer { cx with env = env' } s.ml_cons in
+      if not (equal_ty tn tc) then
+        error cx "CIR-E-TYPE" "EMatchList arms disagree" sp;
+      tn)
+  | EFoldTree (s, sp) -> infer_fold_tree cx s sp
   | EMapKeys (m, sp) -> (
       match infer cx m with
       | TMap { key; _ } -> (
@@ -900,8 +1054,14 @@ and infer_binop cx op a b sp =
           "equality over TBlsMlResult is not supported (compare pairings \
            with BlsFinalVerify)" sp
   | Lt | Lte | Gt | Gte ->
-      if not (is_int_like ta && is_int_like tb) then
-        error cx "CIR-E-TYPE" "comparison needs TInt/TPosixTime" sp
+      if
+        not
+          ((is_int_like ta && is_int_like tb)
+           || (is_bytes_like ta && is_bytes_like tb))
+      then
+        error cx "CIR-E-TYPE"
+          "comparison needs TInt/TPosixTime on both sides, or bytes-like \
+           on both sides" sp
   | And | Or ->
       if not (equal_ty ta TBool && equal_ty tb TBool) then
         error cx "CIR-E-TYPE" "logic needs TBool" sp
@@ -1014,6 +1174,72 @@ and infer_ternop cx op a b c sp =
   | IntegerToByteString -> TBytes
   | WriteBits -> TBytes
   | ExpModInteger -> TInt
+
+and infer_fold_tree cx s sp =
+  let tr = infer cx s.ft_root in
+  if not (equal_ty tr TOpaqueData) then
+    error cx "CIR-E-TYPE" "EFoldTree root must be TOpaqueData"
+      (span_of_expr s.ft_root);
+  (match s.ft_arms with
+  | [] ->
+      error cx "CIR-E-ARITY" "EFoldTree needs at least one arm" sp
+  | _ -> ());
+  let tags = List.map (fun (a : tree_arm) -> a.ta_tag) s.ft_arms in
+  (match
+     List.find_opt
+       (fun t -> List.length (List.filter (fun t2 -> t2 = t) tags) > 1)
+       tags
+   with
+  | Some t ->
+      error cx "CIR-E-DUP"
+        ("EFoldTree duplicate arm tag " ^ string_of_int t) sp
+  | None -> ());
+  let has_child_list =
+    List.exists
+      (fun (a : tree_arm) ->
+        List.exists
+          (function TfChildList _ -> true | _ -> false)
+          a.ta_fields)
+      s.ft_arms
+  in
+  if has_child_list && is_bls_ty s.ft_result_ty then
+    error cx "CIR-E-TYPE"
+      "EFoldTree with a BLS result cannot encode TfChildList results to \
+       Data" sp;
+  List.iter
+    (fun (a : tree_arm) ->
+      let binder_of = function
+        | TfLeaf (v, ty) -> (v, ty)
+        | TfChild v -> (v, s.ft_result_ty)
+        | TfChildList v -> (v, TList s.ft_result_ty)
+      in
+      let binders = List.map binder_of a.ta_fields in
+      let names = List.map fst binders in
+      (match
+         List.find_opt
+           (fun n -> List.length (List.filter (fun n2 -> n2 = n) names) > 1)
+           names
+       with
+      | Some n ->
+          error cx "CIR-E-DUP"
+            ("EFoldTree arm " ^ string_of_int a.ta_tag
+           ^ " binds '" ^ n ^ "' twice") sp
+      | None -> ());
+      List.iter
+        (function
+          | TfLeaf (_, ty) when is_bls_ty ty ->
+              error cx "CIR-E-TYPE"
+                "EFoldTree TfLeaf cannot decode a BLS point from Data" sp
+          | _ -> ())
+        a.ta_fields;
+      let tb = infer { cx with env = binders @ cx.env } a.ta_body in
+      if not (equal_ty tb s.ft_result_ty) then
+        error cx "CIR-E-TYPE"
+          ("EFoldTree arm " ^ string_of_int a.ta_tag
+         ^ " body must have the fold result type")
+          (span_of_expr a.ta_body))
+    s.ft_arms;
+  s.ft_result_ty
 
 and fold_elem_ty cx = function
   | UserList e -> (
@@ -1208,11 +1434,19 @@ let calls_in_expr e =
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
     | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
     | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
-    | ETxProposals _ | ETxMintData _ | EValidTime _ ->
+    | ETxProposals _ | ETxMintData _ | ETxInputs _ | ETxRefInputs _
+    | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _ | ETxRedeemers _
+    | ETxDatums _ | EListNil _ | EValidTime _ ->
         ()
     | ETxDatumLookup (e, _) | ETxRedeemerLookup (e, _) | EMapKeys (e, _)
-    | EMapEntries (e, _) ->
+    | EMapEntries (e, _) | EListRev (e, _) ->
         go e
+    | EListCons (a, b, _) | EListAt (a, b, _) | EMapAt (a, b, _) ->
+        go a; go b
+    | EMatchList (s, _) -> go s.ml_list; go s.ml_nil; go s.ml_cons
+    | EFoldTree (s, _) ->
+        go s.ft_root;
+        List.iter (fun (a : tree_arm) -> go a.ta_body) s.ft_arms
     | ELet (_, _, b, body, _) -> go b; go body
     | ECall (f, args, _) ->
         acc := f :: !acc;
@@ -1282,11 +1516,31 @@ let binders_in_expr e =
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
     | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
     | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
-    | ETxProposals _ | ETxMintData _ | EValidTime _ | EReject _ ->
+    | ETxProposals _ | ETxMintData _ | ETxInputs _ | ETxRefInputs _
+    | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _ | ETxRedeemers _
+    | ETxDatums _ | EListNil _ | EValidTime _ | EReject _ ->
         ()
     | ETxDatumLookup (e, _) | ETxRedeemerLookup (e, _) | EMapKeys (e, _)
-    | EMapEntries (e, _) ->
+    | EMapEntries (e, _) | EListRev (e, _) ->
         go e
+    | EListCons (a, b, _) | EListAt (a, b, _) | EMapAt (a, b, _) ->
+        go a; go b
+    | EMatchList (s, sp) ->
+        add s.ml_head sp;
+        add s.ml_tail sp;
+        go s.ml_list;
+        go s.ml_nil;
+        go s.ml_cons
+    | EFoldTree (s, sp) ->
+        go s.ft_root;
+        List.iter
+          (fun (a : tree_arm) ->
+            List.iter
+              (function
+                | TfLeaf (v, _) | TfChild v | TfChildList v -> add v sp)
+              a.ta_fields;
+            go a.ta_body)
+          s.ft_arms
     | ELet (x, _, b, body, sp) -> add x sp; go b; go body
     | ECall (_, args, _) -> List.iter go args
     | EUnop (_, a, _) -> go a
@@ -1526,11 +1780,22 @@ let validate prog =
     match e with
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | ETxFee _ | ETxId _
     | EScriptSubject _ | EValidTime _ | EReject _ | ERedeemer _ | ETxCerts _
-    | ETxVotes _ | ETxProposals _ | ETxMintData _ ->
+    | ETxVotes _ | ETxProposals _ | ETxMintData _ | ETxInputs _
+    | ETxRefInputs _ | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _
+    | ETxRedeemers _ | ETxDatums _ | EListNil _ ->
         ()
     | ETxDatumLookup (e, _) | ETxRedeemerLookup (e, _) | EMapKeys (e, _)
-    | EMapEntries (e, _) ->
+    | EMapEntries (e, _) | EListRev (e, _) ->
         legal allowed e
+    | EListCons (a, b, _) | EListAt (a, b, _) | EMapAt (a, b, _) ->
+        legal allowed a; legal allowed b
+    | EMatchList (s, _) ->
+        legal allowed s.ml_list;
+        legal allowed s.ml_nil;
+        legal allowed s.ml_cons
+    | EFoldTree (s, _) ->
+        legal allowed s.ft_root;
+        List.iter (fun (a : tree_arm) -> legal allowed a.ta_body) s.ft_arms
     | EOwnTxOutRef sp -> gate [ SC.Spending ] "EOwnTxOutRef" sp
     | EOwnScriptHash sp -> gate [ SC.Spending ] "EOwnScriptHash" sp
     | EDatum (_, sp) -> gate [ SC.Spending ] "EDatum" sp

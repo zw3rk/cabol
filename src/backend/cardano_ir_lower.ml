@@ -275,7 +275,9 @@ let expr_projects_on x e =
       | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
       | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
       | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
-      | IR.EValidTime _ | IR.EReject _ ->
+      | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
+      | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
+      | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EReject _ ->
           false
       | IR.EProject (IR.EVar (y, _), _, _) -> y = x
       | IR.ETxOutProj (_, IR.EVar (y, _), _) -> y = x
@@ -340,6 +342,25 @@ let expr_projects_on x e =
           || go sh s.IR.map_fold_body
       | IR.EValueQty (v, a, b, _) -> go false v || go false a || go false b
       | IR.EValueLovelace (v, _) -> go false v
+      | IR.EListCons (a, b, _) | IR.EListAt (a, b, _) | IR.EMapAt (a, b, _) ->
+          go false a || go false b
+      | IR.EListRev (a, _) -> go false a
+      | IR.EMatchList (s, _) ->
+          let sh = s.IR.ml_head = x || s.IR.ml_tail = x in
+          go false s.IR.ml_list || go false s.IR.ml_nil || go sh s.IR.ml_cons
+      | IR.EFoldTree (s, _) ->
+          go false s.IR.ft_root
+          || List.exists
+               (fun (a : IR.tree_arm) ->
+                 let sh =
+                   List.exists
+                     (function
+                       | IR.TfLeaf (v, _) | IR.TfChild v | IR.TfChildList v ->
+                           v = x)
+                     a.IR.ta_fields
+                 in
+                 go sh a.IR.ta_body)
+               s.IR.ft_arms
   in
   go false e
 
@@ -353,7 +374,9 @@ let expr_mentions_var x e =
       | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
       | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
       | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
-      | IR.EValidTime _ | IR.EReject _ ->
+      | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
+      | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
+      | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EReject _ ->
           false
       | IR.EProject (r, _, _) -> go false r
       | IR.ETxOutProj (p, r, _) ->
@@ -415,6 +438,25 @@ let expr_mentions_var x e =
           || go sh s.IR.map_fold_body
       | IR.EValueQty (v, a, b, _) -> go false v || go false a || go false b
       | IR.EValueLovelace (v, _) -> go false v
+      | IR.EListCons (a, b, _) | IR.EListAt (a, b, _) | IR.EMapAt (a, b, _) ->
+          go false a || go false b
+      | IR.EListRev (a, _) -> go false a
+      | IR.EMatchList (s, _) ->
+          let sh = s.IR.ml_head = x || s.IR.ml_tail = x in
+          go false s.IR.ml_list || go false s.IR.ml_nil || go sh s.IR.ml_cons
+      | IR.EFoldTree (s, _) ->
+          go false s.IR.ft_root
+          || List.exists
+               (fun (a : IR.tree_arm) ->
+                 let sh =
+                   List.exists
+                     (function
+                       | IR.TfLeaf (v, _) | IR.TfChild v | IR.TfChildList v ->
+                           v = x)
+                     a.IR.ta_fields
+                 in
+                 go sh a.IR.ta_body)
+               s.IR.ft_arms
   in
   go false e
 
@@ -623,6 +665,28 @@ let rec rep_of_expr cx env e =
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _ ->
         Rep_data
     | IR.EMapKeys _ | IR.EMapEntries _ -> Rep_data
+    | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
+    | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
+    | IR.ETxDatums _ | IR.EListNil _ | IR.EListCons _ | IR.EListRev _ ->
+        Rep_data
+    | IR.EListAt (xs, _, _) -> (
+        match tyof_e env xs with
+        | IR.TList t -> if is_prim_ty t then Rep_sop else Rep_data
+        | _ -> Rep_data)
+    | IR.EMapAt _ -> Rep_data
+    | IR.EMatchList (s, _) ->
+        let elem =
+          match tyof_e env s.IR.ml_list with
+          | IR.TList t -> t
+          | _ -> IR.TOpaqueData
+        in
+        let env' =
+          (s.IR.ml_head, (elem, rep_of_decoded_ty elem, "", []))
+          :: (s.IR.ml_tail, (IR.TList elem, Rep_data, "", []))
+          :: env
+        in
+        unify_rep (go env s.IR.ml_nil) (go env' s.IR.ml_cons)
+    | IR.EFoldTree (s, _) -> fold_tree_rep cx env s
     | IR.EWithdrawOf _ | IR.EMintQty _ | IR.EValueQty _ | IR.EValueLovelace _
     | IR.EListLen _ | IR.EListMem _ ->
         Rep_native
@@ -700,6 +764,42 @@ and fold_elem_ty_of_coll cx env coll =
       | _ -> IR.TOpaqueData)
   | c -> IR.collection_elem_ty c
 
+(** Result rep of an [EFoldTree]: the child binder rep is the fold
+    result rep itself, so it is a fixpoint over the arm-body reps
+    (leaves decode shallow, child lists are [Rep_data] lists). The
+    iteration starts at [Rep_data] — the stable, always-sound
+    starting point (arm results then coerce SOP→Data at the return)
+    — and descends only to a verified fixpoint; failure to settle
+    within the depth cap falls back to [Rep_data]. *)
+and fold_tree_rep cx env s =
+  let arm_env child_rep (a : IR.tree_arm) =
+    List.fold_left
+      (fun acc spec ->
+        match spec with
+        | IR.TfLeaf (v, ty) -> (v, (ty, rep_of_decoded_ty ty, "", [])) :: acc
+        | IR.TfChild v -> (v, (s.IR.ft_result_ty, child_rep, "", [])) :: acc
+        | IR.TfChildList v ->
+            (v, (IR.TList s.IR.ft_result_ty, Rep_data, "", [])) :: acc)
+      env a.IR.ta_fields
+  in
+  let joined child_rep =
+    match s.IR.ft_arms with
+    | [] -> Rep_data
+    | a :: rest ->
+        List.fold_left
+          (fun acc (x : IR.tree_arm) ->
+            unify_rep acc (rep_of_expr cx (arm_env child_rep x) x.IR.ta_body))
+          (rep_of_expr cx (arm_env child_rep a) a.IR.ta_body)
+          rest
+  in
+  let rec fix child_rep depth =
+    let j = joined child_rep in
+    if j = child_rep then j
+    else if depth <= 0 then Rep_data
+    else fix j (depth - 1)
+  in
+  fix Rep_data 4
+
 (* ------------------------------------------------------------------ *)
 (* Needs analysis (decode-once preamble).                             *)
 (* ------------------------------------------------------------------ *)
@@ -716,6 +816,8 @@ let need_coll nd = function
   | IR.TxCerts -> nd.n_certs <- true
   | IR.TxVotes -> nd.n_votes <- true
   | IR.TxProposals -> nd.n_props <- true
+  | IR.TxRedeemers -> nd.n_redeemers <- true
+  | IR.TxDatums -> nd.n_datums <- true
   | IR.UserList _ -> ()
 
 let rec mark_expr nd e =
@@ -767,6 +869,25 @@ let rec mark_expr nd e =
   | IR.ETxVotes _ -> nd.n_votes <- true
   | IR.ETxProposals _ -> nd.n_props <- true
   | IR.ETxMintData _ -> nd.n_mint <- true
+  | IR.ETxInputs _ -> nd.n_inputs <- true
+  | IR.ETxRefInputs _ -> nd.n_refinputs <- true
+  | IR.ETxOutputs _ -> nd.n_outputs <- true
+  | IR.ETxWithdrawals _ -> nd.n_wdrl <- true
+  | IR.ETxSignatories _ -> nd.n_signatories <- true
+  | IR.ETxRedeemers _ -> nd.n_redeemers <- true
+  | IR.ETxDatums _ -> nd.n_datums <- true
+  | IR.EListNil _ -> ()
+  | IR.EListCons (a, b, _) | IR.EListAt (a, b, _) | IR.EMapAt (a, b, _) ->
+      mark_expr nd a;
+      mark_expr nd b
+  | IR.EListRev (a, _) -> mark_expr nd a
+  | IR.EMatchList (s, _) ->
+      mark_expr nd s.IR.ml_list;
+      mark_expr nd s.IR.ml_nil;
+      mark_expr nd s.IR.ml_cons
+  | IR.EFoldTree (s, _) ->
+      mark_expr nd s.IR.ft_root;
+      List.iter (fun (a : IR.tree_arm) -> mark_expr nd a.IR.ta_body) s.IR.ft_arms
   | IR.EMapKeys (m, _) | IR.EMapEntries (m, _) -> mark_expr nd m
   | IR.EWithdrawOf (c, _) ->
       nd.n_wdrl <- true;
@@ -884,6 +1005,8 @@ let scan_expr penv e =
     | IR.TxCerts -> [ "cir_certs" ]
     | IR.TxVotes -> [ "cir_tx_12" ]
     | IR.TxProposals -> [ "cir_proposals" ]
+    | IR.TxRedeemers -> [ "cir_tx_9" ]
+    | IR.TxDatums -> [ "cir_tx_10" ]
     | IR.UserList _ -> []
   in
   let rec go e =
@@ -934,6 +1057,23 @@ let scan_expr penv e =
     | IR.ETxVotes _ -> one (sub []) [ "cir_tx_12" ]
     | IR.ETxProposals _ -> one (sub []) [ "cir_tx_13" ]
     | IR.ETxMintData _ -> one (sub []) [ "cir_tx_4" ]
+    | IR.ETxInputs _ -> one (sub []) [ "cir_tx_0" ]
+    | IR.ETxRefInputs _ -> one (sub []) [ "cir_tx_1" ]
+    | IR.ETxOutputs _ -> one (sub []) [ "cir_tx_2" ]
+    | IR.ETxWithdrawals _ -> one (sub []) [ "cir_tx_6" ]
+    | IR.ETxSignatories _ -> one (sub []) [ "cir_tx_8" ]
+    | IR.ETxRedeemers _ -> one (sub []) [ "cir_tx_9" ]
+    | IR.ETxDatums _ -> one (sub []) [ "cir_tx_10" ]
+    | IR.EListNil _ -> one (sub []) []
+    | IR.EListCons (a, b, _) | IR.EListAt (a, b, _) | IR.EMapAt (a, b, _) ->
+        one (sub [ a; b ]) []
+    | IR.EListRev (a, _) -> one (sub [ a ]) []
+    | IR.EMatchList (s, _) ->
+        one (sub [ s.IR.ml_list; s.IR.ml_nil; s.IR.ml_cons ]) []
+    | IR.EFoldTree (s, _) ->
+        one
+          (sub (s.IR.ft_root :: List.map (fun (a : IR.tree_arm) -> a.IR.ta_body) s.IR.ft_arms))
+          []
     | IR.EMapKeys (m, _) | IR.EMapEntries (m, _) -> one (sub [ m ]) []
     | IR.EWithdrawOf (c, _) -> one (sub [ c ]) [ "cir_tx_6" ]
     | IR.EMintQty (a, b, _) -> one (sub [ a; b ]) [ "cir_tx_4" ]
@@ -1015,7 +1155,9 @@ let rec walk_reps cx env e visit =
   | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
   | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
   | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
-  | IR.EValidTime _ | IR.EReject _ ->
+  | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
+  | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
+  | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EReject _ ->
       ()
   | IR.ELet (x, ty, b, body, _) ->
       w env b;
@@ -1135,6 +1277,42 @@ let rec walk_reps cx env e visit =
       w env' s.IR.map_fold_body
   | IR.EValueQty (v, a, b, _) -> w env v; w env a; w env b
   | IR.EValueLovelace (v, _) -> w env v
+  | IR.EListCons (a, b, _) | IR.EListAt (a, b, _) | IR.EMapAt (a, b, _) ->
+      w env a; w env b
+  | IR.EListRev (a, _) -> w env a
+  | IR.EMatchList (s, _) ->
+      w env s.IR.ml_list;
+      w env s.IR.ml_nil;
+      let elem =
+        match tyof cx env s.IR.ml_list with
+        | IR.TList t -> t
+        | _ -> IR.TOpaqueData
+      in
+      let env' =
+        (s.IR.ml_head, (elem, rep_of_decoded_ty elem, "", []))
+        :: (s.IR.ml_tail, (IR.TList elem, Rep_data, "", []))
+        :: env
+      in
+      w env' s.IR.ml_cons
+  | IR.EFoldTree (s, _) ->
+      w env s.IR.ft_root;
+      let result_rep = fold_tree_rep cx env s in
+      List.iter
+        (fun (a : IR.tree_arm) ->
+          let env' =
+            List.fold_left
+              (fun acc spec ->
+                match spec with
+                | IR.TfLeaf (v, ty) ->
+                    (v, (ty, rep_of_decoded_ty ty, "", [])) :: acc
+                | IR.TfChild v ->
+                    (v, (s.IR.ft_result_ty, result_rep, "", [])) :: acc
+                | IR.TfChildList v ->
+                    (v, (IR.TList s.IR.ft_result_ty, Rep_data, "", [])) :: acc)
+              env a.IR.ta_fields
+          in
+          w env' a.IR.ta_body)
+        s.IR.ft_arms
 
 (** Pillar 1A analysis: reachable helpers only ([calls = 0] dropped),
     transitive call counts, IR size, topo order (callees first), and
@@ -1340,7 +1518,9 @@ let compute_rt_needs prog =
     | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
     | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
-    | IR.EValidTime _ | IR.EReject _ ->
+    | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
+    | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
+    | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EReject _ ->
         ()
     | IR.ELet (_, _, b, body, _) -> w [ b; body ]
     | IR.ECall (_, args, _) -> w args
@@ -1400,6 +1580,14 @@ let compute_rt_needs prog =
     | IR.EValueQty (v, a, b, _) -> bump asset in_loop; w [ v; a; b ]
     | IR.EValueLovelace (v, _) -> bump asset in_loop; bump ada in_loop; w [ v ]
     | IR.ERequire (x, _) -> w [ x ]
+    | IR.EListCons (a, b, _) | IR.EListAt (a, b, _) | IR.EMapAt (a, b, _) ->
+        w [ a; b ]
+    | IR.EListRev (a, _) -> w [ a ]
+    | IR.EMatchList (s, _) ->
+        w [ s.IR.ml_list; s.IR.ml_nil; s.IR.ml_cons ]
+    | IR.EFoldTree (s, _) ->
+        go in_loop s.IR.ft_root;
+        List.iter (fun (a : IR.tree_arm) -> go true a.IR.ta_body) s.IR.ft_arms
   in
   go false prog.IR.body;
   List.iter (fun f -> go false f.IR.fn_body) prog.IR.fns;
@@ -2659,13 +2847,17 @@ let lower_unop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
 
 (** Comparisons are single native builtins ([lessThanInteger] /
     [lessThanEqualsInteger]); no branching, one use of [k]. *)
-let lower_cmp cx sp op a_term b_term k =
+let lower_cmp cx sp ~bytes op a_term b_term k =
+  let lt, lte =
+    if bytes then (C.PLessThanByteString, C.PLessThanEqualsByteString)
+    else (C.PLt, C.PLte)
+  in
   let prim, args =
     match op with
-    | `Lt -> (C.PLt, [ a_term; b_term ])
-    | `Lte -> (C.PLte, [ a_term; b_term ])
-    | `Gt -> (C.PLt, [ b_term; a_term ])
-    | `Gte -> (C.PLte, [ b_term; a_term ])
+    | `Lt -> (lt, [ a_term; b_term ])
+    | `Lte -> (lte, [ a_term; b_term ])
+    | `Gt -> (lt, [ b_term; a_term ])
+    | `Gte -> (lte, [ b_term; a_term ])
   in
   bind_prim cx sp prim args (fresh cx "c") (fun c ->
       B.cont_app sp k [ B.var sp c ])
@@ -2713,9 +2905,12 @@ let lower_binop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b k =
         | IR.Gt -> `Gt
         | _ -> `Gte
       in
+      let bytes =
+        IR.is_bytes_like (tyof cx env a) && IR.is_bytes_like (tyof cx env b)
+      in
       ltv cx env a (fun av ->
           ltv cx env b (fun bv ->
-              lower_cmp cx sp cmp (B.var sp av) (B.var sp bv) k))
+              lower_cmp cx sp ~bytes cmp (B.var sp av) (B.var sp bv) k))
   | IR.Add | IR.Sub | IR.Mul | IR.Div | IR.Quot | IR.Rem | IR.Mod ->
       let prim =
         match op with
@@ -3404,7 +3599,8 @@ type elem_shape =
 let elem_shape cx env coll =
   match coll with
   | IR.TxSignatories -> Bytes_cell
-  | IR.TxWithdrawals | IR.TxVotes -> Pair_cell
+  | IR.TxWithdrawals | IR.TxVotes | IR.TxRedeemers | IR.TxDatums ->
+      Pair_cell
   | IR.UserList e -> (
       match tyof cx env e with
       | IR.TMap _ -> Pair_cell
@@ -3432,6 +3628,8 @@ let with_fold_list (lower : lower_fn) (ltv : ltv_fn) cx env sp coll next =
   | IR.TxMintFlattened -> next "cir_mint_flat"
   | IR.TxWithdrawals -> unmap "cir_tx_6"
   | IR.TxVotes -> unmap "cir_tx_12"
+  | IR.TxRedeemers -> unmap "cir_tx_9"
+  | IR.TxDatums -> unmap "cir_tx_10"
   | IR.UserList e ->
       let is_map = (match tyof cx env e with IR.TMap _ -> true | _ -> false) in
       ltv cx env e (fun dv ->
@@ -4687,6 +4885,617 @@ let lower_list_mem (lower : lower_fn) (ltv : ltv_fn) cx env sp elem e k =
                        (C.TApp (C.TVar loopv, [ B.var sp xs ])))))
             (encode_as_rep cx sp te (rep_of_expr cx env elem) evv kd)))
 
+(** Element type of a [TList t] / [Data] list expression. *)
+let list_elem_ty_of cx env e sp =
+  match tyof cx env e with
+  | IR.TList t -> t
+  | IR.TOpaqueData -> IR.TOpaqueData
+  | _ -> fail_l sp "CIR-E-LOWER" "list element drift after validate"
+
+(** [EListNil]: the empty [Data] list (a native empty cell list
+    wrapped with [ListData], like every other [TList] value). *)
+let lower_list_nil cx sp k =
+  bind_prim cx sp C.PMkNilData [ B.unit sp ] (fresh cx "nil")
+    (fun nil ->
+      bind_prim cx sp C.PListData [ B.var sp nil ] (fresh cx "d")
+        (fun d -> B.cont_app sp k [ B.var sp d ]))
+
+(** [EListCons]: encode the head to a [Data] cell and cons it onto the
+    tail's native cell list, rewrapping as [ListData]. *)
+let lower_list_cons (lower : lower_fn) (ltv : ltv_fn) cx env sp hd tl k =
+  ignore lower;
+  let elem = list_elem_ty_of cx env tl sp in
+  ltv cx env hd (fun hv ->
+      ltv cx env tl (fun tv ->
+          let kd = fresh cx "kd" in
+          let dv = fresh cx "dv" in
+          B.letcont sp kd [ dv ]
+            (expect_kind cx sp (B.var sp tv) 2
+               "cir: EListCons needs a list"
+               (fun () ->
+                 bind_prim cx sp C.PUnListData [ B.var sp tv ]
+                   (fresh cx "xs") (fun xs ->
+                     bind_prim cx sp C.PMkCons
+                       [ B.var sp dv; B.var sp xs ]
+                       (fresh cx "consed") (fun consed ->
+                         bind_prim cx sp C.PListData
+                           [ B.var sp consed ]
+                           (fresh cx "d") (fun d ->
+                             B.cont_app sp k [ B.var sp d ])))))
+            (encode_as_rep cx sp elem (rep_of_expr cx env hd) hv kd)))
+
+(** Reverse a native CPS list of [Data] cells (tail-recursive),
+    continuing with the reversed list variable. *)
+let with_native_rev cx sp xsv kcont =
+  let self = fresh cx "self" in
+  let rxs = fresh cx "rxs" in
+  let racc = fresh cx "racc" in
+  let cons_term hdv tlv =
+    bind_prim cx sp C.PMkCons [ B.var sp hdv; B.var sp racc ]
+      (fresh cx "acc2") (fun acc2 ->
+        C.TApp (C.TVar self, [ B.var sp tlv; B.var sp acc2 ]))
+  in
+  let walk =
+    if not cx.debug_labels then
+      let hdv = fresh cx "hd" in
+      let tlv = fresh cx "tl" in
+      B.case_ sp (B.var sp rxs)
+        [ lam_wrap [ hdv; tlv ] (cons_term hdv tlv); C.TVar racc ]
+    else
+      bind_prim cx sp C.PNullList [ B.var sp rxs ] (fresh cx "isnil")
+        (fun isnil ->
+          B.if_ sp (B.var sp isnil) (C.TVar racc)
+            (bind_prim cx sp C.PHeadList [ B.var sp rxs ] (fresh cx "hd")
+               (fun hdv ->
+                 bind_prim cx sp C.PTailList [ B.var sp rxs ]
+                   (fresh cx "tl") (fun tlv -> cons_term hdv tlv))))
+  in
+  let loop_fn = fix_app self [ rxs; racc ] walk in
+  let loopv = fresh cx "loop" in
+  bind_prim cx sp C.PMkNilData [ B.unit sp ] (fresh cx "nil") (fun nil ->
+      B.let_ sp loopv loop_fn
+        (let rv = fresh cx "rev" in
+         (* [let_], not [letcont]: a [TApp] in letcont-arg position
+            returns as the enclosing term's value instead of jumping
+            (the mint-flatten loop shape). *)
+         B.let_ sp rv
+           (C.TApp (C.TVar loopv, [ B.var sp xsv; B.var sp nil ]))
+           (kcont rv)))
+
+(** [EListRev]: reverse a [TList] value (tail-recursive). *)
+let lower_list_rev (lower : lower_fn) (ltv : ltv_fn) cx env sp e k =
+  ignore lower;
+  ltv cx env e (fun ev ->
+      expect_kind cx sp (B.var sp ev) 2 "cir: EListRev needs a list"
+        (fun () ->
+          bind_prim cx sp C.PUnListData [ B.var sp ev ] (fresh cx "xs")
+            (fun xs ->
+              with_native_rev cx sp xs (fun rev ->
+                  bind_prim cx sp C.PListData [ B.var sp rev ]
+                    (fresh cx "d") (fun d ->
+                      B.cont_app sp k [ B.var sp d ])))))
+
+(** [EListAt]: total 0-based index ([DropList] + list [Case]);
+    [idx < 0] or out of range yields [None]. A primitive element type
+    yields the native SOP option (mirroring [EMapLookup]); otherwise
+    the raw [Data] cell is wrapped in a [ConstrData] option. *)
+let lower_list_at (lower : lower_fn) (ltv : ltv_fn) cx env sp xs idx k =
+  ignore lower;
+  let elem = list_elem_ty_of cx env xs sp in
+  let sop = is_prim_ty elem in
+  ltv cx env xs (fun xv ->
+      ltv cx env idx (fun iv ->
+          join cx sp k (fun jk ->
+              let none_term =
+                if sop then B.cont_app sp jk [ B.constr sp 1 [] ]
+                else constr_data cx sp 1 [] jk
+              in
+              bind_prim cx sp C.PLt [ B.var sp iv; B.int sp 0 ]
+                (fresh cx "neg") (fun neg ->
+                  B.if_ sp (B.var sp neg) none_term
+                    (expect_kind cx sp (B.var sp xv) 2
+                       "cir: EListAt needs a list"
+                       (fun () ->
+                         bind_prim cx sp C.PUnListData [ B.var sp xv ]
+                           (fresh cx "xs") (fun xsv ->
+                             bind_prim cx sp C.PDropList
+                               [ B.var sp iv; B.var sp xsv ]
+                               (fresh cx "dr") (fun drv ->
+                                 let hdv = fresh cx "hd" in
+                                 let tlv = fresh cx "tl" in
+                                 (* List [Case] branches: [cons; nil]. *)
+                                 B.case_ sp (B.var sp drv)
+                                   [
+                                     lam_wrap [ hdv; tlv ]
+                                       (if sop then
+                                          let kd = fresh cx "kd" in
+                                          let dv = fresh cx "dv" in
+                                          B.letcont sp kd [ dv ]
+                                            (B.cont_app sp jk
+                                               [
+                                                 B.constr sp 0
+                                                   [ B.var sp dv ];
+                                               ])
+                                            (decode_as cx sp elem hdv kd)
+                                        else
+                                          constr_data cx sp 0
+                                            [ B.var sp hdv ] jk);
+                                     none_term;
+                                   ]))))))))
+
+(** [EMapAt]: total 0-based index directly on the [PUnMapData] pair
+    list in EXACT LEDGER MAP ORDER (never the reversed [EMapEntries]
+    order — [PUnMapData] preserves ledger order; only cons-building
+    walks reverse it). Out of range yields [None]. *)
+let lower_map_at (lower : lower_fn) (ltv : ltv_fn) cx env sp m idx k =
+  ignore lower;
+  ltv cx env m (fun mv ->
+      ltv cx env idx (fun iv ->
+          join cx sp k (fun jk ->
+              let none_term = constr_data cx sp 1 [] jk in
+              bind_prim cx sp C.PLt [ B.var sp iv; B.int sp 0 ]
+                (fresh cx "neg") (fun neg ->
+                  B.if_ sp (B.var sp neg) none_term
+                    (expect_kind cx sp (B.var sp mv) 1
+                       "cir: EMapAt needs a map"
+                       (fun () ->
+                         bind_prim cx sp C.PUnMapData [ B.var sp mv ]
+                           (fresh cx "pairs") (fun pairs ->
+                             bind_prim cx sp C.PDropList
+                               [ B.var sp iv; B.var sp pairs ]
+                               (fresh cx "dr") (fun drv ->
+                                 let hdv = fresh cx "hd" in
+                                 let tlv = fresh cx "tl" in
+                                 (* List [Case] branches: [cons; nil]. *)
+                                 B.case_ sp (B.var sp drv)
+                                   [
+                                     lam_wrap [ hdv; tlv ]
+                                       (bind_prim cx sp C.PFstPair
+                                          [ B.var sp hdv ]
+                                          (fresh cx "pk") (fun pk ->
+                                            bind_prim cx sp C.PSndPair
+                                              [ B.var sp hdv ]
+                                              (fresh cx "pv") (fun pv ->
+                                                let kl = fresh cx "kl" in
+                                                let lv = fresh cx "lv" in
+                                                B.letcont sp kl [ lv ]
+                                                  (bind_prim cx sp
+                                                     C.PListData
+                                                     [ B.var sp lv ]
+                                                     (fresh cx "td")
+                                                     (fun td ->
+                                                       constr_data cx sp 0
+                                                         [ B.var sp td ] jk))
+                                                  (list_of_terms cx sp
+                                                     [
+                                                       B.var sp pk;
+                                                       B.var sp pv;
+                                                     ]
+                                                     kl))));
+                                     none_term;
+                                   ]))))))))
+
+(** [EMatchList]: one list [Case]; the head decodes fail-closed as
+    the element type and the tail re-wraps as a [Data] list. A
+    [Rep_sop] arm coerces to [Rep_data] at the join (as in
+    [lower_match]). *)
+let lower_match_list (lower : lower_fn) (ltv : ltv_fn) cx env sp
+    (s : IR.match_list_spec) k =
+  let elem = list_elem_ty_of cx env s.IR.ml_list sp in
+  let head_rep = rep_of_decoded_ty elem in
+  let probe_env =
+    (s.IR.ml_head, (elem, head_rep, "", []))
+    :: (s.IR.ml_tail, (IR.TList elem, Rep_data, "", []))
+    :: env
+  in
+  let nil_rep = rep_of_expr cx env s.IR.ml_nil in
+  let cons_rep = rep_of_expr cx probe_env s.IR.ml_cons in
+  let joined = unify_rep nil_rep cons_rep in
+  let arm_term jk rep env' body =
+    if rep = Rep_sop && joined = Rep_data then
+      let kd = fresh cx "kjoin" in
+      let vv = fresh cx "jv" in
+      let res_ty = tyof cx env' body in
+      B.letcont sp kd [ vv ]
+        (encode_as_rep cx sp res_ty Rep_sop vv jk)
+        (lower cx env' body kd)
+    else lower cx env' body jk
+  in
+  ltv cx env s.IR.ml_list (fun lv ->
+      expect_kind cx sp (B.var sp lv) 2 "cir: EMatchList needs a list"
+        (fun () ->
+          bind_prim cx sp C.PUnListData [ B.var sp lv ] (fresh cx "xs")
+            (fun xs ->
+              join cx sp k (fun jk ->
+                  let hdv = fresh cx "hd" in
+                  let tlv = fresh cx "tl" in
+                  (* List [Case] branches: [cons; nil]. *)
+                  B.case_ sp (B.var sp xs)
+                    [
+                      lam_wrap [ hdv; tlv ]
+                        (let kd = fresh cx "kd" in
+                         let dv = fresh cx "dv" in
+                         let cvh = user_var cx sp s.IR.ml_head in
+                         let cvt = user_var cx sp s.IR.ml_tail in
+                         let env' =
+                           ( s.IR.ml_head,
+                             (elem, head_rep, cvh, []) )
+                           :: ( s.IR.ml_tail,
+                                (IR.TList elem, Rep_data, cvt, []) )
+                           :: env
+                         in
+                         B.letcont sp kd [ dv ]
+                           (let kt = fresh cx "kt" in
+                            let tv = fresh cx "tv" in
+                            B.letcont sp kt [ tv ]
+                              (B.let_ sp cvh (B.var sp dv)
+                                 (B.let_ sp cvt (B.var sp tv)
+                                    (arm_term jk cons_rep env'
+                                       s.IR.ml_cons)))
+                              (bind_prim cx sp C.PListData
+                                 [ B.var sp tlv ]
+                                 (fresh cx "tld") (fun tld ->
+                                   B.cont_app sp kt [ B.var sp tld ])))
+                           (decode_as cx sp elem hdv kd));
+                      arm_term jk nil_rep env s.IR.ml_nil;
+                    ]))))
+
+(** [EFoldTree]: one [fix_app self [node]] combinator. Recursive
+    calls occur only on direct [Constr] fields ([TfChild]) or elements
+    of a direct [List Data] field ([TfChildList]) — strict subterms of
+    the node, so the recursion is structurally terminating and [ta_body]
+    never sees a recursion binder. A [TfChildList] whose arm body
+    immediately [EFold]s the bound variable is fused into that fold's
+    step (zero intermediate list; an absorbing accumulator pattern
+    [acc && elem] / [acc || elem] additionally short-circuits the
+    remaining children). Tag dispatch is one PV11 [Case] over the tag
+    integer when tags are contiguous in [0, 32) and labels are off
+    (gap tags fail closed, out-of-range tags trap), else a [PEq]
+    chain. Arm results coerce [Rep_sop] → [Rep_data] at the return
+    when the fold's joined rep is [Rep_data] (as in [lower_match]). *)
+let lower_fold_tree (lower : lower_fn) (ltv : ltv_fn) cx env sp
+    (s : IR.fold_tree_spec) k =
+  let result_ty = s.IR.ft_result_ty in
+  let result_rep = fold_tree_rep cx env s in
+  let encode_result v kd =
+    if result_rep = Rep_sop then
+      encode_as_rep cx sp result_ty Rep_sop v kd
+    else encode_as cx sp result_ty v kd
+  in
+  (* Fusion detection: [ta_body] is exactly an [EFold] over
+     [UserList (EVar v)] for a [TfChildList] binder [v] of this arm,
+     and [v] is not otherwise mentioned by the fold parts. *)
+  let fused_of (a : IR.tree_arm) =
+    match a.IR.ta_body with
+    | IR.EFold (fs, _) -> (
+        match fs.IR.fold_coll with
+        | IR.UserList (IR.EVar (v, _)) ->
+            let is_childlist =
+              List.exists
+                (function IR.TfChildList w -> w = v | _ -> false)
+                a.IR.ta_fields
+            in
+            let mentions_elsewhere =
+              expr_mentions_var v fs.IR.fold_body
+              || expr_mentions_var v fs.IR.fold_acc_init
+              || (match fs.IR.fold_pred with
+                  | Some p -> expr_mentions_var v p
+                  | None -> false)
+            in
+            if is_childlist && not mentions_elsewhere then Some (v, fs)
+            else None
+        | _ -> None)
+    | _ -> None
+  in
+  (* Materialize a child list: inner [fix] map of [self] over the
+     field's [Data] cells (acc-consed, then reversed back to field
+     order), each result encoded to a [Data] cell. *)
+  let map_children self cell knext =
+    expect_kind cx sp (B.var sp cell) 2
+      "cir: fold-tree child list is not a list"
+      (fun () ->
+        bind_prim cx sp C.PUnListData [ B.var sp cell ] (fresh cx "cxs")
+          (fun cxs ->
+            let mself = fresh cx "mself" in
+            let mxs = fresh cx "mlxs" in
+            let macc = fresh cx "macc" in
+            let cons_term hdv tlv =
+              let rv = fresh cx "mr" in
+              B.let_ sp rv (C.TApp (C.TVar self, [ B.var sp hdv ]))
+                (let kd = fresh cx "kd" in
+                 let dv = fresh cx "mc" in
+                 B.letcont sp kd [ dv ]
+                   (bind_prim cx sp C.PMkCons
+                      [ B.var sp dv; B.var sp macc ]
+                      (fresh cx "acc2") (fun acc2 ->
+                        C.TApp
+                          ( C.TVar mself,
+                            [ B.var sp tlv; B.var sp acc2 ] )))
+                   (encode_result rv kd))
+            in
+            let walk =
+              if not cx.debug_labels then
+                let hdv = fresh cx "hd" in
+                let tlv = fresh cx "tl" in
+                B.case_ sp (B.var sp mxs)
+                  [ lam_wrap [ hdv; tlv ] (cons_term hdv tlv); C.TVar macc ]
+              else
+                bind_prim cx sp C.PNullList [ B.var sp mxs ]
+                  (fresh cx "isnil") (fun isnil ->
+                    B.if_ sp (B.var sp isnil) (C.TVar macc)
+                      (bind_prim cx sp C.PHeadList [ B.var sp mxs ]
+                         (fresh cx "hd") (fun hdv ->
+                           bind_prim cx sp C.PTailList [ B.var sp mxs ]
+                             (fresh cx "tl") (fun tlv ->
+                               cons_term hdv tlv))))
+            in
+            let loop_fn = fix_app mself [ mxs; macc ] walk in
+            let loopv = fresh cx "mloop" in
+            bind_prim cx sp C.PMkNilData [ B.unit sp ] (fresh cx "nil")
+              (fun nil ->
+                B.let_ sp loopv loop_fn
+                  (let rv = fresh cx "mrevacc" in
+                   B.let_ sp rv
+                     (C.TApp
+                        ( C.TVar loopv,
+                          [ B.var sp cxs; B.var sp nil ] ))
+                     (with_native_rev cx sp rv (fun rev ->
+                          bind_prim cx sp C.PListData [ B.var sp rev ]
+                            (fresh cx "ld") (fun ld -> knext ld)))))))
+  in
+  (* The fused fold loop for one arm. [env'] carries the arm's other
+     field binders; the fold element type is [result_ty] by
+     construction (validated in the arm environment). *)
+  let fused_term self (fs : IR.fold_spec) env' cell =
+    let init_rep0 = rep_of_expr cx env' fs.IR.fold_acc_init in
+    let elemcv = fresh cx "felem" in
+    let fself = fresh cx "fself" in
+    let fxs = fresh cx "fxs" in
+    let facc = fresh cx "flacc" in
+    let fidx = fresh cx "flidx" in
+    (* The accumulator/index env entries are the loop parameters
+       themselves (as in [lower_fold]); the element is let-bound
+       per step in [cons_term]. *)
+    let accv = facc in
+    let idxv = fidx in
+    let env'_init =
+      (fs.IR.fold_acc, (fs.IR.fold_acc_ty, init_rep0, accv, []))
+      :: (fs.IR.fold_elem, (result_ty, result_rep, elemcv, []))
+      :: (fs.IR.fold_index, (IR.TInt, Rep_native, idxv, []))
+      :: env'
+    in
+    let body_rep0 = rep_of_expr cx env'_init fs.IR.fold_body in
+    let acc_rep = unify_rep init_rep0 body_rep0 in
+    let env'' =
+      (fs.IR.fold_acc, (fs.IR.fold_acc_ty, acc_rep, accv, []))
+      :: List.tl env'_init
+    in
+    let use_index =
+      expr_mentions_var fs.IR.fold_index fs.IR.fold_body
+      || (match fs.IR.fold_pred with
+          | Some p -> expr_mentions_var fs.IR.fold_index p
+          | None -> false)
+    in
+    let shortcut : [ `And | `Or ] option =
+      match (fs.IR.fold_pred, fs.IR.fold_body) with
+      | None, IR.EBinop (IR.And, IR.EVar (x, _), IR.EVar (y, _), _)
+        when (x = fs.IR.fold_acc && y = fs.IR.fold_elem)
+             || (x = fs.IR.fold_elem && y = fs.IR.fold_acc) ->
+          Some `And
+      | None, IR.EBinop (IR.Or, IR.EVar (x, _), IR.EVar (y, _), _)
+        when (x = fs.IR.fold_acc && y = fs.IR.fold_elem)
+             || (x = fs.IR.fold_elem && y = fs.IR.fold_acc) ->
+          Some `Or
+      | _ -> None
+    in
+    let ret_var v =
+      if acc_rep = Rep_sop && result_rep = Rep_data then
+        let kd = fresh cx "kret" in
+        let dv = fresh cx "retd" in
+        B.letcont sp kd [ dv ] (C.TVar dv)
+          (encode_as_rep cx sp result_ty Rep_sop v kd)
+      else C.TVar v
+    in
+    let rec_step tlv acc_term =
+      if use_index then
+        bind_prim cx sp C.PAdd [ B.var sp fidx; B.int sp 1 ]
+          (fresh cx "i2") (fun i2 ->
+            C.TApp
+              ( C.TVar fself,
+                [ B.var sp tlv; acc_term; B.var sp i2 ] ))
+      else C.TApp (C.TVar fself, [ B.var sp tlv; acc_term ])
+    in
+    let cons_term hdv tlv =
+      let step acc2v =
+        if body_rep0 = Rep_sop && acc_rep = Rep_data then
+          let kd = fresh cx "kaccb" in
+          let enc = fresh cx "accenc" in
+          B.letcont sp kd [ enc ] (rec_step tlv (B.var sp enc))
+            (encode_as_rep cx sp fs.IR.fold_acc_ty Rep_sop acc2v kd)
+        else rec_step tlv (B.var sp acc2v)
+      in
+      let body_step =
+        let kacc = fresh cx "kacc" in
+        let acc2 = fresh cx "acc2" in
+        B.letcont sp kacc [ acc2 ] (step acc2)
+          (lower cx env'' fs.IR.fold_body kacc)
+      in
+      let after_elem =
+        match fs.IR.fold_pred with
+        | None -> body_step
+        | Some p ->
+            let kf = fresh cx "kf" in
+            let flt = fresh cx "flt" in
+            B.letcont sp kf [ flt ]
+              (B.if_ sp (B.var sp flt) body_step
+                 (rec_step tlv (B.var sp facc)))
+              (lower cx env'' p kf)
+      in
+      let rv = fresh cx "fr" in
+      B.let_ sp rv (C.TApp (C.TVar self, [ B.var sp hdv ]))
+        (B.let_ sp elemcv (B.var sp rv) after_elem)
+    in
+    let guarded_term hdv tlv =
+      let step_term = cons_term hdv tlv in
+      match shortcut with
+      | Some `And -> B.if_ sp (B.var sp facc) step_term (ret_var facc)
+      | Some `Or -> B.if_ sp (B.var sp facc) (ret_var facc) step_term
+      | None -> step_term
+    in
+    let walk =
+      if not cx.debug_labels then
+        let hdv = fresh cx "hd" in
+        let tlv = fresh cx "tl" in
+        B.case_ sp (B.var sp fxs)
+          [ lam_wrap [ hdv; tlv ] (guarded_term hdv tlv); ret_var facc ]
+      else
+        bind_prim cx sp C.PNullList [ B.var sp fxs ] (fresh cx "isnil")
+          (fun isnil ->
+            B.if_ sp (B.var sp isnil) (ret_var facc)
+              (bind_prim cx sp C.PHeadList [ B.var sp fxs ]
+                 (fresh cx "hd") (fun hdv ->
+                   bind_prim cx sp C.PTailList [ B.var sp fxs ]
+                     (fresh cx "tl") (fun tlv -> guarded_term hdv tlv))))
+    in
+    let loop_params =
+      if use_index then [ fxs; facc; fidx ] else [ fxs; facc ]
+    in
+    let loop_fn = fix_app fself loop_params walk in
+    let loopv = fresh cx "floop" in
+    expect_kind cx sp (B.var sp cell) 2
+      "cir: fold-tree child list is not a list"
+      (fun () ->
+        bind_prim cx sp C.PUnListData [ B.var sp cell ] (fresh cx "cxs")
+          (fun cxs ->
+            ltv cx env' fs.IR.fold_acc_init (fun a0 ->
+                let start_app a0v =
+                  let app_args =
+                    [ B.var sp cxs; B.var sp a0v ]
+                    @ (if use_index then [ B.int sp 0 ] else [])
+                  in
+                  let rv = fresh cx "fin" in
+                  B.let_ sp rv (C.TApp (C.TVar loopv, app_args))
+                    (ret_var rv)
+                in
+                B.let_ sp loopv loop_fn
+                  (if init_rep0 = Rep_sop && acc_rep = Rep_data then
+                     let kd = fresh cx "kacc0" in
+                     let dv = fresh cx "acc0d" in
+                     B.letcont sp kd [ dv ] (start_app dv)
+                       (encode_as_rep cx sp fs.IR.fold_acc_ty Rep_sop a0 kd)
+                   else start_app a0))))
+  in
+  ltv cx env s.IR.ft_root (fun rootv ->
+      let self = fresh cx "self" in
+      let nodev = fresh cx "node" in
+      let arm_branch (a : IR.tree_arm) fields =
+        let fused = fused_of a in
+        take_fields cx sp fields (List.length a.IR.ta_fields)
+          (a.IR.ta_arity = IR.Exact_arity)
+          (fun cells ->
+            let rec bind specs cells env_acc fused_cell next =
+              match (specs, cells) with
+              | [], [] -> next env_acc fused_cell
+              | IR.TfLeaf (v, ty) :: ss, cell :: cs ->
+                  let kd = fresh cx "kd" in
+                  let dv = fresh cx "dv" in
+                  let cv = user_var cx sp v in
+                  B.letcont sp kd [ dv ]
+                    (B.let_ sp cv (B.var sp dv)
+                       (bind ss cs
+                          ((v, (ty, rep_of_decoded_ty ty, cv, []))
+                           :: env_acc)
+                          fused_cell next))
+                    (decode_as cx sp ty cell kd)
+              | IR.TfChild v :: ss, cell :: cs ->
+                  let cv = user_var cx sp v in
+                  B.let_ sp cv
+                    (C.TApp (C.TVar self, [ B.var sp cell ]))
+                    (bind ss cs
+                       ((v, (result_ty, result_rep, cv, [])) :: env_acc)
+                       fused_cell next)
+              | IR.TfChildList v :: ss, cell :: cs -> (
+                  match fused with
+                  | Some (fv, _) when fv = v ->
+                      bind ss cs env_acc (Some cell) next
+                  | _ ->
+                      map_children self cell (fun lv ->
+                          let cv = user_var cx sp v in
+                          B.let_ sp cv (B.var sp lv)
+                            (bind ss cs
+                               (( v,
+                                  ( IR.TList result_ty,
+                                    Rep_data,
+                                    cv,
+                                    [] ) )
+                               :: env_acc)
+                               fused_cell next)))
+              | _ -> fail_l sp "CIR-E-LOWER" "fold-tree field drift"
+            in
+            bind a.IR.ta_fields cells env None (fun env' fused_cell ->
+                match fused with
+                | Some (_, fs) -> (
+                    match fused_cell with
+                    | Some cell -> fused_term self fs env' cell
+                    | None ->
+                        fail_l sp "CIR-E-LOWER"
+                          "fold-tree fused field drift")
+                | None ->
+                    let body_rep = rep_of_expr cx env' a.IR.ta_body in
+                    let kbody = fresh cx "kftb" in
+                    let rv = fresh cx "ftv" in
+                    B.letcont sp kbody [ rv ]
+                      (if body_rep = Rep_sop && result_rep = Rep_data then
+                         let kd = fresh cx "kd" in
+                         let dv = fresh cx "ftd" in
+                         B.letcont sp kd [ dv ] (C.TVar dv)
+                           (encode_as_rep cx sp result_ty Rep_sop rv kd)
+                       else C.TVar rv)
+                      (lower cx env' a.IR.ta_body kbody)))
+      in
+      let body =
+        with_constr_parts cx sp (B.var sp nodev) (fun tagv fields ->
+            let bad_tag = cerr cx sp "cir: fold-tree bad tag" in
+            let max_tag =
+              List.fold_left (fun m (a : IR.tree_arm) -> max m a.IR.ta_tag)
+                0 s.IR.ft_arms
+            in
+            if
+              not cx.debug_labels
+              && List.for_all
+                   (fun (a : IR.tree_arm) -> a.ta_tag >= 0)
+                   s.IR.ft_arms
+              && max_tag < 32
+            then
+              B.case_ sp (B.var sp tagv)
+                (List.init (max_tag + 1) (fun i ->
+                     match
+                       List.find_opt
+                         (fun (a : IR.tree_arm) -> a.ta_tag = i)
+                         s.IR.ft_arms
+                     with
+                     | None -> bad_tag
+                     | Some a -> arm_branch a fields))
+            else
+              let rec go = function
+                | [] -> bad_tag
+                | (a : IR.tree_arm) :: rest ->
+                    bind_prim cx sp C.PEq
+                      [ B.var sp tagv; B.int sp a.IR.ta_tag ]
+                      (fresh cx "ism") (fun ism ->
+                        B.if_ sp (B.var sp ism) (arm_branch a fields)
+                          (go rest))
+              in
+              go s.IR.ft_arms)
+      in
+      let loop_fn = fix_app self [ nodev ] body in
+      let loopv = fresh cx "tloop" in
+      B.let_ sp loopv loop_fn
+        (let rv = fresh cx "ftr" in
+         B.let_ sp rv
+           (C.TApp (C.TVar loopv, [ B.var sp rootv ]))
+           (B.cont_app sp k [ B.var sp rv])))
+
 (** Per-dispatch-arm ledger needs: whether the arm body (through helper
     calls; validated programs are acyclic so the scan terminates) reads
     the own out-ref or the datum. The preamble cannot know this per arm,
@@ -4704,11 +5513,23 @@ let arm_needs prog body =
     | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
     | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
-    | IR.EValidTime _ | IR.ERedeemer _ | IR.EReject _ ->
+    | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
+    | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
+    | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.ERedeemer _
+    | IR.EReject _ ->
         ()
     | IR.ETxDatumLookup (e, _) | IR.ETxRedeemerLookup (e, _)
-    | IR.EMapKeys (e, _) | IR.EMapEntries (e, _) ->
+    | IR.EMapKeys (e, _) | IR.EMapEntries (e, _) | IR.EListRev (e, _) ->
         go e
+    | IR.EListCons (a, b, _) | IR.EListAt (a, b, _) | IR.EMapAt (a, b, _) ->
+        go a; go b
+    | IR.EMatchList (s, _) ->
+        go s.IR.ml_list;
+        go s.IR.ml_nil;
+        go s.IR.ml_cons
+    | IR.EFoldTree (s, _) ->
+        go s.IR.ft_root;
+        List.iter (fun (a : IR.tree_arm) -> go a.IR.ta_body) s.IR.ft_arms
     | IR.ELet (_, _, b, body, _) -> go b; go body
     | IR.ECall (f, args, _) ->
         List.iter go args;
@@ -5632,6 +6453,7 @@ let rec may_multi_jump cx e =
   | IR.EBinop ((IR.And | IR.Or | IR.Neq), _, _, _) -> true
   | IR.EMapLookup _ | IR.ETxDatumLookup _ | IR.ETxRedeemerLookup _ -> true
   | IR.EListMem _ | IR.EFindUnique _ -> true
+  | IR.EMatchList _ | IR.EListAt _ | IR.EMapAt _ | IR.EFoldTree _ -> true
   | IR.EUnop (IR.DecodeData IR.TBool, _, _) when not cx.debug_labels -> true
   | IR.EUnop (IR.EncodeData (IR.TVariant { arms; _ }), _, _) ->
       List.length arms > 1
@@ -5727,6 +6549,25 @@ let rec lower_expr cx env e k =
   | IR.ETxVotes _ -> B.cont_app sp k [ B.var sp "cir_tx_12" ]
   | IR.ETxProposals _ -> B.cont_app sp k [ B.var sp "cir_tx_13" ]
   | IR.ETxMintData _ -> B.cont_app sp k [ B.var sp "cir_tx_4" ]
+  | IR.ETxInputs _ -> B.cont_app sp k [ B.var sp "cir_tx_0" ]
+  | IR.ETxRefInputs _ -> B.cont_app sp k [ B.var sp "cir_tx_1" ]
+  | IR.ETxOutputs _ -> B.cont_app sp k [ B.var sp "cir_tx_2" ]
+  | IR.ETxWithdrawals _ -> B.cont_app sp k [ B.var sp "cir_tx_6" ]
+  | IR.ETxSignatories _ -> B.cont_app sp k [ B.var sp "cir_tx_8" ]
+  | IR.ETxRedeemers _ -> B.cont_app sp k [ B.var sp "cir_tx_9" ]
+  | IR.ETxDatums _ -> B.cont_app sp k [ B.var sp "cir_tx_10" ]
+  | IR.EListNil _ -> lower_list_nil cx sp k
+  | IR.EListCons (hd, tl, _) ->
+      lower_list_cons lower_expr lower_to_var cx env sp hd tl k
+  | IR.EListRev (e, _) -> lower_list_rev lower_expr lower_to_var cx env sp e k
+  | IR.EListAt (xs, idx, _) ->
+      lower_list_at lower_expr lower_to_var cx env sp xs idx k
+  | IR.EMapAt (m, idx, _) ->
+      lower_map_at lower_expr lower_to_var cx env sp m idx k
+  | IR.EMatchList (s, _) ->
+      lower_match_list lower_expr lower_to_var cx env sp s k
+  | IR.EFoldTree (s, _) ->
+      lower_fold_tree lower_expr lower_to_var cx env sp s k
   | IR.EMapKeys (m, _) ->
       lower_map_keys lower_expr lower_to_var cx env sp m k
   | IR.EMapEntries (m, _) ->
@@ -5801,11 +6642,32 @@ let collect_binders prog =
     | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
     | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
-    | IR.EValidTime _ | IR.EReject _ ->
+    | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
+    | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
+    | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EReject _ ->
         ()
     | IR.ETxDatumLookup (e, _) | IR.ETxRedeemerLookup (e, _)
-    | IR.EMapKeys (e, _) | IR.EMapEntries (e, _) ->
+    | IR.EMapKeys (e, _) | IR.EMapEntries (e, _) | IR.EListRev (e, _) ->
         go e
+    | IR.EListCons (a, b, _) | IR.EListAt (a, b, _) | IR.EMapAt (a, b, _) ->
+        go a;
+        go b
+    | IR.EMatchList (s, sp) ->
+        add s.IR.ml_head sp;
+        add s.IR.ml_tail sp;
+        go s.IR.ml_list;
+        go s.IR.ml_nil;
+        go s.IR.ml_cons
+    | IR.EFoldTree (s, sp) ->
+        go s.IR.ft_root;
+        List.iter
+          (fun (a : IR.tree_arm) ->
+            List.iter
+              (function
+                | IR.TfLeaf (v, _) | IR.TfChild v | IR.TfChildList v -> add v sp)
+              a.IR.ta_fields;
+            go a.IR.ta_body)
+          s.IR.ft_arms
     | IR.ELet (x, _, b, body, sp) ->
         add x sp;
         go b;

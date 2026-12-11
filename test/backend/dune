@@ -277,6 +277,16 @@
  (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
             ounit2 unix zarith))
 
+; Wave 4b-1: EFoldTree rose-tree catamorphism, byte-string
+; comparisons, first-class ledger collections (TxRedeemers/TxDatums
+; in ledger order), ETx* field views and pure list ops, compiled at
+; -O3/-O1 and executed through pinned pluc.
+(tests
+ (names test_cardano_ir_wave4b)
+ (modules cir_test_support test_cardano_ir_wave4b)
+ (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
+            ounit2 unix zarith))
+
 ; Wave 4a-1: CIP-85 Constr / PV11 Case SOP fold, SConstr typing,
 ; reference-evaluator dispatch, and nesting calibration.
 (test

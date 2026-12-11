@@ -426,7 +426,9 @@ let count_nodes pred (e : IR.expr) : int =
     | IR.EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
     | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
     | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
-    | ETxProposals _ | ETxMintData _ | EValidTime _ | EReject _ ->
+    | ETxProposals _ | ETxMintData _ | ETxInputs _ | ETxRefInputs _
+    | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _ | ETxRedeemers _
+    | ETxDatums _ | EListNil _ | EValidTime _ | EReject _ ->
         ()
     | ELet (_, _, a, b, _) -> go a; go b
     | ECall (_, xs, _) -> List.iter go xs
@@ -466,6 +468,14 @@ let count_nodes pred (e : IR.expr) : int =
         go a;
         go b
     | EValueLovelace (v, _) -> go v
+    | EListCons (a, b, _) | EListAt (a, b, _) | EMapAt (a, b, _) ->
+        go a; go b
+    | EListRev (a, _) -> go a
+    | EMatchList (s, _) ->
+        go s.ml_list; go s.ml_nil; go s.ml_cons
+    | EFoldTree (s, _) ->
+        go s.ft_root;
+        List.iter (fun (a : IR.tree_arm) -> go a.ta_body) s.ft_arms
   in
   go e;
   !n

@@ -186,6 +186,13 @@ type collection =
   | TxVotes
       (** Elements are [TTuple [TOpaqueData; TMap _]]: [(voter, votes)]. *)
   | TxProposals
+  | TxRedeemers
+      (** Elements are [TTuple [TOpaqueData; TOpaqueData]]:
+          [(script purpose, redeemer)] in ledger ([PUnMapData]) order —
+          index 0 is the ledger-first entry, never the reversed last. *)
+  | TxDatums
+      (** Elements are [TTuple [THash32; TOpaqueData]]:
+          [(datum hash, datum)] in ledger order. *)
   | UserList of expr
       (** Must have type [TList t] (each head cell is decoded fail-closed as
           [t]), [TMap {key; value}] (elements are [TTuple [key; value]]
@@ -299,6 +306,51 @@ and expr =
       (** The raw mint [Value] as
           [TMap {key = TBytes; value = TMap {key = TBytes; value = TInt}}]:
           [TxInfo] field 4. *)
+  | ETxInputs of span  (** [TList TOpaqueData]: [TxInfo] field 0. *)
+  | ETxRefInputs of span  (** [TList TOpaqueData]: [TxInfo] field 1. *)
+  | ETxOutputs of span  (** [TList TOpaqueData]: [TxInfo] field 2. *)
+  | ETxWithdrawals of span
+      (** [TMap {key = TOpaqueData; value = TInt}]: [TxInfo] field 6. *)
+  | ETxSignatories of span
+      (** [TList TBytes]: [TxInfo] field 8 (the raw [Data] list of
+          [BData] key hashes — the same cell representation the
+          [TxSignatories] collection unwraps elementwise). *)
+  | ETxRedeemers of span
+      (** [TMap {key = TOpaqueData; value = TOpaqueData}]: [TxInfo]
+          field 9, in ledger map order. *)
+  | ETxDatums of span
+      (** [TMap {key = THash32; value = TOpaqueData}]: [TxInfo] field 10,
+          in ledger map order. *)
+  | EListNil of ty * span  (** Empty list: [TList ty]. *)
+  | EListCons of expr * expr * span
+      (** [(head, tail)]: [TList elem] where [tail : TList elem]
+          (or [TOpaqueData] for [TList TOpaqueData]). *)
+  | EListRev of expr * span
+      (** [TList t] → [TList t] ([TOpaqueData] → [TList TOpaqueData]):
+          tail-recursive reverse. *)
+  | EListAt of expr * expr * span
+      (** [(xs, idx)] →
+          [TOption {some_tag = 0; none_tag = 1; elem}]: total 0-based
+          index via [DropList] + list [Case]; [idx < 0] or
+          [idx >= len] yields [None]. *)
+  | EMapAt of expr * expr * span
+      (** [(m, idx)] →
+          [TOption {some_tag = 0; none_tag = 1; elem = TTuple [k; v]}]:
+          total 0-based index directly on the [PUnMapData] pair list in
+          EXACT LEDGER MAP ORDER (never the reversed [EMapEntries]
+          order); out of range yields [None]. *)
+  | EMatchList of match_list_spec * span
+      (** Single list [Case]: [ml_nil] (no binders) or [ml_cons] with
+          [ml_head : elem] and [ml_tail : TList elem] bound. Both arms
+          have the same type; a [Rep_sop] arm coerces to [Rep_data]
+          when the join is [Rep_data]. *)
+  | EFoldTree of fold_tree_spec * span
+      (** Statically terminating catamorphism over a [Data] rose tree:
+          one recursive combinator whose calls occur only on direct
+          [Constr] fields ([TfChild]) or elements of a direct
+          [List Data] field ([TfChildList]) — strict subterms, so
+          divergence is structurally impossible. Unmatched tag or
+          wrong arity fails closed at runtime. *)
   | EMapKeys of expr * span
       (** [TMap {key; value}] → [TList key]: the map's keys in reverse
           map order (cons-built, so folds that commute — sums, counts,
@@ -414,6 +466,44 @@ and map_fold_spec = {
   map_fold_body : expr;  (** Must have type [map_fold_acc_ty]. *)
 }
 
+and match_list_spec = {
+  ml_list : expr;  (** Must have type [TList elem] (or [TOpaqueData]). *)
+  ml_nil : expr;
+  ml_head : var;  (** Bound to [elem] in [ml_cons] only. *)
+  ml_tail : var;  (** Bound to [TList elem] in [ml_cons] only. *)
+  ml_cons : expr;  (** Must have the same type as [ml_nil]. *)
+}
+
+and tree_field_spec =
+  | TfLeaf of var * ty
+      (** Non-recursive field, decoded fail-closed as [ty]. *)
+  | TfChild of var
+      (** Single recursive child [Data]: evaluated by the
+          catamorphism and bound as [ft_result_ty]. *)
+  | TfChildList of var
+      (** [List Data] field of recursive children: each element is
+          evaluated and bound as [TList ft_result_ty] (in field
+          order), or fused directly into an immediate [EFold] over
+          the variable in [ta_body]. *)
+
+and tree_arm = {
+  ta_tag : int;
+  ta_arity : arity;
+      (** [Exact_arity]: the field list has exactly
+          [List.length ta_fields] cells; [Open_arity]: at least. *)
+  ta_fields : tree_field_spec list;
+  ta_body : expr;  (** Must have type [ft_result_ty]; no recursion
+                         binder is in scope. *)
+}
+
+and fold_tree_spec = {
+  ft_root : expr;  (** Must have type [TOpaqueData]. *)
+  ft_result_ty : ty;
+  ft_arms : tree_arm list;
+      (** Non-empty, distinct [ta_tag]s; unmatched tag or wrong arity
+          fails closed at runtime. *)
+}
+
 (** Static cap on [for_range_spec.for_bound]: every bounded loop
     declares at most this many iterations (Newton solvers, bounded
     sorts and fixed-depth folds all fit comfortably). *)
@@ -491,10 +581,11 @@ val is_data_ty : ty -> bool
 val value_ty : ty
 
 (** Element type of a folded collection. Ledger collections are
-    [TOpaqueData] ([TxSignatories]: [TBytes]; [TxWithdrawals]/[TxVotes]:
-    key/value [TTuple]). A [UserList] element type depends on the list
-    expression and is resolved by [typeof_expr] ([TList t] is [t], [TMap]
-    is [TTuple [key; value]]); here it is [TOpaqueData]. *)
+    [TOpaqueData] ([TxSignatories]: [TBytes]; [TxWithdrawals]/[TxVotes]/
+    [TxRedeemers]/[TxDatums]: key/value [TTuple]). A [UserList] element
+    type depends on the list expression and is resolved by
+    [typeof_expr] ([TList t] is [t], [TMap] is [TTuple [key; value]]);
+    here it is [TOpaqueData]. *)
 val collection_elem_ty : collection -> ty
 
 (** Look up a helper by name. *)
