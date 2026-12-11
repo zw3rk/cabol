@@ -1,0 +1,146 @@
+{
+ "unit": "CU-229-scalus-merkle-patricia-forestry",
+ "corpus_row": "CC-0229",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.pascard",
+ "oracle": {
+  "repo": "scalus3/scalus",
+  "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+  "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala",
+  "fetched_blob_sha256": "56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3",
+  "note": "w4c FAITHFUL: verdicts from an independent Python transcription of MerklePatriciaForestry.including/doIncluding/doBranch/doFork (MerklePatriciaForestry.scala:116-192) over Merkling combine/nibble/nibbles/suffix/merkle16/sparseMerkle16 (Merkling.scala:24-205), cross-checked on the genuine two-leaf fork; SOURCE.md sha256 verified"
+ },
+ "claim": "FAITHFUL",
+ "expect_compiles": true,
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the redeemer-carried (root, key, value, proof) quadruple is decided exactly by verifyMembership/including; the spending shell is harness, disclosed in the unit header; live battery r37-batteries/CU-229.json",
+ "reason": "all 16 rows match the pinned source verdicts at default and -O1",
+ "rows": [
+  {
+   "name": "acc-empty-proof",
+   "expect": "accept",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "why": "accept: empty proof takes the List.Nil base (MerklePatriciaForestry.scala:125-126) combine(suffix(path, 0), blake2b_256(value)) with suffix at cursor 0 (Merkling.scala:33-37); computed root equals the presented root (MerklePatriciaForestry.scala:52,57)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #14da00fe53157d29c87710f565ea4f415dad20aefaf60228cf6e1d37ad299a98 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List []] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-fork-two-leaf",
+   "expect": "accept",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "why": "accept: genuine two-leaf fork; doIncluding Fork arm (MerklePatriciaForestry.scala:135-138) recurses then doFork (MerklePatriciaForestry.scala:172-192) requires branch nibble /= neighbor nibble (:182) and combines prefix with sparseMerkle16 (Merkling.scala:135-158); final equality holds (:52,57)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #f0aa40d32abfb5792b299ac34c36a21d9a0e4572ca6605fe4e6c8605fd7cdc76 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 1 [I 0 Constr 0 [I 14 B #000b0c885ebabb6ef1c029ea773ceb08eeea9575ab8c44c2749247b6a4cc92b0ce B #9c0fbedeebaef2ee6eea3c34034fd210c50ab6f77d208ce1c75176e78d603d9f]]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-leaf-step",
+   "expect": "accept",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "why": "accept: Leaf step converts to the neighbor Fork (MerklePatriciaForestry.scala:140-148: Neighbor(nibble(key, nextCursor-1), suffix(key, nextCursor), neighborValue)) then doFork sparseMerkle16 wrap (:172-192, Merkling.scala:135-158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #8146428581a71eef26ece157591237fc7b17ab87de1f9f542becb7e4ad1f018a B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 2 [I 0 B #1753b3560a53ec5bd0cfe3ec17cad3bcc2d874154ad5b59746db6d0a91605329 B #c81a8210c0a5e1d074cee0287635f41303cd5fd89b1f09a9cdec2ef6f9643a64]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-branch-step",
+   "expect": "accept",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "why": "accept: Branch step via doBranch (MerklePatriciaForestry.scala:150-170): merkle16 over the four neighbor slices at offsets 0/32/64/96 (Merkling.scala:85-102) combined under the nibbles prefix (Merkling.scala:56-62)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #a27eb9266d1d85cdc56478c9c5015ce6138eeaba197f110b100d90c11a680b89 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 0 [I 5 B #93b2d422a80c228799ca699f6a4389d50a8d34172268ae0ec0ed799652ee2b3a85c09af929492a871e4fae32d9d5c36e352471cd659bcdb61de08f1722acc3b190fdb8f9bea4fc7ee01be7e6a17ece427443354589635a67a6c97cbfa9c26bff0000000000000000000000000000000000000000000000000000000000000000]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-two-step-branch-fork",
+   "expect": "accept",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "why": "accept: two-step proof walks doIncluding Branch then Fork arms (MerklePatriciaForestry.scala:128-148), cursor advances cursor+1+skip per step (:131,136), wraps apply leaf-to-root so the head step combines last",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #33b499fc8dd29d842712e664ba7ffc0ddbed947794dde4b1fa3ce53147bdcf03 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 0 [I 2 B #93b2d422a80c228799ca699f6a4389d50a8d34172268ae0ec0ed799652ee2b3a85c09af929492a871e4fae32d9d5c36e352471cd659bcdb61de08f1722acc3b190fdb8f9bea4fc7ee01be7e6a17ece427443354589635a67a6c97cbfa9c26bff0000000000000000000000000000000000000000000000000000000000000000] Constr 1 [I 6 Constr 0 [I 11 B #ff53ec5bd0cfe3ec17cad3bcc2d874154ad5b59746db6d0a91605329 B #c81a8210c0a5e1d074cee0287635f41303cd5fd89b1f09a9cdec2ef6f9643a64]]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-deep-skip-fork",
+   "expect": "accept",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "why": "accept: Fork with skip 40 advances nextCursor = cursor+1+skip in the Fork arm (MerklePatriciaForestry.scala:135-138); common-prefix nibbles(path, cursor, nextCursor-1) (Merkling.scala:56-62) and odd-cursor suffix (Merkling.scala:38-43) exercised",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #dcbbc9ee66998bd2ac2164b4d1d6715fc9271a37a9bf12f8c3422804fddbeb71 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 1 [I 40 Constr 0 [I 10 B #000c44c2749247b6a4cc92b0ce B #9c0fbedeebaef2ee6eea3c34034fd210c50ab6f77d208ce1c75176e78d603d9f]]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrong-root",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: computed including root (MerklePatriciaForestry.scala:116-117) differs from the presented root; the equality require aborts (:55-59)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #f1aa40d32abfb5792b299ac34c36a21d9a0e4572ca6605fe4e6c8605fd7cdc76 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 1 [I 0 Constr 0 [I 14 B #000b0c885ebabb6ef1c029ea773ceb08eeea9575ab8c44c2749247b6a4cc92b0ce B #9c0fbedeebaef2ee6eea3c34034fd210c50ab6f77d208ce1c75176e78d603d9f]]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrong-value",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: blake2b_256(value) differs (:73 via :116-117 including hashes the presented value), so the walked root differs from the presented root (:52)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #f0aa40d32abfb5792b299ac34c36a21d9a0e4572ca6605fe4e6c8605fd7cdc76 B #616c6963652d6b65792d303031 B #77726f6e672d76616c7565 List [Constr 1 [I 0 Constr 0 [I 14 B #000b0c885ebabb6ef1c029ea773ceb08eeea9575ab8c44c2749247b6a4cc92b0ce B #9c0fbedeebaef2ee6eea3c34034fd210c50ab6f77d208ce1c75176e78d603d9f]]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-fork-nibble-collision",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: neighbor nibble equals the branch nibble; doFork require(branch != neighbor.nibble) aborts (MerklePatriciaForestry.scala:182)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #f0aa40d32abfb5792b299ac34c36a21d9a0e4572ca6605fe4e6c8605fd7cdc76 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 1 [I 0 Constr 0 [I 8 B #000b0c885ebabb6ef1c029ea773ceb08eeea9575ab8c44c2749247b6a4cc92b0ce B #9c0fbedeebaef2ee6eea3c34034fd210c50ab6f77d208ce1c75176e78d603d9f]]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-branch-neighbors-tampered",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: flipping a neighbor-slice byte changes merkle16 (Merkling.scala:85-102) so the computed root differs from the presented root (:52)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #a27eb9266d1d85cdc56478c9c5015ce6138eeaba197f110b100d90c11a680b89 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 0 [I 5 B #92b2d422a80c228799ca699f6a4389d50a8d34172268ae0ec0ed799652ee2b3a85c09af929492a871e4fae32d9d5c36e352471cd659bcdb61de08f1722acc3b190fdb8f9bea4fc7ee01be7e6a17ece427443354589635a67a6c97cbfa9c26bff0000000000000000000000000000000000000000000000000000000000000000]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-leaf-value-tampered",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: tampered Leaf neighbor value changes the converted Neighbor root (MerklePatriciaForestry.scala:143-147) and the sparseMerkle16 wrap (Merkling.scala:135-158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #8146428581a71eef26ece157591237fc7b17ab87de1f9f542becb7e4ad1f018a B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 2 [I 0 B #1753b3560a53ec5bd0cfe3ec17cad3bcc2d874154ad5b59746db6d0a91605329 B #c91a8210c0a5e1d074cee0287635f41303cd5fd89b1f09a9cdec2ef6f9643a64]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-skip-tampered",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: skip+1 moves nextCursor (MerklePatriciaForestry.scala:135-138) so branch/prefix/suffix reads shift and the walked root differs (:52)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #f0aa40d32abfb5792b299ac34c36a21d9a0e4572ca6605fe4e6c8605fd7cdc76 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 1 [I 1 Constr 0 [I 14 B #000b0c885ebabb6ef1c029ea773ceb08eeea9575ab8c44c2749247b6a4cc92b0ce B #9c0fbedeebaef2ee6eea3c34034fd210c50ab6f77d208ce1c75176e78d603d9f]]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-truncated-proof",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: dropping the last step changes the cursor total and the Nil base combine(suffix(path,cursor),value) (MerklePatriciaForestry.scala:125-126)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #33b499fc8dd29d842712e664ba7ffc0ddbed947794dde4b1fa3ce53147bdcf03 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 0 [I 2 B #93b2d422a80c228799ca699f6a4389d50a8d34172268ae0ec0ed799652ee2b3a85c09af929492a871e4fae32d9d5c36e352471cd659bcdb61de08f1722acc3b190fdb8f9bea4fc7ee01be7e6a17ece427443354589635a67a6c97cbfa9c26bff0000000000000000000000000000000000000000000000000000000000000000]]] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-malformed-redeemer",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: redeemer is not Constr 0 [Root, Key, Value, Proof]; the strict ForestryProof decode fails closed, like the source typed argument decode at the verifyMembership boundary (MerklePatriciaForestry.scala:51-59)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #f0aa40d32abfb5792b299ac34c36a21d9a0e4572ca6605fe4e6c8605fd7cdc76 B #616c6963652d6b65792d303031 B #76616c75652d616c706861] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-non-spending-purpose",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: harness gate \u2014 the spending shell dispatches Spending only; a Minting twin carrying a valid proof fails closed at the dispatch tag (disclosed harness, not source policy)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #f0aa40d32abfb5792b299ac34c36a21d9a0e4572ca6605fe4e6c8605fd7cdc76 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 1 [I 0 Constr 0 [I 14 B #000b0c885ebabb6ef1c029ea773ceb08eeea9575ab8c44c2749247b6a4cc92b0ce B #9c0fbedeebaef2ee6eea3c34034fd210c50ab6f77d208ce1c75176e78d603d9f]]]] Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb Constr 0 [B #f0aa40d32abfb5792b299ac34c36a21d9a0e4572ca6605fe4e6c8605fd7cdc76 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List [Constr 1 [I 0 Constr 0 [I 14 B #000b0c885ebabb6ef1c029ea773ceb08eeea9575ab8c44c2749247b6a4cc92b0ce B #9c0fbedeebaef2ee6eea3c34034fd210c50ab6f77d208ce1c75176e78d603d9f]]]]]]))"
+  },
+  {
+   "name": "rej-empty-proof-wrong-root",
+   "expect": "reject",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "why": "reject: empty-proof root combine(suffix(path,0), blake2b_256(value)) (MerklePatriciaForestry.scala:125-126) differs from the presented root (:52)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [] List [] List [] I 1 Map [] List [] Map [] Constr 0 [Constr 0 [Constr 0 [] Constr 0 []] Constr 0 [Constr 2 [] Constr 0 []]] List [] Map [] Map [] B #1111111111111111111111111111111111111111111111111111111111111111 Map [] List [] Constr 1 [] Constr 1 []] Constr 0 [B #e2da821cb3676149fe53577edda47e9bcb87ccd2b35d9969d1c58d13f08ff797 B #616c6963652d6b65792d303031 B #76616c75652d616c706861 List []] Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111 I 0] Constr 0 [Constr 0 []]]]))"
+  }
+ ]
+}

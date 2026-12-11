@@ -2,7 +2,7 @@
  "unit": "CU-229-scalus-merkle-patricia-forestry",
  "corpus_row": "CC-0229",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.pascard",
- "artifact_sha256": "8946c7640ab590fcb6abbfffdb0174f28921031fdd694c919602835c8b43d983",
+ "artifact_sha256": "ac84814e1fee882c3a31c35a32abf214df338e3a8a84055dbecd29838d5964de",
  "oracle": {
   "repo": "scalus3/scalus",
   "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "superseded_by": "r37-batteries/CU-229.json (Wave 4c (lane w4c): CU-229 re-expressed on the open-world surface - including/doIncluding walk with Branch/Fork/Leaf wraps over Merkling helpers; 16-row FAITHFUL battery)"
 }

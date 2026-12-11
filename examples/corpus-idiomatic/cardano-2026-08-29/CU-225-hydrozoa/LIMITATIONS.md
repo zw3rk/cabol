@@ -24,31 +24,52 @@ Lane uncertainties for the reviewer: 1) WS-HEAD-MULTISIG-SCRIPT pins the regime 
 
 ## pascard
 
-- Lane l88 r27 (batch E5, verified centrally):
-- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
-- Abstain arm (constr 3) honest guard AbstainSpendsSingleAwaitingVoteBox: the AwaitingVote(peer) box state (:604-610), the single-box input bound (:591-601), and the continuing-output bundle (:611-631); all unread on the surface.
-- Vote/Tally/Resolve arms (constr 0-2) fail closed on the nobody placeholder (disclosed liveness loss).
-- Battery refs: CU-225.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-225.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- FAITHFUL (lane w4c, 2026-12-11): the open-world PasCard artifact decides
+  all four DisputeRedeemer arms exactly as the pinned source, value-proven
+  on the 50-row battery r37-batteries/CU-225.json (8 accepts, 42 rejects,
+  default and -O1, pinned pluc). Vote: single-box bound (rows
+  acc-vote-awaiting-signed, rej-vote-cospent-box), phase ladder (rows
+  acc-vote-ratchet-from-voted, acc-vote-ratchet-from-abstain,
+  rej-vote-unsigned-awaiting, rej-vote-ratchet-not-monotonic,
+  rej-vote-abstain-zero-minor), treasury CIP-67 beacon singleton and
+  headId (rows rej-vote-no-treasury-ref, rej-vote-treasury-two-tokens,
+  rej-vote-headid-mismatch), Unresolved headMp (rows
+  rej-vote-treasury-resolved, rej-vote-treasury-headmp-mismatch), regime
+  disputeId (row rej-vote-regime-dispute-mismatch), finite upper validity
+  bound (rows rej-vote-validity-above-deadline, rej-vote-validity-posinf),
+  lockstep head multisig over serialiseData(sec) (rows
+  rej-vote-head-length-mismatch, rej-vote-bad-head-sig), sparse coil
+  quorum with the source early stop (rows acc-vote-coil-stops-at-quorum,
+  rej-vote-coil-quorum-short, rej-vote-coil-invalid-sig), versionMajor
+  (row rej-vote-major-mismatch), and the unique continuing output (rows
+  rej-vote-output-missing, rej-vote-output-duplicated,
+  rej-vote-output-wrong-address, rej-vote-output-refscript,
+  rej-vote-output-status-awaiting, rej-vote-output-minor-mismatch,
+  rej-vote-output-commitment-mismatch, rej-vote-output-key-mismatch).
+- Tally: pair selection and Continuing/Removed roles (rows
+  acc-tally-continuing, acc-tally-removed, rej-tally-no-other-input),
+  token identity (row rej-tally-token-mismatch), key/link chain (row
+  rej-tally-key-link-mismatch), third-input exclusion (row
+  rej-tally-third-input), finite validity start (rows
+  rej-tally-validity-before-deadline, rej-tally-validity-neginf),
+  residual-ADA floor (row rej-tally-output-ada-short), reference-script
+  absence (row rej-tally-output-refscript), maxVote datum (row
+  rej-tally-output-wrong-maxvote), grafted link (row
+  rej-tally-output-link-wrong) — all at DisputeResolutionScript.scala:405-548
+  with maxVote at :633-650.
+- Resolve: spent singleton CIP-67 treasury beacon with Unresolved datum
+  and matching headMp (rows acc-resolve-treasury-spent,
+  rej-resolve-treasury-not-spent, rej-resolve-headmp-mismatch,
+  rej-resolve-treasury-resolved; DisputeResolutionScript.scala:558-584).
+- Abstain: AwaitingVote-only peer-signed flip with preserved key/link
+  (rows acc-abstain-peer-signed, rej-abstain-not-awaiting,
+  rej-abstain-unsigned, rej-abstain-output-status-voted,
+  rej-abstain-cospent-box; DisputeResolutionScript.scala:593-631).
+- No disclosed difference remains: every battery row matches the source
+  verdict derived by the independent Python oracle (including real
+  ed25519 signatures over serialiseData(sec)), so the claim is FAITHFUL.
+  The retired locked-surface refusal is superseded history.
 
-- voteStatus variant (AwaitingVote/Voted/Abstain) flattened to record fields - no variant datum form (PAS-15(3)); no guard distinguishes Reserved from Open boxes [CAP:DATUM-NESTED]
-- Voted payload dropped: KZG commitment is a ByteString outside the evidenced field-type register (PAS-15(10)); versionMinor Integer stays unread by any guard.
-- VoteRedeemer payloads (sec, headMultisig, coilMultisig) unreachable - redeemer operands ride only predicate checks (PAS-13); SEC commitment/version evidence entirely absent
-- Nested TallyRedeemer Continuing/Removed dropped - the Tally branch cannot pick the continuing input; nested positions 0/1 unrenderable, no outer ABI shift [CAP:DATUM-NESTED] [CAP:INPUT-ENUM]
-- Vote/Tally/Resolve fail closed on the 56-zero const nobody (PAS-19(b)) - rejects all source-admitted steps on those redeemers: disclosed liveness loss
-- Abstain residual fail-open: AwaitingVote discrimination, single-box bound (:591-601), and output value/address/ref-script/datum checks (:614-631) dropped - weaker than source within peer-signed abstentions
-- No reference-input accessor: treasury beacon identity, take(4) == hex"01349900" CIP-67 test, Unresolved treasury datum headMp match, and regime disputeId match all unrenderable (PAS-15(6)/(12)) [CAP:REF-INPUT]
-- verifyEd25519Signature + serialiseData head/coil multisig walkers (:270-333) unrenderable - no signature builtin, list type, loop, or function form (PAS-15(6)/(7)) [CAP:SECP] [CAP:LOOPS]
-- Vote validity upper bound <= deadlineVoting (:261-265) unrenderable — the upper-bound view ships as EndsBefore over per-instance literals (CU-136 precedent); the bound lives in the unreachable treasury reference datum, so no literal is available to fence with (CU-007 recorded gap) [CAP:REF-INPUT]
-- Tally validity start >= deadlineVoting (:498-505) dropped though in the StartsAtOrAfter family - deadline lives in the treasury reference datum; cross-UTxO state, not relocated (not a PAS-21(3) parameter)
-- Input scans unrenderable: single-box token bound (:178-186, :448-456, :591-601) and exactly-two-inputs tally scan (:405-428) - no transaction-input accessor [CAP:INPUT-ENUM] [CAP:MINT]
-- Continuing-output bundles unrenderable: residual-ADA arithmetic max(0, removed-fee) (:512-515), value/address equality, reference-script absence, output-datum content and maxVote precedence (:343-376, :517-532, :535-548, :633-650) - no output scan, Value ops, or output-datum read (PAS-12, PAS-15(11)/(12)) [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM] [CAP:ARITH] [CAP:REF-INPUT]
-- key and link declared but never dereferenced - their only source uses are the dropped cross-UTxO and output-datum comparisons (CU-007 never-dereferenced precedent)
-- maxVote precedence helper Voted > AwaitingVote > Abstain with versionMinor tiebreak (:633-650) dropped with the output-datum read it feeds; > comparison itself outside the evidenced operator surface
-- Companion object compiledPlutusV3Program/script hash/address(n) (:654-671) not translated - host compilation and addressing, not on-chain policy (A7, PAS-15(14))
-- Parse gate not run per the ask (no parser/builds); route-register shell 2 is expected to parse but the controller owns verification
-
-Lane uncertainties for the reviewer: Whether Vote should keep SignedBy(Datum.peer) beside the fail-close placeholder: the source applies that demand only to AwaitingVote boxes, so its unconditional placement documents the Reserved leg rather than enforcing a state distinction; with nobody present it cannot change acceptance. Second, Tally's deadlineVoting lower fence reads inclusive (deadlineVoting <= fromTime, :498-505, the StartsAtOrAfter family per PAS-16) and could be datum-relocated, but I refused: it is cross-UTxO treasury state, not a validator parameter, and a copied field nothing binds would be client-trusted - a reviewer may prefer relocation with disclosure. Third, the flattened peer field's content for Open-phase boxes (whose source datum carries no peer) is undefined by the flattening; a reviewer could prefer a narrower record. Parse gate not run: the ask forbids running the parser; the controller owns it.
-- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(peer), SignedBy(nobody); 4-arm constr dispatch. Verdict battery pairs-3.json CU-225 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 18 contexts.
 ## adabasic
 
 - RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-225-hydrozoa.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-225-hydrozoa.abas:20:11 (expected end of line, found 'AS').

@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'ForestryProofVerifiesAgainstRoot'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "bare-accept artifact vs require-gated forestry source; located refusal, no artifact ships"
+ "reason": "bare-accept artifact vs require-gated forestry source; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-229.json (Wave 4c (lane w4c): CU-229 re-expressed on the open-world surface - including/doIncluding walk with Branch/Fork/Leaf wraps over Merkling helpers; 16-row FAITHFUL battery)"
 }

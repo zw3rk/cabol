@@ -2,7 +2,7 @@
  "unit": "CU-225-hydrozoa",
  "corpus_row": "CC-0225",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.pascard",
- "artifact_sha256": "51693b583d2e301ac0572119627f3e8e18194894b9a0a611283f63e735957c6a",
+ "artifact_sha256": "c3d078c7e764b2c6deeb8230fd8cb2bae568edb613b75a2c355be8314cc4e0e5",
  "oracle": {
   "repo": "cardano-hydrozoa/hydrozoa",
   "commit": "c75b9d7c06272020edd5bc61e95e7de64da0456d",
@@ -25,5 +25,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "superseded_by": "r37-batteries/CU-225.json (Wave 4c (lane w4c): CU-225 re-expressed on the open-world surface - all four DisputeRedeemer arms with lockstep/coil multisig, CIP-67 beacons, validity fences; 50-row FAITHFUL battery)"
 }

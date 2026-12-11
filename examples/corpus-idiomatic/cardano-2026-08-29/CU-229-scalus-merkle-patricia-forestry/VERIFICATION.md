@@ -15,13 +15,12 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: ScalusMerklePatriciaForestry | params: [Context] | body: [accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-229-scalus-merkle-patricia-forestry: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-229.prefail value-proves the pre-r27 form bare-accept artifact vs require-gated forestry source; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (137:11), no artifact. R27 battery CU-229.json: CLAIM-VERIFIED RECORDED-GAP.
+- command: `pascard parse <artifact>`, `pascard check <artifact>`, `pascard compile <artifact>` and `pascard compile -O 1 <artifact>` (executed via _build/default/src/pascard/pascard_main.exe, lane w4c)
+- exit: 0 (parse), 0 (check), 0 (compile default), 0 (compile -O1)
+- mechanical state: parsed-clean, artifacts shipped at both levels
+- diagnostic: name: ScalusMerklePatriciaForestry
+- lane w4c (2026-12-11): FAITHFUL. Value battery r37-batteries/CU.json: 16 rows (6 accepts, 10 rejects) match the pinned source verdicts at default and -O1 through the pinned pluc (rows acc-empty-proof, acc-fork-two-leaf, acc-leaf-step, acc-branch-step, acc-two-step-branch-fork, acc-deep-skip-fork, rej-wrong-root, rej-wrong-value, rej-fork-nibble-collision, rej-branch-neighbors-tampered, rej-leaf-value-tampered, rej-skip-tampered, rej-truncated-proof, rej-malformed-redeemer, rej-non-spending-purpose, rej-empty-proof-wrong-root); runner reports RESULT: CLAIM-VERIFIED FAITHFUL.
+- superseded: the retired locked-surface refusal record is history; the live claim rests on r37-batteries/CU.json above.
 
 ## adabasic
 

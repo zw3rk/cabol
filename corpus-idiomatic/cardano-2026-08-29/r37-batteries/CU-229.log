@@ -1,0 +1,55 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-229.json
+unit: CU-229-scalus-merkle-patricia-forestry  corpus-row: CC-0229
+oracle: {"repo": "scalus3/scalus", "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6", "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala", "fetched_blob_sha256": "56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3", "note": "w4c FAITHFUL: verdicts from an independent Python transcription of MerklePatriciaForestry.including/doIncluding/doBranch/doFork (MerklePatriciaForestry.scala:116-192) over Merkling combine/nibble/nibbles/suffix/merkle16/sparseMerkle16 (Merkling.scala:24-205), cross-checked on the genuine two-leaf fork; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: ScalusMerklePatriciaForestry
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x338 (post-opt x187, pre-opt x151); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 134 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-empty-proof                            expect=accept default=accept o1=accept OK
+  why: accept: empty proof takes the List.Nil base (MerklePatriciaForestry.scala:125-126) combine(suffix(path, 0), blake2b_256(value)) with suffix at cursor 0 (Merkling.scala:33-37); computed root equals the presented root (MerklePatriciaForestry.scala:52,57)
+row acc-fork-two-leaf                          expect=accept default=accept o1=accept OK
+  why: accept: genuine two-leaf fork; doIncluding Fork arm (MerklePatriciaForestry.scala:135-138) recurses then doFork (MerklePatriciaForestry.scala:172-192) requires branch nibble /= neighbor nibble (:182) and combines prefix with sparseMerkle16 (Merkling.scala:135-158); final equality holds (:52,57)
+row acc-leaf-step                              expect=accept default=accept o1=accept OK
+  why: accept: Leaf step converts to the neighbor Fork (MerklePatriciaForestry.scala:140-148: Neighbor(nibble(key, nextCursor-1), suffix(key, nextCursor), neighborValue)) then doFork sparseMerkle16 wrap (:172-192, Merkling.scala:135-158)
+row acc-branch-step                            expect=accept default=accept o1=accept OK
+  why: accept: Branch step via doBranch (MerklePatriciaForestry.scala:150-170): merkle16 over the four neighbor slices at offsets 0/32/64/96 (Merkling.scala:85-102) combined under the nibbles prefix (Merkling.scala:56-62)
+row acc-two-step-branch-fork                   expect=accept default=accept o1=accept OK
+  why: accept: two-step proof walks doIncluding Branch then Fork arms (MerklePatriciaForestry.scala:128-148), cursor advances cursor+1+skip per step (:131,136), wraps apply leaf-to-root so the head step combines last
+row acc-deep-skip-fork                         expect=accept default=accept o1=accept OK
+  why: accept: Fork with skip 40 advances nextCursor = cursor+1+skip in the Fork arm (MerklePatriciaForestry.scala:135-138); common-prefix nibbles(path, cursor, nextCursor-1) (Merkling.scala:56-62) and odd-cursor suffix (Merkling.scala:38-43) exercised
+row rej-wrong-root                             expect=reject default=reject o1=reject OK
+  why: reject: computed including root (MerklePatriciaForestry.scala:116-117) differs from the presented root; the equality require aborts (:55-59)
+row rej-wrong-value                            expect=reject default=reject o1=reject OK
+  why: reject: blake2b_256(value) differs (:73 via :116-117 including hashes the presented value), so the walked root differs from the presented root (:52)
+row rej-fork-nibble-collision                  expect=reject default=reject o1=reject OK
+  why: reject: neighbor nibble equals the branch nibble; doFork require(branch != neighbor.nibble) aborts (MerklePatriciaForestry.scala:182)
+row rej-branch-neighbors-tampered              expect=reject default=reject o1=reject OK
+  why: reject: flipping a neighbor-slice byte changes merkle16 (Merkling.scala:85-102) so the computed root differs from the presented root (:52)
+row rej-leaf-value-tampered                    expect=reject default=reject o1=reject OK
+  why: reject: tampered Leaf neighbor value changes the converted Neighbor root (MerklePatriciaForestry.scala:143-147) and the sparseMerkle16 wrap (Merkling.scala:135-158)
+row rej-skip-tampered                          expect=reject default=reject o1=reject OK
+  why: reject: skip+1 moves nextCursor (MerklePatriciaForestry.scala:135-138) so branch/prefix/suffix reads shift and the walked root differs (:52)
+row rej-truncated-proof                        expect=reject default=reject o1=reject OK
+  why: reject: dropping the last step changes the cursor total and the Nil base combine(suffix(path,cursor),value) (MerklePatriciaForestry.scala:125-126)
+row rej-malformed-redeemer                     expect=reject default=reject o1=reject OK
+  why: reject: redeemer is not Constr 0 [Root, Key, Value, Proof]; the strict ForestryProof decode fails closed, like the source typed argument decode at the verifyMembership boundary (MerklePatriciaForestry.scala:51-59)
+row rej-non-spending-purpose                   expect=reject default=reject o1=reject OK
+  why: reject: harness gate — the spending shell dispatches Spending only; a Minting twin carrying a valid proof fails closed at the dispatch tag (disclosed harness, not source policy)
+row rej-empty-proof-wrong-root                 expect=reject default=reject o1=reject OK
+  why: reject: empty-proof root combine(suffix(path,0), blake2b_256(value)) (MerklePatriciaForestry.scala:125-126) differs from the presented root (:52)
+rows_tested=16 accepts_matched=6 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED FAITHFUL
