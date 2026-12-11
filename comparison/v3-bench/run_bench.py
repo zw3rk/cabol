@@ -79,7 +79,17 @@ LANGS = [
     Lang("adabasic", "AdaBasic", ".abas", "adabasic", "adabasic_main.exe", "adabasic"),
     Lang("karda", "Karda", ".karda", "karda", "karda_main.exe", "karda"),
     Lang("cardalog", "CardaLog", ".clog", "cardalog", "cardalog_main.exe", "cardalog"),
+    Lang("pebble", "Pebble 0.6.3"),
+    Lang("moist", "Moist (Lean)"),
+    Lang("damp", "Damp (Lean)"),
+    Lang("scalus", "Scalus (Scala 3)"),
+    Lang("plutarch", "Plutarch"),
 ]
+
+# Languages whose textual UPLC is produced by a build script under
+# contracts/<key>/ (out/<workload>.uplc + .compile_seconds) and read here,
+# like Plinth. Damp has no such build (see contracts/damp/*.blocked).
+PREBUILT_LANGS = ("moist", "damp", "scalus", "plutarch")
 LANG_BY_KEY = {lang.key: lang for lang in LANGS}
 
 
@@ -184,6 +194,82 @@ def compile_aiken(workload: str, out: Path, runs: int) -> Cell:
         cell.status, cell.note = "compile-error", dec.stderr.decode("utf-8", "replace")[-400:]
         return cell
     uplc.write_bytes(dec.stdout)
+    cell.uplc = str(uplc)
+    return cell
+
+
+def pebble_bin() -> Optional[str]:
+    env = os.environ.get("PEBBLE_BIN")
+    if env:
+        return env
+    local = HERE / "contracts" / "pebble" / "node_modules" / ".bin" / "pebble"
+    if local.is_file():
+        return str(local)
+    return shutil.which("pebble")
+
+
+def compile_pebble(workload: str, out: Path, runs: int) -> Cell:
+    """Pebble export-function validators: `pebble export` a one-file project,
+    then `pebble uplc pretty --canonical` the Flat output to textual UPLC."""
+    cell = Cell("pebble", workload)
+    src = HERE / "contracts" / "pebble" / f"{workload}.pebble"
+    if not src.is_file():
+        return missing_source(cell, src)
+    exe = pebble_bin()
+    if not exe:
+        cell.status = "not-built"
+        cell.note = ("pebble CLI not found: run `npm install` in contracts/pebble "
+                     "(pinned @harmoniclabs/pebble-cli 0.6.3) or put `pebble` on PATH")
+        return cell
+    uplc = out / f"pebble-{workload}.uplc"
+    for _ in range(runs):
+        project = out / f"pebble-{workload}-project"
+        if project.exists():
+            shutil.rmtree(project)
+        (project / "src").mkdir(parents=True)
+        shutil.copy(src, project / "src" / "index.pebble")
+        (project / "pebble.config.json").write_text(
+            '{"compilerVersion":">=0.4.3","entry":"./src/index.pebble",'
+            '"outDir":"./out","removeTraces":true}')
+        start = time.perf_counter()
+        proc, _secs = timed([exe, "export", "--function-name", f"{workload}_validator"],
+                            project)
+        flat = project / "out" / "out.flat"
+        if proc.returncode != 0 or not flat.is_file():
+            cell.status = "compile-error"
+            cell.note = (proc.stderr or proc.stdout).decode("utf-8", "replace")[-600:]
+            return cell
+        dec = subprocess.run([exe, "uplc", "pretty", "--canonical", "-i", str(flat)],
+                             capture_output=True, check=False)
+        cell.compile_s.append(time.perf_counter() - start)
+        if dec.returncode != 0:
+            cell.status, cell.note = "compile-error", dec.stderr.decode("utf-8", "replace")[-400:]
+            return cell
+        uplc.write_bytes(dec.stdout)
+    cell.uplc = str(uplc)
+    return cell
+
+
+def load_prebuilt(key: str, workload: str) -> Cell:
+    """Moist / Damp / Scalus / Plutarch: read textual UPLC built by
+    contracts/<key>/build.sh into out/ (override with <KEY>_OUT). A
+    contracts/<key>/<workload>.blocked file records not-expressible."""
+    cell = Cell(key, workload)
+    blocked = HERE / "contracts" / key / f"{workload}.blocked"
+    if blocked.is_file():
+        cell.status, cell.note = "not-expressible", blocked.read_text().strip()
+        return cell
+    outdir = Path(os.environ.get(f"{key.upper()}_OUT",
+                                 HERE / "contracts" / key / "out"))
+    uplc = outdir / f"{workload}.uplc"
+    if not uplc.is_file():
+        status = HERE / "contracts" / key / "BUILD_STATUS.txt"
+        cell.status = "not-built"
+        cell.note = status.read_text().strip() if status.is_file() else f"no prebuilt UPLC in {outdir}"
+        return cell
+    timing = outdir / f"{workload}.compile_seconds"
+    if timing.is_file():
+        cell.compile_s = [float(x) for x in timing.read_text().split()]
     cell.uplc = str(uplc)
     return cell
 
@@ -392,7 +478,8 @@ def build_report(cells: list, env: dict, runs: int, bin_dir=None) -> str:
     w(f"Median / min seconds over {runs} cold runs of the compile command. "
       "Aiken = `aiken build -t silent` of a one-validator project (stdlib type-check "
       "included, dependencies pre-fetched). CABOL-family = `<exe> compile SRC -o OUT`. "
-      "Plinth, when built, is the GHC plugin compile of its module.\n")
+      "Pebble = `pebble export` + canonical pretty. Prebuilt-UPLC languages "
+      "(Plinth/Moist/Scalus/Plutarch), when built, are their build-script compile times.\n")
     w("| Workload | " + " | ".join(l.label for l in langs) + " |")
     w("|---|" + "---|" * len(langs))
     for wk in WORKLOADS:
@@ -454,7 +541,10 @@ def build_report(cells: list, env: dict, runs: int, bin_dir=None) -> str:
     w("- **Wall time** is a different metric from on-chain cost and is affected by host "
       "load (§Environment); Aiken's figure includes type-checking against its stdlib, the "
       "CABOL-family figure is one frontend process.")
-    w("- **Plinth** is not measured; see §6. No Plinth number appears anywhere in this file.\n")
+    not_done = sorted({LANG_BY_KEY[c.lang].label for c in cells if c.status != "ok"})
+    if not_done:
+        w(f"- **Not measured:** {', '.join(not_done)} (see §6 for the exact reason). "
+          "No number for them appears anywhere in this file.\n")
     w("## 8. Artifact hashes (sha256 of the textual UPLC measured)\n")
     w("| Language | Workload | sha256 |")
     w("|---|---|---|")
@@ -494,8 +584,12 @@ def main() -> int:
         for wk in workloads:
             if lang.key == "aiken":
                 cell = compile_aiken(wk, args.out, args.runs)
+            elif lang.key == "pebble":
+                cell = compile_pebble(wk, args.out, args.runs)
             elif lang.key == "plinth":
                 cell = load_plinth(wk, args.out)
+            elif lang.key in PREBUILT_LANGS:
+                cell = load_prebuilt(lang.key, wk)
             else:
                 cell = compile_sibling(lang, wk, args.out, args.runs, args.bin_dir)
             if cell.status == "ok":

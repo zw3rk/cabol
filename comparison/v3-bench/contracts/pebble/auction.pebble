@@ -1,0 +1,170 @@
+// English auction (CU-005), spending validator, Pebble export-function idiom.
+//
+// Wire ABI (comparison/v3-bench/vectors.py):
+//   Datum    Constr 0 [seller, policy, token, minBid, deadline, topBid]
+//            topBid = SomeBid(Bid) (Constr 0) | NoBid (Constr 1)
+//   Redeemer PlaceBid { bidder, amount } (Constr 0) | Close (Constr 1 [])
+//   PlaceBid: bidder signed; validity upper bound finite and < deadline;
+//     NoBid: amount >= minBid / SomeBid: amount > prev and previous bidder
+//     paid >= prev amount; exactly one continuing output at the own script
+//     address holding >= amount lovelace and >= 1 auction token, whose inline
+//     datum equals the input datum with topBid = SomeBid(bidder, amount).
+//   Close: validity lower bound finite and >= deadline; SomeBid: seller or
+//     winner signed, seller paid >= winning amount, winner holds >= 1 token;
+//     NoBid: seller signed and holds >= 1 token.
+
+export struct Bid {
+    Bid {
+        bidder: PubKeyHash,
+        amount: int
+    }
+}
+
+export struct TopBid {
+    SomeBid { bid: Bid }
+    NoBid {}
+}
+
+export struct AuctionDatum {
+    AuctionDatum {
+        seller: PubKeyHash,
+        policy: PolicyId,
+        token: bytes,
+        minBid: int,
+        deadline: int,
+        topBid: TopBid
+    }
+}
+
+export struct AuctionRedeemer {
+    PlaceBid {
+        bidder: PubKeyHash,
+        amount: int
+    }
+    Close {}
+}
+
+function signedBy( tx: Tx, pkh: PubKeyHash ): boolean {
+    for( const s of tx.requiredSigners ) {
+        if( s == pkh ) return true;
+    }
+    return false;
+}
+
+function paidLovelace( tx: Tx, target: PubKeyHash ): int {
+    let total = 0;
+    for( const o of tx.outputs ) {
+        match o.address.payment {
+            when PubKey{ hash }: {
+                if( hash == target ) total = total + o.value.lovelaces();
+            }
+            when Script{ hash: _h }: {}
+        }
+    }
+    return total;
+}
+
+function paidTokens(
+    tx: Tx, target: PubKeyHash, policy: PolicyId, token: bytes
+): int {
+    let total = 0;
+    for( const o of tx.outputs ) {
+        match o.address.payment {
+            when PubKey{ hash }: {
+                if( hash == target ) {
+                    total = total + o.value.amountOf( policy, token );
+                }
+            }
+            when Script{ hash: _h }: {}
+        }
+    }
+    return total;
+}
+
+export function auction_validator( ctxData: data ): void {
+    const ctx = ctxData as ScriptContext;
+    const tx = ctx.tx;
+
+    const Spend{ ref: spendingRef, optionalDatum: optDatum } = ctx.purpose;
+    const Some{ value: datumData } = optDatum;
+    const datum = datumData as AuctionDatum;
+    const redeemer = ctx.redeemer as AuctionRedeemer;
+
+    if( redeemer is PlaceBid ) {
+        const PlaceBid{ bidder, amount } = redeemer;
+
+        assert signedBy( tx, bidder ) else "bidder must sign";
+
+        // Upper bound must be finite and strictly before the deadline.
+        const Finite{ n: upper } = tx.validityInterval.to.boundary;
+        assert upper < datum.deadline else "bid at or after deadline";
+
+        match datum.topBid {
+            when SomeBid{ bid: prev }: {
+                assert amount > prev.amount else "bid must outbid previous";
+                assert paidLovelace( tx, prev.bidder ) >= prev.amount
+                    else "previous bidder not refunded";
+            }
+            when NoBid{}: {
+                assert amount >= datum.minBid else "bid below minimum";
+            }
+        }
+
+        const Some{ value: ownInput } = tx.inputs.find(
+            i => i.ref == spendingRef
+        );
+        const ownAddr = ownInput.resolved.address;
+
+        // Exactly one continuing output at the own script address.
+        assert tx.outputs.filter( o => o.address == ownAddr ).length() == 1
+            else "exactly one continuing output required";
+        const Some{ value: cont } = tx.outputs.find(
+            o => o.address == ownAddr
+        );
+
+        assert cont.value.lovelaces() >= amount else "continuing underpaid";
+        assert cont.value.amountOf( datum.policy, datum.token ) >= 1
+            else "continuing missing auction token";
+
+        const InlineDatum{ datum: contData } = cont.datum;
+        const next = contData as AuctionDatum;
+        assert next.seller == datum.seller else "continuing seller changed";
+        assert next.policy == datum.policy else "continuing policy changed";
+        assert next.token == datum.token else "continuing token changed";
+        assert next.minBid == datum.minBid else "continuing minBid changed";
+        assert next.deadline == datum.deadline
+            else "continuing deadline changed";
+        match next.topBid {
+            when SomeBid{ bid: nb }: {
+                assert nb.bidder == bidder else "continuing bidder changed";
+                assert nb.amount == amount else "continuing amount changed";
+            }
+            when NoBid{}: {
+                assert false else "continuing top bid missing";
+            }
+        }
+    } else if( redeemer is Close ) {
+        // Lower bound must be finite and at or after the deadline.
+        const Finite{ n: lower } = tx.validityInterval.from.boundary;
+        assert lower >= datum.deadline else "close before deadline";
+
+        match datum.topBid {
+            when SomeBid{ bid: win }: {
+                assert signedBy( tx, datum.seller ) || signedBy( tx, win.bidder )
+                    else "seller or winner must sign close";
+                assert paidLovelace( tx, datum.seller ) >= win.amount
+                    else "seller underpaid at close";
+                assert paidTokens( tx, win.bidder, datum.policy, datum.token ) >= 1
+                    else "winner missing auction token at close";
+            }
+            when NoBid{}: {
+                assert signedBy( tx, datum.seller )
+                    else "seller must sign no-bid close";
+                assert paidTokens( tx, datum.seller, datum.policy, datum.token ) >= 1
+                    else "seller missing auction token at no-bid close";
+            }
+        }
+    } else {
+        assert false else "unknown redeemer";
+    }
+}

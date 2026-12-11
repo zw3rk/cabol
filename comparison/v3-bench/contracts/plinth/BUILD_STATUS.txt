@@ -13,3 +13,12 @@ Reproduce (each under timeout; repeat step 1 until exit 0, finished derivations 
  2. timeout 5400 nix develop path:$PWD -c ./build.sh   # out/<w>.uplc + out/<w>.compile_seconds (3 runs)
  3. (repo root) nix develop -c python3 comparison/v3-bench/run_bench.py --lang plinth --workload vesting --runs 1
 The follow-up store-warming `nix build` (started 20:41 KST) was stopped by the controller after ~5 min; no further attempt was made.
+
+ADDENDUM 2026-12-11 (v3-bench ecosystem expansion, bounded retry):
+Dry-run with cache.iog.io substituter accepted: "these 134 derivations will be built"
+(no binaries fetched for this plan; cf. 150 on 2026-12-07). Bounded attempt:
+`timeout 1500 nix build --accept-flake-config --max-jobs 4 --cores 2
+path:$PWD#devShells.aarch64-darwin.default` under host load ~29/10 CPUs expired
+at the 1500s timeout (exit 124, log /tmp/plinth-build-20261211.log); follow-up
+dry-run still reports 134 derivations to build. Status remains BLOCKED/not-built;
+no out/*.uplc exists. Repeat the reproduce steps when the host is idle.

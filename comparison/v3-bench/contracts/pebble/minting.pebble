@@ -1,0 +1,30 @@
+// Owner-gated single-token minting policy, Pebble export-function idiom.
+//
+// Wire ABI (comparison/v3-bench/vectors.py):
+//   Accept iff OWNER (28 bytes of 0x0a) signed and the own policy mints
+//   exactly {"TKN": 1} (foreign policies in the same mint are ignored).
+
+function signedBy( tx: Tx, pkh: PubKeyHash ): boolean {
+    for( const s of tx.requiredSigners ) {
+        if( s == pkh ) return true;
+    }
+    return false;
+}
+
+export function minting_validator( ctxData: data ): void {
+    const ctx = ctxData as ScriptContext;
+    const tx = ctx.tx;
+
+    const Mint{ policy } = ctx.purpose;
+
+    const owner = #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a;
+    assert signedBy( tx, owner ) else "owner must sign";
+
+    assert tx.mint.amountOf( policy, #544b4e ) == 1 else "must mint exactly 1 TKN";
+
+    // Exactly one token name under the own policy: amountOf(TKN)==1 with a
+    // single entry forces that entry to be TKN:1 (rejects extra-token R6).
+    const mintMap = tx.mint.toData() as ValueMap;
+    const Some{ value: tokens } = mintMap.lookup( policy );
+    assert tokens.length() == 1 else "own policy must mint exactly one token name";
+}

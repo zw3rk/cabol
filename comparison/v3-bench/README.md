@@ -1,16 +1,21 @@
-# v3-bench: seven-compiler Plutus V3 benchmark (Wave 3)
+# v3-bench: twelve-compiler Plutus V3 benchmark (Wave 3 + ecosystem expansion)
 
-Seven compilers, four workloads, one wire ABI, one evaluator.
+Twelve compilers, four workloads, one wire ABI, one evaluator.
 
 | Compiler | Source language | Contracts |
 |---|---|---|
 | Aiken 1.1.17 | Aiken | `contracts/aiken/validators/*.ak` |
-| Plinth (SOP + `asData`) | Haskell / PlutusTx | `contracts/plinth/src/*.hs` |
+| Plinth (SOP + `asData`) | Haskell / PlutusTx | `contracts/plinth/src/*.hs` (not-built, see its `BUILD_STATUS.txt`) |
 | CABOL | COBOL-85 | `contracts/cabol/*.cabol` |
 | PasCard | Wirthian Pascal | `contracts/pascard/*.pascard` |
 | AdaBasic | Structured BASIC | `contracts/adabasic/*.abas` |
 | Karda | APL/K3–K4 | `contracts/karda/*.karda` |
 | CardaLog | Edinburgh Prolog | `contracts/cardalog/*.clog` |
+| Pebble 0.6.3 | Pebble | `contracts/pebble/*.pebble` |
+| Moist | Lean 4 | `contracts/moist/Contracts/*.lean` (prebuilt UPLC, see its README) |
+| Damp | Lean 4 (Midnight) | not-expressible — no UPLC backend (`contracts/damp/*.blocked`) |
+| Scalus | Scala 3 | `contracts/scalus/src/main/scala/v3bench/*.scala` (prebuilt UPLC) |
+| Plutarch | Haskell | `contracts/plutarch/src/*.hs` (not-built, see its `BUILD_STATUS.txt`) |
 
 Workloads: **auction** (CU-005 English Auction), **vesting**, **escrow**,
 **minting**. `vectors.py` is the single source of truth for the wire ABI
@@ -60,6 +65,14 @@ ambient `PATH` may find an older defective `pluc`.
 Plinth is built separately (see `contracts/plinth/README.md` and
 `contracts/plinth/BUILD_STATUS.txt`); `run_bench.py` reads its textual UPLC
 from `contracts/plinth/out/<workload>.uplc` (override with `PLINTH_OUT`).
+
+Ecosystem compilers (same pattern): Pebble is compiled directly by
+`run_bench.py` (`contracts/pebble`, `npm install` for the pinned CLI);
+Moist and Scalus are built by their `build.sh` scripts into
+`contracts/<lang>/out/<workload>.uplc` (`MOIST_OUT` / `SCALUS_OUT`
+override); Damp reports `not-expressible` from `contracts/damp/*.blocked`;
+Plutarch reads `contracts/plutarch/out/` (`PLUTARCH_OUT`) and currently
+reports `not-built` from its `BUILD_STATUS.txt`.
 
 ## Files
 

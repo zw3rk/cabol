@@ -5,3 +5,11 @@ contracts/aiken/build/
 contracts/aiken/plutus.json
 contracts/plinth/out/
 contracts/plinth/dist-newstyle/
+# ecosystem compilers: local toolchains / build caches (sources stay tracked)
+node_modules/
+.lake/
+target/
+vendor/
+dist-newstyle/
+contracts/scalus/project/project/
+contracts/plutarch/.stack-work/
