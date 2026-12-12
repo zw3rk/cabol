@@ -1955,29 +1955,56 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       in
       let payee_b = as_bytes_expr sp payee in
       let one = IR.EInt (Z.one, sp) and zero = IR.EInt (Z.zero, sp) in
-      let paid_sum pol_e nm_e =
+      (* Sum one asset over outputs paid to [payee] by raw Data-key
+         lookup in each output's Value map, mirroring the legacy
+         [value_of_asset_lookup]: a non-bytes policy/token key simply
+         never matches (absent reads 0), it does not fault. *)
+      let paid_sum pol_d nm_d =
         fold_ledger_pred sp IR.TxOutputs
           (fun elem ->
             IR.ETxOutProj (IR.OutPaysPkh payee_b, IR.EVar (elem, sp), sp))
           (fun elem acc ->
+            let out_val =
+              IR.ETxOutProj (IR.OutValueData, IR.EVar (elem, sp), sp)
+            in
+            let outer_map =
+              IR.EUnop (IR.DecodeData raw_ty, out_val, sp)
+            in
+            let innerv = fresh "vgov" and qv = fresh "vgqv" in
+            let inner_map =
+              IR.EUnop (IR.DecodeData raw_ty, IR.EVar (innerv, sp), sp)
+            in
             let amt =
-              IR.ETxOutProj
-                (IR.OutAsset { policy = pol_e; token = nm_e },
-                 IR.EVar (elem, sp), sp)
+              IR.EMatchVariant
+                (IR.EMapLookup (outer_map, pol_d, sp),
+                 [ { IR.arm_tag = 0;
+                     IR.binders = [ (innerv, IR.TOpaqueData) ];
+                     IR.arm_body =
+                       IR.EMatchVariant
+                         (IR.EMapLookup (inner_map, nm_d, sp),
+                          [ { IR.arm_tag = 0;
+                              IR.binders = [ (qv, IR.TOpaqueData) ];
+                              IR.arm_body =
+                                IR.EUnop (IR.UnIData, IR.EVar (qv, sp), sp) };
+                            { IR.arm_tag = 1; IR.binders = [];
+                              IR.arm_body = zero } ], sp) };
+                   { IR.arm_tag = 1; IR.binders = []; IR.arm_body = zero } ],
+                 sp)
             in
             IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp))
       in
       let oacc = fresh "vgacc" and opol = fresh "vgpol" and oinn = fresh "vginn" in
       let inner_fold =
         let iacc = fresh "vgiacc" and itok = fresh "vgtok" and iqty = fresh "vgqty" in
-        let pol_b = IR.EUnop (IR.UnBData, IR.EVar (opol, sp), sp) in
-        let tok_b = IR.EUnop (IR.UnBData, IR.EVar (itok, sp), sp) in
         let qty_i = IR.EUnop (IR.UnIData, IR.EVar (iqty, sp), sp) in
         let body =
           IR.EIf
             (IR.EBinop (IR.Eq, IR.EVar (iacc, sp), one, sp),
              IR.EIf
-               (IR.EBinop (IR.Lte, qty_i, paid_sum pol_b tok_b, sp), one, zero, sp),
+               (IR.EBinop
+                  (IR.Lte, qty_i,
+                   paid_sum (IR.EVar (opol, sp)) (IR.EVar (itok, sp)), sp),
+                one, zero, sp),
              zero, sp)
         in
         IR.EMapFold

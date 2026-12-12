@@ -145,6 +145,17 @@ def cases():
     yield ("sc-inner-fail-then-badqty",
            Map(((B(POL), Map(((B(b"AAA"), I(10)), (B(TOK), B(b"x"))))),)),
            [out(PAYEE, 0)], "reject")
+    # Non-bytes keys never match an output asset (absent reads 0), so a
+    # zero quantity passes and a positive one cleanly rejects.
+    yield ("nonbytes-policy-qty0",
+           Map(((I(5), Map(((B(TOK), I(0)),))),)),
+           [out(PAYEE, 1000, [(POL, TOK, 5)])], "accept")
+    yield ("nonbytes-policy-qty1",
+           Map(((I(5), Map(((B(TOK), I(1)),))),)),
+           [out(PAYEE, 1000, [(POL, TOK, 5)])], "reject")
+    yield ("nonbytes-token-qty0",
+           Map(((B(POL), Map(((I(7), I(0)),))),)),
+           [out(PAYEE, 1000, [(POL, TOK, 5)])], "accept")
 
 
 def category(run):
