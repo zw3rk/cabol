@@ -14,6 +14,9 @@
       fallback iff it is nonempty, every code is [fallback_code], and
       no message wraps an internal validation failure. Anything else
       is a distinct [Cir_other_error] outcome and fails the sweep;
+    - all legacy-accepted corpus units must now lower, including units
+      with no runtime battery. The wider contract tests may still refuse
+      unsupported constructs explicitly;
     - everything else must lower and pass [Cardano_ir.validate]
       (a lowered-but-invalid program fails the sweep);
     - a parse failure fails the sweep: with the CLI copybook path the
@@ -154,7 +157,7 @@ let classify file : outcome =
                    (diag_summary diags)))
       | Error diags -> classify_cir legacy (Error diags))
 
-let sweep label files : unit =
+let sweep ?(require_lowered = false) label files : unit =
   let counts = ref (0, 0, 0, 0, 0, 0, 0) in
   let bad = ref [] in
   let fallback_index = ref [] in
@@ -245,7 +248,13 @@ let sweep label files : unit =
           legacy-rejected program, non-fallback CIR error, or invalid \
           lowered IR):\n%s"
          label (String.concat "\n" bad_msgs))
-    [] bad_msgs
+    [] bad_msgs;
+  if require_lowered then begin
+    assert_equal ~msg:(label ^ ": fallback on legacy-accepted corpus source")
+      ~printer:string_of_int 0 n_fallback;
+    assert_bool (Printf.sprintf "%s: only %d corpus sources validated" label n_lowered)
+      (n_lowered >= 154)
+  end
 
 let test_bench_lower _ctx =
   let label = "comparison/v3-bench/contracts/cabol" in
@@ -279,7 +288,7 @@ let test_corpus_sweep _ctx =
   let dir =
     Filename.concat project_root "examples/corpus-idiomatic/cardano-2026-08-29"
   in
-  sweep label (list_cabol_files label dir)
+  sweep ~require_lowered:true label (list_cabol_files label dir)
 
 (** Negative self-tests: the classification must not silently absorb a
     non-fallback CIR error as a fallback (review #10), an empty
