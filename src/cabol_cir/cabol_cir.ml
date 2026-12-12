@@ -1982,6 +1982,7 @@ and function_value (env : env) (fname : string) (args : operand list)
     | "COUNT-TX-OUTPUTS-AT-SCRIPT-WITH-ASSET"
     | "COUNT-TX-INPUTS-AT-SCRIPT-WITH-ASSET" | "VALUE-ENTRY-COUNT" ) as fname ->
       intrinsic_value env fname args loc
+  | "COUNT-SIGNATURES-IN" -> intrinsic_value env fname args loc
   | "INTEGER-TO-BYTESTRING" -> intrinsic_value env "integer-to-bytestring" args loc
   | _ when String.starts_with ~prefix:"BLS12-381-" (upper fname) ->
       intrinsic_value env
@@ -2458,9 +2459,25 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
                 "CBL-CIR: map key not found" (fun x -> x) in
       { oexpr = e; oty = IR.TOpaqueData; oscale = 0 }
   | "COUNT-SIGNATURES-IN" ->
-      need 1;
-      let v = List.nth vals 0 in
-      { oexpr = IR.EListLen (v.oexpr, sp); oty = IR.TInt; oscale = 0 }
+      (* Count enabled claims, not signatories. An enabled claim with
+         no matching signer rejects, even if the threshold is zero. *)
+      let zero = IR.EInt (Z.zero, sp) and one = IR.EInt (Z.one, sp) in
+      let signers =
+        IR.EUnop (IR.DecodeData (IR.TList IR.TOpaqueData),
+          encode_data (IR.ETxSignatories sp) (IR.TList IR.TBytes) sp, sp)
+      in
+      let rec count = function
+        | [] -> zero
+        | present :: signer :: rest ->
+            let enabled = IR.EBinop (IR.Eq, as_int_value present 0 loc, one, sp) in
+            let signed = IR.EListMem (data_of_oval signer sp, signers, sp) in
+            let checked = IR.EIf (signed, one,
+              IR.EReject (IR.TInt, "CBL-CIR: signature not found", sp), sp) in
+            IR.EBinop (IR.Add, IR.EIf (enabled, checked, zero, sp), count rest, sp)
+        | _ -> fallback loc "COUNT-SIGNATURES-IN requires present/signer pairs"
+      in
+      if vals = [] then fallback loc "COUNT-SIGNATURES-IN requires present/signer pairs";
+      { oexpr = count vals; oty = IR.TInt; oscale = 0 }
   | "BLS12_381_G1_ADD" ->
       need 2;
       { oexpr = IR.EBinop (IR.BlsG1Add, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBlsG1; oscale = 0 }

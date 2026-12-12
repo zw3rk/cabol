@@ -176,6 +176,23 @@ def sources(template):
                ACCEPT ELSE REJECT BECAUSE "nested exit" END-IF."""
     yield "exit-nested", prefix, body, [(inputs[0][0], True)]
 
+    signers = prefix.replace("       LINKAGE SECTION.", """       01 WS-SIGNER PIC X(28) VALUE "aaaaaaaaaaaaaaaaaaaaaaaaaaaa".
+       01 WS-SKIP PIC X(28) VALUE "bbbbbbbbbbbbbbbbbbbbbbbbbbbb".
+       LINKAGE SECTION.""")
+    checks = []
+    for sigs in ([], [b"b" * 28], [b"a" * 28], [b"b" * 28, b"a" * 28]):
+        ctx = V.ctx(inputs=[V.txin(V.txout(V.addr_script(V.SCRIPT_HASH), 5000))],
+                    rng=C.interval_closed_from(1), sigs=sigs,
+                    redeemer=C.Constr(0, ()), info=V.spending(C.Constr(0, ())))
+        checks.append((C.render_arg(ctx), b"a" * 28 in sigs))
+    for kind, count in [
+        ("call", 'CALL "count-signatures-in" USING 1 WS-SIGNER 0 WS-SKIP RETURNING WS-SUM'),
+        ("function", 'COMPUTE WS-SUM = FUNCTION COUNT-SIGNATURES-IN(1, WS-SIGNER, 0, WS-SKIP)'),
+    ]:
+        body = count + """
+           IF WS-SUM = 1 ACCEPT ELSE REJECT BECAUSE "count" END-IF."""
+        yield "signatures-" + kind, signers, body, checks
+
     # The inner paragraph must return its write through the wrapper, even
     # though the only reader is a later call in the outer paragraph.
     body = """PERFORM WRAPPER.
