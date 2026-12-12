@@ -130,6 +130,16 @@ def sources(template):
         checks.append((C.render_arg(ctx), n == 1))
     yield "singleton", seq, body, checks
 
+    for start, final, total in [(1, 3, 3), (7, 7, 0)]:
+        body = f"""PERFORM VARYING WS-IDX FROM {start} BY 1
+               UNTIL WS-IDX > 5 OR WS-SUM = 3
+               IF WS-IDX > 2 REJECT BECAUSE "late" END-IF
+               ADD WS-IDX TO WS-SUM
+           END-PERFORM
+           IF WS-SUM = {total} AND WS-IDX = {final}
+               ACCEPT ELSE REJECT BECAUSE "exit" END-IF."""
+        yield f"until-or-{start}", prefix, body, [(inputs[0][0], True)]
+
     # The inner paragraph must return its write through the wrapper, even
     # though the only reader is a later call in the outer paragraph.
     body = """PERFORM WRAPPER.

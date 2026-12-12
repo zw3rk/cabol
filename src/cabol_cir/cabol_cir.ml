@@ -3194,8 +3194,14 @@ and perform_varying_ss (env : env) (varying : identifier)
     | AEOperand (OpIdentifier id) -> String.equal (canon id) varying_canon
     | _ -> false
   in
+  (* The left disjunct still proves a finite range. The right
+     disjunct may stop the loop earlier and reads the current state. *)
+  let limit, stop = match until.node with
+    | CondOr (limit, stop) -> limit, Some stop
+    | _ -> until, None
+  in
   let bound_ae, inclusive =
-    match until.node with
+    match limit.node with
     | CondCompare (lhs, op, rhs) ->
         if is_varying_ae lhs && not (is_varying_ae rhs) then
           (rhs,
@@ -3269,32 +3275,10 @@ and perform_varying_ss (env : env) (varying : identifier)
           IR.EBinop (IR.Div, IR.EBinop (IR.Sub, bv, fv, sp), sv, sp), one, sp), sp)
   in
   let init_env = vals_set env varying (fv, IR.TInt, 0) in
-  let _proj_names = List.map (fun _ -> fresh "vp") mods in
+  let current = loop_env
+    { env with live_after = mods @ body_reads_v @ env.live_after } mods acc sp in
   let env_body =
-    let base =
-      { env with at_top = false; tail_ok = false;
-        live_after = mods @ body_reads_v @ env.live_after }
-    in
-    match mods with
-    | [] -> base
-    | [ m ] ->
-        let leaf2 =
-          match find_ws env.ctx m with Some l -> l | None -> failwith "join mod"
-        in
-        vals_set base m (IR.EVar (acc, sp), leaf2.wty, leaf2.wscale)
-    | _ ->
-        List.fold_left2
-          (fun e m n ->
-            let leaf2 =
-              match find_ws env.ctx m with Some l -> l | None -> failwith "join mod"
-            in
-            let i = List.find_index (String.equal m) mods |> Option.get in
-            ignore n;
-            vals_set e m (IR.EProject (IR.EVar (acc, sp), i, sp), leaf2.wty, leaf2.wscale))
-          base mods _proj_names
-  in
-  let env_body =
-    vals_set env_body varying
+    vals_set current varying
       (IR.EBinop (IR.Add, fv,
          IR.EBinop (IR.Mul, IR.EVar (idxv, sp), sv, sp), sp), IR.TInt, 0)
   in
@@ -3309,6 +3293,14 @@ and perform_varying_ss (env : env) (varying : identifier)
         build_join e2 mods sp
     in
     with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty body cont_join)
+  in
+  let body_e =
+    match stop with
+    | None -> body_e
+    | Some c ->
+        (* Freeze the complete state, including the exit index. Reading
+           the predicate from this state keeps it true on later steps. *)
+        IR.EIf (cond_value current c, IR.EVar (acc, sp), body_e, sp)
   in
   let loop =
     IR.EForRange ({ IR.for_lo = zero; IR.for_hi = trips;
