@@ -131,8 +131,10 @@ let test_other_claims _ =
        result.B.replay_input_failures)
 
 let test_upstream_vectors _ =
+  (* Vendored byte-identical from the deleted captured/ dossier
+     (blob 77053a7fa9af, pre-618c0ebb16); see fixtures/ in this dir. *)
   let reference = Yojson.Safe.from_file
-    "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/upstream-aligned-2026-10-13/cabol-midnight-oracle-aligned.json" in
+    "test/midnight_map_transcript/fixtures/cabol-midnight-oracle-aligned.json" in
   let cases = match path reference ["cases"] with `List xs -> xs | _ -> assert_failure "oracle cases" in
   assert_equal ~msg:"independent upstream vector count" 12 (List.length cases);
   List.iter (fun case ->

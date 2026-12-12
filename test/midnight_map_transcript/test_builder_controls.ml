@@ -28,8 +28,10 @@ let map_read_fixture () =
   (ir, Cabol_midnight.Backend.midnight_abi_json
          ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir)
 
+(* Vendored byte-identical from the deleted captured/ dossier
+   (blob 03fbed2966e9, pre-618c0ebb16); see fixtures/ in this dir. *)
 let capture_path =
-  "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/asymmetric-c1-2026-10-13/transcript.json"
+  "test/midnight_map_transcript/fixtures/asymmetric-c1-transcript.json"
 
 let capture () = Yojson.Safe.from_string (read_file capture_path)
 
