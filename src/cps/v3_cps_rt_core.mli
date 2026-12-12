@@ -83,7 +83,10 @@ type lookup_names = {
 type lookup_fn =
   var -> term -> (unit -> var) -> (var -> term) -> (unit -> term) -> term
 
+(* [equal] compares an entry key to the captured search key and passes a
+   Boolean variable to its continuation. The default uses equalsData. *)
 val lookup_map :
+  ?equal:(var -> (var -> term) -> term) ->
   ops ->
   lookup_names ->
   found_var:(unit -> var) ->

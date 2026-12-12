@@ -49,8 +49,8 @@ let lookup_names ~fresh =
     matched = (fun () -> fresh "eq");
   }
 
-let lookup_map ops ~names ~found_var ~pairs ~key on_found on_absent =
-  Core.lookup_map ops names ~found_var ~pairs:pairs ~key:key on_found
+let lookup_map ?equal ops ~names ~found_var ~pairs ~key on_found on_absent =
+  Core.lookup_map ?equal ops names ~found_var ~pairs:pairs ~key:key on_found
     on_absent
 
 let asset_qty_inner ops ~lookup ~pairs ~name ~found_var ~amount ~yield

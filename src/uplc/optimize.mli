@@ -225,6 +225,7 @@ val factor_lovelace_per_byte : float
 (** Pinned script-byte price (44 lovelace per byte). *)
 
 val optimize_at_level :
+  ?data_roundtrips:bool ->
   Cabol_common.Optimization_level.t ->
   Uplc_ast.term ->
   Uplc_ast.term

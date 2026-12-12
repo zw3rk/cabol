@@ -773,8 +773,9 @@ let compile_once ?requested_optimization (config : Backend_config.t)
                     ~finally:Cabol_uplc.Optimize.clear_span_keeper_decls
                     (fun () ->
                       let level_term =
-                        Cabol_uplc.Optimize.optimize_at_level optimization
-                          uplc_prog.term
+                        Cabol_uplc.Optimize.optimize_at_level
+                          ~data_roundtrips:(language_id = Some "cardano-ir")
+                          optimization uplc_prog.term
                       in
                       ( level_term,
                         Cabol_uplc.Optimize.ensure_encodable_depth

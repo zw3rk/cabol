@@ -287,6 +287,8 @@ type env = {
   (* Payload of a successful, strict field read. Keep the original
      Maybe binding for IS OMITTED and qualified ScriptInfo reads. *)
   datum_rec : string option;
+  (* Only a successful entry guard dominates every paragraph call. *)
+  entry_datum : string option;
   redeemer_var : string option;
   length_sources : (string * IR.expr) list;
   arr_cache : (string * (IR.expr * IR.ty * int)) list ref;
@@ -2552,6 +2554,13 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
     IR.EUnop (IR.DecodeData ty, data_of_oval m sp, sp)
   in
   let lookup m k = IR.EMapLookup (raw_map m, data_of_oval k sp, sp) in
+  (* Direct indexing exposes constant offsets and elides the dynamic
+     negative-index branch without changing the out-of-range arm. *)
+  let field_helper name =
+    match as_int_value (List.nth vals 1) 0 loc with
+    | IR.EInt (n, _) when Z.sign n >= 0 -> None
+    | _ -> List.assoc_opt name env.ctx.helpers
+  in
   let data_field (d : oval) (idx : oval) (conv : IR.expr -> oval) : oval =
     let data = data_of_oval d sp in
     let fields = IR.EUnop (IR.UnConstrFields, data, sp) in
@@ -2668,7 +2677,7 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
         oty = IR.TOpaqueData; oscale = 0 }
   | "DATA-CONSTR-FIELD-DATA" ->
       need 2;
-      (match List.assoc_opt "DATA-CONSTR-FIELD-DATA" env.ctx.helpers with
+      (match field_helper "DATA-CONSTR-FIELD-DATA" with
        | Some fn ->
            { oexpr = IR.ECall (fn, [ data_of_oval (List.nth vals 0) sp;
                                      as_int_value (List.nth vals 1) 0 loc ], sp);
@@ -2678,7 +2687,7 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
              (fun e -> { oexpr = e; oty = IR.TOpaqueData; oscale = 0 }))
   | "DATA-CONSTR-FIELD-BYTES" ->
       need 2;
-      (match List.assoc_opt "DATA-CONSTR-FIELD-BYTES" env.ctx.helpers with
+      (match field_helper "DATA-CONSTR-FIELD-BYTES" with
        | Some fn ->
            { oexpr = IR.EUnop (IR.UnBData,
                         IR.ECall (fn, [ data_of_oval (List.nth vals 0) sp;
@@ -2689,7 +2698,7 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
              (fun e -> { oexpr = IR.EUnop (IR.UnBData, e, sp); oty = IR.TBytes; oscale = 0 }))
   | "DATA-CONSTR-FIELD-INT" ->
       need 2;
-      (match List.assoc_opt "DATA-CONSTR-FIELD-INT" env.ctx.helpers with
+      (match field_helper "DATA-CONSTR-FIELD-INT" with
        | Some fn ->
            { oexpr = IR.EUnop (IR.UnIData,
                         IR.ECall (fn, [ data_of_oval (List.nth vals 0) sp;
@@ -4824,7 +4833,8 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
        if tail_mode_m || restructure_m then IR.EMatchVariant (scrut.oexpr, match_arms, sp)
        else rebind_ss env mods (IR.EMatchVariant (scrut.oexpr, match_arms, sp)) cont sp
    | _ ->
-       let data = data_of_oval scrut sp in
+       let value = fresh "escrut" in
+       let data = IR.EVar (value, sp) in
        let tag_v = fresh "etag" and fields_v = fresh "efields" in
        let tag_e = IR.EVar (tag_v, sp) in
        let fields = IR.EVar (fields_v, sp) in
@@ -4885,10 +4895,11 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
          if tail_mode_m || restructure_m then joined
          else rebind_ss env mods joined cont sp
        in
-       IR.ELet (fields_v, IR.TList IR.TOpaqueData,
-                IR.EUnop (IR.UnConstrFields, data, sp),
-                IR.ELet (tag_v, IR.TInt, IR.EUnop (IR.UnConstrTag, data, sp),
-                         result, sp), sp))
+       IR.ELet (value, IR.TOpaqueData, data_of_oval scrut sp,
+         IR.ELet (fields_v, IR.TList IR.TOpaqueData,
+                  IR.EUnop (IR.UnConstrFields, data, sp),
+                  IR.ELet (tag_v, IR.TInt, IR.EUnop (IR.UnConstrTag, data, sp),
+                           result, sp), sp), sp))
 
 and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
@@ -4947,6 +4958,11 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
             | Some (e, _, _) -> e
             | None -> IR.EUnit sp)
           arg_leaves
+      in
+      let args =
+        match env.entry_datum with
+        | Some v -> IR.EVar (v, sp) :: args
+        | None -> args
       in
       rebind_ss env mods (IR.ECall (fn_name, args, sp)) cont sp
   | PerformThru _ -> fallback loc "PERFORM THRU range"
@@ -5446,7 +5462,7 @@ let rec default_for_ty (sp : IR.span) (ty : IR.ty) (loc : Ast.loc) : IR.expr =
 
 let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
   let dummy_env =
-    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; datum_var = None; datum_rec = None; redeemer_var = None; length_sources = []; arr_cache = ref []; ret_build = None }
+    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; datum_var = None; datum_rec = None; entry_datum = None; redeemer_var = None; length_sources = []; arr_cache = ref []; ret_build = None }
   in
   let rec find_value2 (entries : data_entry node list) =
     match entries with
@@ -5549,6 +5565,20 @@ let lower_program ?(source_path = "") (prog : program) :
       | [] -> dummy_loc
     in
     let sp0 = sp_of dummy_loc in
+    let main_stmts = entry_stmts prog.procedure.node.paragraphs in
+    (* A leading absence guard is a strict match on the optional datum.
+       The Some arm has already decoded the payload. Thread it through
+       PERFORMs, retaining wire reads for qualified ScriptInfo fields.
+       Later or conditional guards cannot establish this invariant. *)
+    let guard =
+      match main_stmts, ctx.pieces.datum with
+      | { node = IfStmt { condition = { node = CondIdentifier (cn, field); loc };
+                          then_stmts = [{ node = RejectStmt msg; loc = rloc }];
+                          else_stmts = None; _ }; _ } :: rest, Some dn
+        when upper cn = "OMITTED" && same_name dn field && optional_datum ctx ->
+          Some (sp_of loc, sp_of rloc, Option.value ~default:"REJECT" msg, rest)
+      | _ -> None
+    in
     let fns =
       List.map
         (fun (p : paragraph node) ->
@@ -5583,10 +5613,14 @@ let lower_program ?(source_path = "") (prog : program) :
             | Some rd -> reads_any (desc_leaf_names rd) para_reads
             | None -> false
           in
+          let entry_datum = Option.map (fun _ -> fresh "payload") guard in
+          let datum_rec = Option.map (fun _ -> fresh "record") entry_datum in
+          let use_datum = use_datum && Option.is_none entry_datum in
           let env0 : env =
             { ctx; vals = vals0; in_fn = true; para = Some p.node.name;
               at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = mods;
-              datum_var = (if use_datum then Some datum_name else None); datum_rec = None;
+              datum_var = (if use_datum then Some datum_name else None);
+              datum_rec; entry_datum;
               redeemer_var = (if use_redeemer then Some redeemer_name else None);
               length_sources = []; arr_cache = ref [];
               ret_build = Some (fun e -> build_join e mods sp0) }
@@ -5602,13 +5636,22 @@ let lower_program ?(source_path = "") (prog : program) :
                          IR.ERedeemer (ctx.redeemer_shape_ty, sp0), body0, sp0)
               else body0
             in
-            if use_datum then
+            match entry_datum, datum_rec with
+            | Some v, Some r ->
+                IR.ELet (r, ctx.datum_shape_ty, IR.EVar (v, sp0), b, sp0)
+            | _ when use_datum ->
               IR.ELet (datum_name, purpose_payload_ty ctx,
                        purpose_payload ctx sp0, b, sp0)
-            else b
+            | _ -> b
+          in
+          let params = List.map2 (fun leaf pn -> (pn, leaf.wty)) param_leaves param_names in
+          let params =
+            match entry_datum with
+            | Some v -> (v, ctx.datum_shape_ty) :: params
+            | None -> params
           in
           { IR.fn_name = p.node.name;
-            IR.fn_params = List.map2 (fun leaf pn -> (pn, leaf.wty)) param_leaves param_names;
+            IR.fn_params = params;
             IR.fn_return = ret_ty;
             IR.fn_body = body;
             IR.fn_span = sp_of p.loc })
@@ -5670,9 +5713,6 @@ let lower_program ?(source_path = "") (prog : program) :
            | _ -> failwith "internal: unknown helper fn")
     in
     let fns = fns @ helper_fns in
-    let main_stmts =
-      entry_stmts prog.procedure.node.paragraphs
-    in
     let body =
       let init_names = List.map (fun _ -> fresh "init") ctx.ws in
       let vals0 =
@@ -5696,12 +5736,27 @@ let lower_program ?(source_path = "") (prog : program) :
       let env0 : env =
         { ctx; vals = vals0; in_fn = false; para = None; at_top = true;
           tail_ok = true; exit_ok = true; inline_stack = []; live_after = [];
-          datum_var = (if use_datum then Some datum_name else None); datum_rec = None;
+          datum_var = (if use_datum then Some datum_name else None);
+          datum_rec = None; entry_datum = None;
           redeemer_var = (if use_redeemer then Some redeemer_name else None);
           length_sources = []; arr_cache = ref [];
           ret_build = None }
       in
-      let main_e = stmts_ss env0 IR.TUnit main_stmts (fun _ -> IR.EUnit sp0) in
+      let run env ss = stmts_ss env IR.TUnit ss (fun _ -> IR.EUnit sp0) in
+      let main_e =
+        match guard with
+        | None -> run env0 main_stmts
+        | Some (sp, rloc, msg, rest) ->
+            let v = fresh "payload" in
+            let r = fresh "record" in
+            let env = { env0 with datum_rec = Some r; entry_datum = Some v } in
+            IR.EMatchVariant (bound_payload env0 sp,
+              [{ IR.arm_tag = 0; binders = [(v, ctx.datum_shape_ty)];
+                 arm_body = IR.ELet (r, ctx.datum_shape_ty, IR.EVar (v, sp),
+                                     run env rest, sp) };
+               { IR.arm_tag = 1; binders = [];
+                 arm_body = IR.EReject (IR.TUnit, msg, rloc) }], sp)
+      in
       let with_inits =
         List.fold_right2
           (fun leaf n acc ->

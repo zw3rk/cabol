@@ -16,7 +16,7 @@ let factor_flat_bits = Factor_model.factor_flat_bits
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
     fbprelude, factor, factorfree, pv11case, pv11drop, pv11pair, pv11list,
-    lazycase, choosedata, beta2, totprec.
+    lazycase, choosedata, beta2, totprec, data-roundtrip.
     [factorfree] is not a pass: it only falls the final factoring back
     to exact free-name identity grouping (the pre-round-2 behavior), so
     a disabled run reproduces the old pins exactly.
@@ -1692,6 +1692,31 @@ and map_case_branch env scrut try_node branch =
           | _ -> map_with_env env try_node branch)
       | _ -> map_with_env env try_node branch)
   | _ -> map_with_env env try_node branch
+
+(** The input of an encode/decode pair is still evaluated exactly once.
+    Only cancel when its *native* type is known. In particular, do not
+    erase a decoder applied to arbitrary Data, or infer the list element
+    type from a bare variable. *)
+let cancel_data_roundtrips term =
+  let attempt env node =
+    match node with
+    | Apply (decode, encoded) ->
+        (match snd (strip_outer_loc encoded) with
+        | Apply (encode, x) ->
+            let input =
+              match forced_builtin_head decode, forced_builtin_head encode with
+              | Some (UnListData, 0), Some (ListData, 0) -> Some (SList (Some SData))
+              | Some (UnIData, 0), Some (IData, 0) -> Some SInt
+              | Some (UnBData, 0), Some (BData, 0) -> Some SBS
+              | _ -> None
+            in
+            (match input with
+            | Some t when typeof_env env x = Some t -> Some x
+            | _ -> None)
+        | _ -> None)
+    | _ -> None
+  in
+  map_with_env [] attempt term
 
 (** A condition known to evaluate to a Bool: bool constants and
     saturated Bool-returning builtin applications as before, plus
@@ -6175,7 +6200,7 @@ let note_uplc_pass name term =
     except the final factoring pass, so other O3 savings cannot mask a
     factoring fee regression (round 5: the full-O3 comparisons are
     paired factor-disabled versus enabled). *)
-let optimize_o3_term ~factor ?depth_guard term =
+let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
   (* Depth-guarded tail (depth-rescue rung of [ensure_encodable_depth]):
      when [depth_guard] is supplied (the [depth_fits] predicate), a tail
      shaping pass that would push a fitting term over the encodable
@@ -6727,6 +6752,9 @@ let optimize_o3_term ~factor ?depth_guard term =
        lower). The beta2 round below closes it: one beta_reduce plus
        dead-binding cleanup right after pv11list (see
        DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT). *)
+    |> (if data_roundtrips then
+          timed ~round:0 "data-roundtrip" (gate "data-roundtrip" cancel_data_roundtrips)
+        else Fun.id)
     |> timed ~round:0 "choosedata" (gate "choosedata" choosedata_kind_test)
     |> note_uplc_pass "o3-choosedata"
     |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
@@ -6979,7 +7007,7 @@ let ensure_encodable_depth ?(allow_outline = false) ?pre_opt term =
     else rescue ()
 
 (** Apply optimizations based on level *)
-let optimize_at_level level term =
+let optimize_at_level ?(data_roundtrips = false) level term =
   match level with
   | Cabol_common.Optimization_level.O0 ->
       term  (* No optimizations *)
@@ -7005,4 +7033,4 @@ let optimize_at_level level term =
       |> note_uplc_pass "o2-constfold"
       |> eliminate_dead_bindings_fixpoint
       |> note_uplc_pass "o2-deadbind2"
-  | Cabol_common.Optimization_level.O3 -> optimize_o3_term ~factor:true term
+  | Cabol_common.Optimization_level.O3 -> optimize_o3_term ~data_roundtrips ~factor:true term

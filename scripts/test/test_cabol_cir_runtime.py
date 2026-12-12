@@ -91,6 +91,50 @@ def sources(template):
         checks.append((C.render_arg(ctx), tag == 3 and n == 42))
     yield "match-optional-payload", raw, body, checks
 
+    # A leading absence rejection dominates both PERFORM calls. A
+    # qualified read still sees the Maybe cell, a bare read its payload.
+    body = """IF D-DATUM IS OMITTED REJECT BECAUSE "missing" END-IF
+           PERFORM READ-CELL
+           IF WS-SUM NOT = 42 REJECT BECAUSE "cell" END-IF
+           PERFORM READ-PAYLOAD
+           IF WS-SUM = 42 ACCEPT ELSE REJECT BECAUSE "payload" END-IF.
+       READ-CELL.
+           CALL "data-constr-field-int" USING D-DATUM OF SCRIPT-INFO 0
+               RETURNING WS-SUM.
+       READ-PAYLOAD.
+           CALL "data-as-integer" USING D-DATUM RETURNING WS-SUM."""
+    yield "guarded-payload", raw, body, [
+        (C.render_arg(V.ctx(inputs=[], rng=C.interval_closed_from(1),
+                            redeemer=C.Constr(0, ()),
+                            info=C.spending_script_info(b"a" * 32, 0, datum))),
+         datum == C.i(42))
+        for datum in (None, C.i(42), C.i(41), C.b(b"x"))]
+
+    # Value lookup compares byte keys, preserving the first match and
+    # skipping non-byte keys exactly as equalsData did. A malformed
+    # matching value must still reject even when a later value is valid.
+    assets = prefix.replace("       LINKAGE SECTION.", """       01 WS-EMPTY PIC X(1) VALUE x"".
+       LINKAGE SECTION.""")
+    body = """CALL "value-of-nth-output-asset"
+               USING WS-IDX WS-EMPTY WS-EMPTY RETURNING WS-SUM
+           IF WS-SUM = 7 ACCEPT ELSE REJECT BECAUSE "quantity" END-IF."""
+    key = C.b(b"")
+    good = C.Map(((key, C.i(7)),))
+    checks = []
+    for pairs, ok in [
+            ([(C.i(0), C.i(1)), (key, good)], True),
+            ([(key, C.Map(((C.i(0), C.i(9)), (key, C.i(7)))))], True),
+            ([(key, good), (key, C.i(0))], True),
+            ([(key, C.i(0)), (key, good)], False),
+            ([(key, C.Map(((key, C.i(8)), (key, C.i(7)))))], False),
+            ([(C.i(0), good)], False)]:
+        out = C.Constr(0, (V.addr_script(V.SCRIPT_HASH), C.Map(tuple(pairs)),
+                           C.Constr(0, ()), C.nothing()))
+        ctx = V.ctx(inputs=[], outputs=[out], rng=C.interval_closed_from(1),
+                    redeemer=C.Constr(0, ()), info=V.spending(C.Constr(0, ())))
+        checks.append((C.render_arg(ctx), ok))
+    yield "value-byte-keys", assets, body, checks
+
     # Each map entry must see the previous iteration's WS-SUM.
     mint_prefix = prefix.replace("       LINKAGE SECTION.", """       01 WS-POL USAGE DATA.
        01 WS-AMT USAGE DATA.

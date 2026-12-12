@@ -328,9 +328,37 @@ let test_o3_full_run_keeps_failing_instantiation _ =
   assert_no_flip ~label:"O3 forced monomorphic branch" term optimized
     [ "(con integer 0)" ]
 
+let test_data_roundtrips _ctx =
+  skip_if (not (pluc_on_path ())) "pluc not on PATH";
+  let open U in
+  let opt = Opt.optimize_at_level ~data_roundtrips:true
+      Cabol_common.Optimization_level.O3 in
+  let x = Name ("x", 0) in
+  let call op arg = Apply (Builtin op, arg) in
+  let pair enc dec value = call dec (call enc value) in
+  (* Removing a native input's type check or a wire input's kind check
+     can silently turn a failing script into a successful one. *)
+  List.iter (fun (body, arg) ->
+    let term = Lambda (x, body) in
+    let check t = assert_equal ~printer:string_of_int 6
+        (pluc_exit ~label:"invalid round trip" t [arg]) in
+    check term;
+    check (opt term))
+    [ pair IData UnIData (Var x), "(con bytestring #00)";
+      pair BData UnBData (Var x), "(con integer 1)";
+      pair ListData UnListData (Var x), "(con integer 1)";
+      pair UnIData IData (Var x), "(con data (B #00))";
+      pair UnListData ListData (Var x), "(con data (I 1))" ];
+  let decoded = call UnIData (Var x) in
+  let term = Lambda (x, pair IData UnIData decoded) in
+  assert_equal ~printer:pp_closed_program (Lambda (x, decoded)) (opt term);
+  assert_equal 0 (pluc_exit ~label:"valid integer" (opt term) ["(con data (I 7))"]);
+  assert_equal 6 (pluc_exit ~label:"wrong kind" (opt term) ["(con data (B #00))"])
+
 let suite =
   "reg_PV11_rewrite_guards"
   >::: [
+         "Data cancellation requires a known native type" >:: test_data_roundtrips;
          "guard: failing branch blocks ifThenElse->case"
          >:: test_failing_branch_blocks_case;
          "guard: variable condition blocks ifThenElse->case"
