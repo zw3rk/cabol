@@ -43,13 +43,27 @@ type value =
 
 type mode = MValidator | MFunction | MLoop
 
+(** The static part of a call that determines a helper instantiation:
+    value parameters do not distinguish instantiations; view collections
+    and concrete callbacks do. *)
+type spec_desc = SVal | SView of IR.collection | SCb of fn_info
+
 type st = {
   g : genv;
   mutable counter : int;
   mutable out_fns : IR.fn_decl list;
-  instances : (string, unit) Hashtbl.t;
+  instances : (string, string) Hashtbl.t;
+      (** instantiation identity -> normalised helper name. Keyed by
+          identity, never by emitted name: a user FUNCTION may spell
+          exactly the generated [<helper>__spec_<n>] name. *)
+  irnames : (string, string) Hashtbl.t;
+      (** instantiation identity -> emitted IR helper name. *)
+  taken_irnames : (string, unit) Hashtbl.t;
+      (** emitted IR helper names already chosen for an identity. *)
   specs : (string, int) Hashtbl.t;
-      (** [helper\]0callback -> specialization number] for [__spec_<n>]. *)
+      (** [identity + callback] -> specialization number] for
+          [__spec_<n>]. Identity components are length-prefixed, so
+          distinct bound views/callbacks never share a key. *)
 }
 
 type cx = {
@@ -65,6 +79,49 @@ type cx = {
 let fresh st prefix =
   st.counter <- st.counter + 1;
   Printf.sprintf "_%s%d" prefix st.counter
+
+(** Length-prefixed encoding component: concatenations such as
+    [AB;C] versus [A;BC] can never collide, whatever names are bound. *)
+let enc_field tag s = Printf.sprintf "%s%d:%s;" tag (String.length s) s
+
+(** Identity of one helper instantiation: the helper plus, per parameter
+    (in order), nothing for a value, the view kind for a view, or the
+    concrete callback name for a callback. *)
+let identity_of fn_name descs =
+  enc_field "f" (norm fn_name)
+  ^ String.concat ""
+      (List.map
+         (function
+           | SVal -> "v;"
+           | SView c -> enc_field "w" (kind_of_coll c)
+           | SCb cb -> enc_field "c" (norm cb.fi_name))
+         descs)
+
+(** Emitted name for [identity]. The legacy [<helper><suffix>] candidate
+    is kept whenever it is safe; a generated ([~generated:true])
+    candidate that would alias any declared user FUNCTION name or an
+    already-chosen generated name gains a [$<k>] tail ([$] is not a
+    legal identifier character, so no user name can spell it). Names are
+    stable per identity once chosen. *)
+let resolve_irname st identity ~generated candidate =
+  match Hashtbl.find_opt st.irnames identity with
+  | Some n -> n
+  | None ->
+      let free n =
+        not (Hashtbl.mem st.taken_irnames n)
+        && (not generated || not (Hashtbl.mem st.g.funs n))
+      in
+      let rec pick k =
+        let n =
+          if k = 0 then candidate
+          else Printf.sprintf "%s$%d" candidate k
+        in
+        if free n then n else pick (k + 1)
+      in
+      let n = pick 0 in
+      Hashtbl.replace st.irnames identity n;
+      Hashtbl.replace st.taken_irnames n ();
+      n
 
 let rec show_ty (t : IR.ty) =
   match t with
@@ -1258,22 +1315,25 @@ and call_fun cx loc (fn : fn_info) args =
             `Cb (p, callback_of_arg cx a want_tys want_ret))
       fn.fi_params args
   in
+  let descs =
+    List.map
+      (function
+        | `Val _ -> SVal
+        | `View (_, c, _) -> SView c
+        | `Cb (_, cb) -> SCb cb)
+      bound
+  in
+  let identity = identity_of fn.fi_name descs in
+  let generated =
+    List.exists (function `View _ | `Cb _ -> true | `Val _ -> false) bound
+  in
   let suffix =
     String.concat ""
-      (List.filter_map
+      (List.map
          (function
-           | `View (_, c, _) -> Some ("__" ^ kind_of_coll c)
+           | `View (_, c, _) -> "__" ^ kind_of_coll c
            | `Cb (_, cb) ->
-               let key =
-                 norm fn.fi_name ^ "\000" ^ norm cb.fi_name ^ "\000"
-                 ^ String.concat ""
-                     (List.filter_map
-                        (function
-                          | `View (_, c, _) -> Some (kind_of_coll c)
-                          | `Cb (_, cb2) -> Some (norm cb2.fi_name)
-                          | `Val _ -> None)
-                        bound)
-               in
+               let key = identity ^ enc_field "c" (norm cb.fi_name) in
                let n =
                  match Hashtbl.find_opt cx.st.specs key with
                  | Some n -> n
@@ -1282,18 +1342,20 @@ and call_fun cx loc (fn : fn_info) args =
                      Hashtbl.replace cx.st.specs key n;
                      n
                in
-               Some ("__spec_" ^ string_of_int n)
-           | `Val _ -> None)
+               "__spec_" ^ string_of_int n
+           | `Val _ -> "")
          bound)
   in
-  let irname = norm fn.fi_name ^ suffix in
+  let irname =
+    resolve_irname cx.st identity ~generated (norm fn.fi_name ^ suffix)
+  in
   let ret =
     match fn.fi_ret with
     | None -> plain IR.TUnit
     | Some t -> resolve_val g t
   in
-  if not (Hashtbl.mem cx.st.instances irname) then
-    instantiate cx.st fn irname
+  if not (Hashtbl.mem cx.st.instances identity) then
+    instantiate cx.st identity fn irname
       (List.map
          (function
            | `Val (p, _, want) -> (p, `V want)
@@ -1305,8 +1367,8 @@ and call_fun cx loc (fn : fn_info) args =
   in
   Val (IR.ECall (irname, arg_es, loc), ret)
 
-and instantiate st (fn : fn_info) irname params =
-  Hashtbl.replace st.instances irname ();
+and instantiate st identity (fn : fn_info) irname params =
+  Hashtbl.replace st.instances identity (norm fn.fi_name);
   let scope =
     List.map
       (fun ((p : param), kind) ->
@@ -2017,11 +2079,7 @@ let check_unused st =
       let fn = Hashtbl.find st.g.funs key in
       let prefix_used =
         Hashtbl.fold
-          (fun inst () acc ->
-            acc
-            || inst = key
-            || (String.length inst >= String.length key + 2
-               && String.sub inst 0 (String.length key + 2) = key ^ "__"))
+          (fun _ fn_name acc -> acc || fn_name = key)
           st.instances false
       in
       if not prefix_used then (
@@ -2080,8 +2138,25 @@ let check_unused st =
                      | _ -> None)
                    params)
             in
+            let descs =
+              List.map
+                (function
+                  | _, `V _ -> SVal
+                  | _, `W (c, _) -> SView c
+                  | _, `Cb cb -> SCb cb)
+                params
+            in
+            let identity = identity_of fn.fi_name descs in
+            let generated =
+              List.exists
+                (function _, (`W _ | `Cb _) -> true | _, `V _ -> false)
+                params
+            in
+            let irname =
+              resolve_irname st identity ~generated (key ^ suffix)
+            in
             let saved = st.out_fns in
-            instantiate st fn (key ^ suffix) params;
+            instantiate st identity fn irname params;
             st.out_fns <- saved))
     st.g.fun_order
 
@@ -2199,6 +2274,8 @@ let lower_validator (g : genv) (v : validator) :
       counter = 0;
       out_fns = [];
       instances = Hashtbl.create 8;
+      irnames = Hashtbl.create 8;
+      taken_irnames = Hashtbl.create 8;
       specs = Hashtbl.create 8;
     }
   in
