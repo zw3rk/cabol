@@ -1,8 +1,9 @@
 {
   # Standalone Plutarch build for the v3-bench workloads.
   # Isolated from the repo root flake; GHC 9.8.4, plutus-core 1.71.0.0,
-  # plutarch-plutus vendored under vendor/ (its packages are not on
-  # CHaP at this rev). Mirrors contracts/plinth's sub-flake shape.
+  # plutarch-plutus fetched by cabal from the pinned source-repository-package
+  # tag in cabal.project (its packages are not on CHaP at this rev; see
+  # VENDOR.md). Mirrors contracts/plinth's sub-flake shape.
   description = "v3-bench Plutarch validators";
 
   inputs = {

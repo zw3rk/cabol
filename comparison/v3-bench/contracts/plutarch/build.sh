@@ -9,19 +9,29 @@ OUT=out
 mkdir -p "$OUT"
 RUNS="${RUNS:-3}"
 
+# Fail closed if the exact Plutarch pin drifts or disappears (see VENDOR.md).
+PIN=84f02d544c10d67084c8a0e304758ec8cfbc5dd7
+grep -q "tag: $PIN" cabal.project || { echo "error: plutarch pin $PIN not in cabal.project" >&2; exit 1; }
+if grep -q "vendor/plutarch-plutus" cabal.project; then
+  echo "error: cabal.project must not depend on a local vendor/ tree (see VENDOR.md)" >&2; exit 1
+fi
+
 timeout 1800 cabal build exe:gen-uplc
 
 # Compile time per workload: run the generator once per timing run is not
 # meaningful, so time a forced recompile of that one module in a scratch
 # copy (same pattern as contracts/plinth/build.sh). One scratch copy is
-# warmed once and reused: the vendored plutarch library rebuild in a fresh
+# warmed once and reused: the plutarch library rebuild in a fresh
 # scratch per run is untimed warm-up either way (Plinth's deps are cached
-# store packages; Plutarch's are vendored local packages). The timed
+# store packages; Plutarch's are fetched from the pinned source-repository-package
+# tag, see VENDOR.md). The timed
 # quantity is unchanged: wall clock of recompiling that one module.
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$SCRATCH"' EXIT
 mkdir "$SCRATCH/p"
-cp -R cabal.project plutarch-bench.cabal LICENSE.md src app vendor "$SCRATCH/p/"
+# Plutarch itself is fetched by cabal from the pinned source-repository-package
+# tag in cabal.project (see VENDOR.md); there is no local vendor/ tree to copy.
+cp -R cabal.project plutarch-bench.cabal LICENSE.md VENDOR.md src app "$SCRATCH/p/"
 ( cd "$SCRATCH/p"; timeout 1800 cabal build lib:plutarch-bench >/dev/null 2>&1 )
 for pair in auction:Auction vesting:Vesting escrow:Escrow minting:Minting; do
   w="${pair%%:*}"; m="${pair##*:}"

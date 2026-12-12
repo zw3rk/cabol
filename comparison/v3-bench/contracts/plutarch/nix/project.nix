@@ -13,8 +13,7 @@ pkgs.haskell-nix.cabalProject' ({ config, pkgs, ... }: {
     ghc98 = { };
   };
   inputMap = { "https://chap.intersectmbo.org/" = inputs.CHaP; };
-  # plutarch / plutarch-ledger-api / plutarch-orphanage are vendored local
-  # packages (see ../vendor/plutarch-plutus/VENDORED.md, ../cabal.project);
-  # a modules packages.<name>.src override is not registered with the
-  # solver by plan-to-nix, so no module override is used here.
+  # plutarch / plutarch-ledger-api / plutarch-orphanage come from the pinned
+  # source-repository-package entries in ../cabal.project (see ../VENDOR.md),
+  # fetched by cabal when build.sh runs in this shell; no vendored tree.
 })

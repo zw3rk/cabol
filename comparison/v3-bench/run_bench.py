@@ -17,6 +17,15 @@ is estimated or copied from another tool.
 Usage (from the repo root, inside `nix develop`):
   python3 comparison/v3-bench/run_bench.py --report
   python3 comparison/v3-bench/run_bench.py --lang aiken --workload vesting
+
+Exit status: by default (strict) the runner exits 1 if any *selected*
+cell is not built/measured (missing compiler, missing source, compile
+error, not-built prebuilt UPLC, not-expressible) or any measured vector
+verdict disagrees with vectors.py, and 2 on setup failure (missing or
+unpinned pluc). `--allow-partial` is the explicit opt-out for missing
+cells only: unbuilt cells are still reported, but missing cells do not
+fail the run. Wrong verdicts, empty denominators, measurement errors,
+and setup failures fail in both modes.
 """
 
 from __future__ import annotations
@@ -98,7 +107,7 @@ LANG_BY_KEY = {lang.key: lang for lang in LANGS}
 class Cell:
     lang: str
     workload: str
-    status: str = "ok"  # ok | not-built | compile-error | missing-source
+    status: str = "ok"  # ok | not-built | compile-error | missing-source | measure-error | not-expressible
     note: str = ""
     compile_s: list = field(default_factory=list)
     flat_bytes: Optional[int] = None
@@ -116,10 +125,29 @@ def sibling_exe(lang: Lang, bin_dir: Optional[Path]) -> Path:
     return REPO / "_build" / "default" / "src" / lang.exe_subdir / lang.exe_name
 
 
+@dataclass
+class _Proc:
+    returncode: int
+    stdout: bytes = b""
+    stderr: bytes = b""
+
+
 def timed(argv, cwd, timeout=300):
+    """Run with a timeout; a missing tool or timeout is a failed proc
+    (returncode 127), never an exception escaping as a bare traceback."""
     start = time.perf_counter()
-    proc = subprocess.run(argv, cwd=cwd, capture_output=True, timeout=timeout, check=False)
+    try:
+        proc = subprocess.run(argv, cwd=cwd, capture_output=True, timeout=timeout, check=False)
+    except FileNotFoundError as e:
+        proc = _Proc(127, b"", f"tool not found: {argv[0]} ({e})".encode())
+    except subprocess.TimeoutExpired:
+        proc = _Proc(127, b"", f"timed out after {timeout}s: {argv[0]}".encode())
     return proc, time.perf_counter() - start
+
+
+def run_quiet(argv, timeout=300):
+    proc, _ = timed(argv, Path.cwd(), timeout=timeout)
+    return proc
 
 
 def missing_source(cell: Cell, src: Path) -> Cell:
@@ -139,7 +167,17 @@ def compile_sibling(lang: Lang, workload: str, out: Path, runs: int, bin_dir) ->
     src = HERE / "contracts" / lang.key / f"{workload}{lang.ext}"
     if not src.is_file():
         return missing_source(cell, src)
-    exe = sibling_exe(lang, bin_dir)
+    try:
+        exe = sibling_exe(lang, bin_dir)
+    except (FileNotFoundError, OSError) as e:
+        cell.status = "not-built"
+        cell.note = f"compiler not found: {e} (build the sibling compilers or pass --bin-dir)"
+        return cell
+    if not Path(exe).is_file():
+        cell.status = "not-built"
+        cell.note = (f"compiler not found: {exe} "
+                     "(run `dune build` at the repo root or pass --bin-dir)")
+        return cell
     uplc = out / f"{lang.key}-{workload}.uplc"
     for _ in range(runs):
         uplc.unlink(missing_ok=True)
@@ -189,8 +227,7 @@ def compile_aiken(workload: str, out: Path, runs: int) -> Cell:
     hexfile = out / f"aiken-{workload}.cbor.hex"
     hexfile.write_text(code)
     uplc = out / f"aiken-{workload}.uplc"
-    dec = subprocess.run(["aiken", "uplc", "decode", "--cbor", "--hex", str(hexfile)],
-                         capture_output=True, check=False)
+    dec = run_quiet(["aiken", "uplc", "decode", "--cbor", "--hex", str(hexfile)])
     if dec.returncode != 0:
         cell.status, cell.note = "compile-error", dec.stderr.decode("utf-8", "replace")[-400:]
         return cell
@@ -240,8 +277,7 @@ def compile_pebble(workload: str, out: Path, runs: int) -> Cell:
             cell.status = "compile-error"
             cell.note = (proc.stderr or proc.stdout).decode("utf-8", "replace")[-600:]
             return cell
-        dec = subprocess.run([exe, "uplc", "pretty", "--canonical", "-i", str(flat)],
-                             capture_output=True, check=False)
+        dec = run_quiet([exe, "uplc", "pretty", "--canonical", "-i", str(flat)])
         cell.compile_s.append(time.perf_counter() - start)
         if dec.returncode != 0:
             cell.status, cell.note = "compile-error", dec.stderr.decode("utf-8", "replace")[-400:]
@@ -320,24 +356,34 @@ def measure(cell: Cell, pluc: str, workers: int) -> None:
 
 
 # ------------------------------------------------------------------- report
+def _probe_version(argv) -> str:
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=30, check=False)
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return ""
+    return proc.stdout.strip()
+
+
 def env_info(pluc: str) -> dict:
     path = shutil.which(pluc) or pluc
     real = str(Path(path).resolve())
-    version = subprocess.run([pluc, "--version"], capture_output=True, text=True).stdout.strip()
-    aiken = subprocess.run(["aiken", "--version"], capture_output=True, text=True).stdout.strip()
+    version = _probe_version([pluc, "--version"])
+    aiken = _probe_version(["aiken", "--version"])
     params = fee.load_parameters(HERE / "protocol-parameters.json")
+    pluc_exists = Path(real).is_file()
+    git_head = _probe_version(["git", "-C", str(REPO), "rev-parse", "HEAD"])
     return {
         "pluc_path": real,
+        "pluc_exists": pluc_exists,
         "pluc_version": version.splitlines()[0] if version else "",
-        "pluc_sha256": ev.sha256_file(Path(real)),
+        "pluc_sha256": ev.sha256_file(Path(real)) if pluc_exists else "",
         "pluc_pinned_store": PINNED_PLUC_STORE in real,
         "pluc_rev": PINNED_PLUC_REV,
         "aiken": aiken,
         "host": f"{platform.system()} {platform.machine()} {platform.release()}",
         "cpus": os.cpu_count(),
         "loadavg_start": [round(x, 1) for x in os.getloadavg()],
-        "git_head": subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True,
-                                   text=True).stdout.strip(),
+        "git_head": git_head.splitlines()[0] if git_head else "",
         "params": {k: (str(v) if not isinstance(v, str) else v) for k, v in params.items()},
     }
 
@@ -348,6 +394,43 @@ def fmt(n) -> str:
 
 def conformance(cell: Cell) -> tuple[int, int]:
     return sum(r["ok"] for r in cell.results), len(cell.results)
+
+
+# Statuses --allow-partial tolerates: the cell was not measured, but the
+# run is explicitly partial. Wrong verdicts and measure-errors are never
+# tolerated, in either mode.
+PARTIAL_OK_STATUSES = frozenset(
+    {"not-built", "missing-source", "compile-error", "not-expressible"})
+
+
+def cell_failures(cells: list, allow_partial: bool = False) -> list:
+    """Human-readable reasons this run must fail ([] = pass).
+
+    Strict (default): every selected cell must be `ok` with a nonempty,
+    fully matching battery. Partial: missing/unbuilt cells are tolerated
+    (they are still reported), but wrong verdicts, an empty battery, and
+    measurement/setup errors still fail.
+    """
+    reasons = []
+    for c in cells:
+        where = f"{c.lang}/{c.workload}"
+        if c.status == "measure-error":
+            reasons.append(f"{where}: measure-error — {c.note[:200]}")
+        elif c.status != "ok":
+            if not (allow_partial and c.status in PARTIAL_OK_STATUSES):
+                reasons.append(f"{where}: {c.status}" + (f" — {c.note[:200]}" if c.note else ""))
+        else:
+            ok, tot = conformance(c)
+            if tot == 0:
+                reasons.append(f"{where}: no vectors measured (empty denominator)")
+            elif ok != tot:
+                bad = ", ".join(r["name"] for r in c.results if not r["ok"])
+                reasons.append(f"{where}: wrong verdicts ({ok}/{tot}): {bad}")
+    return reasons
+
+
+def exit_code(cells: list, allow_partial: bool = False) -> int:
+    return 1 if cell_failures(cells, allow_partial=allow_partial) else 0
 
 
 def build_report(cells: list, env: dict, runs: int, bin_dir=None) -> str:
@@ -568,9 +651,22 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, default=HERE / "out")
     ap.add_argument("--report", action="store_true", help="write RESULTS.md")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="tolerate missing/unbuilt selected cells (still reported); "
+                         "wrong verdicts and setup failures still exit nonzero. "
+                         "Default is strict: any missing selected cell exits 1.")
+    ap.add_argument("--results-json", type=Path, default=HERE / "results" / "results.json",
+                    help="where to write results.json (default: results/results.json)")
+    ap.add_argument("--report-out", type=Path, default=HERE / "RESULTS.md",
+                    help="where to write the report with --report (default: RESULTS.md)")
     args = ap.parse_args()
 
     env = env_info(args.pluc)
+    if not env.get("pluc_exists"):
+        print(f"refusing: pluc {args.pluc} not found (resolved: {env['pluc_path']}); "
+              "run inside `nix develop` so the pinned pluc is on PATH",
+              file=sys.stderr)
+        return 2
     if not env["pluc_pinned_store"] and not args.allow_unpinned_pluc:
         print(f"refusing: pluc {env['pluc_path']} is not the pinned {PINNED_PLUC_STORE}; "
               "run inside `nix develop` (root or comparison/v3-bench) or pass --allow-unpinned-pluc",
@@ -594,23 +690,32 @@ def main() -> int:
             else:
                 cell = compile_sibling(lang, wk, args.out, args.runs, args.bin_dir)
             if cell.status == "ok":
-                measure(cell, args.pluc, args.workers)
-                ok, tot = conformance(cell)
-                print(f"{lang.key:9} {wk:8} flat={cell.flat_bytes} verdicts={ok}/{tot}", flush=True)
-            else:
+                try:
+                    measure(cell, args.pluc, args.workers)
+                except Exception as e:  # evaluator/setup failure: fail, don't traceback past reporting
+                    cell.status, cell.note = "measure-error", f"{type(e).__name__}: {e}"
+                    cell.results = []
+                else:
+                    ok, tot = conformance(cell)
+                    print(f"{lang.key:9} {wk:8} flat={cell.flat_bytes} verdicts={ok}/{tot}", flush=True)
+            if cell.status != "ok":
                 print(f"{lang.key:9} {wk:8} {cell.status}: {cell.note[:120]}", flush=True)
             cells.append(cell)
 
     env["loadavg_end"] = [round(x, 1) for x in os.getloadavg()]
-    results = HERE / "results"
-    results.mkdir(exist_ok=True)
-    (results / "results.json").write_text(json.dumps(
+    args.results_json.parent.mkdir(parents=True, exist_ok=True)
+    args.results_json.write_text(json.dumps(
         {"env": env, "cells": [c.__dict__ for c in cells]}, indent=1, default=str))
     if args.report:
-        (HERE / "RESULTS.md").write_text(build_report(cells, env, args.runs, args.bin_dir))
-        print("wrote RESULTS.md")
-    bad = [c for c in cells if c.status == "ok" and conformance(c)[0] != conformance(c)[1]]
-    return 1 if bad else 0
+        args.report_out.write_text(build_report(cells, env, args.runs, args.bin_dir))
+        print(f"wrote {args.report_out}")
+    reasons = cell_failures(cells, allow_partial=args.allow_partial)
+    for r in reasons:
+        print(f"FAIL: {r}", file=sys.stderr)
+    if reasons and args.allow_partial:
+        print("note: --allow-partial tolerates missing cells only; the failures above are not tolerated",
+              file=sys.stderr)
+    return 1 if reasons else 0
 
 
 if __name__ == "__main__":

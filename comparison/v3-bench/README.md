@@ -19,7 +19,7 @@ Twelve compilers, four workloads, one wire ABI, one evaluator.
 | Pebble 0.6.3 | Pebble | `contracts/pebble/*.pebble` |
 | Moist | Lean 4 | `contracts/moist/Contracts/*.lean` (prebuilt UPLC, see its README) |
 | Scalus | Scala 3 | `contracts/scalus/src/main/scala/v3bench/*.scala` (prebuilt UPLC) |
-| Plutarch | Haskell | `contracts/plutarch/src/*.hs` (not-built, see its `BUILD_STATUS.txt`) |
+| Plutarch | Haskell | `contracts/plutarch/src/*.hs` (prebuilt UPLC, see its `BUILD_STATUS.txt`) |
 | OpShin | Python | `contracts/opshin/*.py` (prebuilt UPLC, see its `BUILD_STATUS.txt`) |
 
 Workloads: **auction** (CU-005 English Auction), **vesting**, **escrow**,
@@ -60,7 +60,20 @@ nix develop path:comparison/v3-bench -c \
 # Subsets / release binaries
 python3 comparison/v3-bench/run_bench.py --lang aiken --workload vesting --runs 1
 python3 comparison/v3-bench/run_bench.py --bin-dir ./result/bin --report
+
+# Plutarch (clean checkout): cabal fetches the pinned upstream rev itself
+# (source-repository-package, see contracts/plutarch/VENDOR.md); no vendored
+# sources are needed or committed.
+(cd comparison/v3-bench/contracts/plutarch && nix develop path:$PWD -c ./build.sh)
 ```
+
+Exit status is strict by default: `run_bench.py` exits 1 if any *selected*
+cell is missing/unbuilt (missing compiler or source, compile error, missing
+prebuilt UPLC) or any measured verdict disagrees with `vectors.py`, and 2 on
+setup failure (missing/unpinned `pluc`). Pass `--allow-partial` to tolerate
+missing cells only (still reported); wrong verdicts still fail. Focused
+regression tests (no heavy builds): `python3 -m unittest test_run_bench -v`
+in this directory.
 
 `run_bench.py` refuses to run unless `pluc` is the pinned store path
 (`yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0`, root `flake.lock` input
@@ -85,7 +98,8 @@ Damp targets Midnight ZKIR and is tracked under
 |---|---|
 | `flake.nix`, `flake.lock` | dev shell: Aiken, Python, pinned `pluc` |
 | `vectors.py` | ABI + accept/reject battery (shared by every compiler) |
-| `run_bench.py` | compile, size, evaluate, report |
+| `run_bench.py` | compile, size, evaluate, report (strict exit by default; `--allow-partial` tolerates missing cells only) |
+| `test_run_bench.py` | focused unittest regressions for the exit-status contract and the Plutarch pin (no builds) |
 | `protocol-parameters.json` | pinned protocol parameters (fee score prices); copied from the `archive/v0.1.0-closed-world` tag |
 | `contracts/` | one directory per compiler |
 | `results/results.json` | machine-readable output of the last run |

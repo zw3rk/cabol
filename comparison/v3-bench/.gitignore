@@ -18,5 +18,6 @@ vendor/
 dist-newstyle/
 contracts/scalus/project/project/
 contracts/plutarch/.stack-work/
-# vendored upstream Plutarch sources: local build input only, never committed
-contracts/plutarch/vendor/plutarch-plutus/
+# Plutarch is fetched by cabal from the pinned source-repository-package tag
+# (contracts/plutarch/VENDOR.md); a local vendor/ tree is never committed.
+contracts/plutarch/vendor/

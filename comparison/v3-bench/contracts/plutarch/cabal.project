@@ -15,9 +15,25 @@ index-state: 2026-09-29T22:14:46Z
 
 packages:
   ./.
-  -- Vendored plutarch-plutus @ 84f02d544c10d67084c8a0e304758ec8cfbc5dd7
-  -- (plutarch 1.15.0 / plutarch-ledger-api 3.8.0 are not on CHaP at this
-  -- rev; see vendor/plutarch-plutus/VENDORED.md).
-  ./vendor/plutarch-plutus
-  ./vendor/plutarch-plutus/plutarch-ledger-api
-  ./vendor/plutarch-plutus/plutarch-orphanage
+
+-- Plutarch is fetched by Cabal itself from the pinned upstream commit, so a
+-- clean checkout needs no vendored sources (which would be uncommitted
+-- local build input, excluded by .gitignore). plutarch 1.15.0 /
+-- plutarch-ledger-api 3.8.0 / plutarch-orphanage 1.4.0 are not published on
+-- CHaP at this revision; see VENDOR.md for the pin, licence, and verification.
+source-repository-package
+  type: git
+  location: https://github.com/Plutonomicon/plutarch-plutus.git
+  tag: 84f02d544c10d67084c8a0e304758ec8cfbc5dd7
+
+source-repository-package
+  type: git
+  location: https://github.com/Plutonomicon/plutarch-plutus.git
+  tag: 84f02d544c10d67084c8a0e304758ec8cfbc5dd7
+  subdir: plutarch-ledger-api
+
+source-repository-package
+  type: git
+  location: https://github.com/Plutonomicon/plutarch-plutus.git
+  tag: 84f02d544c10d67084c8a0e304758ec8cfbc5dd7
+  subdir: plutarch-orphanage
