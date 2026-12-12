@@ -2961,6 +2961,12 @@ let lower_binop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b k =
               bind_prim cx sp C.PConsByteString
                 [ B.var sp av; B.var sp bv ]
                 (fresh cx "bs") (fun bs -> B.cont_app sp k [ B.var sp bs ])))
+  | IR.ReplicateByte ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PReplicateByte
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "bs") (fun bs -> B.cont_app sp k [ B.var sp bs ])))
   | IR.IndexByte ->
       ltv cx env a (fun av ->
           ltv cx env b (fun bv ->

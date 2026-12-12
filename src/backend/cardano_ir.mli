@@ -62,6 +62,9 @@ type binop =
   | And | Or
   | AppendBytes
   | ConsByte  (** [ConsByte (n, bs)]: prepend byte [n] (0..255) to [bs]. *)
+  | ReplicateByte
+      (** [(count, byte)]: [TInt] × [TInt] → [TBytes]; UPLC
+          [replicateByte]: [count] copies of [byte] ([0..255]). *)
   | IndexByte  (** [IndexByte (bs, i)]: [i]-th byte of [bs] as [TInt]. *)
   | BitAnd | BitOr | BitXor
       (** Bitwise ops ([TBytes] result). The result is the longer input's

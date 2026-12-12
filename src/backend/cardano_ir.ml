@@ -40,7 +40,7 @@ type binop =
   | Add | Sub | Mul | Div | Quot | Rem | Mod
   | Eq | Neq | Lt | Lte | Gt | Gte
   | And | Or
-  | AppendBytes | ConsByte | IndexByte | BitAnd | BitOr | BitXor
+  | AppendBytes | ConsByte | ReplicateByte | IndexByte | BitAnd | BitOr | BitXor
   | ShiftBytes | RotateBytes | ReadBit | ByteStringToInteger | ConstrData
   | BlsG1Add | BlsG1Equal | BlsG1ScalarMul | BlsG1HashToGroup
   | BlsG2Add | BlsG2Equal | BlsG2ScalarMul | BlsG2HashToGroup
@@ -1083,6 +1083,9 @@ and infer_binop cx op a b sp =
   | ConsByte ->
       if not (is_int_like ta && is_bytes_like tb) then
         error cx "CIR-E-TYPE" "ConsByte needs (TInt, bytes)" sp
+  | ReplicateByte ->
+      if not (is_int_like ta && is_int_like tb) then
+        error cx "CIR-E-TYPE" "ReplicateByte needs (TInt, TInt)" sp
   | IndexByte ->
       if not (is_bytes_like ta && is_int_like tb) then
         error cx "CIR-E-TYPE" "IndexByte needs (bytes, TInt)" sp
@@ -1138,8 +1141,8 @@ and infer_binop cx op a b sp =
   match op with
   | Add | Sub | Mul | Div | Quot | Rem | Mod | IndexByte -> TInt
   | Eq | Neq | Lt | Lte | Gt | Gte | And | Or -> TBool
-  | AppendBytes | ConsByte | BitAnd | BitOr | BitXor | ShiftBytes
-  | RotateBytes ->
+  | AppendBytes | ConsByte | ReplicateByte | BitAnd | BitOr | BitXor
+  | ShiftBytes | RotateBytes ->
       TBytes
   | ReadBit | BlsG1Equal | BlsG2Equal | BlsFinalVerify -> TBool
   | ByteStringToInteger -> TInt
