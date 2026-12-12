@@ -42,14 +42,8 @@ def repo_root() -> Path:
 
 
 def default_parameters_path() -> Path:
-    return (
-        repo_root()
-        / "lode"
-        / "critical-review"
-        / "ox-d04-live-chain-conformance-2026-09-02"
-        / "evidence"
-        / "protocol-parameters.json"
-    )
+    # This tracked snapshot matches costmodel_index.json's pinned digest.
+    return repo_root() / "comparison" / "v3-bench" / "protocol-parameters.json"
 
 
 def sha256_bytes(data: bytes) -> str:

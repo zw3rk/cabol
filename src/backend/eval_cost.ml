@@ -313,7 +313,18 @@ let make_collector () : collector * Eval_reference.observer =
   (col, obs)
 
 let all_kinds =
-  [ "var"; "lam"; "apply"; "force"; "delay"; "const"; "builtin"; "case"; "error" ]
+  [
+    "var";
+    "lam";
+    "apply";
+    "force";
+    "delay";
+    "const";
+    "builtin";
+    "case";
+    "constr";
+    "error";
+  ]
 
 let run_program (program : Uplc_ast.program) (args : Uplc_ast.constant list) :
     trace =

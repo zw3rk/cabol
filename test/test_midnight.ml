@@ -51537,7 +51537,7 @@ END CONTRACT MAP-ADD-DISCLOSURE.
 
 let test_midnight_map_accounting_read_occurrences_are_distinct _ =
   let filename = "test/midnight_family/fixtures/map_accounting.cabol" in
-  let program = read_file filename |> parse_source ~filename in
+  let program = read_file (project_file filename) |> parse_source ~filename in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics;
   let plan =

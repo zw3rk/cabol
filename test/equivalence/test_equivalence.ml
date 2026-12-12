@@ -422,8 +422,12 @@ type nft_minting_scenario = {
   minted_assets : nft_mint_asset list;
 }
 
+(* Canonical 32-byte TxId (64 hex): must equal the UTXO-REFERENCE in
+   examples/aiken/nft_minting.cabol and mint_auth_ref in the Aiken
+   reference. The previous 56-hex value matched neither the CABOL
+   policy (which correctly rejected the accept case) nor a real TxId. *)
 let nft_auth_hash =
-  "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4"
+  "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
 
 let nft_wrong_auth_hash =
   "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
