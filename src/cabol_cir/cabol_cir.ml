@@ -258,6 +258,12 @@ type ctx = {
   cond_names : (string * (string * string) list) list;
   fn_names : (string * string) list;
   performed : string list;
+  para_stmts : (string * statement node list) list;
+  (* Paragraphs that can halt the whole validator (contain ACCEPT /
+     GOBACK, or PERFORM one that does). PERFORM sites inline these so
+     the halt reaches the top-level continuation; see [perform_ss]. *)
+  may_halt : string list;
+  inline_budget : int ref;
 }
 
 type env = {
@@ -270,6 +276,12 @@ type env = {
   para : string option;
   at_top : bool;
   tail_ok : bool;
+  (* True when the continuation may be discarded and [EUnit] is the
+     correct successful-halt term here (top-level [TUnit] position).
+     ACCEPT / GOBACK halt the whole validator in the legacy CPS
+     ([THalt]), so they lower exactly in exit positions. *)
+  exit_ok : bool;
+  inline_stack : string list;
   live_after : string list;
   datum_var : string option;
   redeemer_var : string option;
@@ -359,6 +371,93 @@ let terminating_stmts (ss : statement node list) : bool =
       | AcceptStmt | GobackStmt _ | RejectStmt _ | RejectTransactionStmt _ -> true
       | _ -> false)
   | [] -> false
+
+(* Exit outcome of a statement sequence in top-level (non-function)
+   flow, where ACCEPT / GOBACK halt the whole validator successfully
+   (legacy [THalt]) and REJECT halts with failure. [OFall] means the
+   sequence may fall through to its continuation (it may also accept
+   or reject on some paths — the analysis is conservative: only
+   [<> OFall] outcomes are relied on). Loops are [OFall] (zero trips
+   always fall through); a PERFORMed paragraph takes the outcome of
+   its body, with cycles conservatively [OFall]. *)
+type seq_outcome = OFall | OAccept | OReject | OExit
+
+let outcome_combine (a : seq_outcome) (b : seq_outcome) : seq_outcome =
+  match (a, b) with
+  | OFall, x -> x
+  | x, _ -> x
+
+let branch_outcome (a : seq_outcome) (b : seq_outcome) : seq_outcome =
+  match (a, b) with
+  | OAccept, OAccept -> OAccept
+  | OReject, OReject -> OReject
+  | OFall, _ | _, OFall -> OFall
+  | _ -> OExit
+
+let rec seq_outcome_of (ctx : ctx) (visited : string list)
+    (ss : statement node list) : seq_outcome =
+  List.fold_left
+    (fun acc s -> outcome_combine acc (stmt_outcome_of ctx visited s.node))
+    OFall ss
+
+and stmt_outcome_of (ctx : ctx) (visited : string list) (s : statement) :
+    seq_outcome =
+  let many ss = seq_outcome_of ctx visited ss in
+  match s with
+  | AcceptStmt | GobackStmt _ -> OAccept
+  | RejectStmt _ | RejectTransactionStmt _ -> OReject
+  | IfStmt r ->
+      branch_outcome (many r.then_stmts)
+        (match r.else_stmts with Some es -> many es | None -> OFall)
+  | EvaluateStmt r ->
+      let base =
+        match r.when_other with Some o -> many o | None -> OFall
+      in
+      List.fold_left
+        (fun acc (_, ss) -> branch_outcome acc (many ss))
+        base r.when_clauses
+  | EvaluateMatchingStmt r ->
+      let base =
+        match r.when_other with Some o -> many o | None -> OFall
+      in
+      List.fold_left
+        (fun acc (a : when_constr_arm) -> branch_outcome acc (many a.arm_stmts))
+        base r.arms
+  | PerformStmt (PerformParagraph nm) ->
+      let up = upper nm in
+      if List.mem up visited then OFall
+      else
+        (match List.assoc_opt up ctx.para_stmts with
+         | Some ss -> seq_outcome_of ctx (up :: visited) ss
+         | None -> OFall)
+  | _ -> OFall
+
+let stmts_contain_halt (ss : statement node list) : bool =
+  let rec go_stmts ss = List.exists (fun (n : statement node) -> go n.node) ss
+  and go_perform (p : perform_stmt) =
+    match p with
+    | PerformTimes r -> go_stmts r.body
+    | PerformVarying r -> go_stmts r.body
+    | PerformUntil r -> go_stmts r.body
+    | PerformTestAfter inner -> go_perform inner
+    | PerformVaryingMap r -> go_stmts r.body
+    | PerformParagraph _ | PerformThru _ -> false
+  and go (s : statement) =
+    match s with
+    | AcceptStmt | GobackStmt _ -> true
+    | IfStmt r ->
+        go_stmts r.then_stmts
+        || (match r.else_stmts with Some es -> go_stmts es | None -> false)
+    | EvaluateStmt r ->
+        List.exists (fun (_, ss) -> go_stmts ss) r.when_clauses
+        || (match r.when_other with Some o -> go_stmts o | None -> false)
+    | EvaluateMatchingStmt r ->
+        List.exists (fun (a : when_constr_arm) -> go_stmts a.arm_stmts) r.arms
+        || (match r.when_other with Some o -> go_stmts o | None -> false)
+    | PerformStmt p -> go_perform p
+    | _ -> false
+  in
+  go_stmts ss
 
 
 (* The entry point falls through paragraph boundaries up to the
@@ -1211,10 +1310,41 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     @ want "VALUE-PAID-TO-PUBKEY" "cb_paid_pubkey"
     @ want "VALUE-OF-NTH-OUTPUT-ASSET" "cb_nth_out_asset"
   in
+  let para_stmts =
+    List.map
+      (fun (p : paragraph node) -> (upper p.node.name, paragraph_stmts p))
+      prog.procedure.node.paragraphs
+  in
+  let may_halt =
+    let direct =
+      List.filter_map
+        (fun (nm, ss) -> if stmts_contain_halt ss then Some nm else None)
+        para_stmts
+    in
+    let targets =
+      List.map
+        (fun (para : paragraph node) ->
+          (upper para.node.name,
+           perform_targets_of (List.concat para.node.sentences)))
+        prog.procedure.node.paragraphs
+    in
+    let acc = ref direct in
+    for _ = 1 to List.length para_stmts + 1 do
+      List.iter
+        (fun (nm, tgts) ->
+          if
+            (not (List.mem nm !acc))
+            && List.exists (fun t -> List.mem t !acc) tgts
+          then acc := nm :: !acc)
+        targets
+    done;
+    !acc
+  in
   { prog; source_path; ws; ws_aliases = !alias_ref; callee_mods; callee_live_mods; storage_reads; used_vars; helpers; pieces;
     datum_desc; datum_ty; datum_shape_ty; redeemer_desc; redeemer_ty;
     redeemer_shape_ty; txinfo_children;
-    cond_names; fn_names; performed }
+    cond_names; fn_names; performed; para_stmts; may_halt;
+    inline_budget = ref 4096 }
 
 (* ------------------------------------------------------------------ *)
 (* Expression helpers.                                                *)
@@ -3234,7 +3364,7 @@ let with_arr_cache_saved (env : env) (f : unit -> 'a) : 'a =
 (* Every iteration starts from the previous accumulator, including
    map folds. A one-field join is represented by the field itself. *)
 let loop_env env mods acc sp =
-  let base = { env with at_top = false; tail_ok = false } in
+  let base = { env with at_top = false; tail_ok = false; exit_ok = false } in
   let _, result =
     List.fold_left
       (fun (i, e) m ->
@@ -4225,11 +4355,19 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
   | IfStmt r ->
       let cond = cond_value env r.condition in
       let else_stmts = match r.else_stmts with Some es -> es | None -> [] in
+      let ot = seq_outcome_of env.ctx [] r.then_stmts in
+      let oe =
+        match r.else_stmts with
+        | Some es -> seq_outcome_of env.ctx [] es
+        | None -> OFall
+      in
+      let both_exit = ot <> OFall && oe <> OFall in
       if (env.tail_ok
+           || (env.exit_ok && both_exit)
            || (env.at_top && terminating_stmts r.then_stmts
                && (match r.else_stmts with Some es -> terminating_stmts es | None -> false)))
          && result_ty = IR.TUnit && not env.in_fn then begin
-        let env_b = { env with at_top = false } in
+        let env_b = { env with at_top = false; tail_ok = true; exit_ok = true } in
         let cont_t : env -> IR.expr = fun _ -> IR.EUnit sp in
         let then_e = with_arr_cache_saved env (fun () -> stmts_ss env_b IR.TUnit r.then_stmts cont_t) in
         let else_e =
@@ -4238,10 +4376,36 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
           | None -> IR.EUnit sp
         in
         IR.EIf (cond, then_e, else_e, sp) |> fun e -> ignore cont; e
+      end else if
+        (not env.in_fn) && result_ty = IR.TUnit
+        && (((ot = OAccept || ot = OExit) && oe = OFall)
+            || ((oe = OAccept || oe = OExit) && ot = OFall))
+      then begin
+        (* One branch always accepts (halting the whole validator);
+           the other falls through to the real continuation. Lower
+           the falling branch with the continuation rebound inside
+           it, and the accepting branch in exit position. Exactly
+           one continuation copy is introduced. *)
+        let mods = branch_mods env (r.then_stmts @ else_stmts) in
+        let jty = join_ty_of env.ctx mods in
+        let env_exit = { env with at_top = false; tail_ok = true; exit_ok = true } in
+        let env_fall = { env with at_top = false; tail_ok = false; exit_ok = false } in
+        let cont_join : env -> IR.expr = fun e -> build_join e mods sp in
+        let lower_exit ss =
+          with_arr_cache_saved env
+            (fun () -> stmts_ss env_exit IR.TUnit ss (fun _ -> IR.EUnit sp))
+        in
+        let lower_fall ss =
+          rebind_ss env mods
+            (with_arr_cache_saved env (fun () -> stmts_ss env_fall jty ss cont_join))
+            cont sp
+        in
+        if ot <> OFall then IR.EIf (cond, lower_exit r.then_stmts, lower_fall else_stmts, sp)
+        else IR.EIf (cond, lower_fall r.then_stmts, lower_exit else_stmts, sp)
       end else begin
         let mods = branch_mods env (r.then_stmts @ else_stmts) in
         let jty = join_ty_of env.ctx mods in
-        let env_b = { env with at_top = false; tail_ok = false } in
+        let env_b = { env with at_top = false; tail_ok = false; exit_ok = false } in
         let cont_join : env -> IR.expr = fun e -> build_join e mods sp in
         let then_e = with_arr_cache_saved env (fun () -> stmts_ss env_b jty r.then_stmts cont_join) in
         let else_e =
@@ -4309,24 +4473,28 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
   | RejectTransactionStmt r ->
       IR.EReject (result_ty, r.reject_code, sp)
   | GobackStmt _ ->
-      if env.in_fn then
+      (* Legacy [THalt]: GOBACK halts the whole validator successfully
+         wherever it executes above the top-level sequence as well as
+         in it. In a paragraph fn copy (dead once PERFORM sites inline
+         halting paragraphs; see [perform_ss]) keep the local-return
+         shape so the copy still typechecks. *)
+      if (not env.in_fn) && env.exit_ok && result_ty = IR.TUnit then IR.EUnit sp
+      else if env.in_fn then
         (match env.ret_build with
          | Some build -> build env
          | None -> fallback loc "GOBACK without a paragraph return context")
       else if env.at_top && result_ty = IR.TUnit then IR.EUnit sp
       else fallback loc "GOBACK below the top-level sequence"
   | AcceptStmt ->
-      if (not env.in_fn) && (env.tail_ok || env.at_top) && result_ty = IR.TUnit then IR.EUnit sp
+      if (not env.in_fn) && (env.exit_ok || env.tail_ok || env.at_top) && result_ty = IR.TUnit then IR.EUnit sp
       else if env.in_fn then
-        (match env.para with
-         | Some nm when List.mem (upper nm) env.ctx.performed ->
-             fallback loc "ACCEPT inside a PERFORMed paragraph"
-         | _ ->
-             (* Entry-paragraph fn copy: never PERFORMed (checked above),
-                so this arm is dead; the main fall-through copy carries
-                the real accept. Emit a type-correct reject placeholder
-                typed at the enclosing result type. *)
-             IR.EReject (result_ty, "CBL-CIR: accept (entry paragraph)", sp))
+        (* Paragraph fn copies of halting paragraphs are never called:
+           every PERFORM site inlines them (see [perform_ss]), and the
+           entry paragraph's copy is likewise uncalled. The copy must
+           still typecheck, so emit a type-correct reject placeholder
+           typed at the enclosing result type (fail-closed if ever
+           reached). *)
+        IR.EReject (result_ty, "CBL-CIR: accept (paragraph fn copy)", sp)
       else fallback loc "ACCEPT below the top-level sequence"
   | DisplayStmt _ -> cont env
   | ContinueStmt -> cont env
@@ -4347,7 +4515,6 @@ and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
     (when_other : statement node list option) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  ignore result_ty;
   let scrut = qualified_ident_value env expr_id loc in
   let all_stmts =
     List.concat_map snd when_clauses
@@ -4358,12 +4525,72 @@ and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
     List.for_all (fun (_, ss) -> terminating_stmts ss) when_clauses
     && (match when_other with Some o -> terminating_stmts o | None -> true)
   in
+  let arm_outcomes =
+    List.map (fun (_, ss) -> seq_outcome_of env.ctx [] ss) when_clauses
+  in
+  let other_outcome =
+    match when_other with
+    | Some o -> seq_outcome_of env.ctx [] o
+    | None -> OFall
+  in
+  let all_exit =
+    List.for_all (fun o -> o <> OFall) arm_outcomes && other_outcome <> OFall
+  in
   let tail_mode =
     (not env.in_fn) && result_ty = IR.TUnit
-    && (env.tail_ok || (env.at_top && all_term))
+    && (env.tail_ok || (env.at_top && all_term) || (env.exit_ok && all_exit))
   in
   let jty = if tail_mode then IR.TUnit else join_ty_of env.ctx mods in
-  let env_b = { env with at_top = false; tail_ok = tail_mode } in
+  let env_b =
+    { env with at_top = false; tail_ok = tail_mode; exit_ok = tail_mode }
+  in
+  (* Restructuring for always-accepting arms beside falling arms
+     (see the IF case in [stmt_ss]): exiting arms lower in exit
+     position at [TUnit]; falling arms rebind the real continuation
+     inside the arm. *)
+  let restructure =
+    (not env.in_fn) && result_ty = IR.TUnit && not tail_mode
+    && (List.exists (fun o -> o = OAccept || o = OExit) arm_outcomes
+        || other_outcome = OAccept || other_outcome = OExit)
+    && (List.exists (fun o -> o = OFall) arm_outcomes || other_outcome = OFall)
+  in
+  if restructure then begin
+    let env_exit = { env with at_top = false; tail_ok = true; exit_ok = true } in
+    let env_fall = { env with at_top = false; tail_ok = false; exit_ok = false } in
+    let jty_f = join_ty_of env.ctx mods in
+    let cont_join_f : env -> IR.expr = fun e -> build_join e mods sp in
+    let lower_arm ss outcome =
+      if outcome = OFall then
+        rebind_ss env mods
+          (with_arr_cache_saved env (fun () -> stmts_ss env_fall jty_f ss cont_join_f))
+          cont sp
+      else
+        with_arr_cache_saved env
+          (fun () -> stmts_ss env_exit IR.TUnit ss (fun _ -> IR.EUnit sp))
+    in
+    let base =
+      match when_other with
+      | Some ss -> lower_arm ss other_outcome
+      | None -> rebind_ss env mods (build_join env_fall mods sp) cont sp
+    in
+    List.fold_left
+      (fun acc ((vc, ss), outcome) ->
+        let cond =
+          match vc.node with
+          | ValueCond op -> eq_oval scrut (operand_value env op loc) loc
+          | RangeCond (lo, hi) ->
+              let lov = operand_value env lo loc in
+              let hiv = operand_value env hi loc in
+              let s = max scrut.oscale (max lov.oscale hiv.oscale) in
+              let se = rescale_int scrut.oexpr scrut.oscale s sp in
+              IR.EBinop (IR.And,
+                IR.EBinop (IR.Gte, se, rescale_int lov.oexpr lov.oscale s sp, sp),
+                IR.EBinop (IR.Lte, se, rescale_int hiv.oexpr hiv.oscale s sp, sp), sp)
+          | Condition c -> cond_value env c
+        in
+        IR.EIf (cond, lower_arm ss outcome, acc, sp))
+      base (List.rev (List.combine when_clauses arm_outcomes))
+  end else begin
   let cont_join : env -> IR.expr =
     if tail_mode then (fun _ -> IR.EUnit sp) else (fun e -> build_join e mods sp)
   in
@@ -4392,12 +4619,12 @@ and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
       base (List.rev when_clauses)
   in
   if tail_mode then joined else rebind_ss env mods joined cont sp
+  end
 
 and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier)
     (arms : when_constr_arm list) (when_other : statement node list option)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  ignore result_ty;
   let scrut = qualified_ident_value env scrutinee loc in
   let all_stmts =
     List.concat_map (fun a -> a.arm_stmts) arms
@@ -4418,12 +4645,42 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
     List.for_all (fun a -> terminating_stmts a.arm_stmts) arms
     && (match when_other with Some o -> terminating_stmts o | None -> true)
   in
+  let arm_outcomes_m =
+    List.map (fun a -> seq_outcome_of env.ctx [] a.arm_stmts) arms
+  in
+  let other_outcome_m =
+    match when_other with
+    | Some o -> seq_outcome_of env.ctx [] o
+    | None -> OFall
+  in
+  let all_exit_m =
+    List.for_all (fun o -> o <> OFall) arm_outcomes_m && other_outcome_m <> OFall
+  in
   let tail_mode_m =
     (not env.in_fn) && result_ty = IR.TUnit
-    && (env.tail_ok || (env.at_top && all_term_m))
+    && (env.tail_ok || (env.at_top && all_term_m) || (env.exit_ok && all_exit_m))
   in
   let jty = if tail_mode_m then IR.TUnit else join_ty_of env.ctx mods in
-  let env_b = { env with at_top = false; tail_ok = tail_mode_m } in
+  let env_b =
+    { env with at_top = false; tail_ok = tail_mode_m; exit_ok = tail_mode_m }
+  in
+  let restructure_m =
+    (not env.in_fn) && result_ty = IR.TUnit && not tail_mode_m
+    && (List.exists (fun o -> o = OAccept || o = OExit) arm_outcomes_m
+        || other_outcome_m = OAccept || other_outcome_m = OExit)
+    && (List.exists (fun o -> o = OFall) arm_outcomes_m || other_outcome_m = OFall)
+  in
+  let env_exit = { env with at_top = false; tail_ok = true; exit_ok = true } in
+  let env_fall = { env with at_top = false; tail_ok = false; exit_ok = false } in
+  let outcome_of_arm (a : when_constr_arm) : seq_outcome =
+    match
+      List.find_opt
+        (fun (x, _) -> x.arm_tag = a.arm_tag)
+        (List.combine arms arm_outcomes_m)
+    with
+    | Some (_, o) -> o
+    | None -> OFall
+  in
   let cont_join : env -> IR.expr =
     if tail_mode_m then (fun _ -> IR.EUnit sp) else (fun e -> build_join e mods sp)
   in
@@ -4441,6 +4698,12 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
                    fallback loc "EVALUATE MATCHING binds more fields than the arm carries";
                  let binder_names = List.map (fun _ -> fresh "armf") va.arm_fields in
                  let binders = List.map2 (fun n (_, ft) -> (n, ft)) binder_names va.arm_fields in
+                 let outcome_a = outcome_of_arm a in
+                 let base_env =
+                   if restructure_m then
+                     (if outcome_a = OFall then env_fall else env_exit)
+                   else env_b
+                 in
                  let env1 =
                    List.fold_left2
                      (fun e bind bn ->
@@ -4450,47 +4713,85 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
                            let cv = convert_value leaf.wty leaf.wscale { oexpr = IR.EVar (bn, sp); oty = bt; oscale = 0 } loc in
                            vals_set e bind (cv, leaf.wty, leaf.wscale)
                        | None -> vals_set e bind (IR.EVar (bn, sp), bt, 0))
-                     env_b a.arm_binds binder_names
+                     base_env a.arm_binds binder_names
                  in
-                 { IR.arm_tag = va.arm_tag; IR.binders;
-                   IR.arm_body = with_arr_cache_saved env (fun () -> stmts_ss env1 jty a.arm_stmts cont_join) })
+                 let arm_body =
+                   if restructure_m && outcome_a <> OFall then
+                     with_arr_cache_saved env
+                       (fun () -> stmts_ss env1 IR.TUnit a.arm_stmts (fun _ -> IR.EUnit sp))
+                   else if restructure_m then
+                     rebind_ss env mods
+                       (with_arr_cache_saved env (fun () -> stmts_ss env1 jty a.arm_stmts cont_join))
+                       cont sp
+                   else
+                     with_arr_cache_saved env (fun () -> stmts_ss env1 jty a.arm_stmts cont_join)
+                 in
+                 { IR.arm_tag = va.arm_tag; IR.binders; IR.arm_body })
            varms
        in
-       if tail_mode_m then IR.EMatchVariant (scrut.oexpr, match_arms, sp)
+       if tail_mode_m || restructure_m then IR.EMatchVariant (scrut.oexpr, match_arms, sp)
        else rebind_ss env mods (IR.EMatchVariant (scrut.oexpr, match_arms, sp)) cont sp
    | _ ->
        let data = data_of_oval scrut sp in
        let tag_v = fresh "etag" and fields_v = fresh "efields" in
        let tag_e = IR.EVar (tag_v, sp) in
        let fields = IR.EVar (fields_v, sp) in
+       let binds_env base a =
+         List.fold_left
+           (fun e (i, bind) ->
+             let fdata =
+               nth_list sp fields (IR.EInt (Z.of_int i, sp)) IR.TOpaqueData
+                 IR.TOpaqueData "CBL-CIR: constr field out of range"
+             in
+             match find_ws env.ctx bind with
+             | Some leaf ->
+                 let cv = convert_value leaf.wty leaf.wscale { oexpr = fdata; oty = IR.TOpaqueData; oscale = 0 } loc in
+                 vals_set e bind (cv, leaf.wty, leaf.wscale)
+             | None -> vals_set e bind (fdata, IR.TOpaqueData, 0))
+           base (List.combine (List.init (List.length a.arm_binds) Fun.id) a.arm_binds)
+       in
        let base =
          match when_other with
+         | Some ss when restructure_m && other_outcome_m <> OFall ->
+             with_arr_cache_saved env
+               (fun () -> stmts_ss env_exit IR.TUnit ss (fun _ -> IR.EUnit sp))
+         | Some ss when restructure_m ->
+             rebind_ss env mods
+               (with_arr_cache_saved env (fun () -> stmts_ss env_fall jty ss cont_join))
+               cont sp
          | Some ss -> with_arr_cache_saved env (fun () -> stmts_ss env_b jty ss cont_join)
+         | None when restructure_m ->
+             rebind_ss env mods (build_join env_fall mods sp) cont sp
          | None -> (if tail_mode_m then IR.EUnit sp else build_join env_b mods sp)
        in
        let joined =
          List.fold_left
            (fun acc a ->
              let cond = IR.EBinop (IR.Eq, tag_e, IR.EInt (Z.of_int a.arm_tag, sp), sp) in
-             let env1 =
-               List.fold_left
-                 (fun e (i, bind) ->
-                   let fdata =
-                     nth_list sp fields (IR.EInt (Z.of_int i, sp)) IR.TOpaqueData
-                       IR.TOpaqueData "CBL-CIR: constr field out of range"
-                   in
-                   match find_ws env.ctx bind with
-                   | Some leaf ->
-                       let cv = convert_value leaf.wty leaf.wscale { oexpr = fdata; oty = IR.TOpaqueData; oscale = 0 } loc in
-                       vals_set e bind (cv, leaf.wty, leaf.wscale)
-                   | None -> vals_set e bind (fdata, IR.TOpaqueData, 0))
-                 env_b (List.combine (List.init (List.length a.arm_binds) Fun.id) a.arm_binds)
+             let outcome_a = outcome_of_arm a in
+             let base_env =
+               if restructure_m then
+                 (if outcome_a = OFall then env_fall else env_exit)
+               else env_b
              in
-             IR.EIf (cond, with_arr_cache_saved env (fun () -> stmts_ss env1 jty a.arm_stmts cont_join), acc, sp))
+             let env1 = binds_env base_env a in
+             let arm_e =
+               if restructure_m && outcome_a <> OFall then
+                 with_arr_cache_saved env
+                   (fun () -> stmts_ss env1 IR.TUnit a.arm_stmts (fun _ -> IR.EUnit sp))
+               else if restructure_m then
+                 rebind_ss env mods
+                   (with_arr_cache_saved env (fun () -> stmts_ss env1 jty a.arm_stmts cont_join))
+                   cont sp
+               else
+                 with_arr_cache_saved env (fun () -> stmts_ss env1 jty a.arm_stmts cont_join)
+             in
+             IR.EIf (cond, arm_e, acc, sp))
            base (List.rev arms)
        in
        let result =
-         if tail_mode_m then joined else rebind_ss env mods joined cont sp
+         if tail_mode_m || restructure_m then joined
+         else rebind_ss env mods joined cont sp
        in
        IR.ELet (fields_v, IR.TList IR.TOpaqueData,
                 IR.EUnop (IR.UnConstrFields, data, sp),
@@ -4500,8 +4801,37 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
 and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  ignore result_ty;
   match p with
+  | PerformParagraph name
+    when List.mem (upper name) env.ctx.may_halt -> (
+      (* ACCEPT / GOBACK halt the whole validator in legacy CPS, even
+         inside a PERFORMed paragraph: a local fn return would resume
+         the caller continuation and diverge. Inline halting
+         paragraphs at the PERFORM site so the halt reaches the
+         enclosing continuation directly. Cycles and the inlining
+         budget refuse (preserved fallback) instead of diverging or
+         exploding. The paragraph fn copy becomes unreachable (every
+         PERFORM site inlines) and is typed with fail-closed
+         placeholders; see the ACCEPT / GOBACK cases in [stmt_ss]. *)
+      let up = upper name in
+      if List.mem up env.inline_stack then
+        fallback loc "recursive PERFORM of a halting paragraph"
+      else
+        match List.assoc_opt up env.ctx.para_stmts with
+        | None ->
+            fallback loc
+              (Printf.sprintf "PERFORM of unknown paragraph %s" name)
+        | Some ss ->
+            let cost = List.length ss in
+            if !(env.ctx.inline_budget) < cost then
+              fallback loc "PERFORM inlining budget exceeded for halting paragraph"
+            else begin
+              env.ctx.inline_budget := !(env.ctx.inline_budget) - cost;
+              stmts_ss
+                { env with inline_stack = up :: env.inline_stack }
+                result_ty ss
+                (fun e -> cont { e with inline_stack = env.inline_stack })
+            end)
   | PerformParagraph name ->
       let fn_name =
         match List.assoc_opt (upper name) env.ctx.fn_names with
@@ -4577,7 +4907,7 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
                     (convert_value leaf.wty leaf.wscale { oexpr = IR.EVar (vv, sp); oty = value; oscale = 0 } loc, leaf.wty, leaf.wscale)
               | None -> e2)
            in
-           let env_body = { env_body with at_top = false; tail_ok = false } in
+           let env_body = { env_body with at_top = false; tail_ok = false; exit_ok = false } in
            let body =
              let cont_join : env -> IR.expr = fun e -> build_join e mods sp in
              with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty r.body cont_join)
@@ -4948,7 +5278,7 @@ let rec default_for_ty (sp : IR.span) (ty : IR.ty) (loc : Ast.loc) : IR.expr =
 
 let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
   let dummy_env =
-    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; live_after = []; datum_var = None; redeemer_var = None; arr_cache = ref []; ret_build = None }
+    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; datum_var = None; redeemer_var = None; arr_cache = ref []; ret_build = None }
   in
   let rec find_value2 (entries : data_entry node list) =
     match entries with
@@ -5068,7 +5398,7 @@ let lower_program ?(source_path = "") (prog : program) :
           in
           let env0 : env =
             { ctx; vals = vals0; in_fn = true; para = Some p.node.name;
-              at_top = false; tail_ok = false; live_after = mods;
+              at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = mods;
               datum_var = (if use_datum then Some datum_name else None);
               redeemer_var = (if use_redeemer then Some redeemer_name else None);
               arr_cache = ref [];
@@ -5178,7 +5508,7 @@ let lower_program ?(source_path = "") (prog : program) :
       in
       let env0 : env =
         { ctx; vals = vals0; in_fn = false; para = None; at_top = true;
-          tail_ok = true; live_after = [];
+          tail_ok = true; exit_ok = true; inline_stack = []; live_after = [];
           datum_var = (if use_datum then Some datum_name else None);
           redeemer_var = (if use_redeemer then Some redeemer_name else None);
           arr_cache = ref [];
