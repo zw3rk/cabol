@@ -50,7 +50,7 @@ let expect_error code prog =
 let req_int name e expected rest =
   reqn name (ebinop IR.Eq e (eint expected)) rest
 
-let efor_range ?(bound = 16) lo hi acc_ty init acc idx body =
+let efor_range ?stop ?(bound = 16) lo hi acc_ty init acc idx body =
   IR.EForRange
     ( {
         for_lo = lo;
@@ -60,6 +60,7 @@ let efor_range ?(bound = 16) lo hi acc_ty init acc idx body =
         for_acc_init = init;
         for_acc = acc;
         for_index = idx;
+        for_stop = stop;
         for_body = body;
       },
       fresh_sp () )
@@ -96,6 +97,17 @@ let test_for_sum _ =
             45 eunit))
   in
   check_accept ~label:"for-range sum" prog (bare ~inputs:[] ~outputs:[] ())
+
+let test_for_stop _ =
+  let loop stop =
+    efor_range ~stop (eint 0) (eint 10) IR.TInt (eint 0) "s" "i"
+      (ebinop IR.Add (evar "s") (eint 2))
+  in
+  let pred = ebinop IR.Eq (evar "s") (ebinop IR.Add (evar "i") (eint 3)) in
+  let prog = mini "stop" (req_int "early" (loop pred) 6 eunit) in
+  check_accept ~label:"first true guard" (o3 prog) (bare ~inputs:[] ~outputs:[] ());
+  expect_error "CIR-E-TYPE"
+    (mini "bad-stop" (req_int "bad" (loop (eint 0)) 0 eunit))
 
 let test_for_newton _ =
   (* Newton/Babylonian sqrt with a fixed 8-iteration budget (the CU-045
@@ -405,6 +417,7 @@ let suite =
   "cardano_ir_wave3e_ir"
   >::: [
          "for-sum" >:: test_for_sum;
+         "for-stop" >:: test_for_stop;
          "for-newton" >:: test_for_newton;
          "for-halving" >:: test_for_halving;
          "for-bound-reject" >:: test_for_bound_reject;

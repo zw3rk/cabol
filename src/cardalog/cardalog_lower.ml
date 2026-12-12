@@ -613,7 +613,7 @@ and lower_aggregate_range cx env kind v loc lo hi i rest_goals =
   IR.EForRange
     ( { IR.for_lo = lo_e; for_hi = hi_e; for_bound = IR.max_for_range_bound;
         for_acc_ty = IR.TInt; for_acc_init = eint 0 loc; for_acc = acc;
-        for_index = idx; for_body = body },
+        for_index = idx; for_stop = None; for_body = body },
       loc )
 
 and lower_aggregate cx env kind v gs loc =
@@ -1950,7 +1950,7 @@ and lower_foldl_between cx env mode (goal : A.goal) args k =
               (* [between/3] is inclusive; the backend iterates [lo, hi). *)
               for_hi = binop IR.Add (arith cx env hi) (eint 1 loc) loc;
               for_bound = IR.max_for_range_bound; for_acc_ty = acc_ty; for_acc_init = init;
-              for_acc = acc; for_index = idx; for_body = body },
+              for_acc = acc; for_index = idx; for_stop = None; for_body = body },
             loc )
       in
       match_pat cx env ~fail:(fun () -> fail_expr mode loc) fold acc_ty v k
@@ -2046,7 +2046,7 @@ and lower_between_range cx env mode loc lo hi i rest =
     IR.EForRange
       ( { IR.for_lo = lo_e; for_hi = hi_e; for_bound = IR.max_for_range_bound;
           for_acc_ty = IR.TBool; for_acc_init = ebool false loc; for_acc = acc;
-          for_index = idx; for_body = binop IR.Or (evar acc loc) inner loc },
+          for_index = idx; for_stop = None; for_body = binop IR.Or (evar acc loc) inner loc },
         loc )
   in
   match mode with

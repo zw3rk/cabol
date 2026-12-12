@@ -336,7 +336,9 @@ let expr_projects_on x e =
       | IR.EForRange (s, _) ->
           let sh = s.IR.for_acc = x || s.IR.for_index = x in
           go false s.IR.for_lo || go false s.IR.for_hi
-          || go false s.IR.for_acc_init || go sh s.IR.for_body
+          || go false s.IR.for_acc_init
+          || (match s.IR.for_stop with Some p -> go sh p | None -> false)
+          || go sh s.IR.for_body
       | IR.EMapFold (s, _) ->
           let sh =
             s.IR.map_fold_acc = x || s.IR.map_fold_key = x
@@ -432,7 +434,9 @@ let expr_mentions_var x e =
       | IR.EForRange (s, _) ->
           let sh = s.IR.for_acc = x || s.IR.for_index = x in
           go false s.IR.for_lo || go false s.IR.for_hi
-          || go false s.IR.for_acc_init || go sh s.IR.for_body
+          || go false s.IR.for_acc_init
+          || (match s.IR.for_stop with Some p -> go sh p | None -> false)
+          || go sh s.IR.for_body
       | IR.EMapFold (s, _) ->
           let sh =
             s.IR.map_fold_acc = x || s.IR.map_fold_key = x
@@ -952,6 +956,7 @@ let rec mark_expr nd e =
       mark_expr nd s.IR.for_lo;
       mark_expr nd s.IR.for_hi;
       mark_expr nd s.IR.for_acc_init;
+      Option.iter (mark_expr nd) s.IR.for_stop;
       mark_expr nd s.IR.for_body
   | IR.EMapFold (s, _) ->
       mark_expr nd s.IR.map_fold_map;
@@ -1142,7 +1147,8 @@ let scan_expr penv e =
           (coll_global s.IR.find_coll)
     | IR.EMapLookup (m, key, _) -> one (sub [ m; key ]) []
     | IR.EForRange (s, _) ->
-        one (sub [ s.IR.for_lo; s.IR.for_hi; s.IR.for_acc_init; s.IR.for_body ]) []
+        one (sub ([ s.IR.for_lo; s.IR.for_hi; s.IR.for_acc_init; s.IR.for_body ]
+                  @ Option.to_list s.IR.for_stop)) []
     | IR.EMapFold (s, _) ->
         one (sub [ s.IR.map_fold_map; s.IR.map_fold_acc_init; s.IR.map_fold_body ]) []
     | IR.EValueQty (v, a, b, _) -> one (sub [ v; a; b ]) []
@@ -1266,6 +1272,7 @@ let rec walk_reps cx env e visit =
       let env' =
         (s.IR.for_acc, (s.IR.for_acc_ty, acc_rep, "", [])) :: List.tl env'_init
       in
+      Option.iter (w env') s.IR.for_stop;
       w env' s.IR.for_body
   | IR.EMapFold (s, _) ->
       w env s.IR.map_fold_map;
@@ -1588,6 +1595,7 @@ let compute_rt_needs prog =
     | IR.EMapLookup (m, key, _) -> bump lookup in_loop; w [ m; key ]
     | IR.EForRange (s, _) ->
         w [ s.IR.for_lo; s.IR.for_hi; s.IR.for_acc_init ];
+        Option.iter (go true) s.IR.for_stop;
         go true s.IR.for_body
     | IR.EMapFold (s, _) ->
         w [ s.IR.map_fold_map; s.IR.map_fold_acc_init ];
@@ -4546,7 +4554,14 @@ let lower_for_range (lower : lower_fn) (ltv : ltv_fn) cx env sp
                                                  s.IR.for_acc_ty Rep_sop
                                                  acc2 kd)
                                           else step_term acc2)
-                                         (lower cx env' s.IR.for_body kacc)))))
+                                         (let step = lower cx env' s.IR.for_body kacc in
+                                          match s.IR.for_stop with
+                                          | None -> step
+                                          | Some pred ->
+                                              ltv cx env' pred (fun stop ->
+                                                B.if_ sp (B.var sp stop)
+                                                  (B.cont_app sp k [ B.var sp accv ])
+                                                  step))))))
                         in
                         let loop_fn = fix_app self [ iv; accv ] walk in
                         let loopv = fresh cx "loop" in
@@ -5572,6 +5587,7 @@ let arm_needs prog body =
         go s.IR.for_lo;
         go s.IR.for_hi;
         go s.IR.for_acc_init;
+        Option.iter (go) s.IR.for_stop;
         go s.IR.for_body
     | IR.EMapFold (s, _) ->
         go s.IR.map_fold_map;
@@ -6740,6 +6756,7 @@ let collect_binders prog =
         go s.IR.for_lo;
         go s.IR.for_hi;
         go s.IR.for_acc_init;
+        Option.iter (go) s.IR.for_stop;
         go s.IR.for_body
     | IR.EMapFold (s, sp) ->
         add s.IR.map_fold_acc sp;

@@ -154,6 +154,7 @@ let collect_for_acc_tys (prog : IR.program) : IR.ty list =
         go s.IR.for_lo;
         go s.IR.for_hi;
         go s.IR.for_acc_init;
+        Option.iter (go) s.IR.for_stop;
         go s.IR.for_body
     | IR.ELet (_, _, a, b, _) -> go a; go b
     | IR.EIf (a, b, c, _) -> go a; go b; go c

@@ -872,7 +872,7 @@ and lower_for_range ctx env (v : ident) lo hi body at cont : IR.expr =
           for_acc_init = init;
           for_acc = acc;
           for_index = ix;
-          for_body = body_e;
+          for_stop = None; for_body = body_e;
         },
         C.sp at )
   in

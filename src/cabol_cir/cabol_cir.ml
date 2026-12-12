@@ -1927,6 +1927,7 @@ and function_value (env : env) (fname : string) (args : operand list)
            { oexpr = IR.EBinop (IR.ConsByte, as_int_value vi 0 loc, as_bytes_expr sp vb, sp);
              oty = IR.TBytes; oscale = 0 }
        | _ -> fallback loc "CONS-BYTES arity")
+  | ("TAIL-LIST" | "NULL-LIST") as op ->
       (match args with
        | [ a ] ->
            let v = operand_value env a loc in
@@ -1949,6 +1950,22 @@ and function_value (env : env) (fname : string) (args : operand list)
              oty = ty; oscale = 0 }
        | _ -> fallback loc (op ^ " arity"))
   | "HEAD-LIST" ->
+      (match args with
+       | [ a ] ->
+           let v = operand_value env a loc in
+           let elem_ty, list_expr =
+             match v.oty with
+             | IR.TList et -> (et, v.oexpr)
+             | IR.TOpaqueData -> (IR.TOpaqueData, IR.EUnop (IR.UnListData, v.oexpr, sp))
+             | _ -> fallback loc "HEAD-LIST of a non-list operand"
+           in
+           let e =
+             with_option sp IR.TOpaqueData
+               (IR.EListAt (list_expr, IR.EInt (Z.zero, sp), sp)) elem_ty
+               "CBL-CIR: HEAD-LIST of empty list"
+               (fun el -> encode_data el elem_ty sp)
+           in
+           { oexpr = e; oty = IR.TOpaqueData; oscale = 0 }
        | _ -> fallback loc "HEAD-LIST arity")
   | ("TX-VALID-FROM" | "TX-VALID-TO") as name -> intrinsic_value env name args loc
   | "VERIFY-ED25519-SIGNATURE" -> intrinsic_value env "verify-ed25519" args loc
@@ -3493,7 +3510,7 @@ and perform_loop_ss (env : env) (sp : IR.span) (lo : IR.expr) (hi : IR.expr)
                     IR.for_acc_ty = acc_ty;
                     IR.for_acc_init = build_join env mods sp;
                     IR.for_acc = acc; IR.for_index = idxv;
-                    IR.for_body = body_e }, sp)
+                    IR.for_stop = None; IR.for_body = body_e }, sp)
   in
   rebind_ss env mods loop cont sp
 
@@ -3676,20 +3693,13 @@ and perform_varying_ss (env : env) (varying : identifier)
     in
     with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty body cont_join)
   in
-  let body_e =
-    match stop with
-    | None -> body_e
-    | Some c ->
-        (* Freeze the complete state, including the exit index. Reading
-           the predicate from this state keeps it true on later steps. *)
-        IR.EIf (cond_value current c, IR.EVar (acc, sp), body_e, sp)
-  in
   let loop =
     IR.EForRange ({ IR.for_lo = zero; IR.for_hi = trips;
                     IR.for_bound = IR.max_for_range_bound;
                     IR.for_acc_ty = acc_ty;
                     IR.for_acc_init = build_join init_env mods sp;
                     IR.for_acc = acc; IR.for_index = idxv;
+                    IR.for_stop = Option.map (cond_value current) stop;
                     IR.for_body = body_e }, sp)
   in
   let guarded =
@@ -3710,146 +3720,10 @@ and perform_until_ss (env : env) (result_ty : IR.ty)
     (until : condition node) (body : statement node list)
     (test_after : bool) (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  let canon (id : string) : string =
-    match find_alias env.ctx id with
-    | Some (_, (idx, _, _, _, _)) -> upper (List.nth env.ctx.ws idx).wname
-    | None -> upper id
-  in
-  let mods0 = mods_of_stmts env.ctx body in
-  let mods =
-    List.filter_map
-      (fun l ->
-        let up = upper l.wname in
-        if List.mem up mods0 then Some up else None)
-      env.ctx.ws
-  in
-  (* Statically bounded vehicle: a guarded EForRange. The original
-     UNTIL condition is re-evaluated in the loop-carried environment
-     on every iteration (TEST BEFORE) or on every iteration after the
-     first (TEST AFTER); once true, the accumulator freezes unchanged.
-     [hi] is a derived sufficient trip bound for the recognised
-     monotone-counter shape, else the IR maximum range bound; in both
-     cases the post-loop re-test rejects (never silently truncates)
-     if the condition still does not hold when the bound is spent. *)
-  let derived_hi () : IR.expr option =
-    match until.node with
-    | CondCompare (lhs, op, rhs) ->
-        let ident_of (ae : arithmetic_expr node) =
-          match ae.node with
-          | AEOperand (OpIdentifier id) -> Some id
-          | _ -> None
-        in
-        let cand =
-          match ident_of lhs, ident_of rhs with
-          | Some id, None -> Some (id, rhs, op)
-          | None, Some id ->
-              let flipped =
-                match op with
-                | LessThan -> GreaterThan
-                | GreaterThan -> LessThan
-                | NotLessThan -> NotGreaterThan
-                | NotGreaterThan -> NotLessThan
-                | _ -> op
-              in
-              Some (id, lhs, flipped)
-          | _ -> None
-        in
-        (match cand with
-        | None -> None
-        | Some (vid, bound_ae, vop) ->
-            let vcanon = canon vid in
-            let bound_reads = List.map canon (arith_reads bound_ae) in
-            let leaf_ok =
-              match find_ws env.ctx vid with
-              | Some l -> l.wscale = 0
-              | None -> false
-            in
-            let all_writes =
-              List.concat_map (fun (n : statement node) -> stmt_writes n.node) body
-              @ List.concat_map
-                  (fun t ->
-                    match List.assoc_opt t env.ctx.callee_mods with
-                    | Some m -> m
-                    | None -> [])
-                  (perform_targets_of body)
-              |> List.map canon
-            in
-            let step =
-              let dest_is_v (d : operand) =
-                match d with
-                | OpIdentifier id -> String.equal (canon id) vcanon
-                | _ -> false
-              in
-              let lit (o : operand node) =
-                match o.node with OpInteger n when n > 0 -> Some n | _ -> None
-              in
-              let rec find_step = function
-                | [] -> None
-                | (s : statement node) :: tl -> (
-                    match s.node with
-                    | AddStmt r when dest_is_v r.dest -> (
-                        match lit r.source with
-                        | Some n -> Some n
-                        | None -> find_step tl)
-                    | SubtractStmt r when dest_is_v r.dest -> (
-                        match lit r.source with
-                        | Some n -> Some (-n)
-                        | None -> find_step tl)
-                    | _ -> find_step tl)
-              in
-              find_step body
-            in
-            if
-              (not leaf_ok)
-              || List.mem vcanon bound_reads
-              || List.exists (fun r -> List.mem r mods0) bound_reads
-              || List.length (List.filter (String.equal vcanon) all_writes) <> 1
-            then None
-            else
-              match step with
-              | None -> None
-              | Some st ->
-                  let v0 = as_int_value (ident_value env vid loc) 0 loc in
-                  let bv = as_int_value (arith_value env bound_ae) 0 loc in
-                  let zero = IR.EInt (Z.zero, sp) and one = IR.EInt (Z.one, sp) in
-                  let trips_num =
-                    if st > 0 then
-                      IR.EBinop (IR.Sub, bv, v0, sp)
-                    else
-                      IR.EBinop (IR.Sub, v0, bv, sp)
-                  in
-                  let astep = Z.of_int (abs st) in
-                  let div_steps x =
-                    IR.EBinop (IR.Add,
-                      IR.EBinop (IR.Div, x, IR.EInt (astep, sp), sp), one, sp)
-                  in
-                  let base =
-                    match (st > 0, vop) with
-                    | true, GreaterThan ->
-                        Some (IR.EIf (IR.EBinop (IR.Gt, v0, bv, sp), zero,
-                                  div_steps trips_num, sp))
-                    | true, NotLessThan ->
-                        Some (IR.EIf (IR.EBinop (IR.Gte, v0, bv, sp), zero,
-                                  div_steps (IR.EBinop (IR.Sub, trips_num, one, sp)), sp))
-                    | false, LessThan ->
-                        Some (IR.EIf (IR.EBinop (IR.Lt, v0, bv, sp), zero,
-                                  div_steps trips_num, sp))
-                    | false, NotGreaterThan ->
-                        Some (IR.EIf (IR.EBinop (IR.Lte, v0, bv, sp), zero,
-                                  div_steps (IR.EBinop (IR.Sub, trips_num, one, sp)), sp))
-                    | _ -> None
-                  in
-                  (match base with
-                  | None -> None
-                  | Some b ->
-                      Some (if test_after then IR.EBinop (IR.Add, b, one, sp) else b)))
-    | _ -> None
-  in
-  let hi =
-    match derived_hi () with
-    | Some e -> e
-    | None -> IR.EInt (Z.of_int IR.max_for_range_bound, sp)
-  in
+  (* Test in the current state and return immediately on success.
+     The post-check below distinguishes exhaustion from normal exit. *)
+  let mods = mods_of_stmts env.ctx body in
+  let hi = IR.EInt (Z.of_int IR.max_for_range_bound, sp) in
   let acc_ty = join_ty_of env.ctx mods in
   let acc = fresh "uacc" and idxv = fresh "uidx" in
   let env_body =
@@ -3861,13 +3735,12 @@ and perform_until_ss (env : env) (result_ty : IR.ty)
   let body_e =
     with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty body cont_join)
   in
-  let freeze = build_join env_body mods sp in
   let zero = IR.EInt (Z.zero, sp) in
-  let guarded_body =
+  let stop =
     if test_after then
-      IR.EIf (IR.EBinop (IR.Eq, IR.EVar (idxv, sp), zero, sp), body_e,
-        IR.EIf (cond_body, freeze, body_e, sp), sp)
-    else IR.EIf (cond_body, freeze, body_e, sp)
+      IR.EIf (IR.EBinop (IR.Eq, IR.EVar (idxv, sp), zero, sp),
+              IR.EBool (false, sp), cond_body, sp)
+    else cond_body
   in
   let loop =
     IR.EForRange
@@ -3876,7 +3749,7 @@ and perform_until_ss (env : env) (result_ty : IR.ty)
          IR.for_acc_ty = acc_ty;
          IR.for_acc_init = build_join env mods sp;
          IR.for_acc = acc; IR.for_index = idxv;
-         IR.for_body = guarded_body }, sp)
+         IR.for_stop = Some stop; IR.for_body = body_e }, sp)
   in
   rebind_ss env mods loop
     (fun env' ->

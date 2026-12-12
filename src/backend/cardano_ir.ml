@@ -206,6 +206,9 @@ and for_range_spec = {
   for_acc_init : expr;
   for_acc : var;
   for_index : var;
+  for_stop : expr option;
+      (** Optional boolean checked before each step in the index and
+          accumulator scope. True returns the current accumulator. *)
   for_body : expr;
 }
 
@@ -846,6 +849,10 @@ and infer cx e =
         :: (s.for_index, TInt)
         :: cx.env
       in
+      Option.iter (fun pred ->
+        if not (equal_ty (infer { cx with env = env' } pred) TBool) then
+          error cx "CIR-E-TYPE" "for-range stop condition must be boolean"
+            (span_of_expr pred)) s.for_stop;
       let tb = infer { cx with env = env' } s.for_body in
       if not (equal_ty tb s.for_acc_ty) then
         error cx "CIR-E-TYPE" "for-range body must match accumulator type"
@@ -1500,6 +1507,7 @@ let calls_in_expr e =
         go s.for_lo;
         go s.for_hi;
         go s.for_acc_init;
+        Option.iter (go) s.for_stop;
         go s.for_body
     | EMapFold (s, _) ->
         go s.map_fold_map;
@@ -1596,6 +1604,7 @@ let binders_in_expr e =
         go s.for_lo;
         go s.for_hi;
         go s.for_acc_init;
+        Option.iter (go) s.for_stop;
         go s.for_body
     | EMapFold (s, sp) ->
         add s.map_fold_acc sp;
@@ -1894,6 +1903,7 @@ let validate prog =
         legal allowed s.for_lo;
         legal allowed s.for_hi;
         legal allowed s.for_acc_init;
+        Option.iter (legal allowed) s.for_stop;
         legal allowed s.for_body
     | EMapFold (s, _) ->
         legal allowed s.map_fold_map;

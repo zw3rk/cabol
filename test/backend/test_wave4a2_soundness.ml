@@ -548,7 +548,7 @@ let test_b6_walk_reps_acc _ =
                 for_acc_init = emake_record t_pair [ eint 7; eint 9 ];
                 for_acc = "acc";
                 for_index = "i";
-                for_body =
+                for_stop = None; for_body =
                   emake_record t_pair
                     [
                       ebinop IR.Add (ecall "proj0" [ evar "acc" ]) (evar "i");

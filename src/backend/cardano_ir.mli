@@ -458,6 +458,9 @@ and for_range_spec = {
   for_acc_init : expr;
   for_acc : var;
   for_index : var;  (** Bound to the current [i] ([TInt]). *)
+  for_stop : expr option;
+      (** Optional boolean checked before each step in the index and
+          accumulator scope. True returns the current accumulator. *)
   for_body : expr;  (** Must have type [for_acc_ty]. *)
 }
 

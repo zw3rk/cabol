@@ -1730,7 +1730,7 @@ and for_range cx lo hi bound init fn sp : kv =
             ( { for_lo = atomize cx sp loe lot; for_hi = atomize cx sp hie hit;
                 for_bound = b; for_acc_ty = init_ty;
                 for_acc_init = atomize cx sp inite init_ty; for_acc = acc;
-                for_index = ix; for_body = res },
+                for_index = ix; for_stop = None; for_body = res },
               sp ),
           init_ty )
   | KFn _ ->

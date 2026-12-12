@@ -458,6 +458,7 @@ let count_nodes pred (e : IR.expr) : int =
         go s.for_lo;
         go s.for_hi;
         go s.for_acc_init;
+        Option.iter (go) s.for_stop;
         go s.for_body
     | EMapFold (s, _) ->
         go s.map_fold_map;
