@@ -1857,6 +1857,33 @@ and function_value (env : env) (fname : string) (args : operand list)
            let v = operand_value env a loc in
            { oexpr = IR.EUnop (IR.ByteLength, as_bytes_expr sp v, sp); oty = IR.TInt; oscale = 0 }
        | _ -> fallback loc "LENGTH-BYTESTRING arity")
+  | "INDEX-BYTES" ->
+      (match args with
+       | [ bs; i ] ->
+           let vb = operand_value env bs loc and vi = operand_value env i loc in
+           if IR.is_bytes_like vb.oty then
+             { oexpr = IR.EBinop (IR.IndexByte, as_bytes_expr sp vb, as_int_value vi 0 loc, sp);
+               oty = IR.TInt; oscale = 0 }
+           else fallback loc "INDEX-BYTES on a non-bytes operand"
+       | _ -> fallback loc "INDEX-BYTES arity")
+  | "SLICE-BYTES" ->
+      (match args with
+       | [ start; len; bs ] ->
+           let vs = operand_value env start loc and vl = operand_value env len loc
+           and vb = operand_value env bs loc in
+           if IR.is_bytes_like vb.oty then
+             { oexpr = IR.ETernop (IR.SliceBytes, as_int_value vs 0 loc,
+                                     as_int_value vl 0 loc, as_bytes_expr sp vb, sp);
+               oty = IR.TBytes; oscale = 0 }
+           else fallback loc "SLICE-BYTES on a non-bytes operand"
+       | _ -> fallback loc "SLICE-BYTES arity")
+  | "MOD-INTEGER" ->
+      (match args with
+       | [ a; b ] ->
+           let va = operand_value env a loc and vb = operand_value env b loc in
+           { oexpr = IR.EBinop (IR.Mod, as_int_value va 0 loc, as_int_value vb 0 loc, sp);
+             oty = IR.TInt; oscale = 0 }
+       | _ -> fallback loc "MOD-INTEGER arity")
   | "CONS-BYTES" ->
       (match args with
        | [ i; bs ] ->
@@ -2323,15 +2350,21 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
   | "BLS12_381_FINALVERIFY" ->
       need 2;
       { oexpr = IR.EBinop (IR.BlsFinalVerify, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBool; oscale = 0 }
-  | "SHA256" ->
+  | "SHA256" | "SHA2_256" ->
       need 1;
       { oexpr = IR.EUnop (IR.Sha2_256, as_bytes_expr sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
-  | "BLAKE2B" ->
+  | "BLAKE2B" | "BLAKE2B_256" ->
       need 1;
       { oexpr = IR.EUnop (IR.Blake2b_256, as_bytes_expr sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
-  | "SHA3" ->
+  | "BLAKE2B_224" ->
+      need 1;
+      { oexpr = IR.EUnop (IR.Blake2b_224, as_bytes_expr sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
+  | "SHA3" | "SHA3_256" ->
       need 1;
       { oexpr = IR.EUnop (IR.Sha3_256, as_bytes_expr sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
+  | "KECCAK_256" ->
+      need 1;
+      { oexpr = IR.EUnop (IR.Keccak_256, as_bytes_expr sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
   | "VERIFY-ED25519-SIGNATURE" ->
       need 3;
       { oexpr = IR.ETernop (IR.VerifyEd25519, as_tbytes sp (List.nth vals 0),
