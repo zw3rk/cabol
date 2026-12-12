@@ -1839,6 +1839,13 @@ and function_value (env : env) (fname : string) (args : operand list)
   | "VERIFY-ED25519-SIGNATURE" -> intrinsic_value env "verify-ed25519" args loc
   | "VALUE-OF-MINT-ASSET" -> intrinsic_value env "value-of-mint-asset" args loc
   | "COUNT-TX-OUTPUTS-AT-SCRIPT" -> intrinsic_value env "count-tx-outputs-at-script" args loc
+  | ( "SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM-OUTPUT-VALUE-AT-ADDRESS"
+    | "SUM-INPUT-VALUE-AT-ADDRESS"
+    | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+    | "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+    | "COUNT-TX-OUTPUTS-AT-SCRIPT-WITH-ASSET"
+    | "COUNT-TX-INPUTS-AT-SCRIPT-WITH-ASSET" | "VALUE-ENTRY-COUNT" ) as fname ->
+      intrinsic_value env fname args loc
   | "INTEGER-TO-BYTESTRING" -> intrinsic_value env "integer-to-bytestring" args loc
   | _ when String.starts_with ~prefix:"BLS12-381-" (upper fname) ->
       intrinsic_value env
@@ -2205,6 +2212,109 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
         let pays = IR.ETxInProj (IR.InTxOut (IR.OutPaysScript (as_bytes_expr sp h)), IR.EVar (elem, sp), sp) in
         let amt = IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }), IR.EVar (elem, sp), sp) in
         IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp), IR.EVar (acc, sp), sp)) in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
+  | "SUM-OUTPUT-VALUE-AT-SCRIPT" ->
+      need 3;
+      let h = List.nth vals 0 and pol = List.nth vals 1 and nm = List.nth vals 2 in
+      let e = fold_ledger sp IR.TxOutputs IR.TOpaqueData (fun elem acc ->
+        let pays = IR.ETxOutProj (IR.OutPaysScript (as_bytes_expr sp h), IR.EVar (elem, sp), sp) in
+        let amt = IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, IR.EVar (elem, sp), sp) in
+        IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp), IR.EVar (acc, sp), sp)) in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
+  | "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM-INPUT-VALUE-AT-ADDRESS" ->
+      need 3;
+      let addr = List.nth vals 0 and pol = List.nth vals 1 and nm = List.nth vals 2 in
+      let is_output = upper name = "SUM-OUTPUT-VALUE-AT-ADDRESS" in
+      let coll = if is_output then IR.TxOutputs else IR.TxInputs in
+      let addr_e = data_of_oval addr sp in
+      let e = fold_ledger sp coll IR.TOpaqueData (fun elem acc ->
+        let out_e = IR.EVar (elem, sp) in
+        let addr_of_out =
+          if is_output then IR.ETxOutProj (IR.OutAddressData, out_e, sp)
+          else IR.ETxInProj (IR.InTxOut IR.OutAddressData, out_e, sp)
+        in
+        let same = IR.EBinop (IR.Eq, addr_of_out, addr_e, sp) in
+        let amt =
+          if is_output then
+            IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, out_e, sp)
+          else
+            IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }), out_e, sp)
+        in
+        IR.EIf (same, IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp), IR.EVar (acc, sp), sp)) in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
+  | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+  | "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST" ->
+      need 2;
+      let addr = List.nth vals 0 in
+      let min_e = as_int_value (List.nth vals 1) 0 loc in
+      let is_output = String.starts_with ~prefix:"COUNT-TX-OUTPUTS" (upper name) in
+      let coll = if is_output then IR.TxOutputs else IR.TxInputs in
+      let addr_e = data_of_oval addr sp in
+      let e = fold_ledger sp coll IR.TOpaqueData (fun elem acc ->
+        let out_e = IR.EVar (elem, sp) in
+        let addr_of_out =
+          if is_output then IR.ETxOutProj (IR.OutAddressData, out_e, sp)
+          else IR.ETxInProj (IR.InTxOut IR.OutAddressData, out_e, sp)
+        in
+        let lovelace =
+          if is_output then IR.ETxOutProj (IR.OutLovelace, out_e, sp)
+          else IR.ETxInProj (IR.InTxOut IR.OutLovelace, out_e, sp)
+        in
+        let cond =
+          IR.EBinop (IR.And, IR.EBinop (IR.Eq, addr_of_out, addr_e, sp),
+                     IR.EBinop (IR.Gte, lovelace, min_e, sp), sp)
+        in
+        IR.EIf (cond, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp)) in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
+  | "COUNT-TX-OUTPUTS-AT-SCRIPT-WITH-ASSET" | "COUNT-TX-INPUTS-AT-SCRIPT-WITH-ASSET" ->
+      need 3;
+      let h = List.nth vals 0 and pol = List.nth vals 1 and nm = List.nth vals 2 in
+      let is_output = String.starts_with ~prefix:"COUNT-TX-OUTPUTS" (upper name) in
+      let coll = if is_output then IR.TxOutputs else IR.TxInputs in
+      let e = fold_ledger sp coll IR.TOpaqueData (fun elem acc ->
+        let out_e = IR.EVar (elem, sp) in
+        let pays =
+          if is_output then
+            IR.ETxOutProj (IR.OutPaysScript (as_bytes_expr sp h), out_e, sp)
+          else
+            IR.ETxInProj (IR.InTxOut (IR.OutPaysScript (as_bytes_expr sp h)), out_e, sp)
+        in
+        let amt =
+          if is_output then
+            IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, out_e, sp)
+          else
+            IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }), out_e, sp)
+        in
+        let cond = IR.EBinop (IR.And, pays, IR.EBinop (IR.Gt, amt, IR.EInt (Z.zero, sp), sp), sp) in
+        IR.EIf (cond, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp)) in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
+  | "VALUE-ENTRY-COUNT" ->
+      need 1;
+      let v = List.nth vals 0 in
+      let inner_ty = IR.TMap { key = IR.TBytes; value = IR.TInt } in
+      let outer_ty = IR.TMap { key = IR.TBytes; value = inner_ty } in
+      let acc = fresh "vecacc" and kk = fresh "vecpol" and vv = fresh "vecinner" in
+      let map_e, inner_len =
+        match v.oty with
+        | IR.TMap { value = IR.TMap _; _ } ->
+            (v.oexpr, IR.EListLen (IR.EMapKeys (IR.EVar (vv, sp), sp), sp))
+        | IR.TMap { value = IR.TOpaqueData; _ } ->
+            (v.oexpr,
+             IR.EListLen (IR.EMapKeys
+               (IR.EUnop (IR.DecodeData inner_ty, IR.EVar (vv, sp), sp), sp), sp))
+        | IR.TOpaqueData ->
+            (IR.EUnop (IR.DecodeData outer_ty, data_of_oval v sp, sp),
+             IR.EListLen (IR.EMapKeys (IR.EVar (vv, sp), sp), sp))
+        | _ -> fallback loc "value-entry-count of a non-map value"
+      in
+      let e = IR.EMapFold ({ IR.map_fold_map = map_e;
+                             IR.map_fold_acc_ty = IR.TInt;
+                             IR.map_fold_acc_init = IR.EInt (Z.zero, sp);
+                             IR.map_fold_acc = acc;
+                             IR.map_fold_key = kk;
+                             IR.map_fold_value = vv;
+                             IR.map_fold_body =
+                               IR.EBinop (IR.Add, IR.EVar (acc, sp), inner_len, sp) }, sp) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "XOR-BYTESTRING" ->
       need 3;
