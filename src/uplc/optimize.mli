@@ -282,6 +282,7 @@ val ensure_encodable_depth :
     any tail pass that would push a fitting term back over the limit
     is rolled back. With [allow_outline] the Cardano IR backend also
     tries splitting a closed named term into functions at depth cuts.
+    Above twice the limit, it tries the cuts before repeating O3.
     The default is false to retain existing legacy refusal semantics.
     When the ladder ends still over the limit, the
     result is [None]: the backend refuses with a located compile

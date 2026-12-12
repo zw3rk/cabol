@@ -94,6 +94,22 @@ let test_closed_rescue _ =
   | Some t ->
       assert_bool "closed rescue fits" (Opt.program_nesting_depth t <= Opt.max_encodable_program_depth)
 
+let test_many_closed_cuts _ =
+  (* Each independent field needs a cut and references the same outer
+     binder. Include a deeper spine so the early rescue applies. *)
+  let rec delays n body =
+    if n = 0 then body else delays (n - 1) (U.Delay body)
+  in
+  let x = nm "outer" 0 in
+  let fields = List.init 70 (fun i ->
+      delays (if i = 0 then 2300 else 650) (U.Var x)) in
+  let term = U.Lambda (x, U.Constr (0, fields)) in
+  match Opt.ensure_encodable_depth ~allow_outline:true term with
+  | None -> assert_failure "many independent deep fields were refused"
+  | Some t ->
+      assert_bool "complete outlined term fits"
+        (Opt.program_nesting_depth t <= Opt.max_encodable_program_depth)
+
 let suite =
   "depth-guard"
   >:::
@@ -101,6 +117,7 @@ let suite =
       "guarded-rung-rescues" >:: test_guarded_rung_rescues;
       "fitting-term-unchanged" >:: test_fitting_term_unchanged;
       "closed-rescue" >:: test_closed_rescue;
+      "many-closed-cuts" >:: test_many_closed_cuts;
       "over-limit-unrescuable" >:: test_over_limit_unrescuable;
     ]
 

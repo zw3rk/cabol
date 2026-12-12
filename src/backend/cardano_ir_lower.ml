@@ -6633,6 +6633,30 @@ let rec lower_expr cx env e k =
   | IR.EBool (b, _) -> B.cont_app sp k [ B.bool sp b ]
   | IR.EUnit _ -> B.cont_app sp k [ B.unit sp ]
   | IR.EVar (x, _) -> B.cont_app sp k [ B.var sp (lookup_var cx sp env x) ]
+  | IR.ELet (x, _, IR.EProject (IR.EVar (r, _), _, _),
+             IR.ELet (_, _, IR.EProject (IR.EVar (r2, _), _, _), _, _), _)
+    when r <> x && r = r2 &&
+         (match List.assoc_opt r env with
+          | Some (IR.TRecord _, Rep_sop, _, _) -> true
+          | _ -> false) ->
+      (* A chain of projections from a native record can bind the
+         fields in one Case. A separate Case per projection nests an
+         entire arity of lambdas around every subsequent binding. *)
+      let fields, rv = match List.assoc r env with
+        | IR.TRecord { fields; _ }, _, rv, _ -> fields, rv
+        | _ -> assert false
+      in
+      let vars = List.map (fun _ -> fresh cx "sf") fields in
+      let rec bind env = function
+        | IR.ELet (y, ty, IR.EProject (IR.EVar (v, _), i, _), rest, at)
+          when v = r ->
+            let cv = user_var cx at y in
+            let env' = (y, (ty, sop_binder_rep ty, cv, [])) :: env in
+            B.let_ at cv (B.var at (List.nth vars i))
+              (if y = r then lower_expr cx env' rest k else bind env' rest)
+        | rest -> lower_expr cx env rest k
+      in
+      B.case_ sp (B.var sp rv) [ lam_wrap vars (bind env e) ]
   | IR.ELet (x, ty, bound, body, _) ->
       lower_to_var cx env bound (fun bv ->
           let cv = user_var cx sp x in

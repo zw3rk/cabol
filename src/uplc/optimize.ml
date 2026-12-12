@@ -2576,6 +2576,28 @@ let is_factor_trivial term =
 let is_factor_lazy_head term =
   match view term with Delay _ | Lambda _ -> true | _ -> false
 
+(** Every non-location node contributes at least the four tag bits.
+    Stop as soon as those alone meet the eligibility floor. Short
+    trees still need the exact model (e.g. a large bytes constant).
+    Profitability and ranking always use the full width. *)
+let meets_factor_floor term =
+  let rec count remaining t =
+    if remaining <= 0 then 0
+    else
+      match t with
+      | TLocated (_, t) -> count remaining t
+      | Lambda (_, b) | Delay b | Force b -> count (remaining - 4) b
+      | Apply (a, b) -> count (count (remaining - 4) a) b
+      | Case (a, bs) -> fields (count (remaining - 4) a) bs
+      | Constr (_, bs) -> fields (remaining - 4) bs
+      | Var _ | Constant _ | Builtin _ | Error -> remaining - 4
+  and fields remaining = function
+    | _ when remaining <= 0 -> 0
+    | [] -> remaining
+    | t :: ts -> fields (count remaining t) ts
+  in
+  count min_factor_bits term <= 0 || factor_flat_bits term >= min_factor_bits
+
 (** Grouping key for the factoring pass. Bound variables canonicalize
     per root exactly like [Cse.normalize_term] (one counter per call,
     so sibling scopes never collide); free [DeBruijn] indices stay
@@ -2695,23 +2717,21 @@ end)
     transparent to the key and carry no slot-ordering effect. *)
 let factor_shape prelude_names term =
   let counter = ref 0 in
-  let slots = ref [] in
+  let slots = ref [] and indices = ref NameUseMap.empty and next = ref 0 in
   let slot_of name =
-    let rec index i = function
-      | [] -> None
-      | slot :: _ when slot = name -> Some i
-      | _ :: rest -> index (i + 1) rest
-    in
-    match index 0 !slots with
+    match NameUseMap.find_opt name !indices with
     | Some i -> i
     | None ->
-        slots := !slots @ [ name ];
-        List.length !slots - 1
+        let i = !next in
+        incr next;
+        slots := name :: !slots;
+        indices := NameUseMap.add name i !indices;
+        i
   in
   let rec go bound_env = function
     | TLocated (_, t) -> go bound_env t
     | Var (Name _ as name) -> (
-        match List.assoc_opt name bound_env with
+        match NameUseMap.find_opt name bound_env with
         | Some canonical -> FKBound canonical
         | None ->
             if ExactNameSet.mem name prelude_names then FKPrelude name
@@ -2720,7 +2740,7 @@ let factor_shape prelude_names term =
     | Lambda ((Name _ as name), body) ->
         let canonical = !counter in
         incr counter;
-        FKLambda (canonical, go ((name, canonical) :: bound_env) body)
+        FKLambda (canonical, go (NameUseMap.add name canonical bound_env) body)
     | Lambda (DeBruijn i, body) -> FKLambda (i, go bound_env body)
     (* Sequenced explicitly (never tuple components): slot assignment
        order must match [factor_occurrence_slots] exactly (function
@@ -2746,8 +2766,8 @@ let factor_shape prelude_names term =
   (* Sequenced explicitly: tuple components evaluate in unspecified
      order, so reading [!slots] in the same tuple as [go] runs can
      observe the pre-traversal empty list. *)
-  let key = go [] term in
-  (key, !slots)
+  let key = go NameUseMap.empty term in
+  (key, List.rev !slots)
 
 (** First-appearance free-variable slots of one matched occurrence, in
     the same traversal order as [factor_shape] (each with its first
@@ -5167,7 +5187,7 @@ let best_factor_candidate
     if
       (not (is_factor_trivial term))
       && (not (is_factor_lazy_head term))
-      && factor_flat_bits term >= min_factor_bits
+      && meets_factor_floor term
     then begin
       let key =
         if param_free then GParam (fst (factor_shape prelude_names term))
@@ -6837,8 +6857,8 @@ let depth_fits term =
    term silently. *)
 let depth_rescues = ref 0
 
-(** Last resort for a closed, named program that no existing pass
-    can encode. Cut deep subterms into closed functions. A call passes
+(** Cut deep subterms of a closed, named program into closed functions.
+    A call passes
     only already-bound values, and the body stays under a lambda (or
     a delay when closed), so errors and traces still run exactly at
     the original evaluation site. In particular, never float a strict
@@ -6848,12 +6868,16 @@ let outline_deep_term term =
   then None
   else
     let used = factor_all_names term in
+    let cut_depth = 640 in
+    (* Each enclosing let contributes an application and a lambda.
+       Bound both captures and cuts before allocating fresh names.
+       Their combined depth is checked on the finished program. *)
+    let budget = (max_encodable_program_depth - cut_depth) / 2 in
     let definitions = ref [] in
     let cut body =
       let params = ExactNameSet.elements (free_name_set body) in
-      (* Reserve room for argument binders and the enclosing lets.
-         Check the actual final depth independently below. *)
-      if List.length params > 192 || List.length !definitions >= 64 then raise Exit;
+      if List.length params > budget || List.length !definitions >= budget then
+        raise Exit;
       let fn = factor_fresh_name used "outline" in
       let def, call =
         match params with
@@ -6892,7 +6916,7 @@ let outline_deep_term term =
         | Constr (tag, fields) ->
             let fs, d = many fields in Constr (tag, fs), 1 + d
       in
-      if depth >= 640 then cut t else t, depth
+      if depth >= cut_depth then cut t else t, depth
     in
     try
       let body, _ = walk term in
@@ -6906,41 +6930,53 @@ let ensure_encodable_depth ?(allow_outline = false) ?pre_opt term =
   if depth_fits term then Some term
   else
     let () = incr depth_rescues in
-    let rung1 =
-      term
-      |> beta_reduce
-      |> eliminate_dead_bindings_fixpoint
+    (* At more than twice the limit, try cutting before repeating
+       whole-program optimization on the same very deep spine. *)
+    let early =
+      allow_outline && program_nesting_depth term > 2 * max_encodable_program_depth
     in
-    if depth_fits rung1 then Some rung1
-    else
-      let rung2 =
-        rung1
-        |> constant_fold
+    let rescue () =
+      let rung1 =
+        term
+        |> beta_reduce
         |> eliminate_dead_bindings_fixpoint
       in
-      if depth_fits rung2 then Some rung2
+      if depth_fits rung1 then Some rung1
       else
-        let rung3 =
-          optimize_o3_term ~factor:true rung2
+        let rung2 =
+          rung1
+          |> constant_fold
+          |> eliminate_dead_bindings_fixpoint
         in
-        if depth_fits rung3 then Some rung3
-        else (
-          (* Depth-guarded O3 rung: rerun the O3 shaping from the
-             pre-optimization term, rolling back any tail pass that
-             would push a fitting term back over the limit (see
-             [guarded] in [optimize_o3_term]). This rescues terms the
-             plain O3 tail re-deepens past the limit after the early
-             passes compressed them under it (CU-176) without touching
-             any term the earlier rungs already rescue. *)
-          match pre_opt with
-          | None -> None
-          | Some pre_opt -> (
-              let guarded =
-                optimize_o3_term ~factor:true ~depth_guard:depth_fits pre_opt
-              in
-              if depth_fits guarded then Some guarded
-              else if allow_outline then outline_deep_term term
-              else None))
+        if depth_fits rung2 then Some rung2
+        else
+          let rung3 =
+            optimize_o3_term ~factor:true rung2
+          in
+          if depth_fits rung3 then Some rung3
+          else (
+            (* Depth-guarded O3 rung: rerun the O3 shaping from the
+               pre-optimization term, rolling back any tail pass that
+               would push a fitting term back over the limit (see
+               [guarded] in [optimize_o3_term]). This rescues terms the
+               plain O3 tail re-deepens past the limit after the early
+               passes compressed them under it (CU-176) without touching
+               any term the earlier rungs already rescue. *)
+            match pre_opt with
+            | None -> None
+            | Some pre_opt -> (
+                let guarded =
+                  optimize_o3_term ~factor:true ~depth_guard:depth_fits pre_opt
+                in
+                if depth_fits guarded then Some guarded
+                else if allow_outline && not early then outline_deep_term term
+                else None))
+    in
+    if early then
+      match outline_deep_term term with
+      | Some _ as result -> result
+      | None -> rescue ()
+    else rescue ()
 
 (** Apply optimizations based on level *)
 let optimize_at_level level term =
