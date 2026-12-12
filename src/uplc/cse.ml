@@ -346,7 +346,8 @@ let apply_cse term =
     | Constr (_, fields) -> List.iter walk fields
     | Var _ | Constant _ | Builtin _ | Error -> ()
   in
-  walk term;
+  let time name run = Cabol_common.Phase_timings.with_pass ~round:0 name run in
+  time "cse-count" (fun () -> walk term);
   (* Phase 2: Select candidates — normalized terms appearing 2+ times *)
   let candidates = TermMap.filter (fun _ (count, _) -> count >= 2) !norm_counts in
   (* Remove subsumed candidates: a candidate whose normalized form is a
@@ -358,7 +359,8 @@ let apply_cse term =
         compare_term other_norm norm <> 0 && has_subterm other_norm norm
       ) candidates
     in
-    TermMap.filter (fun norm _ -> not (is_subterm_of_any norm)) candidates
+    time "cse-subsumption" (fun () ->
+      TermMap.filter (fun norm _ -> not (is_subterm_of_any norm)) candidates)
   in
   (* Scope-safety: only hoist candidates whose free variables are all free
      in the whole program. A candidate referencing a locally-bound variable
@@ -376,7 +378,7 @@ let apply_cse term =
      occurs on the program spine. Otherwise hoisting could turn a
      conditional abort into an unconditional one and reject a valid
      transaction. Total candidates are always safe. *)
-  let spine = spine_norms term in
+  let spine = time "cse-spine" (fun () -> spine_norms term) in
   let candidates =
     TermMap.filter (fun norm (_count, orig) ->
       Totality.asked "cse" orig || TermSet.mem norm spine
