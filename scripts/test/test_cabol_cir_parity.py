@@ -294,7 +294,7 @@ def eval_script(pluc, uplc, arg, timeout):
 
 def compare_program(gate, cli, pluc, workdir, tag, source, cases, levels,
                     params, compile_timeout, eval_timeout,
-                    fallback_is_error=False):
+                    fallback_is_error=False, supported_only=False):
     """cases: list of (case_id, arg, oracle_verdict).
 
     fallback_is_error (bench): a cardano-ir fallback is a missing
@@ -307,7 +307,7 @@ def compare_program(gate, cli, pluc, workdir, tag, source, cases, levels,
     for level in levels:
         where0 = f"{tag}@{level}"
         compiled = {}
-        for route in ("legacy-cps", "cardano-ir"):
+        for route in ("cardano-ir", "legacy-cps"):
             uplc = Path(workdir) / f"{where0}.{route}.uplc"
             uplc.parent.mkdir(parents=True, exist_ok=True)
             cls, first = compile_route(cli, route, level, source, uplc,
@@ -317,6 +317,10 @@ def compare_program(gate, cli, pluc, workdir, tag, source, cases, levels,
                 gate.counts[f"compile_fallback:{route}"] += 1
                 if route == "cardano-ir":
                     gate.record_fallback(where0)
+                    if supported_only and not fallback_is_error:
+                        gate.counts["legacy_skipped_for_fallback"] += 1
+                        gate.counts["cir_fallback_excluded"] += len(cases)
+                        break
                     if fallback_is_error:
                         gate.fail("compile_fallback", where0,
                                   "cardano-ir fallback: benchmark "
@@ -325,6 +329,8 @@ def compare_program(gate, cli, pluc, workdir, tag, source, cases, levels,
                 gate.counts[f"{cls}:{route}"] += 1
                 gate.fail(cls, where0,
                           f"{route}: {(first or [''])[0][:200]}")
+        if "legacy-cps" not in compiled:
+            continue
         leg_cls, leg_uplc, _ = compiled["legacy-cps"]
         cir_cls, cir_uplc, _ = compiled["cardano-ir"]
         if leg_cls == "ok" and cir_cls == "compile_fallback":
@@ -431,7 +437,8 @@ def section_corpus(gate, cli, pluc, workdir, args):
         unit_dir = unique_work_subdir(workdir, uid)
         compare_program(local, cli, pluc, unit_dir, where, source, cases,
                         args.levels_corpus, R.params_sidecar(uid),
-                        args.compile_timeout, args.eval_timeout)
+                        args.compile_timeout, args.eval_timeout,
+                        supported_only=args.supported_only)
         return uid, local
 
     _run_units(gate, corpus_units(args), process,
@@ -594,6 +601,15 @@ def self_test():
     check("corpus-fallback-compared", corpus_g.compared, 0)
     check("corpus-fallback-identity",
           corpus_fallback_units(corpus_g), ["corpus:CU-X@default"])
+    supported = Gate()
+    compare_program(supported, str(fake_cli), str(fake_pluc), tmp,
+                    "corpus:CU-X", fb_src, [("c1", "(con integer 1)",
+                    "ACCEPT")], ["default"], None, 10, 10, supported_only=True)
+    check("supported-only-skips-legacy",
+          supported.counts["legacy_skipped_for_fallback"], 1)
+    check("supported-only-never-counts-fallback", supported.compared, 0)
+    check("supported-only-keeps-identity",
+          corpus_fallback_units(supported), ["corpus:CU-X@default"])
     bench_g = Gate()
     compare_program(bench_g, str(fake_cli), str(fake_pluc), tmp,
                     "bench:auction", fb_src, [("c1", "(con integer 1)",
@@ -649,6 +665,8 @@ def main():
     ap.add_argument("--workdir", default=None)
     ap.add_argument("--compile-timeout", type=int, default=600)
     ap.add_argument("--eval-timeout", type=int, default=120)
+    ap.add_argument("--supported-only", action="store_true",
+                    help="skip legacy compilation only on explicit corpus CIR fallback")
     ap.add_argument("--require-batteries", action="store_true",
                     help="fail on corpus units without a battery")
     ap.add_argument("--require-lowered", action="store_true",

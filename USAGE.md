@@ -73,6 +73,11 @@ python3 scripts/test/test_cabol_cir_parity.py --section corpus \
   --unit CU-154-plutus-apps-use-case-vesting
 ```
 
+For a focused comparison, add `--supported-only` to skip legacy compilation
+where Cardano IR explicitly refuses the source. To require complete lowering
+and batteries for the corpus sources, run the script with
+`--section corpus --require-lowered --require-batteries`.
+
 Read the coverage counts alongside the verdicts. An explicit compiler
 refusal or a missing battery leaves that unit unverified. A matching verdict
 only establishes agreement for the tested context and parameters.
