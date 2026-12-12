@@ -3988,50 +3988,21 @@ let lower_find_unique (lower : lower_fn) (ltv : ltv_fn) cx env sp
 (* Expression lowering: time fences and ledger projections.            *)
 (* ------------------------------------------------------------------ *)
 
+(** Shared-runtime ops for this lowering context (Wave 4d-1): the
+    kernel in [V3_cps_rt_core] instantiated with the located builder. *)
+let rt_ops cx sp =
+  V3_cps_rt.make_ops ~fresh:(fresh cx) ~span:sp
+    ~debug_labels:cx.debug_labels ~lam_wrap ~fix_app
+
 (** Single-pass association lookup over an unMapData pair list.
-    [found_k] receives the value Data variable; [absent] runs on miss. *)
+    [found_k] receives the value Data variable; [absent] runs on miss.
+    Canonical implementation: [V3_cps_rt_core.lookup_map] via the
+    [V3_cps_rt] facade (shared with the legacy CABOL transformer). *)
 let lookup_map cx sp pairs_var key_term found_k absent =
-  let self = fresh cx "self" in
-  let xsv = fresh cx "lxs" in
-  let walk =
-    (if not cx.debug_labels then
-      let hdv = fresh cx "hd" in
-      let tlv = fresh cx "tl" in
-      B.case_ sp (B.var sp xsv)
-        [ lam_wrap [ hdv; tlv ] (bind_prim cx sp C.PFstPair [ B.var sp hdv ]
-                     (fresh cx "ky") (fun ky ->
-                       bind_prim cx sp C.PEqualsData
-                         [ B.var sp ky; key_term ]
-                         (fresh cx "eq") (fun eq ->
-                           B.if_ sp (B.var sp eq)
-                             (bind_prim cx sp C.PSndPair [ B.var sp hdv ]
-                                (fresh cx "vl") (fun vl -> found_k vl))
-                             (C.TApp
-                                ( C.TVar self,
-                                  [ B.var sp tlv ] ))))); (absent ()) ]
-    else
-    bind_prim cx sp C.PNullList [ B.var sp xsv ] (fresh cx "isnil")
-      (fun isnil ->
-        B.if_ sp (B.var sp isnil) (absent ())
-          (bind_prim cx sp C.PHeadList [ B.var sp xsv ] (fresh cx "hd")
-             (fun hdv ->
-               bind_prim cx sp C.PTailList [ B.var sp xsv ] (fresh cx "tl")
-                 (fun tlv ->
-                   bind_prim cx sp C.PFstPair [ B.var sp hdv ]
-                     (fresh cx "ky") (fun ky ->
-                       bind_prim cx sp C.PEqualsData
-                         [ B.var sp ky; key_term ]
-                         (fresh cx "eq") (fun eq ->
-                           B.if_ sp (B.var sp eq)
-                             (bind_prim cx sp C.PSndPair [ B.var sp hdv ]
-                                (fresh cx "vl") (fun vl -> found_k vl))
-                             (C.TApp
-                                ( C.TVar self,
-                                  [ B.var sp tlv ] )))))))))
-  in
-  let loop_fn = fix_app self [ xsv ] walk in
-  let loopv = fresh cx "loop" in
-  B.let_ sp loopv loop_fn (C.TApp (C.TVar loopv, [ B.var sp pairs_var ]))
+  V3_cps_rt.lookup_map (rt_ops cx sp)
+    ~names:(V3_cps_rt.lookup_names ~fresh:(fresh cx))
+    ~found_var:(fun () -> fresh cx "vl")
+    ~pairs:pairs_var ~key:key_term found_k absent
 
 (** Build a [BData] constant for a map key, then continue with its term.
     The empty-bytes Ada key reuses the shared [cir_ada_bdata] prelude
@@ -4051,19 +4022,27 @@ let with_asset_qty cx sp value_var pol_d tok_d jk =
     (fun () ->
       bind_prim cx sp C.PUnMapData [ B.var sp value_var ] (fresh cx "ps")
         (fun ps ->
-          lookup_map cx sp ps pol_d
-            (fun inner ->
+          let ops = rt_ops cx sp in
+          V3_cps_rt.asset_qty ops
+            ~lookup:(fun pairs key _found_var on_found on_absent ->
+              lookup_map cx sp pairs key on_found on_absent)
+            ~outer_pairs:ps ~policy:pol_d ~name:tok_d
+            ~bind_inner:(fun inner k ->
               expect_kind cx sp (B.var sp inner) 1 "cir: bad Value inner"
                 (fun () ->
                   bind_prim cx sp C.PUnMapData [ B.var sp inner ]
-                    (fresh cx "qs") (fun qs ->
-                      lookup_map cx sp qs tok_d
-                        (fun qty ->
-                          bind_prim cx sp C.PUnIData [ B.var sp qty ]
-                            (fresh cx "q") (fun q ->
-                              B.cont_app sp jk [ B.var sp q ]))
-                        (fun () -> B.cont_app sp jk [ B.int sp 0 ]))))
-            (fun () -> B.cont_app sp jk [ B.int sp 0 ])))
+                    (fresh cx "qs") k))
+            ~inner_lookup:(fun pairs ->
+              V3_cps_rt.asset_qty_inner ops
+                ~lookup:(fun p key _fv on_found on_absent ->
+                  lookup_map cx sp p key on_found on_absent)
+                ~pairs ~name:tok_d
+                ~found_var:(fun () -> fresh cx "vl")
+                ~amount:(fun () -> fresh cx "q")
+                ~yield:(fun q -> B.cont_app sp jk [ B.var sp q ])
+                ~yield_zero:(B.cont_app sp jk [ B.int sp 0 ]))
+            ~outer_found:(fun () -> fresh cx "vl")
+            ~yield_zero:(B.cont_app sp jk [ B.int sp 0 ])))
 
 (** Call the shared [cir_rt_asset_qty] combinator when bound; else run
     [fallback] (the inline [with_asset_qty] expansion). *)
@@ -5218,35 +5197,24 @@ let lower_fold_tree (lower : lower_fn) (ltv : ltv_fn) cx env sp
                             [ B.var sp tlv; B.var sp acc2 ] )))
                    (encode_result rv kd))
             in
+            (* Shared fold-tree kernel: dispatch walk + fix loop. *)
             let walk =
-              if not cx.debug_labels then
-                let hdv = fresh cx "hd" in
-                let tlv = fresh cx "tl" in
-                B.case_ sp (B.var sp mxs)
-                  [ lam_wrap [ hdv; tlv ] (cons_term hdv tlv); C.TVar macc ]
-              else
-                bind_prim cx sp C.PNullList [ B.var sp mxs ]
-                  (fresh cx "isnil") (fun isnil ->
-                    B.if_ sp (B.var sp isnil) (C.TVar macc)
-                      (bind_prim cx sp C.PHeadList [ B.var sp mxs ]
-                         (fresh cx "hd") (fun hdv ->
-                           bind_prim cx sp C.PTailList [ B.var sp mxs ]
-                             (fresh cx "tl") (fun tlv ->
-                               cons_term hdv tlv))))
+              V3_cps_rt.fold_tree_walk (rt_ops cx sp) ~lst:mxs
+                ~empty:(fun () -> C.TVar macc)
+                ~step:(fun hdv tlv _recurse -> cons_term hdv tlv)
             in
-            let loop_fn = fix_app mself [ mxs; macc ] walk in
             let loopv = fresh cx "mloop" in
             bind_prim cx sp C.PMkNilData [ B.unit sp ] (fresh cx "nil")
               (fun nil ->
-                B.let_ sp loopv loop_fn
-                  (let rv = fresh cx "mrevacc" in
-                   B.let_ sp rv
-                     (C.TApp
-                        ( C.TVar loopv,
-                          [ B.var sp cxs; B.var sp nil ] ))
-                     (with_native_rev cx sp rv (fun rev ->
-                          bind_prim cx sp C.PListData [ B.var sp rev ]
-                            (fresh cx "ld") (fun ld -> knext ld)))))))
+                V3_cps_rt.fold_tree_loop (rt_ops cx sp) ~self:mself
+                  ~params:[ mxs; macc ] ~walk ~fn:loopv
+                  ~rest:(fun f ->
+                    let rv = fresh cx "mrevacc" in
+                    B.let_ sp rv
+                      (C.TApp (C.TVar f, [ B.var sp cxs; B.var sp nil ]))
+                      (with_native_rev cx sp rv (fun rev ->
+                           bind_prim cx sp C.PListData [ B.var sp rev ]
+                             (fresh cx "ld") (fun ld -> knext ld)))))))
   in
   (* The fused fold loop for one arm. [env'] carries the arm's other
      field binders; the fold element type is [result_ty] by
@@ -5350,25 +5318,15 @@ let lower_fold_tree (lower : lower_fn) (ltv : ltv_fn) cx env sp
       | Some `Or -> B.if_ sp (B.var sp facc) (C.TVar facc) step_term
       | None -> step_term
     in
+    (* Shared fold-tree kernel: dispatch walk + fix loop. *)
     let walk =
-      if not cx.debug_labels then
-        let hdv = fresh cx "hd" in
-        let tlv = fresh cx "tl" in
-        B.case_ sp (B.var sp fxs)
-          [ lam_wrap [ hdv; tlv ] (guarded_term hdv tlv); C.TVar facc ]
-      else
-        bind_prim cx sp C.PNullList [ B.var sp fxs ] (fresh cx "isnil")
-          (fun isnil ->
-            B.if_ sp (B.var sp isnil) (C.TVar facc)
-              (bind_prim cx sp C.PHeadList [ B.var sp fxs ]
-                 (fresh cx "hd") (fun hdv ->
-                   bind_prim cx sp C.PTailList [ B.var sp fxs ]
-                     (fresh cx "tl") (fun tlv -> guarded_term hdv tlv))))
+      V3_cps_rt.fold_tree_walk (rt_ops cx sp) ~lst:fxs
+        ~empty:(fun () -> C.TVar facc)
+        ~step:(fun hdv tlv _recurse -> guarded_term hdv tlv)
     in
     let loop_params =
       if use_index then [ fxs; facc; fidx ] else [ fxs; facc ]
     in
-    let loop_fn = fix_app fself loop_params walk in
     let loopv = fresh cx "floop" in
     expect_kind cx sp (B.var sp cell) 2
       "cir: fold-tree child list is not a list"
@@ -5385,8 +5343,10 @@ let lower_fold_tree (lower : lower_fn) (ltv : ltv_fn) cx env sp
                   B.let_ sp rv (C.TApp (C.TVar loopv, app_args))
                     (ret_var rv)
                 in
-                B.let_ sp loopv loop_fn
-                  (if init_rep0 = Rep_sop && acc_rep = Rep_data then
+                V3_cps_rt.fold_tree_loop (rt_ops cx sp) ~self:fself
+                  ~params:loop_params ~walk ~fn:loopv
+                  ~rest:(fun _f ->
+                    if init_rep0 = Rep_sop && acc_rep = Rep_data then
                      let kd = fresh cx "kacc0" in
                      let dv = fresh cx "acc0d" in
                      B.letcont sp kd [ dv ] (start_app dv)
@@ -5496,13 +5456,14 @@ let lower_fold_tree (lower : lower_fn) (ltv : ltv_fn) cx env sp
               in
               go s.IR.ft_arms)
       in
-      let loop_fn = fix_app self [ nodev ] body in
       let loopv = fresh cx "tloop" in
-      B.let_ sp loopv loop_fn
-        (let rv = fresh cx "ftr" in
-         B.let_ sp rv
-           (C.TApp (C.TVar loopv, [ B.var sp rootv ]))
-           (B.cont_app sp k [ B.var sp rv])))
+      V3_cps_rt.fold_tree_loop (rt_ops cx sp) ~self ~params:[ nodev ]
+        ~walk:body ~fn:loopv
+        ~rest:(fun f ->
+          let rv = fresh cx "ftr" in
+          B.let_ sp rv
+            (C.TApp (C.TVar f, [ B.var sp rootv ]))
+            (B.cont_app sp k [ B.var sp rv])))
 
 (** Per-dispatch-arm ledger needs: whether the arm body (through helper
     calls; validated programs are acyclic so the scan terminates) reads
@@ -5875,14 +5836,14 @@ let fence_extended cx sp ~lower jn ext is_closed =
             | [ tdv ] ->
                 bind_prim cx sp C.PUnIData [ B.var sp tdv ]
                   (fresh cx "t") (fun t ->
-                    B.if_ sp is_closed
-                      (B.cont_app sp jn [ B.bool sp true; B.var sp t ])
-                      (bind_prim cx sp
-                         (if lower then C.PAdd else C.PSub)
-                         [ B.var sp t; B.int sp 1 ]
-                         (fresh cx "t1") (fun t1 ->
-                           B.cont_app sp jn
-                             [ B.bool sp true; B.var sp t1 ])))
+                    (* Shared interval kernel: closed keeps [t], open
+                       shifts by one toward the interior. *)
+                    V3_cps_rt.interval_fence (rt_ops cx sp)
+                      ~shift:(if lower then C.PAdd else C.PSub)
+                      ~value:t ~is_closed
+                      ~shifted:(fun () -> fresh cx "t1")
+                      ~on_value:(fun v ->
+                        B.cont_app sp jn [ B.bool sp true; B.var sp v ]))
             | _ -> fail_l sp "CIR-E-LOWER" "finite drift")
       in
       if not cx.debug_labels then

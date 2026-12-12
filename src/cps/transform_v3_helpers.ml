@@ -2264,6 +2264,80 @@ let with_iter_list ctx target k =
     The key is supplied as a [Data] term (typically lifted from
     raw bytestring via [PBData], or from raw integer via
     [PIData] before passing in). *)
+(* Raw-term [{V3_cps_rt_core.ops}] for the legacy transformer.  The
+    pair-lookup walker's historical continuation names ([k_fst]/[k_eq]
+    in particular) are pre-allocated by [bind_pair_lookup] and routed
+    here, so the shared kernel reproduces the exact legacy tree. *)
+let legacy_lookup_ops ~is_empty ~head_p ~tail_p ~k_null ~k_head ~k_fst
+    ~k_eq ~k_tail : V3_cps_rt_core.ops =
+  {
+    prim_bind =
+      (fun op args result_var body ->
+        match op with
+        | PFstPair ->
+            TLetCont
+              (k_fst, [ result_var ], body result_var, TPrimApp (op, args, k_fst))
+        | PEqualsData ->
+            TLetCont
+              (k_eq, [ result_var ], body result_var, TPrimApp (op, args, k_eq))
+        | _ -> bind_primop op args result_var (body result_var));
+    if_ = (fun c t e -> TIf (c, t, e));
+    var = (fun v -> TVar v);
+    var_raw = (fun v -> TVar v);
+    app = (fun f args -> TApp (f, args));
+    int_term;
+    dispatch =
+      (fun ~lst ~empty ~step ->
+        TLetCont
+          ( k_null,
+            [ is_empty ],
+            TIf
+              ( TVar is_empty,
+                empty (),
+                TLetCont
+                  ( k_head,
+                    [ head_p ],
+                    step head_p tail_p (fun t ->
+                        TLetCont
+                          ( k_tail,
+                            [ tail_p ],
+                            t,
+                            TPrimApp (PTailList, [ TVar lst ], k_tail) )),
+                    TPrimApp (PHeadList, [ TVar lst ], k_head) ) ),
+            TPrimApp (PNullList, [ TVar lst ], k_null) ));
+    fix_let =
+      (fun ~self ~params ~body ~fn ~rest ->
+        let lam v b = TApp (TValue (VBuiltin "lambda"), [ TVar v; b ]) in
+        let rec wrap vs b =
+          match vs with [] -> b | v :: r -> lam v (wrap r b)
+        in
+        TLet
+          ( fn,
+            TApp (TValue (VBuiltin "fix"), [ wrap (self :: params) body ]),
+            rest fn ));
+  }
+
+(** Raw-term [{V3_cps_rt_core.ops}] with the default [bind_primop]
+    binder (fresh continuation per bind), for the asset-quantity and
+    interval combinators. *)
+let legacy_rt_ops : V3_cps_rt_core.ops =
+  {
+    prim_bind =
+      (fun op args result_var body ->
+        bind_primop op args result_var (body result_var));
+    if_ = (fun c t e -> TIf (c, t, e));
+    var = (fun v -> TVar v);
+    var_raw = (fun v -> TVar v);
+    app = (fun f args -> TApp (f, args));
+    int_term;
+    dispatch =
+      (fun ~lst:_ ~empty:_ ~step:_ ->
+        failwith "legacy_rt_ops: dispatch unused (lookup owns its ops)");
+    fix_let =
+      (fun ~self:_ ~params:_ ~body:_ ~fn:_ ~rest:_ ->
+        failwith "legacy_rt_ops: fix_let unused (lookup owns its ops)");
+  }
+
 let bind_pair_lookup pairs_var key_term match_var body_found body_default =
   let lookup_fn = fresh_var "lookup_fn" in
   (* DEF-B-09: freshen the fix-combinator self binder. *)
@@ -2279,36 +2353,24 @@ let bind_pair_lookup pairs_var key_term match_var body_found body_default =
   let k_fst = fresh_cont "lookup_fst" in
   let k_eq = fresh_cont "lookup_eq" in
   let k_tail = fresh_cont "lookup_tail" in
-  (* Walker body inside [fix(λself.λlst. <body>)]. *)
-  let walker_body =
-    TLetCont (k_null, [is_empty],
-      TIf (TVar is_empty,
-        body_default,
-        TLetCont (k_head, [head_p],
-          TLetCont (k_fst, [head_key],
-            TLetCont (k_eq, [matched],
-              TIf (TVar matched,
-                (* Found: pull sndPair into [match_var] then run body. *)
-                bind_primop PSndPair [TVar head_p] match_var body_found,
-                (* Not matched: recurse on the tail. *)
-                TLetCont (k_tail, [tail_p],
-                  TApp (TVar self, [TVar tail_p]),
-                  TPrimApp (PTailList, [TVar lst], k_tail))),
-              TPrimApp (PEqualsData, [TVar head_key; key_term], k_eq)),
-            TPrimApp (PFstPair, [TVar head_p], k_fst)),
-          TPrimApp (PHeadList, [TVar lst], k_head))),
-      TPrimApp (PNullList, [TVar lst], k_null))
+  let ops =
+    legacy_lookup_ops ~is_empty ~head_p ~tail_p ~k_null ~k_head ~k_fst ~k_eq
+      ~k_tail
   in
-  let fix_term =
-    TApp (TValue (VBuiltin "fix"), [
-      TApp (TValue (VBuiltin "lambda"), [
-        TVar self;
-        TApp (TValue (VBuiltin "lambda"), [
-          TVar lst;
-          walker_body])])])
+  let names : V3_cps_rt_core.lookup_names =
+    {
+      fn = (fun () -> lookup_fn);
+      selfv = (fun () -> self);
+      lst = (fun () -> lst);
+      head_key = (fun () -> head_key);
+      matched = (fun () -> matched);
+    }
   in
-  TLet (lookup_fn, fix_term,
-    TApp (TVar lookup_fn, [TVar pairs_var]))
+  V3_cps_rt_core.lookup_map ops names
+    ~found_var:(fun () -> match_var)
+    ~pairs:pairs_var ~key:key_term
+    (fun _ -> body_found)
+    (fun () -> body_default)
 
 (** {2 Value-Map lookup}
 
@@ -2338,21 +2400,36 @@ let value_of_asset_lookup ~policy_data_term ~name_data_term outer_pairs_term =
   let amount_data = fresh_var "voa_amount_d" in
   let amount      = fresh_var "voa_amount" in
   let zero_term = TValue (Cps_ast.VInt 0) in
+  (* Historical schedule: the inner walker is built before the outer
+     one (its fresh names come first).  Pre-build it via the shared
+     kernel's inner level, then run the shared two-level combinator
+     with a constant [inner_lookup]. *)
+  let lookup pairs key found_var on_found on_absent =
+    bind_pair_lookup pairs key (found_var ()) (on_found (found_var ()))
+      (on_absent ())
+  in
   let inner_walker =
-    bind_pair_lookup
-      inner_pairs
-      name_data_term
-      amount_data
-      (bind_primop PUnIData [TVar amount_data] amount (TVar amount))
-      zero_term
+    V3_cps_rt_core.asset_qty_inner legacy_rt_ops
+      ~lookup
+      ~pairs:inner_pairs
+      ~name:name_data_term
+      ~found_var:(fun () -> amount_data)
+      ~amount:(fun () -> amount)
+      ~yield:(fun a -> TVar a)
+      ~yield_zero:zero_term
   in
   let outer_walker =
-    bind_pair_lookup
-      outer_pairs
-      policy_data_term
-      inner_map_d
-      (bind_primop PUnMapData [TVar inner_map_d] inner_pairs inner_walker)
-      zero_term
+    V3_cps_rt_core.asset_qty legacy_rt_ops
+      ~lookup
+      ~outer_pairs
+      ~policy:policy_data_term
+      ~name:name_data_term
+      ~bind_inner:(fun inner_data k ->
+        bind_primop PUnMapData [ TVar inner_data ] inner_pairs
+          (k inner_pairs))
+      ~inner_lookup:(fun _ -> inner_walker)
+      ~outer_found:(fun () -> inner_map_d)
+      ~yield_zero:zero_term
   in
   TLet (outer_pairs, outer_pairs_term, outer_walker)
 
@@ -4271,8 +4348,12 @@ let bound_closure_bool ~closure_data ~prefix ~value_var ~dir ~reject inner =
   let is_open = prefix ^ "_cl_open" in
   let eff = prefix ^ "_eff" in
   let shift = if dir >= 0 then PAdd else PSub in
+  (* Shared interval kernel ([shifted_value]): the open-bound shift.
+     The tag/open validation around it stays legacy-specific below. *)
   let shifted =
-    bind_primop shift [ TVar value_var; int_term 1 ] eff (inner eff)
+    V3_cps_rt_core.shifted_value legacy_rt_ops ~shift ~value:value_var
+      ~shifted:(fun () -> eff)
+      ~next:(fun _ -> inner eff)
   in
   let on_tag =
     bind_primop PEq [ TVar tag; int_term 1 ] is_closed

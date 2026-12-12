@@ -17,6 +17,7 @@
   transform_perf
   transform_error
   transform_v3_helpers
+  v3_cps_rt_core
   cps_validator
   optimize
   field_analysis

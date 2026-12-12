@@ -301,3 +301,11 @@
  (modules reg_depth_guard)
  (libraries cabol.backend cabol.uplc cabol.common cabol.cps zarith ounit2 unix))
 
+
+; Wave 4d-1: shared CPS V3 runtime combinators (V3_cps_rt_core kernel
+; in cabol.cps + V3_cps_rt backend facade): canonical walker shapes,
+; legacy-tree reproduction, interval fence, fold skeleton.
+(test
+ (name test_v3_cps_rt)
+ (modules test_v3_cps_rt)
+ (libraries cabol.backend cabol.cps cabol.common ounit2))
