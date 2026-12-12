@@ -738,14 +738,6 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     done;
     !mods_ref
   in
-  (* No return pruning: [callee_mods] is already the transitive
-     (fixpoint over PERFORM targets) modify set. The previous
-     call-site suffix filter dropped writes whose readers live in a
-     later PERFORMed paragraph, in a loop's next iteration, or behind
-     a branch — miscompiling CU-154 (Review #7). Returning every
-     modified leaf is sound; pruning needs a whole-program transitive
-     liveness proof across paragraphs, loops, branches and maps. *)
-  let callee_live_mods = callee_mods in
   let used_vars =
     let paras = prog.procedure.node.paragraphs in
     let direct =
@@ -774,6 +766,64 @@ let build_ctx (prog : program) (source_path : string) : ctx =
           !tbl
     done;
     !tbl
+  in
+  (* A paragraph returns the union of the values needed after each
+     call, including values its caller must return. Solve both directions
+     of the call graph: reads flow to callers, return needs to callees.
+     Within compound statements include every read in the statement, so
+     the next loop iteration and sibling branches cannot lose a value.
+     We do not kill writes, since a conditional write can leave the old
+     value live. All sets are bounded by the working-storage leaves. *)
+  let callee_live_mods =
+    let paras = prog.procedure.node.paragraphs in
+    let union a b = List.sort_uniq String.compare (a @ b) in
+    let find table name = Option.value (List.assoc_opt name table) ~default:[] in
+    let rec fixed step table =
+      let next = step table in
+      if table = next then next else fixed step next
+    in
+    let reads table ss =
+      let indirect = List.concat_map (find table) (perform_targets_of ss) in
+      mods_of_writes (stmts_reads ss @ indirect)
+    in
+    let inputs =
+      fixed (fun table ->
+        List.map (fun p -> (upper p.node.name, reads table (paragraph_stmts p))) paras)
+        []
+    in
+    let needs table =
+      let sites = Hashtbl.create 16 in
+      let visit (s : statement node) after =
+        let before = union (reads inputs [s]) after in
+        let required =
+          match s.node with
+          | PerformStmt (PerformParagraph _) -> after
+          | _ -> before
+        in
+        List.iter (fun name ->
+          let prev = Option.value (Hashtbl.find_opt sites name) ~default:[] in
+          Hashtbl.replace sites name (union prev required))
+          (perform_targets_of [s]);
+        before
+      in
+      (* The entry point falls through paragraph boundaries up to the
+         first unconditional exit. A PERFORMed paragraph returns instead. *)
+      let rec entry = function
+        | [] -> []
+        | p :: rest ->
+            let ss = paragraph_stmts p in
+            if terminating_stmts ss then ss else ss @ entry rest
+      in
+      ignore (List.fold_right visit (entry paras) []);
+      List.iter (fun p ->
+        ignore (List.fold_right visit (paragraph_stmts p) (find table (upper p.node.name))))
+        paras;
+      List.map (fun (name, mods) ->
+        let required = Option.value (Hashtbl.find_opt sites name) ~default:[] in
+        (name, List.filter (fun m -> List.mem m required) mods))
+        callee_mods
+    in
+    fixed needs []
   in
   let helpers =
     let counts = Hashtbl.create 8 in
@@ -1418,44 +1468,6 @@ let as_bytes_expr (sp : IR.span) (v : oval) : IR.expr =
 (* continuation's result must have (join record inside branches,      *)
 (* [TUnit] at the top level) — REJECTS carry it.                      *)
 (* ------------------------------------------------------------------ *)
-
-let perform_targets_of (ss : statement node list) : string list =
-  let acc = ref [] in
-  let rec scan_stmts (ss : statement node list) =
-    List.iter
-      (fun (n : statement node) ->
-        match n.node with
-        | PerformStmt (PerformParagraph nm) -> acc := upper nm :: !acc
-        | PerformStmt (PerformThru r) ->
-            acc := upper r.from_para :: upper r.to_para :: !acc
-        | PerformStmt (PerformTestAfter inner) -> scan_perform inner
-        | PerformStmt (PerformVarying r) -> scan_stmts r.body
-        | PerformStmt (PerformUntil r) -> scan_stmts r.body
-        | PerformStmt (PerformTimes r) -> scan_stmts r.body
-        | PerformStmt (PerformVaryingMap r) -> scan_stmts r.body
-        | IfStmt r ->
-            scan_stmts r.then_stmts;
-            (match r.else_stmts with Some e -> scan_stmts e | None -> ())
-        | EvaluateStmt r ->
-            List.iter (fun (_, ss) -> scan_stmts ss) r.when_clauses;
-            (match r.when_other with Some o -> scan_stmts o | None -> ())
-        | EvaluateMatchingStmt r ->
-            List.iter (fun a -> scan_stmts a.arm_stmts) r.arms;
-            (match r.when_other with Some o -> scan_stmts o | None -> ())
-        | _ -> ())
-      ss
-  and scan_perform (pp : perform_stmt) =
-    match pp with
-    | PerformParagraph nm -> acc := upper nm :: !acc
-    | PerformTestAfter inner -> scan_perform inner
-    | PerformVarying r -> scan_stmts r.body
-    | PerformUntil r -> scan_stmts r.body
-    | PerformTimes r -> scan_stmts r.body
-    | PerformVaryingMap r -> scan_stmts r.body
-    | _ -> ()
-  in
-  scan_stmts ss;
-  !acc
 
 let eq_oval (a : oval) (b : oval) (loc : Ast.loc) : IR.expr =
   let sp = sp_of loc in
@@ -2203,6 +2215,24 @@ let with_arr_cache_saved (env : env) (f : unit -> 'a) : 'a =
   env.arr_cache := saved;
   r
 
+(* Every iteration starts from the previous accumulator, including
+   map folds. A one-field join is represented by the field itself. *)
+let loop_env env mods acc sp =
+  let base = { env with at_top = false; tail_ok = false } in
+  let _, result =
+    List.fold_left
+      (fun (i, e) m ->
+        let leaf = Option.get (find_ws env.ctx m) in
+        let value =
+          match mods with
+          | [_] -> IR.EVar (acc, sp)
+          | _ -> IR.EProject (IR.EVar (acc, sp), i, sp)
+        in
+        (i + 1, vals_set e m (value, leaf.wty, leaf.wscale)))
+      (0, base) mods
+  in
+  result
+
 let rebind_ss (env : env) (mods : string list) (joined : IR.expr)
     (cont : env -> IR.expr) (sp : IR.span) : IR.expr =
   List.iter (arr_cache_invalidate env) mods;
@@ -2874,9 +2904,9 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
            in
            let acc_ty = join_ty_of env.ctx mods in
            let acc = fresh "macc" and kv = fresh "mk" and vv = fresh "mv" in
-           let _proj_names = List.map (fun _ -> fresh "mp") mods in
+           let iter_env = loop_env env mods acc sp in
            let env_body =
-             let e0 = vals_set env r.key_var (IR.EVar (kv, sp), key, 0) in
+             let e0 = vals_set iter_env r.key_var (IR.EVar (kv, sp), key, 0) in
              let e1 = vals_set e0 r.value_var (IR.EVar (vv, sp), value, 0) in
              let e2 =
                match find_ws env.ctx r.key_var with
@@ -2925,30 +2955,8 @@ and perform_loop_ss (env : env) (sp : IR.span) (lo : IR.expr) (hi : IR.expr)
   in
   let acc_ty = join_ty_of env.ctx mods in
   let acc = fresh "acc" and idxv = fresh "idx" in
-  let _proj_names = List.map (fun _ -> fresh "lp") mods in
   let env_body =
-    let base =
-      { env with at_top = false; tail_ok = false;
-        live_after = body_reads @ env.live_after }
-    in
-    match mods with
-    | [] -> base
-    | [ m ] ->
-        (* Single-modifier join is the bare value, not a record. *)
-        let leaf =
-          match find_ws env.ctx m with Some l -> l | None -> failwith "join mod"
-        in
-        vals_set base m (IR.EVar (acc, sp), leaf.wty, leaf.wscale)
-    | _ ->
-        List.fold_left2
-          (fun e m n ->
-            let leaf =
-              match find_ws env.ctx m with Some l -> l | None -> failwith "join mod"
-            in
-            let i = List.find_index (String.equal m) mods |> Option.get in
-            ignore n;
-            vals_set e m (IR.EProject (IR.EVar (acc, sp), i, sp), leaf.wty, leaf.wscale))
-          base mods _proj_names
+    { (loop_env env mods acc sp) with live_after = body_reads @ env.live_after }
   in
   let cont_join : env -> IR.expr = fun e -> build_join e mods sp in
   let body_e =
