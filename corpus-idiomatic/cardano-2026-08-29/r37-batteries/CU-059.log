@@ -15,10 +15,10 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x3146 (post-opt x1469, pre-opt x1677); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x3351 (post-opt x1571, pre-opt x1780); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 1173 substitutions
+  CPS optimizations: 1215 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-aggregate-odd-median                   expect=accept default=accept o1=accept OK
@@ -79,8 +79,12 @@ row acc-redeem-node                            expect=accept default=accept o1=a
   why: source accepts: the (RedeemRewards, RewardAccount) NodeCollect arm (oracle.ak:347-380) checks the in-to-out mapping (core/checks.ak:247-302), the first signatory node entry 10 leaves the distribution, the fee-token net change equals the required reward (check_node_received_reward, core/checks.ak:654-706), and the last update time is preserved
 row rej-redeem-node-amount                     expect=reject default=reject o1=reject OK
   why: source rejects: the NodeCollect fee-token net change 9 does not equal the first signatory required reward 10 (check_node_received_reward, core/checks.ak:654-706; oracle.ak:347-380)
+row rej-redeem-node-reordered-dist             expect=reject default=reject o1=reject OK
+  why: source rejects: NodeCollect removes the first signatory entry via remove_reward_entry (core/checks.ak:644-661) preserving ledger order and requires nodes_to_rewards == expected_out_nodes (check_node_received_reward, core/checks.ak:663-706); the remaining entries are reordered [n3, n2] instead of [n2, n3], so the ordered lists differ
 row acc-redeem-platform                        expect=accept default=accept o1=accept OK
   why: source accepts: the PlatformCollect arm (oracle.ak:347-380) keeps the distribution and last update time unchanged, the platform receives a positive fee-token reward of 10 above the 30 node rewards and safety buffer (check_platform_received_reward, core/checks.ak:708-750), and auth_by_nft returns the platform token from the wallet input to the wallet output at the same address
+row rej-redeem-platform-duplicate-key          expect=reject default=reject o1=reject OK
+  why: source rejects: PlatformCollect requires the continuing distribution to equal the spent nodes_to_rewards entry-for-entry in ledger order (check_platform_received_reward, core/checks.ak:706-750, equality at :729 nodes_to_rewards == in_account_datum.nodes_to_rewards); the output repeats the n1 entry three times, erasing n2 and n3, so the lists differ
 row acc-manage-update                          expect=accept default=accept o1=accept OK
   why: source accepts: the (ManageSettings, OracleSettings) UpdateSettings arm (oracle.ak:382-465) is platform-authorised by NFT, conserves the UTxO value, keeps nodes and pause state, and the output settings form is valid (check_settings_sanity and validate_settings_form, core/checks.ak:585-605)
 row acc-manage-pause                           expect=accept default=accept o1=accept OK
@@ -105,6 +109,6 @@ row rej-manage-del-with-add                    expect=reject default=reject o1=r
   why: source rejects: the DelNodes arm requires a deletion and no addition (check_nodes_update, core/checks.ak:752-786), but the output settings add a node and delete none
 row acc-manage-resume                          expect=accept default=accept o1=accept OK
   why: source accepts: the ResumeOracle arm (oracle.ak:382-465) is platform-authorised, conserves the value strictly, leaves every non-pause settings field unchanged (check_pause_does_not_change_settings, core/checks.ak:607-623), starts paused and ends unpaused
-rows_tested=42 accepts_matched=21 rejects_matched=21
+rows_tested=44 accepts_matched=21 rejects_matched=23
 
 RESULT: CLAIM-VERIFIED FAITHFUL
