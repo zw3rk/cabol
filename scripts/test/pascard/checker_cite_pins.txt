@@ -1730,11 +1730,17 @@ core/checks.ak:585-605
 core/checks.ak:585-623
 core/checks.ak:607-623
 core/checks.ak:61-76
+core/checks.ak:644-661
+core/checks.ak:644-706
 core/checks.ak:654-706
+core/checks.ak:663-706
+core/checks.ak:706-750
 core/checks.ak:708-750
+core/checks.ak:729
 core/checks.ak:752-786
 core/checks.ak:78-94
 core/checks.ak:826-836
+core/checks.ak:90-91
 core/datum.ak:55-59
 core/multisig.ak:4-30
 core/multisig.ak:4-52
