@@ -1953,16 +1953,43 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       let exp_map =
         IR.EUnop (IR.DecodeData raw_ty, data_of_oval expecting sp, sp)
       in
-      let payee_b = as_bytes_expr sp payee in
+      let payee_d = data_of_oval payee sp in
+      (* Output pays [payee] iff its address credential is
+         Constr 0 (PubKey) whose hash Data equals the payee Data —
+         the legacy [value_paid_to_pubkey_lookup] test. Comparing
+         Data (not coercing the payee to bytes) means a non-bytes
+         payee simply never matches (paid reads 0), as in legacy. *)
+      let pays_payee elem =
+        let addr_d =
+          IR.ETxOutProj (IR.OutAddressData, IR.EVar (elem, sp), sp)
+        in
+        let addr_flds = IR.EUnop (IR.UnConstrFields, addr_d, sp) in
+        let cred =
+          nth_list sp addr_flds (IR.EInt (Z.zero, sp)) IR.TOpaqueData
+            IR.TOpaqueData "CBL-CIR: value-geq address shape"
+        in
+        let credv = fresh "vgcred" in
+        let hash =
+          nth_list sp
+            (IR.EUnop (IR.UnConstrFields, IR.EVar (credv, sp), sp))
+            (IR.EInt (Z.zero, sp)) IR.TOpaqueData IR.TOpaqueData
+            "CBL-CIR: value-geq credential shape"
+        in
+        IR.ELet (credv, IR.TOpaqueData, cred,
+          IR.EIf
+            (IR.EBinop (IR.Eq,
+                        IR.EUnop (IR.UnConstrTag, IR.EVar (credv, sp), sp),
+                        IR.EInt (Z.zero, sp), sp),
+             IR.EBinop (IR.Eq, hash, payee_d, sp),
+             IR.EBool (false, sp), sp), sp)
+      in
       let one = IR.EInt (Z.one, sp) and zero = IR.EInt (Z.zero, sp) in
       (* Sum one asset over outputs paid to [payee] by raw Data-key
          lookup in each output's Value map, mirroring the legacy
          [value_of_asset_lookup]: a non-bytes policy/token key simply
          never matches (absent reads 0), it does not fault. *)
       let paid_sum pol_d nm_d =
-        fold_ledger_pred sp IR.TxOutputs
-          (fun elem ->
-            IR.ETxOutProj (IR.OutPaysPkh payee_b, IR.EVar (elem, sp), sp))
+        fold_ledger_pred sp IR.TxOutputs pays_payee
           (fun elem acc ->
             let out_val =
               IR.ETxOutProj (IR.OutValueData, IR.EVar (elem, sp), sp)

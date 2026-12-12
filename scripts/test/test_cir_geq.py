@@ -94,8 +94,9 @@ def out(pkh, lovelace=0, assets=()):
     return V.txout(V.addr_pkh(pkh), lovelace, list(assets))
 
 
-def arg(expecting, outputs):
-    datum = Constr(0, (B(PAYEE), expecting))
+def arg(expecting, outputs, payee_data=None):
+    datum = Constr(0, (B(PAYEE) if payee_data is None else payee_data,
+                       expecting))
     info = C.spending_script_info(V.SCRIPT_HASH, 0, datum)
     ctx = V.ctx(
         inputs=[V.txin(V.txout(V.addr_script(V.SCRIPT_HASH), 5000))],
@@ -158,6 +159,16 @@ def cases():
            [out(PAYEE, 1000, [(POL, TOK, 5)])], "accept")
 
 
+def payee_cases():
+    # (name, payee Data, expecting Data, outputs, expected category)
+    # A non-bytes payee never matches an output credential (paid sums
+    # to 0), so a zero quantity passes and a positive one rejects.
+    yield ("nonbytes-payee-qty0", I(5), valmap((POL, ((TOK, 0),))),
+           [out(PAYEE, 1000, [(POL, TOK, 5)])], "accept")
+    yield ("nonbytes-payee-qty1", I(5), valmap((POL, ((TOK, 1),))),
+           [out(PAYEE, 1000, [(POL, TOK, 5)])], "reject")
+
+
 def category(run):
     text = run.stdout + run.stderr
     if run.returncode == 0 and "(con unit ())" in run.stdout:
@@ -171,6 +182,8 @@ def check(cli, pluc, directory):
     src = directory / "geq.cabol"
     src.write_text(SOURCE)
     case_list = [(name, arg(exp, outs), want) for name, exp, outs, want in cases()]
+    case_list += [(name, arg(exp, outs, payee), want)
+                  for name, payee, exp, outs, want in payee_cases()]
     count = 0
     for backend in ("legacy-cps", "cardano-ir"):
         for level in ("-O1", "-O3"):
