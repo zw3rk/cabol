@@ -220,7 +220,9 @@ def compile_route(cli, route, level, source, uplc, params, timeout):
     if params is not None:
         cmd += ["--params", str(params)]
     rc, _out, err = run(cmd, timeout)
-    return classify_compile(rc, err, uplc), err.strip().splitlines()[:1]
+    lines = err.strip().splitlines()
+    diagnostics = [line for line in lines if ": error:" in line]
+    return classify_compile(rc, err, uplc), diagnostics[:1] or lines[-1:]
 
 
 class Gate:
@@ -328,7 +330,7 @@ def compare_program(gate, cli, pluc, workdir, tag, source, cases, levels,
             elif cls != "ok":
                 gate.counts[f"{cls}:{route}"] += 1
                 gate.fail(cls, where0,
-                          f"{route}: {(first or [''])[0][:200]}")
+                          f"{route}: {(first or [''])[0][-500:]}")
         if "legacy-cps" not in compiled:
             continue
         leg_cls, leg_uplc, _ = compiled["legacy-cps"]
@@ -417,8 +419,9 @@ def section_corpus(gate, cli, pluc, workdir, args):
     registered = set(B.BATTERIES)
     on_disk = {p.parent.name for p in CORPUS.glob("*/*.cabol")} \
         if CORPUS.is_dir() else set()
-    for uid in sorted(on_disk - registered):
-        gate.absent.append(f"{uid} (corpus source without battery)")
+    if not args.unit:
+        for uid in sorted(on_disk - registered):
+            gate.absent.append(f"{uid} (corpus source without battery)")
 
     def process(uid):
         local = Gate()
@@ -475,7 +478,7 @@ def section_contracts(gate, cli, pluc, workdir, args):
                 elif cls != "ok":
                     gate.counts[f"{cls}:{route}"] += 1
                     gate.fail(cls, f"{tag}@{level}",
-                              f"{route}: {(first or [''])[0][:200]}")
+                              f"{route}: {(first or [''])[0][-500:]}")
             if res["legacy-cps"] == "ok":
                 gate.counts["contracts_compared"] += 1
             if res["legacy-cps"] != "ok" and res["cardano-ir"] == "ok":
