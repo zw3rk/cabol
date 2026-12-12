@@ -413,6 +413,127 @@ let test_no_unroll _ =
        ls IR.max_for_range_bound lb)
     (abs (lb - ls) < 64)
 
+(* ------------------------------------------------------------------ *)
+(* Native-record projection chains: consecutive [EProject] lets from   *)
+(* the same [Rep_sop] record variable lower through one fused Case.    *)
+(* The record source is an [EForRange] accumulator result, so the      *)
+(* projections cannot be folded away against a literal [EMakeRecord].  *)
+(* ------------------------------------------------------------------ *)
+
+let req_bytes name e expected rest =
+  reqn name (ebinop IR.Eq e (ebytes expected)) rest
+
+let trec4 =
+  IR.TRecord
+    {
+      name = "T4";
+      constr_tag = 0;
+      arity = IR.Exact_arity;
+      fields =
+        [ ("a", IR.TInt); ("b", IR.TBytes); ("c", IR.TInt); ("d", IR.TInt) ];
+    }
+
+(** [r] bound to a loop-produced [trec4] = (10, "XX", 30, 40). *)
+let trec4_source body =
+  elet "r" trec4
+    (efor_range (eint 0) (eint 2) trec4
+       (emake_record trec4
+          [ eint 10; ebytes (Bytes.of_string "XX"); eint 30; eint 40 ])
+       "acc" "k" (evar "acc"))
+    body
+
+let tinner =
+  IR.TRecord
+    {
+      name = "TInner";
+      constr_tag = 0;
+      arity = IR.Exact_arity;
+      fields = [ ("p", IR.TInt); ("q", IR.TBytes); ("s", IR.TInt) ];
+    }
+
+let touter =
+  IR.TRecord
+    {
+      name = "TOuter";
+      constr_tag = 0;
+      arity = IR.Exact_arity;
+      fields = [ ("inr", tinner); ("n", IR.TInt) ];
+    }
+
+(** [r] bound to a loop-produced [touter] = ((111, "IN", 333), 77). *)
+let touter_source body =
+  elet "r" touter
+    (efor_range (eint 0) (eint 2) touter
+       (emake_record touter
+          [
+            emake_record tinner
+              [ eint 111; ebytes (Bytes.of_string "IN"); eint 333 ];
+            eint 77;
+          ])
+       "acc" "k" (evar "acc"))
+    body
+
+(** Nonsequential consecutive projections (3, then 1, then 0) of the same
+    native record: each binder must receive its own field. *)
+let chain_body lo_expect =
+  elet "hi" IR.TInt (eproject (evar "r") 3)
+    (elet "blob" IR.TBytes (eproject (evar "r") 1)
+       (elet "lo" IR.TInt (eproject (evar "r") 0)
+          (req_int "lo" (evar "lo") lo_expect
+             (req_bytes "blob" (evar "blob") (Bytes.of_string "XX")
+                (req_int "hi" (evar "hi") 40 eunit)))))
+
+let test_proj_chain _ =
+  let prog = o3 (mini "proj-chain" (trec4_source (chain_body 10))) in
+  check_accept ~label:"proj chain nonsequential" prog
+    (bare ~inputs:[] ~outputs:[] ())
+
+let test_proj_chain_reject _ =
+  (* Field 0 holds 10, not 40: swapping the index mapping must reject
+     at exactly the [lo] check. *)
+  let prog = o3 (mini "proj-chain-neg" (trec4_source (chain_body 40))) in
+  check_reject ~expect:(site "lo") ~label:"proj chain wrong field" prog
+    (bare ~inputs:[] ~outputs:[] ())
+
+let test_proj_chain_early_shadow _ =
+  (* The first projection rebinds [r] itself to the inner record; the
+     following consecutive projections read the inner record. *)
+  let body =
+    elet "r" tinner (eproject (evar "r") 0)
+      (elet "s2" IR.TInt (eproject (evar "r") 2)
+         (elet "q" IR.TBytes (eproject (evar "r") 1)
+            (elet "p" IR.TInt (eproject (evar "r") 0)
+               (req_int "p" (evar "p") 111
+                  (req_bytes "q" (evar "q") (Bytes.of_string "IN")
+                     (req_int "s2" (evar "s2") 333 eunit))))))
+  in
+  let prog = o3 (mini "proj-chain-early" (touter_source body)) in
+  check_accept ~label:"proj chain early shadow" prog
+    (bare ~inputs:[] ~outputs:[] ())
+
+let test_proj_chain_late_shadow _ =
+  (* Two projections of the outer record, then [r] is rebound to the
+     inner record mid-chain; later projections read the inner record,
+     earlier binders keep the outer values. *)
+  let reqs =
+    req_int "hi" (evar "hi") 77
+      (req_int "hi2" (evar "hi2") 77
+         (req_int "p" (evar "p") 111
+            (req_bytes "q" (evar "q") (Bytes.of_string "IN")
+               (req_int "s2" (evar "s2") 333 eunit))))
+  in
+  let b3 = elet "p" IR.TInt (eproject (evar "r") 0) reqs in
+  let b2 = elet "q" IR.TBytes (eproject (evar "r") 1) b3 in
+  let b1 = elet "s2" IR.TInt (eproject (evar "r") 2) b2 in
+  let b0 = elet "r" tinner (eproject (evar "r") 0) b1 in
+  let body =
+    elet "hi" IR.TInt (eproject (evar "r") 1)
+      (elet "hi2" IR.TInt (eproject (evar "r") 1) b0)
+  in
+  let prog = o3 (mini "proj-chain-late" (touter_source body)) in
+  check_accept ~label:"proj chain late shadow" prog
+    (bare ~inputs:[] ~outputs:[] ())
+
 let suite =
   "cardano_ir_wave3e_ir"
   >::: [
@@ -429,6 +550,10 @@ let suite =
          "output-conservation" >:: test_output_conservation;
          "value-validate" >:: test_value_validate;
          "no-unroll" >:: test_no_unroll;
+         "proj-chain" >:: test_proj_chain;
+         "proj-chain-reject" >:: test_proj_chain_reject;
+         "proj-chain-early-shadow" >:: test_proj_chain_early_shadow;
+         "proj-chain-late-shadow" >:: test_proj_chain_late_shadow;
        ]
 
 let () = run_test_tt_main suite
