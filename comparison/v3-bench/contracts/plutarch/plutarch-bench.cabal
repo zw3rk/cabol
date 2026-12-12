@@ -1,0 +1,65 @@
+cabal-version:   3.0
+name:            plutarch-bench
+version:         0.1.0.0
+synopsis:        Plutarch validators for v3-bench workloads
+license:         Apache-2.0
+license-file:    LICENSE.md
+build-type:      Simple
+
+common ghc-options
+  ghc-options:        -Wall
+  default-language:   Haskell2010
+  default-extensions:
+    DataKinds
+    DeriveAnyClass
+    DeriveGeneric
+    DerivingStrategies
+    DerivingVia
+    FlexibleContexts
+    FlexibleInstances
+    GeneralizedNewtypeDeriving
+    ImportQualifiedPost
+    KindSignatures
+    LambdaCase
+    MultiParamTypeClasses
+    NumericUnderscores
+    OverloadedStrings
+    PatternSynonyms
+    RecordWildCards
+    ScopedTypeVariables
+    StandaloneDeriving
+    Strict
+    TemplateHaskell
+    TypeApplications
+    UndecidableInstances
+    ViewPatterns
+
+common plutarch-deps
+  build-depends:
+    , base
+    , generics-sop
+    , plutarch
+    , plutarch-ledger-api
+    , plutus-core ==1.71.0.0
+    , plutus-ledger-api ==1.71.0.0
+    , plutus-tx ==1.71.0.0
+    , text
+
+library
+  import:          ghc-options, plutarch-deps
+  hs-source-dirs:  src
+  exposed-modules:
+    Auction
+    Common
+    Escrow
+    Minting
+    Vesting
+
+executable gen-uplc
+  import:          ghc-options, plutarch-deps
+  hs-source-dirs:  app
+  main-is:         Main.hs
+  build-depends:
+    , bytestring
+    , directory
+    , plutarch-bench

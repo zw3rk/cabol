@@ -1,0 +1,20 @@
+STATUS 2026-12-12: BUILT. Plutarch (plutarch-plutus @
+84f02d544c10d67084c8a0e304758ec8cfbc5dd7, fetched by cabal via pinned
+source-repository-package entries — see VENDOR.md and
+cabal.project; plutarch 1.15.0 / plutarch-ledger-api 3.8.0 /
+plutarch-orphanage 1.4.0, MIT, plutus-core 1.71.0.0, GHC 9.8.4 via the
+sub-flake in flake.nix) compiled all four workloads to
+out/{auction,vesting,escrow,minting}.uplc. build.sh: cabal build
+exe:gen-uplc (serialiseScript -> out/<w>.cbor.hex), then CBOR-unwrap ->
+flat -> pinned pluc --echo for the textual form (aiken uplc decode's
+printer glues atoms such as `(constr 0i_446i_449)`, which pluc cannot
+parse; pluc's own echo round-trips). Compile times in
+out/<w>.compile_seconds are 3 forced single-module recompiles each,
+measured 2026-12-12 by build.sh. Verified 62/62 vectors (auction 30/30,
+vesting 9/9, escrow 13/13, minting 10/10) via pinned pluc:
+  nix develop path:comparison/v3-bench -c python3 comparison/v3-bench/run_bench.py --lang plutarch --runs 1
+run_bench.py reads out/*.uplc + .compile_seconds (PREBUILT_LANGS).
+
+Reproduce (clean checkout; cabal fetches the pinned Plutarch rev itself):
+ 1. (this directory) nix develop path:$PWD -c ./build.sh
+ 2. (repo root) nix develop path:comparison/v3-bench -c python3 comparison/v3-bench/run_bench.py --lang plutarch --runs 1
