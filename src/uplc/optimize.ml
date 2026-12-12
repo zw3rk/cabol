@@ -2962,13 +2962,24 @@ let rec factor_app_spine = function
 (** Collect [factor_binder_facts] for every exact name bound by a [lam]
     in the term. [TLocated] is transparent everywhere. *)
 let factor_collect_binders core =
-  let table = ref [] in
+  (* The consumer iterates in most-recent-update order. Index facts by
+     exact name while walking and recover that order only at the two
+     snapshots, without copying the association list at every use. *)
+  let table = ref NameUseMap.empty and stamp = ref 0 in
+  let update n facts =
+    incr stamp;
+    table := NameUseMap.add n (!stamp, facts) !table
+  in
+  let snapshot () =
+    NameUseMap.bindings !table
+    |> List.sort (fun (_, (a, _)) (_, (b, _)) -> Int.compare b a)
+    |> List.map (fun (n, (_, facts)) -> (n, facts))
+  in
   let find n =
-    match List.assoc_opt n !table with
-    | Some facts -> facts
+    match NameUseMap.find_opt n !table with
+    | Some (_, facts) -> facts
     | None -> empty_binder_facts
   in
-  let update n facts = table := (n, facts) :: List.remove_assoc n !table in
   (* First pass: [lam] nodes (counts, let-bound values, positions). The
      [parent] descriptor tells whether this [lam] is a safe
      (non-escaping) child: function child of an application (a direct
@@ -3027,9 +3038,9 @@ let factor_collect_binders core =
      argument ([N ...] with [N] free in an argument, which re-applies
      the closure through its name), or anything else (escaping). *)
   let bump n f =
-    match List.assoc_opt n !table with
+    match NameUseMap.find_opt n !table with
     | None -> ()
-    | Some facts -> update n (f facts)
+    | Some (_, facts) -> update n (f facts)
   in
   let rec uses = function
     | TLocated (_, t) -> uses t
@@ -3089,8 +3100,8 @@ let factor_collect_binders core =
   uses core;
   List.iter
     (fun (n, f) -> List.iter (selfs_in_value n) f.let_values)
-    !table;
-  !table
+    (snapshot ());
+  snapshot ()
 
 (** One-shot shaped: the only [lam] binding the name, a direct
     let-binding, heads-only uses, clean bound value. Only these have
