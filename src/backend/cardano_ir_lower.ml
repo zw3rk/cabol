@@ -3324,25 +3324,22 @@ let lower_project (lower : lower_fn) (ltv : ltv_fn) cx env sp r i k =
       | _ -> None
     else None
   in
-  match sop_case with
-  | Some nf ->
+  let cached =
+    match r with
+    | IR.EVar (x, _) -> split_field env x i
+    | _ -> None
+  in
+  match sop_case, cached with
+  | Some _, Some fv -> B.cont_app sp k [ B.var sp fv ]
+  | Some nf, None ->
       ltv cx env r (fun rv ->
           let fvs = List.init nf (fun _ -> fresh cx "sf") in
           let fv_i = List.nth fvs i in
           (* B9: SOP records always carry tag 0 — one-branch Case. *)
           B.case_ sp (B.var sp rv)
             [ lam_wrap fvs (B.cont_app sp k [ B.var sp fv_i ]) ])
-  | None ->
-  (* Pillar 1C split cache: a lexical [x#i] entry means the record /
-     tuple in [x] was already split once in this scope. *)
-  let cached =
-    match r with
-    | IR.EVar (x, _) -> split_field env x i
-    | _ -> None
-  in
-  match cached with
-  | Some fv -> decode_field fv
-  | None ->
+  | None, Some fv -> decode_field fv
+  | None, None ->
   ltv cx env r (fun rv ->
       match tag_opt with
       | Some tag ->
@@ -4576,6 +4573,18 @@ let lower_mint_qty (_ : lower_fn) (ltv : ltv_fn) cx env sp pol tok k =
       ltv cx env tok (fun tv ->
           asset_qty cx sp "cir_tx_4" (B.var sp pv) (B.var sp tv) k))
 
+(* Native records have already evaluated all fields. Bind the fields once
+   per record, including at a loop head where the accumulator changes on
+   every iteration. Keep the whole record available to a direct EVar.
+   No wire decoder or nested field check moves across a branch. *)
+let with_native_fields cx sp name ty rep v projects env next =
+  match ty, rep with
+  | IR.TRecord { fields; _ }, Rep_sop when projects ->
+      let vars = List.map (fun _ -> fresh cx "sf") fields in
+      B.case_ sp (B.var sp v)
+        [ lam_wrap vars (next ((name, (ty, rep, v, vars)) :: env)) ]
+  | _ -> next env
+
 (** [EForRange]: bounded index loop. The range width ([hi - lo],
     clamped at 0 for an empty range) must fit in the static
     [for_bound] (fail closed otherwise), so the loop is statically
@@ -4620,6 +4629,41 @@ let lower_for_range (lower : lower_fn) (ltv : ltv_fn) cx env sp
                           :: (s.IR.for_index, (IR.TInt, Rep_native, ivv, []))
                           :: env
                         in
+                        let lower_iteration env' =
+                          let kacc = fresh cx "kacc" in
+                          let acc2 = fresh cx "acc2" in
+                          B.letcont sp kacc [ acc2 ]
+                            (let step_term accv2 =
+                               bind_prim cx sp C.PAdd
+                                 [ B.var sp iv; B.int sp 1 ]
+                                 (fresh cx "i2") (fun i2 ->
+                                   C.TApp
+                                     ( C.TVar self,
+                                       [
+                                         B.var sp i2;
+                                         B.var sp accv2;
+                                       ] ))
+                             in
+                             if body_rep0 = Rep_sop
+                                && acc_rep = Rep_data
+                             then
+                               let kd = fresh cx "kaccb" in
+                               let enc = fresh cx "accenc" in
+                               B.letcont sp kd [ enc ]
+                                 (step_term enc)
+                                 (encode_as_rep cx sp
+                                    s.IR.for_acc_ty Rep_sop
+                                    acc2 kd)
+                             else step_term acc2)
+                            (let step = lower cx env' s.IR.for_body kacc in
+                             match s.IR.for_stop with
+                             | None -> step
+                             | Some pred ->
+                                 ltv cx env' pred (fun stop ->
+                                   B.if_ sp (B.var sp stop)
+                                     (B.cont_app sp k [ B.var sp accv ])
+                                     step))
+                        in
                         let walk =
                           bind_prim cx sp C.PLte
                             [ B.var sp hiv; B.var sp iv ]
@@ -4628,39 +4672,10 @@ let lower_for_range (lower : lower_fn) (ltv : ltv_fn) cx env sp
                                 (B.cont_app sp k [ B.var sp accv ])
                                 (B.let_ sp ivv (B.var sp iv)
                                    (B.let_ sp accvv (B.var sp accv)
-                                      (let kacc = fresh cx "kacc" in
-                                       let acc2 = fresh cx "acc2" in
-                                       B.letcont sp kacc [ acc2 ]
-                                         (let step_term accv2 =
-                                            bind_prim cx sp C.PAdd
-                                              [ B.var sp iv; B.int sp 1 ]
-                                              (fresh cx "i2") (fun i2 ->
-                                                C.TApp
-                                                  ( C.TVar self,
-                                                    [
-                                                      B.var sp i2;
-                                                      B.var sp accv2;
-                                                    ] ))
-                                          in
-                                          if body_rep0 = Rep_sop
-                                             && acc_rep = Rep_data
-                                          then
-                                            let kd = fresh cx "kaccb" in
-                                            let enc = fresh cx "accenc" in
-                                            B.letcont sp kd [ enc ]
-                                              (step_term enc)
-                                              (encode_as_rep cx sp
-                                                 s.IR.for_acc_ty Rep_sop
-                                                 acc2 kd)
-                                          else step_term acc2)
-                                         (let step = lower cx env' s.IR.for_body kacc in
-                                          match s.IR.for_stop with
-                                          | None -> step
-                                          | Some pred ->
-                                              ltv cx env' pred (fun stop ->
-                                                B.if_ sp (B.var sp stop)
-                                                  (B.cont_app sp k [ B.var sp accv ])
-                                                  step))))))
+                                      (with_native_fields cx sp s.IR.for_acc
+                                         s.IR.for_acc_ty acc_rep accvv
+                                         (expr_projects_on s.IR.for_acc s.IR.for_body)
+                                         env' lower_iteration))))
                         in
                         let loop_fn = fix_app self [ iv; accv ] walk in
                         let loopv = fresh cx "loop" in
@@ -4732,6 +4747,11 @@ let lower_map_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
                     :: (s.IR.map_fold_value, (vt, rep_of_decoded_ty vt, vvv, []))
                     :: env
                   in
+                  let lower_body kacc =
+                    with_native_fields cx sp s.IR.map_fold_acc s.IR.map_fold_acc_ty
+                      acc_rep accvv (expr_projects_on s.IR.map_fold_acc s.IR.map_fold_body)
+                      env' (fun env -> lower cx env s.IR.map_fold_body kacc)
+                  in
                   let rec_step tl_term acc_term =
                     C.TApp
                       ( C.TVar self,
@@ -4784,10 +4804,7 @@ let lower_map_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
                                                        else
                                                          rec_step tlv
                                                            (B.var sp acc2))
-                                                      (lower cx env'
-                                                         s.IR
-                                                          .map_fold_body
-                                                         kacc)))
+                                                      (lower_body kacc)))
                                                 (decode_as cx sp vt vl kd))
                                              (decode_as cx sp kt ky kk)))); (B.cont_app sp k [ B.var sp accv ]) ]
     else
@@ -4841,10 +4858,7 @@ let lower_map_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
                                                        else
                                                          rec_step tlv
                                                            (B.var sp acc2))
-                                                      (lower cx env'
-                                                         s.IR
-                                                          .map_fold_body
-                                                         kacc)))
+                                                      (lower_body kacc)))
                                                 (decode_as cx sp vt vl kd))
                                              (decode_as cx sp kt ky kk))))))))
                   in
@@ -6623,7 +6637,7 @@ let rec lower_expr cx env e k =
              IR.ELet (_, _, IR.EProject (IR.EVar (r2, _), _, _), _, _), _)
     when r <> x && r = r2 &&
          (match List.assoc_opt r env with
-          | Some (IR.TRecord _, Rep_sop, _, _) -> true
+          | Some (IR.TRecord _, Rep_sop, _, []) -> true
           | _ -> false) ->
       (* A chain of projections from a native record can bind the
          fields in one Case. A separate Case per projection nests an
@@ -6670,7 +6684,9 @@ let rec lower_expr cx env e k =
                    (fresh cx "xs") (fun xs ->
                      take_fields cx sp xs (List.length ts) true (fun fvs ->
                          lower_expr cx (add_fields env1 fvs ts) body k))
-             | _ -> lower_expr cx env1 body k))
+             | _ ->
+                 with_native_fields cx sp x ty brep cv projects env1
+                   (fun env -> lower_expr cx env body k)))
   | IR.ECall (f, args, _) ->
       lower_call lower_expr lower_to_var cx env sp f args k
   | IR.EUnop (op, a, _) -> lower_unop lower_expr lower_to_var cx env sp op a k
