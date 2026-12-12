@@ -1,0 +1,2485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CABOL Plutus V3 Benchmark &amp; Corpus Dashboard</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-2: #1f2631;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --amber: #d29922;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --cyan: #39c5cf;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: var(--sans); line-height: 1.55;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 24px 72px; }
+  header {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    flex-wrap: wrap; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 3vw, 2.35rem); letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 0.95rem; margin: 0; }
+  .pill {
+    font-family: var(--mono); font-size: 0.78rem; color: var(--accent);
+    background: rgba(88,166,255,0.12); border: 1px solid rgba(88,166,255,0.3);
+    padding: 5px 11px; border-radius: 999px;
+  }
+
+  .kpis {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px; margin: 24px 0 32px;
+  }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 18px;
+  }
+  .kpi-lbl { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .kpi-val { font-size: 1.75rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 0.82rem; color: var(--muted); }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 22px; margin-bottom: 22px;
+  }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
+  }
+  .card-head h2 { margin: 0; font-size: 1.25rem; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 0.83rem; font-weight: 600;
+    transition: all 0.15s;
+  }
+  .btn:hover { color: var(--text); border-color: var(--accent); }
+  .btn.active { background: rgba(88,166,255,0.16); color: var(--text); border-color: var(--accent); }
+
+  .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+  @media (max-width: 980px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .chart-box {
+    background: #0b0f15; border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; overflow-x: auto;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  .bar-list { display: flex; flex-direction: column; gap: 10px; }
+  .bar-item { display: grid; grid-template-columns: 118px 1fr 92px; align-items: center; gap: 10px; font-size: 0.86rem; }
+  .bar-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { height: 18px; background: #0b0f15; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width 0.25s ease; }
+  .bar-val { font-family: var(--mono); text-align: right; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+  .tag-ours { color: var(--accent); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--surface-2); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .badge-ok { background: rgba(63,185,80,0.15); color: var(--green); padding: 2px 7px; border-radius: 999px; font-family: var(--mono); font-size: 0.74rem; }
+  .badge-na { background: rgba(139,148,158,0.16); color: var(--muted); padding: 2px 7px; border-radius: 999px; font-family: var(--mono); font-size: 0.74rem; }
+  .delta-good { color: var(--green); font-family: var(--mono); font-size: 0.8rem; }
+
+  footer {
+    margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border);
+    color: var(--muted); font-size: 0.82rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>CABOL Plutus V3 Benchmark &amp; Corpus Dashboard</h1>
+      <p class="sub">Saved pinned-<code>pluc</code> benchmark results at each named revision · recorded corpus ledger labels (not re-measured here) · 4 workloads</p>
+    </div>
+    <div class="pill" id="gen-stamp"></div>
+  </header>
+
+  <div class="kpis" id="kpi-row"></div>
+
+  <!-- SECTION 1: OVER TIME + LEADERBOARD -->
+  <div class="card">
+    <div class="card-head">
+      <h2>1. On-Chain Benchmark Over Time &amp; Ecosystem Leaderboard</h2>
+      <div class="controls">
+        <div class="controls" id="wl-controls"></div>
+        <div class="controls" id="metric-controls"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <div class="chart-box" id="bench-line-chart"></div>
+        <div class="legend" id="bench-legend"></div>
+      </div>
+      <div>
+        <div style="font-size:0.86rem;color:var(--muted);margin-bottom:10px;font-weight:600;" id="lb-title">Latest Ecosystem Snapshot</div>
+        <div class="bar-list" id="leaderboard"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: FULL TABLE -->
+  <div class="card">
+    <div class="card-head">
+      <h2>2. Detailed Latest Metrics (All Compilers · Selected Workload)</h2>
+      <span style="font-size:0.82rem;color:var(--muted);">Changes since Wave 3b for compilers with both measurements</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Compiler</th>
+            <th>Family</th>
+            <th class="num">Verdicts</th>
+            <th class="num">Flat Bytes</th>
+            <th class="num">Wave 3b → Ecosystem</th>
+            <th class="num">1st Accept CPU</th>
+            <th class="num">1st Accept Mem</th>
+            <th class="num">Est. Fee (lovelace)</th>
+          </tr>
+        </thead>
+        <tbody id="detail-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SECTION 3: CORPUS OVER TIME -->
+  <div class="card">
+    <div class="card-head">
+      <h2>3. FAITHFUL ledger labels by language</h2>
+      <span style="font-size:0.82rem;color:var(--muted);">Counts use each language’s full ledger. The union covers IDs shared by all five languages. · labels, not fresh compiler measurements</span>
+    </div>
+    <div class="chart-box" id="corpus-chart"></div>
+    <div class="legend" id="corpus-legend"></div>
+  </div>
+
+  <div class="card" style="padding:14px 22px;">
+    <div style="font-size:0.82rem;color:var(--muted);" id="provenance"></div>
+  </div>
+
+  <footer>
+    <div>Generated by <code>scripts/gen_benchmark_dashboard.py</code> from git revisions only (no working-tree overlay unless explicitly passed with <code>--overlay</code> and listed above)</div>
+    <div>Midnight ZKIR comparison (Compact/Minokawa, Minocrab, Damp) tracked separately under <code>comparison/midnight-bench/</code></div>
+  </footer>
+</div>
+
+<script>
+const DATA = {
+  "generated_at": "2026-12-12 13:23 UTC",
+  "snapshots": [
+    {
+      "label": "Wave 3b \u00b7 Pre-SOP Baseline",
+      "short": "Wave 3b",
+      "rev_ref": "6e81854b1",
+      "rev": "6e81854b16dcd90c5569b3702812006d6a9fe07c",
+      "source": "comparison/v3-bench/results/results.json",
+      "source_sha256": "1de5c58f7c5565e59dc4ed355e4f569c00a55436ac5c14f834dff225a96d3f0e",
+      "overlay": null,
+      "workloads": {
+        "auction": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 1886,
+            "witness_bytes": 1892,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 56608385,
+            "first_mem": 157927,
+            "avg_cpu": 56842563,
+            "avg_mem": 161129,
+            "fee_lovelace": 96442
+          },
+          "plinth": {
+            "status": "not-built",
+            "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-templa",
+            "matched": 0,
+            "total": 0,
+            "flat_bytes": null,
+            "witness_bytes": null,
+            "first_scenario": null,
+            "first_cpu": null,
+            "first_mem": null,
+            "avg_cpu": null,
+            "avg_mem": null,
+            "fee_lovelace": null
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2798,
+            "witness_bytes": 2804,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 57041045,
+            "first_mem": 169336,
+            "avg_cpu": 57012500,
+            "avg_mem": 171940,
+            "fee_lovelace": 137259
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 4966,
+            "witness_bytes": 4972,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 72419556,
+            "first_mem": 245841,
+            "avg_cpu": 76564250,
+            "avg_mem": 265314,
+            "fee_lovelace": 238174
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 5134,
+            "witness_bytes": 5140,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 73897153,
+            "first_mem": 254338,
+            "avg_cpu": 78582840,
+            "avg_mem": 275419,
+            "fee_lovelace": 246163
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 4916,
+            "witness_bytes": 4922,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 69788082,
+            "first_mem": 236235,
+            "avg_cpu": 76011668,
+            "avg_mem": 263622,
+            "fee_lovelace": 235230
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 4462,
+            "witness_bytes": 4468,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 64707416,
+            "first_mem": 216228,
+            "avg_cpu": 73840059,
+            "avg_mem": 255078,
+            "fee_lovelace": 213734
+          }
+        },
+        "vesting": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 276,
+            "witness_bytes": 282,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 10097383,
+            "first_mem": 28991,
+            "avg_cpu": 10398401,
+            "avg_mem": 30034,
+            "fee_lovelace": 14809
+          },
+          "plinth": {
+            "status": "not-built",
+            "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-templa",
+            "matched": 0,
+            "total": 0,
+            "flat_bytes": null,
+            "witness_bytes": null,
+            "first_scenario": null,
+            "first_cpu": null,
+            "first_mem": null,
+            "avg_cpu": null,
+            "avg_mem": null,
+            "fee_lovelace": null
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 393,
+            "witness_bytes": 399,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 11839322,
+            "first_mem": 42393,
+            "avg_cpu": 12451197,
+            "avg_mem": 43425,
+            "fee_lovelace": 20856
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 547,
+            "witness_bytes": 553,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 13912011,
+            "first_mem": 54024,
+            "avg_cpu": 14743585,
+            "avg_mem": 57615,
+            "fee_lovelace": 28452
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 547,
+            "witness_bytes": 553,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 13912011,
+            "first_mem": 54024,
+            "avg_cpu": 14387244,
+            "avg_mem": 56068,
+            "fee_lovelace": 28452
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 550,
+            "witness_bytes": 556,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 13912011,
+            "first_mem": 54024,
+            "avg_cpu": 14387244,
+            "avg_mem": 56068,
+            "fee_lovelace": 28584
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 547,
+            "witness_bytes": 553,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 13912011,
+            "first_mem": 54024,
+            "avg_cpu": 14387244,
+            "avg_mem": 56068,
+            "fee_lovelace": 28452
+          }
+        },
+        "escrow": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 732,
+            "witness_bytes": 738,
+            "first_scenario": "E1-release",
+            "first_cpu": 21541071,
+            "first_mem": 64781,
+            "avg_cpu": 24095124,
+            "avg_mem": 71836,
+            "fee_lovelace": 37763
+          },
+          "plinth": {
+            "status": "not-built",
+            "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-templa",
+            "matched": 0,
+            "total": 0,
+            "flat_bytes": null,
+            "witness_bytes": null,
+            "first_scenario": null,
+            "first_cpu": null,
+            "first_mem": null,
+            "avg_cpu": null,
+            "avg_mem": null,
+            "fee_lovelace": null
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 573,
+            "witness_bytes": 579,
+            "first_scenario": "E1-release",
+            "first_cpu": 18782557,
+            "first_mem": 57303,
+            "avg_cpu": 20703030,
+            "avg_mem": 61113,
+            "fee_lovelace": 30137
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1432,
+            "witness_bytes": 1438,
+            "first_scenario": "E1-release",
+            "first_cpu": 25612573,
+            "first_mem": 91147,
+            "avg_cpu": 28725764,
+            "avg_mem": 100742,
+            "fee_lovelace": 70378
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1425,
+            "witness_bytes": 1431,
+            "first_scenario": "E1-release",
+            "first_cpu": 25708573,
+            "first_mem": 91747,
+            "avg_cpu": 28845764,
+            "avg_mem": 101492,
+            "fee_lovelace": 70111
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1446,
+            "witness_bytes": 1452,
+            "first_scenario": "E1-release",
+            "first_cpu": 25880622,
+            "first_mem": 92348,
+            "avg_cpu": 28993814,
+            "avg_mem": 101942,
+            "fee_lovelace": 71082
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1431,
+            "witness_bytes": 1437,
+            "first_scenario": "E1-release",
+            "first_cpu": 25756573,
+            "first_mem": 92047,
+            "avg_cpu": 28893764,
+            "avg_mem": 101792,
+            "fee_lovelace": 70396
+          }
+        },
+        "minting": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 333,
+            "witness_bytes": 339,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 10086305,
+            "first_mem": 27813,
+            "avg_cpu": 10086305,
+            "avg_mem": 27813,
+            "fee_lovelace": 17248
+          },
+          "plinth": {
+            "status": "not-built",
+            "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-templa",
+            "matched": 0,
+            "total": 0,
+            "flat_bytes": null,
+            "witness_bytes": null,
+            "first_scenario": null,
+            "first_cpu": null,
+            "first_mem": null,
+            "avg_cpu": null,
+            "avg_mem": null,
+            "fee_lovelace": null
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 424,
+            "witness_bytes": 430,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 15894722,
+            "first_mem": 46170,
+            "avg_cpu": 17013058,
+            "avg_mem": 48300,
+            "fee_lovelace": 22730
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 916,
+            "witness_bytes": 922,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 24184811,
+            "first_mem": 97575,
+            "avg_cpu": 28348964,
+            "avg_mem": 114002,
+            "fee_lovelace": 47942
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 937,
+            "witness_bytes": 943,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 23688843,
+            "first_mem": 97512,
+            "avg_cpu": 28768900,
+            "avg_mem": 117842,
+            "fee_lovelace": 48826
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 863,
+            "witness_bytes": 869,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 23116962,
+            "first_mem": 92916,
+            "avg_cpu": 28544750,
+            "avg_mem": 114376,
+            "fee_lovelace": 45264
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 825,
+            "witness_bytes": 831,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 22504815,
+            "first_mem": 90513,
+            "avg_cpu": 29663300,
+            "avg_mem": 118406,
+            "fee_lovelace": 43409
+          }
+        }
+      }
+    },
+    {
+      "label": "Wave 4a \u00b7 CIP-85 / SOP / DropList",
+      "short": "Wave 4a",
+      "rev_ref": "b160669e4",
+      "rev": "b160669e4f4156c16168d2f1ab4a2cdd0db145e7",
+      "source": "comparison/v3-bench/results/results.json",
+      "source_sha256": "613b64e5e5b41386000017941bc42557148a5077614d3d09f277286fbeab3361",
+      "overlay": null,
+      "workloads": {
+        "auction": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 1886,
+            "witness_bytes": 1892,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 56608385,
+            "first_mem": 157927,
+            "avg_cpu": 56842563,
+            "avg_mem": 161129,
+            "fee_lovelace": 96442
+          },
+          "plinth": {
+            "status": "not-built",
+            "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-templa",
+            "matched": 0,
+            "total": 0,
+            "flat_bytes": null,
+            "witness_bytes": null,
+            "first_scenario": null,
+            "first_cpu": null,
+            "first_mem": null,
+            "avg_cpu": null,
+            "avg_mem": null,
+            "fee_lovelace": null
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2798,
+            "witness_bytes": 2804,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 57041045,
+            "first_mem": 169336,
+            "avg_cpu": 57012500,
+            "avg_mem": 171940,
+            "fee_lovelace": 137259
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2208,
+            "witness_bytes": 2214,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 40421179,
+            "first_mem": 143806,
+            "avg_cpu": 42449725,
+            "avg_mem": 159152,
+            "fee_lovelace": 108628
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2094,
+            "witness_bytes": 2100,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 37737049,
+            "first_mem": 131815,
+            "avg_cpu": 41843273,
+            "avg_mem": 157276,
+            "fee_lovelace": 102727
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2303,
+            "witness_bytes": 2309,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 41949805,
+            "first_mem": 151007,
+            "avg_cpu": 43812611,
+            "avg_mem": 165802,
+            "fee_lovelace": 113334
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2027,
+            "witness_bytes": 2033,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 40838112,
+            "first_mem": 146255,
+            "avg_cpu": 45376101,
+            "avg_mem": 173986,
+            "fee_lovelace": 100835
+          }
+        },
+        "vesting": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 276,
+            "witness_bytes": 282,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 10097383,
+            "first_mem": 28991,
+            "avg_cpu": 10398401,
+            "avg_mem": 30034,
+            "fee_lovelace": 14809
+          },
+          "plinth": {
+            "status": "not-built",
+            "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-templa",
+            "matched": 0,
+            "total": 0,
+            "flat_bytes": null,
+            "witness_bytes": null,
+            "first_scenario": null,
+            "first_cpu": null,
+            "first_mem": null,
+            "avg_cpu": null,
+            "avg_mem": null,
+            "fee_lovelace": null
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 393,
+            "witness_bytes": 399,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 11839322,
+            "first_mem": 42393,
+            "avg_cpu": 12451197,
+            "avg_mem": 43425,
+            "fee_lovelace": 20856
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 408,
+            "witness_bytes": 414,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 8431299,
+            "first_mem": 37989,
+            "avg_cpu": 8803239,
+            "avg_mem": 39881,
+            "fee_lovelace": 21016
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 408,
+            "witness_bytes": 414,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 8431299,
+            "first_mem": 37989,
+            "avg_cpu": 8702381,
+            "avg_mem": 39434,
+            "fee_lovelace": 21016
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 411,
+            "witness_bytes": 417,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 8431299,
+            "first_mem": 37989,
+            "avg_cpu": 8702381,
+            "avg_mem": 39434,
+            "fee_lovelace": 21148
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 408,
+            "witness_bytes": 414,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 8431299,
+            "first_mem": 37989,
+            "avg_cpu": 8702381,
+            "avg_mem": 39434,
+            "fee_lovelace": 21016
+          }
+        },
+        "escrow": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 732,
+            "witness_bytes": 738,
+            "first_scenario": "E1-release",
+            "first_cpu": 21541071,
+            "first_mem": 64781,
+            "avg_cpu": 24095124,
+            "avg_mem": 71836,
+            "fee_lovelace": 37763
+          },
+          "plinth": {
+            "status": "not-built",
+            "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-templa",
+            "matched": 0,
+            "total": 0,
+            "flat_bytes": null,
+            "witness_bytes": null,
+            "first_scenario": null,
+            "first_cpu": null,
+            "first_mem": null,
+            "avg_cpu": null,
+            "avg_mem": null,
+            "fee_lovelace": null
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 573,
+            "witness_bytes": 579,
+            "first_scenario": "E1-release",
+            "first_cpu": 18782557,
+            "first_mem": 57303,
+            "avg_cpu": 20703030,
+            "avg_mem": 61113,
+            "fee_lovelace": 30137
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 594,
+            "witness_bytes": 600,
+            "first_scenario": "E1-release",
+            "first_cpu": 14721961,
+            "first_mem": 55622,
+            "avg_cpu": 16306394,
+            "avg_mem": 60327,
+            "fee_lovelace": 30671
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 600,
+            "witness_bytes": 606,
+            "first_scenario": "E1-release",
+            "first_cpu": 14865961,
+            "first_mem": 56522,
+            "avg_cpu": 16486394,
+            "avg_mem": 61452,
+            "fee_lovelace": 30997
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 692,
+            "witness_bytes": 698,
+            "first_scenario": "E1-release",
+            "first_cpu": 15234827,
+            "first_mem": 58391,
+            "avg_cpu": 16869668,
+            "avg_mem": 63430,
+            "fee_lovelace": 35180
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 617,
+            "witness_bytes": 623,
+            "first_scenario": "E1-release",
+            "first_cpu": 15982523,
+            "first_mem": 61989,
+            "avg_cpu": 17826096,
+            "avg_mem": 67936,
+            "fee_lovelace": 32141
+          }
+        },
+        "minting": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 333,
+            "witness_bytes": 339,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 10086305,
+            "first_mem": 27813,
+            "avg_cpu": 10086305,
+            "avg_mem": 27813,
+            "fee_lovelace": 17248
+          },
+          "plinth": {
+            "status": "not-built",
+            "note": "STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).\nTried: sub-flake flake.nix = IntersectMBO/plinth-templa",
+            "matched": 0,
+            "total": 0,
+            "flat_bytes": null,
+            "witness_bytes": null,
+            "first_scenario": null,
+            "first_cpu": null,
+            "first_mem": null,
+            "avg_cpu": null,
+            "avg_mem": null,
+            "fee_lovelace": null
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 424,
+            "witness_bytes": 430,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 15894722,
+            "first_mem": 46170,
+            "avg_cpu": 17013058,
+            "avg_mem": 48300,
+            "fee_lovelace": 22730
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 560,
+            "witness_bytes": 566,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 13838167,
+            "first_mem": 60151,
+            "avg_cpu": 16483841,
+            "avg_mem": 71570,
+            "fee_lovelace": 29372
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 505,
+            "witness_bytes": 511,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 11979782,
+            "first_mem": 54094,
+            "avg_cpu": 14741810,
+            "avg_mem": 66542,
+            "fee_lovelace": 26469
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 624,
+            "witness_bytes": 630,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 15855275,
+            "first_mem": 68362,
+            "avg_cpu": 19402358,
+            "avg_mem": 83565,
+            "fee_lovelace": 32808
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 610,
+            "witness_bytes": 616,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 15504336,
+            "first_mem": 66961,
+            "avg_cpu": 20463849,
+            "avg_mem": 87568,
+            "fee_lovelace": 32086
+          }
+        }
+      }
+    },
+    {
+      "label": "Ecosystem \u00b7 All 12 Plutus V3 Compilers",
+      "short": "12/12 Eco",
+      "rev_ref": "29f3fccce",
+      "rev": "29f3fccce192fb83ba7412ab297c37215d8fa512",
+      "source": "comparison/v3-bench/results/results.json",
+      "source_sha256": "5e545dec3bd08f6ef8ea767c792bd803a026f701186ed06130998bc0a3c2a51a",
+      "overlay": null,
+      "workloads": {
+        "auction": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 1886,
+            "witness_bytes": 1892,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 56608385,
+            "first_mem": 157927,
+            "avg_cpu": 56842563,
+            "avg_mem": 161129,
+            "fee_lovelace": 96442
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3237,
+            "witness_bytes": 3243,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 50625906,
+            "first_mem": 266907,
+            "avg_cpu": 50815741,
+            "avg_mem": 278032,
+            "fee_lovelace": 161743
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2798,
+            "witness_bytes": 2804,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 57041045,
+            "first_mem": 169336,
+            "avg_cpu": 57012500,
+            "avg_mem": 171940,
+            "fee_lovelace": 137259
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2208,
+            "witness_bytes": 2214,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 40421179,
+            "first_mem": 143806,
+            "avg_cpu": 42449725,
+            "avg_mem": 159152,
+            "fee_lovelace": 108628
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2094,
+            "witness_bytes": 2100,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 37737049,
+            "first_mem": 131815,
+            "avg_cpu": 41843273,
+            "avg_mem": 157276,
+            "fee_lovelace": 102727
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2303,
+            "witness_bytes": 2309,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 41949805,
+            "first_mem": 151007,
+            "avg_cpu": 43812611,
+            "avg_mem": 165802,
+            "fee_lovelace": 113334
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2027,
+            "witness_bytes": 2033,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 40838112,
+            "first_mem": 146255,
+            "avg_cpu": 45376101,
+            "avg_mem": 173986,
+            "fee_lovelace": 100835
+          },
+          "pebble": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 1206,
+            "witness_bytes": 1212,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 35236434,
+            "first_mem": 99384,
+            "avg_cpu": 33289926,
+            "avg_mem": 100187,
+            "fee_lovelace": 61603
+          },
+          "moist": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2312,
+            "witness_bytes": 2318,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 30614725,
+            "first_mem": 100254,
+            "avg_cpu": 30673554,
+            "avg_mem": 103597,
+            "fee_lovelace": 109984
+          },
+          "scalus": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 1937,
+            "witness_bytes": 1943,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 33055330,
+            "first_mem": 100798,
+            "avg_cpu": 59992506,
+            "avg_mem": 211798,
+            "fee_lovelace": 93691
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3510,
+            "witness_bytes": 3516,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 67338668,
+            "first_mem": 219075,
+            "avg_cpu": 79826620,
+            "avg_mem": 290402,
+            "fee_lovelace": 172200
+          },
+          "opshin": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3219,
+            "witness_bytes": 3225,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 107435706,
+            "first_mem": 423831,
+            "avg_cpu": 104288402,
+            "avg_mem": 418423,
+            "fee_lovelace": 174101
+          }
+        },
+        "vesting": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 276,
+            "witness_bytes": 282,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 10097383,
+            "first_mem": 28991,
+            "avg_cpu": 10398401,
+            "avg_mem": 30034,
+            "fee_lovelace": 14809
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 2129,
+            "witness_bytes": 2135,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 23925653,
+            "first_mem": 134612,
+            "avg_cpu": 24658173,
+            "avg_mem": 138255,
+            "fee_lovelace": 103432
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 393,
+            "witness_bytes": 399,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 11839322,
+            "first_mem": 42393,
+            "avg_cpu": 12451197,
+            "avg_mem": 43425,
+            "fee_lovelace": 20856
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 408,
+            "witness_bytes": 414,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 8431299,
+            "first_mem": 37989,
+            "avg_cpu": 8803239,
+            "avg_mem": 39881,
+            "fee_lovelace": 21016
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 408,
+            "witness_bytes": 414,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 8431299,
+            "first_mem": 37989,
+            "avg_cpu": 8702381,
+            "avg_mem": 39434,
+            "fee_lovelace": 21016
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 411,
+            "witness_bytes": 417,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 8431299,
+            "first_mem": 37989,
+            "avg_cpu": 8702381,
+            "avg_mem": 39434,
+            "fee_lovelace": 21148
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 408,
+            "witness_bytes": 414,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 8431299,
+            "first_mem": 37989,
+            "avg_cpu": 8702381,
+            "avg_mem": 39434,
+            "fee_lovelace": 21016
+          },
+          "pebble": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 240,
+            "witness_bytes": 244,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 8994663,
+            "first_mem": 28129,
+            "avg_cpu": 9205849,
+            "avg_mem": 29217,
+            "fee_lovelace": 13008
+          },
+          "moist": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 199,
+            "witness_bytes": 203,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 6738343,
+            "first_mem": 23474,
+            "avg_cpu": 7144756,
+            "avg_mem": 25172,
+            "fee_lovelace": 10772
+          },
+          "scalus": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 181,
+            "witness_bytes": 185,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 7232219,
+            "first_mem": 18498,
+            "avg_cpu": 7689679,
+            "avg_mem": 19032,
+            "fee_lovelace": 9729
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 822,
+            "witness_bytes": 828,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 26997786,
+            "first_mem": 99157,
+            "avg_cpu": 27751938,
+            "avg_mem": 100735,
+            "fee_lovelace": 44100
+          },
+          "opshin": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 816,
+            "witness_bytes": 822,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 23603098,
+            "first_mem": 106245,
+            "avg_cpu": 24358172,
+            "avg_mem": 109398,
+            "fee_lovelace": 44000
+          }
+        },
+        "escrow": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 732,
+            "witness_bytes": 738,
+            "first_scenario": "E1-release",
+            "first_cpu": 21541071,
+            "first_mem": 64781,
+            "avg_cpu": 24095124,
+            "avg_mem": 71836,
+            "fee_lovelace": 37763
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1893,
+            "witness_bytes": 1899,
+            "first_scenario": "E1-release",
+            "first_cpu": 27153237,
+            "first_mem": 149952,
+            "avg_cpu": 28545150,
+            "avg_mem": 157574,
+            "fee_lovelace": 94166
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 573,
+            "witness_bytes": 579,
+            "first_scenario": "E1-release",
+            "first_cpu": 18782557,
+            "first_mem": 57303,
+            "avg_cpu": 20703030,
+            "avg_mem": 61113,
+            "fee_lovelace": 30137
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 594,
+            "witness_bytes": 600,
+            "first_scenario": "E1-release",
+            "first_cpu": 14721961,
+            "first_mem": 55622,
+            "avg_cpu": 16306394,
+            "avg_mem": 60327,
+            "fee_lovelace": 30671
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 600,
+            "witness_bytes": 606,
+            "first_scenario": "E1-release",
+            "first_cpu": 14865961,
+            "first_mem": 56522,
+            "avg_cpu": 16486394,
+            "avg_mem": 61452,
+            "fee_lovelace": 30997
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 692,
+            "witness_bytes": 698,
+            "first_scenario": "E1-release",
+            "first_cpu": 15234827,
+            "first_mem": 58391,
+            "avg_cpu": 16869668,
+            "avg_mem": 63430,
+            "fee_lovelace": 35180
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 617,
+            "witness_bytes": 623,
+            "first_scenario": "E1-release",
+            "first_cpu": 15982523,
+            "first_mem": 61989,
+            "avg_cpu": 17826096,
+            "avg_mem": 67936,
+            "fee_lovelace": 32141
+          },
+          "pebble": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 372,
+            "witness_bytes": 378,
+            "first_scenario": "E1-release",
+            "first_cpu": 11426858,
+            "first_mem": 37617,
+            "avg_cpu": 12204048,
+            "avg_mem": 39686,
+            "fee_lovelace": 19626
+          },
+          "moist": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 614,
+            "witness_bytes": 620,
+            "first_scenario": "E1-release",
+            "first_cpu": 13203144,
+            "first_mem": 41589,
+            "avg_cpu": 14716480,
+            "avg_mem": 45308,
+            "fee_lovelace": 30632
+          },
+          "scalus": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1276,
+            "witness_bytes": 1282,
+            "first_scenario": "E1-release",
+            "first_cpu": 28287049,
+            "first_mem": 105869,
+            "avg_cpu": 33104614,
+            "avg_mem": 124529,
+            "fee_lovelace": 64556
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1518,
+            "witness_bytes": 1524,
+            "first_scenario": "E1-release",
+            "first_cpu": 31212739,
+            "first_mem": 114433,
+            "avg_cpu": 32827828,
+            "avg_mem": 122700,
+            "fee_lovelace": 75909
+          },
+          "opshin": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1298,
+            "witness_bytes": 1304,
+            "first_scenario": "E1-release",
+            "first_cpu": 38991213,
+            "first_mem": 167371,
+            "avg_cpu": 42486756,
+            "avg_mem": 179835,
+            "fee_lovelace": 69845
+          }
+        },
+        "minting": {
+          "aiken": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 333,
+            "witness_bytes": 339,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 10086305,
+            "first_mem": 27813,
+            "avg_cpu": 10086305,
+            "avg_mem": 27813,
+            "fee_lovelace": 17248
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 1572,
+            "witness_bytes": 1578,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 19290513,
+            "first_mem": 108424,
+            "avg_cpu": 19935410,
+            "avg_mem": 112204,
+            "fee_lovelace": 77079
+          },
+          "cabol": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 424,
+            "witness_bytes": 430,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 15894722,
+            "first_mem": 46170,
+            "avg_cpu": 17013058,
+            "avg_mem": 48300,
+            "fee_lovelace": 22730
+          },
+          "pascard": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 560,
+            "witness_bytes": 566,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 13838167,
+            "first_mem": 60151,
+            "avg_cpu": 16483841,
+            "avg_mem": 71570,
+            "fee_lovelace": 29372
+          },
+          "adabasic": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 505,
+            "witness_bytes": 511,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 11979782,
+            "first_mem": 54094,
+            "avg_cpu": 14741810,
+            "avg_mem": 66542,
+            "fee_lovelace": 26469
+          },
+          "karda": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 624,
+            "witness_bytes": 630,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 15855275,
+            "first_mem": 68362,
+            "avg_cpu": 19402358,
+            "avg_mem": 83565,
+            "fee_lovelace": 32808
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 610,
+            "witness_bytes": 616,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 15504336,
+            "first_mem": 66961,
+            "avg_cpu": 20463849,
+            "avg_mem": 87568,
+            "fee_lovelace": 32086
+          },
+          "pebble": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 351,
+            "witness_bytes": 357,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 11343468,
+            "first_mem": 35721,
+            "avg_cpu": 11728694,
+            "avg_mem": 36586,
+            "fee_lovelace": 18587
+          },
+          "moist": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 379,
+            "witness_bytes": 385,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 8886386,
+            "first_mem": 32425,
+            "avg_cpu": 9504005,
+            "avg_mem": 35022,
+            "fee_lovelace": 19452
+          },
+          "scalus": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 235,
+            "witness_bytes": 239,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 7419451,
+            "first_mem": 18715,
+            "avg_cpu": 7419451,
+            "avg_mem": 18715,
+            "fee_lovelace": 12131
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 492,
+            "witness_bytes": 498,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 16299757,
+            "first_mem": 50156,
+            "avg_cpu": 16496373,
+            "avg_mem": 50178,
+            "fee_lovelace": 25981
+          },
+          "opshin": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 769,
+            "witness_bytes": 775,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 23306743,
+            "first_mem": 96399,
+            "avg_cpu": 24439354,
+            "avg_mem": 101128,
+            "fee_lovelace": 41343
+          }
+        }
+      }
+    }
+  ],
+  "corpus": [
+    {
+      "wave": "v0.1.0",
+      "rev_ref": "v0.1.0",
+      "rev": "bbf9e18f704fdf0a4518688b09cd995e9f467731",
+      "common_ids": 155,
+      "union_faithful": 26,
+      "langs": {
+        "adabasic": [
+          2,
+          13,
+          140
+        ],
+        "cardalog": [
+          11,
+          31,
+          113
+        ],
+        "cabol": [
+          16,
+          36,
+          120
+        ],
+        "karda": [
+          4,
+          17,
+          134
+        ],
+        "pascard": [
+          6,
+          23,
+          126
+        ]
+      },
+      "sources": {
+        "adabasic": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/adabasic-r24-ledger.jsonl",
+          "sha256": "9497d06b30096156853beeb65ba2c0d7915f870512f6a354961fc0b2f04f9b05",
+          "total": 155
+        },
+        "cabol": {
+          "path": "examples/corpus-idiomatic/cardano-2026-08-29/cabol-ledger/records.jsonl",
+          "sha256": "0e3050e3711b989447087d3926d14b77553055d1ad67473770582e7d797fde62",
+          "total": 172
+        },
+        "cardalog": {
+          "path": "test/cardalog/corpus_ledger_r29.jsonl",
+          "sha256": "58ec75fb0fdd0facda5b1b986cd12046b1f6c841d5228401380bdd0b5ef5fab3",
+          "total": 155
+        },
+        "karda": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl",
+          "sha256": "9cd01ded7926989b2f21c7f99477890765757c461e43e8972ad455c2122fe571",
+          "total": 155
+        },
+        "pascard": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/pascard-r27-ledger.jsonl",
+          "sha256": "a1270669d44db27d9ccfdb25c35b2b0b0145083a61f1175f0442d5c9776c499a",
+          "total": 155
+        }
+      }
+    },
+    {
+      "wave": "Wave 3a",
+      "rev_ref": "f11199e2f",
+      "rev": "f11199e2f53d921f1733b9deb7350c35f0943871",
+      "common_ids": 155,
+      "union_faithful": 31,
+      "langs": {
+        "adabasic": [
+          10,
+          29,
+          116
+        ],
+        "cardalog": [
+          12,
+          23,
+          120
+        ],
+        "cabol": [
+          16,
+          36,
+          120
+        ],
+        "karda": [
+          6,
+          34,
+          115
+        ],
+        "pascard": [
+          9,
+          26,
+          120
+        ]
+      },
+      "sources": {
+        "adabasic": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/adabasic-r24-ledger.jsonl",
+          "sha256": "396278bba9500861de3611a503c65a1504509e0d77db9139c2d840cb6b1692ec",
+          "total": 155
+        },
+        "cabol": {
+          "path": "examples/corpus-idiomatic/cardano-2026-08-29/cabol-ledger/records.jsonl",
+          "sha256": "9d605169e80ddec13897538a3038bbea2bf7240f14b4813897f57c711f07c08b",
+          "total": 172
+        },
+        "cardalog": {
+          "path": "test/cardalog/corpus_ledger_r29.jsonl",
+          "sha256": "2c4c754aa090d8f342dd13cce8866b90f9dc46360d197780d3fe51b767209676",
+          "total": 155
+        },
+        "karda": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl",
+          "sha256": "761cd61ffb42117bdc8c7cf6e4360254c2d06595c864f01cfcb20fb01b51c859",
+          "total": 155
+        },
+        "pascard": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/pascard-r27-ledger.jsonl",
+          "sha256": "1246697a1c0a31c9f472916791ed143be3650a32e92c640b4033e3e332ef5bf5",
+          "total": 155
+        }
+      }
+    },
+    {
+      "wave": "Wave 3c",
+      "rev_ref": "5ce138524",
+      "rev": "5ce138524ef5a444b410a354cfc1036da0db532f",
+      "common_ids": 155,
+      "union_faithful": 52,
+      "langs": {
+        "adabasic": [
+          25,
+          36,
+          94
+        ],
+        "cardalog": [
+          27,
+          12,
+          116
+        ],
+        "cabol": [
+          16,
+          36,
+          120
+        ],
+        "karda": [
+          11,
+          31,
+          113
+        ],
+        "pascard": [
+          19,
+          25,
+          111
+        ]
+      },
+      "sources": {
+        "adabasic": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/adabasic-r24-ledger.jsonl",
+          "sha256": "3e61f7fed7e926c563378cb9c7e99fc3f367333d7948ac273cd3c8880fefc765",
+          "total": 155
+        },
+        "cabol": {
+          "path": "examples/corpus-idiomatic/cardano-2026-08-29/cabol-ledger/records.jsonl",
+          "sha256": "f2ed3b294d84b2aa945b55522d0ed906787fcba6daf5da46ead5ca952aea90ee",
+          "total": 172
+        },
+        "cardalog": {
+          "path": "test/cardalog/corpus_ledger_r29.jsonl",
+          "sha256": "d9cee66231d3e222751116666e594319eba1a822173de982d9606cee18f01cc9",
+          "total": 155
+        },
+        "karda": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl",
+          "sha256": "8fdaee1a5a97707d008cffc60ad656e37822759def6911d0c50723fd9fca6a24",
+          "total": 155
+        },
+        "pascard": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/pascard-r27-ledger.jsonl",
+          "sha256": "4379bdcc593b6cc1d6c446cf28b52f4e11c72fa1e88aae58a4b434e9f08994a1",
+          "total": 155
+        }
+      }
+    },
+    {
+      "wave": "Wave 3d",
+      "rev_ref": "52535a2ce",
+      "rev": "52535a2ceceb0dd54c119b40b1e757f95a6ba9f7",
+      "common_ids": 155,
+      "union_faithful": 112,
+      "langs": {
+        "adabasic": [
+          110,
+          2,
+          43
+        ],
+        "cardalog": [
+          110,
+          6,
+          39
+        ],
+        "cabol": [
+          16,
+          36,
+          120
+        ],
+        "karda": [
+          95,
+          6,
+          54
+        ],
+        "pascard": [
+          110,
+          1,
+          44
+        ]
+      },
+      "sources": {
+        "adabasic": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/adabasic-r24-ledger.jsonl",
+          "sha256": "ba0c31bd277c2a32f4ffc142d6a6ac1d4b849532453788e39ab4a247128f81d7",
+          "total": 155
+        },
+        "cabol": {
+          "path": "examples/corpus-idiomatic/cardano-2026-08-29/cabol-ledger/records.jsonl",
+          "sha256": "923fb84f01bceb632e4181150991c9801740b65292505b50c7e652363f65dd78",
+          "total": 172
+        },
+        "cardalog": {
+          "path": "test/cardalog/corpus_ledger_r29.jsonl",
+          "sha256": "389ed2684bbd5a84ed47348f88165c5de960adadc28926e1d86ecb66c4c7fe87",
+          "total": 155
+        },
+        "karda": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl",
+          "sha256": "7d48ad4a93d7d7f1790322e9ce103ff40246c51266a9bac29a4dd18f1c13ebbb",
+          "total": 155
+        },
+        "pascard": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/pascard-r27-ledger.jsonl",
+          "sha256": "2ae180f5dcd4d127dd43186c6d903fa86b89546ef29a820ad52f10a7dc8249dc",
+          "total": 155
+        }
+      }
+    },
+    {
+      "wave": "Wave 3e",
+      "rev_ref": "5c9020431",
+      "rev": "5c9020431c1939762197ca89b8a684fe5d75b95a",
+      "common_ids": 155,
+      "union_faithful": 112,
+      "langs": {
+        "adabasic": [
+          110,
+          2,
+          43
+        ],
+        "cardalog": [
+          110,
+          6,
+          39
+        ],
+        "cabol": [
+          108,
+          7,
+          57
+        ],
+        "karda": [
+          109,
+          5,
+          41
+        ],
+        "pascard": [
+          110,
+          1,
+          44
+        ]
+      },
+      "sources": {
+        "adabasic": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/adabasic-r24-ledger.jsonl",
+          "sha256": "ba0c31bd277c2a32f4ffc142d6a6ac1d4b849532453788e39ab4a247128f81d7",
+          "total": 155
+        },
+        "cabol": {
+          "path": "examples/corpus-idiomatic/cardano-2026-08-29/cabol-ledger/records.jsonl",
+          "sha256": "a8b2b48f0b74cc76cedbcbe63d453ace0f0613356d29c37296bafa1a260dce19",
+          "total": 172
+        },
+        "cardalog": {
+          "path": "test/cardalog/corpus_ledger_r29.jsonl",
+          "sha256": "389ed2684bbd5a84ed47348f88165c5de960adadc28926e1d86ecb66c4c7fe87",
+          "total": 155
+        },
+        "karda": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl",
+          "sha256": "4897c44b8a2bc91b000f9fd742cd6688467288d2e06ab020aa1e85fc00db434d",
+          "total": 155
+        },
+        "pascard": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/pascard-r27-ledger.jsonl",
+          "sha256": "2ae180f5dcd4d127dd43186c6d903fa86b89546ef29a820ad52f10a7dc8249dc",
+          "total": 155
+        }
+      }
+    },
+    {
+      "wave": "Wave 3f",
+      "rev_ref": "bbb747035",
+      "rev": "bbb7470352381d504b1a6b6808dcf4e66b989edf",
+      "common_ids": 155,
+      "union_faithful": 139,
+      "langs": {
+        "adabasic": [
+          128,
+          2,
+          25
+        ],
+        "cardalog": [
+          129,
+          15,
+          11
+        ],
+        "cabol": [
+          111,
+          17,
+          44
+        ],
+        "karda": [
+          128,
+          19,
+          8
+        ],
+        "pascard": [
+          131,
+          6,
+          18
+        ]
+      },
+      "sources": {
+        "adabasic": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/adabasic-r24-ledger.jsonl",
+          "sha256": "128206d0ccfd16aa638999ad956ada8eac383b023496332ca66e1d9d42e5c988",
+          "total": 155
+        },
+        "cabol": {
+          "path": "examples/corpus-idiomatic/cardano-2026-08-29/cabol-ledger/records.jsonl",
+          "sha256": "efb52a76737762dc608a85496a8aa083c1613eadc257f718febea8afd3c4164f",
+          "total": 172
+        },
+        "cardalog": {
+          "path": "test/cardalog/corpus_ledger_r29.jsonl",
+          "sha256": "889af07f182a6cefa4adbc1f7a23e29e563d8711bd5d5f8458cc2f84e7c68284",
+          "total": 155
+        },
+        "karda": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl",
+          "sha256": "b2d071276485a41786153680c67f722d2e08eea394981cf12e4756d29223ad14",
+          "total": 155
+        },
+        "pascard": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/pascard-r27-ledger.jsonl",
+          "sha256": "8a492e4ba484fecadf8b40fe6c9e963c4d13708066e7684f6f2d848740e1e0e0",
+          "total": 155
+        }
+      }
+    },
+    {
+      "wave": "Wave 4c",
+      "rev_ref": "9125f8a3f",
+      "rev": "9125f8a3f101cd637473ba4b2a0218a61af5134c",
+      "common_ids": 155,
+      "union_faithful": 155,
+      "langs": {
+        "adabasic": [
+          128,
+          2,
+          25
+        ],
+        "cardalog": [
+          129,
+          15,
+          11
+        ],
+        "cabol": [
+          111,
+          17,
+          44
+        ],
+        "karda": [
+          132,
+          15,
+          8
+        ],
+        "pascard": [
+          143,
+          1,
+          11
+        ]
+      },
+      "sources": {
+        "adabasic": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/adabasic-r24-ledger.jsonl",
+          "sha256": "128206d0ccfd16aa638999ad956ada8eac383b023496332ca66e1d9d42e5c988",
+          "total": 155
+        },
+        "cabol": {
+          "path": "examples/corpus-idiomatic/cardano-2026-08-29/cabol-ledger/records.jsonl",
+          "sha256": "efb52a76737762dc608a85496a8aa083c1613eadc257f718febea8afd3c4164f",
+          "total": 172
+        },
+        "cardalog": {
+          "path": "test/cardalog/corpus_ledger_r29.jsonl",
+          "sha256": "889af07f182a6cefa4adbc1f7a23e29e563d8711bd5d5f8458cc2f84e7c68284",
+          "total": 155
+        },
+        "karda": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl",
+          "sha256": "1946773799dd804b9d490667b0b96a3aea744d63608a39ad4bc79f02ca7a0b66",
+          "total": 155
+        },
+        "pascard": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/pascard-r27-ledger.jsonl",
+          "sha256": "44a72e1eecca25d270f778230672e6daabadd81f5a60368e1d7dfe9e2604c4b7",
+          "total": 155
+        }
+      }
+    },
+    {
+      "wave": "Dec 12",
+      "rev_ref": "fbf3d0cb0",
+      "rev": "fbf3d0cb0fa00d26746141ac763f79eb4348e4bd",
+      "common_ids": 155,
+      "union_faithful": 155,
+      "langs": {
+        "adabasic": [
+          128,
+          2,
+          25
+        ],
+        "cardalog": [
+          129,
+          15,
+          11
+        ],
+        "cabol": [
+          111,
+          17,
+          44
+        ],
+        "karda": [
+          132,
+          15,
+          8
+        ],
+        "pascard": [
+          143,
+          1,
+          11
+        ]
+      },
+      "sources": {
+        "adabasic": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/adabasic-r24-ledger.jsonl",
+          "sha256": "128206d0ccfd16aa638999ad956ada8eac383b023496332ca66e1d9d42e5c988",
+          "total": 155
+        },
+        "cabol": {
+          "path": "examples/corpus-idiomatic/cardano-2026-08-29/cabol-ledger/records.jsonl",
+          "sha256": "efb52a76737762dc608a85496a8aa083c1613eadc257f718febea8afd3c4164f",
+          "total": 172
+        },
+        "cardalog": {
+          "path": "test/cardalog/corpus_ledger_r29.jsonl",
+          "sha256": "889af07f182a6cefa4adbc1f7a23e29e563d8711bd5d5f8458cc2f84e7c68284",
+          "total": 155
+        },
+        "karda": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl",
+          "sha256": "e2a354f03bc966b743a061fef1ed149550926cb9bc5e4f44b4d56677740764a7",
+          "total": 155
+        },
+        "pascard": {
+          "path": "corpus-idiomatic/cardano-2026-08-29/pascard-r27-ledger.jsonl",
+          "sha256": "6538ccf5da7a73c879e4b8f732e15a86e69d6ef9eeb24b8cf647275c9e82916f",
+          "total": 155
+        }
+      }
+    }
+  ]
+};
+
+const COMPILER_META = {
+  pebble:   { name: "Pebble 0.6.3",    group: "Ecosystem (TS)",      color: "#39c5cf", ours: false },
+  moist:    { name: "Moist (Lean 4)",  group: "Ecosystem (Lean 4)",  color: "#f778ba", ours: false },
+  scalus:   { name: "Scalus (Scala 3)",group: "Ecosystem (Scala 3)", color: "#ffa657", ours: false },
+  aiken:    { name: "Aiken 1.1.17",    group: "Ecosystem (Aiken)",   color: "#d29922", ours: false },
+  opshin:   { name: "OpShin (Python)", group: "Ecosystem (Python)",  color: "#a371f7", ours: false },
+  plinth:   { name: "Plinth (Haskell)",group: "Ecosystem (Haskell)", color: "#8b949e", ours: false },
+  plutarch: { name: "Plutarch (eDSL)", group: "Ecosystem (Haskell)", color: "#6e7681", ours: false },
+  cardalog: { name: "CardaLog",        group: "CABOL Family (Prolog)", color: "#3fb950", ours: true },
+  adabasic: { name: "AdaBasic",        group: "CABOL Family (BASIC)",  color: "#58a6ff", ours: true },
+  pascard:  { name: "PasCard",         group: "CABOL Family (Pascal)", color: "#79c0ff", ours: true },
+  karda:    { name: "Karda",           group: "CABOL Family (K3/K4)",  color: "#56d364", ours: true },
+  cabol:    { name: "CABOL",           group: "CABOL Anchor (COBOL)",  color: "#bc8cff", ours: true },
+};
+
+const WORKLOADS = [
+  { id: "auction", label: "Auction" },
+  { id: "vesting", label: "Vesting" },
+  { id: "escrow",  label: "Escrow" },
+  { id: "minting", label: "Minting" },
+];
+
+const METRICS = [
+  { id: "flat_bytes",   label: "Flat Bytes", fmt: v => v.toLocaleString() + " B" },
+  { id: "first_cpu",    label: "CPU Units",  fmt: v => (v / 1e6).toFixed(2) + "M" },
+  { id: "first_mem",    label: "Mem Units",  fmt: v => (v / 1e3).toFixed(1) + "K" },
+  { id: "fee_lovelace", label: "Fee Score",  fmt: v => v.toLocaleString() + " lov" },
+];
+
+let activeWorkload = "auction";
+let activeMetric = "flat_bytes";
+
+document.getElementById("gen-stamp").textContent = "Updated " + DATA.generated_at;
+
+function renderKPIs() {
+  const latest = DATA.snapshots[DATA.snapshots.length - 1];
+  const base = DATA.snapshots[0];
+  const aucNow = latest.workloads.auction || {};
+  const aucBase = base.workloads.auction || {};
+  const compilers = Object.keys(COMPILER_META);
+  const cells = compilers.flatMap(lang => WORKLOADS.map(w => latest.workloads[w.id]?.[lang]));
+  const passed = c => c?.status === "ok" && c.total > 0 && c.matched === c.total;
+  const builtCount = compilers.filter(lang => WORKLOADS.every(w => passed(latest.workloads[w.id]?.[lang]))).length;
+  const vectors = cells.reduce((n,c) => n + (c?.total || 0), 0);
+  const matches = cells.reduce((n,c) => n + (c?.matched || 0), 0);
+  const bestOurFlat = Math.min(...["cardalog","adabasic","pascard","karda"].map(k => aucNow[k]?.flat_bytes || 1e9));
+  const baseOurFlat = Math.min(...["cardalog","adabasic","pascard","karda"].map(k => aucBase[k]?.flat_bytes || 1e9));
+  const bestOurCpu = Math.min(...["cardalog","adabasic","pascard","karda"].map(k => aucNow[k]?.first_cpu || 1e15));
+  const aikenCpu = aucNow.aiken?.first_cpu || 1;
+  const latestCorpus = DATA.corpus[DATA.corpus.length - 1];
+  const firstCorpus = DATA.corpus[0];
+
+  const kpis = [
+    {
+      lbl: "Best Cardano IR auction size",
+      val: bestOurFlat.toLocaleString() + " B",
+      sub: `Down from ${baseOurFlat.toLocaleString()} B in Wave 3b (−${Math.round((1 - bestOurFlat/baseOurFlat)*100)}%)`,
+      cls: "color:var(--green)"
+    },
+    {
+      lbl: "Best Cardano IR auction CPU",
+      val: (bestOurCpu / 1e6).toFixed(2) + "M",
+      sub: `${Math.round((1 - bestOurCpu/aikenCpu)*100)}% lower CPU than Aiken 1.1.17 (${(aikenCpu/1e6).toFixed(1)}M)`,
+      cls: "color:var(--accent)"
+    },
+    {
+      lbl: "Compilers passing all workloads",
+      val: `${builtCount} / ${compilers.length}`,
+      sub: `${matches} / ${vectors} saved verdicts match`,
+      cls: "color:var(--cyan)"
+    },
+    {
+      lbl: "Corpus FAITHFUL Union (common IDs)",
+      val: `${latestCorpus.union_faithful} / ${latestCorpus.common_ids}`,
+      sub: `${(latestCorpus.union_faithful/latestCorpus.common_ids*100).toFixed(1)}% — ledger labels at ${latestCorpus.rev.slice(0,9)}, up from ${firstCorpus.union_faithful} / ${firstCorpus.common_ids} at ${firstCorpus.wave}`,
+      cls: "color:var(--purple)"
+    },
+  ];
+  document.getElementById("kpi-row").innerHTML = kpis.map(k => `
+    <div class="kpi">
+      <div class="kpi-lbl">${k.lbl}</div>
+      <div class="kpi-val" style="${k.cls}">${k.val}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>
+  `).join("");
+}
+
+function renderControls() {
+  document.getElementById("wl-controls").innerHTML = WORKLOADS.map(w => `
+    <button class="btn ${w.id === activeWorkload ? "active" : ""}" onclick="setWorkload('${w.id}')">${w.label}</button>
+  `).join("");
+  document.getElementById("metric-controls").innerHTML = METRICS.map(m => `
+    <button class="btn ${m.id === activeMetric ? "active" : ""}" onclick="setMetric('${m.id}')">${m.label}</button>
+  `).join("");
+}
+
+function setWorkload(id) { activeWorkload = id; renderAll(); }
+function setMetric(id) { activeMetric = id; renderAll(); }
+
+function renderBenchLineChart() {
+  const snaps = DATA.snapshots;
+  const metricObj = METRICS.find(m => m.id === activeMetric);
+  const trackLangs = ["aiken", "cabol", "cardalog", "adabasic", "pascard", "karda", "pebble", "moist", "scalus", "opshin"];
+
+  const values = [];
+  snaps.forEach(s => {
+    const wl = s.workloads[activeWorkload] || {};
+    trackLangs.forEach(l => {
+      const v = wl[l]?.[activeMetric];
+      if (typeof v === "number") values.push(v);
+    });
+  });
+  const maxV = Math.max(...values, 1) * 1.12;
+  const W = 620, H = 290, padL = 62, padR = 26, padT = 22, padB = 40;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const xAt = i => snaps.length === 1 ? padL + plotW/2 : padL + (i / (snaps.length - 1)) * plotW;
+  const yAt = v => padT + plotH - (v / maxV) * plotH;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font-family:var(--mono);">`;
+  // Grid
+  for (let g = 0; g <= 4; g++) {
+    const v = (maxV / 4) * g;
+    const y = yAt(v);
+    svg += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#21262d" stroke-width="1"/>`;
+    svg += `<text x="${padL-8}" y="${y+4}" fill="#8b949e" font-size="10" text-anchor="end">${metricObj.fmt(Math.round(v))}</text>`;
+  }
+  snaps.forEach((s, i) => {
+    const x = xAt(i);
+    svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H-padB}" stroke="#21262d" stroke-dasharray="3 3"/>`;
+    svg += `<text x="${x}" y="${H-14}" fill="#c9d1d9" font-size="11" text-anchor="middle">${s.short}</text>`;
+  });
+
+  // Lines & Points
+  trackLangs.forEach(l => {
+    const meta = COMPILER_META[l];
+    const pts = [];
+    snaps.forEach((s, i) => {
+      const v = s.workloads[activeWorkload]?.[l]?.[activeMetric];
+      if (typeof v === "number") pts.push([xAt(i), yAt(v), v]);
+    });
+    if (pts.length > 1) {
+      const d = pts.map((p, idx) => `${idx ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+      svg += `<path d="${d}" fill="none" stroke="${meta.color}" stroke-width="${meta.ours ? 2.6 : 1.9}" stroke-dasharray="${meta.ours ? "" : "5 3"}" opacity="0.92"/>`;
+    }
+    pts.forEach(p => {
+      svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${meta.ours ? 4.5 : 4}" fill="${meta.color}" stroke="#0d1117" stroke-width="1.5"><title>${meta.name}: ${metricObj.fmt(p[2])}</title></circle>`;
+    });
+  });
+
+  svg += `</svg>`;
+  document.getElementById("bench-line-chart").innerHTML = svg;
+  document.getElementById("bench-legend").innerHTML = trackLangs.map(l => {
+    const m = COMPILER_META[l];
+    return `<span class="legend-item"><span class="dot" style="background:${m.color}"></span>${m.name}</span>`;
+  }).join("");
+}
+
+function renderLeaderboardAndTable() {
+  const latest = DATA.snapshots[DATA.snapshots.length - 1];
+  const base = DATA.snapshots[0];
+  const wlNow = latest.workloads[activeWorkload] || {};
+  const wlBase = base.workloads[activeWorkload] || {};
+  const metricObj = METRICS.find(m => m.id === activeMetric);
+  const wlObj = WORKLOADS.find(w => w.id === activeWorkload);
+
+  document.getElementById("lb-title").textContent = `${wlObj.label} — ${metricObj.label} (Lower is Better)`;
+
+  const allLangs = Object.keys(COMPILER_META);
+  const okRows = allLangs
+    .map(l => ({ lang: l, cell: wlNow[l], meta: COMPILER_META[l] }))
+    .filter(r => r.cell && r.cell.status === "ok" && typeof r.cell[activeMetric] === "number")
+    .sort((a, b) => a.cell[activeMetric] - b.cell[activeMetric]);
+
+  const maxV = Math.max(...okRows.map(r => r.cell[activeMetric]), 1);
+  document.getElementById("leaderboard").innerHTML = okRows.map(r => {
+    const pct = Math.max(4, (r.cell[activeMetric] / maxV) * 100);
+    return `
+      <div class="bar-item">
+        <div class="bar-name ${r.meta.ours ? "tag-ours" : ""}">${r.meta.name}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${r.meta.color};"></div></div>
+        <div class="bar-val">${metricObj.fmt(r.cell[activeMetric])}</div>
+      </div>
+    `;
+  }).join("");
+
+  // Table (built sorted by flat_bytes, then unbuilt)
+  const sortedAll = allLangs
+    .map(l => ({ lang: l, cell: wlNow[l], base: wlBase[l], meta: COMPILER_META[l] }))
+    .sort((a, b) => {
+      const aOk = a.cell?.status === "ok" ? 0 : 1;
+      const bOk = b.cell?.status === "ok" ? 0 : 1;
+      if (aOk !== bOk) return aOk - bOk;
+      return (a.cell?.flat_bytes ?? 1e9) - (b.cell?.flat_bytes ?? 1e9);
+    });
+
+  document.getElementById("detail-tbody").innerHTML = sortedAll.map(r => {
+    const c = r.cell;
+    const ok = c && c.status === "ok" && c.total > 0 && c.matched === c.total;
+    let deltaHtml = "—";
+    if (ok && r.base?.flat_bytes && c.flat_bytes) {
+      const diff = c.flat_bytes - r.base.flat_bytes;
+      if (diff !== 0) {
+        const pct = Math.round((diff / r.base.flat_bytes) * 100);
+        deltaHtml = `<span class="delta-good">${diff > 0 ? "+" : ""}${diff.toLocaleString()} B (${pct}%)</span>`;
+      } else {
+        deltaHtml = `<span style="color:var(--muted);">0 B</span>`;
+      }
+    }
+    return `
+      <tr>
+        <td><strong style="color:${r.meta.ours ? "var(--text)" : "var(--muted)"}">${r.meta.name}</strong></td>
+        <td style="color:var(--muted);">${r.meta.group}</td>
+        <td class="num">${ok ? `<span class="badge-ok">${c.matched}/${c.total}</span>` : `<span class="badge-na">${c?.status === "ok" ? "incomplete" : "unavailable"}</span>`}</td>
+        <td class="num">${ok && c.flat_bytes != null ? c.flat_bytes.toLocaleString() + " B" : "—"}</td>
+        <td class="num">${deltaHtml}</td>
+        <td class="num">${ok && c.first_cpu != null ? (c.first_cpu/1e6).toFixed(2) + "M" : "—"}</td>
+        <td class="num">${ok && c.first_mem != null ? (c.first_mem/1e3).toFixed(1) + "K" : "—"}</td>
+        <td class="num">${ok && c.fee_lovelace != null ? c.fee_lovelace.toLocaleString() : "—"}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderCorpusChart() {
+  const pts = DATA.corpus;
+  const series = [
+    { id: "union",    name: "Union (≥1 Lang)", color: "#ffffff", get: p => p.union_faithful, bold: true },
+    { id: "pascard",  name: "PasCard",         color: "#79c0ff", get: p => p.langs.pascard[0] },
+    { id: "cardalog", name: "CardaLog",        color: "#3fb950", get: p => p.langs.cardalog[0] },
+    { id: "adabasic", name: "AdaBasic",        color: "#58a6ff", get: p => p.langs.adabasic[0] },
+    { id: "karda",    name: "Karda",           color: "#56d364", get: p => p.langs.karda[0] },
+    { id: "cabol",    name: "CABOL (COBOL)",   color: "#bc8cff", get: p => p.langs.cabol[0] },
+  ];
+  const ymax = Math.max(...pts.map(p => p.common_ids || p.union_faithful), 1);
+  const W = 1140, H = 280, padL = 52, padR = 45, padT = 22, padB = 38;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const xAt = i => padL + (i / (pts.length - 1)) * plotW;
+  const yAt = v => padT + plotH - (v / ymax) * plotH;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font-family:var(--mono);">`;
+  [0, 1, 2, 3, 4, 5].map(g => Math.round(ymax * g / 5)).forEach(v => {
+    const y = yAt(v);
+    svg += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="${v === ymax ? "#3fb950" : "#21262d"}" stroke-dasharray="${v === ymax ? "4 4" : ""}"/>`;
+    svg += `<text x="${padL-8}" y="${y+4}" fill="${v === ymax ? "#3fb950" : "#8b949e"}" font-size="10" text-anchor="end">${v}</text>`;
+  });
+  pts.forEach((p, i) => {
+    const x = xAt(i);
+    svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H-padB}" stroke="#21262d" stroke-dasharray="3 3"/>`;
+    svg += `<text x="${x}" y="${H-14}" fill="#c9d1d9" font-size="11" text-anchor="middle">${p.wave}</text>`;
+  });
+
+  series.forEach(s => {
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${xAt(i).toFixed(1)},${yAt(s.get(p)).toFixed(1)}`).join(" ");
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.bold ? 3 : 2}" opacity="${s.bold ? 1 : 0.88}"/>`;
+    pts.forEach((p, i) => {
+      const v = s.get(p);
+      svg += `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="${s.bold ? 4.5 : 3.5}" fill="${s.color}" stroke="#0d1117" stroke-width="1.4"><title>${s.name} @ ${p.wave} (${p.rev.slice(0,9)}): ${v} / ${p.common_ids} common IDs labelled FAITHFUL</title></circle>`;
+    });
+  });
+
+  svg += `</svg>`;
+  document.getElementById("corpus-chart").innerHTML = svg;
+  document.getElementById("corpus-legend").innerHTML = series.map(s => `
+    <span class="legend-item"><span class="dot" style="background:${s.color}"></span>${s.name}</span>
+  `).join("");
+}
+
+function renderProvenance() {
+  const bench = DATA.snapshots.map(s =>
+    `${s.label}: ${s.source}@${s.rev.slice(0,9)} sha256:${s.source_sha256.slice(0,12)}` +
+    (s.overlay ? ` + OVERLAY ${s.overlay.path} replaced=${JSON.stringify(s.overlay.replaced)} added=${JSON.stringify(s.overlay.added)}` : "")
+  ).join(" · ");
+  const corpus = DATA.corpus.map(p => `${p.wave}: ${p.rev.slice(0,9)} common=${p.common_ids}`).join(" · ");
+  document.getElementById("provenance").textContent =
+    "Saved benchmark results · " + bench +
+    "  |  Ledger revisions · " + corpus;
+}
+
+function renderAll() {
+  renderKPIs();
+  renderControls();
+  renderBenchLineChart();
+  renderLeaderboardAndTable();
+  renderCorpusChart();
+  renderProvenance();
+}
+renderAll();
+</script>
+</body>
+</html>
