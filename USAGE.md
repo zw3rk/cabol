@@ -66,7 +66,7 @@ A `CIR-E-*` diagnostic indicates an IR error and needs investigation.
 
 Run `nix develop -c make test-cabol-cir-features` for focused language
 tests. `make test-cabol-cir` adds the source sweep, validity endpoints,
-batch checks and V3 benchmark comparisons. `make test-cabol-cir-parity`
+batch checks, V3 benchmark comparisons and the auction budget check. `make test-cabol-cir-parity`
 also runs all registered corpus batteries at O3 and O1, failing if the
 experimental route refuses any registered program. To isolate a unit,
 
@@ -95,6 +95,10 @@ python3 scripts/test/test_cir_profile.py --work /tmp/cabol-auction \
 The profile separates compiler timings from the pinned evaluator's CPU
 and memory costs. It also reports Flat bytes and attributes execution
 costs using the source map. Use `--no-attribute` to omit the tracer.
+Add `--check-budget` to enforce the O3 Cardano IR limits of 2,798 Flat
+bytes and 45,000,000 CPU for `A1-first-bid`. Both routes must compile and
+accept the bid. The profile prints the evaluator path so you can verify
+which cost model produced the result.
 
 ### Benchmark and corpus dashboard
 

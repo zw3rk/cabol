@@ -188,6 +188,11 @@ def attribute(uplc, map_path, arg, pluc, timeout, work, backend):
             "stderr": (proc.stderr or "")[-1000:], "json": data}
 
 
+def within_budget(row):
+    return (0 < (row.get("flat_bytes") or 0) <= 2798
+            and 0 < (row.get("cpu") or 0) <= 45_000_000)
+
+
 def self_test():
     phases, passes, sizes = parse_timings(
         "cardano-phase parse.ok 0.008\n"
@@ -200,6 +205,10 @@ def self_test():
     assert sizes == [(1, 21712)], sizes
     assert parse_cost("({cpu: 57041045 | mem: 169336})") == (57041045, 169336)
     assert parse_cost("no cost") is None
+    assert within_budget({"flat_bytes": 2798, "cpu": 45_000_000})
+    assert not within_budget({"flat_bytes": 2799, "cpu": 45_000_000})
+    assert not within_budget({"flat_bytes": 2798, "cpu": 45_000_001})
+    assert not within_budget({"flat_bytes": None, "cpu": 1})
     arg = first_bid_arg()
     assert arg.startswith("(con data (Constr 0 ["), arg[:80]
     print("[cir-profile] self-test ok")
@@ -216,6 +225,8 @@ def main(argv=None):
     ap.add_argument("--timeout", type=int, default=180)
     ap.add_argument("--no-attribute", action="store_true")
     ap.add_argument("--json-out", default=None)
+    ap.add_argument("--check-budget", action="store_true",
+                    help="enforce the O3 auction A1 Flat and CPU limits")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
     if args.self_test:
@@ -223,6 +234,9 @@ def main(argv=None):
     cabol = resolve_explicit(args.cabol, "cabol") or default_cabol()
     pluc = default_pluc(args.pluc)
     source = Path(args.source)
+    if args.check_budget and (source.resolve() != DEFAULT_SOURCE.resolve()
+                              or args.opt != "O3"):
+        ap.error("--check-budget requires the O3 auction")
     if not source.is_file():
         raise SystemExit(f"source not found: {source}")
     work = Path(args.work) if args.work else Path(
@@ -244,7 +258,7 @@ def main(argv=None):
     print(f"# cabol={cabol} pluc={pluc} source={source} opt={args.opt} work={work}")
     for backend in BACKENDS:
         r = rows[backend]
-        print(f"## {backend} rc={r['compile_rc']} cpu={r['cpu']} mem={r['mem']} "
+        print(f"## {backend} rc={r['compile_rc']} cpu={r.get('cpu')} mem={r.get('mem')} "
               f"accept={r.get('accept')} text={r.get('text_bytes')} "
               f"flat={r.get('flat_bytes')} map={r.get('map_bytes')} "
               f"lam={r.get('lam_count')} builtin={r.get('builtin_count')}")
@@ -270,8 +284,13 @@ def main(argv=None):
                "opt": args.opt, "rows": rows, "attribution": attrs}
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(payload, indent=1, default=str))
-    ok = all(rows[b]["compile_rc"] == 0 and rows[b].get("accept")
+    ok = all(rows[b]["compile_rc"] == 0 and rows[b].get("pluc_rc") == 0
+             and rows[b].get("accept")
              and rows[b].get("cpu") is not None for b in BACKENDS)
+    if args.check_budget and not within_budget(cir):
+        print("FAIL Cardano IR A1-first-bid requires at most 2,798 Flat bytes "
+              "and 45,000,000 CPU", file=sys.stderr)
+        return 1
     return 0 if ok else 1
 
 

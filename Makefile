@@ -1676,6 +1676,7 @@ test-cabol-cir: test-cabol-cir-features ## Check CABOL lowering, interval endpoi
 	@timeout 150 python3 scripts/test/test_cabol_cir_batch.py
 	@timeout 60 python3 scripts/test/test_cabol_cir_parity.py --self-test
 	@timeout 600 python3 scripts/test/test_cabol_cir_parity.py --section bench
+	@timeout 420 python3 -B scripts/test/test_cir_profile.py --check-budget --no-attribute
 
 test-cabol-cir-parity: test-cabol-cir ## Require both routes to compile and match all registered CABOL batteries
 	@timeout 7200 python3 -Bu scripts/test/test_cabol_cir_parity.py --section corpus --require-lowered --jobs 3
