@@ -1877,6 +1877,15 @@ and function_value (env : env) (fname : string) (args : operand list)
                oty = IR.TBytes; oscale = 0 }
            else fallback loc "SLICE-BYTES on a non-bytes operand"
        | _ -> fallback loc "SLICE-BYTES arity")
+  | "LT-BYTES" ->
+      (match args with
+       | [ a; b ] ->
+           let va = operand_value env a loc in
+           let vb = operand_value env b loc in
+           if IR.is_bytes_like va.oty && IR.is_bytes_like vb.oty then
+             { oexpr = IR.EBinop (IR.Lt, va.oexpr, vb.oexpr, sp); oty = IR.TBool; oscale = 0 }
+           else fallback loc "LT-BYTES on non-bytes operands"
+       | _ -> fallback loc "LT-BYTES arity")
   | "MOD-INTEGER" ->
       (match args with
        | [ a; b ] ->
@@ -1884,6 +1893,14 @@ and function_value (env : env) (fname : string) (args : operand list)
            { oexpr = IR.EBinop (IR.Mod, as_int_value va 0 loc, as_int_value vb 0 loc, sp);
              oty = IR.TInt; oscale = 0 }
        | _ -> fallback loc "MOD-INTEGER arity")
+  | ("DIVIDE-INTEGER" | "QUOTIENT-INTEGER") as op ->
+      (match args with
+       | [ a; b ] ->
+           let va = operand_value env a loc and vb = operand_value env b loc in
+           let bop = if op = "DIVIDE-INTEGER" then IR.Div else IR.Quot in
+           { oexpr = IR.EBinop (bop, as_int_value va 0 loc, as_int_value vb 0 loc, sp);
+             oty = IR.TInt; oscale = 0 }
+       | _ -> fallback loc (op ^ " arity"))
   | "CONS-BYTES" ->
       (match args with
        | [ i; bs ] ->
@@ -2530,6 +2547,72 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
            { oexpr = IR.EBinop (bop, as_bytes_expr sp (List.nth vals 1), as_bytes_expr sp (List.nth vals 2), sp);
              oty = IR.TBytes; oscale = 0 }
        | _ -> fallback loc "and/or-bytestring with extendToLeft=true (or non-literal flag)")
+  | "CHOOSE-DATA" ->
+      (* Legacy [choose_data_call]: Data + six eagerly evaluated
+         branch values (constr, map, list, int, bytes, string) via
+         [PChooseData]. CIR has no chooseData node, so dispatch on the
+         CBOR major type of the serialised Data (major = first byte
+         / 32, as in [Cabol_kernel.Plutus_data_cbor.read_head]):
+         6 constr (tag), 5 map, 4 list, 0/1 int, 2 bytes. Major 3
+         (text) is not a Data constructor, so the string branch is
+         unreachable from a Data scrutinee exactly as on the legacy
+         route; it stays the defensive default. All operands are
+         already evaluated above ([vals]); binding each branch in an
+         [ELet] keeps that eagerness before the [EIf] dispatch. *)
+      need 7;
+      let data_v = List.nth vals 0 in
+      let branches = List.tl vals in
+      let result_ty = (List.hd branches).oty in
+      let result_scale = (List.hd branches).oscale in
+      if
+        not
+          (List.for_all
+             (fun (b : oval) -> IR.equal_ty b.oty result_ty && b.oscale = result_scale)
+             branches)
+      then fallback loc "choose-data branches have incompatible types"
+      else begin
+        let serialised =
+          IR.EUnop (IR.SerialiseData, data_of_oval data_v sp, sp)
+        in
+        let branch_vars =
+          List.map (fun _ -> fresh "cdbranch") branches
+        in
+        let bind_branches body =
+          List.fold_right2
+            (fun (b : oval) v acc ->
+              IR.ELet (v, b.oty, b.oexpr, acc, sp))
+            branches branch_vars body
+        in
+        (* branch order: constr, map, list, int, bytes, string *)
+        let bv i = IR.EVar (List.nth branch_vars i, sp) in
+        let ser_v = fresh "cdser" and major_v = fresh "cdmajor" in
+        let major = IR.EVar (major_v, sp) in
+        let is_major n =
+          IR.EBinop (IR.Eq, major, IR.EInt (Z.of_int n, sp), sp)
+        in
+        let dispatch =
+          let if_major n then_e else_e = IR.EIf (is_major n, then_e, else_e, sp) in
+          if_major 6 (bv 0)
+            (if_major 5 (bv 1)
+               (if_major 4 (bv 2)
+                  (IR.EIf
+                     (IR.EBinop (IR.Or, is_major 0, is_major 1, sp), bv 3,
+                      if_major 2 (bv 4) (bv 5), sp))))
+        in
+        let first_byte =
+          IR.EBinop (IR.IndexByte, IR.EVar (ser_v, sp),
+                     IR.EInt (Z.zero, sp), sp)
+        in
+        let major_expr =
+          IR.EBinop (IR.Div, first_byte, IR.EInt (Z.of_int 32, sp), sp)
+        in
+        let e =
+          IR.ELet (ser_v, IR.TBytes, serialised,
+            IR.ELet (major_v, IR.TInt, major_expr, bind_branches dispatch, sp),
+            sp)
+        in
+        { oexpr = e; oty = result_ty; oscale = result_scale }
+      end
   | _ -> fallback loc (Printf.sprintf "CALL intrinsic %s" name)
 
 
