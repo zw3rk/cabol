@@ -284,6 +284,9 @@ type env = {
   inline_stack : string list;
   live_after : string list;
   datum_var : string option;
+  (* Payload of a successful, strict field read. Keep the original
+     Maybe binding for IS OMITTED and qualified ScriptInfo reads. *)
+  datum_rec : string option;
   redeemer_var : string option;
   length_sources : (string * IR.expr) list;
   arr_cache : (string * (IR.expr * IR.ty * int)) list ref;
@@ -1767,10 +1770,12 @@ let linkage_value ~qualified (env : env) (path : string list) (desc : data_descr
       else
         let ty, sc = ty_at_path ctx.datum_ty ctx.datum_desc rel loc in
         let unwrapped =
-          if optional_datum ctx then
-            with_option sp ctx.datum_shape_ty payload ctx.datum_shape_ty
-              "CBL-CIR: absent datum" Fun.id
-          else payload
+          match env.datum_rec with
+          | Some record -> IR.EVar (record, sp)
+          | None when optional_datum ctx ->
+              with_option sp ctx.datum_shape_ty payload ctx.datum_shape_ty
+                "CBL-CIR: absent datum" Fun.id
+          | None -> payload
         in
         let base = logical_payload sp ctx.datum_shape_ty ctx.datum_ty unwrapped in
         { oexpr =
@@ -3670,6 +3675,30 @@ let require_ss (env : env) (result_ty : IR.ty) (cond : IR.expr) (msg : string)
   let sp = sp_of loc in
   IR.EIf (cond, cont env, IR.EReject (result_ty, msg, sp), sp)
 
+(* These validations evaluate their operand before their continuation.
+   When that operand is a direct field of an unwrapped optional datum,
+   keep the successful binding in scope. Recognize the resolved IR,
+   never a field spelling, so aliases and names shared with the redeemer
+   cannot cause an early unwrap. Short-circuit conditions stay lazy. *)
+let with_strict_field env result_ty v next =
+  match env.datum_var, v.oexpr with
+  | Some datum,
+    IR.EProject
+      (IR.EMatchVariant
+         (IR.EVar (scrutinee, _) as opt,
+          [{ IR.arm_tag = 0; binders = [(name, ty)]; arm_body = IR.EVar (x, _) };
+           { IR.arm_tag = 1; binders = []; arm_body = IR.EReject (_, msg, rloc) }],
+          loc), idx, sp)
+    when String.equal datum scrutinee && String.equal name x && optional_datum env.ctx ->
+      let record = IR.EVar (name, loc) in
+      let body = next { env with datum_rec = Some name }
+          { v with oexpr = IR.EProject (record, idx, sp) } in
+      IR.EMatchVariant (opt,
+        [{ IR.arm_tag = 0; binders = [(name, ty)]; arm_body = body };
+         { IR.arm_tag = 1; binders = []; arm_body = IR.EReject (result_ty, msg, rloc) }],
+        loc)
+  | _ -> next env v
+
 let validate_signature_ss (env : env) (result_ty : IR.ty) (id : string)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let v = qualified_ident_value env id loc in
@@ -3677,15 +3706,17 @@ let validate_signature_ss (env : env) (result_ty : IR.ty) (id : string)
   if v.oty = IR.TOpaqueData then
     fallback loc "VALIDATE SIGNATURE of a Data (non-bytes) operand"
   else
-    require_ss env result_ty
-      (IR.EListMem (bytes_coerce sp v.oexpr v.oty IR.TBytes, IR.ETxSignatories sp, sp))
-      "CBL-CIR: signature missing" loc cont
+    with_strict_field env result_ty v (fun env v ->
+      require_ss env result_ty
+        (IR.EListMem (bytes_coerce sp v.oexpr v.oty IR.TBytes, IR.ETxSignatories sp, sp))
+        "CBL-CIR: signature missing" loc cont)
 
 let fence_ss (env : env) (result_ty : IR.ty) (kind : IR.time_fence)
     (deadline : oval) (msg : string) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  require_ss env result_ty (IR.EFence (kind, as_int_value deadline 0 loc, sp)) msg loc cont
+  with_strict_field env result_ty deadline (fun env deadline ->
+    require_ss env result_ty (IR.EFence (kind, as_int_value deadline 0 loc, sp)) msg loc cont)
 
 (* ASSERT lowering: legacy Transform_validate semantics on typed
    Cardano_ir projections. A false condition rejects with the legacy
@@ -5401,7 +5432,7 @@ let rec default_for_ty (sp : IR.span) (ty : IR.ty) (loc : Ast.loc) : IR.expr =
 
 let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
   let dummy_env =
-    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; datum_var = None; redeemer_var = None; length_sources = []; arr_cache = ref []; ret_build = None }
+    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; datum_var = None; datum_rec = None; redeemer_var = None; length_sources = []; arr_cache = ref []; ret_build = None }
   in
   let rec find_value2 (entries : data_entry node list) =
     match entries with
@@ -5541,7 +5572,7 @@ let lower_program ?(source_path = "") (prog : program) :
           let env0 : env =
             { ctx; vals = vals0; in_fn = true; para = Some p.node.name;
               at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = mods;
-              datum_var = (if use_datum then Some datum_name else None);
+              datum_var = (if use_datum then Some datum_name else None); datum_rec = None;
               redeemer_var = (if use_redeemer then Some redeemer_name else None);
               length_sources = []; arr_cache = ref [];
               ret_build = Some (fun e -> build_join e mods sp0) }
@@ -5651,7 +5682,7 @@ let lower_program ?(source_path = "") (prog : program) :
       let env0 : env =
         { ctx; vals = vals0; in_fn = false; para = None; at_top = true;
           tail_ok = true; exit_ok = true; inline_stack = []; live_after = [];
-          datum_var = (if use_datum then Some datum_name else None);
+          datum_var = (if use_datum then Some datum_name else None); datum_rec = None;
           redeemer_var = (if use_redeemer then Some redeemer_name else None);
           length_sources = []; arr_cache = ref [];
           ret_build = None }
