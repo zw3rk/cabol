@@ -778,6 +778,7 @@ let compile_once ?requested_optimization (config : Backend_config.t)
                       in
                       ( level_term,
                         Cabol_uplc.Optimize.ensure_encodable_depth
+                          ~allow_outline:(language_id = Some "cardano-ir")
                           ~pre_opt:uplc_prog.term level_term )))
             in
             let finish optimized_term =

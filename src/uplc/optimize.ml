@@ -6902,7 +6902,7 @@ let outline_deep_term term =
       then Some shaped else None
     with Exit -> None
 
-let ensure_encodable_depth ?pre_opt term =
+let ensure_encodable_depth ?(allow_outline = false) ?pre_opt term =
   if depth_fits term then Some term
   else
     let () = incr depth_rescues in
@@ -6939,7 +6939,8 @@ let ensure_encodable_depth ?pre_opt term =
                 optimize_o3_term ~factor:true ~depth_guard:depth_fits pre_opt
               in
               if depth_fits guarded then Some guarded
-              else outline_deep_term term))
+              else if allow_outline then outline_deep_term term
+              else None))
 
 (** Apply optimizations based on level *)
 let optimize_at_level level term =

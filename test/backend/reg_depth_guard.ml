@@ -87,7 +87,9 @@ let test_closed_rescue _ =
   let level = Opt.optimize_at_level O.O3 pre in
   assert_bool "closed input needs rescue"
     (Opt.program_nesting_depth level > Opt.max_encodable_program_depth);
-  match Opt.ensure_encodable_depth ~pre_opt:pre level with
+  assert_bool "legacy keeps its existing depth refusal"
+    (Option.is_none (Opt.ensure_encodable_depth ~pre_opt:pre level));
+  match Opt.ensure_encodable_depth ~allow_outline:true ~pre_opt:pre level with
   | None -> assert_failure "closed deep program was refused"
   | Some t ->
       assert_bool "closed rescue fits" (Opt.program_nesting_depth t <= Opt.max_encodable_program_depth)

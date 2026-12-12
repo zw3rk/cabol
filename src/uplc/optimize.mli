@@ -270,7 +270,7 @@ val depth_rescues : int ref
     may be split into closed functions at the original evaluation sites.
     The same evaluator depth limit applies to the complete result. *)
 val ensure_encodable_depth :
-  ?pre_opt:Uplc_ast.term -> Uplc_ast.term -> Uplc_ast.term option
+  ?allow_outline:bool -> ?pre_opt:Uplc_ast.term -> Uplc_ast.term -> Uplc_ast.term option
 (** Depth guard (lane 91 r9b, R2-B2; ruling 1, lane 91 r10): a term at
     or under [max_encodable_program_depth] returns physically unchanged
     ([Some] the identical value); a deeper term climbs a
@@ -280,7 +280,10 @@ val ensure_encodable_depth :
     the plain ladder still ends over the limit, a further rung reruns
     the O3 shaping from [pre_opt] with the tail passes depth-guarded:
     any tail pass that would push a fitting term back over the limit
-    is rolled back. When the ladder ends still over the limit, the
+    is rolled back. With [allow_outline] the Cardano IR backend also
+    tries splitting a closed named term into functions at depth cuts.
+    The default is false to retain existing legacy refusal semantics.
+    When the ladder ends still over the limit, the
     result is [None]: the backend refuses with a located compile
     diagnostic instead of emitting an artifact the evaluator cannot
     load. *)
