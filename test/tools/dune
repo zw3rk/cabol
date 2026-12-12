@@ -2,3 +2,8 @@
  (name test_vlq_decoder)
  (modules test_vlq_decoder)
  (libraries vlq_decoder ounit2))
+
+(test
+ (name test_cost_trace)
+ (modules test_cost_trace)
+ (libraries cabol.backend cabol.uplc uplc_text zarith ounit2))
