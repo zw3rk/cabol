@@ -42,8 +42,8 @@
 / NFT continuity and licence deadline. Order inputs decode the typed
 / OrderDatum; the DirectSwap batcher-input approximation above is
 / unchanged.
-/ Claim: FAITHFUL (50-row battery: 16 original accepts, 34 original rejects,
-/ 50 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ Claim: FAITHFUL (51-row battery: 17 original accepts, 34 original rejects,
+/ 51 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
 Coin: PlutusV3.constr[0; `cs`tn ! (`bytes;`bytes)];
 PP: PlutusV3.constr[0; `nft`lp`fcoin`blic`slic ! (`bytes;`bytes;Coin;`bytes;`bytes)];

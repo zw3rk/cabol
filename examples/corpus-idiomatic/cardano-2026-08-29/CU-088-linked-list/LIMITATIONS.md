@@ -94,22 +94,29 @@ Lane uncertainties for the reviewer: Purpose token: I recorded 'spending/minting
   nonce as a PlutusV3.param[`data] from the sidecar
   r36-batteries/CU-088-linked-list.params.json. Every battery row matches
   the instance verdict at default and -O1 under the pinned pluc
-  (r36-batteries/CU-088-linked-list.json, 61 rows: 12 accepts, 49 rejects).
+  (r36-batteries/CU-088-linked-list.json, 62 rows: 13 accepts, 49 rejects).
 - Rendered arms: spend PermitListStateTransition (:150-170) and
   UpdateRootData (:172-216); mint Init (:68-102) and InsertAscending
   (:104-137) through insert_ascending (linked-list.ak:648-664),
   insert_ordered (:1808-1906) and common_insertion_validations
   (:1910-2020): one authentic anchor input (validate_singular_authentic_input
-  :1552-1620 as a one-candidate mask), continuation preservation, NODE
+  :1552-1605 as a one-candidate mask plus a one-own-policy-two-policy mask:
+  the candidate leg takes a sole non-ADA pair under the list policy
+  (:1586-1603) and the found-state leg rejects a second sole non-ADA pair
+  under the same list policy (:1570-1578), while a foreign-policy
+  two-policy input and any input with other than one non-ADA policy are
+  ignored by both legs), continuation preservation, NODE
   namespace with a 28-byte key (instance :129), exactly-one mint
   (internal.ak:66-86), Less neighbour ordering (internal.ak:96-117) over
   byte comparisons. Rows acc-insert-ascending-empty-list,
-  acc-insert-ascending-before-successor and
-  acc-insert-ascending-node-anchor accept;
+  acc-insert-ascending-before-successor,
+  acc-insert-ascending-node-anchor and
+  acc-insert-extra-foreign-two-policy-input accept;
   insert-ascending-key-after-successor-rejects,
   rej-insert-key-not-below-anchor, rej-insert-second-authentic-input,
-  rej-insert-anchor-link-not-new-node, rej-insert-mint-wrong-asset and
-  rej-insert-new-node-datum-root reject.
+  rej-insert-anchor-link-not-new-node, rej-insert-mint-wrong-asset,
+  rej-insert-new-node-datum-root and
+  rej-insert-malformed-second-own-policy-input reject.
 - Not instantiated by the example and not rendered: insert_descending,
   append_unordered, prepend_unordered, remove, fold_from_root, deinit,
   get_*_element_info, the nested and advanced modules. The

@@ -43,7 +43,7 @@
 
 - command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3f karda executable
 - exit: 0 (check), 0 (compile default), 0 (compile -O1)
-- Wave 4c battery: 61-row, 12 original accepts, 49 original rejects, 61 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-088-linked-list.log). Rows: 61 tested. Example accept row accept-update-root-version-bump; example reject row reject-update-version-unchanged; insert accept rows acc-insert-ascending-empty-list and acc-insert-ascending-before-successor. Verdicts were derived from the example instance validators/examples/linked-list.ak and linked-list.ak, internal.ak, utils.ak and singular-utxo-indexer.ak of the same pin.
+- Wave 4c battery: 62-row, 13 original accepts, 49 original rejects, 62 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-088-linked-list.log). Rows: 62 tested. Example accept row accept-update-root-version-bump; example reject row reject-update-version-unchanged; insert accept rows acc-insert-ascending-empty-list, acc-insert-ascending-before-successor and acc-insert-extra-foreign-two-policy-input (an unrelated foreign-policy two-policy input is ignored by validate_singular_authentic_input, linked-list.ak:1570-1578, :1586-1603); insert reject row rej-insert-malformed-second-own-policy-input (a second sole-own-policy two-policy input rejects under the same found-state leg). Verdicts were derived from the example instance validators/examples/linked-list.ak and linked-list.ak, internal.ak, utils.ak and singular-utxo-indexer.ak of the same pin.
 
 ## cardalog
 
@@ -93,4 +93,4 @@
 
 ## Wave 4c FAITHFUL (lane w4c-trees-ho, 2026-12-11)
 
-- karda: `KARDA_BIN=_build/default/src/karda/karda_main.exe python3 scripts/test/family/regen_karda_battery_logs.py CU-088-linked-list`: REGEN ok, rows_tested=61 accepts_matched=12 rejects_matched=49, RESULT CLAIM-VERIFIED at default and -O1; acc-insert-ascending-empty-list and rej-insert-second-authentic-input match their instance verdicts.
+- karda: `KARDA_BIN=_build/default/src/karda/karda_main.exe python3 scripts/test/family/regen_karda_battery_logs.py CU-088-linked-list`: REGEN ok, rows_tested=62 accepts_matched=13 rejects_matched=49, RESULT CLAIM-VERIFIED at default and -O1; acc-insert-ascending-empty-list, acc-insert-extra-foreign-two-policy-input, rej-insert-second-authentic-input and rej-insert-malformed-second-own-policy-input match their instance verdicts.

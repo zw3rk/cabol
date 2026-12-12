@@ -257,6 +257,11 @@ row apply-oneside-negative-sqrt-argument-rejected  expect=reject artifact=reject
   arg-sha: e5e0196f8c106ff119db9cc353e1644bf16f8aca92fc1c24a1a74dc1d2859e12
   default=reject o1=reject OK
   encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
-rows_tested=50 accepts_matched=16 rejects_matched=34
+row apply-deposit-receiver-inline-datum-no-hash-accepted  expect=accept artifact=accept
+  why: ApplyPool one Deposit order as in apply-deposit-valid, but the receiver output carries an inline datum (InlineDatum, Constr 2) while odReceiverDatumHash = Nothing; validOutDatum accepts any output datum when nothing is demanded and requires OutputDatumHash only for Just dh (Utils.hs:126-130; OnChain.hs:520 validReceiver), so the step accepts (BF-7 Nothing leg)
+  arg-sha: a0a4c59712420461f881075a6444677dd4a2c14fe4f14dc9c7b9e26fe3cd465f
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+rows_tested=51 accepts_matched=17 rejects_matched=34
 
 RESULT: CLAIM-VERIFIED
