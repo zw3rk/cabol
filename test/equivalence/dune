@@ -16,3 +16,14 @@
   unix
   zarith)
  (modules test_cabol_cir_diff))
+
+(test
+ (name test_cir_flow)
+ (libraries
+  cabol.cir
+  cabol.parser
+  cabol.common
+  cabol.backend
+  ounit2
+  zarith)
+ (modules test_cir_flow))

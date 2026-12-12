@@ -423,9 +423,10 @@ and stmt_reads (s : statement) : string list =
   match s with
   | MoveStmt (src, _) -> operand_reads src.node
   | MoveDisclosureStmt (src, _) -> operand_reads src.node
-  | AddStmt r -> operand_reads r.source.node
-  | SubtractStmt r -> operand_reads r.source.node
-  | ComputeStmt r -> arith_reads r.expr
+  | AddStmt r -> operand_reads r.source.node @ operand_reads r.dest
+  | SubtractStmt r -> operand_reads r.source.node @ operand_reads r.dest
+  | ComputeStmt r ->
+      arith_reads r.expr @ upper r.dest :: List.map upper r.extra_dests
   | IfStmt r ->
       cond_reads r.condition @ stmts_reads r.then_stmts
       @ (match r.else_stmts with Some e -> stmts_reads e | None -> [])
@@ -458,75 +459,14 @@ and perform_reads (p : perform_stmt) : string list =
   match p with
   | PerformParagraph _ | PerformThru _ -> []
   | PerformVarying r ->
-      operand_reads r.from.node @ operand_reads r.by.node
+      upper r.varying :: operand_reads r.from.node @ operand_reads r.by.node
       @ cond_reads r.until @ stmts_reads r.body
   | PerformUntil r -> cond_reads r.until @ stmts_reads r.body
   | PerformTimes r -> operand_reads r.count.node @ stmts_reads r.body
   | PerformTestAfter inner -> perform_reads inner
-  | PerformVaryingMap r -> [ upper r.map_name ] @ stmts_reads r.body
-
-(* For each PERFORM call site, the set of names read after the call in
-   execution order (suffix reads), threaded through nested sequences. *)
-let call_site_suffix_reads (paras : paragraph node list) :
-    (string * string list) list =
-  let acc = ref [] in
-  let rec walk_stmts (ss : statement node list) (after : string list) =
-    let rec go ss after =
-      match ss with
-      | [] -> after
-      | s :: rest ->
-          let after_rest = go rest after in
-          walk_stmt s.node after_rest;
-          stmt_reads s.node @ after_rest
-    in
-    ignore (go ss after)
-  and walk_stmt (s : statement) (after : string list) =
-    match s with
-    | PerformStmt (PerformParagraph nm) -> acc := (upper nm, after) :: !acc
-    | PerformStmt (PerformThru r) ->
-        acc := (upper r.from_para, after) :: (upper r.to_para, after) :: !acc
-    | PerformStmt (PerformTestAfter inner) -> walk_perform inner after
-    | PerformStmt (PerformVarying r) ->
-        walk_stmts r.body (after @ stmts_reads r.body)
-    | PerformStmt (PerformUntil r) ->
-        walk_stmts r.body (after @ stmts_reads r.body)
-    | PerformStmt (PerformTimes r) ->
-        walk_stmts r.body (after @ stmts_reads r.body)
-    | PerformStmt (PerformVaryingMap r) ->
-        walk_stmts r.body (after @ stmts_reads r.body)
-    | IfStmt r ->
-        walk_stmts r.then_stmts after;
-        (match r.else_stmts with Some e -> walk_stmts e after | None -> ())
-    | EvaluateStmt r ->
-        List.iter (fun (_, ss) -> walk_stmts ss after) r.when_clauses;
-        (match r.when_other with Some o -> walk_stmts o after | None -> ())
-    | EvaluateMatchingStmt r ->
-        List.iter (fun a -> walk_stmts a.arm_stmts after) r.arms;
-        (match r.when_other with Some o -> walk_stmts o after | None -> ())
-    | _ -> ()
-  and walk_perform (p : perform_stmt) (after : string list) =
-    match p with
-    | PerformParagraph nm -> acc := (upper nm, after) :: !acc
-    | PerformTestAfter inner -> walk_perform inner after
-    | PerformVarying r -> walk_stmts r.body (after @ stmts_reads r.body)
-    | PerformUntil r -> walk_stmts r.body (after @ stmts_reads r.body)
-    | PerformTimes r -> walk_stmts r.body (after @ stmts_reads r.body)
-    | PerformVaryingMap r -> walk_stmts r.body (after @ stmts_reads r.body)
-    | _ -> ()
-  in
-  List.iteri
-    (fun i (p : paragraph node) ->
-      let fallthrough =
-        if terminating_stmts (List.concat p.node.sentences) then []
-        else
-          List.concat_map
-            (fun (q : paragraph node) -> stmts_reads (List.concat q.node.sentences))
-            (List.filteri (fun j _ -> j > i) paras)
-      in
-      walk_stmts (List.concat p.node.sentences) fallthrough)
-    paras;
-  !acc
-
+  | PerformVaryingMap r ->
+      upper r.map_name :: upper r.key_var :: upper r.value_var
+      :: stmts_reads r.body
 
 let build_ctx (prog : program) (source_path : string) : ctx =
   let pieces = Linkage_role.of_records ~skip:[] prog.data.node.linkage_records in
@@ -576,8 +516,21 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     List.map (fun l -> upper l.wname) ws
   in
   let mods_of_writes (names : string list) : string list =
+    (* A REDEFINES alias shares its base leaf's storage: reading or
+       writing the alias reads/writes the base leaf. *)
+    let expanded =
+      names
+      @ List.concat_map
+          (fun nm ->
+            match
+              List.find_opt (fun (an, _) -> String.equal an (upper nm)) !alias_ref
+            with
+            | Some (_, (idx, _, _, _, _)) -> [ upper (List.nth ws idx).wname ]
+            | None -> [])
+          names
+    in
     List.filter_map
-      (fun l -> if List.mem (upper l.wname) names then Some (upper l.wname) else None)
+      (fun l -> if List.mem (upper l.wname) expanded then Some (upper l.wname) else None)
       ws
   in
   ignore ws_upper_set;
@@ -778,17 +731,14 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     done;
     !mods_ref
   in
-  let callee_live_mods =
-    let suffixes = call_site_suffix_reads prog.procedure.node.paragraphs in
-    List.map
-      (fun (nm, mods) ->
-        let sites = List.filter (fun (t, _) -> String.equal t nm) suffixes in
-        if sites = [] then (nm, mods)
-        else
-          let live = List.concat_map snd sites in
-          (nm, List.filter (fun m -> List.mem m live) mods))
-      callee_mods
-  in
+  (* No return pruning: [callee_mods] is already the transitive
+     (fixpoint over PERFORM targets) modify set. The previous
+     call-site suffix filter dropped writes whose readers live in a
+     later PERFORMed paragraph, in a loop's next iteration, or behind
+     a branch — miscompiling CU-154 (Review #7). Returning every
+     modified leaf is sound; pruning needs a whole-program transitive
+     liveness proof across paragraphs, loops, branches and maps. *)
+  let callee_live_mods = callee_mods in
   let used_vars =
     let paras = prog.procedure.node.paragraphs in
     let direct =
@@ -2178,7 +2128,15 @@ let mods_of_stmts (ctx : ctx) (ss : statement node list) : string list =
       (fun t -> match List.assoc_opt t ctx.callee_mods with Some m -> m | None -> [])
       (perform_targets_of ss)
   in
-  let writes = writes @ via_perform in
+  let writes =
+    writes @ via_perform
+    @ List.concat_map
+        (fun nm ->
+          match find_alias ctx nm with
+          | Some (_, (idx, _, _, _, _)) -> [ upper (List.nth ctx.ws idx).wname ]
+          | None -> [])
+        writes
+  in
   List.filter_map
     (fun l -> if List.mem (upper l.wname) writes then Some (upper l.wname) else None)
     ctx.ws
@@ -2584,10 +2542,11 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
         in
         IR.EIf (cond, then_e, else_e, sp) |> fun e -> ignore cont; e
       end else begin
-        let mods =
-          List.filter (fun m -> List.mem m env.live_after)
-            (mods_of_stmts env.ctx (r.then_stmts @ else_stmts))
-        in
+        (* Join every leaf the branches may modify: [live_after] is a
+           direct-read approximation that misses readers behind
+           PERFORM, in later loop iterations and read-modify-write
+           targets, so filtering by it loses updates (Review #7). *)
+        let mods = mods_of_stmts env.ctx (r.then_stmts @ else_stmts) in
         let jty = join_ty_of env.ctx mods in
         let env_b = { env with at_top = false; tail_ok = false } in
         let cont_join : env -> IR.expr = fun e -> build_join e mods sp in
@@ -2699,9 +2658,7 @@ and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
     List.concat_map snd when_clauses
     @ (match when_other with Some o -> o | None -> [])
   in
-  let mods =
-    List.filter (fun m -> List.mem m env.live_after) (mods_of_stmts env.ctx all_stmts)
-  in
+  let mods = mods_of_stmts env.ctx all_stmts in
   let all_term =
     List.for_all (fun (_, ss) -> terminating_stmts ss) when_clauses
     && (match when_other with Some o -> terminating_stmts o | None -> true)
@@ -2759,7 +2716,7 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
     List.filter_map
       (fun l ->
         let up = upper l.wname in
-        if (List.mem up mods0 || List.mem up bind_mods) && List.mem up env.live_after then Some up else None)
+        if List.mem up mods0 || List.mem up bind_mods then Some up else None)
       env.ctx.ws
   in
   let all_term_m =
@@ -2940,28 +2897,43 @@ and perform_loop_ss (env : env) (sp : IR.span) (lo : IR.expr) (hi : IR.expr)
   ignore loc;
   let mods0 = mods_of_stmts env.ctx body in
   let body_reads = stmts_reads body in
+  (* Carry every leaf the body may modify: a leaf written in one
+     iteration and read in the next (loop-carried), after the loop,
+     or only inside a PERFORMed paragraph must stay in the
+     accumulator. The old direct-read filter dropped all three. *)
   let mods =
     List.filter_map
       (fun l ->
         let up = upper l.wname in
-        if List.mem up extra_mods
-           || (List.mem up mods0 && (List.mem up body_reads || List.mem up env.live_after)) then Some up else None)
+        if List.mem up extra_mods || List.mem up mods0 then Some up else None)
       env.ctx.ws
   in
   let acc_ty = join_ty_of env.ctx mods in
   let acc = fresh "acc" and idxv = fresh "idx" in
   let _proj_names = List.map (fun _ -> fresh "lp") mods in
   let env_body =
-    List.fold_left2
-      (fun e m n ->
+    let base =
+      { env with at_top = false; tail_ok = false;
+        live_after = body_reads @ env.live_after }
+    in
+    match mods with
+    | [] -> base
+    | [ m ] ->
+        (* Single-modifier join is the bare value, not a record. *)
         let leaf =
           match find_ws env.ctx m with Some l -> l | None -> failwith "join mod"
         in
-        let i = List.find_index (String.equal m) mods |> Option.get in
-        ignore n;
-        vals_set e m (IR.EProject (IR.EVar (acc, sp), i, sp), leaf.wty, leaf.wscale))
-      { env with at_top = false; tail_ok = false;
-        live_after = body_reads @ env.live_after } mods _proj_names
+        vals_set base m (IR.EVar (acc, sp), leaf.wty, leaf.wscale)
+    | _ ->
+        List.fold_left2
+          (fun e m n ->
+            let leaf =
+              match find_ws env.ctx m with Some l -> l | None -> failwith "join mod"
+            in
+            let i = List.find_index (String.equal m) mods |> Option.get in
+            ignore n;
+            vals_set e m (IR.EProject (IR.EVar (acc, sp), i, sp), leaf.wty, leaf.wscale))
+          base mods _proj_names
   in
   let cont_join : env -> IR.expr = fun e -> build_join e mods sp in
   let body_e =
@@ -2993,14 +2965,43 @@ and perform_varying_ss (env : env) (varying : identifier)
   in
   if leaf.wscale <> 0 then
     fallback loc "PERFORM VARYING over a scaled (fraction) variable";
-  let step_v = operand_value env by_op.node loc in
-  let step_expr = as_int_value step_v 0 loc in
+  (* Only the literal unit step is lowered: the range index steps by
+     1, so any other step (literal or variable) would make the body
+     observe the wrong induction values. Refuse instead of
+     miscompiling (Review #9). *)
   (match by_op.node with
    | OpInteger 1 -> ()
-   | OpInteger (-1) -> fallback loc "PERFORM VARYING BY -1"
+   | OpInteger n ->
+       fallback loc
+         (Printf.sprintf "PERFORM VARYING BY %d (only BY 1 is lowered)" n)
    | OpIdentifier _ ->
-       if not (IR.is_int_like step_v.oty) then fallback loc "PERFORM VARYING BY a non-integer"
+       fallback loc
+         "PERFORM VARYING BY identifier (only literal BY 1 is lowered)"
    | _ -> fallback loc "PERFORM VARYING BY a non-literal, non-identifier operand");
+  let step_expr = IR.EInt (Z.one, sp_of loc) in
+  (* The UNTIL bound is evaluated once here; if the body assigns a
+     variable the bound reads, COBOL would re-test against the new
+     value each iteration. Refuse rather than diverge. *)
+  (match until.node with
+   | CondCompare (lhs, _, rhs) ->
+       let is_varying_ae ae =
+         match ae.node with
+         | AEOperand (OpIdentifier id) -> same_name id varying
+         | _ -> false
+       in
+       let bound_aes =
+         if is_varying_ae lhs then [ rhs ]
+         else if is_varying_ae rhs then [ lhs ]
+         else [ lhs; rhs ]
+       in
+       let bound_reads = List.concat_map arith_reads bound_aes in
+       if
+         List.exists (same_name varying) bound_reads
+         || List.exists (fun n -> List.mem n writes) bound_reads
+       then
+         fallback loc
+           "PERFORM VARYING UNTIL bound mentions the varying variable or is assigned in the loop body"
+   | _ -> ());
   let hi_expr =
     match until.node with
     | CondCompare (lhs, op, rhs) -> (
@@ -3018,10 +3019,17 @@ and perform_varying_ss (env : env) (varying : identifier)
               | NotLessThan | Equal -> be
               | _ -> fallback loc "PERFORM VARYING UNTIL shape (need varying > bound, >= bound, or = bound)")
          | _, AEOperand (OpIdentifier id) when same_name id varying ->
+             (* Normalize [bound OP varying] to [varying OP' bound]
+                before converting to the exclusive range bound:
+                bound < varying  <=>  varying > bound  (bound + 1);
+                bound <= varying <=>  varying >= bound (bound);
+                bound >= varying <=>  varying <= bound  (bound + 1);
+                bound = varying  <=>  varying = bound  (bound). *)
              let be = as_int_value (bound_of lhs) 0 loc in
              (match op with
-              | LessThan -> be
-              | NotGreaterThan -> IR.EBinop (IR.Add, be, IR.EInt (Z.one, sp), sp)
+              | LessThan -> IR.EBinop (IR.Add, be, IR.EInt (Z.one, sp), sp)
+              | NotGreaterThan -> be
+              | NotLessThan -> IR.EBinop (IR.Add, be, IR.EInt (Z.one, sp), sp)
               | Equal -> be
               | _ -> fallback loc "PERFORM VARYING UNTIL shape (bound on the left)")
          | _ -> fallback loc "PERFORM VARYING UNTIL does not test the varying variable"))
@@ -3031,12 +3039,14 @@ and perform_varying_ss (env : env) (varying : identifier)
   let from_expr = as_int_value from_v 0 loc in
   let mods0 = mods_of_stmts env.ctx body in
   let body_reads_v = stmts_reads body in
+  (* Carry the varying variable and every leaf the body may modify
+     (see perform_loop_ss): direct-read filtering loses loop-carried
+     and PERFORM-mediated updates. *)
   let mods =
     List.filter_map
       (fun l ->
         let up = upper l.wname in
-        if String.equal up (upper varying)
-           || (List.mem up mods0 && (List.mem up body_reads_v || List.mem up env.live_after)) then Some up else None)
+        if String.equal up (upper varying) || List.mem up mods0 then Some up else None)
       env.ctx.ws
   in
   let acc_ty = join_ty_of env.ctx mods in
@@ -3044,16 +3054,27 @@ and perform_varying_ss (env : env) (varying : identifier)
   let init_env = vals_set env varying (from_expr, IR.TInt, 0) in
   let _proj_names = List.map (fun _ -> fresh "vp") mods in
   let env_body =
-    List.fold_left2
-      (fun e m n ->
+    let base =
+      { env with at_top = false; tail_ok = false;
+        live_after = body_reads_v @ env.live_after }
+    in
+    match mods with
+    | [] -> base
+    | [ m ] ->
         let leaf2 =
           match find_ws env.ctx m with Some l -> l | None -> failwith "join mod"
         in
-        let i = List.find_index (String.equal m) mods |> Option.get in
-        ignore n;
-        vals_set e m (IR.EProject (IR.EVar (acc, sp), i, sp), leaf2.wty, leaf2.wscale))
-      { env with at_top = false; tail_ok = false;
-        live_after = body_reads_v @ env.live_after } mods _proj_names
+        vals_set base m (IR.EVar (acc, sp), leaf2.wty, leaf2.wscale)
+    | _ ->
+        List.fold_left2
+          (fun e m n ->
+            let leaf2 =
+              match find_ws env.ctx m with Some l -> l | None -> failwith "join mod"
+            in
+            let i = List.find_index (String.equal m) mods |> Option.get in
+            ignore n;
+            vals_set e m (IR.EProject (IR.EVar (acc, sp), i, sp), leaf2.wty, leaf2.wscale))
+          base mods _proj_names
   in
   let env_body = vals_set env_body varying (IR.EVar (idxv, sp), IR.TInt, 0) in
   let body_e =
