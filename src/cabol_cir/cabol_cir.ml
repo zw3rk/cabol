@@ -990,6 +990,20 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     | Some d -> Some d
     | None -> Linkage_role.script_info_desc records pieces
   in
+  (* A tagged ScriptInfo follows the positional walker, including
+     FILLER. A named TxOutRef followed by FILLER is never a datum. *)
+  let pieces =
+    match scriptinfo_desc with
+    | Some { tag = Some _; subordinates; _ } ->
+        let fields = Linkage_role.groups subordinates in
+        let payload = match prog.identification.node.script_purpose, fields with
+          | Named (Spending | Certifying | Proposing), _ :: d :: _ -> Some d
+          | _, d :: _ -> Some d
+          | _ -> None
+        in
+        { pieces with datum = Option.bind payload Linkage_role.name_of }
+    | _ -> pieces
+  in
   let datum_desc =
     match scriptinfo_desc with
     | None -> None
@@ -1684,6 +1698,14 @@ let purpose_payload (ctx : ctx) sp =
     | ty -> IR.EUnop (IR.DecodeData ty, raw, sp)
   in
   match ctx.prog.identification.node.script_purpose with
+  | Named Spending when
+      (match ctx.datum_desc with
+       | Some {usage = Some Data; optional_item = false; tag = None; subordinates = []; _} ->
+           Linkage_role.si_tagged ctx.prog.data.node.linkage_records ctx.pieces
+       | _ -> false) ->
+      (* A plain Data field in tagged ScriptInfo names the raw Maybe
+         cell. Only OPTIONAL declares a payload to unwrap here. *)
+      IR.EScriptInfoArg (IR.SISpendingDatum, sp)
   | Named Spending when optional_datum ctx ->
       decode (IR.EScriptInfoArg (IR.SISpendingDatum, sp))
   | Named Spending -> IR.EDatum (ctx.datum_shape_ty, sp)
@@ -2157,6 +2179,10 @@ let convert_value (target_ty : IR.ty) (target_scale : int) (v : oval)
     rescale_int (IR.EUnop (IR.UnIData, v.oexpr, sp)) 0 target_scale sp
   else if IR.is_int_like target_ty && v.oty = IR.TBool then
     IR.EIf (v.oexpr, IR.EInt (pow10 target_scale, sp), IR.EInt (Z.zero, sp), sp)
+  else if target_ty = IR.TInt && v.oty = IR.TPosixTime && v.oscale = target_scale then
+    (* Arithmetic yields an unrefined integer; an equal-scale MOVE
+       otherwise retains the LINKAGE timestamp type on a TInt let. *)
+    IR.EBinop (IR.Add, v.oexpr, IR.EInt (Z.zero, sp), sp)
   else if IR.is_int_like target_ty then as_int_value v target_scale loc
   else if IR.is_bytes_like target_ty && IR.is_bytes_like v.oty then
     coerce_bytes_to sp
