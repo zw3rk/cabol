@@ -24,6 +24,14 @@ let validate_for_batch file program =
       else require_type_safe program
 
 let compile_cardano_file_cir (opts : compile_options) file output_file program =
+  let policy =
+    Cabol_common.Check_policy.merge ~cli:opts.check_cli
+      ~source:program.Cabol_common.Ast.environment.node.check_directives
+  in
+  Cabol_common.Check_policy.report policy;
+  match Cabol_common.Check_policy.refusal ~route:"cardano-ir" policy with
+  | Some message -> Error ("[CABOL-CHECK-ROUTE] " ^ message)
+  | None ->
   match Cabol_cir.lower_program ~source_path:file program with
   | Error diags ->
       List.iter
@@ -31,7 +39,9 @@ let compile_cardano_file_cir (opts : compile_options) file output_file program =
           Printf.eprintf "%s: %s\n" file
             (Cabol_backend.Diagnostic.to_string d))
         diags;
-      Error "CBL-CIR-FALLBACK"
+      (match diags with
+       | d :: _ -> Error d.Cabol_backend.Diagnostic.code
+       | [] -> Error "cardano-ir lowering failed")
   | Ok cir_program ->
       let base = Cabol_backend.Backend_config.default () in
       let config : Cabol_backend.Backend_config.t =
