@@ -1,1 +1,8 @@
-{"params": [{"name": "OWN-HASH", "data": "581c87878787878787878787878787878787878787878787878787878787"}, {"name": "StakeScriptHash", "data": "581ccdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}]}
+{
+  "params": [
+    {
+      "name": "OWN-HASH",
+      "data": "581c87878787878787878787878787878787878787878787878787878787"
+    }
+  ]
+}
