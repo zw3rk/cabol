@@ -48,8 +48,10 @@
 /  - mint InsertAscending (the instance :104-137) through insert_ascending
 /    (linked-list.ak:648-664) via insert_ordered (:1808-1906) and
 /    common_insertion_validations (:1910-2020): exactly one authentic
-/    anchor input (validate_singular_authentic_input :1552-1620, stated as
-/    a one-candidate mask over the input values), the continued anchor and
+/    anchor input (validate_singular_authentic_input :1552-1605, stated as
+/    a one-candidate mask plus a one-own-policy-two-policy mask over the
+/    input values; a foreign-policy two-policy input is ignored), the
+/    continued anchor and
 /    new node authenticated as elements (internal.ak:29-55), full address
 /    and NFT and data preservation for the anchor, payment-credential
 /    sharing for the new node, NODE-prefix namespace with a 28-byte key
@@ -84,6 +86,7 @@ MR: PlutusV3.variant[`Init`Insert ! (
 cnt: {[m] PlutusV3.mapFold[0; {[a;k;q] a + 1}; m]};
 adaN: {[m] PlutusV3.mapFold[0; {[a;k;q] a + $[k = 0x; cnt[q]; 0]}; m]};
 adaCnt: {[m] PlutusV3.mapFold[0; {[a;k;q] a + $[k = 0x; 1; 0]}; m]};
+hasPol: {[m;pol] PlutusV3.mapFold[0; {[a;k;q] a + $[k = pol; 1; 0]}; m]};
 nftCnt: {[m;pol] PlutusV3.mapFold[0; {[a;k;q] a + $[(k = pol) & ((cnt[q]) = 1); 1; 0]}; m]};
 nftQty: {[m;pol] PlutusV3.mapFold[0; {[a;k;q] a + $[k = pol; PlutusV3.mapFold[0; {[b;n;x] x}; q]; 0]}; m]};
 nftName: {[m;pol] PlutusV3.mapFold[0x; {[a;k;q] $[k = pol; PlutusV3.mapFold[0x; {[b;n;x] n}; q]; a]}; m]};
@@ -144,10 +147,12 @@ initOk: {[tx;oi;own]
     0b]};
 / insert_ascending (linked-list.ak:648) through insert_ordered (:1808) and
 / common_insertion_validations (:1910): one authentic anchor input
-/ (:1552-1620 stated as a one-candidate mask; a second singleton candidate
-/ makes the count two, as the fold's found-state rejection does; Gate 4c
-/ BF-6 fail-closed census: exactly one input carries exactly two policies,
-/ the authenticated anchor itself), anchor
+/ (validate_singular_authentic_input :1552-1605 stated as masks: exactly
+/ one input carries the list policy as its sole non-ADA policy (two
+/ policies incl. ADA, :1586-1603 candidate leg) and no second such input
+/ may carry the list policy (:1570-1578 found-state leg); an unrelated
+/ foreign-policy two-policy input is ignored by both legs, as is any
+/ input with other than one non-ADA policy), anchor
 / continuation preserved, new node wired between anchor and old successor,
 / Less ordering (internal.ak:96-117)
 ins: {[tx;ai;ni;pol]
@@ -157,9 +162,9 @@ ins: {[tx;ai;ni;pol]
   vn: tx.out.val @ ni;
   cand: {[v] nftValue[v; pol]}' tx.in.val;
   cidx: & cand;
-  twoPol: {[v] (cnt[v]) = 2}' tx.in.val;
+  polTwo: {[v] ((cnt[v]) = 2) & ((adaCnt[v]) = 1) & ((hasPol[v; pol]) = 1)}' tx.in.val;
   $[1 = #cidx;
-    $[1 = #& twoPol;
+    $[1 = #& polTwo;
     [ci: *cidx;
      ein: Elem $ tx.in.datum @ ci;
      vin: tx.in.val @ ci;

@@ -4,9 +4,9 @@ oracle: {"blob_sha": "8178453fab9623c9d075eec476f0f971cf8f885b", "commit": "dab0
 claim: FAITHFUL
 params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-088-linked-list.params.json
 compile default exit=0
-  diag: 561 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 565 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 542 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 548 backend warnings [BE-UPLC-STRUCT-W]
 row accept-permit-with-list-mint  expect=accept artifact=accept
   why: instance accepts: input_index 0 is a Script(own_hash) input with the spent out-ref (validators/examples/linked-list.ak:151-161) and spend_for_adding_or_removing_an_element (linked-list.ak:1193-1199) holds: a token under the own policy is minted
   arg-sha: c7d889970cb4d4af9ed5b62d7630a683035fd82224eb90cb77dfc58b6b4454e7
@@ -308,11 +308,16 @@ row rej-insert-new-node-datum-root  expect=reject artifact=reject
   arg-sha: 599dc4930bffed5b85a1bd1719d1a0ae9fd5b05c6e437b8513779bfe9b3e8dd1
   default=reject o1=reject OK
   encode: Redeemer ExampleListMintRedeemer Init = Constr 0 [I root_output_index], InsertAscending = Constr 1 [I continued_anchor_output_index, I new_node_output_index] (validators/examples/linked-list.ak:45-51); Element datum Constr 0 [ElementData Root Constr 0 [Data] | Node Constr 1 [Data], Link Option<ByteArray>] (linked-list.ak:460-478); def: pub type ExampleListMintRedeemer { Init { root_output_index: Int } InsertAscending { continued_anchor_output_index: Int, new_node_output_index: Int } } (validators/examples/linked-list.ak:45-51); def: pub type Element<root_data, node_data> { data: ElementData<root_data, node_data>, link: Link } (linked-list.ak:460-463); init_nonce_input_out_ref is the script parameter nonce from the sidecar (validators/examples/linked-list.ak:65)
-row rej-insert-extra-two-policy-input  expect=reject artifact=reject
-  why: Gate 4c BF-6 probe: InsertAscending on an empty list as in acc-insert-ascending-empty-list, plus an unrelated second input carrying ADA and a foreign-policy asset (exactly two policies, zero list-policy asset); the fail-closed two-policy input census counts two such inputs (the authentic anchor is the only one admitted, linked-list.ak:1552-1620 singular-authentic-input scan, internal.ak:29-55 authentic element), so the mint rejects
+row acc-insert-extra-foreign-two-policy-input  expect=accept artifact=accept
+  why: instance accepts: InsertAscending on an empty list as in acc-insert-ascending-empty-list, plus an unrelated second input carrying ADA and a foreign-policy asset (7777...: {0xaa: 5}, exactly two policies, zero list-policy asset); validate_singular_authentic_input ignores it on both legs: the candidate leg takes only a sole non-ADA pair under the list policy (:1586-1603) and the found-state leg rejects only a remaining sole non-ADA pair under the same list policy, i.e. policy_name_pair.1st == nft_policy_id_data (:1570-1578), so a foreign sole policy passes and the mint accepts
   arg-sha: 30e8f796e0df4e5cb3e4d9274c6cf098b778a8176ae9db6dbb5a490635458875
+  default=accept o1=accept OK
+  encode: Redeemer ExampleListMintRedeemer Init = Constr 0 [I root_output_index], InsertAscending = Constr 1 [I continued_anchor_output_index, I new_node_output_index] (validators/examples/linked-list.ak:45-51); Element datum Constr 0 [ElementData Root Constr 0 [Data] | Node Constr 1 [Data], Link Option<ByteArray>] (linked-list.ak:460-478); def: pub type ExampleListMintRedeemer { Init { root_output_index: Int } InsertAscending { continued_anchor_output_index: Int, new_node_output_index: Int } } (validators/examples/linked-list.ak:45-51); def: pub type Element<root_data, node_data> { data: ElementData<root_data, node_data>, link: Link } (linked-list.ak:460-463); init_nonce_input_out_ref is the script parameter nonce from the sidecar (validators/examples/linked-list.ak:65)
+row rej-insert-malformed-second-own-policy-input  expect=reject artifact=reject
+  why: instance rejects: InsertAscending on an empty list as in acc-insert-ascending-empty-list, plus a second input carrying ADA and the list policy 5555... with a malformed asset {0xaa: 2} (exactly two policies, sole non-ADA policy is the list policy, but quantity 2 not the authentic singleton); once the authentic anchor is found, validate_singular_authentic_input rejects any other input whose sole non-ADA policy is the list policy, whatever its asset map (:1570-1578), so the mint rejects even though the second input is not itself an authentic element
+  arg-sha: 1a017816ebad3513a8d1783b6add9c1f5583c204d79e53258a1a32c7fba2fadd
   default=reject o1=reject OK
   encode: Redeemer ExampleListMintRedeemer Init = Constr 0 [I root_output_index], InsertAscending = Constr 1 [I continued_anchor_output_index, I new_node_output_index] (validators/examples/linked-list.ak:45-51); Element datum Constr 0 [ElementData Root Constr 0 [Data] | Node Constr 1 [Data], Link Option<ByteArray>] (linked-list.ak:460-478); def: pub type ExampleListMintRedeemer { Init { root_output_index: Int } InsertAscending { continued_anchor_output_index: Int, new_node_output_index: Int } } (validators/examples/linked-list.ak:45-51); def: pub type Element<root_data, node_data> { data: ElementData<root_data, node_data>, link: Link } (linked-list.ak:460-463); init_nonce_input_out_ref is the script parameter nonce from the sidecar (validators/examples/linked-list.ak:65)
-rows_tested=61 accepts_matched=12 rejects_matched=49
+rows_tested=62 accepts_matched=13 rejects_matched=49
 
 RESULT: CLAIM-VERIFIED
