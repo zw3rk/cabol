@@ -20,7 +20,6 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path("/private/tmp/cabol-expand-1212/scratch-exits")
 
 HEADER = """       IDENTIFICATION DIVISION.
        CONTRACT-ID. CIR-EXITS-TEST.
@@ -214,19 +213,19 @@ def main() -> int:
             print(f"FAIL cabol binary not found: {cli} (build it first)")
             return 1
 
-    work = SCRATCH if SCRATCH.is_dir() else Path(tempfile.mkdtemp(prefix="cir-exits-"))
-    work.mkdir(parents=True, exist_ok=True)
-    failures = 0
-    for name, body, expected in PROBES:
-        src = work / f"{name}.cabol"
-        src.write_text(HEADER + body + "       END CONTRACT CIR-EXITS-TEST.\n")
-        legacy = verdict(cli, "legacy-cps", src, work, name)
-        cir = verdict(cli, "cardano-ir", src, work, name)
-        ok = legacy == expected and cir == expected
-        status = "ok" if ok else "FAIL"
-        if not ok:
-            failures += 1
-        print(f"{status} {name}: legacy={legacy} cir={cir} expected={expected}")
+    with tempfile.TemporaryDirectory(prefix="cir-exits-") as tmp:
+        work = Path(tmp)
+        failures = 0
+        for name, body, expected in PROBES:
+            src = work / f"{name}.cabol"
+            src.write_text(HEADER + body + "       END CONTRACT CIR-EXITS-TEST.\n")
+            legacy = verdict(cli, "legacy-cps", src, work, name)
+            cir = verdict(cli, "cardano-ir", src, work, name)
+            ok = legacy == expected and cir == expected
+            status = "ok" if ok else "FAIL"
+            if not ok:
+                failures += 1
+            print(f"{status} {name}: legacy={legacy} cir={cir} expected={expected}")
     print(f"{len(PROBES) - failures}/{len(PROBES)} probes passed")
     return 1 if failures else 0
 

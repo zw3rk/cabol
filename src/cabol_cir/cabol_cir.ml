@@ -285,6 +285,7 @@ type env = {
   live_after : string list;
   datum_var : string option;
   redeemer_var : string option;
+  length_sources : (string * IR.expr) list;
   arr_cache : (string * (IR.expr * IR.ty * int)) list ref;
   ret_build : (env -> IR.expr) option;
 }
@@ -2046,8 +2047,10 @@ let as_int_value (v : oval) (target_scale : int) (loc : Ast.loc) : IR.expr =
 
 let nth_list (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
     (elem_ty : IR.ty) (result_ty : IR.ty) (msg : string) : IR.expr =
+  (* Skipping opaque Data needs no checks. For typed lists retain
+     the decoding of all preceding cells in a static projection. *)
   match idx_expr with
-  | IR.EInt (n, _) when Z.compare n Z.zero >= 0 && Z.compare n (Z.of_int 8) <= 0 ->
+  | IR.EInt (n, _) when elem_ty <> IR.TOpaqueData && Z.compare n Z.zero >= 0 && Z.compare n (Z.of_int 8) <= 0 ->
       let depth = Z.to_int n in
       let rec nest (lst : IR.expr) (d : int) : IR.expr =
         let hv = fresh "lh" and tv = fresh "lt" in
@@ -3477,6 +3480,13 @@ let bind_or_inline (env : env) (name : string) (ty : IR.ty) (scale : int)
     cont (vals_set env name (expr, ty, scale))
   else begin
     let j = fresh "as" in
+    (* Only a reference to this exact SSA binding carries the proof
+       that a subsequent loop bound is the length of this list. *)
+    let env = match expr with
+      | IR.EListLen (xs, _) ->
+          { env with length_sources = (j, xs) :: env.length_sources }
+      | _ -> env
+    in
     IR.ELet (j, ty, expr, cont (vals_set env name (IR.EVar (j, sp), ty, scale)), sp)
   end
 
@@ -5108,6 +5118,39 @@ and perform_varying_ss (env : env) (varying : identifier)
       "PERFORM VARYING UNTIL bound mentions the varying variable or is assigned in the loop body (directly, via PERFORM, or through REDEFINES)";
   let bound_expr = as_int_value (arith_value env bound_ae) 0 loc in
   let from_expr = as_int_value (operand_value env from_op.node loc) 0 loc in
+  (* Length-bounded unit traversal: [FROM 1 BY 1 UNTIL varying > LENGTH
+     OF <list>] with no early-exit/stop disjunct lowers to one [EFold]
+     over the list instead of an index range that re-indexes the list
+     ([EListAt]/dropList) on every trip. The fold element is seeded
+     into the array cache under the 1-based varying binder, so an
+     in-body [<list>(varying)] access is the fold element itself; any
+     other index form misses the cache and keeps the general path.
+     The [max_for_range_bound] trip guard of [EForRange] is preserved
+     as an explicit length check on the fold path. *)
+  let fold_path : (IR.collection * IR.ty * string) option =
+    if Option.is_some left || Option.is_some stop || inclusive || not step_is_literal then None
+    else
+      let bound_list =
+        match bound_expr with
+        | IR.EListLen (list_e, _) -> Some list_e
+        | IR.EVar (j, _) -> List.assoc_opt j env.length_sources
+        | _ -> None
+      in
+      match by_op.node, from_op.node, bound_list with
+      | OpInteger 1, OpInteger 1, Some list_e -> (
+          match list_e with
+          | IR.ETxOutputs _ -> Some (IR.TxOutputs, IR.TOpaqueData, "txout")
+          | IR.ETxSignatories _ ->
+              (* Iterate the raw cells. Only a source read of a signatory
+                 may force its bytes decoder, including inside a branch. *)
+              let raw = encode_data list_e (IR.TList IR.TBytes) sp in
+              Some (IR.UserList raw, IR.TBytes, "txsig")
+          | IR.ETxInputs _ -> Some (IR.TxInputs, IR.TOpaqueData, "txin")
+          | IR.ETxRefInputs _ -> Some (IR.TxRefInputs, IR.TOpaqueData, "txrefin")
+          | IR.ETxCerts _ -> Some (IR.TxCerts, IR.TOpaqueData, "txcerts")
+          | _ -> None)
+      | _ -> None
+  in
   (* A loop-carried value is needed only if a later iteration can
      observe it before a full overwrite, or if it is live on exit.
      Include indirect reads in PERFORMs and aliases. Only unconditional
@@ -5159,47 +5202,90 @@ and perform_varying_ss (env : env) (varying : identifier)
   let init_env = vals_set env varying (fv, IR.TInt, 0) in
   let current = loop_env
     { env with live_after = mods @ env.live_after } mods acc sp in
-  let env_body =
-    vals_set current varying
-      (IR.EBinop (IR.Add, fv,
-         IR.EBinop (IR.Mul, IR.EVar (idxv, sp), sv, sp), sp), IR.TInt, 0)
-  in
-  let body_e =
-    let cont_join : env -> IR.expr =
-      fun e ->
-        let next = IR.EBinop (IR.Add, fv,
-          IR.EBinop (IR.Mul,
-            IR.EBinop (IR.Add, IR.EVar (idxv, sp), one, sp), sv, sp), sp) in
-        let index = match left with
-          | None -> next
-          | Some left -> IR.EIf (left e, (ident_value e varying loc).oexpr, next, sp)
-        in
-        let e2 = vals_set e varying (index, IR.TInt, 0) in
-        build_join e2 mods sp
-    in
-    with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty body cont_join)
-  in
-  let loop =
-    IR.EForRange ({ IR.for_lo = zero; IR.for_hi = trips;
-                    IR.for_bound = IR.max_for_range_bound;
-                    IR.for_acc_ty = acc_ty;
-                    IR.for_acc_init = build_join init_env mods sp;
-                    IR.for_acc = acc; IR.for_index = idxv;
-                    IR.for_stop = stop_on_exit sp left current
-                      (Option.map (cond_value current) stop);
-                    IR.for_body = body_e }, sp)
-  in
-  let guarded =
-    if step_is_literal then loop
-    else
-      IR.EIf (IR.EBinop (IR.Gt, sv, zero, sp), loop,
-        IR.EReject (acc_ty,
-          "CBL-CIR: PERFORM VARYING BY step must be positive", sp), sp)
-  in
   let wrapped =
-    IR.ELet (stepv, IR.TInt, step_expr_outer,
-      IR.ELet (fromv, IR.TInt, from_expr,
-        IR.ELet (boundv, IR.TInt, bound_expr, guarded, sp), sp), sp)
+    match fold_path with
+    | Some (coll, elem_ty, base_key) ->
+        let elemv = fresh "velem" and fidx = fresh "vfidx" and vone = fresh "vone" in
+        let fenv_body =
+          vals_set current varying (IR.EVar (vone, sp), IR.TInt, 0)
+        in
+        let cell = IR.EVar (elemv, sp) in
+        let read = match elem_ty with
+          | IR.TBytes -> IR.EUnop (IR.UnBData, cell, sp)
+          | _ -> cell
+        in
+        let fbody_e =
+          with_arr_cache_saved env (fun () ->
+            env.arr_cache :=
+              (base_key ^ "\000" ^ vone, (read, elem_ty, 0))
+              :: !(env.arr_cache);
+            let cont_join : env -> IR.expr =
+              fun e ->
+                let index = IR.EBinop (IR.Add, IR.EVar (vone, sp), one, sp) in
+                build_join (vals_set e varying (index, IR.TInt, 0)) mods sp
+            in
+            stmts_ss fenv_body acc_ty body cont_join)
+        in
+        let fold_body =
+          IR.ELet (vone, IR.TInt,
+            IR.EBinop (IR.Add, IR.EVar (fidx, sp), one, sp), fbody_e, sp)
+        in
+        let loop =
+          IR.EFold ({ IR.fold_coll = coll; IR.fold_acc_ty = acc_ty;
+                      IR.fold_acc_init = build_join init_env mods sp;
+                      IR.fold_acc = acc; IR.fold_elem = elemv;
+                      IR.fold_index = fidx; IR.fold_pred = None;
+                      IR.fold_body = fold_body }, sp)
+        in
+        let guarded =
+          IR.EIf (IR.EBinop (IR.Lte, bv,
+                    IR.EInt (Z.of_int IR.max_for_range_bound, sp), sp), loop,
+            IR.EReject (acc_ty,
+              "CBL-CIR: PERFORM VARYING trip bound exceeded", sp), sp)
+        in
+        IR.ELet (fromv, IR.TInt, from_expr,
+          IR.ELet (boundv, IR.TInt, bound_expr, guarded, sp), sp)
+    | None ->
+      let env_body =
+        vals_set current varying
+          (IR.EBinop (IR.Add, fv,
+             IR.EBinop (IR.Mul, IR.EVar (idxv, sp), sv, sp), sp), IR.TInt, 0)
+      in
+      let body_e =
+        let cont_join : env -> IR.expr =
+          fun e ->
+            let next = IR.EBinop (IR.Add, fv,
+              IR.EBinop (IR.Mul,
+                IR.EBinop (IR.Add, IR.EVar (idxv, sp), one, sp), sv, sp), sp) in
+            let index = match left with
+              | None -> next
+              | Some left -> IR.EIf (left e, (ident_value e varying loc).oexpr, next, sp)
+            in
+            let e2 = vals_set e varying (index, IR.TInt, 0) in
+            build_join e2 mods sp
+        in
+        with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty body cont_join)
+      in
+      let loop =
+        IR.EForRange ({ IR.for_lo = zero; IR.for_hi = trips;
+                        IR.for_bound = IR.max_for_range_bound;
+                        IR.for_acc_ty = acc_ty;
+                        IR.for_acc_init = build_join init_env mods sp;
+                        IR.for_acc = acc; IR.for_index = idxv;
+                        IR.for_stop = stop_on_exit sp left current
+                          (Option.map (cond_value current) stop);
+                        IR.for_body = body_e }, sp)
+      in
+      let guarded =
+        if step_is_literal then loop
+        else
+          IR.EIf (IR.EBinop (IR.Gt, sv, zero, sp), loop,
+            IR.EReject (acc_ty,
+              "CBL-CIR: PERFORM VARYING BY step must be positive", sp), sp)
+      in
+        IR.ELet (stepv, IR.TInt, step_expr_outer,
+          IR.ELet (fromv, IR.TInt, from_expr,
+            IR.ELet (boundv, IR.TInt, bound_expr, guarded, sp), sp), sp)
   in
   rebind_ss env mods wrapped cont sp
 
@@ -5315,7 +5401,7 @@ let rec default_for_ty (sp : IR.span) (ty : IR.ty) (loc : Ast.loc) : IR.expr =
 
 let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
   let dummy_env =
-    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; datum_var = None; redeemer_var = None; arr_cache = ref []; ret_build = None }
+    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; datum_var = None; redeemer_var = None; length_sources = []; arr_cache = ref []; ret_build = None }
   in
   let rec find_value2 (entries : data_entry node list) =
     match entries with
@@ -5457,7 +5543,7 @@ let lower_program ?(source_path = "") (prog : program) :
               at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = mods;
               datum_var = (if use_datum then Some datum_name else None);
               redeemer_var = (if use_redeemer then Some redeemer_name else None);
-              arr_cache = ref [];
+              length_sources = []; arr_cache = ref [];
               ret_build = Some (fun e -> build_join e mods sp0) }
           in
           let body0 =
@@ -5567,7 +5653,7 @@ let lower_program ?(source_path = "") (prog : program) :
           tail_ok = true; exit_ok = true; inline_stack = []; live_after = [];
           datum_var = (if use_datum then Some datum_name else None);
           redeemer_var = (if use_redeemer then Some redeemer_name else None);
-          arr_cache = ref [];
+          length_sources = []; arr_cache = ref [];
           ret_build = None }
       in
       let main_e = stmts_ss env0 IR.TUnit main_stmts (fun _ -> IR.EUnit sp0) in

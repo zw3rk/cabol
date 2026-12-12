@@ -3429,6 +3429,91 @@ let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
         (lower cx env' a.IR.arm_body kd)
     else lower cx env' a.IR.arm_body k
   in
+  (* Fused [EMatchVariant (EListAt ..)] over the canonical option tags:
+     drop+case the list once and bind the head cell (decoded as the
+     element type, exactly as the two-step lowering did through the
+     intermediate [ConstrData] option), routing negative/out-of-range
+     to the None arm through one shared join. No shape check is
+     dropped: [decode_as] still validates the element. *)
+  let fused =
+    match (s, st) with
+    | IR.EListAt (xs, idx, at_sp),
+      IR.TOption { some_tag = 0; none_tag = 1; elem = ety; _ }
+      when List.length arms = 2 -> (
+        let find_arm tag =
+          List.find_opt (fun (a : IR.match_arm) -> a.IR.arm_tag = tag) arms
+        in
+        match (find_arm 0, find_arm 1) with
+        | Some a_some, Some a_none -> (
+            match a_some.IR.binders with
+            | [ (_, bt) ] when bt = ety && List.length a_none.IR.binders = 0 ->
+                let some_binder = List.hd a_some.IR.binders in
+                let lit_nonneg, lit_zero =
+                  match idx with
+                  | IR.EInt (n, _) ->
+                      (Z.compare n Z.zero >= 0, Z.compare n Z.zero = 0)
+                  | _ -> (false, false)
+                in
+                Some
+                  (ltv cx env xs (fun xv ->
+                       ltv cx env idx (fun iv ->
+                           join cx sp k0 (fun jk ->
+                               let kn = fresh_join cx in
+                               let ndummy = fresh cx "none" in
+                               let case_on drv =
+                                 let hdv = fresh cx "hd" in
+                                 let tlv = fresh cx "tl" in
+                                 B.case_ at_sp (B.var at_sp drv)
+                                   [
+                                     lam_wrap [ hdv; tlv ]
+                                       (bind_decoded_fields cx sp [ hdv ]
+                                          [ ("some_elem", ety) ]
+                                          [ some_binder ] env (fun env' ->
+                                            sunk_wrap_term cx sp
+                                              (sink_match_nd cx arms
+                                                 a_some.IR.arm_body)
+                                              (arm_term env' a_some jk)));
+                                     B.cont_app at_sp kn [ B.unit at_sp ];
+                                   ]
+                               in
+                               let drop_case () =
+                                 expect_kind cx at_sp (B.var at_sp xv) 2
+                                   "cir: EListAt needs a list"
+                                   (fun () ->
+                                      bind_prim cx sp C.PUnListData
+                                        [ B.var at_sp xv ]
+                                        (fresh cx "xs") (fun xsv ->
+                                          if lit_zero then case_on xsv
+                                          else
+                                            bind_prim cx sp C.PDropList
+                                              [
+                                                B.var at_sp iv;
+                                                B.var at_sp xsv;
+                                              ]
+                                              (fresh cx "dr")
+                                              (fun drv -> case_on drv)))
+                               in
+                               B.letcont sp kn [ ndummy ]
+                                 (sunk_wrap_term cx sp
+                                    (sink_match_nd cx arms a_none.IR.arm_body)
+                                    (arm_term env a_none jk))
+                                 (if lit_nonneg then drop_case ()
+                                  else
+                                    bind_prim cx sp C.PLt
+                                      [ B.var at_sp iv; B.int at_sp 0 ]
+                                      (fresh cx "neg")
+                                      (fun neg ->
+                                        B.if_ at_sp (B.var at_sp neg)
+                                          (B.cont_app at_sp kn
+                                             [ B.unit at_sp ])
+                                          (drop_case ())))))))
+            | _ -> None)
+        | _ -> None)
+    | _ -> None
+  in
+  (match fused with
+   | Some t -> t
+   | None ->
   ltv cx env s (fun sv ->
       join cx sp k0 (fun k ->
       if scrut_rep = Rep_sop then
@@ -3614,7 +3699,7 @@ let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
                                   (sink_match_nd cx arms arm_none.IR.arm_body)
                                   (arm_term env arm_none k)))
                            (cerr cx sp "cir: bad option tag"))))
-          | _ -> fail_l sp "CIR-E-LOWER" "match drift after validate")))
+          | _ -> fail_l sp "CIR-E-LOWER" "match drift after validate"))))
 
 
 (* ------------------------------------------------------------------ *)
@@ -4501,7 +4586,9 @@ let lower_for_range (lower : lower_fn) (ltv : ltv_fn) cx env sp
           ltv cx env s.IR.for_acc_init (fun a0 ->
               let raw = fresh cx "raw" in
               let isneg = fresh cx "isneg" in
-              let okw = fresh cx "okw" in
+              (* Both signs of the width reach the same loop. Emit it and
+                 its continuation once, even for adjacent ranges. *)
+              let okw = fresh_join cx in
               let within = fresh cx "within" in
               B.letcont sp okw [ within ]
                 (bind_prim cx sp C.PLte
@@ -4919,6 +5006,30 @@ let lower_list_nil cx sp k =
     (fun nil ->
       bind_prim cx sp C.PListData [ B.var sp nil ] (fresh cx "d")
         (fun d -> B.cont_app sp k [ B.var sp d ]))
+
+(** [LIST-DATA] and other literal lists of already encoded cells need
+    one native list construction and one wrap. Only fuse a complete,
+    statically typed spine at a single source location. A dynamic tail
+    still needs its list check and non-Data heads may require encoding.
+    Evaluate all heads left to right, including partial expressions. *)
+let literal_data_cells sp expr =
+  let rec collect acc = function
+    | IR.EListCons (hd, tl, loc) when sp = loc -> collect (hd :: acc) tl
+    | IR.EListNil (IR.TOpaqueData, loc) when sp = loc -> Some (List.rev acc)
+    | _ -> None
+  in
+  collect [] expr
+
+let lower_data_cells (ltv : ltv_fn) cx env sp cells k =
+  let rec go acc = function
+    | hd :: tl -> ltv cx env hd (fun v -> go (B.var sp v :: acc) tl)
+    | [] ->
+        let kl = fresh cx "kl" and xs = fresh cx "xs" in
+        B.letcont sp kl [ xs ]
+          (B.prim sp C.PListData [ B.var sp xs ] k)
+          (list_of_terms cx sp (List.rev acc) kl)
+  in
+  go [] cells
 
 (** [EListCons]: encode the head to a [Data] cell and cons it onto the
     tail's native cell list, rewrapping as [ListData]. *)
@@ -6594,8 +6705,10 @@ let rec lower_expr cx env e k =
   | IR.ETxRedeemers _ -> B.cont_app sp k [ B.var sp "cir_tx_9" ]
   | IR.ETxDatums _ -> B.cont_app sp k [ B.var sp "cir_tx_10" ]
   | IR.EListNil _ -> lower_list_nil cx sp k
-  | IR.EListCons (hd, tl, _) ->
-      lower_list_cons lower_expr lower_to_var cx env sp hd tl k
+  | IR.EListCons (hd, tl, _) -> (
+      match literal_data_cells sp e with
+      | Some cells -> lower_data_cells lower_to_var cx env sp cells k
+      | None -> lower_list_cons lower_expr lower_to_var cx env sp hd tl k)
   | IR.EListRev (e, _) -> lower_list_rev lower_expr lower_to_var cx env sp e k
   | IR.EListAt (xs, idx, _) ->
       lower_list_at lower_expr lower_to_var cx env sp xs idx k

@@ -11,7 +11,7 @@ Usage:
   timeout 600 python3 scripts/test/test_cir_profile.py \
       --cabol _build/default/src/cabol.exe --work /tmp/cir-profile
   timeout 600 python3 scripts/test/test_cir_profile.py \
-      --cabol /private/tmp/cabol-expand-1212/baseline
+      --cabol /path/to/other/cabol --no-attribute
   python3 scripts/test/test_cir_profile.py --self-test
 
 Exit 0 iff both backends compile, both pluc verdicts are ACCEPT with
@@ -53,10 +53,9 @@ def resolve_explicit(value, label):
 
 
 def default_cabol():
-    for cand in (REPO / "_build/default/src/cabol.exe",
-                 Path("/private/tmp/cabol-expand-1212/baseline")):
-        if cand.is_file() and os.access(cand, os.X_OK):
-            return cand
+    cand = REPO / "_build/default/src/cabol.exe"
+    if cand.is_file() and os.access(cand, os.X_OK):
+        return cand
     found = shutil.which("cabol.exe") or shutil.which("cabol")
     if found:
         return Path(found)
