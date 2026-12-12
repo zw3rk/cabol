@@ -660,7 +660,7 @@ Tallies: 132 FAITHFUL / 15 PARTIAL / 8 RECORDED-GAP
 | CU-124-plinth-faucet-validator | lley154/cardano-plinth-examples@3ee4607dc51b | FAITHFUL | 37 | 12 | 25 | yes |
 | CU-125-hydra-on-chain-scripts | cardano-scaling/hydra@59737ae56946 | FAITHFUL | 53 | 19 | 34 | yes |
 | CU-127-muesliswap-order-book-contracts | MuesliSwapTeam/muesliswap-cardano-contracts@bdd5b2f34469 | FAITHFUL | 77 | 28 | 49 | yes |
-| CU-128-muesliswap-pool-contracts | MuesliSwapTeam/muesliswap-cardano-pool-contracts@19f5418d385f | FAITHFUL | 51 | 17 | 34 | yes |
+| CU-128-muesliswap-pool-contracts | MuesliSwapTeam/muesliswap-cardano-pool-contracts@19f5418d385f | FAITHFUL | 55 | 19 | 36 | yes |
 | CU-129-muesliswap-myield-contracts | MuesliSwapTeam/muesliswap-myield-contracts@ece98ab609a9 | FAITHFUL | 21 | 10 | 11 | yes |
 | CU-130-spectrum-finance-cardano-dex | spectrum-finance/cardano-dex-contracts@c25c8ab7daf5 | FAITHFUL | 87 | 35 | 52 | yes |
 | CU-131-littercoin | lley154/littercoin@1e5a9a71d27d | FAITHFUL | 67 | 17 | 50 | yes |

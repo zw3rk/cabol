@@ -42,8 +42,8 @@
 / NFT continuity and licence deadline. Order inputs decode the typed
 / OrderDatum; the DirectSwap batcher-input approximation above is
 / unchanged.
-/ Claim: FAITHFUL (51-row battery: 17 original accepts, 34 original rejects,
-/ 51 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ Claim: FAITHFUL (55-row battery: 19 original accepts, 36 original rejects,
+/ 55 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc).
 imports:`PlutusV3;
 Coin: PlutusV3.constr[0; `cs`tn ! (`bytes;`bytes)];
 PP: PlutusV3.constr[0; `nft`lp`fcoin`blic`slic ! (`bytes;`bytes;Coin;`bytes;`bytes)];
@@ -202,10 +202,10 @@ applyStep: {[tx;od;st;ii;oi;ca;cb;fee;tnIn]
         aOut: PlutusV3.valueOf[ov; ca.cs; ca.tn];
         bOut: PlutusV3.valueOf[ov; cb.cs; cb.tn];
         vAmt: $[db > db2;
-          $[bAda; (adaOut = db - db2 + od.oada) & (lpOut = dl);
+          $[bAda; (adaOut = (db - db2) + od.oada) & (lpOut = dl);
             (adaOut = od.oada) & (lpOut = dl) & ((db - db2) = bOut)];
           $[da > da2;
-            $[aAda; (adaOut = da - da2 + od.oada) & (lpOut = dl);
+            $[aAda; (adaOut = (da - da2) + od.oada) & (lpOut = dl);
               (adaOut = od.oada) & (lpOut = dl) & ((da - da2) = aOut)];
             (lpOut = dl) & (adaOut = od.oada)]];
         $[((atL[cd; 3]) = 1) & (dl >= od.step.minlp) & vAmt;
