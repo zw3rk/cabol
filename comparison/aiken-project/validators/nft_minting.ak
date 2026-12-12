@@ -11,7 +11,7 @@ use cardano/transaction.{Input, OutputReference, Transaction}
 
 const mint_auth_ref: OutputReference =
   OutputReference(
-    #"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
+    #"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
     0,
   )
 
