@@ -149,9 +149,14 @@ let rec ty_of_desc (d : data_description) : IR.ty * int =
             | Some _ -> (IR.TBytes, 0)
             | None -> (IR.TInt, scale))
         | None -> (
+            (* A plain PIC X(n) with no hash-indicating USAGE is ordinary
+               COBOL alphanumeric storage (TBytes), whatever its width:
+               hash types are reserved for declarations that say so
+               (declared PKH type, blockchain hash usages, octet-vector
+               28).  Mapping width 28/32 to THash28/THash32 imposed a
+               strict runtime length on VALUE SPACES initials (the
+               empty literal) and on shorter ordinary values. *)
             match pic.pic_alpha, pic.pic_num with
-            | Some 28, _ -> (IR.THash28, 0)
-            | Some 32, _ -> (IR.THash32, 0)
             | Some _, _ -> (IR.TBytes, 0)
             | None, Some _ -> (IR.TInt, scale)
             | None, None -> (IR.TOpaqueData, 0)))
@@ -238,8 +243,10 @@ type ctx = {
   pieces : Linkage_role.pieces;
   datum_desc : data_description option;
   datum_ty : IR.ty;
+  datum_shape_ty : IR.ty;
   redeemer_desc : data_description option;
   redeemer_ty : IR.ty;
+  redeemer_shape_ty : IR.ty;
   txinfo_children : data_description list;
   cond_names : (string * (string * string) list) list;
   fn_names : (string * string) list;
@@ -593,9 +600,8 @@ let build_ctx (prog : program) (source_path : string) : ctx =
         | None -> None)
   in
   let datum_ty =
-    (* [cir_datum_raw] is already unwrapped from [Just datum] by the
-       lowering preamble, and an absent datum fails closed there — so
-       the OPTIONAL wrapper must not be part of the [EDatum] type. *)
+    (* The logical field type describes the contents of Just.
+       [purpose_payload_ty] retains presence separately. *)
     let strip_option = function
       | IR.TOption { elem; _ } -> elem
       | t -> t
@@ -613,6 +619,22 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     | Some d -> strip_option (fst (ty_of_desc d))
     | None -> IR.TOpaqueData
   in
+  (* A tagged leaf has no named fields to project, but its tag is
+     still part of the wire contract. Only groups constrain arity. *)
+  let shape_ty_of_desc (desc : data_description option) (stripped : IR.ty) :
+      IR.ty =
+    match (desc, stripped) with
+    | Some d, IR.TOpaqueData when d.subordinates = [] -> (
+        match tag_of_desc d with
+        | Some n ->
+            IR.TRecord
+              { name = d.name; constr_tag = n;
+                arity = IR.Open_arity; fields = [] }
+        | None -> IR.TOpaqueData)
+    | _ -> stripped
+  in
+  let datum_shape_ty = shape_ty_of_desc datum_desc datum_ty in
+  let redeemer_shape_ty = shape_ty_of_desc redeemer_desc redeemer_ty in
   let txinfo_children =
     match txinfo_desc with
     | Some d -> Linkage_role.groups d.subordinates
@@ -884,7 +906,8 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     @ want "VALUE-OF-NTH-OUTPUT-ASSET" "cb_nth_out_asset"
   in
   { prog; source_path; ws; ws_aliases = !alias_ref; callee_mods; callee_live_mods; used_vars; helpers; pieces;
-    datum_desc; datum_ty; redeemer_desc; redeemer_ty; txinfo_children;
+    datum_desc; datum_ty; datum_shape_ty; redeemer_desc; redeemer_ty;
+    redeemer_shape_ty; txinfo_children;
     cond_names; fn_names; performed }
 
 (* ------------------------------------------------------------------ *)
@@ -1130,16 +1153,34 @@ let drop_n n l =
   in
   go n l
 
+(* A tagged leaf can be represented by opaque Data in expressions, but
+   decoding must still enforce the constructor declared in LINKAGE. *)
+let logical_payload sp shape ty expr =
+  if IR.equal_ty shape ty then expr else encode_data expr shape sp
+
+let optional_datum (ctx : ctx) =
+  match ctx.prog.identification.node.script_purpose, ctx.datum_desc with
+  | Named Spending, Some d -> d.optional_item
+  | _ -> false
+
+let purpose_payload_ty (ctx : ctx) =
+  if optional_datum ctx then
+    IR.TOption { some_tag = 0; none_tag = 1; elem = ctx.datum_shape_ty }
+  else ctx.datum_shape_ty
+
 (* Linkage_role.datum names the purpose payload even for non-spending
-   scripts. Only Spending carries a Maybe datum. *)
+   scripts. Only Spending carries a Maybe datum. Preserve the wrapper
+   until an actual read, since IS OMITTED can accept its None arm. *)
 let purpose_payload (ctx : ctx) sp =
   let decode raw =
-    match ctx.datum_ty with
+    match purpose_payload_ty ctx with
     | IR.TOpaqueData -> raw
     | ty -> IR.EUnop (IR.DecodeData ty, raw, sp)
   in
   match ctx.prog.identification.node.script_purpose with
-  | Named Spending -> IR.EDatum (ctx.datum_ty, sp)
+  | Named Spending when optional_datum ctx ->
+      decode (IR.EScriptInfoArg (IR.SISpendingDatum, sp))
+  | Named Spending -> IR.EDatum (ctx.datum_shape_ty, sp)
   | Named Minting -> decode (IR.EScriptSubject sp)
   | Named Certifying -> decode (IR.EScriptInfoArg (IR.SICert, sp))
   | Named Proposing -> decode (IR.EScriptInfoArg (IR.SIProposal, sp))
@@ -1148,6 +1189,11 @@ let purpose_payload (ctx : ctx) sp =
   | Any_purpose | No_context ->
       fallback ctx.prog.identification.loc "unfixed ScriptInfo payload"
 
+let bound_payload env sp =
+  match env.datum_var with
+  | Some dv -> IR.EVar (dv, sp)
+  | None -> purpose_payload env.ctx sp
+
 let linkage_value (env : env) (path : string list) (_desc : data_description)
     (loc : Ast.loc) : oval =
   let ctx = env.ctx in
@@ -1155,14 +1201,23 @@ let linkage_value (env : env) (path : string list) (_desc : data_description)
   match seg_index path ctx.pieces.datum with
   | Some i ->
       let rel = drop_n (i + 1) path in
-      let ty, sc = ty_at_path ctx.datum_ty ctx.datum_desc rel loc in
-      let base =
-        match env.datum_var with
-        | Some dv -> IR.EVar (dv, sp)
-        | None -> purpose_payload ctx sp
-      in
-      { oexpr = project_expr sp ctx.datum_ty ctx.datum_desc rel ty loc base;
-        oty = ty; oscale = sc }
+      let payload = bound_payload env sp in
+      if rel = [] && optional_datum ctx then
+        (* A whole OPTIONAL item in a Data operation denotes the Maybe
+           cell. Only a projection into the payload unwraps Just. *)
+        { oexpr = encode_data payload (purpose_payload_ty ctx) sp;
+          oty = IR.TOpaqueData; oscale = 0 }
+      else
+        let ty, sc = ty_at_path ctx.datum_ty ctx.datum_desc rel loc in
+        let unwrapped =
+          if optional_datum ctx then
+            with_option sp ctx.datum_shape_ty payload ctx.datum_shape_ty
+              "CBL-CIR: absent datum" Fun.id
+          else payload
+        in
+        let base = logical_payload sp ctx.datum_shape_ty ctx.datum_ty unwrapped in
+        { oexpr = project_expr sp ctx.datum_ty ctx.datum_desc rel ty loc base;
+          oty = ty; oscale = sc }
   | None -> (
       match seg_index path ctx.pieces.redeemer with
       | Some i ->
@@ -1171,8 +1226,9 @@ let linkage_value (env : env) (path : string list) (_desc : data_description)
           let base =
             match env.redeemer_var with
             | Some rv -> IR.EVar (rv, sp)
-            | None -> IR.ERedeemer (ctx.redeemer_ty, sp)
+            | None -> IR.ERedeemer (ctx.redeemer_shape_ty, sp)
           in
+          let base = logical_payload sp ctx.redeemer_shape_ty ctx.redeemer_ty base in
           { oexpr = project_expr sp ctx.redeemer_ty ctx.redeemer_desc rel ty loc base;
             oty = ty; oscale = sc }
       | None -> (
@@ -1501,6 +1557,14 @@ let fold_ledger_pred (sp : IR.span) (coll : IR.collection)
               IR.fold_index = idxv; IR.fold_pred = Some (pred_fn elem);
               IR.fold_body = body_fn elem acc }, sp)
 
+let with_own_script_hash (sp : IR.span) (cont : string -> IR.expr) : IR.expr =
+  (* Resolve the own script hash (which searches the inputs for the
+     own TxOutRef and fails closed when absent) outside any ledger
+     fold, so the check happens even when the folded collection is
+     empty and the fold body would otherwise never evaluate it. *)
+  let own = fresh "ownhash" in
+  IR.ELet (own, IR.THash28, IR.EOwnScriptHash sp, cont own, sp)
+
 let coerce_bytes_to (sp : IR.span) (e : IR.expr) (from_ty : IR.ty)
     (target_ty : IR.ty) : IR.expr =
   if IR.equal_ty target_ty from_ty then e
@@ -1517,6 +1581,25 @@ let slice_to_width (sp : IR.span) (e : IR.expr) (target_ty : IR.ty) : IR.expr =
   | Some n -> IR.ETernop (IR.SliceBytes, IR.EInt (Z.zero, sp), IR.EInt (Z.of_int n, sp), e, sp)
   | None -> e
 
+let pad_literal_to_width (sp : IR.span) (e : IR.expr) (target_ty : IR.ty) :
+    IR.expr =
+  (* COBOL alphanumeric move semantics for literal sources: a receiving
+     hash field is space-padded (and truncated) to its fixed width, so
+     VALUE SPACES (the empty literal) satisfies the strict length the
+     backend enforces for THash28/THash32 instead of failing it. *)
+  let w =
+    match target_ty with
+    | IR.THash28 -> Some 28
+    | IR.THash32 -> Some 32
+    | _ -> None
+  in
+  match (w, e) with
+  | Some w, IR.EBytes (b, _) when Bytes.length b < w ->
+      let padded = Bytes.make w ' ' in
+      Bytes.blit b 0 padded 0 (Bytes.length b);
+      IR.EBytes (padded, sp)
+  | _ -> e
+
 let convert_value (target_ty : IR.ty) (target_scale : int) (v : oval)
     (loc : Ast.loc) : IR.expr =
   let sp = sp_of loc in
@@ -1531,7 +1614,9 @@ let convert_value (target_ty : IR.ty) (target_scale : int) (v : oval)
     IR.EIf (v.oexpr, IR.EInt (pow10 target_scale, sp), IR.EInt (Z.zero, sp), sp)
   else if IR.is_int_like target_ty then as_int_value v target_scale loc
   else if IR.is_bytes_like target_ty && IR.is_bytes_like v.oty then
-    coerce_bytes_to sp (slice_to_width sp v.oexpr target_ty) v.oty target_ty
+    coerce_bytes_to sp
+      (slice_to_width sp (pad_literal_to_width sp v.oexpr target_ty) target_ty)
+      v.oty target_ty
   else if IR.equal_ty target_ty v.oty then v.oexpr
   else
     fallback loc
@@ -1857,11 +1942,12 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
   | "VALUE-PAID-TO-OWN-SCRIPT" ->
       need 2;
       let pol = List.nth vals 0 and nm = List.nth vals 1 in
-      let e = fold_ledger_pred sp IR.TxOutputs
-        (fun elem -> IR.ETxOutProj (IR.OutPaysScript (IR.EOwnScriptHash sp), IR.EVar (elem, sp), sp))
-        (fun elem acc ->
-          let amt = IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, IR.EVar (elem, sp), sp) in
-          IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp)) in
+      let e = with_own_script_hash sp (fun own ->
+        fold_ledger_pred sp IR.TxOutputs
+          (fun elem -> IR.ETxOutProj (IR.OutPaysScript (IR.EVar (own, sp)), IR.EVar (elem, sp), sp))
+          (fun elem acc ->
+            let amt = IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, IR.EVar (elem, sp), sp) in
+            IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp))) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "VALUE-OF-NTH-OUTPUT-ASSET" | "VALUE-OF-NTH-INPUT-ASSET" | "VALUE-OF-NTH-REFERENCE-INPUT-ASSET" ->
       need 3;
@@ -1934,9 +2020,10 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "COUNT-TX-OUTPUTS-AT-OWN-SCRIPT" ->
       need 0;
-      let e = fold_ledger sp IR.TxOutputs IR.TOpaqueData (fun elem acc ->
-        let pays = IR.ETxOutProj (IR.OutPaysScript (IR.EOwnScriptHash sp), IR.EVar (elem, sp), sp) in
-        IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp)) in
+      let e = with_own_script_hash sp (fun own ->
+        fold_ledger sp IR.TxOutputs IR.TOpaqueData (fun elem acc ->
+          let pays = IR.ETxOutProj (IR.OutPaysScript (IR.EVar (own, sp)), IR.EVar (elem, sp), sp) in
+          IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp))) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "SUM-OUTPUT-LOVELACE" | "SUM-INPUT-LOVELACE" ->
       let coll = if upper name = "SUM-OUTPUT-LOVELACE" then IR.TxOutputs else IR.TxInputs in
@@ -2099,9 +2186,10 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
        | _ -> fallback loc "value-of-output-asset index must be an integer literal")
   | "COUNT-TX-INPUTS-AT-OWN-ADDRESS" ->
       need 0;
-      let e = fold_ledger sp IR.TxInputs IR.TOpaqueData (fun elem acc ->
-        let pays = IR.ETxInProj (IR.InTxOut (IR.OutPaysScript (IR.EOwnScriptHash sp)), IR.EVar (elem, sp), sp) in
-        IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp)) in
+      let e = with_own_script_hash sp (fun own ->
+        fold_ledger sp IR.TxInputs IR.TOpaqueData (fun elem acc ->
+          let pays = IR.ETxInProj (IR.InTxOut (IR.OutPaysScript (IR.EVar (own, sp))), IR.EVar (elem, sp), sp) in
+          IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp))) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "SUM-INPUT-VALUE-AT-SCRIPT" ->
       need 3;
@@ -2497,10 +2585,11 @@ and cond_name_value (env : env) (field : string) (qual : string option)
   let sp = sp_of loc in
   if upper cn = "OMITTED" then begin
     match env.ctx.pieces.datum with
-    | Some dn when same_name field dn ->
-        (* EDatum decoding of an absent datum fails closed; the check is
-           subsumed. *)
-        IR.EBool (false, sp)
+    | Some dn when same_name field dn && optional_datum env.ctx ->
+        IR.EMatchVariant (bound_payload env sp,
+          [ { IR.arm_tag = 0; binders = [ (fresh "present", env.ctx.datum_shape_ty) ];
+              arm_body = IR.EBool (false, sp) };
+            { IR.arm_tag = 1; binders = []; arm_body = IR.EBool (true, sp) } ], sp)
     | _ -> fallback loc "IS OMITTED on a non-datum name"
   end else
     let v =
@@ -3335,12 +3424,12 @@ let lower_program ?(source_path = "") (prog : program) :
           let body =
             let b =
               if use_redeemer then
-                IR.ELet (redeemer_name, ctx.redeemer_ty,
-                         IR.ERedeemer (ctx.redeemer_ty, sp0), body0, sp0)
+                IR.ELet (redeemer_name, ctx.redeemer_shape_ty,
+                         IR.ERedeemer (ctx.redeemer_shape_ty, sp0), body0, sp0)
               else body0
             in
             if use_datum then
-              IR.ELet (datum_name, ctx.datum_ty,
+              IR.ELet (datum_name, purpose_payload_ty ctx,
                        purpose_payload ctx sp0, b, sp0)
             else b
           in
@@ -3447,12 +3536,12 @@ let lower_program ?(source_path = "") (prog : program) :
       in
       let b =
         if use_redeemer then
-          IR.ELet (redeemer_name, ctx.redeemer_ty,
-                   IR.ERedeemer (ctx.redeemer_ty, sp0), with_inits, sp0)
+          IR.ELet (redeemer_name, ctx.redeemer_shape_ty,
+                   IR.ERedeemer (ctx.redeemer_shape_ty, sp0), with_inits, sp0)
         else with_inits
       in
       if use_datum then
-        IR.ELet (datum_name, ctx.datum_ty,
+        IR.ELet (datum_name, purpose_payload_ty ctx,
                  purpose_payload ctx sp0, b, sp0)
       else b
     in

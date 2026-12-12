@@ -45,6 +45,36 @@ def sources(template):
     for name, body, contexts in cases():
         yield name, prefix, body, [(argument(lo, hi), ok) for lo, hi, ok in contexts]
 
+    # Absence is an observable value. A present but ill-shaped datum
+    # must still fail before the policy can take its "present" branch.
+    optional = prefix.split("       05 SCRIPT-INFO.")[0] + """       05 SCRIPT-INFO USAGE DATA TAG SPENDING.
+           10 FILLER USAGE DATA.
+           10 D-DATUM USAGE DATA TAG 0 OPTIONAL.
+       PROCEDURE DIVISION.
+"""
+    for condition in ("IS OMITTED", "IS NOT OMITTED"):
+        checks = []
+        for datum in (None, C.Constr(0, ()), C.Constr(1, ()), C.i(3)):
+            info = C.spending_script_info(b"a" * 32, 0, datum)
+            ctx = V.ctx(inputs=[V.txin(V.txout(V.addr_script(V.SCRIPT_HASH), 5000))],
+                        rng=C.interval_closed_from(1), redeemer=C.Constr(0, ()), info=info)
+            ok = datum is None if condition == "IS OMITTED" else datum == C.Constr(0, ())
+            checks.append((C.render_arg(ctx), ok))
+        body = f'IF D-DATUM {condition} ACCEPT ELSE REJECT BECAUSE "presence" END-IF.'
+        yield condition.replace(" ", "-"), optional, body, checks
+
+    raw = optional.replace("DATA TAG 0 OPTIONAL", "DATA OPTIONAL")
+    body = """CALL "data-constr-field-int" USING D-DATUM OF SCRIPT-INFO 0
+               RETURNING WS-SUM
+           IF WS-SUM = 42 ACCEPT ELSE REJECT BECAUSE "value" END-IF."""
+    checks = []
+    for datum in (None, C.i(42), C.i(43)):
+        info = C.spending_script_info(b"a" * 32, 0, datum)
+        ctx = V.ctx(inputs=[V.txin(V.txout(V.addr_script(V.SCRIPT_HASH), 5000))],
+                    rng=C.interval_closed_from(1), redeemer=C.Constr(0, ()), info=info)
+        checks.append((C.render_arg(ctx), datum == C.i(42)))
+    yield "optional-cell", raw, body, checks
+
     # Each map entry must see the previous iteration's WS-SUM.
     mint_prefix = prefix.replace("       LINKAGE SECTION.", """       01 WS-POL USAGE DATA.
        01 WS-AMT USAGE DATA.

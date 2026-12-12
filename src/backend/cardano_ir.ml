@@ -69,8 +69,8 @@ type scriptinfo_arg =
   | SICert
   | SIProposal
   | SIVoter
-  | SIRewardCred
   | SISpendingDatum  (** The unmodified Maybe Datum from SpendingScript. *)
+  | SIRewardCred
   | SICertIndex
   | SIProposalIndex
 

@@ -163,8 +163,8 @@ type scriptinfo_arg =
   | SICert
   | SIProposal
   | SIVoter  (** Voting only: the [Voter] at field 0, as [TOpaqueData]. *)
-  | SIRewardCred
   | SISpendingDatum  (** The unmodified Maybe Datum from SpendingScript. *)
+  | SIRewardCred
       (** Rewarding only: the staking [Credential] at field 0, as
           [TOpaqueData]. *)
   | SICertIndex  (** Certifying only: the cert index at field 0 ([TInt]). *)
