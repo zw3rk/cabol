@@ -1073,7 +1073,7 @@ let define_routine ctx (env : C.env) (r : routine) : IR.fn_decl option =
 (** Clone a higher-order helper as a fresh first-order [H__spec_<n>]
     with callback parameters substituted by the concrete routines
     passed at this call site. Identical clones are shared. *)
-let specialize ctx ho_key (assigns : (string * C.fn_ref) list) _at : string =
+let specialize ctx ho_key (assigns : (string * C.fn_ref) list) at : string =
   let cache_key =
     ho_key ^ "|"
     ^ String.concat "," (List.map (fun (n, fr) -> n ^ "=" ^ fr.C.fr_name) assigns)
@@ -1081,6 +1081,18 @@ let specialize ctx ho_key (assigns : (string * C.fn_ref) list) _at : string =
   match SMap.find_opt cache_key ctx.C.spec_cache with
   | Some n -> n
   | None -> (
+      (* Backstop for the checker's cycle refusal: a helper that is
+         already being specialised by an ancestor clone can never
+         finish lowering (the cache is populated only afterwards).
+         Refuse at the call site instead of diverging. *)
+      if C.spec_in_progress ctx ho_key then
+        C.unsupported at
+          (Printf.sprintf
+             "cyclic higher-order specialisation: '%s' is already being \
+              specialised (%s); PasCard routines must have an acyclic \
+              specialisation graph"
+             ho_key
+             (String.concat " -> " (C.spec_chain ctx @ [ ho_key ])));
       match SMap.find_opt ho_key ctx.C.ho_fns with
       | None -> C.fail dummy_span "internal: unknown higher-order helper"
       | Some ho ->
@@ -1094,11 +1106,17 @@ let specialize ctx ho_key (assigns : (string * C.fn_ref) list) _at : string =
           let bindings =
             List.map (fun (n, fr) -> (key n, fr)) assigns
           in
+          (* Mark in progress before lowering the body: nested calls
+             back to this helper (with any callback) are cycles. On
+             failure the whole compile aborts, so no pop is needed. *)
+          ctx.C.spec_active <- cache_key :: ctx.C.spec_active;
           let decl =
             lower_routine_body ctx ho.C.ho_env ho.C.ho_routine
               ~ir_name:spec_name ~params ~ret:ho.C.ho_sig.fs_ret
               ~fn_bindings:bindings
           in
+          ctx.C.spec_active <-
+            List.filter (fun ck -> ck <> cache_key) ctx.C.spec_active;
           ctx.C.spec_fns <- ctx.C.spec_fns @ [ decl ];
           ctx.C.spec_cache <- SMap.add cache_key spec_name ctx.C.spec_cache;
           spec_name)

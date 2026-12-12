@@ -143,6 +143,9 @@ type ctx = {
       (** Helper return reps computed by [analyze_fns] (Pillar 1D). *)
   mutable rep_phase : int;
       (** 0 = param unification, 1 = return computation, 2 = lowering. *)
+  mutable rep_inlining : string list;
+      (** Inline helpers currently being inferred by [rep_of_expr]
+          (cycle guard; newest first). *)
 }
 
 let mk_ctx ?(debug_labels = false) prog =
@@ -168,6 +171,7 @@ let mk_ctx ?(debug_labels = false) prog =
     apply_sunk = None;
     rep_returns = [];
     rep_phase = 2;
+    rep_inlining = [];
   }
 
 let fresh cx base =
@@ -552,32 +556,35 @@ let rec rep_of_expr cx env e =
           match plan_of cx f with Some p -> p.fp_shared | None -> false
         in
         if shared then
-          match List.assoc_opt f cx.rep_returns with
-          | Some r -> r
-          | None -> default_rep (tyof_e env e)
-        else if cx.rep_phase = 1 then
-          match List.assoc_opt f cx.rep_returns with
-          | Some r -> r
-          | None -> (
-              match IR.find_fn cx.prog f with
-              | None -> default_rep (tyof_e env e)
-              | Some decl ->
-                  let env' =
-                    List.fold_left2
-                      (fun acc (pn, pt) pr -> (pn, (pt, pr, "", [])) :: acc)
-                      cx.penv decl.IR.fn_params arg_reps
-                  in
-                  go env' decl.IR.fn_body)
+          (* Shared callees are emitted once behind a coercion at each
+             call site, so the single unified return rep (computed with
+             the unified parameter reps) is the contract. *)
+          (match List.assoc_opt f cx.rep_returns with
+           | Some r -> r
+           | None -> default_rep (tyof_e env e))
         else (
+          (* Inline callees are expanded at each site with the actual
+             argument values: their result rep must be inferred from
+             the actual argument reps here, never reused from a cache
+             computed for the unified parameter reps (which may be
+             [Rep_data] where this site passes [Rep_sop], or vice
+             versa). The cycle guard falls back to the wire default
+             for a (statically unreachable) inline recursion cycle. *)
           match IR.find_fn cx.prog f with
           | None -> default_rep (tyof_e env e)
           | Some decl ->
-              let env' =
-                List.fold_left2
-                  (fun acc (pn, pt) pr -> (pn, (pt, pr, "", [])) :: acc)
-                  cx.penv decl.IR.fn_params arg_reps
-              in
-              go env' decl.IR.fn_body)
+              if List.mem f cx.rep_inlining then
+                default_rep (tyof_e env e)
+              else (
+                cx.rep_inlining <- f :: cx.rep_inlining;
+                let env' =
+                  List.fold_left2
+                    (fun acc (pn, pt) pr -> (pn, (pt, pr, "", [])) :: acc)
+                    cx.penv decl.IR.fn_params arg_reps
+                in
+                let r = go env' decl.IR.fn_body in
+                cx.rep_inlining <- List.tl cx.rep_inlining;
+                r))
     | IR.EUnop (op, _, _) -> (
         match op with
         | IR.EncodeData _ | IR.IData | IR.BData | IR.ListData | IR.MapData
@@ -5257,15 +5264,18 @@ let lower_fold_tree (lower : lower_fn) (ltv : ltv_fn) cx env sp
           | Some p -> expr_mentions_var fs.IR.fold_index p
           | None -> false)
     in
+    (* Absorbing shortcut only when the accumulator is the *left*
+       operand: left-to-right short-circuiting may then skip the
+       remaining children. With [elem] first, the child recursion
+       (which may reject) must run before the accumulator can absorb
+       the step, exactly as the unfolded [EBinop] lowering does. *)
     let shortcut : [ `And | `Or ] option =
       match (fs.IR.fold_pred, fs.IR.fold_body) with
       | None, IR.EBinop (IR.And, IR.EVar (x, _), IR.EVar (y, _), _)
-        when (x = fs.IR.fold_acc && y = fs.IR.fold_elem)
-             || (x = fs.IR.fold_elem && y = fs.IR.fold_acc) ->
+        when x = fs.IR.fold_acc && y = fs.IR.fold_elem ->
           Some `And
       | None, IR.EBinop (IR.Or, IR.EVar (x, _), IR.EVar (y, _), _)
-        when (x = fs.IR.fold_acc && y = fs.IR.fold_elem)
-             || (x = fs.IR.fold_elem && y = fs.IR.fold_acc) ->
+        when x = fs.IR.fold_acc && y = fs.IR.fold_elem ->
           Some `Or
       | _ -> None
     in

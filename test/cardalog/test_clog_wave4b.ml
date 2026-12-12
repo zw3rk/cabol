@@ -567,6 +567,152 @@ let test_tree_non_tree_in_arg _ =
   check_reject ~label:"BF5 unchanged N list helper wrong sum" ph
     (ctx ~datum:(node [ leaf 1 ]) ())
 
+(* Review #2: tree fields go through ordinary head unification, so a
+   repeated field variable (or a field variable already bound by another
+   head parameter) is an equality test, never a shadowing rebind. *)
+let test_tree_field_unification _ =
+  let src =
+    prelude "trep" ^ spend_head_r ^ " :-\n"
+    ^ "    decode_data(Datum, T), valid(T, R), R =:= 1.\n"
+    ^ ":- data rtree/0 = [rleaf(integer,integer) -> constr(0), \
+       rnode(rtree) -> constr(1)].\n"
+    ^ "valid(rleaf(X,X), 1).\n"
+    ^ "valid(rnode(C), R) :- valid(C, R).\n"
+  in
+  let p = progs ~filename:"trep.clog" src in
+  let rleaf a b = uC 0 [ uI a; uI b ] in
+  let rnode c = uC 1 [ c ] in
+  check_accept ~label:"repeat-field equal" p (ctx ~datum:(rleaf 1 1) ());
+  check_reject ~label:"repeat-field unequal" p (ctx ~datum:(rleaf 1 2) ());
+  check_reject ~label:"repeat-field nested unequal" p
+    (ctx ~datum:(rnode (rleaf 1 2)) ());
+  check_accept ~label:"repeat-field nested equal" p
+    (ctx ~datum:(rnode (rleaf 2 2)) ());
+  check_reject ~label:"repeat-field arity mismatch" p
+    (ctx ~datum:(uC 0 [ uI 1 ]) ());
+  (* Field variable already bound by an earlier head parameter. *)
+  let src2 =
+    prelude "trep2" ^ spend_head_r ^ " :-\n"
+    ^ "    decode_data(Datum, T), valid2(1, T, R), R =:= 1.\n"
+    ^ ":- data ptree/0 = [pleaf(integer) -> constr(0), \
+       pnode(ptree) -> constr(1)].\n"
+    ^ "valid2(N, pleaf(N), 1).\n"
+    ^ "valid2(N, pnode(C), R) :- valid2(N, C, R).\n"
+  in
+  let p2 = progs ~filename:"trep2.clog" src2 in
+  let pleaf n = uC 0 [ uI n ] in
+  let pnode c = uC 1 [ c ] in
+  check_accept ~label:"repeat-parameter equal" p2 (ctx ~datum:(pleaf 1) ());
+  check_reject ~label:"repeat-parameter unequal" p2 (ctx ~datum:(pleaf 2) ());
+  check_reject ~label:"repeat-parameter nested unequal" p2
+    (ctx ~datum:(pnode (pleaf 2)) ());
+  check_accept ~label:"repeat-parameter nested equal" p2
+    (ctx ~datum:(pnode (pleaf 1)) ());
+  (* Repeated direct-child field variable. *)
+  let src3 =
+    prelude "trep3" ^ spend_head_r ^ " :-\n"
+    ^ "    decode_data(Datum, T), valid3(T, R), R =:= 3.\n"
+    ^ ":- data ctree/0 = [cleaf(integer) -> constr(0), \
+       cpair(ctree,ctree) -> constr(1)].\n"
+    ^ "valid3(cleaf(X), X).\n"
+    ^ "valid3(cpair(C,C), R) :- valid3(C, R).\n"
+  in
+  let p3 = progs ~filename:"trep3.clog" src3 in
+  let cleaf n = uC 0 [ uI n ] in
+  let cpair a b = uC 1 [ a; b ] in
+  check_accept ~label:"repeat-child equal" p3
+    (ctx ~datum:(cpair (cleaf 3) (cleaf 3)) ());
+  check_reject ~label:"repeat-child unequal" p3
+    (ctx ~datum:(cpair (cleaf 3) (cleaf 4)) ());
+  (* Boolean tree mode: the same unification test fails closed. *)
+  let src4 =
+    prelude "trep4" ^ spend_head_r ^ " :-\n"
+    ^ "    decode_data(Datum, T), validb(T).\n"
+    ^ ":- data btree/0 = [bleaf(integer,integer) -> constr(0), \
+       bnode(btree) -> constr(1)].\n"
+    ^ "validb(bleaf(X,X)) :- X > 0.\n"
+    ^ "validb(bnode(C)) :- validb(C).\n"
+  in
+  let p4 = progs ~filename:"trep4.clog" src4 in
+  let bleaf a b = uC 0 [ uI a; uI b ] in
+  let bnode c = uC 1 [ c ] in
+  check_accept ~label:"repeat-field bool equal" p4 (ctx ~datum:(bleaf 1 1) ());
+  check_reject ~label:"repeat-field bool unequal" p4
+    (ctx ~datum:(bleaf 1 2) ());
+  check_accept ~label:"repeat-field bool nested equal" p4
+    (ctx ~datum:(bnode (bleaf 2 2)) ())
+
+(* Review #2: a tree fold step runs in a fresh clause scope and its index
+   argument matches the fold's real zero-based index (not a same-named
+   caller variable, and not absent). Closure extras still pass through. *)
+let test_tree_fold_index _ =
+  (* No caller variable named I: the step index must still be bound. *)
+  let src =
+    prelude "tix" ^ tree_decl ^ spend_head_r ^ " :-\n"
+    ^ "    decode_data(Datum, T), sumtree(T, S), S =:= 6.\n"
+    ^ "sumtree(leaf(X), X).\n"
+    ^ "sumtree(node(Children), S) :- foldl_list(step, Children, 0, S).\n"
+    ^ "step(I, Elem, A, B) :- sumtree(Elem, N), B is A + N + I.\n"
+  in
+  let p = progs ~filename:"tix.clog" src in
+  check_accept ~label:"fold index bound without caller I" p
+    (ctx ~datum:(node [ leaf 2; leaf 3 ]) ());
+  check_reject ~label:"fold index counted (2+0 <> 6)" p
+    (ctx ~datum:(node [ leaf 2 ]) ());
+  check_reject ~label:"fold index plain sum 5 <> 6" p
+    (ctx ~datum:(node [ leaf 2; leaf 2 ]) ());
+  (* Caller field named I must not leak into the step scope. *)
+  let decl =
+    ":- data itree/0 = [ileaf(integer) -> constr(0), \
+     inode(integer, list(itree)) -> constr(1)].\n"
+  in
+  let src2 =
+    prelude "tix2b" ^ decl ^ spend_head_r ^ " :-\n"
+    ^ "    decode_data(Datum, T), sumtree2(T, S), S =:= 6.\n"
+    ^ "sumtree2(ileaf(X), X).\n"
+    ^ "sumtree2(inode(I, Children), S) :-\n"
+    ^ "    foldl_list(step2, Children, 0, S).\n"
+    ^ "step2(I, Elem, A, B) :- sumtree2(Elem, N), B is A + N + I.\n"
+  in
+  let p2 = progs ~filename:"tix2.clog" src2 in
+  let inode n cs = uC 1 [ uI n; uL cs ] in
+  let ileaf n = uC 0 [ uI n ] in
+  check_accept ~label:"captured index ignored, real 0+2+0+3+1=6" p2
+    (ctx ~datum:(inode 0 [ ileaf 2; ileaf 3 ]) ());
+  check_reject ~label:"captured index would give 6, real 5" p2
+    (ctx ~datum:(inode 1 [ ileaf 2; ileaf 2 ]) ());
+  check_accept ~label:"large caller I still ignored" p2
+    (ctx ~datum:(inode 7 [ ileaf 2; ileaf 3 ]) ());
+  (* Closure extra + index together, in a fresh step scope. *)
+  let src3 =
+    prelude "tix3" ^ tree_decl ^ spend_head_r ^ " :-\n"
+    ^ "    decode_data(Datum, T), sumtree3(T, S), S =:= 26.\n"
+    ^ "sumtree3(leaf(X), X).\n"
+    ^ "sumtree3(node(Children), S) :-\n"
+    ^ "    foldl_list(step3(10), Children, 0, S).\n"
+    ^ "step3(K, I, Elem, A, B) :-\n"
+    ^ "    sumtree3(Elem, N), B is A + N + I + K.\n"
+  in
+  let p3 = progs ~filename:"tix3.clog" src3 in
+  check_accept ~label:"fold extra+index 10+2+0+10+3+1=26" p3
+    (ctx ~datum:(node [ leaf 2; leaf 3 ]) ());
+  check_reject ~label:"fold extra+index 25 <> 26" p3
+    (ctx ~datum:(node [ leaf 2; leaf 2 ]) ());
+  (* List-helper route: index matched in the helper's step scope too. *)
+  let src4 =
+    prelude "tix4" ^ tree_decl ^ spend_head_r ^ " :-\n"
+    ^ "    decode_data(Datum, T), sumtree4(T, S), S =:= 6.\n"
+    ^ "sumtree4(leaf(X), X).\n"
+    ^ "sumtree4(node(Children), S) :- sum_kids4(Children, S).\n"
+    ^ "sum_kids4(Children, S) :- foldl_list(step4, Children, 0, S).\n"
+    ^ "step4(I, Elem, A, B) :- sumtree4(Elem, N), B is A + N + I.\n"
+  in
+  let p4 = progs ~filename:"tix4.clog" src4 in
+  check_accept ~label:"helper fold index 2+0+3+1=6" p4
+    (ctx ~datum:(node [ leaf 2; leaf 3 ]) ());
+  check_reject ~label:"helper fold index plain sum 5 <> 6" p4
+    (ctx ~datum:(node [ leaf 2; leaf 2 ]) ())
+
 let suite =
   "clog_wave4b"
   >::: [
@@ -579,6 +725,8 @@ let suite =
          "tree-direct-foldl" >:: test_tree_direct_foldl;
          "tree-negatives" >:: test_tree_negatives;
          "tree-non-tree-in-arg" >:: test_tree_non_tree_in_arg;
+         "tree-field-unification" >:: test_tree_field_unification;
+         "tree-fold-index" >:: test_tree_fold_index;
          "meta-specialization" >:: test_meta;
        ]
 

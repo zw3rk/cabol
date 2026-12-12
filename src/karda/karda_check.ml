@@ -2543,15 +2543,28 @@ and match_list cx xs nil_e cons_e sp : kv =
           (Printf.sprintf "matchList needs a list, got %s" (show_ty lt))
   in
   let le = atomize cx sp le lt in
+  (* Each arm elaborates once, under [collect]: lets hoisted while
+     elaborating the arm expression (atomized call arguments, block
+     bindings) wrap that arm's own result, so they evaluate only when
+     the arm is taken. Elaborating outside [collect] leaked them into
+     the enclosing frame and evaluated the unused arm. *)
   let nil_res, nil_ty =
-    match elab cx nil_e with
-    | KFn ([], body, lsp) -> scalar_closed cx (Block (body, lsp))
+    let kv, lets = collect cx (fun () -> elab cx nil_e) in
+    match kv with
+    | KFn ([], body, lsp) ->
+        let res, rt = scalar_closed cx (Block (body, lsp)) in
+        (wrap_lets lets res, rt)
     | KFn _ ->
         err "KARD-E1014" (span_of nil_e)
           "matchList's nil arm takes no parameters (`{[] ...}` or a plain expression)"
-    | _ -> scalar_closed cx nil_e
+    | v ->
+        let (x, ty), lets2 =
+          collect cx (fun () -> to_scalar cx (span_of nil_e) v)
+        in
+        (wrap_lets (lets2 @ lets) x, ty)
   in
-  match elab cx cons_e with
+  let cons_kv, cons_lets = collect cx (fun () -> elab cx cons_e) in
+  match cons_kv with
   | KFn ([ hp; tp ], body, lsp) ->
       let hv = fresh cx hp and tv = fresh cx tp in
       let tail_ty =
@@ -2567,6 +2580,7 @@ and match_list cx xs nil_e cons_e sp : kv =
           guards = [] }
       in
       let cons_res, cons_ty = scalar_closed cx' (Block (body, lsp)) in
+      let cons_res = wrap_lets cons_lets cons_res in
       if not (IR.equal_ty nil_ty cons_ty) then
         err "KARD-E1020" sp
           (Printf.sprintf "matchList arms disagree: %s vs %s"

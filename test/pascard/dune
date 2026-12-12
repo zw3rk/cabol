@@ -11,9 +11,9 @@
 
 (tests
  (names test_pascard_cu005 test_pascard_purposes test_pascard_params
-   test_pascard_lang test_pascard_unlocks test_pascard_wave3d3 test_pascard_wave3f test_w0_guardrails test_pascard_wave4b2 reg_cons_chain)
+   test_pascard_lang test_pascard_unlocks test_pascard_wave3d3 test_pascard_wave3f test_w0_guardrails test_pascard_wave4b2 reg_cons_chain test_pascard_spec_cycle)
  (modules test_pascard_cu005 test_pascard_purposes test_pascard_params
-   test_pascard_lang test_pascard_unlocks test_pascard_wave3d3 test_pascard_wave3f test_w0_guardrails test_pascard_wave4b2 reg_cons_chain)
+   test_pascard_lang test_pascard_unlocks test_pascard_wave3d3 test_pascard_wave3f test_w0_guardrails test_pascard_wave4b2 reg_cons_chain test_pascard_spec_cycle)
  (libraries pascard_test_support cabol.pascard cabol.backend cabol.kernel
    cabol.common cabol.uplc zarith unix ounit2)
  (deps
