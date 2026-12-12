@@ -163,7 +163,9 @@ let contains needle hay =
     2026-11-05), [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4
     roundtrip removals, controller decision lane 60 round 3) and
     [CABOL_DEBUG_DATUMNONE_DISABLE=1] (lane 95 r2 datum-none ignorer
-    dispatch), so the switched HEAD bytes reproduce the pre-delta L37F
+    dispatch) and [CABOL_DEBUG_CONT_MOVE_DISABLE=1] (lane 86
+    single-use continuation move), so the switched HEAD bytes
+    reproduce the pre-delta L37F
     bytes. The L37F side stays unswitched, and every refusal-message pin
     and every other assertion is untouched. The switched artifacts are
     compare-only. The env assignments are threaded per child process
@@ -174,6 +176,7 @@ let head_sw_env =
     "CABOL_DEBUG_D2_DISABLE=1";
     "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1";
     "CABOL_DEBUG_DATUMNONE_DISABLE=1";
+    "CABOL_DEBUG_CONT_MOVE_DISABLE=1";
   ]
 
 let head_sw_args = [ "--unchecked=payload-shape" ]

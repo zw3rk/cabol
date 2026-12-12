@@ -608,8 +608,17 @@ let keep_p4_env = [ "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1" ]
     environment is never mutated. *)
 let no_datumnone_env = [ "CABOL_DEBUG_DATUMNONE_DISABLE=1" ]
 
+(** Continuation-move bisection switch (lane 86):
+    [CABOL_DEBUG_CONT_MOVE_DISABLE=1] disables the single-use
+    continuation move on the HEAD side, restoring the pre-move bytes
+    for the byte-identity comparisons below. Threaded per-run
+    through [run_cli], like the D2 switch above; the test process
+    environment is never mutated. *)
+let no_cont_move_env = [ "CABOL_DEBUG_CONT_MOVE_DISABLE=1" ]
+
 let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
-    ?(no_datumnone = false) ?(extra_args = []) exe source =
+    ?(no_datumnone = false) ?(no_cont_move = false) ?(extra_args = [])
+    exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -626,7 +635,8 @@ let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
                   else [])
                 @ (if no_d2 then no_d2_env else [])
                 @ (if keep_p4 then keep_p4_env else [])
-                @ (if no_datumnone then no_datumnone_env else []))
+                @ (if no_datumnone then no_datumnone_env else [])
+                @ (if no_cont_move then no_cont_move_env else []))
               ([ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
               @ extra_args)
           in
@@ -634,7 +644,8 @@ let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
           else (status, out)))
 
 (* Byte-identity against the BASE compiler: HEAD with totprec, the D2
-   switch, the P4 roundtrip-keep switch, the datum-none switch and the
+   switch, the P4 roundtrip-keep switch, the datum-none switch, the
+   continuation-move switch and the
    narrow payload-shape kill-switch, restoring the pre-lane-48 base
    bytes. Used only where a test asserts byte identity with base; the
    gate-on artifact is exercised elsewhere (check_accept on -O1 output
@@ -644,12 +655,14 @@ let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
    gate-on dispatch. *)
 let cli_compile_o1_sw ?(no_datumnone = false) exe source =
   cli_compile_o1 ~totprec:true ~no_d2:true ~keep_p4:true ~no_datumnone
+    ~no_cont_move:true
     ~extra_args:[ "--unchecked=payload-shape" ] exe source
 
 (* Default optimization level (no -O flag): the invariant test pins
    base outcomes at both -O1 and default, so HEAD must match at both. *)
 let cli_compile_default ?(totprec = false) ?(no_d2 = false)
-    ?(keep_p4 = false) ?(no_datumnone = false) ?(extra_args = []) exe source =
+    ?(keep_p4 = false) ?(no_datumnone = false) ?(no_cont_move = false)
+    ?(extra_args = []) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -665,7 +678,8 @@ let cli_compile_default ?(totprec = false) ?(no_d2 = false)
                 ((if totprec then totprec_env else [])
                 @ (if no_d2 then no_d2_env else [])
                 @ (if keep_p4 then keep_p4_env else [])
-                @ (if no_datumnone then no_datumnone_env else []))
+                @ (if no_datumnone then no_datumnone_env else [])
+                @ (if no_cont_move then no_cont_move_env else []))
               ([ "compile"; path; "-o"; uplc_path ] @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -674,7 +688,8 @@ let cli_compile_default ?(totprec = false) ?(no_d2 = false)
 (* Copybook variant: the source and its COPY book live in one fresh
    directory (COPY resolves next to the source file). *)
 let cli_compile_opt_copybook ?(totprec = false) ?(no_d2 = false)
-    ?(keep_p4 = false) ?(no_datumnone = false) ?(extra_args = []) exe ~opt
+    ?(keep_p4 = false) ?(no_datumnone = false) ?(no_cont_move = false)
+    ?(extra_args = []) exe ~opt
     source ~copy_name ~copy_content =
   let dir =
     Filename.concat (Filename.get_temp_dir_name ())
@@ -708,7 +723,8 @@ let cli_compile_opt_copybook ?(totprec = false) ?(no_d2 = false)
                 ((if totprec then totprec_env else [])
                 @ (if no_d2 then no_d2_env else [])
                 @ (if keep_p4 then keep_p4_env else [])
-                @ (if no_datumnone then no_datumnone_env else []))
+                @ (if no_datumnone then no_datumnone_env else [])
+                @ (if no_cont_move then no_cont_move_env else []))
               ([ "compile"; src_path; "-o"; uplc_path ] @ opt @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -7229,11 +7245,11 @@ let run_inv_cell c _ =
               match c.icopy with
               | None ->
                   cli_compile_o1 ~totprec:true ~no_d2:true ~keep_p4:true
-                    ~no_datumnone:true ~extra_args:no_payload new_exe
-                    source
+                    ~no_datumnone:true ~no_cont_move:true
+                    ~extra_args:no_payload new_exe source
               | Some (copy_name, copy_content) ->
                   cli_compile_opt_copybook ~totprec:true ~no_d2:true
-                    ~keep_p4:true ~no_datumnone:true
+                    ~keep_p4:true ~no_datumnone:true ~no_cont_move:true
                     ~extra_args:no_payload new_exe
                     ~opt:[ "-O"; "1" ] source ~copy_name ~copy_content
             in
@@ -7241,11 +7257,11 @@ let run_inv_cell c _ =
               match c.icopy with
               | None ->
                   cli_compile_default ~totprec:true ~no_d2:true
-                    ~keep_p4:true ~no_datumnone:true
+                    ~keep_p4:true ~no_datumnone:true ~no_cont_move:true
                     ~extra_args:no_payload new_exe source
               | Some (copy_name, copy_content) ->
                   cli_compile_opt_copybook ~totprec:true ~no_d2:true
-                    ~keep_p4:true ~no_datumnone:true
+                    ~keep_p4:true ~no_datumnone:true ~no_cont_move:true
                     ~extra_args:no_payload new_exe ~opt:[]
                     source ~copy_name ~copy_content
             in

@@ -75,6 +75,8 @@ let hook_env = "CABOL_DEBUG_OPERAND_KIND=CURRENT-POLICY-ID,DATUM"
     ([CABOL_DEBUG_UPLC_DISABLE=totprec]), [CABOL_DEBUG_D2_DISABLE=1]
     (lane 57 D2 kind-probe drops) and
     [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4 roundtrip removals),
+    [CABOL_DEBUG_CONT_MOVE_DISABLE=1] (lane 86 single-use
+    continuation move),
     plus [--unchecked=payload-shape] (lane 48 payload-shape gate,
     passed as an argument). Only the HEAD side of an [Identical]
     comparison compiles with the set; every refusal pin and every
@@ -86,6 +88,7 @@ let head_sw_env =
     "CABOL_DEBUG_UPLC_DISABLE=totprec";
     "CABOL_DEBUG_D2_DISABLE=1";
     "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1";
+    "CABOL_DEBUG_CONT_MOVE_DISABLE=1";
   ]
 
 let head_sw_args = [ "--unchecked=payload-shape" ]
