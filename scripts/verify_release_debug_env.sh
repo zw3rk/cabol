@@ -107,15 +107,15 @@ fi
 # boundary excludes external tools. Every command runs with cwd in a fresh
 # directory and a RELATIVE -o path so no absolute path leaks into
 # diagnostics; all files left in the directory are hashed.
-# Modes: compile-o (compile FIXTURE -o out.uplc) or adabasic-contract.
+# The four open-world CLIs accept the same compile verb. Use standalone
+# spending contracts with no deployment parameters.
 declare -a CASES=(
   "cabol|cabol.dev|compile-o|test/fixtures/ep_purpose/fc01_spending.cabol"
-  "pascard|pascard_main.dev|compile-o|examples/pascard/canonical_claim_v2.pascard"
-  "karda|karda_main.dev|compile-o|test/family/locked_fc01/family_vesting_claim.karda"
-  "cardalog|cardalog_main.dev|compile-o|test/cardalog/fixtures/lc2_bounded_auth.clog"
-  "adabasic|adabasic_main.dev|adabasic-contract|examples/adabasic/identity/vesting_fc01.abas"
+  "pascard|pascard_main.dev|compile-o|comparison/v3-bench/contracts/pascard/vesting.pascard"
+  "karda|karda_main.dev|compile-o|comparison/v3-bench/contracts/karda/vesting.karda"
+  "cardalog|cardalog_main.dev|compile-o|comparison/v3-bench/contracts/cardalog/vesting.clog"
+  "adabasic|adabasic_main.dev|compile-o|comparison/v3-bench/contracts/adabasic/vesting.abas"
 )
-ADABASIC_BENEFICIARY="$(printf '1%.0s' $(seq 56))"
 
 # Witness knobs: must observably fire in dev on the accept fixture.
 # CONT_STATS=1 appends cont-stats diagnostics to stderr on any successful
@@ -129,12 +129,7 @@ run_case() {
   mkdir -p "$outdir"
   local bin="$bindir/$exefile"
   local code=0
-  if [ "$mode" = "adabasic-contract" ]; then
-    set -- contract compile "$ROOT/$fixture" --validator Vesting \
-      --beneficiary-hex "$ADABASIC_BENEFICIARY" --deadline 100 -o out.uplc
-  else
-    set -- compile "$ROOT/$fixture" -o out.uplc
-  fi
+  set -- compile "$ROOT/$fixture" -o out.uplc
   if [ "$knob" = "-" ]; then
     (cd "$outdir" && timeout "$RUN_TIMEOUT" "$bin" "$@" >stdout 2>stderr) || code=$?
   else
