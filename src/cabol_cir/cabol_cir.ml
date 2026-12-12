@@ -331,6 +331,8 @@ let rec stmt_writes (s : statement) : string list =
   | PerformStmt p -> perform_writes p
   | SetStmt (SetIndex (n, _)) -> [ upper n ]
   | SetStmt (SetCondition (n, _)) -> [ upper n ]
+  | InspectStmt r -> [ upper r.tallying ]
+  | InspectReplacingStmt r -> [ upper r.target ]
   | _ -> []
 
 and perform_writes (p : perform_stmt) : string list =
@@ -440,6 +442,29 @@ let rec cond_reads (c : condition node) : string list =
   | CondContainsOp (a, op) -> upper a :: operand_reads op
   | CondIn (op, a) -> upper a :: operand_reads op
 
+let rec assert_type_reads (a : assert_type) : string list =
+  match a with
+  | AssertWithReason (inner, _) -> assert_type_reads inner
+  | AssertOutputHasValue (_, id) | AssertOutputAtScriptHash (_, id)
+  | AssertOutputHasDatum (_, id) | AssertOutputMatches (_, id)
+  | AssertMintedValue id | AssertTxInputAtScriptHash id -> [ upper id ]
+  | AssertOutputDatumConstr (_, _, ops) -> List.concat_map operand_reads ops
+  | AssertOutputDatumFrom (_, src, repls) ->
+      upper src :: List.concat_map (fun r -> operand_reads r.replace_value) repls
+  | AssertContinuingOutput (_, id, clauses) ->
+      upper id
+      :: List.concat_map
+           (fun c ->
+             match c with
+             | ContinuingCount op -> operand_reads op
+             | ContinuingDatumConstr (_, ops) -> List.concat_map operand_reads ops
+             | ContinuingDatumFrom (src, repls) ->
+                 upper src
+                 :: List.concat_map (fun r -> operand_reads r.replace_value) repls
+             | ContinuingValue (p, nm, v) ->
+                 operand_reads p @ operand_reads nm @ operand_reads v)
+           clauses
+
 let rec stmts_reads (ss : statement node list) : string list =
   List.concat_map (fun (n : statement node) -> stmt_reads n.node) ss
 
@@ -480,6 +505,13 @@ and stmt_reads (s : statement) : string list =
   | ValidateStmt (ValidateRangeEndAfter id) -> [ upper id ]
   | ValidateStmt (ValidateSignatureThreshold r) ->
       List.map upper r.threshold_signers @ operand_reads r.threshold_at_least
+  | AssertStmt a -> assert_type_reads a
+  | InspectStmt { target; tallying = _; for_what } ->
+      upper target
+      :: (match for_what with
+          | InspectIdentifier id | InspectAnyAsset id | InspectAll id -> [ upper id ])
+  | InspectReplacingStmt { target; search; replacement; _ } ->
+      upper target :: operand_reads search @ operand_reads replacement
   | _ -> []
 
 and perform_reads (p : perform_stmt) : string list =
@@ -1484,6 +1516,22 @@ let select_value (ctx : ctx) (name : string) (sp : IR.span) (loc : Ast.loc) : ov
       { oexpr = IR.EBytes (hex_bytes_of_string loc lit, sp); oty = IR.THash28; oscale = 0 }
   | Some (SelectBytes (_, _, lit)) ->
       { oexpr = IR.EBytes (Bytes.of_string lit, sp); oty = IR.TBytes; oscale = 0 }
+  | Some (SelectUtxo (_, lit)) ->
+      (* UTXO-REFERENCE "<32-byte tx hash hex>#<index>": the TxOutRef
+         Data [Constr 0 [B hash, I index]] the legacy SELECT binds. *)
+      (match String.split_on_char '#' lit with
+       | [ hx; idx ] -> (
+           match int_of_string_opt idx with
+           | Some i ->
+               let nil = IR.EListNil (IR.TOpaqueData, sp) in
+               let fields =
+                 IR.EListCons (IR.EUnop (IR.BData, IR.EBytes (hex_bytes_of_string loc hx, sp), sp),
+                   IR.EListCons (IR.EUnop (IR.IData, IR.EInt (Z.of_int i, sp), sp), nil, sp), sp)
+               in
+               { oexpr = IR.EBinop (IR.ConstrData, IR.EInt (Z.zero, sp), fields, sp);
+                 oty = IR.TOpaqueData; oscale = 0 }
+           | None -> fallback loc "malformed UTXO-REFERENCE index in SELECT")
+       | _ -> fallback loc "malformed UTXO-REFERENCE in SELECT")
   | Some (SelectData (_, lit)) ->
       { oexpr = IR.EUnop (IR.BData, IR.EBytes (Bytes.of_string lit, sp), sp);
         oty = IR.TOpaqueData; oscale = 0 }
@@ -3085,6 +3133,434 @@ let fence_ss (env : env) (result_ty : IR.ty) (kind : IR.time_fence)
   let sp = sp_of loc in
   require_ss env result_ty (IR.EFence (kind, as_int_value deadline 0 loc, sp)) msg loc cont
 
+(* ASSERT lowering: legacy Transform_validate semantics on typed
+   Cardano_ir projections. A false condition rejects with the legacy
+   failure message (or the WITH REASON literal). *)
+
+let lift_id_data (env : env) (id : string) (loc : Ast.loc) : IR.expr =
+  let sp = sp_of loc in
+  let v = ident_value env id loc in
+  data_of_oval v sp
+
+let with_output_at (sp : IR.span) (result_ty : IR.ty) (n : int) (msg : string)
+    (f : IR.expr -> IR.expr) : IR.expr =
+  with_option sp result_ty
+    (IR.EListAt (IR.ETxOutputs sp, IR.EInt (Z.of_int n, sp), sp))
+    IR.TOpaqueData msg f
+
+let hash_bytes_of (env : env) (id : string) (loc : Ast.loc) : IR.expr =
+  let sp = sp_of loc in
+  ignore env;
+  let v = ident_value env id loc in
+  if IR.is_bytes_like v.oty || v.oty = IR.TOpaqueData then as_bytes_expr sp v
+  else fallback loc (Printf.sprintf "ASSERT script-hash %s is not a byte value" id)
+
+let datum_eq_cond (sp : IR.span) (out : IR.expr) (expected_data : IR.expr) : IR.expr =
+  (* Legacy unwraps the Maybe datum to its stored Data: an inline
+     datum compares as-is; an output-datum-hash compares its hash. *)
+  IR.EIf (IR.ETxOutProj (IR.OutHasInlineDatum, out, sp),
+    IR.EBinop (IR.Eq, IR.ETxOutProj (IR.OutInlineDatum, out, sp), expected_data, sp),
+    IR.EBinop (IR.Eq,
+      IR.EUnop (IR.BData, IR.ETxOutProj (IR.OutDatumHash, out, sp), sp), expected_data, sp),
+    sp)
+
+let output_pays_script_ss (env : env) (result_ty : IR.ty) (n : int)
+    (hash_e : IR.expr) (msg : string) (loc : Ast.loc) (cont : env -> IR.expr) :
+    IR.expr =
+  let sp = sp_of loc in
+  with_output_at sp result_ty n msg (fun out ->
+    require_ss env result_ty
+      (IR.ETxOutProj (IR.OutPaysScript hash_e, out, sp)) msg loc cont)
+
+let int_operand_expr (env : env) (op : operand) (loc : Ast.loc) : IR.expr =
+  let sp = sp_of loc in
+  let v = operand_value env op loc in
+  if v.oty = IR.TOpaqueData then IR.EUnop (IR.UnIData, v.oexpr, sp)
+  else as_int_value v 0 loc
+
+let is_empty_literal_op (op : operand) : bool =
+  match op with OpLiteral s -> String.length s = 0 | _ -> false
+
+let assert_datum_from_fields (env : env) (source : string)
+    (repls : datum_replacement list) (loc : Ast.loc) : operand list =
+  let find_subs entries name =
+    let rec find_in es =
+      List.find_map
+        (fun (e : data_entry node) ->
+          match e.node with
+          | DataDescription d when same_name d.name name -> Some d.subordinates
+          | DataDescription d -> find_in d.subordinates
+          | ConditionName _ -> None)
+        es
+    in
+    find_in entries
+  in
+  let ctx = env.ctx in
+  let entries =
+    match List.find_opt (fun (nm, _, _) -> same_name nm source) ctx.prog.data.node.linkage_records with
+    | Some (_, _, es) -> Some es
+    | None -> (
+        match find_subs ctx.prog.data.node.working_storage source with
+        | Some _ as s -> s
+        | None ->
+            List.find_map (fun (_, _, es) -> find_subs es source)
+              ctx.prog.data.node.linkage_records)
+  in
+  let entries =
+    match entries with
+    | Some es -> es
+    | None ->
+        fallback loc
+          (Printf.sprintf "ASSERT OUTPUT HAS-DATUM FROM %s: source record not found" source)
+  in
+  let rec leaves es =
+    List.concat_map
+      (fun (e : data_entry node) ->
+        match e.node with
+        | DataDescription d ->
+            if List.exists (fun c -> match c.node with DataDescription _ -> true | ConditionName _ -> false) d.subordinates
+            then leaves d.subordinates else [ d.name ]
+        | ConditionName _ -> [])
+      es
+  in
+  let lvs = leaves entries in
+  if lvs = [] then
+    fallback loc
+      (Printf.sprintf "ASSERT OUTPUT HAS-DATUM FROM %s: source record has no leaf fields" source);
+  List.iter
+    (fun r ->
+      let ms = List.filter (fun f -> same_name f r.replace_field) lvs in
+      if List.length ms > 1 then
+        fallback loc
+          (Printf.sprintf "ASSERT OUTPUT HAS-DATUM FROM %s: duplicate replacement for %s" source r.replace_field);
+      if ms = [] then
+        fallback loc
+          (Printf.sprintf "ASSERT OUTPUT HAS-DATUM FROM %s: replacement field %s not found" source r.replace_field))
+    repls;
+  List.map
+    (fun f ->
+      match List.find_opt (fun r -> same_name r.replace_field f) repls with
+      | Some r -> r.replace_value
+      | None -> OpQualified (f, source))
+    lvs
+
+let rec assert_ss (env : env) (result_ty : IR.ty) (reason : string option)
+    (atype : assert_type) (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
+  let sp = sp_of loc in
+  let fail default = match reason with Some m -> m | None -> default in
+  match atype with
+  | AssertWithReason (inner, msg) -> assert_ss env result_ty (Some msg) inner loc cont
+  | AssertOutputHasValue (n, id) ->
+      let msg = fail (Printf.sprintf "ASSERT OUTPUT %d HAS VALUE %s failed" n id) in
+      let expd = lift_id_data env id loc in
+      with_output_at sp result_ty n msg (fun out ->
+        let actual = encode_data (IR.ETxOutProj (IR.OutValueData, out, sp)) IR.value_ty sp in
+        require_ss env result_ty (IR.EBinop (IR.Eq, actual, expd, sp)) msg loc cont)
+  | AssertOutputHasDatum (n, id) ->
+      let msg = fail (Printf.sprintf "ASSERT OUTPUT %d HAS DATUM %s failed" n id) in
+      let expd = lift_id_data env id loc in
+      with_output_at sp result_ty n msg (fun out ->
+        require_ss env result_ty (datum_eq_cond sp out expd) msg loc cont)
+  | AssertOutputDatumConstr (n, tag, ops) ->
+      let msg =
+        fail (Printf.sprintf "internal output datum constructor assertion failed for output %d tag %d" n tag)
+      in
+      let nil = IR.EListNil (IR.TOpaqueData, sp) in
+      let fields =
+        List.fold_right
+          (fun op acc ->
+            let v = operand_value env op loc in
+            IR.EListCons (data_of_oval v sp, acc, sp))
+          ops nil
+      in
+      let expd = IR.EBinop (IR.ConstrData, IR.EInt (Z.of_int tag, sp), fields, sp) in
+      with_output_at sp result_ty n msg (fun out ->
+        require_ss env result_ty (datum_eq_cond sp out expd) msg loc cont)
+  | AssertOutputDatumFrom (n, source, repls) ->
+      let fields = assert_datum_from_fields env source repls loc in
+      let msg =
+        fail (Printf.sprintf "ASSERT OUTPUT %d HAS-DATUM FROM %s failed" n source)
+      in
+      assert_ss env result_ty (Some msg) (AssertOutputDatumConstr (n, 0, fields)) loc cont
+  | AssertOutputMatches (n, id) ->
+      let msg = fail (Printf.sprintf "ASSERT OUTPUT %d MATCHES %s failed" n id) in
+      let expd = lift_id_data env id loc in
+      with_output_at sp result_ty n msg (fun out ->
+        require_ss env result_ty (IR.EBinop (IR.Eq, out, expd, sp)) msg loc cont)
+  | AssertMintedValue id ->
+      let msg = fail (Printf.sprintf "ASSERT MINTED VALUE %s failed" id) in
+      let expd = lift_id_data env id loc in
+      let actual = encode_data (IR.ETxMintData sp) IR.value_ty sp in
+      require_ss env result_ty (IR.EBinop (IR.Eq, actual, expd, sp)) msg loc cont
+  | AssertOutputAtScriptHash (n, id) ->
+      let msg = fail (Printf.sprintf "ASSERT OUTPUT %d AT SCRIPT-HASH %s failed" n id) in
+      output_pays_script_ss env result_ty n (hash_bytes_of env id loc) msg loc cont
+  | AssertTxInputAtScriptHash id ->
+      let msg = fail (Printf.sprintf "ASSERT TX-INPUT AT SCRIPT-HASH %s failed" id) in
+      let hash_e = hash_bytes_of env id loc in
+      let cnt =
+        fold_ledger sp IR.TxInputs IR.TOpaqueData (fun elem acc ->
+          let pays = IR.ETxInProj (IR.InTxOut (IR.OutPaysScript hash_e), IR.EVar (elem, sp), sp) in
+          IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp))
+      in
+      require_ss env result_ty (IR.EBinop (IR.Gt, cnt, IR.EInt (Z.zero, sp), sp)) msg loc cont
+  | AssertContinuingOutput (n, id, clauses) ->
+      let hash_e = hash_bytes_of env id loc in
+      let at_msg = fail (Printf.sprintf "ASSERT OUTPUT %d AT SCRIPT-HASH %s failed" n id) in
+      let clause_cont (c : continuing_assert_clause) (next : env -> IR.expr) : env -> IR.expr =
+        fun e ->
+        match c with
+        | ContinuingCount expected ->
+            let cnt =
+              fold_ledger sp IR.TxOutputs IR.TOpaqueData (fun elem acc ->
+                let pays = IR.ETxOutProj (IR.OutPaysScript hash_e, IR.EVar (elem, sp), sp) in
+                IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp))
+            in
+            require_ss e result_ty
+              (IR.EBinop (IR.Eq, cnt, int_operand_expr e expected loc, sp))
+              (fail (Printf.sprintf "ASSERT CONTINUING OUTPUT %d COUNT failed" n)) loc next
+        | ContinuingDatumConstr (tag, ops) ->
+            assert_ss e result_ty reason (AssertOutputDatumConstr (n, tag, ops)) loc next
+        | ContinuingDatumFrom (source, repls) ->
+            assert_ss e result_ty reason (AssertOutputDatumFrom (n, source, repls)) loc next
+        | ContinuingValue (pol, nm, expected) ->
+            let msg = fail (Printf.sprintf "ASSERT CONTINUING OUTPUT %d HAS-VALUE failed" n) in
+            with_output_at sp result_ty n msg (fun out ->
+              let amt =
+                if is_empty_literal_op pol && is_empty_literal_op nm then
+                  IR.ETxOutProj (IR.OutLovelace, out, sp)
+                else
+                  let pv = operand_value e pol loc and nv = operand_value e nm loc in
+                  IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pv; token = as_bytes_expr sp nv }, out, sp)
+              in
+              require_ss e result_ty
+                (IR.EBinop (IR.Eq, amt, int_operand_expr e expected loc, sp)) msg loc next)
+      in
+      let chain = List.fold_right clause_cont clauses cont in
+      output_pays_script_ss env result_ty n hash_e at_msg loc chain
+
+(* INSPECT lowering. Legacy Transform_validate counts Data elements
+   of the iterated list (projecting a SELECT UTXO-REFERENCE needle to
+   TxOutRef field 0 of each TxInInfo element, and counting mint assets
+   under a policy for ANY ASSET regardless of the named target). *)
+
+let tally_assign_ss (env : env) (tallying : string) (count_e : IR.expr)
+    (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
+  (* Legacy [lookup_var] binds an undeclared tallying counter as a
+     fresh local; mirror that unless the name denotes a LINKAGE item
+     (assign_ss then refuses, matching the legacy write check). *)
+  let env =
+    if find_ws env.ctx tallying = None && find_alias env.ctx tallying = None
+       && vals_lookup env tallying = None
+       && not (List.exists (fun (n, _) -> same_name n tallying) env.ctx.prog.script_parameters)
+       && (match select_literal env.ctx tallying with Some _ -> false | None -> true)
+       && not (same_name tallying "CURRENT-POLICY-ID")
+    then
+      match (try Some (resolve_linkage env.ctx [ tallying ] loc) with _ -> None) with
+      | Some _ -> env (* LINKAGE-denoting: let assign_ss refuse *)
+      | None -> vals_set env tallying (IR.EInt (Z.zero, sp_of loc), IR.TInt, 0)
+    else env
+  in
+  assign_ss env (OpIdentifier tallying)
+    { oexpr = count_e; oty = IR.TInt; oscale = 0 } loc cont
+
+let elem_eq_for_inspect (sp : IR.span) (elem_e : IR.expr) (elem_ty : IR.ty)
+    (needle : oval) (loc : Ast.loc) : IR.expr =
+  if elem_ty = IR.TOpaqueData then
+    IR.EBinop (IR.Eq, elem_e, data_of_oval needle sp, sp)
+  else if IR.is_bytes_like elem_ty && IR.is_bytes_like needle.oty then
+    IR.EBinop (IR.Eq, elem_e, coerce_bytes_to sp needle.oexpr needle.oty elem_ty, sp)
+  else if IR.is_int_like elem_ty && IR.is_int_like needle.oty then begin
+    let s = max needle.oscale 0 in
+    IR.EBinop (IR.Eq, elem_e, rescale_int needle.oexpr needle.oscale s sp, sp)
+  end else if elem_ty = IR.TBool && needle.oty = IR.TBool then
+    IR.EBinop (IR.Eq, elem_e, needle.oexpr, sp)
+  else fallback loc "INSPECT needle type does not match the inspected list element type"
+
+let inspect_bytes_count_ss (env : env) (result_ty : IR.ty) (src_e : IR.expr)
+    (needle_e : IR.expr) (tallying : string) (loc : Ast.loc)
+    (cont : env -> IR.expr) : IR.expr =
+  let sp = sp_of loc in
+  ignore result_ty;
+  let srcv = fresh "ins_src" and ndv = fresh "ins_ndl" in
+  let slenv = fresh "ins_slen" and plenv = fresh "ins_plen" in
+  let acc = fresh "ins_acc" and idxv = fresh "ins_i" in
+  let window = IR.ETernop (IR.SliceBytes, IR.EVar (idxv, sp), IR.EVar (plenv, sp), IR.EVar (srcv, sp), sp) in
+  let body =
+    IR.EIf (IR.EBinop (IR.Eq, window, IR.EVar (ndv, sp), sp),
+      IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp),
+      IR.EVar (acc, sp), sp)
+  in
+  let hi =
+    IR.EBinop (IR.Add,
+      IR.EBinop (IR.Sub, IR.EVar (slenv, sp), IR.EVar (plenv, sp), sp),
+      IR.EInt (Z.one, sp), sp)
+  in
+  let loop =
+    IR.EForRange ({ IR.for_lo = IR.EInt (Z.zero, sp); IR.for_hi = hi;
+                    IR.for_bound = IR.max_for_range_bound;
+                    IR.for_acc_ty = IR.TInt;
+                    IR.for_acc_init = IR.EInt (Z.zero, sp);
+                    IR.for_acc = acc; IR.for_index = idxv; IR.for_stop = None; IR.for_body = body }, sp)
+  in
+  let guarded =
+    IR.EIf (IR.EBinop (IR.Gt, IR.EVar (plenv, sp), IR.EInt (Z.zero, sp), sp),
+      loop, IR.EReject (IR.TInt, "CBL-CIR: INSPECT empty needle", sp), sp)
+  in
+  IR.ELet (srcv, IR.TBytes, src_e,
+    IR.ELet (ndv, IR.TBytes, needle_e,
+      IR.ELet (slenv, IR.TInt, IR.EUnop (IR.ByteLength, IR.EVar (srcv, sp), sp),
+        IR.ELet (plenv, IR.TInt, IR.EUnop (IR.ByteLength, IR.EVar (ndv, sp), sp),
+          tally_assign_ss env tallying guarded loc cont, sp), sp), sp), sp)
+
+let inspect_ss (env : env) (result_ty : IR.ty) (target : string)
+    (tallying : string) (for_what : inspect_for) (loc : Ast.loc)
+    (cont : env -> IR.expr) : IR.expr =
+  let sp = sp_of loc in
+  match for_what with
+  | InspectAnyAsset id ->
+      (* Legacy ignores [target]: count distinct minted assets under
+         policy [id] in the tx mint Value. *)
+      let pol = ident_value env id loc in
+      let v = fresh "tokens" in
+      let inner = IR.TMap { key = IR.TBytes; value = IR.TInt } in
+      let lookup = IR.EMapLookup (IR.ETxMintData sp, as_tbytes sp pol, sp) in
+      let count = IR.EListLen (IR.EMapKeys (IR.EVar (v, sp), sp), sp) in
+      let e = IR.EMatchVariant (lookup,
+        [ { IR.arm_tag = 0; binders = [ (v, inner) ]; arm_body = count };
+          { IR.arm_tag = 1; binders = []; arm_body = IR.EInt (Z.zero, sp) } ], sp) in
+      tally_assign_ss env tallying e loc cont
+  | InspectIdentifier id | InspectAll id as fw ->
+      let is_all = match fw with InspectAll _ -> true | _ -> false in
+      let needle = ident_value env id loc in
+      let tv = ident_value env target loc in
+      if IR.is_bytes_like tv.oty then begin
+        if not (IR.is_bytes_like needle.oty) then
+          fallback loc "INSPECT over a byte target with a non-byte needle"
+        else
+          inspect_bytes_count_ss env result_ty
+            (coerce_bytes_to sp tv.oexpr tv.oty IR.TBytes)
+            (coerce_bytes_to sp needle.oexpr needle.oty IR.TBytes)
+            tallying loc cont
+      end else begin
+        let list_e, elem_ty =
+          match tv.oty with
+          | IR.TList et -> (tv.oexpr, et)
+          | IR.TOpaqueData -> (tv.oexpr, IR.TOpaqueData)
+          | _ -> fallback loc "INSPECT target is not a list or byte value"
+        in
+        let project_ref =
+          (not is_all)
+          && (match select_literal env.ctx id with
+              | Some (SelectUtxo _) -> true | _ -> false)
+        in
+        let count =
+          let acc = fresh "insp_acc" and elem = fresh "insp_el" and idxv = fresh "insp_i" in
+          let eq_e =
+            if project_ref then
+              IR.EBinop (IR.Eq,
+                IR.ETxInProj (IR.InOutRef, IR.EVar (elem, sp), sp),
+                data_of_oval needle sp, sp)
+            else elem_eq_for_inspect sp (IR.EVar (elem, sp)) elem_ty needle loc
+          in
+          IR.EFold ({ IR.fold_coll = IR.UserList list_e; IR.fold_acc_ty = IR.TInt;
+                      IR.fold_acc_init = IR.EInt (Z.zero, sp);
+                      IR.fold_acc = acc; IR.fold_elem = elem;
+                      IR.fold_index = idxv; IR.fold_pred = None;
+                      IR.fold_body = IR.EIf (eq_e,
+                        IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp),
+                        IR.EVar (acc, sp), sp) }, sp)
+        in
+        tally_assign_ss env tallying count loc cont
+      end
+
+let inspect_replacing_ss (env : env) (result_ty : IR.ty) (target : string)
+    (replacing : inspect_replacing) (search : operand) (replacement : operand)
+    (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
+  let sp = sp_of loc in
+  let tv = ident_value env target loc in
+  if not (IR.is_bytes_like tv.oty) then
+    fallback loc "INSPECT REPLACING target is not a byte value";
+  let sv = operand_value env search loc in
+  let rv = operand_value env replacement loc in
+  if not (IR.is_bytes_like sv.oty && IR.is_bytes_like rv.oty) then
+    fallback loc "INSPECT REPLACING operands must be byte values";
+  let srcv = fresh "rep_src" and srchv = fresh "rep_srch" and replv = fresh "rep_repl" in
+  let slenv = fresh "rep_slen" and plenv = fresh "rep_plen" in
+  let acc = fresh "rep_acc" and idxv = fresh "rep_i" in
+  (* State record: (pos, done, result). Each bounded iteration either
+     consumes input, finishes the tail, or is inert once done, so
+     [src_len] trips always suffice. *)
+  let state_ty =
+    IR.TRecord { name = "CBREPL"; constr_tag = 0; arity = IR.Exact_arity;
+                 fields = [ ("pos", IR.TInt); ("done", IR.TBool); ("res", IR.TBytes) ] }
+  in
+  let mkstate pos done_e res =
+    IR.EMakeRecord (state_ty, [ pos; done_e; res ], sp)
+  in
+  let pos_e = IR.EProject (IR.EVar (acc, sp), 0, sp) in
+  let done_e = IR.EProject (IR.EVar (acc, sp), 1, sp) in
+  let res_e = IR.EProject (IR.EVar (acc, sp), 2, sp) in
+  let src_e = IR.EVar (srcv, sp) and pat_e = IR.EVar (plenv, sp) in
+  let slen_e = IR.EVar (slenv, sp) and repl_e = IR.EVar (replv, sp) in
+  let tail_at p = IR.ETernop (IR.SliceBytes, p, IR.EBinop (IR.Sub, slen_e, p, sp), src_e, sp) in
+  let append a b = IR.EBinop (IR.AppendBytes, a, b, sp) in
+  let finish_at p res = mkstate p (IR.EBool (true, sp)) res in
+  let match_step =
+    let np = IR.EBinop (IR.Add, pos_e, pat_e, sp) in
+    let nres = append res_e repl_e in
+    match replacing with
+    | ReplacingAll -> mkstate np (IR.EBool (false, sp)) nres
+    | ReplacingFirst | ReplacingLeading -> finish_at np (append nres (tail_at np))
+  in
+  let nomatch_step =
+    mkstate (IR.EBinop (IR.Add, pos_e, IR.EInt (Z.one, sp), sp)) (IR.EBool (false, sp))
+      (append res_e (IR.ETernop (IR.SliceBytes, pos_e, IR.EInt (Z.one, sp), src_e, sp)))
+  in
+  let enough_body =
+    let window = IR.ETernop (IR.SliceBytes, pos_e, pat_e, src_e, sp) in
+    IR.EIf (IR.EBinop (IR.Eq, window, IR.EVar (srchv, sp), sp), match_step, nomatch_step, sp)
+  in
+  let body_inner =
+    IR.EIf (IR.EBinop (IR.Lt, IR.EBinop (IR.Sub, slen_e, pos_e, sp), pat_e, sp),
+      finish_at pos_e (append res_e (tail_at pos_e)), enough_body, sp)
+  in
+  let body =
+    let non_done =
+      match replacing with
+      | ReplacingLeading ->
+          IR.EIf (IR.EBinop (IR.Gt, pos_e, IR.EInt (Z.zero, sp), sp),
+            finish_at pos_e (append res_e (tail_at pos_e)), body_inner, sp)
+      | _ -> body_inner
+    in
+    IR.EIf (done_e, IR.EVar (acc, sp), non_done, sp)
+  in
+  (* [idxv] only bounds the trips; the state machine drives progress. *)
+  ignore idxv;
+  let loop =
+    IR.EForRange ({ IR.for_lo = IR.EInt (Z.zero, sp); IR.for_hi = slen_e;
+                    IR.for_bound = IR.max_for_range_bound;
+                    IR.for_acc_ty = state_ty;
+                    IR.for_acc_init = mkstate (IR.EInt (Z.zero, sp)) (IR.EBool (false, sp)) (IR.EBytes (Bytes.empty, sp));
+                    IR.for_acc = acc; IR.for_index = idxv; IR.for_stop = None; IR.for_body = body }, sp)
+  in
+  let assign_result =
+    let rv2 = fresh "rep_out" in
+    IR.ELet (rv2, IR.TBytes, IR.EProject (loop, 2, sp),
+      assign_ss env (OpIdentifier target)
+        { oexpr = IR.EVar (rv2, sp); oty = IR.TBytes; oscale = 0 } loc cont, sp)
+  in
+  let guarded =
+    IR.EIf (IR.EBinop (IR.Gt, pat_e, IR.EInt (Z.zero, sp), sp), assign_result,
+      IR.EReject (result_ty, "CBL-CIR: INSPECT REPLACING empty search pattern", sp), sp)
+  in
+  IR.ELet (srcv, IR.TBytes, coerce_bytes_to sp tv.oexpr tv.oty IR.TBytes,
+    IR.ELet (srchv, IR.TBytes, coerce_bytes_to sp sv.oexpr sv.oty IR.TBytes,
+      IR.ELet (replv, IR.TBytes, coerce_bytes_to sp rv.oexpr rv.oty IR.TBytes,
+        IR.ELet (slenv, IR.TInt, IR.EUnop (IR.ByteLength, IR.EVar (srcv, sp), sp),
+          IR.ELet (plenv, IR.TInt, IR.EUnop (IR.ByteLength, IR.EVar (srchv, sp), sp),
+            guarded, sp), sp), sp), sp), sp)
+
 let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
     (dest : operand) (loc : Ast.loc) (rounded : bool)
     (on_err : statement node list option) (cont : env -> IR.expr) : IR.expr =
@@ -3450,7 +3926,7 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
                    (IR.EBinop (IR.Gte, IR.EVar (lv, sp), need_e, sp))
                    "CBL-CIR: signature threshold not met" loc cont, sp)
       end
-  | AssertStmt _ -> fallback loc "ASSERT statement"
+  | AssertStmt a -> assert_ss env result_ty None a loc cont
   | RejectStmt msg ->
       IR.EReject (result_ty, (match msg with Some m -> m | None -> "REJECT"), sp)
   | RejectTransactionStmt r ->
@@ -3479,8 +3955,10 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
   | ContinueStmt -> cont env
   | StringStmt _ -> fallback loc "STRING statement"
   | UnstringStmt _ -> fallback loc "UNSTRING statement"
-  | InspectStmt _ -> fallback loc "INSPECT statement"
-  | InspectReplacingStmt _ -> fallback loc "INSPECT REPLACING statement"
+  | InspectStmt { target; tallying; for_what } ->
+      inspect_ss env result_ty target tallying for_what loc cont
+  | InspectReplacingStmt { target; replacing; search; replacement } ->
+      inspect_replacing_ss env result_ty target replacing search replacement loc cont
   | SetStmt _ -> fallback loc "SET statement"
   | SearchStmt _ -> fallback loc "SEARCH statement"
   | ExitPerformStmt -> fallback loc "EXIT PERFORM"
