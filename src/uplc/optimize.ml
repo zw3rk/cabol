@@ -4694,6 +4694,8 @@ let factor_all_entries ?(zvalid = ExactNameSet.empty) rec_set trackable
     only for the justified structural case, never a fallback for a
     poisoned trackable count). *)
 let factor_analyze_multiplicity facts rec_set core bound_of =
+  let time name f = Cabol_common.Phase_timings.with_pass ~round:0 name f in
+  let timed_iter name f xs = time name (fun () -> List.iter f xs) in
   let cap = 1_000_000_000_000 in
   let mul_capped a b =
     if a = 0 || b = 0 then Some 0
@@ -4712,17 +4714,20 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
      per-body count exists); loop sites through them are handled by
      [zinfo] below, and everything they reach keeps the round-5
      unresolvable-receiver treatment. *)
-  let zinfo = factor_z_validate_all facts core in
+  let zinfo = time "multiplicity-z" (fun () ->
+        factor_z_validate_all facts core) in
   let callees =
     List.filter
       (fun (n, _) -> not (ExactNameSet.mem n zinfo.zi_ctors))
-      (factor_callee_table facts rec_set bound_of)
+      (time "multiplicity-callees" (fun () ->
+        factor_callee_table facts rec_set bound_of))
   in
   let lit_params, lit_dups = factor_literal_params core in
   let sites = factor_call_sites core in
   let rows =
-    factor_all_entries ~zvalid:zinfo.zi_valid rec_set trackable lit_params
-      core
+    time "multiplicity-entries" (fun () ->
+        factor_all_entries ~zvalid:zinfo.zi_valid rec_set trackable lit_params
+          core)
   in
   let get_rows n = try List.assoc n rows with Not_found -> [] in
   (* Per-literal receiving (callee, argument index); ambiguous names
@@ -4791,7 +4796,7 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
   let carry_edges = ref [] in
   let derived_edges = ref [] in
   let unknown_names = ref ExactNameSet.empty in
-  List.iter
+  timed_iter "multiplicity-values"
     (fun (a, f) ->
       match f.let_values with
       | [ v ]
@@ -4838,7 +4843,7 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
     | KindStrict -> false
     | _ -> true)
   in
-  List.iter
+  timed_iter "multiplicity-arguments"
     (fun (head, args) ->
       let nargs = List.length args in
       match view head with
@@ -5015,7 +5020,8 @@ let factor_analyze_multiplicity facts rec_set core bound_of =
     else loop (iters + 1) next
   in
   let init = List.map (fun n -> (n, Some 1)) all_names in
-  let entry_map = loop 0 init in
+  let entry_map = time "multiplicity-fixed-point" (fun () ->
+        loop 0 init) in
   let entry_final n =
     match List.assoc_opt n entry_map with
     | Some v -> v
