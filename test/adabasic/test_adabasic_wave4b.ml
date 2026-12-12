@@ -351,6 +351,146 @@ END VALIDATOR|}
 let test_callbacks _ =
   battery "callbacks" callbacks [ ("ok", ctx ()) ] []
 
+(* Review #3: a user FUNCTION whose name matches a generated
+   [<helper>__spec_<n>] (or [<helper>__<viewkind>]) name must not capture
+   dispatch of that specialization, in either call order. The generated
+   identity is keyed by (helper, bound views/callbacks), never by the
+   emitted name alone; the emitted name is disambiguated only when it
+   would alias a declared user name. *)
+let callback_collision_src order =
+  wrap
+    (Printf.sprintf
+       {|
+FUNCTION Double(X AS Integer) AS Integer
+  RETURN X * 2
+END FUNCTION
+
+FUNCTION Apply(X AS Integer, F AS CALLBACK(Integer) AS Integer) AS Integer
+  RETURN F(X)
+END FUNCTION
+
+FUNCTION Apply__spec_0(X AS Integer) AS Integer
+  RETURN X
+END FUNCTION
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM N AS Integer = Ctx.Datum
+%s
+  ACCEPT
+END VALIDATOR|}
+       order)
+
+let test_callback_name_collision _ =
+  (* User identity first, then the specialized call (the review probe):
+     doubling 3 is 6, not 3. *)
+  battery "callback-collision-user-first"
+    (callback_collision_src
+       "  REQUIRE Apply__spec_0(N) = 3\n  REQUIRE Apply(N, AddressOf Double) = 6")
+    [ ("three", ctx ~datum:(uI 3) ()) ]
+    [ ("four", ctx ~datum:(uI 4) ()) ];
+  (* Verbatim review probe shape: both datums reject. *)
+  battery "callback-collision-probe"
+    (callback_collision_src
+       "  REQUIRE Apply__spec_0(N) = 3\n  REQUIRE Apply(N, AddressOf Double) = 3")
+    [] [ ("three", ctx ~datum:(uI 3) ()); ("four", ctx ~datum:(uI 4) ()) ];
+  (* Specialized call first, then the user function: instantiating the
+     specialization must not suppress the user function. *)
+  battery "callback-collision-spec-first"
+    (callback_collision_src
+       "  REQUIRE Apply(N, AddressOf Double) = 6\n  REQUIRE Apply__spec_0(N) = 3")
+    [ ("three", ctx ~datum:(uI 3) ()) ]
+    [ ("four", ctx ~datum:(uI 4) ()) ];
+  (* Renamed control: same program with an ordinary helper name. *)
+  battery "callback-collision-renamed"
+    (wrap {|
+FUNCTION Double(X AS Integer) AS Integer
+  RETURN X * 2
+END FUNCTION
+
+FUNCTION Apply(X AS Integer, F AS CALLBACK(Integer) AS Integer) AS Integer
+  RETURN F(X)
+END FUNCTION
+
+FUNCTION Identity(X AS Integer) AS Integer
+  RETURN X
+END FUNCTION
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM N AS Integer = Ctx.Datum
+  REQUIRE Identity(N) = 3
+  REQUIRE Apply(N, AddressOf Double) = 6
+  ACCEPT
+END VALIDATOR|})
+    [ ("three", ctx ~datum:(uI 3) ()) ]
+    [ ("four", ctx ~datum:(uI 4) ()) ]
+
+(* The same capture through a view specialization suffix
+   ([<helper>__txoutlist]). *)
+let test_view_name_collision _ =
+  let outs =
+    [ txout (addr_pkh seller_b) 5 [] (Some (uI 0));
+      txout (addr_pkh seller_b) 7 [] (Some (uI 0)) ]
+  in
+  battery "view-collision"
+    (wrap {|
+FUNCTION SumOuts(Outs AS TxOutList) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH Out IN Outs
+    Total = Total + Out.Lovelace
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+FUNCTION SumOuts__txoutlist(X AS Integer) AS Integer
+  RETURN X
+END FUNCTION
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM N AS Integer = Ctx.Datum
+  REQUIRE SumOuts__txoutlist(N) = 3
+  REQUIRE SumOuts(Ctx.Outputs) = 12
+  ACCEPT
+END VALIDATOR|})
+    [ ("ok", ctx ~outputs:outs ~datum:(uI 3) ()) ]
+    [ ("wrong-datum", ctx ~outputs:outs ~datum:(uI 4) ());
+      ("wrong-sum", ctx ~outputs:[ txout (addr_pkh seller_b) 5 [] (Some (uI 0)) ]
+                         ~datum:(uI 3) ()) ]
+
+(* Bound-callback identity is unambiguous: swapping two callbacks, and
+   callback-name pairs whose concatenation coincides ([AB,C] vs [A,BC]),
+   dispatch to different specializations. *)
+let test_callback_bound_key _ =
+  battery "callback-bound-key"
+    (wrap {|
+FUNCTION A(X AS Integer) AS Integer
+  RETURN X + 1
+END FUNCTION
+
+FUNCTION AB(X AS Integer) AS Integer
+  RETURN X + 10
+END FUNCTION
+
+FUNCTION BC(X AS Integer) AS Integer
+  RETURN X + 3
+END FUNCTION
+
+FUNCTION C(X AS Integer) AS Integer
+  RETURN X + 4
+END FUNCTION
+
+FUNCTION Pair2(X AS Integer, F AS CALLBACK(Integer) AS Integer, G AS CALLBACK(Integer) AS Integer) AS Integer
+  RETURN F(X) * 100 + G(X)
+END FUNCTION
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  REQUIRE Pair2(0, AddressOf AB, AddressOf C) = 1004
+  REQUIRE Pair2(0, A, BC) = 103
+  REQUIRE Pair2(0, AddressOf C, AddressOf AB) = 410
+  ACCEPT
+END VALIDATOR|})
+    [ ("ok", ctx ()) ]
+    []
+
 (* ---- Guardrails for the new surface ---------------------------------- *)
 
 let test_wave4b_guardrails _ =
@@ -424,6 +564,9 @@ let suite =
          "map-at-withdrawals" >:: test_map_at_withdrawals;
          "fold-tree" >:: test_fold_tree;
          "callbacks" >:: test_callbacks;
+         "callback-name-collision" >:: test_callback_name_collision;
+         "view-name-collision" >:: test_view_name_collision;
+         "callback-bound-key" >:: test_callback_bound_key;
          "wave4b-guardrails" >:: test_wave4b_guardrails;
          "select-list-map-view" >:: test_select_list_map_view;
        ]
