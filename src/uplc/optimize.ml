@@ -3605,7 +3605,7 @@ let factor_peel_params value =
     the site-relative count times that callee's own parameter count
     (fuel-bounded transitive closure); handed anywhere else — or
     deferred under a delay/lambda — it refuses ([None]). *)
-let rec factor_param_inv callees rec_set bound_of fuel visited p body =
+let rec factor_param_inv params_only rec_set bound_of fuel visited p body =
   if fuel <= 0 then None
   else
     let cap = 1_000_000_000_000 in
@@ -3676,13 +3676,13 @@ let rec factor_param_inv callees rec_set bound_of fuel visited p body =
              invocation; inner flows are counted at their own sites. *)
           Some 0
       | Var g -> (
-          match List.assoc_opt g callees with
-          | Some cal when i < List.length cal.cal_params ->
+          match List.assoc_opt g params_only with
+          | Some params when i < List.length params ->
               if List.mem g visited then None
               else
-                let qi, bi = List.nth cal.cal_params i in
+                let qi, bi = List.nth params i in
                 let sub =
-                  factor_param_inv callees rec_set bound_of (fuel - 1)
+                  factor_param_inv params_only rec_set bound_of (fuel - 1)
                     (g :: visited) qi bi
                 in
                 mul_opt mult sub
@@ -3693,10 +3693,10 @@ let rec factor_param_inv callees rec_set bound_of fuel visited p body =
     in
     walk (Some 1) `Plain body
 
-(** Build the callee table: every let-bound name with a single
-    lambda value, with each parameter's invocation count. Invocation
-    counts are memoized per (callee, parameter); cyclic queries answer
-    [None] (refuse). *)
+(** Resolve the parameter spines once. Invocation analysis follows those
+    spines directly, with its own fuel and visited set. It never reads
+    [cal_invs], so constructing the full table again at every parameter
+    only repeats work and does not help detect cycles. *)
 let factor_callee_table facts rec_set bound_of =
   let params_only =
     List.filter_map
@@ -3709,36 +3709,16 @@ let factor_callee_table facts rec_set bound_of =
         | _ -> None)
       facts
   in
-  let memo = Hashtbl.create 16 in
-  let active = ref [] in
-  let rec inv_of n i =
-    match Hashtbl.find_opt memo (n, i) with
-    | Some v -> v
-    | None ->
-        if List.mem (n, i) !active then None
-        else
-          match List.assoc_opt n params_only with
-          | Some params when i < List.length params ->
-              active := (n, i) :: !active;
-              let p, b = List.nth params i in
-              let v =
-                factor_param_inv (view ()) rec_set bound_of 16 [ n ] p b
-              in
-              active := List.filter (( <> ) (n, i)) !active;
-              Hashtbl.add memo (n, i) v;
-              v
-          | _ -> None
-  and view () =
-    List.map
-      (fun (n, params) ->
-        ( n,
-          {
-            cal_params = params;
-            cal_invs = List.mapi (fun i _ -> inv_of n i) params;
-          } ))
-      params_only
-  in
-  view ()
+  List.map
+    (fun (n, params) ->
+      let cal_invs =
+        List.map
+          (fun (p, body) ->
+            factor_param_inv params_only rec_set bound_of 16 [ n ] p body)
+          params
+      in
+      (n, { cal_params = params; cal_invs }))
+    params_only
 
 (** Lambda parameters bound in application-argument position (escaping
     closure literals, F1b): their bodies execute per invocation
