@@ -1889,6 +1889,15 @@ and function_value (env : env) (fname : string) (args : operand list)
           { oexpr = IR.EBinop (IR.ConstrData, tag_expr, list_expr, sp);
             oty = IR.TOpaqueData; oscale = 0 }
       | _ -> fallback loc "CONSTR-DATA arity")
+  | "LT-BYTES" ->
+      (match args with
+       | [ a; b ] ->
+           let va = operand_value env a loc in
+           let vb = operand_value env b loc in
+           if IR.is_bytes_like va.oty && IR.is_bytes_like vb.oty then
+             { oexpr = IR.EBinop (IR.Lt, va.oexpr, vb.oexpr, sp); oty = IR.TBool; oscale = 0 }
+           else fallback loc "LT-BYTES on non-bytes operands"
+       | _ -> fallback loc "LT-BYTES arity")
   | "EQUALS-BYTES" -> (
       match args with
       | [ a; b ] ->
