@@ -169,6 +169,9 @@ let rec ty_of_desc (d : data_description) : IR.ty * int =
   in
   let base =
     if d.occurs_dynamic || d.occurs <> None then
+      (* Both OCCURS DYNAMIC and fixed OCCURS are a list on the wire
+         (legacy flat-OCCURS reads index a List Data); a fixed count
+         is enforced at the LINKAGE read site (see [linkage_value]). *)
       (match fst base with IR.TList _ as t -> (t, snd base) | t -> (IR.TList t, snd base))
     else base
   in
@@ -1006,12 +1009,51 @@ let suffix_match (suffix : string list) (path : string list) : bool =
   List.length tail = List.length suffix
   && List.for_all2 same_name tail suffix
 
+let descendant_match (suffix : string list) (path : string list) : bool =
+  (* COBOL abbreviated qualified names may skip intermediate group
+     levels: [field OF ancestor] where field is a deeper descendant
+     of ancestor. The qualifiers must appear in order in the path
+     and the final element must be the named field itself. *)
+  let drop_last l =
+    let rec go = function
+      | [] -> []
+      | [ _ ] -> []
+      | x :: tl -> x :: go tl
+    in
+    go l
+  in
+  let last_eq l1 l2 =
+    match List.rev l1, List.rev l2 with
+    | a :: _, b :: _ -> same_name a b
+    | _ -> false
+  in
+  let rec subsequence_of pat lst =
+    match pat, lst with
+    | [], _ -> true
+    | _, [] -> false
+    | p :: ps, x :: xs ->
+        if same_name p x then subsequence_of ps xs
+        else subsequence_of pat xs
+  in
+  last_eq suffix path
+  && subsequence_of (drop_last suffix) (drop_last path)
+
 let resolve_linkage (ctx : ctx) (suffix : string list) (loc : Ast.loc)
     : string list * data_description * Ast.loc =
   let paths = linkage_paths ctx in
   match List.filter (fun (p, _, _) -> suffix_match suffix p) paths with
   | [ one ] -> one
-  | [] -> fallback loc (Printf.sprintf "unresolved LINKAGE name %s" (String.concat " OF " suffix))
+  | [] -> (
+      match List.filter (fun (p, _, _) -> descendant_match suffix p) paths with
+      | [ one ] -> one
+      | [] ->
+          fallback loc
+            (Printf.sprintf "unresolved LINKAGE name %s"
+               (String.concat " OF " suffix))
+      | _ ->
+          fallback loc
+            (Printf.sprintf "ambiguous LINKAGE name %s"
+               (String.concat " OF " suffix)))
   | many ->
       (* Prefer the datum/redeemer/txinfo roles over stray homonyms. *)
       let pref =
@@ -1251,7 +1293,26 @@ let bound_payload env sp =
   | Some dv -> IR.EVar (dv, sp)
   | None -> purpose_payload env.ctx sp
 
-let linkage_value ~qualified (env : env) (path : string list) (_desc : data_description)
+let fixed_occurs_check (sp : IR.span) (desc : data_description)
+    (ty : IR.ty) (e : IR.expr) : IR.expr =
+  (* Legacy wire: a fixed OCCURS linkage field is a List Data of
+     exactly the declared count (a short list faults on the missing
+     element; a long list is rejected by the boundary-shape walk).
+     [DecodeData] of a [TList] accepts any length, so enforce the
+     declared count at the read site. [e] is a pure projection, so
+     evaluating it in both arms is sound. *)
+  match desc.occurs, ty with
+  | Some (n, _), IR.TList _ when not desc.occurs_dynamic ->
+      IR.EIf
+        ( IR.EBinop
+            ( IR.Eq, IR.EListLen (e, sp), IR.EInt (Z.of_int n, sp), sp),
+          e,
+          IR.EReject
+            (ty, "CBL-CIR: fixed OCCURS count mismatch", sp),
+          sp )
+  | _ -> e
+
+let linkage_value ~qualified (env : env) (path : string list) (desc : data_description)
     (loc : Ast.loc) : oval =
   let ctx = env.ctx in
   let sp = sp_of loc in
@@ -1273,7 +1334,9 @@ let linkage_value ~qualified (env : env) (path : string list) (_desc : data_desc
           else payload
         in
         let base = logical_payload sp ctx.datum_shape_ty ctx.datum_ty unwrapped in
-        { oexpr = project_expr sp ctx.datum_ty ctx.datum_desc rel ty loc base;
+        { oexpr =
+            fixed_occurs_check sp desc ty
+              (project_expr sp ctx.datum_ty ctx.datum_desc rel ty loc base);
           oty = ty; oscale = sc }
   | None -> (
       match seg_index path ctx.pieces.redeemer with
@@ -1286,7 +1349,9 @@ let linkage_value ~qualified (env : env) (path : string list) (_desc : data_desc
             | None -> IR.ERedeemer (ctx.redeemer_shape_ty, sp)
           in
           let base = logical_payload sp ctx.redeemer_shape_ty ctx.redeemer_ty base in
-          { oexpr = project_expr sp ctx.redeemer_ty ctx.redeemer_desc rel ty loc base;
+          { oexpr =
+              fixed_occurs_check sp desc ty
+                (project_expr sp ctx.redeemer_ty ctx.redeemer_desc rel ty loc base);
             oty = ty; oscale = sc }
       | None -> (
           match seg_index path ctx.pieces.txinfo with
