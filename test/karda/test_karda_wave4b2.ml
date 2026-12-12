@@ -244,6 +244,72 @@ let test_list_ops _ =
   in
   check_accept ~label:"list/match-nil-arm" mln (spend_ctx ~datum:(ints []) ());
   check_reject ~label:"list/match-cons-arm" mln
+    (spend_ctx ~datum:(ints [ 5 ]) ());
+  (* Review #6: the nil arm must elaborate once, inside its own scope.
+     A helper call whose argument atomizes ([myId[d @ 99]]) used to leak
+     its hoisted let into the enclosing frame, so the unused nil arm was
+     evaluated even on a nonempty list and rejected at index 99. *)
+  let ml_src helper nil_arm =
+    prelude ^ helper
+    ^ "p:{[tx;d;r;own]\n  PlutusV3.matchList[d; " ^ nil_arm
+    ^ "; {[h;t] h}] = 1 };\n"
+    ^ "validator: PlutusV3.spending[PlutusV3.list[`int]; `data; p];\n"
+    ^ "PlutusV3.export[`validator; validator];\n"
+  in
+  let ml_id =
+    progs ~path:"matchlist_nil_helper.karda"
+      (ml_src "myId:{[x] x};\n" "myId[d @ 99]")
+  in
+  check_accept ~label:"list/match-nil-helper-cons" ml_id
+    (spend_ctx ~datum:(ints [ 1 ]) ());
+  check_reject ~label:"list/match-nil-helper-other" ml_id
+    (spend_ctx ~datum:(ints [ 2 ]) ());
+  check_reject ~label:"list/match-nil-helper-nil" ml_id
+    (spend_ctx ~datum:(ints []) ());
+  (* Controls: the zero-parameter lambda and the plain index nil arms. *)
+  let ml_lam =
+    progs ~path:"matchlist_nil_lambda.karda"
+      (ml_src "myId:{[x] x};\n" "{[] myId[d @ 99]}")
+  in
+  check_accept ~label:"list/match-nil-lambda-cons" ml_lam
+    (spend_ctx ~datum:(ints [ 1 ]) ());
+  check_reject ~label:"list/match-nil-lambda-nil" ml_lam
+    (spend_ctx ~datum:(ints []) ());
+  let ml_plain =
+    progs ~path:"matchlist_nil_plain.karda" (ml_src "" "d @ 99")
+  in
+  check_accept ~label:"list/match-nil-plain-cons" ml_plain
+    (spend_ctx ~datum:(ints [ 1 ]) ());
+  check_reject ~label:"list/match-nil-plain-nil" ml_plain
+    (spend_ctx ~datum:(ints []) ());
+  (* A named zero-parameter lambda as the nil arm. *)
+  let ml_named =
+    progs ~path:"matchlist_named_nil.karda"
+      (prelude
+       ^ "z:{[] 0};\n"
+       ^ "p:{[tx;d;r;own]\n  PlutusV3.matchList[d; z; {[h;t] h}] = 0 };\n"
+       ^ "validator: PlutusV3.spending[PlutusV3.list[`int]; `data; p];\n"
+       ^ "PlutusV3.export[`validator; validator];\n")
+  in
+  check_accept ~label:"list/match-named-nil-arm" ml_named
+    (spend_ctx ~datum:(ints []) ());
+  check_reject ~label:"list/match-named-nil-cons" ml_named
+    (spend_ctx ~datum:(ints [ 5 ]) ());
+  (* Cons-arm analogue: an expression producing the cons lambda must
+     elaborate once, inside the cons arm. [mkCons[d @ 99]] atomizes its
+     argument while producing the lambda; that let must not escape and
+     fire on the empty list, where the cons arm is unused. *)
+  let ml_cons =
+    progs ~path:"matchlist_cons_helper.karda"
+      (prelude
+       ^ "mkCons:{[xs] {[h;t] h}};\n"
+       ^ "p:{[tx;d;r;own]\n  PlutusV3.matchList[d; 0; mkCons[d @ 99]] = 0 };\n"
+       ^ "validator: PlutusV3.spending[PlutusV3.list[`int]; `data; p];\n"
+       ^ "PlutusV3.export[`validator; validator];\n")
+  in
+  check_accept ~label:"list/match-cons-helper-nil" ml_cons
+    (spend_ctx ~datum:(ints []) ());
+  check_reject ~label:"list/match-cons-helper-cons" ml_cons
     (spend_ctx ~datum:(ints [ 5 ]) ())
 
 (* ------------------------------------------------------------------ *)
@@ -399,6 +465,9 @@ let test_refusals _ =
   refuses ~code:"KARD-E1014" ~contains:"two-parameter" "matchlist-arity"
     (spend_src ~dty:"PlutusV3.list[`int]"
        "PlutusV3.matchList[d; 0; {[h] h}] = 0");
+  refuses ~code:"KARD-E1014" ~contains:"no parameters" "matchlist-nil-arity"
+    (spend_src ~dty:"PlutusV3.list[`int]"
+       "PlutusV3.matchList[d; {[x] x}; {[h;t] h}] = 0");
   refuses ~code:"KARD-E1020" ~contains:"needs a list" "listat-nonlist"
     (spend_src ~dty:"`int" "PlutusV3.listAt[d; 0] = d");
   refuses ~code:"KARD-E1020" ~contains:"needs a map" "mapat-nonmap"
