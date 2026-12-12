@@ -5045,8 +5045,11 @@ let best_factor_candidate
      the resolvable callees. [~collect] observes every repeated
      candidate (first occurrence, count, total multiplicity) for
      analysis diagnostics; [None] totals refuse. *)
-  let facts = factor_collect_binders core in
-  let rec_set = factor_recursive_set_from_facts facts core in
+  let time name f = Cabol_common.Phase_timings.with_pass ~round:0 name f in
+  let facts = time "factor-binders" (fun () -> factor_collect_binders core) in
+  let rec_set =
+    time "factor-recursion" (fun () -> factor_recursive_set_from_facts facts core)
+  in
   (* Round-7 policy bound (R4-F4): every recursive loop body counts
      [factor_loop_contacts] (33 = 32 iterations plus the terminal
      contact) per level; nested levels multiply. *)
@@ -5061,7 +5064,8 @@ let best_factor_candidate
      only for the justified structural case, never a fallback for a
      poisoned count. *)
   let entry_map, cinv_abs, callees, zinfo =
-    factor_analyze_multiplicity facts rec_set core bound_of
+    time "factor-multiplicity" (fun () ->
+        factor_analyze_multiplicity facts rec_set core bound_of)
   in
   (* Round-2 grouping (H2): candidates group by alpha-equivalence with
      free-variable parameterization ([factor_shape]): occurrences that
