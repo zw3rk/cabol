@@ -1,9 +1,10 @@
 (** Charli3 pull-oracle (Charli3-Official/charli3-pull-oracle-contracts,
-    Aiken): the oracle_manager spending validator's OdvAggregate arm
-    over a RewardAccount datum (validators/oracle.ak:209-541, arm
-    :262-345; helpers in lib/core/checks.ak, lib/core/consensus.ak,
-    lib/core/multisig.ak, lib/services/{time,iqr,protocol_token}.ak at
-    the same commit).
+    Aiken): the oracle_manager spending validator, all six
+    (redeemer, datum) arms (validators/oracle.ak:209-541; helpers in
+    lib/core/checks.ak, lib/core/consensus.ak, lib/core/multisig.ak,
+    lib/services/{time,iqr,protocol_token}.ak at the same commit);
+    only the companion oracle_nfts minting validator
+    (oracle.ak:51-207) is outside this spending entry.
 
    unit-id: CU-059-charli3-pull-oracle-contracts
    corpus-row: CC-0059
@@ -79,8 +80,10 @@
 
    OdvAggregateMsg arm (oracle.ak:252-260): exactly one continuing
    AggState output at the own address, exactly one RewardAccount
-   script input spent with an OdvAggregate redeemer
-   (spends_one_account_utxo_for_aggregation, core/checks.ak:78-94),
+   script input spent with an OdvAggregate redeemer whose
+   AggregateMessage payload decodes as TPairsBI with full key/value
+   validation (spends_one_account_utxo_for_aggregation,
+   core/checks.ak:78-94, decode at :90-91),
    the spent AggState price expiry entirely before the validity
    range with a missing key defaulting to expired
    (is_aggstate_expired, core/checks.ak:349-357), and strict whole
@@ -100,9 +103,15 @@
    lib/services/nft_based_auth.ak:7-31); NodeCollect removes the
    first signatory entry, pays exactly its reward in the fee token,
    preserves the buffer rule and last update
-   (check_node_received_reward core/checks.ak:654-706). Pinned by
-   rows acc-redeem-node, rej-redeem-node-amount and
-   acc-redeem-platform.
+   (check_node_received_reward core/checks.ak:654-706). Both
+   collectors require exact ledger-order distribution equality
+   (PlatformCollect: nodes_to_rewards == in_account_datum.nodes_to_rewards,
+   core/checks.ak:729; NodeCollect: the remove_reward_entry remainder,
+   core/checks.ak:644-706), so duplicate-key erasure and reordered
+   remainders reject. Pinned by
+   rows acc-redeem-node, rej-redeem-node-amount,
+   rej-redeem-node-reordered-dist, acc-redeem-platform and
+   rej-redeem-platform-duplicate-key.
 
    ManageSettings arm (oracle.ak:382-465) over last settings actions
    UpdateSettings 0, AddNodes 1, DelNodes 2, PauseOracle 3,
@@ -689,19 +698,47 @@ begin
   MapCountBI := N
 end;
 
-function MapEqBI(const A: TPairsBI; const B: TPairsBI): Boolean;
+{ Entries of a TPairsBI map in ledger order. }
+function PairsEntries(const M: TPairsBI): TDataList;
 var
-  E : Data;
-  Ok: Boolean;
-  R : TPriceRes;
+  L: TDataList;
+  E: Data;
 begin
-  Ok := MapCountBI(A) = MapCountBI(B);
-  for E in A do
+  L := Nil;
+  for E in M do L := Cons(E, L);
+  PairsEntries := ListRev(L)
+end;
+
+{ Exact ordered equality of two Pairs entry lists: same length and
+  identical (key, value) at every position.  This is the Plutus Data
+  list equality behind checks.ak:729 (nodes_to_rewards ==
+  in_account_datum.nodes_to_rewards) and checks.ak:700
+  (nodes_to_rewards == expected_out_nodes); a count-plus-lookup
+  comparison would erase duplicate keys and accept reordered maps. }
+function PairsListEqOrdered(const A: TDataList; const B: TDataList): Boolean;
+var
+  EA  : Data;
+  EB  : Data;
+  Idx : Integer;
+  Ok  : Boolean;
+begin
+  Ok := Length(A) = Length(B);
+  Idx := 0;
+  for EA in A do
   begin
-    R := IntLookup(B, EntryVkh(E));
-    if (not R.Found) or (R.Val <> EntryIntVal(E)) then Ok := false
+    if Ok then
+    begin
+      EB := ListAtData(B, Idx);
+      if (EntryVkh(EA) <> EntryVkh(EB)) or (EntryIntVal(EA) <> EntryIntVal(EB)) then Ok := false
+    end;
+    Idx := Idx + 1
   end;
-  MapEqBI := Ok
+  PairsListEqOrdered := Ok
+end;
+
+function PairsEqOrdered(const A: TPairsBI; const B: TPairsBI): Boolean;
+begin
+  PairsEqOrdered := PairsListEqOrdered(PairsEntries(A), PairsEntries(B))
 end;
 
 { is_aggstate_expired (core/checks.ak:349-357): missing expiry key
@@ -1052,6 +1089,10 @@ var
   Bnd     : TBounds;
   Count   : Integer;
   PurposeD: Data;
+  E       : Data;
+  VkhChk  : Bytes;
+  MsgAmt  : Integer;
+  MsgCount: Integer;
 begin
   Res := FindOutToken(Tx, OwnHash, NftPolicy, 'C3AS', '', false);
   require(Res.Count = 1);
@@ -1067,7 +1108,21 @@ begin
         Count := Count + 1;
         PurposeD := ConstrData(1, Cons(In.OutRef, Nil));
         case TxRedeemerOf(Tx, PurposeD) of
-          Some(R): require(UnConstrTag(R) = 0);
+          Some(R): begin
+            require(UnConstrTag(R) = 0);
+            { OdvAggregate(_) (core/checks.ak:90-91): decode the
+              AggregateMessage payload as TPairsBI and force full
+              key/value validation of every entry. }
+            MsgAmt := 0;
+            MsgCount := 0;
+            for E in (NthField(R, 0) as TPairsBI) do
+            begin
+              VkhChk := EntryVkh(E);
+              MsgAmt := MsgAmt + EntryIntVal(E);
+              MsgCount := MsgCount + 1
+            end;
+            require(MsgCount = MapCountBI(NthField(R, 0) as TPairsBI))
+          end;
           None: reject
         end
       end
@@ -1272,6 +1327,8 @@ var
   ReqRes   : TPriceRes;
   Ok       : Boolean;
   R        : TPriceRes;
+  InPairs  : TDataList;
+  RP       : TPairResult;
 begin
   St := FindSettings(Tx, OwnHash, NftPolicy);
   InAcc := NthField(DD, 0) as TRewardAcc;
@@ -1301,6 +1358,8 @@ begin
   ReqRes := TPriceRes(false, 0);
   R := TPriceRes(false, 0);
   Ok := false;
+  InPairs := Nil;
+  RP := TPairResult(false, 0, Nil);
   for In in Tx.Inputs do
   begin
     CandOut := InOutput(In);
@@ -1341,7 +1400,7 @@ begin
   begin
     Tot := 0;
     for E in InAcc.Dist do Tot := Tot + EntryIntVal(E);
-    require(MapEqBI(OutAcc.Dist, InAcc.Dist));
+    require(PairsEqOrdered(OutAcc.Dist, InAcc.Dist));
     require(OutAcc.LastUpdate = InAcc.LastUpdate);
     OutTotal := AssetOf(RewardOut.Value, FeePolicy, FeeName);
     Actual := AssetOf(OwnOut.Value, FeePolicy, FeeName) - OutTotal;
@@ -1367,24 +1426,16 @@ begin
       SigCount := SigCount + 1
     end;
     require(SigCount >= 1);
-    ReqRes := IntLookup(InAcc.Dist, FirstSig);
-    require(ReqRes.Found);
-    require(ReqRes.Val > 0);
-    Ok := MapCountBI(OutAcc.Dist) = MapCountBI(InAcc.Dist) - 1;
-    for E in OutAcc.Dist do
-    begin
-      R := IntLookup(InAcc.Dist, EntryVkh(E));
-      if (not R.Found) or (R.Val <> EntryIntVal(E)) then Ok := false
-    end;
-    for E in InAcc.Dist do
-    begin
-      if EntryVkh(E) <> FirstSig then
-      begin
-        R := IntLookup(OutAcc.Dist, EntryVkh(E));
-        if (not R.Found) or (R.Val <> EntryIntVal(E)) then Ok := false
-      end
-    end;
-    require(Ok);
+    { remove_reward_entry (core/checks.ak:644-661): remove only the
+      first entry matching the first signatory, in ledger order; the
+      remaining entries must equal OutAcc.Dist exactly, in order
+      (check_node_received_reward, core/checks.ak:663-706). }
+    InPairs := PairsEntries(InAcc.Dist);
+    RP := RemoveFirstPair(InPairs, FirstSig);
+    require(RP.Found);
+    require(RP.Amount > 0);
+    require(PairsListEqOrdered(PairsEntries(OutAcc.Dist), RP.Rest));
+    ReqRes := TPriceRes(true, RP.Amount);
     require(OutAcc.LastUpdate = InAcc.LastUpdate);
     Actual := AssetOf(OwnOut.Value, FeePolicy, FeeName) - AssetOf(RewardOut.Value, FeePolicy, FeeName);
     require(Actual = ReqRes.Val);
