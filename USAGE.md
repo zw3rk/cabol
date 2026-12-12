@@ -64,9 +64,11 @@ An unsupported construct stops compilation with `CBL-CIR-FALLBACK`.
 To use the default backend, compile again with `--backend=legacy-cps`.
 A `CIR-E-*` diagnostic indicates an IR error and needs investigation.
 
-Run `nix develop -c make test-cabol-cir` for the source sweep, validity
-endpoints and V3 benchmark comparisons. `make test-cabol-cir-parity`
-also runs the registered corpus batteries at O3 and O1. To isolate a unit,
+Run `nix develop -c make test-cabol-cir-features` for focused language
+tests. `make test-cabol-cir` adds the source sweep, validity endpoints,
+batch checks and V3 benchmark comparisons. `make test-cabol-cir-parity`
+also runs all registered corpus batteries at O3 and O1, failing if the
+experimental route refuses any registered program. To isolate a unit,
 
 ```bash
 python3 scripts/test/test_cabol_cir_parity.py --section corpus \
@@ -81,6 +83,18 @@ and batteries for the corpus sources, run the script with
 Read the coverage counts alongside the verdicts. An explicit compiler
 refusal or a missing battery leaves that unit unverified. A matching verdict
 only establishes agreement for the tested context and parameters.
+
+To measure the V3 benchmark auction's first bid on both routes, run
+
+```bash
+dune build -j 1 src/cabol.exe src/tools/cost_trace/cost_trace_main.exe
+python3 scripts/test/test_cir_profile.py --work /tmp/cabol-auction \
+  --json-out /tmp/cabol-auction.json
+```
+
+The profile separates compiler timings from the pinned evaluator's CPU
+and memory costs. It also reports Flat bytes and attributes execution
+costs using the source map. Use `--no-attribute` to omit the tracer.
 
 ### Benchmark and corpus dashboard
 
