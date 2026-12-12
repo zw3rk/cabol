@@ -1660,6 +1660,18 @@ bench-opt-levels-save: ## Save representative O0/O1/O3 cost baseline
 compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC
 	@./scripts/compile_aiken_references.sh
 
+.PHONY: test-cabol-cir test-cabol-cir-parity
+test-cabol-cir: ## Check CABOL lowering, interval endpoints and V3 benchmark verdicts
+	@timeout 900 dune build -j 1 src/cabol.exe test/equivalence/test_cabol_cir_diff.exe
+	@OUNIT_RUNNER=sequential timeout 600 _build/default/test/equivalence/test_cabol_cir_diff.exe
+	@timeout 180 python3 scripts/test/test_cabol_cir_runtime.py
+	@timeout 150 python3 scripts/test/test_cabol_cir_batch.py
+	@timeout 60 python3 scripts/test/test_cabol_cir_parity.py --self-test
+	@timeout 600 python3 scripts/test/test_cabol_cir_parity.py --section bench
+
+test-cabol-cir-parity: test-cabol-cir ## Also compare registered corpus batteries on both CABOL routes
+	@timeout 3600 python3 scripts/test/test_cabol_cir_parity.py --section corpus
+
 test-equivalence: ## Run property-based equivalence tests (CABOL vs Aiken)
 	@echo "Running cross-language equivalence tests..."
 	@dune exec test/equivalence/test_equivalence.exe

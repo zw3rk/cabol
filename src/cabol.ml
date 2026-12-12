@@ -710,6 +710,105 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
       end;
       exit 0
 
+
+(** Opt-in Cardano-IR route (Wave 4d-2, [--backend=cardano-ir]): the
+    validated AST (parser + [Validator] + type checker above, preserving
+    exact frontend diagnostics and the SUB-PARAM-1 sidecar) lowers via
+    [Cabol_cir] into [Cardano_ir.program] and compiles through the shared
+    single lowering path. Unmapped constructs fail closed with the
+    located [CBL-CIR-FALLBACK] diagnostic — never a silent miscompile.
+    The default [Legacy_cps] route below is untouched. *)
+let compile_cardano_via_cir (opts : Cli_args.compile_options) program =
+  let policy = check_policy_for program opts.check_cli in
+  Cabol_common.Check_policy.report policy;
+  (match Cabol_common.Check_policy.refusal ~route:"cardano-ir" policy with
+   | Some msg ->
+       Printf.eprintf "error: [CABOL-CHECK-ROUTE] %s\n" msg;
+       compile_error_exit opts "INPUT"
+   | None -> ());
+  match Cabol_cir.lower_program ~source_path:opts.input_file program with
+  | Error diags ->
+      List.iter
+        (fun d -> Printf.eprintf "%s\n" (Cabol_backend.Diagnostic.to_string d))
+        diags;
+      compile_error_exit opts "INPUT"
+  | Ok cir_program ->
+      let script_params =
+        script_params_of_opts opts
+          (List.map fst program.Cabol_common.Ast.script_parameters)
+      in
+      let valued_params =
+        List.filter_map
+          (fun (sp : Cabol_backend.Backend_config.script_param) ->
+            Option.map (fun data -> (sp.sp_name, data)) sp.sp_data)
+          script_params
+      in
+      let config =
+        backend_config_of_compile_opts ~script_params opts
+      in
+      let outcome =
+        Cabol_backend.Cardano_ir_lower.compile
+          ~requested_optimization:opts.optimization_level
+          ~params:valued_params
+          ~debug_labels:(Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CIR_LABELS")
+          config cir_program
+      in
+      (match outcome with
+       | Error diags ->
+           List.iter
+             (fun d ->
+               Printf.eprintf "%s\n" (Cabol_backend.Diagnostic.to_string d))
+             diags;
+           compile_error_exit opts "INPUT"
+       | Ok outcome ->
+           print_backend_diagnostics ~verbose:opts.verbose outcome.diagnostics;
+           (match outcome.artifacts with
+            | None -> compile_error_exit opts "INPUT"
+            | Some artifacts ->
+                R1_warning.warn_if_always_accept ~file:opts.input_file program
+                  artifacts.Cabol_backend.Backend_artifacts.uplc_program;
+                (match artifacts.script_params_info with
+                 | Some info when info.Cabol_backend.Backend_artifacts.params_mode
+                                   = Cabol_backend.Backend_artifacts.Params_audit ->
+                     Printf.eprintf
+                       "warning: [BE-PARAM-AUDIT] declared-unvalued script \
+              parameters [%s]: the emitted curried audit form is NOT \
+              deployable — supply the values with --params <sidecar> \
+              and deploy the applied instance by its own hash \
+              (SUB-PARAM-1).\n"
+                       (String.concat ", " info.Cabol_backend.Backend_artifacts.params_names)
+                 | _ -> ());
+                if opts.validate && opts.verbose then
+                  Printf.eprintf "UPLC validation passed\n";
+                write_output opts.output artifacts.uplc_text;
+                maybe_generate_blaster opts program artifacts.uplc_text;
+                if opts.source_map then begin
+                  let map_filename =
+                    match opts.source_map_file with
+                    | Some f -> f
+                    | None -> (
+                        match opts.output with
+                        | File f -> f ^ ".map"
+                        | Stdout ->
+                            let base = Cli_support.chop_extension_or_identity opts.input_file in
+                            base ^ ".uplc.map")
+                  in
+                  match artifacts.source_map_v3 with
+                  | Some map_json ->
+                      let map_json =
+                        Cabol_common.Check_policy.annotate_json map_json
+                          (check_policy_for program opts.check_cli)
+                      in
+                      write_output (File map_filename) map_json;
+                      Printf.eprintf "Wrote source map %s\n" map_filename
+                  | None ->
+                      Printf.eprintf
+                        "error: [BE-SOURCEMAP] source map requested but backend \
+               returned none\n";
+                      compile_error_exit opts "INPUT"
+                end;
+                exit 0))
+
 let compile_command (opts : Cli_args.compile_options) =
   match
     Cabol_common.Phase_timings.with_phase Cabol_common.Phase_timings.Parse
@@ -803,7 +902,9 @@ let compile_command (opts : Cli_args.compile_options) =
          structural pre/post, semantic validation) while looking like the
          product compile. Cardano compiles go through
          [Cabol_backend.Compile.compile_from_cps] only. *)
-      compile_cardano_via_backend opts program
+      (match opts.backend with
+       | Cli_args.Cardano_ir -> compile_cardano_via_cir opts program
+       | Cli_args.Legacy_cps -> compile_cardano_via_backend opts program)
   | Error err ->
       Parse.print_error err;
       compile_error_exit opts "INPUT"
@@ -863,6 +964,9 @@ let watch_command (opts : Cli_args.watch_options) =
   if opts.verbose then Buffer.add_string batch_args " --verbose";
   if opts.midnight_summary_json then
     Buffer.add_string batch_args " --midnight-summary-json";
+  Buffer.add_string batch_args " --backend ";
+  Buffer.add_string batch_args
+    (Filename.quote (Cli_args.backend_name opts.backend));
   (match opts.midnight_managed_reference_root with
   | None -> ()
   | Some path ->

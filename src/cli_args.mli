@@ -4,6 +4,15 @@ type output_dest =
   | File of string
   | Stdout
 
+(** Cardano lowering backend ([--backend]); [Legacy_cps] is the default
+    and must remain byte-identical to the historical pipeline. *)
+type backend_kind =
+  | Legacy_cps
+  | Cardano_ir
+
+val backend_of_string : string -> backend_kind
+val backend_name : backend_kind -> string
+
 type compile_options = {
   input_file : string;
   output : output_dest;
@@ -35,6 +44,8 @@ type compile_options = {
       at the compile site. Default [Check_policy.empty_cli] leaves every
       check on. *)
   check_cli : Cabol_common.Check_policy.cli;
+  (** [--backend]; default [Legacy_cps]. *)
+  backend : backend_kind;
 }
 
 type batch_options = {
@@ -51,6 +62,7 @@ type batch_options = {
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
+  backend : backend_kind;
 }
 
 type watch_options = {
@@ -65,6 +77,7 @@ type watch_options = {
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
+  backend : backend_kind;
 }
 
 type run_options = {

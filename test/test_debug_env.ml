@@ -18,6 +18,7 @@ module D = Cabol_common.Debug_env
 let gated_names =
   [
     "CABOL_DEBUG_CBL84_GAPS";
+    "CABOL_DEBUG_CIR_LABELS";
     "CABOL_DEBUG_CONT_STATS";
     "CABOL_DEBUG_CPS_DISABLE";
     "CABOL_DEBUG_D2_DISABLE";

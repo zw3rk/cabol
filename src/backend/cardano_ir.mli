@@ -163,6 +163,7 @@ type scriptinfo_arg =
   | SICert
   | SIProposal
   | SIVoter  (** Voting only: the [Voter] at field 0, as [TOpaqueData]. *)
+  | SISpendingDatum  (** The unmodified Maybe Datum from SpendingScript. *)
   | SIRewardCred
       (** Rewarding only: the staking [Credential] at field 0, as
           [TOpaqueData]. *)
@@ -369,6 +370,8 @@ and expr =
   | EListMem of expr * expr * span
       (** [TBool]: [(elem, list)] membership by [Data] equality. *)
   | EValidTime of span  (** Raw validity interval as [TOpaqueData]. *)
+  | EEndpoint of [ `Lower | `Upper ] * span
+      (** First or last included millisecond. Reject an infinite endpoint. *)
   | EFence of time_fence * expr * span  (** Deadline: [TPosixTime]/[TInt]. *)
   | ETxOutProj of txout_proj * expr * span
   | EFold of fold_spec * span
@@ -545,7 +548,8 @@ type program = {
     inside the [Spending] arm of an [EDispatch];
     [EScriptInfoArg SICert]/[SICertIndex] only under [Certifying],
     [SIProposal]/[SIProposalIndex] only under [Proposing], [SIVoter] only
-    under [Voting], [SIRewardCred] only under [Rewarding] (or inside the
+    under [Voting], [SISpendingDatum] only under [Spending],
+    [SIRewardCred] only under [Rewarding] (or inside the
     matching dispatch arm); every [EDispatch] arm must name
     the fixed [program.purpose] when one is set), and hygiene: every user
     binder (let/match/fold/find binders, script params, helper names and
