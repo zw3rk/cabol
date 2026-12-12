@@ -550,7 +550,146 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     List.find_opt (fun l -> same_name l.wname name) !ws_ref
   in
   walk_ws prog.data.node.working_storage;
-  let ws = !ws_ref in
+  (* ---- BLS-typed WORKING-STORAGE promotion ----
+     Legacy CPS storage is untyped: a PIC byte-string carrier can hold
+     a BLS12-381 builtin result (G1/G2 point or Miller-loop result)
+     verbatim and read it back where a BLS operand is expected. The
+     Cardano IR storage leaf is typed, so a byte-string leaf whose
+     every write provably stores the same BLS result type is promoted
+     to that BLS type. Leaves with any other or conflicting write keep
+     their declared type (the existing MOVE refusal then applies). *)
+  let bls_result_ty (fname : string) : IR.ty option =
+    let norm =
+      String.map (fun c -> if c = '-' then '_' else c) (upper fname)
+    in
+    match norm with
+    | "BLS12_381_G1_ADD" | "BLS12_381_G1_SCALARMUL" | "BLS12_381_G1_NEG"
+    | "BLS12_381_G1_UNCOMPRESS" | "BLS12_381_G1_HASH_TO_GROUP"
+    | "BLS12_381_G1_HASHTOGROUP" -> Some IR.TBlsG1
+    | "BLS12_381_G2_ADD" | "BLS12_381_G2_SCALARMUL" | "BLS12_381_G2_NEG"
+    | "BLS12_381_G2_UNCOMPRESS" | "BLS12_381_G2_HASH_TO_GROUP"
+    | "BLS12_381_G2_HASHTOGROUP" -> Some IR.TBlsG2
+    | "BLS12_381_MILLERLOOP" | "BLS12_381_MULMLRESULT" ->
+        Some IR.TBlsMlResult
+    | _ -> None
+  in
+  let dest_leaf_name = function
+    | OpIdentifier n -> Some (upper n)
+    | OpQualified (f, _) -> Some (upper f)
+    | OpQualifiedMulti (f, _) -> Some (upper f)
+    | _ -> None
+  in
+  let operand_bls_ty inferred (op : operand) : IR.ty option =
+    match op with
+    | OpFunctionCall (f, _) -> bls_result_ty f
+    | OpIdentifier n -> List.assoc_opt (upper n) inferred
+    | OpQualified (f, _) -> List.assoc_opt (upper f) inferred
+    | OpQualifiedMulti (f, _) -> List.assoc_opt (upper f) inferred
+    | _ -> None
+  in
+  (* Every statement write to a named leaf, classified by the BLS
+     result type it provably stores ([None] = any other write). *)
+  let collect_writes (inferred : (string * IR.ty) list) =
+    let add acc name ty =
+      match name with Some n -> (n, ty) :: acc | None -> acc
+    in
+    let rec stmts acc ss = List.fold_left stmt acc ss
+    and stmt acc (s : statement node) =
+      match s.node with
+      | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
+          add acc (dest_leaf_name dest) (operand_bls_ty inferred src.node)
+      | ComputeStmt r ->
+          let ty =
+            match r.expr.node with
+            | AEOperand op -> operand_bls_ty inferred op
+            | _ -> None
+          in
+          add acc (Some (upper r.dest)) ty
+          |> fun a -> List.fold_left (fun a d -> add a (Some (upper d)) ty) a r.extra_dests
+      | AddStmt r -> add acc (dest_leaf_name r.dest) None
+      | SubtractStmt r -> add acc (dest_leaf_name r.dest) None
+      | CallStmt c -> (
+          match c.returning, c.call_target with
+          | Some d, CallLiteral nm -> add acc (Some (upper d)) (bls_result_ty nm)
+          | _ -> acc)
+      | IfStmt r ->
+          acc |> fun a -> stmts a r.then_stmts
+          |> fun a -> (match r.else_stmts with Some e -> stmts a e | None -> a)
+      | EvaluateStmt r ->
+          acc |> fun a -> List.fold_left (fun a (_, ss') -> stmts a ss') a r.when_clauses
+          |> fun a -> (match r.when_other with Some o -> stmts a o | None -> a)
+      | EvaluateMatchingStmt r ->
+          acc |> fun a -> List.fold_left (fun a arm -> stmts a arm.arm_stmts) a r.arms
+          |> fun a -> (match r.when_other with Some o -> stmts a o | None -> a)
+      | PerformStmt p -> perform acc p
+      | _ -> acc
+    and perform acc = function
+      | PerformVarying r -> stmts acc r.body
+      | PerformUntil r -> stmts acc r.body
+      | PerformTimes r -> stmts acc r.body
+      | PerformTestAfter inner -> perform acc inner
+      | PerformVaryingMap r -> stmts acc r.body
+      | PerformParagraph _ | PerformThru _ -> acc
+    in
+    stmts [] (List.concat_map paragraph_stmts prog.procedure.node.paragraphs)
+  in
+  (* Copies between carriers propagate the BLS type; iterate to a
+     fixpoint over the (bounded) write set. *)
+  let rec infer_fixpoint inferred fuel =
+    let writes = collect_writes inferred in
+    let inferred' =
+      List.fold_left
+        (fun acc (nm, ty) ->
+          match ty with
+          | Some t when not (List.mem_assoc nm acc) -> (nm, t) :: acc
+          | _ -> acc)
+        inferred writes
+    in
+    if fuel <= 0 || List.length inferred' = List.length inferred then inferred
+    else infer_fixpoint inferred' (fuel - 1)
+  in
+  let inferred =
+    infer_fixpoint [] (List.length (collect_writes []) + 1)
+  in
+  let final_writes = collect_writes inferred in
+  let rec desc_has_value nm (entries : data_entry node list) =
+    List.exists
+      (fun (e : data_entry node) ->
+        match e.node with
+        | DataDescription d ->
+            (same_name d.name nm && d.value <> None)
+            || desc_has_value nm d.subordinates
+        | ConditionName _ -> false)
+      entries
+  in
+  let promoted_ws =
+    List.map
+      (fun leaf ->
+        let nm = upper leaf.wname in
+        match List.assoc_opt nm inferred, leaf.wty with
+        | Some bty, (IR.TBytes | IR.THash28 | IR.THash32 | IR.TAssetName | IR.TOpaqueData)
+          when leaf.woccurs = None
+               && not (desc_has_value leaf.wname prog.data.node.working_storage)
+               && not
+                    (List.exists
+                       (fun (n, t) -> String.equal n nm && t = None)
+                       final_writes)
+               && List.for_all
+                    (fun t -> IR.equal_ty t bty)
+                    (List.filter_map
+                       (fun (n, t) -> if String.equal n nm then t else None)
+                       final_writes) ->
+            { leaf with wty = bty }
+        | _ -> leaf)
+      !ws_ref
+  in
+  (* REDEFINES aliases share the promoted base leaf's type. *)
+  alias_ref :=
+    List.map
+      (fun (n, (idx, _, aty, asc, loc)) ->
+        (n, (idx, (List.nth promoted_ws idx).wty, aty, asc, loc)))
+      !alias_ref;
+  let ws = promoted_ws in
   let ws_upper_set =
     List.map (fun l -> upper l.wname) ws
   in
@@ -2364,7 +2503,7 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
   | "BLS12_381_G1_NEG" ->
       need 1;
       { oexpr = IR.EUnop (IR.BlsG1Neg, (List.nth vals 0).oexpr, sp); oty = IR.TBlsG1; oscale = 0 }
-  | "BLS12_381_G1_HASH_TO_GROUP" ->
+  | "BLS12_381_G1_HASH_TO_GROUP" | "BLS12_381_G1_HASHTOGROUP" ->
       need 2;
       { oexpr = IR.EBinop (IR.BlsG1HashToGroup, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBlsG1; oscale = 0 }
   | "BLS12_381_G2_ADD" ->
@@ -2385,7 +2524,7 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
   | "BLS12_381_G2_NEG" ->
       need 1;
       { oexpr = IR.EUnop (IR.BlsG2Neg, (List.nth vals 0).oexpr, sp); oty = IR.TBlsG2; oscale = 0 }
-  | "BLS12_381_G2_HASH_TO_GROUP" ->
+  | "BLS12_381_G2_HASH_TO_GROUP" | "BLS12_381_G2_HASHTOGROUP" ->
       need 2;
       { oexpr = IR.EBinop (IR.BlsG2HashToGroup, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBlsG2; oscale = 0 }
   | "BLS12_381_MILLERLOOP" ->
@@ -3730,7 +3869,7 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
       end)
 
 
-let default_for_ty (sp : IR.span) (ty : IR.ty) (loc : Ast.loc) : IR.expr =
+let rec default_for_ty (sp : IR.span) (ty : IR.ty) (loc : Ast.loc) : IR.expr =
   match ty with
   | IR.TInt | IR.TPosixTime -> IR.EInt (Z.zero, sp)
   | IR.TBool -> IR.EBool (false, sp)
@@ -3749,6 +3888,22 @@ let default_for_ty (sp : IR.span) (ty : IR.ty) (loc : Ast.loc) : IR.expr =
                 IR.EUnop (IR.BData, IR.EBytes (Bytes.empty, sp), sp), sp)
   | IR.TOpaqueData ->
       IR.EUnop (IR.ListData, IR.EListNil (IR.TOpaqueData, sp), sp)
+  | IR.TBlsG1 ->
+      (* Compressed BLS12-381 identity point (0xC0 flag byte). *)
+      let id = Bytes.make 48 '\000' in
+      Bytes.set id 0 '\192';
+      IR.EUnop (IR.BlsG1Uncompress, IR.EBytes (id, sp), sp)
+  | IR.TBlsG2 ->
+      let id = Bytes.make 96 '\000' in
+      Bytes.set id 0 '\192';
+      IR.EUnop (IR.BlsG2Uncompress, IR.EBytes (id, sp), sp)
+  | IR.TBlsMlResult ->
+      (* Identity Miller-loop result: pairing of the identities. *)
+      IR.EBinop
+        ( IR.BlsMillerLoop,
+          default_for_ty sp IR.TBlsG1 loc,
+          default_for_ty sp IR.TBlsG2 loc,
+          sp )
   | _ -> fallback loc "WORKING-STORAGE leaf of composite type without VALUE"
 
 let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
@@ -3768,7 +3923,11 @@ let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
               | None -> find_value2 tl)
         | ConditionName _ -> find_value2 tl)
   in
-  (match leaf.woccurs with
+  (match leaf.wty with
+  | IR.TBlsG1 | IR.TBlsG2 | IR.TBlsMlResult ->
+      default_for_ty sp leaf.wty leaf.wloc
+  | _ -> (
+  match leaf.woccurs with
   | Some n -> (
       let elem_ty =
         match leaf.wty with IR.TList et -> et | t -> t
@@ -3798,7 +3957,7 @@ let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
           | _ ->
               let v = operand_value dummy_env op leaf.wloc in
               convert_value leaf.wty leaf.wscale v leaf.wloc)
-      | None -> default_for_ty sp leaf.wty leaf.wloc))
+      | None -> default_for_ty sp leaf.wty leaf.wloc)))
 
 let desc_leaf_names (d : data_description) : string list =
   let rec go (d : data_description) =
