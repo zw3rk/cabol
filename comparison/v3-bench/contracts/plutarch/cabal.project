@@ -21,19 +21,28 @@ packages:
 -- local build input, excluded by .gitignore). plutarch 1.15.0 /
 -- plutarch-ledger-api 3.8.0 / plutarch-orphanage 1.4.0 are not published on
 -- CHaP at this revision; see VENDOR.md for the pin, licence, and verification.
+-- The `--sha256:` comment in each stanza is the haskell.nix fixed-output
+-- hash of the fetched tree at the pinned rev (nix-prefetch-git / the
+-- plan-time `hashPath` suggestion): with it, the Nix shell fetches via
+-- sandboxed `fetchgit` and the hash is checked, instead of an eval-time
+-- `builtins.fetchGit` that fails in restricted/pure evaluation and is
+-- not cached as a fixed output. Cabal itself ignores the comment line.
 source-repository-package
   type: git
   location: https://github.com/Plutonomicon/plutarch-plutus.git
   tag: 84f02d544c10d67084c8a0e304758ec8cfbc5dd7
+  --sha256: 07n97ji79rnxnjpbfq69q9hpff9k1b13d9gn4mgbpjghg8mza7gg
 
 source-repository-package
   type: git
   location: https://github.com/Plutonomicon/plutarch-plutus.git
   tag: 84f02d544c10d67084c8a0e304758ec8cfbc5dd7
   subdir: plutarch-ledger-api
+  --sha256: 07n97ji79rnxnjpbfq69q9hpff9k1b13d9gn4mgbpjghg8mza7gg
 
 source-repository-package
   type: git
   location: https://github.com/Plutonomicon/plutarch-plutus.git
   tag: 84f02d544c10d67084c8a0e304758ec8cfbc5dd7
   subdir: plutarch-orphanage
+  --sha256: 07n97ji79rnxnjpbfq69q9hpff9k1b13d9gn4mgbpjghg8mza7gg

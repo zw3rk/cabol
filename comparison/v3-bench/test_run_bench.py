@@ -89,12 +89,26 @@ class MissingCompilerTest(unittest.TestCase):
 
 
 class PlutarchPinTest(unittest.TestCase):
+    # haskell.nix fixed-output hash of the fetched tree at PIN (see
+    # contracts/plutarch/VENDOR.md): without a `--sha256:` line per stanza
+    # the Nix shell plans via an eval-time fetchGit that restricted/pure
+    # evaluation refuses.
+    SRC_SHA256 = "07n97ji79rnxnjpbfq69q9hpff9k1b13d9gn4mgbpjghg8mza7gg"
+
     def test_cabal_project_pins_exact_rev_via_source_repository(self):
         text = (HERE / "contracts" / "plutarch" / "cabal.project").read_text()
         self.assertEqual(text.count(f"tag: {PIN}"), 3)
         self.assertIn("source-repository-package", text)
         self.assertNotIn("./vendor", text)
         self.assertNotIn("vendor/plutarch-plutus", text)
+
+    def test_cabal_project_pins_source_repo_sha256_per_stanza(self):
+        text = (HERE / "contracts" / "plutarch" / "cabal.project").read_text()
+        self.assertEqual(text.count(f"--sha256: {self.SRC_SHA256}"), 3)
+        build = (HERE / "contracts" / "plutarch" / "build.sh").read_text()
+        self.assertIn(self.SRC_SHA256, build)
+        vendor = (HERE / "contracts" / "plutarch" / "VENDOR.md").read_text()
+        self.assertIn(self.SRC_SHA256, vendor)
 
     def test_vendor_md_documents_pin_and_mit_licence(self):
         text = (HERE / "contracts" / "plutarch" / "VENDOR.md").read_text()

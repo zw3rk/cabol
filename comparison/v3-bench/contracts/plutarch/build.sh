@@ -12,6 +12,12 @@ RUNS="${RUNS:-3}"
 # Fail closed if the exact Plutarch pin drifts or disappears (see VENDOR.md).
 PIN=84f02d544c10d67084c8a0e304758ec8cfbc5dd7
 grep -q "tag: $PIN" cabal.project || { echo "error: plutarch pin $PIN not in cabal.project" >&2; exit 1; }
+# Each source-repository-package stanza must also carry the haskell.nix
+# fixed-output hash of the fetched tree; without it the shell falls back
+# to an eval-time fetchGit at plan time (see cabal.project / VENDOR.md).
+SRC_SHA256=07n97ji79rnxnjpbfq69q9hpff9k1b13d9gn4mgbpjghg8mza7gg
+[ "$(grep -c -- "--sha256: $SRC_SHA256" cabal.project)" = 3 ] \
+  || { echo "error: expected 3x '--sha256: $SRC_SHA256' in cabal.project" >&2; exit 1; }
 if grep -q "vendor/plutarch-plutus" cabal.project; then
   echo "error: cabal.project must not depend on a local vendor/ tree (see VENDOR.md)" >&2; exit 1
 fi

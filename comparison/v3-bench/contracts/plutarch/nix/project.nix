@@ -14,6 +14,10 @@ pkgs.haskell-nix.cabalProject' ({ config, pkgs, ... }: {
   };
   inputMap = { "https://chap.intersectmbo.org/" = inputs.CHaP; };
   # plutarch / plutarch-ledger-api / plutarch-orphanage come from the pinned
-  # source-repository-package entries in ../cabal.project (see ../VENDOR.md),
-  # fetched by cabal when build.sh runs in this shell; no vendored tree.
+  # source-repository-package entries in ../cabal.project (see ../VENDOR.md).
+  # Each stanza carries a `--sha256:` fixed-output hash, so haskell.nix plans
+  # the shell from a sandboxed fetchgit of the exact rev (checked hash,
+  # substitutable, works in restricted/pure evaluation) instead of an
+  # eval-time builtins.fetchGit; cabal then re-fetches the same rev itself
+  # when build.sh runs in this shell. No vendored tree.
 })
