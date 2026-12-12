@@ -3179,6 +3179,72 @@ and cond_name_value (env : env) (field : string) (qual : string option)
 (* GOBACK terminate the enclosing sequence.                            *)
 (* ------------------------------------------------------------------ *)
 
+(* EXIT PERFORM transfers to the innermost loop. Give that loop a
+   private boolean-valued integer, and guard only the suffix following
+   a branch that can leave. Never descend through another PERFORM.
+   The flag joins through the same SSA path as user storage. *)
+let scoped_exit env body loc cont =
+  let flag = upper (fresh "loop_exit") in
+  let test loc =
+    let operand op = make_node (AEOperand op) loc in
+    make_node (CondCompare (operand (OpIdentifier flag), Equal, operand (OpInteger 0))) loc
+  in
+  let rec rewrite ss =
+    let leaves = ref false in
+    let branch ss =
+      let changed, ss = rewrite ss in
+      if changed then leaves := true;
+      ss
+    in
+    match ss with
+    | [] -> false, []
+    | ({node = ExitPerformStmt; loc} : statement node) :: _ ->
+        true, [make_node (MoveStmt (make_node (OpInteger 1) loc, OpIdentifier flag)) loc]
+    | s :: rest ->
+        let stmt = match s.node with
+          | IfStmt r ->
+              IfStmt { r with then_stmts = branch r.then_stmts;
+                              else_stmts = Option.map branch r.else_stmts }
+          | EvaluateStmt r ->
+              EvaluateStmt { r with
+                when_clauses = List.map (fun (v, b) -> v, branch b) r.when_clauses;
+                when_other = Option.map branch r.when_other }
+          | EvaluateMatchingStmt r ->
+              EvaluateMatchingStmt { r with
+                arms = List.map (fun a -> { a with arm_stmts = branch a.arm_stmts }) r.arms;
+                when_other = Option.map branch r.when_other }
+          | other -> other
+        in
+        let later, rest = rewrite rest in
+        let suffix =
+          if !leaves && rest <> [] then
+            [make_node (IfStmt {condition = test s.loc; then_stmts = rest;
+                                else_stmts = None}) s.loc]
+          else rest
+        in
+        (!leaves || later), { s with node = stmt } :: suffix
+  in
+  match rewrite body with
+  | false, _ -> env, body, None, cont
+  | true, body ->
+      let leaf = { wname = flag; widx = List.length env.ctx.ws; wty = IR.TInt;
+                   wscale = 0; woccurs = None; wloc = loc } in
+      let ctx = { env.ctx with ws = env.ctx.ws @ [leaf] } in
+      let inner = vals_set {env with ctx; live_after = flag :: env.live_after}
+        flag (IR.EInt (Z.zero, sp_of loc), IR.TInt, 0) in
+      let left e = IR.EUnop (IR.Not, cond_value e (test loc), sp_of loc) in
+      let resume e =
+        cont {e with ctx = env.ctx; live_after = env.live_after;
+                     vals = List.filter (fun (nm, _, _, _) -> nm <> flag) e.vals}
+      in
+      inner, body, Some left, resume
+
+let stop_on_exit sp left env stop =
+  match left, stop with
+  | None, _ -> stop
+  | Some left, None -> Some (left env)
+  | Some left, Some other -> Some (IR.EIf (left env, IR.EBool (true, sp), other, sp))
+
 let rec stmts_ss (env : env) (result_ty : IR.ty) (stmts : statement node list)
     (cont : env -> IR.expr) : IR.expr =
   match stmts with
@@ -3631,6 +3697,7 @@ and perform_varying_ss (env : env) (varying : identifier)
     (until : condition node) (body : statement node list)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
+  let env, body, left, cont = scoped_exit env body loc cont in
   (* Canonical WORKING-STORAGE leaf for an identifier: a REDEFINES alias
      name maps to its base leaf, so writes through either name meet. *)
   let canon (id : string) : string =
@@ -3796,11 +3863,14 @@ and perform_varying_ss (env : env) (varying : identifier)
   let body_e =
     let cont_join : env -> IR.expr =
       fun e ->
-        let e2 = vals_set e varying
-          (IR.EBinop (IR.Add, fv,
-             IR.EBinop (IR.Mul,
-               IR.EBinop (IR.Add, IR.EVar (idxv, sp), one, sp), sv, sp), sp),
-           IR.TInt, 0) in
+        let next = IR.EBinop (IR.Add, fv,
+          IR.EBinop (IR.Mul,
+            IR.EBinop (IR.Add, IR.EVar (idxv, sp), one, sp), sv, sp), sp) in
+        let index = match left with
+          | None -> next
+          | Some left -> IR.EIf (left e, (ident_value e varying loc).oexpr, next, sp)
+        in
+        let e2 = vals_set e varying (index, IR.TInt, 0) in
         build_join e2 mods sp
     in
     with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty body cont_join)
@@ -3811,7 +3881,8 @@ and perform_varying_ss (env : env) (varying : identifier)
                     IR.for_acc_ty = acc_ty;
                     IR.for_acc_init = build_join init_env mods sp;
                     IR.for_acc = acc; IR.for_index = idxv;
-                    IR.for_stop = Option.map (cond_value current) stop;
+                    IR.for_stop = stop_on_exit sp left current
+                      (Option.map (cond_value current) stop);
                     IR.for_body = body_e }, sp)
   in
   let guarded =
@@ -3832,6 +3903,7 @@ and perform_until_ss (env : env) (result_ty : IR.ty)
     (until : condition node) (body : statement node list)
     (test_after : bool) (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
+  let env, body, left, cont = scoped_exit env body loc cont in
   (* Test in the current state and return immediately on success.
      The post-check below distinguishes exhaustion from normal exit. *)
   let mods = mods_of_stmts env.ctx body in
@@ -3861,11 +3933,12 @@ and perform_until_ss (env : env) (result_ty : IR.ty)
          IR.for_acc_ty = acc_ty;
          IR.for_acc_init = build_join env mods sp;
          IR.for_acc = acc; IR.for_index = idxv;
-         IR.for_stop = Some stop; IR.for_body = body_e }, sp)
+         IR.for_stop = stop_on_exit sp left env_body (Some stop); IR.for_body = body_e }, sp)
   in
   rebind_ss env mods loop
     (fun env' ->
-      IR.EIf (cond_value env' until,
+      let done_ = stop_on_exit sp left env' (Some (cond_value env' until)) in
+      IR.EIf (Option.get done_,
         cont env',
         IR.EReject (result_ty,
           "CBL-CIR: PERFORM UNTIL bound exhausted before condition held", sp),

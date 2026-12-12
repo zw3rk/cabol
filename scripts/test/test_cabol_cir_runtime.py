@@ -153,6 +153,29 @@ def sources(template):
                ACCEPT ELSE REJECT BECAUSE "exit" END-IF."""
         yield f"until-or-{start}", prefix, body, [(inputs[0][0], True)]
 
+    body = """PERFORM VARYING WS-IDX FROM 1 BY 1 UNTIL WS-IDX > 6
+               ADD WS-IDX TO WS-SUM
+               IF WS-IDX = 2
+                   ADD 1 TO WS-SUM
+                   EXIT PERFORM
+               END-IF
+               IF WS-IDX > 1 REJECT BECAUSE "late" END-IF
+           END-PERFORM
+           IF WS-IDX = 2 AND WS-SUM = 4
+               ACCEPT ELSE REJECT BECAUSE "exit index" END-IF."""
+    yield "exit-varying", prefix, body, [(inputs[0][0], True)]
+
+    body = """PERFORM VARYING WS-IDX FROM 1 BY 1 UNTIL WS-IDX > 3
+               PERFORM UNTIL WS-SUM > 10
+                   ADD 1 TO WS-SUM
+                   EXIT PERFORM
+                   REJECT BECAUSE "late"
+               END-PERFORM
+           END-PERFORM
+           IF WS-IDX = 4 AND WS-SUM = 3
+               ACCEPT ELSE REJECT BECAUSE "nested exit" END-IF."""
+    yield "exit-nested", prefix, body, [(inputs[0][0], True)]
+
     # The inner paragraph must return its write through the wrapper, even
     # though the only reader is a later call in the outer paragraph.
     body = """PERFORM WRAPPER.
