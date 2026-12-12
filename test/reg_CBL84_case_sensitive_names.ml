@@ -504,7 +504,7 @@ let prog_sel ~id ~main_body ~extra_paras =
   ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
   ^ "       ON-CHAIN-IO SECTION.\n"
   ^ "       REFERENCE-SCRIPT-CONTROL.\n"
-  ^ "       SELECT SLX ASSIGN TO KEY-HASH \"4142\".\n"
+  ^ "       SELECT SLX ASSIGN TO KEY-HASH \"" ^ String.make 56 '4' ^ "\".\n"
   ^ "       DATA DIVISION.\n"
   ^ "       WORKING-STORAGE SECTION.\n"
   ^ "       01 L PIC 9(3) VALUE 0.\n"

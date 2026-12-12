@@ -2625,7 +2625,7 @@ REFERENCE-SCRIPT-CONTROL.
     SELECT FIRST-SCRIPT ASSIGN TO
         SCRIPT-HASH "abababababababababababababababababababababababababababab".
     SELECT SECOND-SCRIPT ASSIGN TO
-        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -2745,9 +2745,9 @@ REFERENCE-SCRIPT-CONTROL.
     SELECT FIRST-SCRIPT ASSIGN TO
         SCRIPT-HASH "abababababababababababababababababababababababababababab".
     SELECT SECOND-SCRIPT ASSIGN TO
-        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
     SELECT THIRD-SCRIPT ASSIGN TO
-        SCRIPT-HASH "efefefefefefefefefefefefefefefefefefefefefefefefefef".
+        SCRIPT-HASH "efefefefefefefefefefefefefefefefefefefefefefefefefefefef".
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -2845,7 +2845,7 @@ REFERENCE-SCRIPT-CONTROL.
     SELECT FIRST-SCRIPT ASSIGN TO
         SCRIPT-HASH "abababababababababababababababababababababababababababab".
     SELECT SECOND-SCRIPT ASSIGN TO
-        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -3119,7 +3119,7 @@ REFERENCE-SCRIPT-CONTROL.
     SELECT BANK-SCRIPT ASSIGN TO
         SCRIPT-HASH "abababababababababababababababababababababababababababab".
     SELECT ACCOUNT-SCRIPT ASSIGN TO
-        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -8309,7 +8309,7 @@ CONFIGURATION SECTION.
 ON-CHAIN-IO SECTION.
 REFERENCE-SCRIPT-CONTROL.
     SELECT POOL-SCRIPT ASSIGN TO
-        SCRIPT-HASH "ababababababababababababababababababababababababababab".
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -8374,7 +8374,7 @@ CONFIGURATION SECTION.
 ON-CHAIN-IO SECTION.
 REFERENCE-SCRIPT-CONTROL.
     SELECT POOL-SCRIPT ASSIGN TO
-        SCRIPT-HASH "ababababababababababababababababababababababababababab".
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -8424,7 +8424,7 @@ CONFIGURATION SECTION.
 ON-CHAIN-IO SECTION.
 REFERENCE-SCRIPT-CONTROL.
     SELECT POOL-SCRIPT ASSIGN TO
-        SCRIPT-HASH "ababababababababababababababababababababababababababab".
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
@@ -8825,7 +8825,7 @@ END CONTRACT %s.
 ON-CHAIN-IO SECTION.
 REFERENCE-SCRIPT-CONTROL.
     SELECT POOL-SCRIPT ASSIGN TO
-        SCRIPT-HASH "ababababababababababababababababababababababababababab".|}
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".|}
      else "")
     tx_section redeemer main_body contract_id
 

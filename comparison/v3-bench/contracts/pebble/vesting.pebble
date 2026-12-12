@@ -1,0 +1,37 @@
+// Time-locked vesting (spending), Pebble export-function idiom.
+//
+// Wire ABI (comparison/v3-bench/vectors.py):
+//   Datum    Constr 0 [beneficiary: bytes28, deadline: int]
+//   Redeemer ignored (Constr 0 [] on the wire)
+//   Accept iff beneficiary signed and the validity lower bound is finite
+//   with deadline < lower.
+
+export struct VestingDatum {
+    VestingDatum {
+        beneficiary: PubKeyHash,
+        deadline: int
+    }
+}
+
+function signedBy( tx: Tx, pkh: PubKeyHash ): boolean {
+    for( const s of tx.requiredSigners ) {
+        if( s == pkh ) return true;
+    }
+    return false;
+}
+
+export function vesting_validator( ctxData: data ): void {
+    const ctx = ctxData as ScriptContext;
+    const tx = ctx.tx;
+
+    const Spend{ optionalDatum: optDatum } = ctx.purpose;
+    const Some{ value: datumData } = optDatum;
+    const datum = datumData as VestingDatum;
+
+    assert signedBy( tx, datum.beneficiary ) else "beneficiary must sign";
+
+    // Destructuring Finite rejects an open (-inf) lower bound: it proves
+    // nothing about elapsed time.
+    const Finite{ n: lower } = tx.validityInterval.from.boundary;
+    assert datum.deadline < lower else "deadline not passed";
+}

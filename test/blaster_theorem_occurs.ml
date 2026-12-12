@@ -302,11 +302,18 @@ END CONTRACT BLASTER-OCCURS1-VALUEMAP-TEST.
 |}
     pool_script_select
 
+(* 28-byte currency symbols (verbatim ASCII), as CBL-88 requires of
+   the policy operand; the token operand stays the 1-byte name. *)
+let policy_p = String.make 28 'P'
+let policy_q = String.make 28 'Q'
+
 (* Case 3 (runtime twin): the same OCCURS value-map bounds, exercised
    through the compiled FUNCTION VALUE-OF-OUTPUT-ASSET walker over
    txInfo.outputs[0].value. Expected quantity is a literal so each
-   variant is an independent source. Operands are 1-byte alphanumeric
-   literals, which compile to verbatim ASCII bytestrings. *)
+   variant is an independent source. The policy operand is a 28-byte
+   alphanumeric literal, which compiles to a verbatim ASCII
+   bytestring of the width CBL-88 admits in a currency-symbol
+   position. *)
 let occurs1_valuemap_runtime_contract expected =
   Printf.sprintf
     {|IDENTIFICATION DIVISION.
@@ -338,7 +345,7 @@ LINKAGE SECTION.
 PROCEDURE DIVISION.
 MAIN.
     COMPUTE WS-QUANTITY =
-       FUNCTION VALUE-OF-OUTPUT-ASSET(0, "P", "T").
+       FUNCTION VALUE-OF-OUTPUT-ASSET(0, "%s", "T").
     IF WS-QUANTITY = %d
        ACCEPT
     ELSE
@@ -347,7 +354,7 @@ MAIN.
 
 END CONTRACT BLASTER-OCCURS1-VALUEMAP-RUNTIME-TEST.
 |}
-    expected
+    policy_p expected
 
 (* Case 4 (runtime): irrelevant tail — OCCURS 1 on outputs and a count
    predicate whose relevant element is the first script output. *)
@@ -523,28 +530,28 @@ let check_runtime_value_map_tails ~expect ?(expected = 42) ~(value : U.data)
   | `Reject -> expect_reject name outcome
 
 let test_occurs1_value_map_runtime_differential _ =
-  (* Within both bounds: found (the second policy "Q" is an irrelevant
+  (* Within both bounds: found (the second policy is an irrelevant
      tail for a lookup — it must not change the result). *)
   check_runtime_value_map_tails ~expect:`Accept
-    ~value:(value_of [ ("P", [ ("T", 42) ]); ("Q", [ ("T", 99) ]) ])
+    ~value:(value_of [ (policy_p, [ ("T", 42) ]); (policy_q, [ ("T", 99) ]) ])
     "within bounds finds (P,T)=42" ();
   (* Matching policy beyond the 1-policy bound: the walker contributes 0
      — the = 42 twin rejects and an = 0 source accepts. *)
   check_runtime_value_map_tails ~expect:`Reject
-    ~value:(value_of [ ("Q", [ ("T", 7) ]); ("P", [ ("T", 42) ]) ])
+    ~value:(value_of [ (policy_q, [ ("T", 7) ]); (policy_p, [ ("T", 42) ]) ])
     "policy beyond bound contributes 0 (expect 42 rejects)" ();
   check_runtime_value_map_tails ~expect:`Accept
     ~expected:0
-    ~value:(value_of [ ("Q", [ ("T", 7) ]); ("P", [ ("T", 42) ]) ])
+    ~value:(value_of [ (policy_q, [ ("T", 7) ]); (policy_p, [ ("T", 42) ]) ])
     "policy beyond bound contributes 0 (expect 0 accepts)" ();
   (* Matching token beyond the 1-token bound under the matched policy:
      contributes 0 both ways. *)
   check_runtime_value_map_tails ~expect:`Reject
-    ~value:(value_of [ ("P", [ ("Z", 5); ("T", 42) ]) ])
+    ~value:(value_of [ (policy_p, [ ("Z", 5); ("T", 42) ]) ])
     "token beyond bound contributes 0 (expect 42 rejects)" ();
   check_runtime_value_map_tails ~expect:`Accept
     ~expected:0
-    ~value:(value_of [ ("P", [ ("Z", 5); ("T", 42) ]) ])
+    ~value:(value_of [ (policy_p, [ ("Z", 5); ("T", 42) ]) ])
     "token beyond bound contributes 0 (expect 0 accepts)" ()
 
 (* ------------------------------------------------------------------ *)

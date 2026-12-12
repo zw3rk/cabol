@@ -717,7 +717,7 @@ let test_a_select _ =
       "COMPILER-TARGET. CARDANO-UPLC-V3.";
       "ON-CHAIN-IO SECTION.";
       "REFERENCE-SCRIPT-CONTROL.";
-      "SELECT SLX ASSIGN TO KEY-HASH \"4142\".";
+      ("SELECT SLX ASSIGN TO KEY-HASH \"" ^ String.make 56 '4' ^ "\".");
       "DATA DIVISION.";
       "WORKING-STORAGE SECTION." ]
   in

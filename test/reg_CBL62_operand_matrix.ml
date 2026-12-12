@@ -1093,7 +1093,7 @@ let shape_sel_keyhash =
       [
         "ON-CHAIN-IO SECTION.";
         "REFERENCE-SCRIPT-CONTROL.";
-        "SELECT SLX ASSIGN TO KEY-HASH \"4142\".";
+        "SELECT SLX ASSIGN TO KEY-HASH \"" ^ String.make 56 '4' ^ "\".";
       ];
     read = "SLX";
     sub = "SLX(2)";
@@ -1137,7 +1137,7 @@ let shape_sel_assetname =
       [
         "ON-CHAIN-IO SECTION.";
         "REFERENCE-SCRIPT-CONTROL.";
-        "SELECT SLX ASSIGN TO ASSET-NAME \"POOL\".";
+        "SELECT SLX ASSIGN TO ASSET-NAME \"" ^ String.make 28 'P' ^ "\".";
       ];
     read = "SLX";
     sub = "SLX(2)";
@@ -1158,7 +1158,7 @@ let shape_sel_policyid =
       [
         "ON-CHAIN-IO SECTION.";
         "REFERENCE-SCRIPT-CONTROL.";
-        "SELECT SLX ASSIGN TO POLICY-ID \"abcd\".";
+        "SELECT SLX ASSIGN TO POLICY-ID \"" ^ String.make 56 'a' ^ "\".";
       ];
     read = "SLX";
     sub = "SLX(2)";
@@ -1179,7 +1179,7 @@ let shape_sel_datumhash =
       [
         "ON-CHAIN-IO SECTION.";
         "REFERENCE-SCRIPT-CONTROL.";
-        "SELECT SLX ASSIGN TO DATUM-HASH \"abcd\".";
+        "SELECT SLX ASSIGN TO DATUM-HASH \"" ^ String.make 56 'a' ^ "\".";
       ];
     read = "SLX";
     sub = "SLX(2)";

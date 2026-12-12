@@ -1,0 +1,62 @@
+// Two-party escrow (spending), Pebble export-function idiom.
+//
+// Wire ABI (comparison/v3-bench/vectors.py):
+//   Datum    Constr 0 [buyer: bytes28, seller: bytes28, price: int]
+//   Redeemer Release = Constr 0 [] | Refund = Constr 1 []
+//   Release: buyer signed and outputs to the seller key sum to >= price.
+//   Refund : seller signed and outputs to the buyer key sum to >= price.
+
+export struct EscrowDatum {
+    EscrowDatum {
+        buyer: PubKeyHash,
+        seller: PubKeyHash,
+        price: int
+    }
+}
+
+export struct EscrowRedeemer {
+    Release {}
+    Refund {}
+}
+
+function signedBy( tx: Tx, pkh: PubKeyHash ): boolean {
+    for( const s of tx.requiredSigners ) {
+        if( s == pkh ) return true;
+    }
+    return false;
+}
+
+function paidLovelace( tx: Tx, target: PubKeyHash ): int {
+    let total = 0;
+    for( const o of tx.outputs ) {
+        match o.address.payment {
+            when PubKey{ hash }: {
+                if( hash == target ) total = total + o.value.lovelaces();
+            }
+            when Script{ hash: _h }: {}
+        }
+    }
+    return total;
+}
+
+export function escrow_validator( ctxData: data ): void {
+    const ctx = ctxData as ScriptContext;
+    const tx = ctx.tx;
+
+    const Spend{ optionalDatum: optDatum } = ctx.purpose;
+    const Some{ value: datumData } = optDatum;
+    const datum = datumData as EscrowDatum;
+    const redeemer = ctx.redeemer as EscrowRedeemer;
+
+    if( redeemer is Release ) {
+        assert signedBy( tx, datum.buyer ) else "buyer must sign release";
+        assert paidLovelace( tx, datum.seller ) >= datum.price
+            else "seller underpaid on release";
+    } else if( redeemer is Refund ) {
+        assert signedBy( tx, datum.seller ) else "seller must sign refund";
+        assert paidLovelace( tx, datum.buyer ) >= datum.price
+            else "buyer underpaid on refund";
+    } else {
+        assert false else "unknown redeemer";
+    }
+}

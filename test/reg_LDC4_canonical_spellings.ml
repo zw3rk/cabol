@@ -708,7 +708,7 @@ let test_value_dynamic_canonical_digests _ =
 let test_canonical_function_count _ =
   assert_equal ~printer:string_of_int 84
     (List.length Cabol_validation.Type_checker.supported_function_names);
-  assert_equal ~printer:string_of_int 108
+  assert_equal ~printer:string_of_int 116
     (List.length Cabol_validation.Type_checker.canonical_call_names)
 
 (* Consistency: every checker canonical FUNCTION key resolves Canonical
@@ -824,7 +824,7 @@ let () =
            >:: test_dynamic_group_no_type009;
            "value: written target in another paragraph digests"
            >:: test_value_written_other_paragraph_digests;
-           "canonical FUNCTION count is 84, CALL names 108"
+           "canonical FUNCTION count is 84, CALL names 116"
            >:: test_canonical_function_count;
            "checker FUNCTION keys self-consistent"
            >:: test_checker_function_keys_self_consistent;

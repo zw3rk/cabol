@@ -1,0 +1,10 @@
+{
+  "name": "v3-bench-pebble",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pinned Pebble CLI for the v3-bench Pebble contracts (compiled via `pebble export`).",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@harmoniclabs/pebble-cli": "0.6.3"
+  }
+}
