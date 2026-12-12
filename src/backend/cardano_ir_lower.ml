@@ -4356,6 +4356,8 @@ let lower_scriptinfo_arg cx sp arg k =
         (SC.script_info_tag SC.Proposing, 2, 1, "cir: not proposing", false)
     | IR.SIVoter ->
         (SC.script_info_tag SC.Voting, 1, 0, "cir: not voting", false)
+    | IR.SISpendingDatum ->
+        (SC.script_info_tag SC.Spending, 2, 1, "cir: not spending", false)
     | IR.SIRewardCred ->
         (SC.script_info_tag SC.Rewarding, 1, 0, "cir: not rewarding", false)
     | IR.SICertIndex ->

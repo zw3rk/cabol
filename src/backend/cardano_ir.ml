@@ -70,6 +70,7 @@ type scriptinfo_arg =
   | SIProposal
   | SIVoter
   | SIRewardCred
+  | SISpendingDatum  (** The unmodified Maybe Datum from SpendingScript. *)
   | SICertIndex
   | SIProposalIndex
 
@@ -545,7 +546,7 @@ and infer cx e =
   | EScriptInfoArg (a, _) -> (
       match a with
       | SICertIndex | SIProposalIndex -> TInt
-      | SICert | SIProposal | SIVoter | SIRewardCred -> TOpaqueData)
+      | SICert | SIProposal | SIVoter | SIRewardCred | SISpendingDatum -> TOpaqueData)
   | ETxFee _ -> TInt
   | ETxId _ -> THash32
   | ETxDatumLookup (h, sp) ->
@@ -1807,6 +1808,8 @@ let validate prog =
         | SICert -> gate [ SC.Certifying ] "EScriptInfoArg SICert" sp
         | SIProposal -> gate [ SC.Proposing ] "EScriptInfoArg SIProposal" sp
         | SIVoter -> gate [ SC.Voting ] "EScriptInfoArg SIVoter" sp
+        | SISpendingDatum ->
+            gate [ SC.Spending ] "EScriptInfoArg SISpendingDatum" sp
         | SIRewardCred ->
             gate [ SC.Rewarding ] "EScriptInfoArg SIRewardCred" sp
         | SICertIndex ->

@@ -164,6 +164,7 @@ type scriptinfo_arg =
   | SIProposal
   | SIVoter  (** Voting only: the [Voter] at field 0, as [TOpaqueData]. *)
   | SIRewardCred
+  | SISpendingDatum  (** The unmodified Maybe Datum from SpendingScript. *)
       (** Rewarding only: the staking [Credential] at field 0, as
           [TOpaqueData]. *)
   | SICertIndex  (** Certifying only: the cert index at field 0 ([TInt]). *)
@@ -547,7 +548,8 @@ type program = {
     inside the [Spending] arm of an [EDispatch];
     [EScriptInfoArg SICert]/[SICertIndex] only under [Certifying],
     [SIProposal]/[SIProposalIndex] only under [Proposing], [SIVoter] only
-    under [Voting], [SIRewardCred] only under [Rewarding] (or inside the
+    under [Voting], [SISpendingDatum] only under [Spending],
+    [SIRewardCred] only under [Rewarding] (or inside the
     matching dispatch arm); every [EDispatch] arm must name
     the fixed [program.purpose] when one is set), and hygiene: every user
     binder (let/match/fold/find binders, script params, helper names and
