@@ -848,7 +848,10 @@ and lower_user_call_inner cx env mode (goal : A.goal) (p : C.pred) args k =
             (pred_ty cx p oi) (List.nth args oi) k
       | None -> (
           match (mode, p.C.p_exclusive) with
-          | Req _, Some _ ->
+          | Req _, Some _ when not p.C.p_tree ->
+              (* Tree predicates lower through [bool_fn]/[tree_body]
+                 (EFoldTree); the inline exclusive dispatch cannot
+                 type the tree argument from the caller's term. *)
               let e = inline_pred cx env p args loc in
               IR.ELet (fresh cx.st "k", ty_unit, e, k env, loc)
           | _ ->
@@ -1120,6 +1123,28 @@ and lower_tree_fold cx env mode (goal : A.goal) ctx (step_p : C.pred)
   let ctx' = { ctx with telems = elem_var :: ctx.telems } in
   let scx = { cx with cid = scid; tree = Some ctx' } in
   let acc = fresh cx.st "tacc" and el = fresh cx.st "tel" and ix = fresh cx.st "tix" in
+  (* The step clause runs in a fresh scope, exactly like a call to the
+     step function in [lower_foldl_list]: only its own head bindings
+     (closure extras, the fold index, the element, the incoming
+     accumulator) and handle parameters are visible. Caller variables
+     reach the step only as closure-extra values, built in [env] above.
+     The index head argument sits between the extras and the element
+     (step arity = extras + 4) and is matched against the fold's real
+     zero-based index [ix], so a repeated or literal index pattern
+     unifies by the ordinary [match_pat] rules. *)
+  let idx_idx = arity - 4 in
+  if idx_idx < 0 || List.length extra_terms <> idx_idx then
+    lerr ~code:"CLOG-E3202" loc
+      "a tree fold step takes (Extra..., Index, Elem, Acc0, AccOut)";
+  let env_s =
+    List.concat
+      (List.mapi
+         (fun i (a : A.term) ->
+           match (handle_of cx step_p.C.p_params.(i), a.A.t) with
+           | Some h, A.Var v when v <> "_" -> [ (v, Handle h) ]
+           | _ -> [])
+         shead)
+  in
   let extra_items =
     List.mapi
       (fun j et ->
@@ -1131,12 +1156,13 @@ and lower_tree_fold cx env mode (goal : A.goal) ctx (step_p : C.pred)
   let items =
     extra_items
     @ [
+        (evar ix loc, IR.TInt, List.nth shead idx_idx);
         (evar el loc, ctx.tret, List.nth shead elem_idx);
         (evar acc loc, acc_ty, List.nth shead acc0_idx);
       ]
   in
   let body =
-    chain_pats scx env ~fail:(fun () -> evar acc loc) items (fun env' ->
+    chain_pats scx env_s ~fail:(fun () -> evar acc loc) items (fun env' ->
         lower_goals scx env' (Req acc_ty) sclause.A.body (fun env'' ->
             build scx env'' (List.nth shead acc1_idx)))
   in
@@ -1332,33 +1358,41 @@ and tree_arm cx0 (p : C.pred) ~values ret (cid, (c : A.clause)) =
             | None -> ())
       | _ -> ())
     c.A.body;
-  let env_add = ref [] in
-  let pre_items = ref [] in
+  (* Every field is matched against its binder with the ordinary head
+     unification rules ([chain_pats]/[match_pat]), in field order, on
+     top of the environment [head_chain] built from the other head
+     parameters. A field variable that is already bound there — by an
+     earlier parameter or by an earlier field — is therefore an
+     equality test against that binding, never a shadowing rebind. *)
+  let unify_items = ref [] in
   let child_map = ref [] and list_map = ref [] in
   let specs =
     List.mapi
       (fun i fterm ->
         let schema_ty = List.nth ctor.C.c_fields i in
         let binder = fresh cx.st "tf" in
+        let unify ty =
+          unify_items := (evar binder fterm.A.tloc, ty, fterm) :: !unify_items
+        in
         match fterm.A.t with
         | A.Var v when v <> "_" && List.mem v !direct ->
-            env_add := (v, Val (binder, ret)) :: !env_add;
+            unify ret;
             child_map := (v, binder) :: !child_map;
             IR.TfChild binder
         | A.Var v when v <> "_" && List.mem v !list_fields ->
-            env_add := (v, Val (binder, IR.TList ret)) :: !env_add;
+            unify (IR.TList ret);
             list_map := (v, binder) :: !list_map;
             IR.TfChildList binder
         | A.Var v when v <> "_" ->
-            env_add := (v, Val (binder, schema_ty)) :: !env_add;
+            unify schema_ty;
             IR.TfLeaf (binder, schema_ty)
+        | A.Var _ -> IR.TfLeaf (binder, schema_ty)
         | _ ->
-            pre_items :=
-              (evar binder fterm.A.tloc, schema_ty, fterm) :: !pre_items;
+            unify schema_ty;
             IR.TfLeaf (binder, schema_ty))
       fields
   in
-  let pre_items = List.rev !pre_items in
+  let unify_items = List.rev !unify_items in
   let tchild = !child_map in
   let tlist = !list_map in
   let ctx =
@@ -1371,8 +1405,7 @@ and tree_arm cx0 (p : C.pred) ~values ret (cid, (c : A.clause)) =
   let arm_body =
     head_chain cx p c ~values ~skip:ri ~fail:(fun () -> fail_expr mode loc)
       (fun env0 ->
-        let env1 = !env_add @ env0 in
-        chain_pats cx env1 ~fail:(fun () -> fail_expr mode loc) pre_items
+        chain_pats cx env0 ~fail:(fun () -> fail_expr mode loc) unify_items
           (fun env2 ->
             lower_goals { cx with tree = Some ctx } env2 mode c.A.body
               (fun env3 ->
