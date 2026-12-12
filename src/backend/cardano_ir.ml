@@ -155,6 +155,7 @@ and expr =
   | EWithdrawOf of expr * span
   | EMintQty of expr * expr * span
   | EListLen of expr * span
+  | EDataKind of expr * span
   | EListMem of expr * expr * span
   | EValidTime of span
   | EEndpoint of [ `Lower | `Upper ] * span
@@ -355,7 +356,7 @@ let span_of_expr = function
   | EMatchList (_, s) | EFoldTree (_, s) | EMapKeys (_, s)
   | EMapEntries (_, s) | EValidTime s | EEndpoint (_, s) | EFence (_, _, s)
   | ETxOutProj (_, _, s) | ETxInProj (_, _, s) | EWithdrawOf (_, s)
-  | EMintQty (_, _, s) | EListLen (_, s) | EListMem (_, _, s)
+  | EMintQty (_, _, s) | EListLen (_, s) | EDataKind (_, s) | EListMem (_, _, s)
   | EFold (_, s) | EFindUnique (_, s) | EMapLookup (_, _, s)
   | EForRange (_, s) | EMapFold (_, s) | EValueQty (_, _, _, s)
   | EValueLovelace (_, s) | ERequire (_, s) | EReject (_, _, s) ->
@@ -714,6 +715,12 @@ and infer cx e =
       | TList _ | TOpaqueData -> TInt
       | _ ->
           error cx "CIR-E-TYPE" "EListLen needs a TList or Data list" sp;
+          TInt)
+  | EDataKind (e, sp) -> (
+      match infer cx e with
+      | TOpaqueData -> TInt
+      | _ ->
+          error cx "CIR-E-TYPE" "EDataKind needs a TOpaqueData argument" sp;
           TInt)
   | EListMem (elem, e, sp) -> (
       let te = infer cx elem in
@@ -1478,6 +1485,7 @@ let calls_in_expr e =
     | EWithdrawOf (c, _) -> go c
     | EMintQty (a, b, _) -> go a; go b
     | EListLen (e, _) -> go e
+    | EDataKind (e, _) -> go e
     | EListMem (a, b, _) -> go a; go b
     | EFold (s, _) -> (
         (match s.fold_coll with
@@ -1573,6 +1581,7 @@ let binders_in_expr e =
     | EWithdrawOf (c, _) -> go c
     | EMintQty (a, b, _) -> go a; go b
     | EListLen (e, _) -> go e
+    | EDataKind (e, _) -> go e
     | EListMem (a, b, _) -> go a; go b
     | EFold (s, sp) ->
         add s.fold_acc sp;
@@ -1872,6 +1881,7 @@ let validate prog =
     | EWithdrawOf (c, _) -> legal allowed c
     | EMintQty (a, b, _) -> legal allowed a; legal allowed b
     | EListLen (r, _) -> legal allowed r
+    | EDataKind (r, _) -> legal allowed r
     | EListMem (a, b, _) -> legal allowed a; legal allowed b
     | EFold (s, _) -> (
         (match s.fold_coll with

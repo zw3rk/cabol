@@ -1994,6 +1994,64 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       need 1;
       { oexpr = IR.EUnop (IR.UnBData, data_of_oval (List.nth vals 0) sp, sp);
         oty = IR.TBytes; oscale = 0 }
+  | "CHOOSE-DATA" ->
+      (* [choose-data d on-constr on-map on-list on-int on-bytes
+         on-string]: CPS evaluates every operand eagerly, then
+         [PChooseData] selects by Data constructor. Plutus
+         [chooseData] has five branches (constr/map/list/int/bytes);
+         the sixth (string) operand is evaluated but never selected
+         — this backend's Data model has no String variant. Lower
+         compositionally: bind data and all six branches eagerly to
+         vars, compute the total [EDataKind] index once, then nest
+         [EIf] on it. The five selected branches must share one type;
+         worked examples (CU-212) use integer branches throughout. *)
+      need 7;
+      let selected = List.init 5 (fun i -> List.nth vals (i + 1)) in
+      let result_ty = (List.hd selected).oty in
+      if not (List.for_all (fun b -> b.oty = result_ty) selected) then
+        fallback loc "choose-data branches have incompatible types";
+      let norm (b : oval) : IR.expr * IR.ty =
+        if IR.is_int_like b.oty then (as_int_value b 0 loc, IR.TInt)
+        else if IR.is_bytes_like b.oty then (as_bytes_expr sp b, IR.TBytes)
+        else (b.oexpr, b.oty)
+      in
+      let data_v = fresh "cd_data" in
+      let data_e = data_of_oval (List.nth vals 0) sp in
+      let branch_vs = List.map (fun _ -> fresh "cd_case") selected in
+      let string_v = fresh "cd_case" in
+      let string_b = List.nth vals 6 in
+      let kind_v = fresh "cd_kind" in
+      let kind_e = IR.EDataKind (IR.EVar (data_v, sp), sp) in
+      let rec chain i = function
+        | [] -> failwith "internal: choose-data chain"
+        | [ v ] -> IR.EVar (v, sp)
+        | v :: rest ->
+            IR.EIf
+              ( IR.EBinop
+                  ( IR.Eq,
+                    IR.EVar (kind_v, sp),
+                    IR.EInt (Z.of_int i, sp),
+                    sp ),
+                IR.EVar (v, sp),
+                chain (i + 1) rest,
+                sp )
+      in
+      let body = chain 0 branch_vs in
+      let body = IR.ELet (kind_v, IR.TInt, kind_e, body, sp) in
+      let body =
+        IR.ELet (string_v, string_b.oty, string_b.oexpr, body, sp)
+      in
+      let body =
+        List.fold_left2
+          (fun acc v b ->
+            let e, ty = norm b in
+            IR.ELet (v, ty, e, acc, sp))
+          body (List.rev branch_vs) (List.rev selected)
+      in
+      let body = IR.ELet (data_v, IR.TOpaqueData, data_e, body, sp) in
+      { oexpr = body;
+        oty = result_ty;
+        oscale = (if IR.is_int_like result_ty then 0 else (List.hd selected).oscale) }
   | "VALUE-PAID-TO-PUBKEY" ->
       need 3;
       (match List.assoc_opt "VALUE-PAID-TO-PUBKEY" env.ctx.helpers with

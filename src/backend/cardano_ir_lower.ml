@@ -314,7 +314,7 @@ let expr_projects_on x e =
       | IR.EFence (_, d, _) -> go false d
       | IR.ETxDatumLookup (h, _) | IR.ETxRedeemerLookup (h, _)
       | IR.EMapKeys (h, _) | IR.EMapEntries (h, _) | IR.EWithdrawOf (h, _)
-      | IR.EListLen (h, _) | IR.ERequire (h, _) ->
+      | IR.EListLen (h, _) | IR.EDataKind (h, _) | IR.ERequire (h, _) ->
           go false h
       | IR.EMintQty (a, b, _) | IR.EListMem (a, b, _) ->
           go false a || go false b
@@ -410,7 +410,7 @@ let expr_mentions_var x e =
       | IR.EFence (_, d, _) -> go false d
       | IR.ETxDatumLookup (h, _) | IR.ETxRedeemerLookup (h, _)
       | IR.EMapKeys (h, _) | IR.EMapEntries (h, _) | IR.EWithdrawOf (h, _)
-      | IR.EListLen (h, _) | IR.ERequire (h, _) ->
+      | IR.EListLen (h, _) | IR.EDataKind (h, _) | IR.ERequire (h, _) ->
           go false h
       | IR.EMintQty (a, b, _) | IR.EListMem (a, b, _) ->
           go false a || go false b
@@ -695,7 +695,7 @@ let rec rep_of_expr cx env e =
         unify_rep (go env s.IR.ml_nil) (go env' s.IR.ml_cons)
     | IR.EFoldTree (s, _) -> fold_tree_rep cx env s
     | IR.EWithdrawOf _ | IR.EMintQty _ | IR.EValueQty _ | IR.EValueLovelace _
-    | IR.EListLen _ | IR.EListMem _ ->
+    | IR.EListLen _ | IR.EDataKind _ | IR.EListMem _ ->
         Rep_native
     | IR.EValidTime _ -> Rep_data
     | IR.EEndpoint _ | IR.EFence _ -> Rep_native
@@ -904,6 +904,7 @@ let rec mark_expr nd e =
       mark_expr nd a;
       mark_expr nd b
   | IR.EListLen (e, _) -> mark_expr nd e
+  | IR.EDataKind (e, _) -> mark_expr nd e
   | IR.EListMem (a, b, _) ->
       mark_expr nd a;
       mark_expr nd b
@@ -1088,6 +1089,7 @@ let scan_expr penv e =
     | IR.EWithdrawOf (c, _) -> one (sub [ c ]) [ "cir_tx_6" ]
     | IR.EMintQty (a, b, _) -> one (sub [ a; b ]) [ "cir_tx_4" ]
     | IR.EListLen (x, _) -> one (sub [ x ]) []
+    | IR.EDataKind (x, _) -> one (sub [ x ]) []
     | IR.EListMem (a, b, _) -> one (sub [ a; b ]) []
     | IR.EDispatch (arms, _) ->
         let s =
@@ -1210,7 +1212,7 @@ let rec walk_reps cx env e visit =
       List.iter (fun (a : IR.dispatch_arm) -> w env a.IR.dispatch_body) arms
   | IR.ETxDatumLookup (h, _) | IR.ETxRedeemerLookup (h, _)
   | IR.EMapKeys (h, _) | IR.EMapEntries (h, _) | IR.EWithdrawOf (h, _)
-  | IR.EListLen (h, _) | IR.ERequire (h, _) ->
+  | IR.EListLen (h, _) | IR.EDataKind (h, _) | IR.ERequire (h, _) ->
       w env h
   | IR.EMintQty (a, b, _) | IR.EListMem (a, b, _) | IR.EMapLookup (a, b, _) ->
       w env a; w env b
@@ -1575,6 +1577,7 @@ let compute_rt_needs prog =
     | IR.EWithdrawOf (c, _) -> w [ c ]
     | IR.EMintQty (a, b, _) -> bump asset in_loop; w [ a; b ]
     | IR.EListLen (x, _) -> w [ x ]
+    | IR.EDataKind (x, _) -> w [ x ]
     | IR.EListMem (a, b, _) -> w [ a; b ]
     | IR.EFold (s, _) ->
         (match s.IR.fold_coll with IR.UserList x -> go in_loop x | _ -> ());
@@ -5551,6 +5554,7 @@ let arm_needs prog body =
     | IR.EWithdrawOf (c, _) -> go c
     | IR.EMintQty (a, b, _) -> go a; go b
     | IR.EListLen (r, _) -> go r
+    | IR.EDataKind (r, _) -> go r
     | IR.EListMem (a, b, _) -> go a; go b
     | IR.EFold (s, _) -> (
         (match s.IR.fold_coll with
@@ -5847,6 +5851,27 @@ let lower_require (lower : lower_fn) (ltv : ltv_fn) cx env sp c k =
       B.if_ sp (B.var sp cv)
         (B.cont_app sp k [ B.unit sp ])
         (cerr cx sp "cir: require failed"))
+
+(** [EDataKind]: total Data-kind index (0 constr, 1 map, 2 list, 3 int,
+    4 bytes) via the established 7-argument [PChooseData] shape with
+    integer branches (the sixth branch is never selected by the real
+    builtin; see [expect_kind]). *)
+let lower_data_kind (lower : lower_fn) (ltv : ltv_fn) cx env sp e k =
+  ignore lower;
+  ltv cx env e (fun ev ->
+      let branch i = B.int sp i in
+      bind_prim cx sp C.PChooseData
+        [
+          B.var sp ev;
+          branch 0;
+          branch 1;
+          branch 2;
+          branch 3;
+          branch 4;
+          branch 5;
+        ]
+        (fresh cx "kind")
+        (fun kv -> B.cont_app sp k [ B.var sp kv ]))
 
 let fence_extended cx sp ~lower jn ext is_closed =
   with_constr_parts cx sp (B.var sp ext) (fun etag efields ->
@@ -6566,6 +6591,7 @@ let rec lower_expr cx env e k =
   | IR.EMintQty (a, b, _) ->
       lower_mint_qty lower_expr lower_to_var cx env sp a b k
   | IR.EListLen (e, _) -> lower_list_len lower_expr lower_to_var cx env sp e k
+  | IR.EDataKind (e, _) -> lower_data_kind lower_expr lower_to_var cx env sp e k
   | IR.EListMem (a, b, _) ->
       lower_list_mem lower_expr lower_to_var cx env sp a b k
   | IR.EEndpoint (side, _) ->
@@ -6709,6 +6735,7 @@ let collect_binders prog =
     | IR.EWithdrawOf (c, _) -> go c
     | IR.EMintQty (a, b, _) -> go a; go b
     | IR.EListLen (e, _) -> go e
+    | IR.EDataKind (e, _) -> go e
     | IR.EListMem (a, b, _) -> go a; go b
     | IR.EFold (s, sp) ->
         add s.IR.fold_acc sp;

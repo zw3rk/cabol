@@ -367,6 +367,11 @@ and expr =
           bytes-like); missing entry = 0. *)
   | EListLen of expr * span
       (** [TInt]: length of a [TList]/[Data] list value. *)
+  | EDataKind of expr * span
+      (** [TInt]: total Data-kind index of a [TOpaqueData] value
+          (0 constr, 1 map, 2 list, 3 int, 4 bytes) — the Plutus
+          [chooseData] discrimination, as a value. Lowers to
+          [chooseData] with integer branches 0–4. *)
   | EListMem of expr * expr * span
       (** [TBool]: [(elem, list)] membership by [Data] equality. *)
   | EValidTime of span  (** Raw validity interval as [TOpaqueData]. *)
