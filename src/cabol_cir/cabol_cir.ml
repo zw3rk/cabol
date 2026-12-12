@@ -1956,7 +1956,101 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
     in
     { oexpr = e; oty = result_ty; oscale = 0 }
   in
+  (* First ledger element (in ledger order) paying the given script
+     hash and carrying an inline datum, captured by a fold that keeps
+     the first capture and never re-reads later matches. A missing
+     match rejects with [msg]; a matched element without an inline
+     datum rejects inside [OutInlineDatum] -- both exactly as the
+     legacy CPS walkers in transform_v3_helpers.ml. *)
+  let first_inline_datum (coll : IR.collection) (is_input : bool)
+      (hash : oval) (msg : string) : IR.expr =
+    let opt_ty =
+      IR.TVariant
+        { name = "CBL_RDF";
+          arms =
+            [ { IR.arm_tag = 0; IR.arm_name = "Some";
+                IR.arm_fields = [ ("v", IR.TOpaqueData) ] };
+              { IR.arm_tag = 1; IR.arm_name = "None"; IR.arm_fields = [] } ] }
+    in
+    let acc = fresh "rdfacc" and elem = fresh "rdfelem" and idxv = fresh "rdfi" in
+    let h = as_bytes_expr sp hash in
+    let ev = IR.EVar (elem, sp) in
+    let pays =
+      if is_input then
+        IR.ETxInProj (IR.InTxOut (IR.OutPaysScript h), ev, sp)
+      else
+        IR.ETxOutProj (IR.OutPaysScript h, ev, sp)
+    in
+    let inline_datum =
+      if is_input then
+        IR.ETxInProj (IR.InTxOut IR.OutInlineDatum, ev, sp)
+      else
+        IR.ETxOutProj (IR.OutInlineDatum, ev, sp)
+    in
+    let keep = fresh "rdfkeep" in
+    let body =
+      IR.EMatchVariant (IR.EVar (acc, sp),
+        [ { IR.arm_tag = 0; IR.binders = [ (keep, IR.TOpaqueData) ];
+            IR.arm_body = IR.EVar (acc, sp) };
+          { IR.arm_tag = 1; IR.binders = [];
+            IR.arm_body = IR.EMakeVariant (opt_ty, 0, [ inline_datum ], sp) } ],
+        sp)
+    in
+    let found =
+      IR.EFold ({ IR.fold_coll = coll; IR.fold_acc_ty = opt_ty;
+                  IR.fold_acc_init = IR.EMakeVariant (opt_ty, 1, [], sp);
+                  IR.fold_acc = acc; IR.fold_elem = elem;
+                  IR.fold_index = idxv; IR.fold_pred = Some pays;
+                  IR.fold_body = body }, sp)
+    in
+    with_option sp IR.TOpaqueData found IR.TOpaqueData msg (fun d -> d)
+  in
   match upper name with
+  | ("READ-INPUT-DATUM-FIELD-INT" | "READ-INPUT-DATUM-FIELD-BYTES"
+     | "READ-INPUT-DATUM-FIELD-DATA" | "READ-OUTPUT-DATUM-FIELD-INT"
+     | "READ-OUTPUT-DATUM-FIELD-BYTES" | "READ-OUTPUT-DATUM-FIELD-DATA"
+     | "READ-REFERENCE-INPUT-DATUM-FIELD-INT"
+     | "READ-REFERENCE-INPUT-DATUM-FIELD-BYTES"
+     | "READ-REFERENCE-INPUT-DATUM-FIELD-DATA") ->
+      need 2;
+      (match args with
+       | [ _; OpInteger _ ] -> ()
+       | _ ->
+           fallback loc
+             (Printf.sprintf "%s field-index must be an integer literal" name));
+      let up = upper name in
+      let coll, is_input, msg =
+        if String.starts_with ~prefix:"READ-OUTPUT-" up then
+          (IR.TxOutputs, false,
+           "CBL-CIR: no output found at expected script-hash")
+        else if String.starts_with ~prefix:"READ-REFERENCE-" up then
+          (IR.TxRefInputs, true,
+           "CBL-CIR: no reference input found at expected script-hash")
+        else
+          (IR.TxInputs, true,
+           "CBL-CIR: no input found at expected script-hash")
+      in
+      let datum_oval =
+        { oexpr = first_inline_datum coll is_input (List.nth vals 0) msg;
+          oty = IR.TOpaqueData; oscale = 0 }
+      in
+      if String.ends_with ~suffix:"-INT" up then
+        data_field datum_oval (List.nth vals 1)
+          (fun e ->
+            { oexpr = IR.EUnop (IR.UnIData, e, sp); oty = IR.TInt; oscale = 0 })
+      else if String.ends_with ~suffix:"-BYTES" up then
+        data_field datum_oval (List.nth vals 1)
+          (fun e ->
+            { oexpr = IR.EUnop (IR.UnBData, e, sp); oty = IR.TBytes; oscale = 0 })
+      else
+        data_field datum_oval (List.nth vals 1)
+          (fun e -> { oexpr = e; oty = IR.TOpaqueData; oscale = 0 })
+  | "READ-OUTPUT-DATUM" ->
+      need 1;
+      { oexpr =
+          first_inline_datum IR.TxOutputs false (List.nth vals 0)
+            "CBL-CIR: no output found at expected script-hash";
+        oty = IR.TOpaqueData; oscale = 0 }
   | "DATA-CONSTR-FIELD-DATA" ->
       need 2;
       (match List.assoc_opt "DATA-CONSTR-FIELD-DATA" env.ctx.helpers with
