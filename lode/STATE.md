@@ -10,7 +10,21 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
-## Current state (2026-08-23)
+## Open-world integration (2026-12-12)
+
+CABOL still defaults to `legacy-cps`. The opt-in `--backend=cardano-ir`
+route shares the IR used by the four other frontends. Both routes reach
+`compile_from_cps`. A located `CBL-CIR-FALLBACK` ends the experimental
+compile without retrying on legacy. See [USAGE](../USAGE.md#experimental-cardano-ir-backend)
+for the commands and the distinction between coverage and verdicts.
+
+At `fbf3d0cb0` the source sweep validated 272 of 356 contract tests and
+40 of 155 corpus sources on the experimental route. The other corpus
+sources include 114 explicit refusals and one source rejected by both
+routes. CU-085 and CU-229 have no registered runtime battery. The full
+corpus and the benchmark auction performance targets remain open.
+
+## Earlier snapshot (2026-08-23)
 
 - **Compiler pipeline:** CABOL source → parser → AST → CPS transformation →
   `compile_from_cps` → UPLC + `uplc.map` sourcemap. **Single lowering path**

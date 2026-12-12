@@ -82,6 +82,22 @@ Read the coverage counts alongside the verdicts. An explicit compiler
 refusal or a missing battery leaves that unit unverified. A matching verdict
 only establishes agreement for the tested context and parameters.
 
+### Benchmark and corpus dashboard
+
+Open [the dashboard](docs/benchmark-dashboard.html) locally. To regenerate it
+from the saved results and corpus ledgers at the named Git revisions, run
+
+```bash
+python3 scripts/gen_benchmark_dashboard.py --self-test
+python3 scripts/gen_benchmark_dashboard.py
+```
+
+This requires the project history. To preview measurements from a different
+run, use `--overlay path/to/results.json --out /tmp/cabol-preview.html`.
+The dashboard lists the overlay and the cells it replaced. The auction
+workload is the benchmark contract under `comparison/v3-bench`. CU-005 in
+the corpus is a separate program.
+
 ### Reject kind (D2)
 At default/O3 level, a kind probe is dropped where the guarded builtin
 rejects the same input (for example `unConstrData` on a non-`Constr`,
