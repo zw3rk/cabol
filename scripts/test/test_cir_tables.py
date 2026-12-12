@@ -178,12 +178,17 @@ def cases():
         '           ACCEPT.'), filler, True)
 
 
-def check_big256_compiles(exe, directory):
-    # Compile-only: a 256-row group must lower on the cardano-ir route
-    # without a depth-256 unrolled update per element assignment.
+def check_big256(exe, pluc, directory):
+    # Check initialization and preservation across a last-row write.
     src_text = source(big_ws(256),
+        '           IF WS-R-VAL(256) IS NOT EQUAL TO 7\n'
+        '               REJECT BECAUSE "initial" END-IF.\n'
         '           MOVE 99 TO WS-R-VAL(WS-IDX).\n'
         '           MOVE "A" TO WS-R-TAG(1).\n'
+        '           IF WS-R-VAL(1) IS NOT EQUAL TO 7\n'
+        '               REJECT BECAUSE "first" END-IF.\n'
+        '           IF WS-R-TAG(1) IS NOT EQUAL TO "A"\n'
+        '               REJECT BECAUSE "tag" END-IF.\n'
         '           IF WS-R-VAL(WS-IDX) IS NOT EQUAL TO 99\n'
         '               REJECT BECAUSE "x" END-IF.\n'
         '           ACCEPT.')
@@ -192,6 +197,8 @@ def check_big256_compiles(exe, directory):
     if run.returncode != 0 or not out.exists():
         raise RuntimeError("big256: cardano-ir compile failed: "
                            f"{run.stderr} {run.stdout}")
+    if not evaluate(pluc, out, arg(C.Constr(0, (C.b(b"x"),)))):
+        raise RuntimeError("big256: rejected initialized table or lost an update")
     return out.stat().st_size
 
 
@@ -241,7 +248,7 @@ def main():
         directory = Path(tmp)
         check_refusals(exe, directory)
         count += 2
-        size = check_big256_compiles(exe, directory)
+        size = check_big256(exe, pluc, directory)
         count += 1
         print(f"big256 cardano-ir uplc bytes: {size}")
         for name, src_text, datum, expected in cases():

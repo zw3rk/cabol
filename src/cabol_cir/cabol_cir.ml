@@ -3530,6 +3530,8 @@ let list_update_fold (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
       sp),
     sp)
 
+let array_unroll_limit = 16
+
 (* Immutable 1-based list update, unrolled to the static [depth]
    bound: an index outside [1, depth] (or a shorter list) rejects,
    matching the read-side bounds check in [list_at_value]. Large
@@ -3562,7 +3564,7 @@ let list_update (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
             IR.ml_cons = cons_body },
           sp )
   in
-  if depth > 16 then
+  if depth > array_unroll_limit then
     list_update_fold sp list_expr idx_expr new_expr elem_ty depth result_ty
   else begin
     ignore elem_ty;
@@ -5352,7 +5354,26 @@ let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
         if k <= 0 then IR.EListNil (elem_ty, sp)
         else IR.EListCons (elem_expr, repeat (k - 1), sp)
       in
-      repeat n)
+      if n <= array_unroll_limit then repeat n
+      else
+        (* A static OCCURS may have hundreds of rows in each column.
+           Build the list with exactly n iterations, keeping the CPS
+           structure independent of the declared capacity. VALUE is
+           evaluated once and every row starts with the same value. *)
+        let cell = fresh "cell" and acc = fresh "rows" in
+        let init =
+          IR.EForRange
+            ({ IR.for_lo = IR.EInt (Z.zero, sp);
+               IR.for_hi = IR.EInt (Z.of_int n, sp);
+               IR.for_bound = n;
+               IR.for_acc_ty = leaf.wty;
+               IR.for_acc_init = IR.EListNil (elem_ty, sp);
+               IR.for_acc = acc; IR.for_index = fresh "row";
+               IR.for_stop = None;
+               IR.for_body = IR.EListCons (IR.EVar (cell, sp), IR.EVar (acc, sp), sp) },
+             sp)
+        in
+        IR.ELet (cell, elem_ty, elem_expr, init, sp))
   | None -> (
       match find_value2 ctx.prog.data.node.working_storage with
       | Some op -> (
