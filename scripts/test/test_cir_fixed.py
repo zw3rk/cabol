@@ -54,7 +54,14 @@ def find_pluc() -> str:
 
 CABOL = find_cabol()
 PLUC = find_pluc()
-TMP = Path(tempfile.mkdtemp(prefix="cir-fixed-"))
+_work = tempfile.TemporaryDirectory(prefix="cir-fixed-")
+TMP = Path(_work.name)
+
+
+def tearDownModule():
+    _work.cleanup()
+
+
 _counter = [0]
 
 
@@ -72,7 +79,7 @@ def verdict(uplc: Path, ctx) -> str:
     arg = C.render_arg(ctx)
     r = subprocess.run([PLUC, "--timeout", "60", str(uplc), "--arg", arg],
                        capture_output=True, text=True, timeout=180)
-    if r.returncode == 0:
+    if r.returncode == 0 and "(con unit ())" in r.stdout:
         return "ACCEPT"
     if r.returncode == 6:
         return "REJECT"
@@ -87,37 +94,22 @@ class TestCU032FixedOccursLinkage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rc, cls.diag, cls.uplc = compile_cir(corpus_source(CU032), "cu032")
-        # The only remaining refusal on CU-032 is ACCEPT inside the
-        # PERFORMed CHECK-THRESHOLD paragraph, owned outside this
-        # change; the fixed-OCCURS array refusal must be gone either way.
-        cls.accept_blocked = (
-            cls.rc != 0
-            and "ACCEPT inside a PERFORMed paragraph" in cls.diag)
 
     def test_compiles_on_cardano_ir(self):
         self.assertNotIn("array access on a non-list value", self.diag)
-        if self.accept_blocked:
-            self.assertIn("CBL-CIR-FALLBACK", self.diag)
-            return
         self.assertEqual(self.rc, 0, self.diag[-2000:])
         self.assertNotIn("CBL-CIR-FALLBACK", self.diag)
         self.assertTrue(self.uplc.is_file() and self.uplc.stat().st_size > 0)
 
-    def _require_uplc(self):
-        if self.accept_blocked or self.rc != 0:
-            raise unittest.SkipTest(
-                "CU-032 lowering blocked downstream of fixed OCCURS "
-                "(ACCEPT inside PERFORMed paragraph)")
-
     def test_battery_verdicts(self):
-        self._require_uplc()
+        self.assertEqual(self.rc, 0, self.diag[-2000:])
         for row in B.BATTERIES[CU032]:
             with self.subTest(row=row["battery"]):
                 self.assertEqual(verdict(self.uplc, row["ctx"]),
                                  row["expect_cabol"])
 
     def test_wire_negatives_reject(self):
-        self._require_uplc()
+        self.assertEqual(self.rc, 0, self.diag[-2000:])
         sigs = B._CU032_SIGS
         three = (sigs[0], sigs[1], sigs[2])
 
@@ -263,6 +255,16 @@ class TestNestedAbbreviatedOf(unittest.TestCase):
         self.assertEqual(verdict(uplc, long), "REJECT")
         badval = B.spend(datum=datum((10, 99, 30)), signatories=(pol,))
         self.assertEqual(verdict(uplc, badval), "REJECT")
+        # The program reads only NUMS(2). Legacy rejects malformed
+        # cells on either side of that value as well as at the index.
+        for bad_index in range(3):
+            cells = [C.i(10), C.i(20), C.i(30)]
+            cells[bad_index] = C.b(b"X")
+            bad = C.Constr(0, (C.Constr(0, (C.b(pol), C.i(7))),
+                               C.List(tuple(cells)), C.i(1)))
+            with self.subTest(malformed_cell=bad_index):
+                self.assertEqual(verdict(uplc, B.spend(datum=bad, signatories=(pol,))),
+                                 "REJECT")
         unsigned = B.spend(datum=datum((10, 20, 30)), signatories=())
         self.assertEqual(verdict(uplc, unsigned), "REJECT")
 

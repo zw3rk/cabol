@@ -1724,21 +1724,30 @@ let bound_payload env sp =
 
 let fixed_occurs_check (sp : IR.span) (desc : data_description)
     (ty : IR.ty) (e : IR.expr) : IR.expr =
-  (* Legacy wire: a fixed OCCURS linkage field is a List Data of
-     exactly the declared count (a short list faults on the missing
-     element; a long list is rejected by the boundary-shape walk).
-     [DecodeData] of a [TList] accepts any length, so enforce the
-     declared count at the read site. [e] is a pure projection, so
-     evaluating it in both arms is sound. *)
+  (* A fixed OCCURS must decode every cell, including cells after
+     the subscript that the program reads. A typed UserList fold
+     runs the element decoder before each step. Count in that same
+     traversal and bind the projection once. *)
   match desc.occurs, ty with
   | Some (n, _), IR.TList _ when not desc.occurs_dynamic ->
-      IR.EIf
-        ( IR.EBinop
-            ( IR.Eq, IR.EListLen (e, sp), IR.EInt (Z.of_int n, sp), sp),
-          e,
-          IR.EReject
-            (ty, "CBL-CIR: fixed OCCURS count mismatch", sp),
-          sp )
+      let xs = fresh "fixed" and acc = fresh "count" in
+      let cells = IR.EVar (xs, sp) in
+      let count =
+        IR.EFold
+          ({ IR.fold_coll = IR.UserList cells; IR.fold_acc_ty = IR.TInt;
+             IR.fold_acc_init = IR.EInt (Z.zero, sp);
+             IR.fold_acc = acc; IR.fold_elem = fresh "cell";
+             IR.fold_index = fresh "index"; IR.fold_pred = None;
+             IR.fold_body =
+               IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp) },
+           sp)
+      in
+      IR.ELet
+        (xs, ty, e,
+         IR.EIf
+           (IR.EBinop (IR.Eq, count, IR.EInt (Z.of_int n, sp), sp),
+            cells, IR.EReject (ty, "CBL-CIR: fixed OCCURS count mismatch", sp), sp),
+         sp)
   | _ -> e
 
 let linkage_value ~qualified (env : env) (path : string list) (desc : data_description)
