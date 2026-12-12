@@ -248,6 +248,11 @@ let rec has_subterm haystack needle =
       List.exists (fun field -> has_subterm field needle) fields
   | Var _ | Constant _ | Builtin _ | Error -> false
 
+module NameMap = Map.Make (struct
+  type t = name
+  let compare = Stdlib.compare
+end)
+
 (** Normalize a term by renaming all lambda-bound variables to canonical
     form (_0, _1, ...) in binding order. Two alpha-equivalent terms will
     produce identical normalized forms. Free variables keep their original
@@ -257,14 +262,14 @@ let normalize_term term =
   let rec go env = function
     | TLocated (loc, term) -> TLocated (loc, go env term)
     | Var (Name _ as name) ->
-        (match List.assoc_opt name env with
+        (match NameMap.find_opt name env with
          | Some canonical -> Var (DeBruijn canonical)
          | None -> Var name)
     | Var (DeBruijn i) -> Var (DeBruijn i)
     | Lambda ((Name _ as name), body) ->
         let canonical = !counter in
         incr counter;
-        Lambda (DeBruijn canonical, go ((name, canonical) :: env) body)
+        Lambda (DeBruijn canonical, go (NameMap.add name canonical env) body)
     | Lambda (db, body) -> Lambda (db, go env body)
     | Apply (f, x) -> Apply (go env f, go env x)
     | Delay t -> Delay (go env t)
@@ -274,7 +279,7 @@ let normalize_term term =
     | Constr (tag, fields) -> Constr (tag, List.map (go env) fields)
     | t -> t
   in
-  go [] term
+  go NameMap.empty term
 
 (** Normalized forms of subterms that lie on the program "spine": the
     positions reached from the validator body through strict
