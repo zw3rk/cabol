@@ -78,6 +78,19 @@ def sources(template):
                         '"data-as-integer" USING D-DATUM')
     yield "optional-payload", raw, bare, checks
 
+    body = """EVALUATE MATCHING D-DATUM
+               WHEN CONSTR 3 (WS-SUM)
+                   IF WS-SUM = 42 ACCEPT ELSE REJECT BECAUSE "value" END-IF
+               WHEN OTHER REJECT BECAUSE "tag"
+           END-EVALUATE."""
+    checks = []
+    for tag, n in ((3, 42), (0, 42), (3, 43)):
+        info = C.spending_script_info(b"a" * 32, 0, C.Constr(tag, (C.i(n),)))
+        ctx = V.ctx(inputs=[V.txin(V.txout(V.addr_script(V.SCRIPT_HASH), 5000))],
+                    rng=C.interval_closed_from(1), redeemer=C.Constr(0, ()), info=info)
+        checks.append((C.render_arg(ctx), tag == 3 and n == 42))
+    yield "match-optional-payload", raw, body, checks
+
     # Each map entry must see the previous iteration's WS-SUM.
     mint_prefix = prefix.replace("       LINKAGE SECTION.", """       01 WS-POL USAGE DATA.
        01 WS-AMT USAGE DATA.

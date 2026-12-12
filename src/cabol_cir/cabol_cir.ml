@@ -2582,17 +2582,12 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
 
 
 let qualified_ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
-  let chains = env.ctx.prog.read_qual_chains in
-  match List.find_opt (fun (n, _) -> n == name) chains with
-  | Some (_, quals) ->
-      if List.length quals = 1 then qualified_value env name quals loc
-      else operand_value env (OpQualifiedMulti (name, quals)) loc
-  | None -> (
-      match List.find_opt (fun (n, _) -> String.equal n name) chains with
-      | Some (_, quals) when List.length quals <= 2 ->
-          if List.length quals = 1 then qualified_value env name quals loc
-          else operand_value env (OpQualifiedMulti (name, quals)) loc
-      | _ -> ident_value env name loc)
+  (* The parser records an entry even for an unqualified token. An
+     empty chain is a bare read, which unwraps an OPTIONAL datum. Only
+     physical identity ties the chain to this occurrence (Ast.program). *)
+  match List.find_opt (fun (n, _) -> n == name) env.ctx.prog.read_qual_chains with
+  | None | Some (_, []) -> ident_value env name loc
+  | Some (_, quals) -> qualified_value env name quals loc
 
 let mods_of_stmts (ctx : ctx) (ss : statement node list) : string list =
   let writes =
