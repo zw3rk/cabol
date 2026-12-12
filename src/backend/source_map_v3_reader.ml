@@ -170,14 +170,15 @@ let decode_segment ~line ~segment encoded =
         fields next (value :: reversed)
     in
     let* values = fields 0 [] in
-    match List.length values with
-    | 1 | 4 | 5 -> Ok values
-    | count ->
+    match values with
+    | [ _ ] | [ _; _; _; _ ] | [ _; _; _; _; _ ] -> Ok values
+    | _ ->
         Error
           (error field_count_code
              (context ~line ~segment
                 (Printf.sprintf
-                   "mapping segment has %d fields; expected 1, 4, or 5" count)))
+                   "mapping segment has %d fields; expected 1, 4, or 5"
+                   (List.length values))))
 
 type state = {
   source_index : Z.t;
@@ -241,15 +242,16 @@ let bounded_int ~line ~segment kind value =
             (Printf.sprintf "%s overflows bounded integer" kind)))
   else Ok (Z.to_int value)
 
-let rec nth_z index = function
-  | [] -> None
-  | value :: rest ->
-      if Z.sign index < 0 then None
-      else if Z.equal index Z.zero then Some value
-      else nth_z (Z.sub index Z.one) rest
+(* Callers validate [index] against the array length with arbitrary-precision
+   [Z] bounds first ([add_index]); this re-checks in [Z] before the conversion
+   so [Z.to_int] is only reached for an in-range, nonnegative index. *)
+let nth_z_array index values =
+  if Z.sign index < 0 || Z.compare index (Z.of_int (Array.length values)) >= 0
+  then None
+  else Some values.(Z.to_int index)
 
-let apply_segment ~line ~segment ~source_count ~sources ~names generated_column
-    state values =
+let apply_segment ~line ~segment ~source_count ~sources ~name_count ~names
+    generated_column state values =
   match values with
   | [ generated_delta ] ->
       let* generated_column =
@@ -277,7 +279,9 @@ let apply_segment ~line ~segment ~source_count ~sources ~names generated_column
         add_nonnegative ~line ~segment ~negative_code:original_column_code
           "original column" state.original_column column_delta
       in
-      let named = List.length values = 5 in
+      let named =
+        match values with [ _; _; _; _; _ ] -> true | _ -> false
+      in
       let* name_index, named_mappings =
         if not named then Ok (state.name_index, state.named_mappings)
         else
@@ -285,11 +289,11 @@ let apply_segment ~line ~segment ~source_count ~sources ~names generated_column
           | [ _; _; _; _; name_delta ] ->
               let* name_index =
                 add_index ~line ~segment ~negative_code:name_negative_code
-                  ~bounds_code:name_bounds_code "name index" (List.length names)
+                  ~bounds_code:name_bounds_code "name index" name_count
                   state.name_index name_delta
               in
               let* mapped_name =
-                match nth_z name_index names with
+                match nth_z_array name_index names with
                 | Some mapped_name -> Ok mapped_name
                 | None ->
                     Error
@@ -298,7 +302,7 @@ let apply_segment ~line ~segment ~source_count ~sources ~names generated_column
                             "validated name index has no corresponding name"))
               in
               let* source =
-                match nth_z source_index sources with
+                match nth_z_array source_index sources with
                 | Some source -> Ok source
                 | None ->
                     Error
@@ -373,8 +377,8 @@ let validate_generated_column ~line ~segment line_length generated_column =
                    "generated column %s is outside line length %d in emitted text"
                    (Z.to_string generated_column) line_length)))
 
-let decode_line ~generated_line_lengths ~line ~source_count ~sources ~names
-    encoded_line state =
+let decode_line ~generated_line_lengths ~line ~source_count ~sources ~name_count
+    ~names encoded_line state =
   if String.equal encoded_line "" then Ok state
   else
     let encoded_segments = String.split_on_char ',' encoded_line in
@@ -390,7 +394,7 @@ let decode_line ~generated_line_lengths ~line ~source_count ~sources ~names
           in
           let* generated_column, state =
             apply_segment ~line ~segment:segment_number ~source_count ~sources
-              ~names generated_column state values
+              ~name_count ~names generated_column state values
           in
           let* () =
             validate_generated_column ~line ~segment:segment_number line_length
@@ -402,13 +406,16 @@ let decode_line ~generated_line_lengths ~line ~source_count ~sources ~names
 
 let decode_mappings ?generated_line_lengths ~source_count ~sources ~names
     mappings =
+  let sources = Array.of_list sources in
+  let names = Array.of_list names in
+  let name_count = Array.length names in
   let lines = String.split_on_char ';' mappings in
   let rec loop line state = function
     | [] -> Ok state
     | encoded_line :: rest ->
         let* state =
-          decode_line ~generated_line_lengths ~line ~source_count ~sources ~names
-            encoded_line state
+          decode_line ~generated_line_lengths ~line ~source_count ~sources
+            ~name_count ~names encoded_line state
         in
         loop (line + 1) state rest
   in
@@ -457,9 +464,11 @@ let decode_with_generated_lines ?(empty_policy = Allow_empty)
               (error field_type_code
                  "source map field \"mappings\" must be a string")
       in
+      let source_count = List.length sources in
+      let name_count = List.length names in
       let* state =
-        decode_mappings ?generated_line_lengths
-          ~source_count:(List.length sources) ~sources ~names mappings
+        decode_mappings ?generated_line_lengths ~source_count ~sources ~names
+          mappings
       in
       if state.segment_count = 0 && empty_policy = Require_nonempty then
         Error
@@ -475,8 +484,8 @@ let decode_with_generated_lines ?(empty_policy = Allow_empty)
         let stats =
           {
             byte_count = String.length text;
-            source_count = List.length sources;
-            name_count = List.length names;
+            source_count;
+            name_count;
             segment_count = state.segment_count;
             located_segment_count = state.located_segment_count;
             named_segment_count = state.named_segment_count;

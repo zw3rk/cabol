@@ -308,6 +308,34 @@ let assert_generated_text_error ~code ~contains ~generated_text source_map =
          in
          fragment_length = 0 || search 0)
 
+let many_names_json ~count ~extra_segments =
+  let names = List.init count (fun index -> "n" ^ string_of_int index) in
+  let buffer = Buffer.create (count * 6) in
+  Buffer.add_string buffer "AAAAA";
+  for _ = 1 to count - 1 + extra_segments do
+    Buffer.add_string buffer ",AAAAC"
+  done;
+  (names, json ~names (Buffer.contents buffer))
+
+let test_last_of_many_names_resolved _ =
+  let count = 3000 in
+  let _, source_map = many_names_json ~count ~extra_segments:0 in
+  let value = decoded source_map in
+  assert_equal count value.stats.name_count;
+  assert_equal count value.stats.named_segment_count;
+  assert_equal
+    (named_mapping ~name:("n" ^ string_of_int (count - 1)) ~source:"source.cbl"
+       ~original_line:0 ~original_column:0)
+    (List.hd (List.rev value.named_mappings))
+
+let test_name_index_past_many_names_is_bounds_error _ =
+  let count = 3000 in
+  let _, source_map = many_names_json ~count ~extra_segments:1 in
+  assert_error
+    ~contains:
+      (Printf.sprintf "name index %d is outside 0..%d" count (count - 1))
+    "SMAP-E015" source_map
+
 let test_generated_line_must_exist_in_emitted_text _ =
   assert_generated_text_error ~code:"SMAP-E020" ~contains:"generated line 2"
     ~generated_text:"x" (json ";AAAA")
@@ -373,6 +401,10 @@ let suite =
          "cross-line accumulators" >:: test_cross_line_accumulators;
          "writer preserves ascending columns on every line"
          >:: test_writer_preserves_ascending_columns_on_completed_and_final_lines;
+         "last of many names resolved from precomputed lookup"
+         >:: test_last_of_many_names_resolved;
+         "name index past many names is bounds error"
+         >:: test_name_index_past_many_names_is_bounds_error;
          "generated line exists in emitted text"
          >:: test_generated_line_must_exist_in_emitted_text;
          "generated column fits emitted line"
