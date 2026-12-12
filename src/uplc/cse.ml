@@ -403,7 +403,10 @@ let apply_cse term =
     (* Replace all occurrences of alpha-equivalent candidates with Var.
        At each node, normalize and check against the CSE map. *)
     let rec replace term =
-      if not (is_trivial term) && weight term >= min_cse_weight then
+      (* Every key came from a pure node. Alpha renaming and location
+         stripping cannot remove Error, so an impure ancestor can
+         never match. Still visit its children to replace pure keys. *)
+      if not (is_trivial term) && is_pure term && weight term >= min_cse_weight then
         let norm = normalize_term term in
         match TermMap.find_opt norm name_map with
         | Some name -> Var name
