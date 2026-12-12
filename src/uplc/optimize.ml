@@ -6822,6 +6822,71 @@ let depth_fits term =
    term silently. *)
 let depth_rescues = ref 0
 
+(** Last resort for a closed, named program that no existing pass
+    can encode. Cut deep subterms into closed functions. A call passes
+    only already-bound values, and the body stays under a lambda (or
+    a delay when closed), so errors and traces still run exactly at
+    the original evaluation site. In particular, never float a strict
+    computation out of a delayed branch. No binder is duplicated. *)
+let outline_deep_term term =
+  if factor_core_has_debruijn term || not (ExactNameSet.is_empty (free_name_set term))
+  then None
+  else
+    let used = factor_all_names term in
+    let definitions = ref [] in
+    let cut body =
+      let params = ExactNameSet.elements (free_name_set body) in
+      (* Reserve room for argument binders and the enclosing lets.
+         Check the actual final depth independently below. *)
+      if List.length params > 192 || List.length !definitions >= 64 then raise Exit;
+      let fn = factor_fresh_name used "outline" in
+      let def, call =
+        match params with
+        | [] -> Delay body, Force (Var fn)
+        | _ ->
+            let def = List.fold_left (fun body arg ->
+              let p = factor_fresh_name used "capture" in
+              Lambda (p, uplc_subst_name arg (Var p) body)) body params in
+            let call = List.fold_right (fun arg f -> Apply (f, Var arg)) params (Var fn) in
+            def, call
+      in
+      definitions := (fn, def) :: !definitions;
+      call, term_nesting_depth call
+    in
+    let rec walk t =
+      let unary build sub =
+        let u, d = walk sub in build u, 1 + d
+      in
+      let many children =
+        let cs = List.map walk children in
+        List.map fst cs, List.fold_left (fun d (_, n) -> max d n) 0 cs
+      in
+      let t, depth = match t with
+        | Var _ | Constant _ | Builtin _ | Error -> t, term_nesting_depth t
+        | TLocated (loc, u) ->
+            let u, d = walk u in TLocated (loc, u), d
+        | Lambda (n, u) -> unary (fun u -> Lambda (n, u)) u
+        | Delay u -> unary (fun u -> Delay u) u
+        | Force u -> unary (fun u -> Force u) u
+        | Apply (f, x) ->
+            let f, df = walk f in
+            let x, dx = walk x in Apply (f, x), 1 + max df dx
+        | Case (u, branches) ->
+            let u, d = walk u in
+            let bs, db = many branches in Case (u, bs), 1 + max d db
+        | Constr (tag, fields) ->
+            let fs, d = many fields in Constr (tag, fs), 1 + d
+      in
+      if depth >= 640 then cut t else t, depth
+    in
+    try
+      let body, _ = walk term in
+      let shaped = List.fold_left (fun acc (fn, def) ->
+        Apply (Lambda (fn, acc), def)) body !definitions in
+      if depth_fits shaped && ExactNameSet.is_empty (free_name_set shaped)
+      then Some shaped else None
+    with Exit -> None
+
 let ensure_encodable_depth ?pre_opt term =
   if depth_fits term then Some term
   else
@@ -6858,7 +6923,8 @@ let ensure_encodable_depth ?pre_opt term =
               let guarded =
                 optimize_o3_term ~factor:true ~depth_guard:depth_fits pre_opt
               in
-              if depth_fits guarded then Some guarded else None))
+              if depth_fits guarded then Some guarded
+              else outline_deep_term term))
 
 (** Apply optimizations based on level *)
 let optimize_at_level level term =

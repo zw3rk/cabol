@@ -80,12 +80,25 @@ let test_over_limit_unrescuable _ =
   | None -> ()
   | Some _ -> assert_failure "unrescuable term stays refused")
 
+let test_closed_rescue _ =
+  (* The same deep spine can be outlined once all names are bound. *)
+  let pre = List.fold_right (fun n body -> U.Lambda (nm n 0, body))
+      ["use"; "d"; "r"] (nest 300) in
+  let level = Opt.optimize_at_level O.O3 pre in
+  assert_bool "closed input needs rescue"
+    (Opt.program_nesting_depth level > Opt.max_encodable_program_depth);
+  match Opt.ensure_encodable_depth ~pre_opt:pre level with
+  | None -> assert_failure "closed deep program was refused"
+  | Some t ->
+      assert_bool "closed rescue fits" (Opt.program_nesting_depth t <= Opt.max_encodable_program_depth)
+
 let suite =
   "depth-guard"
   >:::
     [
       "guarded-rung-rescues" >:: test_guarded_rung_rescues;
       "fitting-term-unchanged" >:: test_fitting_term_unchanged;
+      "closed-rescue" >:: test_closed_rescue;
       "over-limit-unrescuable" >:: test_over_limit_unrescuable;
     ]
 
