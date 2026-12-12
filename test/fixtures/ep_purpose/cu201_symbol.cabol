@@ -24,7 +24,7 @@
       * the current minting policy hash (bound by the compiler as
       * CURRENT-POLICY-ID) and the empty token name (TN = "") — and
       * requires the transaction to consume one specific UTxO
-      * (TX_ID = #abc123 at index TX_IDX = 0), compiled into the
+      * (a 32-byte TX_ID, hex ababab...ab, at index TX_IDX = 0), compiled into the
       * policy via SELECT … UTXO-REFERENCE.
       *
       * The source's single exact-value comparison is decomposed
@@ -47,7 +47,7 @@
       *    The single UTxO whose consumption authorises the mint
       *    (Helios: outputId = TxOutputId::new(txId, TX_IDX)).
            SELECT MINT-AUTH-UTXO ASSIGN TO
-               UTXO-REFERENCE "abc123#0".
+               UTXO-REFERENCE "abababababababababababababababababababababababababababababababab#0".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
