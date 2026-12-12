@@ -109,6 +109,30 @@ def sources(template):
            IF WS-SUM = 7 REJECT BECAUSE "seven" END-IF."""
     yield "nested", prefix, body, [(inputs[0][0], False)]
 
+    # A branch must keep a write needed through a later paragraph, even
+    # when no direct read follows. A dead result must still run the call.
+    for n in (0, 1):
+        body = f"""MOVE {n} TO WS-IDX.
+           EVALUATE WS-IDX
+               WHEN 0 PERFORM SET-SUM
+               WHEN OTHER MOVE 9 TO WS-SUM
+           END-EVALUATE.
+           PERFORM CHECK-SUM.
+           ACCEPT.
+       SET-SUM.
+           MOVE 7 TO WS-SUM.
+       CHECK-SUM.
+           IF WS-SUM = 7 REJECT BECAUSE "seven" END-IF."""
+        yield f"branch-{n}", prefix, body, [(inputs[0][0], n == 1)]
+    body = """EVALUATE WS-IDX
+               WHEN 0 PERFORM CHECK-SUM
+               WHEN OTHER MOVE 3 TO WS-SUM
+           END-EVALUATE.
+           ACCEPT.
+       CHECK-SUM.
+           IF WS-SUM = 0 REJECT BECAUSE "zero" END-IF."""
+    yield "dead-result", prefix, body, [(inputs[0][0], False)]
+
 
 def check(cli, directory):
     template = (ROOT / "test/contracts/perform_post_loop_test.cabol").read_text()
