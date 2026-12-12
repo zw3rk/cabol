@@ -1946,6 +1946,64 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
           let amt = IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, IR.EVar (elem, sp), sp) in
           IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp)) in
       { oexpr = e; oty = IR.TInt; oscale = 0 })
+  | "VALUE-GEQ" ->
+      need 2;
+      let payee = List.nth vals 0 and expecting = List.nth vals 1 in
+      let raw_ty = IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData } in
+      let exp_map =
+        IR.EUnop (IR.DecodeData raw_ty, data_of_oval expecting sp, sp)
+      in
+      let payee_b = as_bytes_expr sp payee in
+      let one = IR.EInt (Z.one, sp) and zero = IR.EInt (Z.zero, sp) in
+      let paid_sum pol_e nm_e =
+        fold_ledger_pred sp IR.TxOutputs
+          (fun elem ->
+            IR.ETxOutProj (IR.OutPaysPkh payee_b, IR.EVar (elem, sp), sp))
+          (fun elem acc ->
+            let amt =
+              IR.ETxOutProj
+                (IR.OutAsset { policy = pol_e; token = nm_e },
+                 IR.EVar (elem, sp), sp)
+            in
+            IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp))
+      in
+      let oacc = fresh "vgacc" and opol = fresh "vgpol" and oinn = fresh "vginn" in
+      let inner_fold =
+        let iacc = fresh "vgiacc" and itok = fresh "vgtok" and iqty = fresh "vgqty" in
+        let pol_b = IR.EUnop (IR.UnBData, IR.EVar (opol, sp), sp) in
+        let tok_b = IR.EUnop (IR.UnBData, IR.EVar (itok, sp), sp) in
+        let qty_i = IR.EUnop (IR.UnIData, IR.EVar (iqty, sp), sp) in
+        let body =
+          IR.EIf
+            (IR.EBinop (IR.Eq, IR.EVar (iacc, sp), one, sp),
+             IR.EIf
+               (IR.EBinop (IR.Lte, qty_i, paid_sum pol_b tok_b, sp), one, zero, sp),
+             zero, sp)
+        in
+        IR.EMapFold
+          ({ IR.map_fold_map =
+               IR.EUnop (IR.DecodeData raw_ty, IR.EVar (oinn, sp), sp);
+             IR.map_fold_acc_ty = IR.TInt;
+             IR.map_fold_acc_init = one;
+             IR.map_fold_acc = iacc;
+             IR.map_fold_key = itok;
+             IR.map_fold_value = iqty;
+             IR.map_fold_body = body }, sp)
+      in
+      let outer_body =
+        IR.EIf (IR.EBinop (IR.Eq, IR.EVar (oacc, sp), one, sp), inner_fold, zero, sp)
+      in
+      let e =
+        IR.EMapFold
+          ({ IR.map_fold_map = exp_map;
+             IR.map_fold_acc_ty = IR.TInt;
+             IR.map_fold_acc_init = one;
+             IR.map_fold_acc = oacc;
+             IR.map_fold_key = opol;
+             IR.map_fold_value = oinn;
+             IR.map_fold_body = outer_body }, sp)
+      in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "VALUE-PAID-TO-OWN-SCRIPT" ->
       need 2;
       let pol = List.nth vals 0 and nm = List.nth vals 1 in
