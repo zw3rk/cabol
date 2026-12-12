@@ -95,6 +95,54 @@ EXPECTED_BUILTINS = [
     "blake2b_256",
 ]
 
+CHOOSE_PROBE = """\
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CHOOSE-PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-BYTES   PIC X(4) VALUE "ABCD".
+       01 WS-FIELD   USAGE DATA.
+       01 WS-KIND    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-FLAG    PIC 9 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA.
+          02 REDEEMER          USAGE DATA.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 ESCROW-DATUM   USAGE DATA OPTIONAL.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PARA.
+           IF ESCROW-DATUM IS NOT OMITTED
+               CALL "choose-data"
+                   USING ESCROW-DATUM 1 0 0 0 0 0
+                      RETURNING WS-KIND
+               IF WS-KIND IS EQUAL TO 1
+                   MOVE 1 TO WS-FLAG
+               END-IF
+               CALL "data-constr-field-data"
+                   USING ESCROW-DATUM 0 RETURNING WS-FIELD
+               CALL "choose-data"
+                   USING WS-FIELD 0 1 2 3 4 0
+                      RETURNING WS-KIND
+               IF WS-KIND IS EQUAL TO 3
+                   MOVE 1 TO WS-FLAG
+               END-IF
+           END-IF
+           IF WS-FLAG IS EQUAL TO 1
+               ACCEPT
+           END-IF
+           .
+       END CONTRACT CHOOSE-PROBE.
+"""
+
 # Real sources whose first refusal was an owned primitive; each must now
 # lower fully on the CIR route (crypto_call_test uses the CALL hashes,
 # the blaster files the FUNCTION forms, the corpus units are end-to-end
@@ -177,6 +225,49 @@ class CirPrimTest(unittest.TestCase):
                     f"{rel}: {r.stderr.strip() or r.stdout.strip()}",
                 )
                 self.assertTrue(out.exists() and out.stat().st_size > 0)
+
+    def test_choose_data_lowers_with_choosedata_builtin(self) -> None:
+        # CALL "choose-data" on the spending datum (kind 1 iff Constr)
+        # and on a datum field fetched by data-constr-field-data
+        # (kind 3 iff the field is an integer). Both must lower via
+        # EDataKind -> Plutus chooseData, never CBL-CIR-FALLBACK.
+        work = Path(self.tmp.name)
+        probe = work / "choose.cabol"
+        probe.write_text(CHOOSE_PROBE)
+        out = work / "choose.uplc"
+        r = compile_cir(probe, out, "-O0")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        text = out.read_text()
+        self.assertIn("chooseData", text)
+        self.assertEqual(text.count("chooseData"), 2, text[:400])
+
+    def test_choose_data_mixed_branch_types_refuse(self) -> None:
+        # The five selected branches must share one type; mixing an
+        # integer branch with a bytestring branch stays a fallback.
+        work = Path(self.tmp.name)
+        probe = work / "choose_bad.cabol"
+        probe.write_text(
+            CHOOSE_PROBE.replace(
+                'USING WS-FIELD 0 1 2 3 4 0', 'USING WS-FIELD 0 1 2 WS-BYTES 4 0'
+            )
+        )
+        r = compile_cir(probe, work / "choose_bad.uplc")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("choose-data branches have incompatible types",
+                      r.stderr + r.stdout)
+
+    def test_cu212_lowers(self) -> None:
+        # CU-212 pebble escrow: first CIR refusal was CALL choose-data.
+        # The whole unit must now lower (runtime parity for its
+        # EVALUATE-bind path is tracked by the generic parity gate).
+        work = Path(self.tmp.name)
+        src = ROOT / (
+            "examples/corpus-idiomatic/cardano-2026-08-29/"
+            "CU-212-pebble-two-party-escrow/"
+            "CU-212-pebble-two-party-escrow.cabol"
+        )
+        r = compile_cir(src, work / "cu212.uplc")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
 
     def test_probe_arity_refusals_stay_fallbacks(self) -> None:
         # Wrong arity must refuse (CBL-CIR-FALLBACK), never silently lower.
