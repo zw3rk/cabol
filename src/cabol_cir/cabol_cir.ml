@@ -442,6 +442,9 @@ let rec stmts_reads (ss : statement node list) : string list =
 
 and stmt_reads (s : statement) : string list =
   match s with
+  | MoveStmt (src, ((OpArrayAccess _ | OpQualifiedArray _) as dst)) ->
+      (* An element update reads the index and preserves the other cells. *)
+      operand_reads src.node @ operand_reads dst
   | MoveStmt (src, _) -> operand_reads src.node
   | MoveDisclosureStmt (src, _) -> operand_reads src.node
   | AddStmt r -> operand_reads r.source.node @ operand_reads r.dest
@@ -3617,18 +3620,30 @@ and perform_varying_ss (env : env) (varying : identifier)
       "PERFORM VARYING UNTIL bound mentions the varying variable or is assigned in the loop body (directly, via PERFORM, or through REDEFINES)";
   let bound_expr = as_int_value (arith_value env bound_ae) 0 loc in
   let from_expr = as_int_value (operand_value env from_op.node loc) 0 loc in
-  let body_reads_v = stmts_reads body in
-  (* Carry the varying variable and every leaf the body may modify
-     (see perform_loop_ss): direct-read filtering loses loop-carried
-     and PERFORM-mediated updates. The carried varying holds the
-     current iteration value inside the body and, after the last
-     iteration, the exit value (FROM + trips * step); on a zero-trip
-     loop it holds FROM. *)
+  (* A loop-carried value is needed only if a later iteration can
+     observe it before a full overwrite, or if it is live on exit.
+     Include indirect reads in PERFORMs and aliases. Only unconditional
+     whole-cell writes kill the incoming value. *)
+  let reads_before =
+    List.fold_right (fun (s : statement node) live ->
+      let killed =
+        match s.node with
+        | MoveStmt (_, OpIdentifier n) -> Some (canon n)
+        | CallStmt c -> Option.map canon c.returning
+        | _ -> None
+      in
+      env.ctx.storage_reads [s] @ List.filter (fun n -> Some n <> killed) live)
+      body []
+  in
+  let stop_reads = match stop with None -> [] | Some c -> List.map canon (cond_reads c) in
+  let carried = env.live_after @ stop_reads @ reads_before in
   let mods =
     List.filter_map
       (fun l ->
         let up = upper l.wname in
-        if String.equal up varying_canon || List.mem up mods0 then Some up else None)
+        if String.equal up varying_canon then
+          (if List.mem up env.live_after || List.mem up stop_reads then Some up else None)
+        else if List.mem up mods0 && List.mem up carried then Some up else None)
       env.ctx.ws
   in
   let acc_ty = join_ty_of env.ctx mods in
@@ -3655,7 +3670,7 @@ and perform_varying_ss (env : env) (varying : identifier)
   in
   let init_env = vals_set env varying (fv, IR.TInt, 0) in
   let current = loop_env
-    { env with live_after = mods @ body_reads_v @ env.live_after } mods acc sp in
+    { env with live_after = mods @ env.live_after } mods acc sp in
   let env_body =
     vals_set current varying
       (IR.EBinop (IR.Add, fv,
