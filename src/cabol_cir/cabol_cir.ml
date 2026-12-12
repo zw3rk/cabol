@@ -2978,9 +2978,14 @@ and perform_varying_ss (env : env) (varying : identifier)
     (until : condition node) (body : statement node list)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  let writes = List.concat_map (fun s -> stmt_writes s.node) body in
-  if List.mem (upper varying) writes || List.mem "*" writes then
-    fallback loc "PERFORM VARYING body assigns the varying variable (or PERFORMs a paragraph)";
+  (* Canonical WORKING-STORAGE leaf for an identifier: a REDEFINES alias
+     name maps to its base leaf, so writes through either name meet. *)
+  let canon (id : string) : string =
+    match find_alias env.ctx id with
+    | Some (_, (idx, _, _, _, _)) -> upper (List.nth env.ctx.ws idx).wname
+    | None -> upper id
+  in
+  let varying_canon = canon varying in
   let leaf =
     match find_ws env.ctx varying with
     | Some l -> l
@@ -2988,93 +2993,128 @@ and perform_varying_ss (env : env) (varying : identifier)
   in
   if leaf.wscale <> 0 then
     fallback loc "PERFORM VARYING over a scaled (fraction) variable";
-  (* Only the literal unit step is lowered: the range index steps by
-     1, so any other step (literal or variable) would make the body
-     observe the wrong induction values. Refuse instead of
-     miscompiling (Review #9). *)
-  (match by_op.node with
-   | OpInteger 1 -> ()
-   | OpInteger n ->
-       fallback loc
-         (Printf.sprintf "PERFORM VARYING BY %d (only BY 1 is lowered)" n)
-   | OpIdentifier _ ->
-       fallback loc
-         "PERFORM VARYING BY identifier (only literal BY 1 is lowered)"
-   | _ -> fallback loc "PERFORM VARYING BY a non-literal, non-identifier operand");
-  let step_expr = IR.EInt (Z.one, sp_of loc) in
-  (* The UNTIL bound is evaluated once here; if the body assigns a
-     variable the bound reads, COBOL would re-test against the new
-     value each iteration. Refuse rather than diverge. *)
-  (match until.node with
-   | CondCompare (lhs, _, rhs) ->
-       let is_varying_ae ae =
-         match ae.node with
-         | AEOperand (OpIdentifier id) -> same_name id varying
-         | _ -> false
-       in
-       let bound_aes =
-         if is_varying_ae lhs then [ rhs ]
-         else if is_varying_ae rhs then [ lhs ]
-         else [ lhs; rhs ]
-       in
-       let bound_reads = List.concat_map arith_reads bound_aes in
-       if
-         List.exists (same_name varying) bound_reads
-         || List.exists (fun n -> List.mem n writes) bound_reads
-       then
-         fallback loc
-           "PERFORM VARYING UNTIL bound mentions the varying variable or is assigned in the loop body"
-   | _ -> ());
-  let hi_expr =
+  (* Transitive body writes: direct assignments, writes in paragraphs
+     PERFORMed from the body (the callee_mods fixpoint behind
+     [mods_of_stmts]), and REDEFINES alias writes expanded to the base
+     leaf. Step and bound are snapshotted once below, so any such write
+     to them (or to the varying variable) would diverge from COBOL's
+     per-iteration re-test: refuse. *)
+  let mods0 = mods_of_stmts env.ctx body in
+  if List.mem varying_canon mods0 then
+    fallback loc
+      "PERFORM VARYING body assigns the varying variable (directly, via PERFORM, or through REDEFINES)";
+  (* Step: a positive literal, or an identifier snapshotted once with a
+     runtime positivity guard. A nonpositive literal refuses at compile
+     time; a nonpositive identifier step rejects at runtime. Neither
+     may be accepted as a (diverging or mis-stepped) loop. *)
+  let step_expr_outer, step_reads, step_is_literal =
+    match by_op.node with
+    | OpInteger n ->
+        if n <= 0 then
+          fallback loc "PERFORM VARYING BY nonpositive literal step";
+        (IR.EInt (Z.of_int n, sp), [], true)
+    | OpIdentifier id ->
+        let v = operand_value env by_op.node loc in
+        if v.oscale <> 0 then
+          fallback loc "PERFORM VARYING BY a scaled (fraction) step";
+        (as_int_value v 0 loc, [ canon id ], false)
+    | _ -> fallback loc "PERFORM VARYING BY a non-literal, non-identifier operand"
+  in
+  if
+    List.mem varying_canon step_reads
+    || List.exists (fun r -> List.mem r mods0) step_reads
+  then
+    fallback loc
+      "PERFORM VARYING BY step is the varying variable or is assigned in the loop body (directly, via PERFORM, or through REDEFINES)";
+  (* UNTIL direction, normalized to [varying OP bound] before deriving
+     the trip count. Only upper-bound tests terminate under a positive
+     step: [varying > bound] (strict) and [varying >= bound]
+     (inclusive), in either operand order. Reversed [bound IS NOT LESS
+     THAN varying] is [bound >= varying], i.e. [varying <= bound]: a
+     lower-bound test that never becomes true as varying grows, so
+     refuse it (Review #9). Equality tests can be skipped over by a
+     step other than 1 (unreachable bound): refuse rather than accept
+     a diverging program. *)
+  let is_varying_ae (ae : arithmetic_expr node) : bool =
+    match ae.node with
+    | AEOperand (OpIdentifier id) -> String.equal (canon id) varying_canon
+    | _ -> false
+  in
+  let bound_ae, inclusive =
     match until.node with
-    | CondCompare (lhs, op, rhs) -> (
-        let bound_of (ae : arithmetic_expr node) =
-          match ae.node with
-          | AEOperand (OpIdentifier id) when same_name id varying ->
-              fallback loc "PERFORM VARYING bound mentions the varying variable"
-          | _ -> arith_value env ae
-        in
-        (match lhs.node, rhs.node with
-         | AEOperand (OpIdentifier id), _ when same_name id varying ->
-             let be = as_int_value (bound_of rhs) 0 loc in
-             (match op with
-              | GreaterThan -> IR.EBinop (IR.Add, be, IR.EInt (Z.one, sp), sp)
-              | NotLessThan | Equal -> be
-              | _ -> fallback loc "PERFORM VARYING UNTIL shape (need varying > bound, >= bound, or = bound)")
-         | _, AEOperand (OpIdentifier id) when same_name id varying ->
-             (* Normalize [bound OP varying] to [varying OP' bound]
-                before converting to the exclusive range bound:
-                bound < varying  <=>  varying > bound  (bound + 1);
-                bound <= varying <=>  varying >= bound (bound);
-                bound >= varying <=>  varying <= bound  (bound + 1);
-                bound = varying  <=>  varying = bound  (bound). *)
-             let be = as_int_value (bound_of lhs) 0 loc in
-             (match op with
-              | LessThan -> IR.EBinop (IR.Add, be, IR.EInt (Z.one, sp), sp)
-              | NotGreaterThan -> be
-              | NotLessThan -> IR.EBinop (IR.Add, be, IR.EInt (Z.one, sp), sp)
-              | Equal -> be
-              | _ -> fallback loc "PERFORM VARYING UNTIL shape (bound on the left)")
-         | _ -> fallback loc "PERFORM VARYING UNTIL does not test the varying variable"))
+    | CondCompare (lhs, op, rhs) ->
+        if is_varying_ae lhs && not (is_varying_ae rhs) then
+          (rhs,
+           match op with
+           | GreaterThan -> false
+           | NotLessThan -> true
+           | Equal ->
+               fallback loc
+                 "PERFORM VARYING UNTIL equality (the step may skip the bound; unreachable)"
+           | _ ->
+               fallback loc
+                 "PERFORM VARYING UNTIL direction (only > bound or >= bound terminate for a positive step)")
+        else if is_varying_ae rhs && not (is_varying_ae lhs) then
+          (lhs,
+           match op with
+           | LessThan -> false (* bound < varying <=> varying > bound *)
+           | NotGreaterThan -> true (* bound <= varying <=> varying >= bound *)
+           | Equal ->
+               fallback loc
+                 "PERFORM VARYING UNTIL equality (the step may skip the bound; unreachable)"
+           | _ ->
+               fallback loc
+                 "PERFORM VARYING UNTIL direction (bound IS NOT LESS THAN varying means varying <= bound; unsupported for a positive step)")
+        else
+          fallback loc "PERFORM VARYING UNTIL does not test the varying variable"
     | _ -> fallback loc "PERFORM VARYING UNTIL shape"
   in
-  let from_v = operand_value env from_op.node loc in
-  let from_expr = as_int_value from_v 0 loc in
-  let mods0 = mods_of_stmts env.ctx body in
+  let bound_reads = List.map canon (arith_reads bound_ae) in
+  if
+    List.mem varying_canon bound_reads
+    || List.exists (fun r -> List.mem r mods0) bound_reads
+  then
+    fallback loc
+      "PERFORM VARYING UNTIL bound mentions the varying variable or is assigned in the loop body (directly, via PERFORM, or through REDEFINES)";
+  let bound_expr = as_int_value (arith_value env bound_ae) 0 loc in
+  let from_expr = as_int_value (operand_value env from_op.node loc) 0 loc in
   let body_reads_v = stmts_reads body in
   (* Carry the varying variable and every leaf the body may modify
      (see perform_loop_ss): direct-read filtering loses loop-carried
-     and PERFORM-mediated updates. *)
+     and PERFORM-mediated updates. The carried varying holds the
+     current iteration value inside the body and, after the last
+     iteration, the exit value (FROM + trips * step); on a zero-trip
+     loop it holds FROM. *)
   let mods =
     List.filter_map
       (fun l ->
         let up = upper l.wname in
-        if String.equal up (upper varying) || List.mem up mods0 then Some up else None)
+        if String.equal up varying_canon || List.mem up mods0 then Some up else None)
       env.ctx.ws
   in
   let acc_ty = join_ty_of env.ctx mods in
   let acc = fresh "vacc" and idxv = fresh "vidx" in
-  let init_env = vals_set env varying (from_expr, IR.TInt, 0) in
+  let stepv = fresh "vstep" and fromv = fresh "vfrom" and boundv = fresh "vbound" in
+  let sv = IR.EVar (stepv, sp) and fv = IR.EVar (fromv, sp) and bv = IR.EVar (boundv, sp) in
+  let zero = IR.EInt (Z.zero, sp) and one = IR.EInt (Z.one, sp) in
+  (* Finite trip count over the unit-step range index: strict
+     [varying > bound] runs while [varying <= bound], inclusive
+     [varying >= bound] runs while [varying < bound]. Zero trips when
+     FROM already satisfies UNTIL. The division is only evaluated
+     under the step-positivity guard for identifier steps. *)
+  let trips =
+    if inclusive then
+      IR.EIf (IR.EBinop (IR.Gte, fv, bv, sp), zero,
+        IR.EBinop (IR.Div,
+          IR.EBinop (IR.Sub,
+            IR.EBinop (IR.Add, IR.EBinop (IR.Sub, bv, fv, sp), sv, sp), one, sp),
+          sv, sp), sp)
+    else
+      IR.EIf (IR.EBinop (IR.Gt, fv, bv, sp), zero,
+        IR.EBinop (IR.Add,
+          IR.EBinop (IR.Div, IR.EBinop (IR.Sub, bv, fv, sp), sv, sp), one, sp), sp)
+  in
+  let init_env = vals_set env varying (fv, IR.TInt, 0) in
   let _proj_names = List.map (fun _ -> fresh "vp") mods in
   let env_body =
     let base =
@@ -3099,25 +3139,44 @@ and perform_varying_ss (env : env) (varying : identifier)
             vals_set e m (IR.EProject (IR.EVar (acc, sp), i, sp), leaf2.wty, leaf2.wscale))
           base mods _proj_names
   in
-  let env_body = vals_set env_body varying (IR.EVar (idxv, sp), IR.TInt, 0) in
+  let env_body =
+    vals_set env_body varying
+      (IR.EBinop (IR.Add, fv,
+         IR.EBinop (IR.Mul, IR.EVar (idxv, sp), sv, sp), sp), IR.TInt, 0)
+  in
   let body_e =
     let cont_join : env -> IR.expr =
       fun e ->
         let e2 = vals_set e varying
-          (IR.EBinop (IR.Add, IR.EVar (idxv, sp), step_expr, sp), IR.TInt, 0) in
+          (IR.EBinop (IR.Add, fv,
+             IR.EBinop (IR.Mul,
+               IR.EBinop (IR.Add, IR.EVar (idxv, sp), one, sp), sv, sp), sp),
+           IR.TInt, 0) in
         build_join e2 mods sp
     in
     with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty body cont_join)
   in
   let loop =
-    IR.EForRange ({ IR.for_lo = from_expr; IR.for_hi = hi_expr;
+    IR.EForRange ({ IR.for_lo = zero; IR.for_hi = trips;
                     IR.for_bound = IR.max_for_range_bound;
                     IR.for_acc_ty = acc_ty;
                     IR.for_acc_init = build_join init_env mods sp;
                     IR.for_acc = acc; IR.for_index = idxv;
                     IR.for_body = body_e }, sp)
   in
-  rebind_ss env mods loop cont sp
+  let guarded =
+    if step_is_literal then loop
+    else
+      IR.EIf (IR.EBinop (IR.Gt, sv, zero, sp), loop,
+        IR.EReject (acc_ty,
+          "CBL-CIR: PERFORM VARYING BY step must be positive", sp), sp)
+  in
+  let wrapped =
+    IR.ELet (stepv, IR.TInt, step_expr_outer,
+      IR.ELet (fromv, IR.TInt, from_expr,
+        IR.ELet (boundv, IR.TInt, bound_expr, guarded, sp), sp), sp)
+  in
+  rebind_ss env mods wrapped cont sp
 
 and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
