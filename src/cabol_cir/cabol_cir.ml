@@ -2049,6 +2049,13 @@ and function_value (env : env) (fname : string) (args : operand list)
            { oexpr = IR.EBinop (IR.ConsByte, as_int_value vi 0 loc, as_bytes_expr sp vb, sp);
              oty = IR.TBytes; oscale = 0 }
        | _ -> fallback loc "CONS-BYTES arity")
+  | "REPLICATE-BYTE" ->
+      (match args with
+       | [ n; b ] ->
+           let vn = operand_value env n loc and vb = operand_value env b loc in
+           { oexpr = IR.EBinop (IR.ReplicateByte, as_int_value vn 0 loc, as_int_value vb 0 loc, sp);
+             oty = IR.TBytes; oscale = 0 }
+       | _ -> fallback loc "REPLICATE-BYTE arity")
   | ("TAIL-LIST" | "NULL-LIST") as op ->
       (match args with
        | [ a ] ->
@@ -2614,6 +2621,9 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
   | "CONS-BYTESTRING" ->
       need 2;
       { oexpr = IR.EBinop (IR.ConsByte, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBytes; oscale = 0 }
+  | "REPLICATE-BYTE" ->
+      need 2;
+      { oexpr = IR.EBinop (IR.ReplicateByte, as_int_value (List.nth vals 0) 0 loc, as_int_value (List.nth vals 1) 0 loc, sp); oty = IR.TBytes; oscale = 0 }
   | "INTEGER-TO-BYTESTRING" ->
       need 3;
       { oexpr = IR.ETernop (IR.IntegerToByteString, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, (List.nth vals 2).oexpr, sp); oty = IR.TBytes; oscale = 0 }
