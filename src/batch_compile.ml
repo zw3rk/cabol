@@ -23,6 +23,75 @@ let validate_for_batch file program =
       then Error "validation failed"
       else require_type_safe program
 
+let compile_cardano_file_cir (opts : compile_options) file output_file program =
+  match Cabol_cir.lower_program ~source_path:file program with
+  | Error diags ->
+      List.iter
+        (fun d ->
+          Printf.eprintf "%s: %s\n" file
+            (Cabol_backend.Diagnostic.to_string d))
+        diags;
+      Error "CBL-CIR-FALLBACK"
+  | Ok cir_program ->
+      let base = Cabol_backend.Backend_config.default () in
+      let config : Cabol_backend.Backend_config.t =
+        {
+          base with
+          optimization = opts.optimization_level;
+          pretty = (if opts.source_map then false else not opts.compact);
+          validate_semantics = opts.validate;
+          emit_source_map = opts.source_map;
+          language_id = "cabol";
+        }
+      in
+      (match Cabol_backend.Cardano_ir_lower.compile
+               ~requested_optimization:opts.optimization_level config cir_program with
+       | Error diags ->
+           List.iter
+             (fun d ->
+               Printf.eprintf "%s: %s\n" file
+                 (Cabol_backend.Diagnostic.to_string d))
+             diags;
+           Error "backend compile failed for cardano-ir"
+       | Ok outcome ->
+           List.iter
+             (fun (d : Cabol_backend.Diagnostic.t) ->
+               match d.severity with
+               | Cabol_backend.Diagnostic.Error ->
+                   Printf.eprintf "%s: %s\n" file
+                     (Cabol_backend.Diagnostic.to_string d)
+               | Cabol_backend.Diagnostic.Warning
+               | Cabol_backend.Diagnostic.Info
+               | Cabol_backend.Diagnostic.Hint ->
+                   if opts.verbose then
+                     Printf.eprintf "%s: %s\n" file
+                       (Cabol_backend.Diagnostic.to_string d))
+             outcome.diagnostics;
+           (match outcome.artifacts with
+            | None -> Error (Printf.sprintf "backend compile failed for %s" file)
+            | Some artifacts ->
+                R1_warning.warn_if_always_accept ~file program
+                  artifacts.Cabol_backend.Backend_artifacts.uplc_program;
+                let oc = open_out output_file in
+                output_string oc artifacts.uplc_text;
+                close_out oc;
+                if opts.source_map then begin
+                  match artifacts.source_map_v3 with
+                  | Some map_json ->
+                      let map_file = output_file ^ ".map" in
+                      let moc = open_out map_file in
+                      output_string moc map_json;
+                      close_out moc
+                  | None ->
+                      raise
+                        (Failure
+                           (Printf.sprintf
+                              "source map requested but backend returned none for %s"
+                              file))
+                end;
+                if opts.verbose then Printf.eprintf "Wrote %s\n" output_file;
+                Ok ()))
+
 let compile_cardano_file (opts : compile_options) file output_file program =
   let cps_prog, synthetic_loc_map =
     try Cabol_cps.Transform.transform_program_with_locations program with
@@ -181,6 +250,8 @@ let compile_file_to (compile_opts : compile_options) file output_file =
                 if opts.midnight_summary_json then
                   Error
                     "MIDNIGHT-SUMMARY-001: --midnight-summary-json requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1"
+                else if opts.backend = Cardano_ir then
+                  compile_cardano_file_cir opts file output_file program
                 else compile_cardano_file opts file output_file program))
     | Error err ->
         Cabol_parser.Parse.print_error err;
@@ -392,6 +463,7 @@ let run_batch opts =
     blaster_prep_fuel = 10000;
     blaster_solver_timeout = 10;
     check_cli = Cabol_common.Check_policy.empty_cli;
+    backend = opts.backend;
   } in
   
   (* Compile each file *)

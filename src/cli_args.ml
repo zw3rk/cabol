@@ -4,6 +4,28 @@ type output_dest =
   | File of string
   | Stdout
 
+(** Cardano lowering backend selection ([--backend], Wave 4d-2).
+    [Legacy_cps] (default) is the pre-existing CPS pipeline; [Cardano_ir]
+    is the opt-in clean lowering through [Cabol_cir] into the shared
+    [Cardano_ir] middle IR. The default is load-bearing: default [.cabol]
+    output must stay byte-identical to the legacy pipeline. *)
+type backend_kind =
+  | Legacy_cps
+  | Cardano_ir
+
+let backend_of_string = function
+  | "legacy-cps" -> Legacy_cps
+  | "cardano-ir" -> Cardano_ir
+  | other ->
+      raise
+        (Arg.Bad
+           (Printf.sprintf
+              "unknown --backend %S; expected legacy-cps or cardano-ir" other))
+
+let backend_name = function
+  | Legacy_cps -> "legacy-cps"
+  | Cardano_ir -> "cardano-ir"
+
 type compile_options = {
   input_file : string;
   output : output_dest;
@@ -35,6 +57,7 @@ type compile_options = {
   blaster_prep_fuel : int;
   blaster_solver_timeout : int;
   check_cli : Cabol_common.Check_policy.cli;
+  backend : backend_kind;
 }
 
 type batch_options = {
@@ -53,6 +76,7 @@ type batch_options = {
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
+  backend : backend_kind;
 }
 
 type watch_options = {
@@ -67,6 +91,7 @@ type watch_options = {
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
+  backend : backend_kind;
 }
 
 type run_options = {
@@ -146,6 +171,8 @@ let parse_args ?(raise_errors=false) () =
   let blaster_solver_timeout = ref 10 in
   let check_cli = ref Cabol_common.Check_policy.empty_cli in
   let midnight_backend = ref Cabol_midnight.Backend.default_backend_mode in
+  let backend_kind_ref = ref Legacy_cps in
+  let backend_explicit = ref false in
   let midnight_managed_reference_root = ref None in
   let midnight_summary_json = ref false in
   let midnight_profile_path = ref None in
@@ -267,6 +294,10 @@ let parse_args ?(raise_errors=false) () =
        | Ok cli -> check_cli := cli
        | Error message -> raise (Arg.Bad message)),
      "CLASS|all Turn run-time check classes back on; beats --unchecked and the source");
+    ("--backend", Arg.String (fun s ->
+       backend_kind_ref := backend_of_string s;
+       backend_explicit := true),
+     "BACKEND Cardano lowering backend: legacy-cps (default) or cardano-ir (opt-in Wave 4d-2 clean lowering; compile/batch/watch only)");
     ("--midnight-backend", Arg.String (fun s ->
        midnight_backend := midnight_backend_of_string s),
      "MODE Midnight backend: direct-zkir (default), compact-managed-zkir, or experimental-direct-handoff; official-direct-zkir is a deprecated alias");
@@ -398,6 +429,8 @@ let parse_args ?(raise_errors=false) () =
     failwith
       "--params is only valid with the compile command (script parameters \
        are applied at compile time from the deployment sidecar)";
+  if !backend_explicit && cmd <> "compile" && cmd <> "batch" && cmd <> "watch" then
+    failwith "--backend is only valid with the compile, batch, and watch commands";
   if cmd <> "compile" && cmd <> "blueprint"
      && Cabol_common.Check_policy.cli_requested !check_cli then
     failwith
@@ -494,6 +527,7 @@ let parse_args ?(raise_errors=false) () =
         blaster_prep_fuel = !blaster_prep_fuel;
         blaster_solver_timeout = !blaster_solver_timeout;
         check_cli = !check_cli;
+        backend = !backend_kind_ref;
       } in
       Compile opts
   | "replay" ->
@@ -524,6 +558,7 @@ let parse_args ?(raise_errors=false) () =
         midnight_managed_reference_root = !midnight_managed_reference_root;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;
         midnight_summary_json = !midnight_summary_json;
+        backend = !backend_kind_ref;
       } in
       Batch opts
   | "watch" ->
@@ -547,6 +582,7 @@ let parse_args ?(raise_errors=false) () =
         midnight_managed_reference_root = !midnight_managed_reference_root;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;
         midnight_summary_json = !midnight_summary_json;
+        backend = !backend_kind_ref;
       } in
       Watch opts
   | "run" ->

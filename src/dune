@@ -36,6 +36,7 @@
   cabol.cps
   cabol.uplc
   cabol.backend
+  cabol.cir
   cabol.validation
   cabol.blaster
   cabol.midnight

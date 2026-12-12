@@ -2,3 +2,17 @@
  (name test_equivalence)
  (libraries qcheck-core qcheck-core.runner qcheck-ounit ounit2 unix str)
  (modules test_equivalence))
+
+(test
+ (name test_cabol_cir_diff)
+ (libraries
+  cabol.cir
+  cabol.parser
+  cabol.common
+  cabol.cps
+  cabol.backend
+  cabol.validation
+  ounit2
+  unix
+  zarith)
+ (modules test_cabol_cir_diff))
