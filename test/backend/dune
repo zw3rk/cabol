@@ -309,3 +309,11 @@
  (name test_v3_cps_rt)
  (modules test_v3_cps_rt)
  (libraries cabol.backend cabol.cps cabol.common ounit2))
+
+; Review 2026-12-12 #4/#5: fused fold-tree shortcut effect ordering and
+; inline-helper representation inference, at -O3/-O1 through pinned pluc.
+(tests
+ (names reg_dec12_kernel)
+ (modules cir_test_support reg_dec12_kernel)
+ (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
+            ounit2 unix zarith))
