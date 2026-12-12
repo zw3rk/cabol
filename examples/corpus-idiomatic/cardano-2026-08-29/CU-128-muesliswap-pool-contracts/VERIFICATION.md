@@ -41,7 +41,7 @@
 
 - command: `karda check <artifact>` and `karda compile <artifact> --params <sidecar>` (default and `-O 1`), executed with the frozen w3f karda executable (da5efcf70)
 - exit: 0 (check), 0 (compile default), 0 (compile -O1)
-- Wave 4c-2 battery: 51-row, 17 original accepts, 34 original rejects, 51 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-128-muesliswap-pool-contracts.log). Rows: 51 tested. Example accept row accept-direct-swap-a-to-b; example reject row reject-direct-swap-batcher-input-present; deposit accept rows apply-deposit-valid and apply-deposit-receiver-inline-datum-no-hash-accepted (odReceiverDatumHash = Nothing with an inline receiver datum, validOutDatum Nothing leg, Utils.hs:126-130); the former DIFF rows diff-direct-swap-output-datum-by-hash and diff-apply-pool-no-orders now match (ApplyPool stated in full). Claim: FAITHFUL.
+- Wave 4c-2 battery: 55-row, 19 original accepts, 36 original rejects, 55 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-128-muesliswap-pool-contracts.log). Rows: 55 tested. Example accept row accept-direct-swap-a-to-b; example reject row reject-direct-swap-batcher-input-present; deposit accept rows apply-deposit-valid and apply-deposit-receiver-inline-datum-no-hash-accepted (odReceiverDatumHash = Nothing with an inline receiver datum, validOutDatum Nothing leg, Utils.hs:126-130); the former DIFF rows diff-direct-swap-output-datum-by-hash and diff-apply-pool-no-orders now match (ApplyPool stated in full). Claim: FAITHFUL.
 - (retired form, superseded w3f) the earlier exit 1 / KARD-E2905 refusal record is withdrawn.
 
 ## cardalog

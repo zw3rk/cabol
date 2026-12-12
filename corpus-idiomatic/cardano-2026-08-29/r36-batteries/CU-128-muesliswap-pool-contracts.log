@@ -262,6 +262,26 @@ row apply-deposit-receiver-inline-datum-no-hash-accepted  expect=accept artifact
   arg-sha: a0a4c59712420461f881075a6444677dd4a2c14fe4f14dc9c7b9e26fe3cd465f
   default=accept o1=accept OK
   encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
-rows_tested=51 accepts_matched=17 rejects_matched=34
+row apply-deposit-ada-refund-a-side-accepted  expect=accept artifact=accept
+  why: source accepts: ApplyPool one Deposit order, coin A is ADA: 7000000 lovelace order input nets deltaA 5900000 after the 100000 batcher fee and 1000000 output allowance, token B 19000 limits the consumed A amount to deltaA' 1900000 (calculateDepositAmount, Utils.hs:58-73), so the receiver ADA output is deltaA - deltaA' + odOutputADA = 5000000 (validateDeposit, OnChain.hs:514); pool continuation 101900000 ADA / 1019000 B and 19000 LP mint as in apply-deposit-valid
+  arg-sha: d1e2b44ef9234488db5d76917b7f7c4d1b067d0a60ef18b592b28620fe0a4ebe
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row apply-deposit-ada-refund-a-side-short-rejected  expect=reject artifact=reject
+  why: source rejects: receiver ADA 3000000 is short of deltaA - deltaA' + odOutputADA = 5000000 (validateDeposit, OnChain.hs:514); 3000000 is the value of the right-to-left misreading deltaA - (deltaA' + odOutputADA)
+  arg-sha: 67acbb6d92ef548df0b83fb9f83897c0721a7c20dcbaf6a304ab979367f05e6e
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row apply-deposit-ada-refund-b-side-accepted  expect=accept artifact=accept
+  why: source accepts: ApplyPool one Deposit order, mirrored pool with coin B is ADA (PoolDatum coins swapped, Types.hs:24-29): 7000000 lovelace ADA order input nets deltaB 5900000 after the 100000 batcher fee and 1000000 output allowance, token A 19000 limits the consumed B amount to deltaB' 1900000 (calculateDepositAmount, Utils.hs:58-73), so the receiver ADA output is deltaB - deltaB' + odOutputADA = 5000000 (validateDeposit, OnChain.hs:514); pool continuation and 19000 LP mint mirror apply-deposit-valid
+  arg-sha: 2b61dd9e7b43af92cc5f14902d5a6786a0b0ec15a20059a2b6d0115be47f6a1a
+  default=accept o1=accept OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+row apply-deposit-ada-refund-b-side-short-rejected  expect=reject artifact=reject
+  why: source rejects: receiver ADA 3000000 is short of deltaB - deltaB' + odOutputADA = 5000000 on the mirrored coin-B-ADA pool (validateDeposit, OnChain.hs:507); 3000000 is the value of the right-to-left misreading deltaB - (deltaB' + odOutputADA)
+  arg-sha: 4878759ac5810cca066b6ab2c210b6e11def865594126203da1c70f85f5e9227
+  default=reject o1=reject OK
+  encode: PoolRedeemer ApplyPool Constr 0 [batcher address, licenseIndex], DirectSwap Constr 1 [licenseIndex] (OnChain.hs:113-123, Types.hs:41-48); PoolDatum Constr 0 [coinA, coinB, totalLiquidity, swapFee] with each coin Constr 0 [currency symbol, token name] (Types.hs:24-29); def: data PoolDatum = PoolDatum { pdCoinA :: (V2.CurrencySymbol, V2.TokenName), pdCoinB, pdTotalLiquidity :: Integer, pdSwapFee :: Integer } (Types.hs:24-29); def: data PoolRedeemer = ApplyPool { apBatcherAddress :: V2.Address, apLicenseIndex :: Integer } | DirectSwap { dsLicenseIndex :: Integer } (Types.hs:41-48)
+rows_tested=55 accepts_matched=19 rejects_matched=36
 
 RESULT: CLAIM-VERIFIED
