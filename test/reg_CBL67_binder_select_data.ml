@@ -292,7 +292,9 @@ let t_exact_kind_controls _ =
   lowers ~label:"c67-ctl-select-data"
     (select_program ~contract:"C67-CTL-SLX" ~ws:ws_select_homonym
        ~selects:
-         "       SELECT SLX ASSIGN TO KEY-HASH \"4142\".\n       SELECT SLX2 ASSIGN TO KEY-HASH \"4344\".\n"
+         ("       SELECT SLX ASSIGN TO KEY-HASH \"" ^ String.make 56 '4'
+         ^ "\".\n       SELECT SLX2 ASSIGN TO KEY-HASH \"" ^ String.make 56 '3'
+         ^ "\".\n")
        "SLX = SLX2");
   lowers ~label:"c67-ctl-wsdata-data"
     (ws_program ~contract:"C67-CTL-WD" ~ws:ws_usage_data
