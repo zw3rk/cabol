@@ -256,10 +256,6 @@ UNCOMPILABLE = {
         "BE-UPLC-DEPTH: program nesting depth 1330 exceeds the pinned "
         "evaluator limit 1024 after O3 + rescue shaping (backend "
         "refuses instead of emitting an unloadable artifact)",
-    "CU-085-merkleized-validator":
-        "CBL-82: subscripted read through DYNAMIC group "
-        "DELEGATED-REDEEMERS (locked surface refuses; artifact "
-        "predates the lock)",
 }
 
 # --- CU-111 opshin simple-script (spending; tree relocated to datum) ---------
@@ -7245,10 +7241,210 @@ BATTERIES["CU-084-transaction-level-minting"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
-# --- CU-085 merkleized validator (spending; delegate-hash placeholder) ------
-# CU-085-merkleized-validator: no executable rows; the committed
-# artifact is refused by the locked route (see UNCOMPILABLE).
-# Recorded as RECORDED GAP with artifact sha and no batteries.
+# --- CU-085 merkleized validator (spending; delegated_validation gate) -----
+# Oracle: the pinned library has no script entrypoint and no concrete
+# instantiation. The spending harness uses identity coercion with
+# Int input (delegated_validation
+# .ak:81-99 in the verified original), the example spend envelope
+# Constr 0 [index, second_integer] as the spend redeemer, and the
+# spend datum as Option<Int> (Just payload = the delegated input).
+# TxInfo.redeemers is a ledger Data Map; the gate walks it in ledger
+# order with a 0-based counter (no key lookup) and accepts only when
+# the entry AT the supplied index has key exactly
+# Withdraw(Script(hash)) = Constr 2 [Constr 1 [B(hash)]] for the
+# deployment-bound staking hash (sidecar: 85 repeated 28 times) and
+# value exactly ValidationRedeemer = Constr 0 [I n] with n equal to
+# the datum integer (.ak:88 expect, .ak:94-98 identity coercion and
+# equality; utils.ak:18-26 index/key check). Nothing beyond this
+# harness is claimed about the uninstantiated library.
+_CU085_HASH = bytes([0x85]) * 28
+_CU085_O = "delegated_validation oracle .ak:81-99"
+
+
+def _cu085_key(hash=_CU085_HASH, outer=2, cred=1, fields=None):
+    if fields is None:
+        fields = (C.Constr(cred, (C.b(hash),)),)
+    return C.Constr(outer, tuple(fields))
+
+
+def _cu085_val(n=7, tag=0, fields=None):
+    return C.Constr(tag, (C.i(n),) if fields is None else tuple(fields))
+
+
+def _cu085_spend(index=0, second=555, tag=0, fields=None):
+    if fields is None:
+        fields = (C.i(index), C.i(second))
+    return C.Constr(tag, tuple(fields))
+
+
+def _cu085_decoy(k):
+    return (C.Constr(0, (C.b(k.to_bytes(28, "big")),)), _cu085_val(0))
+
+
+def _cu085_ctx(entries, index=0, n=7, datum="int", spend=None,
+               purpose=None):
+    redeemers = C.Map(tuple(entries))
+    if spend is None:
+        spend = _cu085_spend(index)
+    info = C.tx_info(redeemers=redeemers, tx_id=TXID_A)
+    if purpose is not None:
+        return C.purpose_context(purpose, info=info, redeemer=spend,
+                                 currency=POLICY_P)
+    datum_arg = _cu085_val(n) if datum == "int" else datum
+    return C.script_context(
+        info, spend, C.spending_script_info(TXID_A, 0, datum_arg))
+
+
+_CU085_GOOD = (_cu085_key(), _cu085_val(7))
+
+
+def _cu085_rows():
+    big = [_cu085_decoy(k) for k in range(100)] + [_CU085_GOOD]
+    return [
+        row("first-position",
+            _cu085_ctx([_CU085_GOOD], 0), "ACCEPT", "ACCEPT", "wire",
+            "sole entry at index 0: exact Withdraw(Script) key and "
+            "ValidationRedeemer I7 == datum I7 for the matching "
+            "input; " + _CU085_O),
+        row("middle-position",
+            _cu085_ctx([_cu085_decoy(0), _CU085_GOOD, _cu085_decoy(2)],
+                       1), "ACCEPT", "ACCEPT", "wire",
+            "decoys before and after; the entry at index 1 matches "
+            "exactly; " + _CU085_O),
+        row("last-position",
+            _cu085_ctx([_cu085_decoy(0), _cu085_decoy(1), _CU085_GOOD],
+                       2), "ACCEPT", "ACCEPT", "wire",
+            "decoys before; the last entry at index 2 matches "
+            "exactly; " + _CU085_O),
+        row("index-100",
+            _cu085_ctx(big, 100), "ACCEPT", "ACCEPT", "wire",
+            "100 decoys precede the exact entry at index 100 "
+            "(three-digit index); " + _CU085_O),
+        row("index-10000-no-wrap",
+            _cu085_ctx([_CU085_GOOD], 10000), "REJECT", "REJECT", "wire",
+            "index 10000 must not wrap to 0; " + _CU085_O),
+        row("large-input-value",
+            _cu085_ctx([(_cu085_key(), _cu085_val(10000))], 0, n=10000),
+            "ACCEPT", "ACCEPT", "wire",
+            "delegated input 10000 carried identically by datum "
+            "and ValidationRedeemer; " + _CU085_O),
+        row("negative-input-match",
+            _cu085_ctx([(_cu085_key(), _cu085_val(-7))], 0, n=-7),
+            "ACCEPT", "ACCEPT", "wire",
+            "negative delegated input -7 on both sides is Int "
+            "equality, not an unsigned clamp; " + _CU085_O),
+        row("wrong-position-correct-elsewhere",
+            _cu085_ctx([_cu085_decoy(0), _CU085_GOOD], 0),
+            "REJECT", "REJECT", "wire",
+            "correct entry sits at index 1 but the redeemer selects "
+            "index 0: indexed traversal, not lookup; " + _CU085_O),
+        row("index-past-end",
+            _cu085_ctx([_CU085_GOOD], 1), "REJECT", "REJECT", "wire",
+            "index 1 has no entry although index 0 is correct; "
+            + _CU085_O),
+        row("empty-redeemers",
+            _cu085_ctx([], 0), "REJECT", "REJECT", "wire",
+            "empty redeemers map has no entry at index 0; "
+            + _CU085_O),
+        row("omitted-datum",
+            _cu085_ctx([_CU085_GOOD], 0, datum=None),
+            "REJECT", "REJECT", "wire",
+            "Nothing datum: the Option<Int> input the gate compares "
+            "against is absent; " + _CU085_O),
+        row("datum-not-integer",
+            _cu085_ctx([_CU085_GOOD], 0, datum=C.Constr(0, (C.b(b"x"),))),
+            "REJECT", "REJECT", "wire",
+            "datum payload is bytes, not the Int function_input; "
+            + _CU085_O),
+        row("malformed-key-outer-tag",
+            _cu085_ctx([(_cu085_key(outer=1), _cu085_val(7))], 0),
+            "REJECT", "REJECT", "wire",
+            "purpose Constr 1 is not Withdraw (tag 2); " + _CU085_O),
+        row("malformed-key-arity-extra-field",
+            _cu085_ctx([(_cu085_key(fields=(C.Constr(1, (C.b(_CU085_HASH),)), C.i(0))), _cu085_val(7))], 0),
+            "REJECT", "REJECT", "wire",
+            "Withdraw key carries an extra field: exact key "
+            "equality fails; " + _CU085_O),
+        row("malformed-key-arity-empty",
+            _cu085_ctx([(C.Constr(2, ()), _cu085_val(7))], 0),
+            "REJECT", "REJECT", "wire",
+            "Withdraw key with no credential field; " + _CU085_O),
+        row("wrong-credential-kind",
+            _cu085_ctx([(_cu085_key(cred=0), _cu085_val(7))], 0),
+            "REJECT", "REJECT", "wire",
+            "credential Constr 0 (PubKey) is not Script (tag 1); "
+            + _CU085_O),
+        row("wrong-credential-hash",
+            _cu085_ctx([(_cu085_key(hash=bytes([86]) * 28), _cu085_val(7))], 0),
+            "REJECT", "REJECT", "wire",
+            "Script credential hash differs from the deployment "
+            "hash (85 x28); " + _CU085_O),
+        row("wrong-credential-hash-length",
+            _cu085_ctx([(_cu085_key(hash=bytes([0x85]) * 27), _cu085_val(7))], 0),
+            "REJECT", "REJECT", "wire",
+            "Script credential hash is 27 bytes, not the 28-byte "
+            "deployment hash; " + _CU085_O),
+        row("malformed-credential-arity",
+            _cu085_ctx([(_cu085_key(fields=(C.Constr(1, (C.b(_CU085_HASH), C.i(0))),)), _cu085_val(7))], 0),
+            "REJECT", "REJECT", "wire",
+            "Script credential carries an extra field: exact key "
+            "equality fails; " + _CU085_O),
+        row("wrong-redeemer-tag",
+            _cu085_ctx([(_cu085_key(), _cu085_val(7, tag=1))], 0),
+            "REJECT", "REJECT", "wire",
+            "value Constr 1 is not ValidationRedeemer (tag 0); "
+            + _CU085_O),
+        row("wrong-redeemer-arity-extra-field",
+            _cu085_ctx([(_cu085_key(), _cu085_val(fields=(C.i(7), C.i(1))))], 0),
+            "REJECT", "REJECT", "wire",
+            "ValidationRedeemer with a second field is not the "
+            "exact one-field record (.ak:45-47); " + _CU085_O),
+        row("wrong-redeemer-arity-empty",
+            _cu085_ctx([(_cu085_key(), C.Constr(0, ()))], 0),
+            "REJECT", "REJECT", "wire",
+            "ValidationRedeemer with no input_arg field; "
+            + _CU085_O),
+        row("wrong-redeemer-input",
+            _cu085_ctx([(_cu085_key(), _cu085_val(8))], 0, n=7),
+            "REJECT", "REJECT", "wire",
+            "ValidationRedeemer I8 != datum I7: coerced_input == "
+            "function_input fails (.ak:98); " + _CU085_O),
+        row("wrong-redeemer-nonconstr",
+            _cu085_ctx([(_cu085_key(), C.i(7))], 0),
+            "REJECT", "REJECT", "wire",
+            "bare I7 does not decode as ValidationRedeemer; "
+            + _CU085_O),
+        row("negative-index",
+            _cu085_ctx([_CU085_GOOD], -1), "REJECT", "REJECT", "wire",
+            "index -1 has no ledger position although index 0 "
+            "matches; " + _CU085_O),
+        row("spend-redeemer-wrong-tag",
+            _cu085_ctx([_CU085_GOOD], 0,
+                       spend=_cu085_spend(0, tag=1)),
+            "REJECT", "REJECT", "wire",
+            "spend envelope Constr 1 [0, 555] is not the example "
+            "Constr 0 [index, second] envelope; " + _CU085_O),
+        row("spend-redeemer-arity-short",
+            _cu085_ctx([_CU085_GOOD], 0,
+                       spend=_cu085_spend(fields=(C.i(0),))),
+            "REJECT", "REJECT", "wire",
+            "spend envelope lacks the second_integer field; "
+            + _CU085_O),
+        row("spend-redeemer-arity-extra",
+            _cu085_ctx([_CU085_GOOD], 0,
+                       spend=_cu085_spend(fields=(C.i(0), C.i(555), C.i(1)))),
+            "REJECT", "REJECT", "wire",
+            "spend envelope carries a third field beyond "
+            "[index, second_integer]; " + _CU085_O),
+        row("other-purpose-minting",
+            _cu085_ctx([_CU085_GOOD], 0, purpose="minting"),
+            "REJECT", "REJECT", "purpose",
+            "identical map and redeemer under a minting purpose: "
+            "the spending gate never runs (LD-C3); " + _CU085_O),
+    ]
+
+
+BATTERIES["CU-085-merkleized-validator"] = _cu085_rows()
 
 # --- CU-086-parameter-validation (Wave 3f Cluster B; FAITHFUL on wrapper) ---
 BATTERIES["CU-086-parameter-validation"] = [

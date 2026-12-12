@@ -252,8 +252,10 @@ let sweep ?(require_lowered = false) label files : unit =
   if require_lowered then begin
     assert_equal ~msg:(label ^ ": fallback on legacy-accepted corpus source")
       ~printer:string_of_int 0 n_fallback;
-    assert_bool (Printf.sprintf "%s: only %d corpus sources validated" label n_lowered)
-      (n_lowered >= 154)
+    assert_bool (Printf.sprintf "%s: only %d corpus sources found" label total)
+      (total >= 155);
+    assert_equal ~msg:(label ^ ": every corpus source must lower and validate")
+      ~printer:string_of_int total n_lowered
   end
 
 let test_bench_lower _ctx =

@@ -611,8 +611,11 @@ class TestBites(unittest.TestCase):
         # keep artifact records with no battery rows; the UNCOMPILABLE
         # table exempts them from the artifact-needs-batteries rule.
         records, units, audits = real_tables()
-        for uid in ("CU-085-merkleized-validator",
-                    "CU-229-scalus-merkle-patricia-forestry"):
+        # CU-085 left the exemption when its real battery landed;
+        # CU-229 remains the exempt negative control.
+        assert "CU-085-merkleized-validator" not in B.UNCOMPILABLE
+        assert B.BATTERIES.get("CU-085-merkleized-validator")
+        for uid in ("CU-229-scalus-merkle-patricia-forestry",):
             rec = [r for r in records if r["unit_id"] == uid][0]
             assert rec["artifact"] is not None, uid
             assert rec["batteries"] == [], uid
@@ -634,8 +637,8 @@ class TestBites(unittest.TestCase):
 
     def test_cr012_uncompilable_lists_rows(self):
         # An exempt unit must not list battery rows at the same time.
-        saved = B.BATTERIES.get("CU-085-merkleized-validator")
-        B.BATTERIES["CU-085-merkleized-validator"] = [{
+        saved = B.BATTERIES.get("CU-229-scalus-merkle-patricia-forestry")
+        B.BATTERIES["CU-229-scalus-merkle-patricia-forestry"] = [{
             "battery": "forged", "expect_cabol": "REJECT",
             "expect_original": "ACCEPT", "kind": "gap"}]
         try:
@@ -644,9 +647,76 @@ class TestBites(unittest.TestCase):
                         "CABOL-CR-012")
         finally:
             if saved is None:
-                B.BATTERIES.pop("CU-085-merkleized-validator", None)
+                B.BATTERIES.pop("CU-229-scalus-merkle-patricia-forestry",
+                                None)
             else:
-                B.BATTERIES["CU-085-merkleized-validator"] = saved
+                B.BATTERIES["CU-229-scalus-merkle-patricia-forestry"] = saved
+
+    def test_cu085_battery_invariants(self):
+        # Positive control: CU-085 now carries a real battery whose
+        # accepting rows encode the delegated_validation (.ak:81-99)
+        # gate exactly: envelope Constr 0 [I index, I second], the
+        # map entry AT that 0-based index keyed by
+        # Withdraw(Script(85 x28)) = Constr 2 [Constr 1 [B hash]]
+        # with value Constr 0 [I n] == datum Constr 0 [I n].
+        uid = "CU-085-merkleized-validator"
+        assert uid not in B.UNCOMPILABLE
+        rows = B.BATTERIES[uid]
+        self.assertGreaterEqual(len(rows), 25)
+        CC = B.C
+        good_key = CC.Constr(2, (CC.Constr(1, (CC.b(bytes([0x85]) * 28),)),))
+
+        def parts(r):
+            ctx = r["ctx"]
+            spend = ctx.fields[1]
+            entries = ctx.fields[0].fields[9].pairs
+            datum = ctx.fields[2].fields[1]
+            return spend, entries, datum
+
+        by_name = {r["battery"]: r for r in rows}
+        for name in ("first-position", "middle-position",
+                     "last-position", "index-100",
+                     "large-input-value", "negative-input-match",
+                     "wrong-position-correct-elsewhere",
+                     "malformed-key-arity-extra-field",
+                     "wrong-credential-hash", "wrong-redeemer-tag",
+                     "wrong-redeemer-arity-extra-field",
+                     "wrong-redeemer-input", "negative-index",
+                     "omitted-datum", "empty-redeemers",
+                     "other-purpose-minting"):
+            assert name in by_name, name
+        for r in rows:
+            assert ".ak:81-99" in r["note"], r["battery"]
+        for name in ("first-position", "middle-position",
+                     "last-position", "index-100",
+                     "large-input-value", "negative-input-match"):
+            r = by_name[name]
+            assert (r["expect_original"], r["expect_cabol"]) == \
+                ("ACCEPT", "ACCEPT"), name
+            spend, entries, datum = parts(r)
+            assert spend.tag == 0 and len(spend.fields) == 2, name
+            idx = spend.fields[0].value
+            assert 0 <= idx < len(entries), name
+            key, value = entries[idx]
+            assert key == good_key, name
+            assert value.tag == 0 and len(value.fields) == 1, name
+            assert datum.fields[0] == value, name
+        self.assertEqual(by_name["first-position"]["ctx"]
+                         .fields[1].fields[0].value, 0)
+        big = by_name["index-100"]
+        self.assertEqual(big["ctx"].fields[1].fields[0].value, 100)
+        self.assertEqual(len(big["ctx"].fields[0].fields[9].pairs),
+                         101)
+        no_wrap = by_name["index-10000-no-wrap"]
+        self.assertEqual(no_wrap["ctx"].fields[1].fields[0].value, 10000)
+        self.assertEqual(no_wrap["expect_cabol"], "REJECT")
+        wrong = by_name["wrong-position-correct-elsewhere"]
+        _, entries, _ = parts(wrong)
+        assert wrong["expect_original"] == "REJECT"
+        assert any(k == good_key for k, _v in entries)
+        assert by_name["omitted-datum"]["expect_original"] == "REJECT"
+        assert by_name["empty-redeemers"]["expect_original"] == "REJECT"
+        assert by_name["other-purpose-minting"]["kind"] == "purpose"
 
     def test_cr012_phantom_uncompilable(self):
         # An UNCOMPILABLE entry whose artifact compiles is a phantom

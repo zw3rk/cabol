@@ -6,21 +6,17 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Pure-library row with no script entrypoint: rendered as the consumer-side spending boundary (CBL-29); the withdrawal-side wrappers (.ak 104-121) are the disclosed dropped subject — their fn(a)->b parameters are uninstantiated generics.
-- delegated_compute's returned result has no acceptance effect at the boundary and no value-returning function form exists (CBL-25); only its two expects are rendered.
-- Higher-order coercers (fn(Data) -> a) render as the LINKAGE typed decode plus raw-Data comparison; data-equals is stronger than the source's post-coercion equality when a caller's coercer projects a subfield (fail-closed corner).
-- Withdrawal-redeemer arity split (ComputationRedeemer 2 fields vs ValidationRedeemer 1) is not probeable on opaque Data (CBL-25); only the shared Constr 0 tag is checked — a short redeemer passes where the source's expect rejects (fail-open corner).
-- Opaque Constr positions are arity-unchecked: an over-long purpose Constr passes the field-0 reads where the source's structural equality rejects (narrow fail-open corner); the deep purpose checks still gate. The redeemers pair element's Constr-0 tag IS checked — RDMR-PAIR carries TAG 0 (the CU-011 WALLETS wrapper idiom), so a non-Constr-0 pair element can no longer slip the element decode.
-- WS-DELEGATED-INDEX PIC 9(4) caps the redeemer index at 9999 (source unbounded); higher indices truncate (extreme corner; deliberate widening of the FC03 PIC 9(2) exemplar, disclosed).
-- Out-of-range indices fault the subscript at run time — same accept/reject verdict as the source's expect None, differing only in failure mode (runtime error vs expect).
-- staking_validator relocates to a deployment-time VALUE SPACES placeholder rather than the datum: datum relocation would let the datum owner retarget the delegation (trust-model change) — CBL-30(3) alternative, CU-084 spelling. — R4-P2 (2026-10-13): the compile-time parameter channel now exists (CBL-41 SCRIPT-PARAMETERS SECTION, R4-P1; values from the `cabol compile --params` deployment sidecar, SUB-PARAM-1) and is the sanctioned spelling for this deployment-configuration placeholder — a sidecar value configures what the policy checks, never what the script IS — exactly the retargeting case the channel is reserved for (datum relocation would let the datum owner retarget the delegation); STAKING-VALIDATOR as a declared leading Data binder with the staking script's hash applied from the sidecar; the accepted artifact keeps its placeholder posture as history (goal §0.7; accepted-row artifacts are byte-frozen this wave — no re-expression).
-- redeemer_index and function_input instantiate as spend-redeemer field and datum payload per the repo's example deployment; the example's [x, second_integer] list assembly has no locked construction form (no Data list builder, CBL-25), so the input is carried whole in the datum.
-- The spend redeemer shape (ExampleSpendRedeemer = TAG 0, two INTEGERs) and the Option<Int>-shaped datum are instantiation shapes drawn from validators/examples/merkelized-validator.ak (same repo, same commit), not from the pinned file, which defines no spend boundary.
-- Spend-redeemer Constr tag unchecked (decoding-strictness accepted class, lane 59): the LINKAGE `05 REDEEMER USAGE DATA TAG 0` read takes the two INTEGER fields positionally without comparing the Constr tag (CPS: unConstrData plus positional field reads, no tag equality) — a Constr 1 [index, second] redeemer decodes exactly like the example's Constr 0 shape, while non-Constr Data still faults. The tag feeds no signature, amount, recipient, address, token, deadline or state-selection check: the carried index must still pass the withdrawal-purpose, script-credential, delegate-hash and input-match gates. Net-relation sentence: accepts malformed encodings of data this translation does not read (the spend-redeemer Constr tag).
-- Not parsed or compiled: the ask forbids parser/compiler runs; the artifact was verified by construction against the style guide, LOCK, Phase 8 LD-C3/LD-C4, and accepted prior-wave artifacts only — the controller's locked-route check is pending.
+The pinned file is a library. This spending harness instantiates
+`delegated_validation` (lines 81–99) with an integer and identity coercion.
+It does not implement the separate result-returning `delegated_compute`
+or the staking-side wrappers. The datum supplies the input. The second
+integer in the example spending redeemer is checked for type and ignored.
 
-Lane uncertainties for the reviewer: The pinned file is a generic library, so every datum/redeemer shape in the artifact is an instantiation choice — pinned to the repo's own validators/examples/merkelized-validator.ak at the same commit and disclosed in the banner. Parser acceptance of the wrapped `03 DELEGATED-REDEEMERS / OCCURS DYNAMIC.` entry and of a subscripted LINKAGE child whose OCCURS group sits under TX-INFO is grounded in attested forms (LOCK:20-22, CU-011 WALLETS group-occurs, CU-138/CU-032 subscripts-in-CALL) but was NOT executed — the ask forbids parser/compiler runs; the controller's parse check is the gate. Boundary-decode semantics for the OCCURS element follow the accepted CU-011 WALLETS spelling (RDMR-PAIR TAG 0 wrapper pins the pair's Constr-0 tag; the two pair fields remain opaque DATA positions). Mechanism grounding: transform_expr.ml:373-549 (find_occurs_parent direct-child requirement, 1-based dynamic subscript, overrun fault) and transform.ml:2893-3033 (data-constr-*/data-equals CALL signatures) were read, not run.
-
+The deployment sidecar supplies the staking script hash (28 bytes of
+`85` in this example). Replace it with the intended validator hash at
+deployment. The script checks the purpose and one-field validation
+redeemer at the supplied zero-based position in the ledger redeemers map.
+A matching withdrawal at any other position is insufficient.
 
 ## pascard
 - FAITHFUL (Wave 4c, lane w4c-trees-ho): delegated_compute (:53-77) and

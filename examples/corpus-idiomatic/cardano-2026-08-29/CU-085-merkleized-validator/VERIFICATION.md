@@ -8,16 +8,14 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.cabol | Contract: CU-085-MERKLEIZED-VALIDATOR | Author: W4-CU-0085-CABOL
+Use `python3 scripts/run_cabol_corpus_batteries.py --unit CU-085-merkleized-validator --cabol _build/default/src/cabol.exe`
+for the default and O1 ledger rows. The runner supplies the adjacent
+`.params.json` to the compiler. For legacy and Cardano IR at O1 and O3 run
+`python3 scripts/test/test_cabol_cir_parity.py --section corpus --unit CU-085-merkleized-validator --require-batteries --require-lowered --cabol _build/default/src/cabol.exe`.
 
-- Wave-3f Stage-A (2026-12-09, cluster B): Wave-3e4-unlock probe — compile exits nonzero at BOTH levels with the located CBL-82 diagnostic, so the lock refusal stands and no rows are proposed (RECORDED GAP, 0 rows). Refusal check: /tmp/w3f-B/verify_CU085.py PASS (both levels refused with CBL-82).
-- command: `_build/default/src/cabol.exe compile <artifact> -o <workdir>/cu085.<level>.uplc` (levels default, -O1)
-- exit: 1 both levels
-- diagnostic: `CPS transformation error: CU-085-merkleized-validator.cabol:245:21: error: [CBL-82] DELEGATED-REDEEMERS cannot be read through DYNAMIC group DELEGATED-REDEEMERS; subscripted reads through it are not supported`
-- class: RECORDED GAP (uncompilable; 0 rows)
+The vectors exercise the spending instantiation of `delegated_validation`
+using a Plutus V3 redeemers map. They cover the exact withdrawal index,
+credential, staking hash, constructor shapes and input comparison.
 
 ## pascard
 
