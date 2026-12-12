@@ -369,6 +369,8 @@ and expr =
   | EListMem of expr * expr * span
       (** [TBool]: [(elem, list)] membership by [Data] equality. *)
   | EValidTime of span  (** Raw validity interval as [TOpaqueData]. *)
+  | EEndpoint of [ `Lower | `Upper ] * span
+      (** First or last included millisecond. Reject an infinite endpoint. *)
   | EFence of time_fence * expr * span  (** Deadline: [TPosixTime]/[TInt]. *)
   | ETxOutProj of txout_proj * expr * span
   | EFold of fold_spec * span

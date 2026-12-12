@@ -428,7 +428,7 @@ let count_nodes pred (e : IR.expr) : int =
     | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
     | ETxProposals _ | ETxMintData _ | ETxInputs _ | ETxRefInputs _
     | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _ | ETxRedeemers _
-    | ETxDatums _ | EListNil _ | EValidTime _ | EReject _ ->
+    | ETxDatums _ | EListNil _ | EValidTime _ | EEndpoint _ | EReject _ ->
         ()
     | ELet (_, _, a, b, _) -> go a; go b
     | ECall (_, xs, _) -> List.iter go xs

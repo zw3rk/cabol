@@ -277,7 +277,7 @@ let expr_projects_on x e =
       | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
       | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
       | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
-      | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EReject _ ->
+      | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EEndpoint _ | IR.EReject _ ->
           false
       | IR.EProject (IR.EVar (y, _), _, _) -> y = x
       | IR.ETxOutProj (_, IR.EVar (y, _), _) -> y = x
@@ -376,7 +376,7 @@ let expr_mentions_var x e =
       | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
       | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
       | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
-      | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EReject _ ->
+      | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EEndpoint _ | IR.EReject _ ->
           false
       | IR.EProject (r, _, _) -> go false r
       | IR.ETxOutProj (p, r, _) ->
@@ -691,7 +691,7 @@ let rec rep_of_expr cx env e =
     | IR.EListLen _ | IR.EListMem _ ->
         Rep_native
     | IR.EValidTime _ -> Rep_data
-    | IR.EFence _ -> Rep_native
+    | IR.EEndpoint _ | IR.EFence _ -> Rep_native
     | IR.ETxOutProj (p, _, _) -> txout_proj_rep p
     | IR.ETxInProj (p, _, _) -> (
         match p with
@@ -904,6 +904,9 @@ let rec mark_expr nd e =
       nd.n_scriptinfo <- true;
       List.iter (fun (a : IR.dispatch_arm) -> mark_expr nd a.IR.dispatch_body) arms
   | IR.EValidTime _ -> nd.n_range <- true
+  | IR.EEndpoint (side, _) ->
+      nd.n_range <- true;
+      (match side with `Lower -> nd.n_lo <- true | `Upper -> nd.n_hi <- true)
   | IR.EFence (fence, d, _) ->
       nd.n_range <- true;
       (match fence with
@@ -1094,6 +1097,11 @@ let scan_expr penv e =
             s.sc_globals
         in
         { s with sc_globals = "cir_scriptinfo" :: filtered; sc_nodes = s.sc_nodes + 1 }
+    | IR.EEndpoint (side, _) ->
+        one (sub [])
+          (match side with
+           | `Lower -> [ "cir_lo"; "cir_lo_fin" ]
+           | `Upper -> [ "cir_hi"; "cir_hi_fin" ])
     | IR.EValidTime _ -> one (sub []) [ "cir_tx_7" ]
     | IR.EFence (fence, d, _) ->
         let g =
@@ -1157,7 +1165,7 @@ let rec walk_reps cx env e visit =
   | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
   | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
   | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
-  | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EReject _ ->
+  | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EEndpoint _ | IR.EReject _ ->
       ()
   | IR.ELet (x, ty, b, body, _) ->
       w env b;
@@ -1520,7 +1528,7 @@ let compute_rt_needs prog =
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
     | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
     | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
-    | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EReject _ ->
+    | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EEndpoint _ | IR.EReject _ ->
         ()
     | IR.ELet (_, _, b, body, _) -> w [ b; body ]
     | IR.ECall (_, args, _) -> w args
@@ -5484,7 +5492,7 @@ let arm_needs prog body =
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
     | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
     | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
-    | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.ERedeemer _
+    | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EEndpoint _ | IR.ERedeemer _
     | IR.EReject _ ->
         ()
     | IR.ETxDatumLookup (e, _) | IR.ETxRedeemerLookup (e, _)
@@ -6548,6 +6556,17 @@ let rec lower_expr cx env e k =
   | IR.EListLen (e, _) -> lower_list_len lower_expr lower_to_var cx env sp e k
   | IR.EListMem (a, b, _) ->
       lower_list_mem lower_expr lower_to_var cx env sp a b k
+  | IR.EEndpoint (side, _) ->
+      (* The preamble normalizes closure once for both fences and reads.
+         Infinity is legal unless execution actually requests its value. *)
+      let fin, value =
+        match side with
+        | `Lower -> "cir_lo_fin", "cir_lo"
+        | `Upper -> "cir_hi_fin", "cir_hi"
+      in
+      B.if_ sp (B.var sp fin)
+        (B.cont_app sp k [ B.var sp value ])
+        (cerr cx sp "cir: expected finite validity bound")
   | IR.EValidTime _ -> B.cont_app sp k [ B.var sp "cir_tx_7" ]
   | IR.EFence (fence, d, _) ->
       lower_fence lower_expr lower_to_var cx env sp fence d k
@@ -6613,7 +6632,7 @@ let collect_binders prog =
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
     | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
     | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
-    | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EReject _ ->
+    | IR.ETxDatums _ | IR.EListNil _ | IR.EValidTime _ | IR.EEndpoint _ | IR.EReject _ ->
         ()
     | IR.ETxDatumLookup (e, _) | IR.ETxRedeemerLookup (e, _)
     | IR.EMapKeys (e, _) | IR.EMapEntries (e, _) | IR.EListRev (e, _) ->

@@ -1756,6 +1756,7 @@ and function_value (env : env) (fname : string) (args : operand list)
            in
            { oexpr = e; oty = IR.TOpaqueData; oscale = 0 }
        | _ -> fallback loc "HEAD-LIST arity")
+  | ("TX-VALID-FROM" | "TX-VALID-TO") as name -> intrinsic_value env name args loc
   | "VERIFY-ED25519-SIGNATURE" -> intrinsic_value env "verify-ed25519" args loc
   | "VALUE-OF-MINT-ASSET" -> intrinsic_value env "value-of-mint-asset" args loc
   | "COUNT-TX-OUTPUTS-AT-SCRIPT" -> intrinsic_value env "count-tx-outputs-at-script" args loc
@@ -2083,23 +2084,8 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
         oty = IR.TBool; oscale = 0 }
   | "TX-VALID-FROM" | "TX-VALID-TO" ->
       need 0;
-      let idx = if upper name = "TX-VALID-FROM" then 0 else 1 in
-      let fields = IR.EUnop (IR.UnConstrFields, IR.EValidTime sp, sp) in
-      let bound =
-        with_option sp IR.TOpaqueData (IR.EListAt (fields, IR.EInt (Z.of_int idx, sp), sp))
-          IR.TOpaqueData "CBL-CIR: validity bound missing" (fun x -> x)
-      in
-      let bfields = IR.EUnop (IR.UnConstrFields, bound, sp) in
-      let tag_e = IR.EUnop (IR.UnConstrTag, bound, sp) in
-      let e =
-        with_option sp IR.TInt (IR.EListAt (bfields, IR.EInt (Z.zero, sp), sp))
-          IR.TOpaqueData "CBL-CIR: non-finite validity bound"
-          (fun fv ->
-            IR.EIf (IR.EBinop (IR.Eq, tag_e, IR.EInt (Z.zero, sp), sp),
-                    IR.EUnop (IR.UnIData, fv, sp),
-                    IR.EReject (IR.TInt, "CBL-CIR: non-finite validity bound", sp), sp))
-      in
-      { oexpr = e; oty = IR.TInt; oscale = 0 }
+      let side = if upper name = "TX-VALID-FROM" then `Lower else `Upper in
+      { oexpr = IR.EEndpoint (side, sp); oty = IR.TInt; oscale = 0 }
   | "VALUE-SPENT-OF-ASSET" ->
       need 2;
       let pol = List.nth vals 0 and nm = List.nth vals 1 in
@@ -2615,7 +2601,7 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
   | ValidateStmt (ValidateRangeEndAfter id) ->
       let v = qualified_ident_value env id loc in
       require_ss env result_ty
-        (IR.EUnop (IR.Not, IR.EFence (IR.EndsAtOrBefore, as_int_value v 0 loc, sp), sp))
+        (IR.EBinop (IR.Gt, IR.EEndpoint (`Upper, sp), as_int_value v 0 loc, sp))
         "CBL-CIR: validity range end not after bound" loc cont
   | ValidateStmt (ValidateSignatureThreshold r) ->
       if r.threshold_present_flags <> None then

@@ -156,6 +156,8 @@ and expr =
   | EListLen of expr * span
   | EListMem of expr * expr * span
   | EValidTime of span
+  | EEndpoint of [ `Lower | `Upper ] * span
+      (** First or last included millisecond. Reject an infinite endpoint. *)
   | EFence of time_fence * expr * span
   | ETxOutProj of txout_proj * expr * span
   | EFold of fold_spec * span
@@ -350,7 +352,7 @@ let span_of_expr = function
   | ETxRedeemers s | ETxDatums s | EListNil (_, s) | EListCons (_, _, s)
   | EListRev (_, s) | EListAt (_, _, s) | EMapAt (_, _, s)
   | EMatchList (_, s) | EFoldTree (_, s) | EMapKeys (_, s)
-  | EMapEntries (_, s) | EValidTime s | EFence (_, _, s)
+  | EMapEntries (_, s) | EValidTime s | EEndpoint (_, s) | EFence (_, _, s)
   | ETxOutProj (_, _, s) | ETxInProj (_, _, s) | EWithdrawOf (_, s)
   | EMintQty (_, _, s) | EListLen (_, s) | EListMem (_, _, s)
   | EFold (_, s) | EFindUnique (_, s) | EMapLookup (_, _, s)
@@ -728,6 +730,7 @@ and infer cx e =
           error cx "CIR-E-TYPE" "EListMem needs a TList or Data list" sp;
           TBool)
   | EValidTime _ -> TOpaqueData
+  | EEndpoint _ -> TInt
   | EFence (_, d, sp) ->
       let td = infer cx d in
       if not (is_int_like td) then
@@ -1436,7 +1439,7 @@ let calls_in_expr e =
     | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
     | ETxProposals _ | ETxMintData _ | ETxInputs _ | ETxRefInputs _
     | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _ | ETxRedeemers _
-    | ETxDatums _ | EListNil _ | EValidTime _ ->
+    | ETxDatums _ | EListNil _ | EValidTime _ | EEndpoint _ ->
         ()
     | ETxDatumLookup (e, _) | ETxRedeemerLookup (e, _) | EMapKeys (e, _)
     | EMapEntries (e, _) | EListRev (e, _) ->
@@ -1518,7 +1521,7 @@ let binders_in_expr e =
     | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
     | ETxProposals _ | ETxMintData _ | ETxInputs _ | ETxRefInputs _
     | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _ | ETxRedeemers _
-    | ETxDatums _ | EListNil _ | EValidTime _ | EReject _ ->
+    | ETxDatums _ | EListNil _ | EValidTime _ | EEndpoint _ | EReject _ ->
         ()
     | ETxDatumLookup (e, _) | ETxRedeemerLookup (e, _) | EMapKeys (e, _)
     | EMapEntries (e, _) | EListRev (e, _) ->
@@ -1779,7 +1782,7 @@ let validate prog =
     in
     match e with
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | ETxFee _ | ETxId _
-    | EScriptSubject _ | EValidTime _ | EReject _ | ERedeemer _ | ETxCerts _
+    | EScriptSubject _ | EValidTime _ | EEndpoint _ | EReject _ | ERedeemer _ | ETxCerts _
     | ETxVotes _ | ETxProposals _ | ETxMintData _ | ETxInputs _
     | ETxRefInputs _ | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _
     | ETxRedeemers _ | ETxDatums _ | EListNil _ ->
