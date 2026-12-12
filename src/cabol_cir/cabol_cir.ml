@@ -1877,13 +1877,46 @@ and function_value (env : env) (fname : string) (args : operand list)
                oty = IR.TBytes; oscale = 0 }
            else fallback loc "SLICE-BYTES on a non-bytes operand"
        | _ -> fallback loc "SLICE-BYTES arity")
-  | "MOD-INTEGER" ->
+  | ( "ADD-INTEGER" | "SUBTRACT-INTEGER" | "MULTIPLY-INTEGER" | "DIVIDE-INTEGER"
+      | "QUOTIENT-INTEGER" | "REMAINDER-INTEGER" | "MOD-INTEGER" ) as iname ->
       (match args with
        | [ a; b ] ->
            let va = operand_value env a loc and vb = operand_value env b loc in
-           { oexpr = IR.EBinop (IR.Mod, as_int_value va 0 loc, as_int_value vb 0 loc, sp);
+           let bop =
+             match upper iname with
+             | "ADD-INTEGER" -> IR.Add
+             | "SUBTRACT-INTEGER" -> IR.Sub
+             | "MULTIPLY-INTEGER" -> IR.Mul
+             | "DIVIDE-INTEGER" -> IR.Div
+             | "QUOTIENT-INTEGER" -> IR.Quot
+             | "REMAINDER-INTEGER" -> IR.Rem
+             | _ -> IR.Mod
+           in
+           { oexpr = IR.EBinop (bop, as_int_value va 0 loc, as_int_value vb 0 loc, sp);
              oty = IR.TInt; oscale = 0 }
-       | _ -> fallback loc "MOD-INTEGER arity")
+       | _ -> fallback loc (Printf.sprintf "%s arity" (upper iname)))
+  | ("EQ-INTEGER" | "LESS-THAN-INTEGER" | "LE-INTEGER") as iname ->
+      (match args with
+       | [ a; b ] ->
+           let va = operand_value env a loc and vb = operand_value env b loc in
+           let bop =
+             match upper iname with
+             | "EQ-INTEGER" -> IR.Eq
+             | "LESS-THAN-INTEGER" -> IR.Lt
+             | _ -> IR.Lte
+           in
+           { oexpr = IR.EBinop (bop, as_int_value va 0 loc, as_int_value vb 0 loc, sp);
+             oty = IR.TBool; oscale = 0 }
+       | _ -> fallback loc (Printf.sprintf "%s arity" (upper iname)))
+  | "BYTESTRING-TO-INTEGER" ->
+      (match args with
+       | [ flag; bs ] ->
+           let vf = operand_value env flag loc and vb = operand_value env bs loc in
+           if IR.is_bytes_like vb.oty then
+             { oexpr = IR.EBinop (IR.ByteStringToInteger, vf.oexpr, as_bytes_expr sp vb, sp);
+               oty = IR.TInt; oscale = 0 }
+           else fallback loc "BYTESTRING-TO-INTEGER on a non-bytes operand"
+       | _ -> fallback loc "BYTESTRING-TO-INTEGER arity")
   | "CONS-BYTES" ->
       (match args with
        | [ i; bs ] ->
@@ -1933,6 +1966,10 @@ and function_value (env : env) (fname : string) (args : operand list)
        | _ -> fallback loc "HEAD-LIST arity")
   | ("TX-VALID-FROM" | "TX-VALID-TO") as name -> intrinsic_value env name args loc
   | "VERIFY-ED25519-SIGNATURE" -> intrinsic_value env "verify-ed25519" args loc
+  | "VERIFY-ECDSA-SECP256K1-SIGNATURE" ->
+      intrinsic_value env "verify-ecdsa-secp256k1" args loc
+  | "VERIFY-SCHNORR-SECP256K1-SIGNATURE" ->
+      intrinsic_value env "verify-schnorr-secp256k1" args loc
   | "VALUE-OF-MINT-ASSET" -> intrinsic_value env "value-of-mint-asset" args loc
   | "COUNT-TX-OUTPUTS-AT-SCRIPT" -> intrinsic_value env "count-tx-outputs-at-script" args loc
   | ( "SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM-OUTPUT-VALUE-AT-ADDRESS"
@@ -2250,6 +2287,16 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
   | "VERIFY-ED25519" ->
       need 3;
       { oexpr = IR.ETernop (IR.VerifyEd25519, as_tbytes sp (List.nth vals 0),
+                             as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
+        oty = IR.TBool; oscale = 0 }
+  | "VERIFY-ECDSA-SECP256K1" | "VERIFY_ECDSA_SECP256K1" ->
+      need 3;
+      { oexpr = IR.ETernop (IR.VerifyEcdsaSecp256k1, as_tbytes sp (List.nth vals 0),
+                             as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
+        oty = IR.TBool; oscale = 0 }
+  | "VERIFY-SCHNORR-SECP256K1" | "VERIFY_SCHNORR_SECP256K1" ->
+      need 3;
+      { oexpr = IR.ETernop (IR.VerifySchnorrSecp256k1, as_tbytes sp (List.nth vals 0),
                              as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
         oty = IR.TBool; oscale = 0 }
   | "COMPLEMENT-BYTESTRING" ->
