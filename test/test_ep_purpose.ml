@@ -80,10 +80,30 @@ let assert_valid ~label program =
     (errors = [])
 
 (** Same steps as [cabol compile]: parse, validate, CPS (which runs the
-    type checker), field analysis, backend. *)
-let compile_cli ~label source =
+    type checker), field analysis, backend. [~params_path] supplies the
+    deployment sidecar for a program declaring SCRIPT-PARAMETERS
+    (CBL-41): without valued parameters the backend emits the curried
+    audit form (leading binders unapplied), which is not the deployable
+    1-argument validator these tests evaluate. *)
+let compile_cli ~label ?params_path source =
   let program = parse_ok ~label source in
   assert_valid ~label program;
+  let script_params =
+    match params_path with
+    | None -> []
+    | Some path ->
+        let declared = List.map fst program.A.script_parameters in
+        (match
+           Backend.Apply_params.parse_and_bind ~declared ~path
+             ~text:(read_file path)
+         with
+        | Ok params -> params
+        | Error diags ->
+            assert_failure
+              (Printf.sprintf "%s: params sidecar refused: %s" label
+                 (String.concat "; "
+                    (List.map Backend.Diagnostic.to_string diags))))
+  in
   let cps = Cabol_cps.Transform.transform_program program in
   let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
   let input : Backend.Backend_input.t =
@@ -95,9 +115,10 @@ let compile_cli ~label source =
       purpose = None;
       source_map_locs = None }
   in
-  let outcome =
-    Backend.Compile.compile_from_cps (Backend.Backend_config.default ()) input
+  let config =
+    { (Backend.Backend_config.default ()) with script_params }
   in
+  let outcome = Backend.Compile.compile_from_cps config input in
   match outcome.Backend.Compile.artifacts with
   | Some artifact -> artifact
   | None ->
@@ -489,10 +510,15 @@ let test_ref_cabol_deadline_boundary _ =
 (* M1 eval tests: CU-201 mint                                         *)
 (* ------------------------------------------------------------------ *)
 
+(** The CU-201 fixtures pin their authority UTxO with a 32-byte
+    transaction id (64 hex chars, all 0xab) at index 0: a
+    UTXO-REFERENCE spelling must decode to 32 bytes (CBL-88). *)
+let cu201_txid = String.make 32 '\xab'
+
 let cu201_accept_ctx () =
   Fx.to_script_context_data
     ~mint:(Fx.data_mint_value [ (policy28, [ ("", 1) ]) ])
-    ~input_refs:[ ("\xab\xc1\x23", 0) ]
+    ~input_refs:[ (cu201_txid, 0) ]
     (Fx.Minting
        { currency_symbol = policy28; redeemer_int = 0; lovelace_have = 0;
          lovelace_need = 0 })
@@ -513,7 +539,7 @@ let test_cu201_reject_wrong_qty _ =
   let qty2 =
     Fx.to_script_context_data
       ~mint:(Fx.data_mint_value [ (policy28, [ ("", 2) ]) ])
-      ~input_refs:[ ("\xab\xc1\x23", 0) ]
+      ~input_refs:[ (cu201_txid, 0) ]
       (Fx.Minting
          { currency_symbol = policy28; redeemer_int = 0; lovelace_have = 0;
            lovelace_need = 0 })
@@ -844,6 +870,19 @@ let cu167_src () =
   read_file
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.cabol"
 
+(** Deployment sidecars for the three M3 fixtures declaring
+    SCRIPT-PARAMETERS (CBL-41). Compiling without them emits the
+    curried audit form, so the evaluated artifact would bind the
+    ScriptContext to the first parameter binder and never run. *)
+let cu115_params_path =
+  "examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.params.json"
+
+let cu162_params_path =
+  "examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.params.json"
+
+let cu167_params_path =
+  "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.params.json"
+
 let with_txinfo_field idx (value : U.data) (ctx : U.data) =
   match ctx with
   | U.Constr (tag, [ U.Constr (ttag, fields); redeemer; script_info ]) ->
@@ -869,15 +908,20 @@ let pubkey_address pkh =
     (Z.zero, [ U.Constr (Z.zero, [ U.B (Bytes.of_string pkh) ]); U.Constr (Z.one, []) ]) : U.data)
 
 let test_m3_cu167_voting _ =
-  let artifact = compile_cli ~label:"cu167" (cu167_src ()) in
+  let artifact =
+    compile_cli ~label:"cu167" ~params_path:cu167_params_path (cu167_src ())
+  in
   let base = spending_base_ctx () in
   assert_reject ~label:"cu167 spending" artifact
     (context_of_purpose base Purpose.Spending);
-  (* The committee policy/name are VALUE SPACES (the empty literal). Spend
-     exactly one such NFT and the body accepts. *)
+  (* The committee policy/name are the sidecar SCRIPT-PARAMETERS values
+     (CS-DATA = 28 bytes 0xcc, TN-DATA = "NFT": sidecar CBOR 434e4654 is
+     a 3-byte bytestring). Spend exactly one such NFT and the body
+     accepts. *)
   let nft_value =
     U.Map
-      [ (U.B Bytes.empty, U.Map [ (U.B Bytes.empty, U.I Z.one) ]) ]
+      [ ( U.B (Bytes.make 28 '\xcc'),
+          U.Map [ (U.B (Bytes.of_string "NFT"), U.I Z.one) ] ) ]
   in
   let nft_input =
     tx_in_info
@@ -911,7 +955,9 @@ let test_m3_cu166_certifying _ =
     (with_script_info base reg_cert)
 
 let test_m3_cu162_proposing _ =
-  let artifact = compile_cli ~label:"cu162" (cu162_src ()) in
+  let artifact =
+    compile_cli ~label:"cu162" ~params_path:cu162_params_path (cu162_src ())
+  in
   let base = spending_base_ctx () in
   assert_reject ~label:"cu162 spending" artifact
     (context_of_purpose base Purpose.Spending);
@@ -935,11 +981,15 @@ let test_m3_cu162_proposing _ =
     (with_script_info base script_info)
 
 let test_m3_cu115_rewarding _ =
-  let artifact = compile_cli ~label:"cu115" (cu115_src ()) in
+  let artifact =
+    compile_cli ~label:"cu115" ~params_path:cu115_params_path (cu115_src ())
+  in
   (* The V3 rewarding payload IS the credential (Constr 0|1 [bytes]):
      the own hash is its field 0 (one unwrap, arm-agnostic). With an
-     empty census nothing moves, so the mint invariant holds at zero;
-     the fee datum carries zero minimums and no percentage, so the fee
+     empty census nothing moves, so the mint invariant holds at zero
+     (the body still requires the own-policy mint entry, carrying
+     uADA quantity 0, and the auth NFT at the reference input); the
+     fee datum carries zero minimums and no percentage, so the fee
      gate skips the payout and the entry accepts. A doubly-wrapped
      value is not ledger-buildable and the purpose gate rejects it. *)
   let own_hash = Bytes.make 28 'o' in
@@ -961,15 +1011,26 @@ let test_m3_cu115_rewarding _ =
       (Z.zero,
        [ U.Constr (Z.one, [ U.B Bytes.empty ]); U.Constr (Z.one, []) ]) : U.data)
   in
+  (* The auth NFT is the sidecar AUTH-NFT-POLICY value (28 bytes 0x44)
+     at the empty token name; the body requires a positive quantity. *)
+  let auth_value =
+    U.Map
+      [ ( U.B (Bytes.make 28 'D'),
+          U.Map [ (U.B Bytes.empty, U.I Z.one) ] ) ]
+  in
   let auth_input =
     tx_in_info
-      (tx_out ~address:auth_address ~value:(U.Map [])
+      (tx_out ~address:auth_address ~value:auth_value
          ~datum:((U.Constr (Z.of_int 2, [ fee_datum ]) : U.data)))
   in
   let base =
     spending_base_ctx ()
     |> with_redeemer ((U.Constr (Z.of_int 2, [ U.I Z.zero; U.I Z.zero ]) : U.data))
     |> with_txinfo_field P.TxInfo.reference_inputs (U.DataList [ auth_input ])
+    |> with_txinfo_field P.TxInfo.mint
+         (U.Map
+            [ ( U.B own_hash,
+                U.Map [ (U.B (Bytes.of_string "uADA"), U.I Z.zero) ] ) ])
   in
   assert_reject ~label:"cu115 spending" artifact
     (context_of_purpose base Purpose.Spending);
@@ -1111,7 +1172,7 @@ let test_m4_cu201_symbol_twin _ =
   let qty2 =
     Fx.to_script_context_data
       ~mint:(Fx.data_mint_value [ (policy28, [ ("", 2) ]) ])
-      ~input_refs:[ ("\xab\xc1\x23", 0) ]
+      ~input_refs:[ (cu201_txid, 0) ]
       (Fx.Minting
          { currency_symbol = policy28; redeemer_int = 0; lovelace_have = 0;
            lovelace_need = 0 })
@@ -1144,7 +1205,7 @@ let test_c2_untagged_payload_read _ =
   let qty2 =
     Fx.to_script_context_data
       ~mint:(Fx.data_mint_value [ (policy28, [ ("", 2) ]) ])
-      ~input_refs:[ ("\xab\xc1\x23", 0) ]
+      ~input_refs:[ (cu201_txid, 0) ]
       (Fx.Minting
          { currency_symbol = policy28; redeemer_int = 0; lovelace_have = 0;
            lovelace_need = 0 })
