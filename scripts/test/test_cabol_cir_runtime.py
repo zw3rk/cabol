@@ -74,6 +74,9 @@ def sources(template):
                     rng=C.interval_closed_from(1), redeemer=C.Constr(0, ()), info=info)
         checks.append((C.render_arg(ctx), datum == C.i(42)))
     yield "optional-cell", raw, body, checks
+    bare = body.replace('"data-constr-field-int" USING D-DATUM OF SCRIPT-INFO 0',
+                        '"data-as-integer" USING D-DATUM')
+    yield "optional-payload", raw, bare, checks
 
     # Each map entry must see the previous iteration's WS-SUM.
     mint_prefix = prefix.replace("       LINKAGE SECTION.", """       01 WS-POL USAGE DATA.

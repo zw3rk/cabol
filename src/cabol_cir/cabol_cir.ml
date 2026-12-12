@@ -1194,7 +1194,7 @@ let bound_payload env sp =
   | Some dv -> IR.EVar (dv, sp)
   | None -> purpose_payload env.ctx sp
 
-let linkage_value (env : env) (path : string list) (_desc : data_description)
+let linkage_value ~qualified (env : env) (path : string list) (_desc : data_description)
     (loc : Ast.loc) : oval =
   let ctx = env.ctx in
   let sp = sp_of loc in
@@ -1202,9 +1202,9 @@ let linkage_value (env : env) (path : string list) (_desc : data_description)
   | Some i ->
       let rel = drop_n (i + 1) path in
       let payload = bound_payload env sp in
-      if rel = [] && optional_datum ctx then
-        (* A whole OPTIONAL item in a Data operation denotes the Maybe
-           cell. Only a projection into the payload unwraps Just. *)
+      if qualified && rel = [] && optional_datum ctx then
+        (* The qualified ScriptInfo field is the wire Maybe cell.
+           The unqualified datum role and its children read the payload. *)
         { oexpr = encode_data payload (purpose_payload_ty ctx) sp;
           oty = IR.TOpaqueData; oscale = 0 }
       else
@@ -1422,7 +1422,7 @@ let ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
             { oexpr = IR.EScriptInfoArg (IR.SIProposalIndex, sp); oty = IR.TInt; oscale = 0 }
           else
             let path, desc, _ = resolve_linkage ctx [ name ] loc in
-            linkage_value env path desc loc))
+            linkage_value ~qualified:false env path desc loc))
 
 let qualified_value (env : env) (field : string) (quals : string list)
     (loc : Ast.loc) : oval =
@@ -1440,14 +1440,14 @@ let qualified_value (env : env) (field : string) (quals : string list)
   if mentions_role then begin
     let suffix = List.rev quals @ [ field ] in
     let path, desc, _ = resolve_linkage ctx suffix loc in
-    linkage_value env path desc loc
+    linkage_value ~qualified:true env path desc loc
   end else
     match find_ws ctx field with
     | Some _ -> ident_value env field loc
     | None ->
         let suffix = List.rev quals @ [ field ] in
         let path, desc, _ = resolve_linkage ctx suffix loc in
-        linkage_value env path desc loc
+        linkage_value ~qualified:true env path desc loc
 
 let as_int_value (v : oval) (target_scale : int) (loc : Ast.loc) : IR.expr =
   let sp = sp_of loc in
