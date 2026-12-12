@@ -721,6 +721,63 @@ let build_ctx (prog : program) (source_path : string) : ctx =
         | _ -> leaf)
       !ws_ref
   in
+  (* A typed accumulator may need a placeholder before its first
+     assignment. Never expose that placeholder to user code: a PIC
+     initializer is not a point or a pairing. Require a defining write
+     on every path to each read, including through paragraph calls. *)
+  let carriers = List.filter_map (fun l -> match l.wty with
+    | IR.TBlsG1 | IR.TBlsG2 | IR.TBlsMlResult -> Some (upper l.wname)
+    | _ -> None) promoted_ws in
+  if carriers <> [] then begin
+    let paragraphs = prog.procedure.node.paragraphs in
+    let rec seq stack assigned ss = List.fold_left (stmt stack) assigned ss
+    and stmt stack assigned (s : statement node) =
+      let check reads =
+        List.iter (fun n ->
+          if List.mem n carriers && not (List.mem n assigned) then
+            fallback s.loc ("BLS storage may be read before assignment: " ^ n)) reads
+      in
+      let branch = seq stack assigned in
+      let join paths =
+        List.fold_left (fun acc path -> List.filter (fun n -> List.mem n path) acc)
+          carriers paths
+      in
+      match s.node with
+      | IfStmt r ->
+          check (cond_reads r.condition);
+          join [branch r.then_stmts; branch (Option.value r.else_stmts ~default:[])]
+      | EvaluateStmt r ->
+          check (stmt_reads (EvaluateStmt { r with
+            when_clauses = List.map (fun (c, _) -> c, []) r.when_clauses;
+            when_other = None }));
+          join (branch (Option.value r.when_other ~default:[]) ::
+                List.map (fun (_, body) -> branch body) r.when_clauses)
+      | EvaluateMatchingStmt r ->
+          check [upper r.scrutinee];
+          join (branch (Option.value r.when_other ~default:[]) ::
+                List.map (fun a -> branch a.arm_stmts) r.arms)
+      | PerformStmt (PerformParagraph name) ->
+          let n = upper name in
+          if List.mem n stack then fallback s.loc "recursive PERFORM with BLS storage";
+          (match List.find_opt (fun p -> same_name p.node.name name) paragraphs with
+           | Some p -> seq (n :: stack) assigned (paragraph_stmts p)
+           | None -> assigned)
+      | PerformStmt (PerformTestAfter inner) -> stmt stack assigned { s with node = PerformStmt inner }
+      | PerformStmt p ->
+          let loop header body = check (perform_reads header); ignore (branch body); assigned in
+          (match p with
+           | PerformUntil r -> loop (PerformUntil { r with body = [] }) r.body
+           | PerformTimes r -> loop (PerformTimes { r with body = [] }) r.body
+           | PerformVarying r -> loop (PerformVarying { r with body = [] }) r.body
+           | PerformVaryingMap r -> loop (PerformVaryingMap { r with body = [] }) r.body
+           | _ -> fallback s.loc "unsupported PERFORM with BLS storage")
+      | _ ->
+          check (match s.node with ComputeStmt r -> arith_reads r.expr | _ -> stmt_reads s.node);
+          let writes = stmt_writes s.node in
+          List.filter (fun n -> List.mem n assigned || List.mem n writes) carriers
+    in
+    ignore (seq [] [] (entry_stmts paragraphs))
+  end;
   (* REDEFINES aliases share the promoted base leaf's type. *)
   alias_ref :=
     List.map

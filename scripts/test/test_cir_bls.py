@@ -77,7 +77,9 @@ class BlsCarrierTest(unittest.TestCase):
     cabol = REPO / "_build" / "default" / "src" / "cabol.exe"
 
     def compile_synth(self, body):
-        tmp = Path(tempfile.mkdtemp(prefix="cir-bls-"))
+        tmpdir = tempfile.TemporaryDirectory(prefix="cir-bls-")
+        self.addCleanup(tmpdir.cleanup)
+        tmp = Path(tmpdir.name)
         src = tmp / "synth.cabol"
         src.write_text(SYNTH_HEADER + body + "       END CONTRACT BLS-CARRIER-SYNTH.\n")
         out = tmp / "synth.uplc"
@@ -103,6 +105,17 @@ class BlsCarrierTest(unittest.TestCase):
         code, msg, out = self.compile_synth(body)
         self.assertEqual(code, "ok", msg)
         self.assertTrue(out.is_file() and out.stat().st_size > 0)
+
+    def test_uninitialized_carrier_refuses(self):
+        body = """           IF WS-G1-BYTES = "A"
+               MOVE FUNCTION BLS12-381-G1-UNCOMPRESS(WS-G1-BYTES) TO WS-PT
+           END-IF
+           MOVE FUNCTION BLS12-381-G1-NEG(WS-PT) TO WS-PT2
+           ACCEPT.
+"""
+        code, msg, _ = self.compile_synth(body)
+        self.assertEqual(code, "compile_fallback", msg)
+        self.assertIn("before assignment", msg)
 
     def test_mixed_use_carrier_still_refuses(self):
         # A carrier also written as ordinary bytes has no single IR
