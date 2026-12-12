@@ -50,6 +50,33 @@ neither `-O` nor `--no-optimize` is given. `-O LEVEL` (0, 1, 2, 3) and
 `--no-optimize` (same as `-O0`) are unchanged. The four languages take those
 two options on `compile`, as `cabol` does.
 
+### Experimental Cardano IR backend
+
+The default CABOL backend is `legacy-cps`. For `compile`, `batch`, and
+`watch`, select the experimental backend explicitly. For example,
+
+```bash
+cabol compile --backend=cardano-ir -O3 --source-map \
+  comparison/v3-bench/contracts/cabol/vesting.cabol -o vesting.uplc
+```
+
+An unsupported construct stops compilation with `CBL-CIR-FALLBACK`.
+To use the default backend, compile again with `--backend=legacy-cps`.
+A `CIR-E-*` diagnostic indicates an IR error and needs investigation.
+
+Run `nix develop -c make test-cabol-cir` for the source sweep, validity
+endpoints and V3 benchmark comparisons. `make test-cabol-cir-parity`
+also runs the registered corpus batteries at O3 and O1. To isolate a unit,
+
+```bash
+python3 scripts/test/test_cabol_cir_parity.py --section corpus \
+  --unit CU-154-plutus-apps-use-case-vesting
+```
+
+Read the coverage counts alongside the verdicts. An explicit compiler
+refusal or a missing battery leaves that unit unverified. A matching verdict
+only establishes agreement for the tested context and parameters.
+
 ### Reject kind (D2)
 At default/O3 level, a kind probe is dropped where the guarded builtin
 rejects the same input (for example `unConstrData` on a non-`Constr`,
