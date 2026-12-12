@@ -3690,9 +3690,23 @@ let with_strict_field env result_ty v next =
            { IR.arm_tag = 1; binders = []; arm_body = IR.EReject (_, msg, rloc) }],
           loc), idx, sp)
     when String.equal datum scrutinee && String.equal name x && optional_datum env.ctx ->
-      let record = IR.EVar (name, loc) in
-      let body = next { env with datum_rec = Some name }
+      (* Bind the validated record under a fresh name so the backend
+         ELet split cache serves repeated projections with one split.
+         The option binder already ran [decode_as] on this record
+         (tag + arity), which the split re-checks identically. *)
+      let record_name, bind_record =
+        match ty with
+        | IR.TRecord _ -> (fresh "srec", true)
+        | _ -> (name, false)
+      in
+      let record = IR.EVar (record_name, loc) in
+      let body0 = next { env with datum_rec = Some record_name }
           { v with oexpr = IR.EProject (record, idx, sp) } in
+      let body =
+        if bind_record then
+          IR.ELet (record_name, ty, IR.EVar (name, loc), body0, loc)
+        else body0
+      in
       IR.EMatchVariant (opt,
         [{ IR.arm_tag = 0; binders = [(name, ty)]; arm_body = body };
          { IR.arm_tag = 1; binders = []; arm_body = IR.EReject (result_ty, msg, rloc) }],
