@@ -4,7 +4,8 @@
  (deps
   ../golden/midnight/map_read_js/map_read_js.cabol
   ../golden/midnight/map_read_js/replay.valid.json
-  (source_tree ../../lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured))
+  fixtures/cabol-midnight-oracle-aligned.json
+  fixtures/asymmetric-c1-transcript.json)
  (action
   (chdir %{workspace_root}
    (setenv OUNIT_RUNNER sequential

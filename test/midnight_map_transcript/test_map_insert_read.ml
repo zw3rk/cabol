@@ -16,8 +16,11 @@
       disclosed insert of that same cell) qualifies — insertA;insertB
       then readA, and insertA;scalar-write then readA, still refuse
       with [official-irsource-query-order-interleaved] and never defer;
-    - scalar read-after-write and cross-cell map interleavings still
-      refuse with [official-irsource-query-order-interleaved];
+    - a scalar read may follow only a same-cell scalar write (the
+      direct-Uint64-return carve-out in the emitter's most-recent-write
+      walk; the read is deferred and emits after the write), while
+      cross-cell map interleavings still refuse with
+      [official-irsource-query-order-interleaved];
     - read-insert-read of the same key (a guard read before a single
       disclosed insert, then a return of the same lookup text) refuses
       with [official-irsource-repeated-map-read-unlowered]: the plan
@@ -264,9 +267,11 @@ let test_cross_cell_interleave_refuses _ =
     (not (bool_field "officialIrSourceJsonCandidateReady" row));
   assert_blocker_present ~what:"touch_both" row
 
-(* Scalar control: a disclosed scalar write followed by a present read of
-   the same cell still refuses. C1 narrows ordering for same-cell map
-   read-your-write only; scalar behavior is unchanged. *)
+(* Scalar same-cell control: a disclosed scalar write followed by a
+   present read of the same cell, directly returned as Uint64, is
+   IrSource-ready. The emitter defers the read past the write
+   (most-recent-write classification), so no query-order interleave
+   arises. Cross-cell and intervening-write shapes below still refuse. *)
 let scalar_write_then_read_source =
   "IDENTIFICATION DIVISION.\nCONTRACT-ID. SCALAR-WRITE-THEN-READ.\n"
   ^ "ENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n"
@@ -278,7 +283,7 @@ let scalar_write_then_read_source =
   ^ "    GOBACK RETURNING COUNTER.\n"
   ^ "END CONTRACT SCALAR-WRITE-THEN-READ.\n"
 
-let test_scalar_read_after_write_refuses _ =
+let test_scalar_read_after_write_ready _ =
   let ir =
     lower_source ~filename:"scalar-write-then-read.cabol"
       scalar_write_then_read_source
@@ -287,9 +292,17 @@ let test_scalar_read_after_write_refuses _ =
     find_row ~what:"official circuit" ~key:"compactName"
       ~value:"touch_counter" (official_rows ir)
   in
-  assert_bool "scalar write-then-read is not IrSource-ready"
-    (not (bool_field "officialIrSourceJsonCandidateReady" row));
-  assert_blocker_present ~what:"touch_counter" row
+  assert_bool "scalar write-then-read is IrSource-ready"
+    (bool_field "officialIrSourceJsonCandidateReady" row);
+  let blockers =
+    List.filter_map
+      (function `String value -> Some value | _ -> None)
+      (list_field "officialIrSourceJsonCandidateBlockers" row)
+  in
+  assert_bool
+    ("expected no " ^ interleave_blocker ^ " in touch_counter: "
+     ^ String.concat "," blockers)
+    (not (List.mem interleave_blocker blockers))
 
 let repeated_map_read_blocker = "official-irsource-repeated-map-read-unlowered"
 
@@ -408,7 +421,7 @@ let () =
      [
        "insert then present read is ready" >:: test_insert_then_present_read_ready;
        "cross-cell interleave still refuses" >:: test_cross_cell_interleave_refuses;
-       "scalar read after write still refuses" >:: test_scalar_read_after_write_refuses;
+       "scalar read after write is ready" >:: test_scalar_read_after_write_ready;
        "read insert read refuses" >:: test_read_insert_read_refuses;
        "other map between refuses" >:: test_other_map_between_refuses;
        "scalar between refuses" >:: test_scalar_between_refuses;
