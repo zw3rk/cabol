@@ -196,7 +196,13 @@ type ctx = {
       (** Specialised/materialised helpers created during lowering;
           drained into [program.fns] at assembly. *)
   mutable spec_cache : string SMap.t;
-      (** [(helper key, callback names)] -> specialised IR name. *)
+      (** [(helper key, callback names)] -> specialised IR name.
+          Entries are added only once a clone's body has fully lowered. *)
+  mutable spec_active : string list;
+      (** Cache keys of specialisations currently being lowered
+          (ancestors, most recent first). Re-entering a helper whose
+          key is here is a specialisation cycle: cloning its body
+          would need its own clone, forever. *)
   mutable on_ho_call :
     (ctx -> string -> (string * fn_ref) list -> span -> string) option;
   mutable on_lambda : (ctx -> env -> lambda -> fn_ref) option;
@@ -205,6 +211,23 @@ type ctx = {
 let fresh ctx base =
   ctx.counter <- ctx.counter + 1;
   Printf.sprintf "%s_%d" base ctx.counter
+
+let starts_with s p =
+  String.length s >= String.length p && String.sub s 0 (String.length p) = p
+
+(** The helper key a specialisation cache key belongs to. *)
+let spec_helper_of_key ck =
+  match String.split_on_char '|' ck with k :: _ -> k | [] -> ck
+
+(** Is helper [k] (a [spec_cache] key prefix) already being specialised
+    by an ancestor clone? Any callback assignment counts: the ancestor
+    body statically calls [k] again, so its clone can never finish
+    lowering, whatever concrete callback this call site passes. *)
+let spec_in_progress ctx k =
+  List.exists (fun ck -> starts_with ck (k ^ "|")) ctx.spec_active
+
+(** Ancestor helper keys, outermost first, for cycle diagnostics. *)
+let spec_chain ctx = List.rev_map spec_helper_of_key ctx.spec_active
 
 let sp = to_ir_loc
 
@@ -368,6 +391,7 @@ let create ~file : ctx =
     ho_fns = SMap.empty;
     spec_fns = [];
     spec_cache = SMap.empty;
+    spec_active = [];
     on_ho_call = None;
     on_lambda = None;
   }
@@ -1228,6 +1252,18 @@ and elab_call_named ctx env callee args at : v =
                 else (fst (to_ir at v) :: acc_args, acc_as))
           ([], []) args ho.ho_sig.fs_params
       in
+      (* Refuse a specialisation cycle locatedly: an ancestor clone is
+         still being lowered and (transitively) calls this helper, so
+         neither clone can ever finish. The direct-self case above is
+         the one-step instance; this catches mutual cycles. *)
+      if spec_in_progress ctx k then
+        unsupported name.at
+          (Printf.sprintf
+             "cyclic higher-order specialisation: '%s' is already being \
+              specialised (%s); PasCard routines must have an acyclic \
+              specialisation graph"
+             name.text
+             (String.concat " -> " (spec_chain ctx @ [ name.text ])));
       let spec_name =
         match ctx.on_ho_call with
         | Some f -> f ctx k (List.rev assigns) at
