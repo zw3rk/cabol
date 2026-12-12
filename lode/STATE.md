@@ -10,7 +10,7 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
-## Open-world integration (2026-12-12)
+## Open-world integration (2026-12-13)
 
 CABOL still defaults to `legacy-cps`. The opt-in `--backend=cardano-ir`
 route shares the IR used by the four other frontends. Both routes reach
@@ -18,11 +18,32 @@ route shares the IR used by the four other frontends. Both routes reach
 compile without retrying on legacy. See [USAGE](../USAGE.md#experimental-cardano-ir-backend)
 for the commands and the distinction between coverage and verdicts.
 
-At `fbf3d0cb0` the source sweep validated 272 of 356 contract tests and
-40 of 155 corpus sources on the experimental route. The other corpus
-sources include 114 explicit refusals and one source rejected by both
-routes. CU-085 and CU-229 have no registered runtime battery. The full
-corpus and the benchmark auction performance targets remain open.
+The experimental route now validates 326 of 356 contract tests and 154
+of 155 corpus sources. The remaining 30 contract tests explicitly refuse
+unsupported constructs. Both routes reject CU-085, which subscripts a
+dynamic group. CU-085 and CU-229 have no registered CABOL runtime battery.
+CU-229 compiled at O1 and round-tripped through Flat (60,457 bytes).
+Its placeholder root rejected six empty-proof probes. In a separate
+copy with the empty-tree root, non-membership and insertion accepted.
+Membership, deletion, update and an unknown opcode rejected. These
+probes are separate from the registered corpus. O3 remains unverified.
+
+At `2ec6ab97e` all 9,200 registered corpus comparisons (153 programs)
+and all 124 V3 benchmark comparisons agreed with legacy and the recorded
+verdicts across O1 and O3. No program fell back or timed out. At O3 the
+experimental scripts were smaller for 72 corpus programs, equal for one
+and larger for 80. CU-162 grew from 8,283 to 32,361 Flat bytes.
+The V3 benchmark auction (distinct from corpus CU-005) measured 2,975
+Flat bytes, 65,698,422 CPU and 239,497 memory on the first bid. The
+2,798-byte and 45M CPU targets remain open. Keep the default on legacy.
+
+The new lowering covers fixed arrays, nested maps, typed Data access,
+signature and BLS operations, paragraph exits and bounded loops. A
+`PERFORM UNTIL` that still needs another iteration after 4,096 trips
+rejects. Cardano IR can split a closed term into functions at the
+original evaluation sites. For terms deeper than twice the evaluator
+limit, it tries this before repeating O3. The final program must fit
+the same 1,024-level limit. Legacy depth handling stays unchanged.
 
 ## Earlier snapshot (2026-08-23)
 
