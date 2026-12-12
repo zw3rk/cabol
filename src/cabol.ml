@@ -750,7 +750,7 @@ let compile_cardano_via_cir (opts : Cli_args.compile_options) program =
         Cabol_backend.Cardano_ir_lower.compile
           ~requested_optimization:opts.optimization_level
           ~params:valued_params
-          ~debug_labels:(Sys.getenv_opt "CABOL_DEBUG_CIR_LABELS" = Some "1")
+          ~debug_labels:(Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CIR_LABELS")
           config cir_program
       in
       (match outcome with

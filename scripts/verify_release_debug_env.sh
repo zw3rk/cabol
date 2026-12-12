@@ -84,21 +84,26 @@ KNOBS=("${TEST_GATED_NAMES[@]}")
 # Unset every knob so baselines are deterministic.
 for knob in "${KNOBS[@]}"; do unset "$knob" 2>/dev/null || true; done
 
+# A Dune executable can be read-only. Stage a fresh copy per run so a
+# failed rebuild or copy cannot leave an older witness in the test.
+WORK="$(mktemp -d)" || exit 1
+trap 'rm -rf "$WORK"' EXIT
+
 # ------------------------------------------------------------- build binaries
 EXES=(src/cabol.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe src/adabasic/adabasic_main.exe)
 if [ -z "$DEV_DIR" ]; then
-  DEV_DIR="$ROOT/_build/verify-debug-env/dev"
-  mkdir -p "$DEV_DIR"
+  DEV_DIR="$WORK/bin/dev"
+  mkdir -p "$DEV_DIR" || exit 1
   note "building dev exes..."
   DUNE_CACHE=disabled timeout "$DUNE_TIMEOUT" dune build -j 1 "${EXES[@]}" || { fail "dev build failed"; exit 1; }
-  for exe in "${EXES[@]}"; do cp "_build/default/$exe" "$DEV_DIR/$(basename "$exe" .exe).dev"; done
+  for exe in "${EXES[@]}"; do cp "_build/default/$exe" "$DEV_DIR/$(basename "$exe" .exe).dev" || exit 1; done
 fi
 if [ -z "$REL_DIR" ]; then
-  REL_DIR="$ROOT/_build/verify-debug-env/rel"
-  mkdir -p "$REL_DIR"
+  REL_DIR="$WORK/bin/rel"
+  mkdir -p "$REL_DIR" || exit 1
   note "building release exes (--profile release) into $REL_BUILD_DIR..."
   DUNE_CACHE=disabled timeout "$DUNE_TIMEOUT" dune build --build-dir="$REL_BUILD_DIR" -j 1 --profile release "${EXES[@]}" || { fail "release build failed"; exit 1; }
-  for exe in "${EXES[@]}"; do cp "$REL_BUILD_DIR/default/$exe" "$REL_DIR/$(basename "$exe" .exe).rel"; done
+  for exe in "${EXES[@]}"; do cp "$REL_BUILD_DIR/default/$exe" "$REL_DIR/$(basename "$exe" .exe).rel" || exit 1; done
 fi
 
 # ------------------------------------------------------- compiler command map
@@ -111,6 +116,7 @@ fi
 # spending contracts with no deployment parameters.
 declare -a CASES=(
   "cabol|cabol.dev|compile-o|test/fixtures/ep_purpose/fc01_spending.cabol"
+  "cabol-cir|cabol.dev|compile-cir|comparison/v3-bench/contracts/cabol/vesting.cabol"
   "pascard|pascard_main.dev|compile-o|comparison/v3-bench/contracts/pascard/vesting.pascard"
   "karda|karda_main.dev|compile-o|comparison/v3-bench/contracts/karda/vesting.karda"
   "cardalog|cardalog_main.dev|compile-o|comparison/v3-bench/contracts/cardalog/vesting.clog"
@@ -130,6 +136,9 @@ run_case() {
   local bin="$bindir/$exefile"
   local code=0
   set -- compile "$ROOT/$fixture" -o out.uplc
+  if [ "$mode" = "compile-cir" ]; then
+    set -- "$@" --backend=cardano-ir --source-map
+  fi
   if [ "$knob" = "-" ]; then
     (cd "$outdir" && timeout "$RUN_TIMEOUT" "$bin" "$@" >stdout 2>stderr) || code=$?
   else
@@ -156,9 +165,6 @@ trees_equal() {
 artifacts() {
   (cd "$1" && ls | grep -v -x -e stdout -e stderr -e exit -e hashes.txt | sort | tr '\n' ' ')
 }
-
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
 
 for spec in "${CASES[@]}"; do
   IFS='|' read -r id exefile mode fixture <<<"$spec"
@@ -208,6 +214,13 @@ for spec in "${CASES[@]}"; do
   done
   if [ "$dev_witness_ok" = 0 ]; then
     fail "$id dev: no witness knob fired; end-to-end env honour unproven"
+  fi
+  if [ "$mode" = "compile-cir" ]; then
+    dir="$WORK/$id/dev-CABOL_DEBUG_CIR_LABELS"
+    run_case "$DEV_DIR" "$exefile" "$mode" "$fixture" CABOL_DEBUG_CIR_LABELS "$dir"
+    if [ "$(cat "$dir/exit")" != 0 ] || cmp -s "$base/dev/out.uplc" "$dir/out.uplc"; then
+      fail "$id dev: expected debug labels to change the generated program"
+    fi
   fi
   # Dev leg (informational): record per-knob deltas for the audit table.
   for knob in "${KNOBS[@]}"; do
