@@ -96,6 +96,40 @@ def sources(template):
                                 C.bound(V.POS, True), mint), n == 2))
     yield "map", mint_prefix, body, inputs
 
+    typed = mint_prefix.replace("       LINKAGE SECTION.", """       01 WS-MAP USAGE DATA MAP-OF BYTESTRING TO DATA.
+       01 WS-COINS USAGE DATA MAP-OF BYTESTRING TO INTEGER.
+       01 WS-KEY PIC X(28).
+       01 WS-TOKEN PIC X(32).
+       LINKAGE SECTION.""")
+    body = """MOVE MINT-VALUE TO WS-MAP
+           PERFORM VARYING WS-KEY, WS-COINS IN WS-MAP
+               PERFORM VARYING WS-TOKEN, WS-IDX IN WS-COINS
+                   ADD WS-IDX TO WS-SUM
+               END-PERFORM
+           END-PERFORM
+           IF WS-SUM = 2 AND WS-IDX = 0
+               ACCEPT ELSE REJECT BECAUSE "sum" END-IF."""
+    yield "nested-map", typed, body, inputs
+
+    info = prefix.split("       05 SCRIPT-INFO.")[0] + """       05 SCRIPT-INFO USAGE DATA.
+       PROCEDURE DIVISION.
+"""
+    body = """CALL "data-constr-tag" USING SCRIPT-INFO RETURNING WS-SUM
+           IF WS-SUM = 1 ACCEPT ELSE REJECT BECAUSE "purpose" END-IF."""
+    yield "script-info", info, body, [(inputs[0][0], True)]
+
+    seq = prefix.replace("       05 D-REDEEMER.\n           10 FILLER PIC X(1).",
+                         "       05 D-REDEEMER USAGE DATA.")
+    body = """IF FUNCTION NULL-LIST(FUNCTION TAIL-LIST(D-REDEEMER))
+               ACCEPT ELSE REJECT BECAUSE "singleton" END-IF."""
+    checks = []
+    for n in (0, 1, 2):
+        ctx = V.ctx(inputs=[V.txin(V.txout(V.addr_script(V.SCRIPT_HASH), 5000))],
+                    rng=C.interval_closed_from(1), redeemer=C.List(tuple(C.i(i) for i in range(n))),
+                    info=V.spending(C.Constr(0, ())))
+        checks.append((C.render_arg(ctx), n == 1))
+    yield "singleton", seq, body, checks
+
     # The inner paragraph must return its write through the wrapper, even
     # though the only reader is a later call in the outer paragraph.
     body = """PERFORM WRAPPER.

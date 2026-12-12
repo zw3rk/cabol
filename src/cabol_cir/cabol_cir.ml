@@ -336,7 +336,9 @@ and perform_writes (p : perform_stmt) : string list =
   | PerformUntil r -> many r.body
   | PerformTimes r -> many r.body
   | PerformTestAfter p -> perform_writes p
-  | PerformVaryingMap r -> upper r.key_var :: upper r.value_var :: many r.body
+  | PerformVaryingMap r ->
+      List.filter (fun n -> not (same_name n r.key_var || same_name n r.value_var))
+        (many r.body)
 
 let paragraph_stmts (p : paragraph node) : statement node list =
   List.concat p.node.sentences
@@ -1135,6 +1137,37 @@ let txinfo_field_index (ctx : ctx) (child : data_description) : int =
 
 type oval = { oexpr : IR.expr; oty : IR.ty; oscale : int }
 
+(* MAP-OF describes the entry binders, not the representation of the
+   storage cell. Keep raw Data until iteration, including for nested maps. *)
+let iteration_map env name mv loc =
+  let rec ws entries =
+    List.find_map (fun (e : data_entry node) ->
+      match e.node with
+      | DataDescription d when same_name d.name name -> d.map_of
+      | DataDescription d -> ws d.subordinates
+      | ConditionName _ -> None) entries
+  in
+  let decl =
+    match ws env.ctx.prog.data.node.working_storage with
+    | Some d -> Some d
+    | None ->
+        List.find_map (fun (_, (d : data_description), _) ->
+          if same_name d.name name then d.map_of else None) (linkage_paths env.ctx)
+  in
+  let entry_ty = function
+    | MapBytestring -> IR.TBytes | MapInteger -> IR.TInt | MapData -> IR.TOpaqueData
+  in
+  match decl with
+  | None -> fallback loc ("PERFORM VARYING requires MAP-OF on " ^ name)
+  | Some d ->
+      let ty = IR.TMap {key = entry_ty d.key_type; value = entry_ty d.value_type} in
+      if IR.equal_ty mv.oty ty then mv
+      else
+        let sp = sp_of loc in
+        let wire = encode_data mv.oexpr mv.oty sp in
+        { oexpr = IR.EUnop (IR.DecodeData ty, wire, sp); oty = ty; oscale = 0 }
+
+
 let bytes_coerce (sp : IR.span) (e : IR.expr) (from_ty : IR.ty) (to_ty : IR.ty) :
     IR.expr =
   if IR.equal_ty from_ty to_ty then e
@@ -1258,7 +1291,7 @@ let linkage_value ~qualified (env : env) (path : string list) (_desc : data_desc
               | Some i -> (
                   let rel = drop_n (i + 1) path in
                   match rel with
-                  | [] -> fallback loc "whole SCRIPT-INFO read"
+                  | [] -> { oexpr = IR.EScriptInfo sp; oty = IR.TOpaqueData; oscale = 0 }
                   | seg :: sub when String.contains (upper seg) 'R'
                                          && String.contains (upper seg) 'E'
                                          && String.contains (upper seg) 'F' -> (
@@ -1817,6 +1850,28 @@ and function_value (env : env) (fname : string) (args : operand list)
            { oexpr = IR.EBinop (IR.ConsByte, as_int_value vi 0 loc, as_bytes_expr sp vb, sp);
              oty = IR.TBytes; oscale = 0 }
        | _ -> fallback loc "CONS-BYTES arity")
+  | ("TAIL-LIST" | "NULL-LIST") as op ->
+      (match args with
+       | [ a ] ->
+           let v = operand_value env a loc in
+           let list =
+             match v.oty with
+             | IR.TList _ -> v.oexpr
+             | IR.TOpaqueData -> IR.EUnop (IR.UnListData, v.oexpr, sp)
+             | _ -> fallback loc (op ^ " of a non-list operand")
+           in
+           let hd = fresh "head" and tl = fresh "tail" in
+           let nil, cons, ty =
+             if op = "NULL-LIST" then IR.EBool (true, sp), IR.EBool (false, sp), IR.TBool
+             else
+               let ty = match v.oty with IR.TList _ -> v.oty | _ -> IR.TList IR.TOpaqueData in
+               IR.EReject (IR.TOpaqueData, "CBL-CIR: TAIL-LIST of empty list", sp),
+               encode_data (IR.EVar (tl, sp)) ty sp, IR.TOpaqueData
+           in
+           { oexpr = IR.EMatchList ({ IR.ml_list = list; ml_nil = nil; ml_head = hd;
+                                      ml_tail = tl; ml_cons = cons }, sp);
+             oty = ty; oscale = 0 }
+       | _ -> fallback loc (op ^ " arity"))
   | "HEAD-LIST" ->
       (match args with
        | [ a ] ->
@@ -2988,7 +3043,7 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
       | PerformTimes _ -> perform_ss env result_ty inner loc cont
       | _ -> fallback loc "PERFORM WITH TEST AFTER (non-TIMES)")
   | PerformVaryingMap r ->
-      let mv = ident_value env r.map_name loc in
+      let mv = iteration_map env r.map_name (ident_value env r.map_name loc) loc in
       (match mv.oty with
        | IR.TMap { key; value } ->
            let mods0 = mods_of_stmts env.ctx r.body in
@@ -2996,8 +3051,9 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
              List.filter_map
                (fun l ->
                  let up = upper l.wname in
-                 if List.mem up mods0 || same_name l.wname r.key_var
-                    || same_name l.wname r.value_var then Some up else None)
+                 (* Entry binders shadow outer storage for one iteration. *)
+                 if List.mem up mods0 && not (same_name l.wname r.key_var
+                    || same_name l.wname r.value_var) then Some up else None)
                env.ctx.ws
            in
            let acc_ty = join_ty_of env.ctx mods in

@@ -125,6 +125,7 @@ and expr =
   | EOwnScriptHash of span
   | EDatum of ty * span
   | ERedeemer of ty * span
+  | EScriptInfo of span
   | EScriptSubject of span
   | EScriptInfoArg of scriptinfo_arg * span
   | ETxInProj of txin_proj * expr * span
@@ -346,7 +347,7 @@ let span_of_expr = function
   | EBinop (_, _, _, s) | ETernop (_, _, _, _, s) | EIf (_, _, _, s)
   | EMakeRecord (_, _, s) | EProject (_, _, s) | EMakeVariant (_, _, _, s)
   | EOwnTxOutRef s | EOwnScriptHash s | EDatum (_, s) | ERedeemer (_, s)
-  | EScriptSubject s | EScriptInfoArg (_, s) | ETxFee s | ETxId s
+  | EScriptInfo s | EScriptSubject s | EScriptInfoArg (_, s) | ETxFee s | ETxId s
   | ETxDatumLookup (_, s) | ETxRedeemerLookup (_, s) | ETxCerts s
   | ETxVotes s | ETxProposals s | ETxMintData s | ETxInputs s
   | ETxRefInputs s | ETxOutputs s | ETxWithdrawals s | ETxSignatories s
@@ -542,7 +543,7 @@ and infer cx e =
             sp;
           ty
       | _ -> ty)
-  | EScriptSubject _ -> TOpaqueData
+  | EScriptInfo _ | EScriptSubject _ -> TOpaqueData
   | EScriptInfoArg (a, _) -> (
       match a with
       | SICertIndex | SIProposalIndex -> TInt
@@ -1436,7 +1437,7 @@ let calls_in_expr e =
   let acc = ref [] in
   let rec go = function
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
-    | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
+    | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptInfo _ | EScriptSubject _
     | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
     | ETxProposals _ | ETxMintData _ | ETxInputs _ | ETxRefInputs _
     | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _ | ETxRedeemers _
@@ -1518,7 +1519,7 @@ let binders_in_expr e =
   let add n sp = acc := (n, sp) :: !acc in
   let rec go = function
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
-    | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
+    | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptInfo _ | EScriptSubject _
     | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
     | ETxProposals _ | ETxMintData _ | ETxInputs _ | ETxRefInputs _
     | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _ | ETxRedeemers _
@@ -1783,7 +1784,7 @@ let validate prog =
     in
     match e with
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | ETxFee _ | ETxId _
-    | EScriptSubject _ | EValidTime _ | EEndpoint _ | EReject _ | ERedeemer _ | ETxCerts _
+    | EScriptInfo _ | EScriptSubject _ | EValidTime _ | EEndpoint _ | EReject _ | ERedeemer _ | ETxCerts _
     | ETxVotes _ | ETxProposals _ | ETxMintData _ | ETxInputs _
     | ETxRefInputs _ | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _
     | ETxRedeemers _ | ETxDatums _ | EListNil _ ->
