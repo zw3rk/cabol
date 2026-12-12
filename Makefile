@@ -1664,7 +1664,7 @@ compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC
 test-cabol-cir: ## Check CABOL lowering, interval endpoints and V3 benchmark verdicts
 	@timeout 900 dune build -j 1 src/cabol.exe test/equivalence/test_cabol_cir_diff.exe
 	@OUNIT_RUNNER=sequential timeout 600 _build/default/test/equivalence/test_cabol_cir_diff.exe
-	@timeout 180 python3 scripts/test/test_cabol_cir_endpoints.py
+	@timeout 180 python3 scripts/test/test_cabol_cir_runtime.py
 	@timeout 150 python3 scripts/test/test_cabol_cir_batch.py
 	@timeout 60 python3 scripts/test/test_cabol_cir_parity.py --self-test
 	@timeout 600 python3 scripts/test/test_cabol_cir_parity.py --section bench

@@ -1,4 +1,4 @@
-"""Compare effective validity bounds using the public CLI and V3 evaluator."""
+"""Compare interval arithmetic and loop state using the public CLI and V3 evaluator."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -12,9 +12,9 @@ import vectors as V
 from cost import contexts as C
 
 
-def argument(lo, hi):
+def argument(lo, hi, mint=None):
     ctx = V.ctx(inputs=[V.txin(V.txout(V.addr_script(V.SCRIPT_HASH), 5000))],
-                rng=V.interval(lo, hi), redeemer=C.Constr(0, ()),
+                rng=V.interval(lo, hi), mint=mint, redeemer=C.Constr(0, ()),
                 info=V.spending(C.Constr(0, ())))
     return C.render_arg(ctx)
 
@@ -40,11 +40,47 @@ def cases():
                         (lo, pos, False), (lo, malformed, False)]
 
 
+def sources(template):
+    prefix = template.split("       MAIN.")[0]
+    for name, body, contexts in cases():
+        yield name, prefix, body, [(argument(lo, hi), ok) for lo, hi, ok in contexts]
+
+    # Each map entry must see the previous iteration's WS-SUM.
+    mint_prefix = prefix.replace("       LINKAGE SECTION.", """       01 WS-POL USAGE DATA.
+       01 WS-AMT USAGE DATA.
+       LINKAGE SECTION.""").replace("           10 FILLER PIC X(1).",
+        "           10 FILLER USAGE DATA.\n" * 4 +
+        "           10 MINT-VALUE USAGE DATA MAP-OF DATA TO DATA.", 1)
+    body = """PERFORM VARYING WS-POL, WS-AMT IN MINT-VALUE
+               ADD 1 TO WS-SUM
+           END-PERFORM.
+           IF WS-SUM = 2 ACCEPT ELSE REJECT BECAUSE "count" END-IF."""
+    inputs = []
+    for n in (0, 1, 2, 3):
+        tokens = C.Map(((C.b(b"xx"), C.i(1)),))
+        mint = C.Map(tuple((C.b(bytes([i]) * 28), tokens) for i in range(n)))
+        inputs.append((argument(C.bound(C.finite(1), True),
+                                C.bound(V.POS, True), mint), n == 2))
+    yield "map", mint_prefix, body, inputs
+
+    # The inner paragraph must return its write through the wrapper, even
+    # though the only reader is a later call in the outer paragraph.
+    body = """PERFORM WRAPPER.
+           PERFORM CHECK-SUM.
+           ACCEPT.
+       WRAPPER.
+           PERFORM SET-SUM.
+       SET-SUM.
+           MOVE 7 TO WS-SUM.
+       CHECK-SUM.
+           IF WS-SUM = 7 REJECT BECAUSE "seven" END-IF."""
+    yield "nested", prefix, body, [(inputs[0][0], False)]
+
+
 def check(cli, directory):
     template = (ROOT / "test/contracts/perform_post_loop_test.cabol").read_text()
-    prefix = template.split("       MAIN.")[0]
     count = 0
-    for name, body, contexts in cases():
+    for name, prefix, body, contexts in sources(template):
         src = directory / (name + ".cabol")
         src.write_text(prefix + "       MAIN.\n           " + body +
                        "\n       END CONTRACT PERFORM-POST-LOOP-TEST.\n")
@@ -53,9 +89,9 @@ def check(cli, directory):
                 out = directory / f"{name}-{backend}{level}.uplc"
                 subprocess.run([cli, "compile", "--backend=" + backend, level,
                                 src, "-o", out], check=True, timeout=30)
-                for index, (lo, hi, accept) in enumerate(contexts):
+                for index, (arg, accept) in enumerate(contexts):
                     run = subprocess.run(["pluc", "--timeout", "20", out, "--arg",
-                                          argument(lo, hi)], text=True,
+                                          arg], text=True,
                                          capture_output=True, timeout=30)
                     if (run.returncode != (0 if accept else 6) or
                             (accept and "(con unit ())" not in run.stdout)):
@@ -63,7 +99,7 @@ def check(cli, directory):
                                            f"accept={accept}, got {run.returncode} "
                                            f"{run.stdout} {run.stderr}")
                     count += 1
-    print(f"PASS {count} endpoint checks")
+    print(f"PASS {count} runtime checks")
 
 
 if __name__ == "__main__":
