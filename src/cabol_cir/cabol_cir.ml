@@ -564,8 +564,57 @@ let build_ctx (prog : program) (source_path : string) : ctx =
             else if has_fixed_occurs d then begin
               let (n, _) = Option.get d.occurs in
               if d.subordinates <> [] && d.picture = None && d.usage <> Some Data then
-                fallback e.loc
-                  (Printf.sprintf "fixed OCCURS %d WORKING-STORAGE item %s" n d.name)
+                if n <= 0 || n > 256 then
+                  fallback e.loc
+                    (Printf.sprintf "fixed OCCURS %d WORKING-STORAGE item %s exceeds the static bound" n d.name)
+                else
+                  (* Group OCCURS: one fixed array per leaf child (the
+                     Struct-of-Arrays view), so a reference such as
+                     [WS-R-VAL (WS-K)] lowers through the same 1-based
+                     list machinery as a leaf OCCURS array. Nested
+                     OCCURS and REDEFINES inside the group stay refused. *)
+                  let rec register_leaves (entries : data_entry node list) =
+                    List.iter
+                      (fun (se : data_entry node) ->
+                        match se.node with
+                        | ConditionName _ -> ()
+                        | DataDescription s ->
+                            if is_filler s.name then ()
+                            else if s.redefines <> None then
+                              fallback se.loc
+                                (Printf.sprintf
+                                   "REDEFINES %s inside fixed OCCURS %d WORKING-STORAGE group %s target"
+                                   s.name n d.name)
+                            else if has_fixed_occurs s || s.occurs_dynamic then
+                              fallback se.loc
+                                (Printf.sprintf
+                                   "nested OCCURS on %s inside fixed OCCURS %d WORKING-STORAGE group %s"
+                                   s.name n d.name)
+                            else if s.subordinates <> [] && s.picture = None
+                                    && s.usage <> Some Data then
+                              register_leaves s.subordinates
+                            else if find_ws_opt s.name <> None then
+                              fallback se.loc
+                                (Printf.sprintf
+                                   "duplicate WORKING-STORAGE name %s inside fixed OCCURS %d group %s"
+                                   s.name n d.name)
+                            else begin
+                              let ty, sc = storage_ty s in
+                              let lty =
+                                match ty with
+                                | IR.TList _ as t -> t
+                                | t -> IR.TList t
+                              in
+                              let idx = List.length !ws_ref in
+                              ws_ref :=
+                                !ws_ref
+                                @ [ { wname = s.name; widx = idx; wty = lty;
+                                      wscale = sc; woccurs = Some n;
+                                      wloc = se.loc } ]
+                            end)
+                      entries
+                  in
+                  register_leaves d.subordinates
               else if n <= 0 || n > 256 then
                 fallback e.loc
                   (Printf.sprintf "fixed OCCURS %d WORKING-STORAGE item %s exceeds the static bound" n d.name)
@@ -3266,9 +3315,60 @@ let bind_or_inline (env : env) (name : string) (ty : IR.ty) (scale : int)
     IR.ELet (j, ty, expr, cont (vals_set env name (IR.EVar (j, sp), ty, scale)), sp)
   end
 
+(* Bounded folded variant for large static bounds: one EFold over the
+   list (0-based fold index) rebuilds it reversed with the target
+   element replaced, then EListRev restores the order. The index is
+   checked against [1, depth] and the actual list length first, so a
+   hit is guaranteed and out-of-range indices reject exactly as the
+   unrolled form does. *)
+let list_update_fold (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
+    (new_expr : IR.expr) (elem_ty : IR.ty) (depth : int) (result_ty : IR.ty)
+    : IR.expr =
+  let msg = "CBL-CIR: array index out of range" in
+  let lv = fresh "ulist" and iv = fresh "uidx0" and nv = fresh "unew" in
+  let acc = fresh "uacc" and elem = fresh "uelem" and fidx = fresh "ufidx" in
+  let one = IR.EInt (Z.one, sp) in
+  let body =
+    IR.EListCons
+      ( IR.EIf
+          ( IR.EBinop (IR.Eq, IR.EBinop (IR.Add, IR.EVar (fidx, sp), one, sp),
+                       IR.EVar (iv, sp), sp),
+            IR.EVar (nv, sp), IR.EVar (elem, sp), sp ),
+        IR.EVar (acc, sp), sp )
+  in
+  let folded =
+    IR.EFold
+      ({ IR.fold_coll = IR.UserList (IR.EVar (lv, sp));
+         IR.fold_acc_ty = IR.TList elem_ty;
+         IR.fold_acc_init = IR.EListNil (elem_ty, sp);
+         IR.fold_acc = acc;
+         IR.fold_elem = elem;
+         IR.fold_index = fidx;
+         IR.fold_pred = None;
+         IR.fold_body = body }, sp)
+  in
+  let in_bounds =
+    IR.EBinop (IR.And,
+      IR.EBinop (IR.Gte, IR.EVar (iv, sp), one, sp),
+      IR.EBinop (IR.And,
+        IR.EBinop (IR.Lte, IR.EVar (iv, sp), IR.EInt (Z.of_int depth, sp), sp),
+        IR.EBinop (IR.Lte, IR.EVar (iv, sp), IR.EListLen (IR.EVar (lv, sp), sp), sp),
+        sp),
+      sp)
+  in
+  IR.ELet (lv, IR.TList elem_ty, list_expr,
+    IR.ELet (iv, IR.TInt, idx_expr,
+      IR.ELet (nv, elem_ty, new_expr,
+        IR.EIf (in_bounds, IR.EListRev (folded, sp),
+                IR.EReject (result_ty, msg, sp), sp),
+        sp),
+      sp),
+    sp)
+
 (* Immutable 1-based list update, unrolled to the static [depth]
    bound: an index outside [1, depth] (or a shorter list) rejects,
-   matching the read-side bounds check in [list_at_value]. *)
+   matching the read-side bounds check in [list_at_value]. Large
+   bounds use [list_update_fold] instead of a massive unroll. *)
 let list_update (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
     (new_expr : IR.expr) (elem_ty : IR.ty) (depth : int) (result_ty : IR.ty)
     : IR.expr =
@@ -3297,8 +3397,12 @@ let list_update (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
             IR.ml_cons = cons_body },
           sp )
   in
-  ignore elem_ty;
-  go list_expr idx_expr depth
+  if depth > 16 then
+    list_update_fold sp list_expr idx_expr new_expr elem_ty depth result_ty
+  else begin
+    ignore elem_ty;
+    go list_expr idx_expr depth
+  end
 
 let array_assign_ss (env : env) (name : string) (idxs : operand list)
     (v : oval) (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
