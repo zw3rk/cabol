@@ -49,11 +49,15 @@ let rec view = function TLocated (_, term) -> view term | term -> term
 
 (** A substituted variable keeps its use site when the replacement is a
     variable. Constants retain their own producer instead. Keep the existing
-    unwrapped shape of compound replacements and their located inner leaves. *)
+    shape of other compound replacements and their located inner leaves.
+    A tag projection can become the sole surviving operation of a
+    constructor match. Keep the use site on it when its binder disappears. *)
 let relocate_variable_use loc replacement =
   match view replacement with
   | Var _ as term -> TLocated (loc, term)
   | Constant _ -> replacement
+  | Apply (Force (Force (Builtin FstPair)), _) as term ->
+      TLocated (loc, term)
   | term -> term
 
 let rec nearest_variable_origin = function

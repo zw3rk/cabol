@@ -475,7 +475,18 @@ let rec pp_term ctx term =
       (* PV11: the source-mapped text IS the artifact — a case must print
          exactly what [Uplc_pp] prints, never fall into [other]. *)
       let span = start_span ctx (Expression "case") in
-      emit ctx "(case ";
+      (* Dispatch on an inlined constructor tag may be all that
+         survives of a clause head. Anchor just the native case
+         operator to that projection, never its branches or operand. *)
+      (match scrutinee with
+       | TLocated (loc, Apply (Force (Force (Builtin FstPair)), _)) ->
+           emit ctx "(";
+           let op = start_span ctx ~source_loc:(Some loc)
+               ~loc_kind:LocUseSite (Operator "case") in
+           emit ctx "case";
+           end_span ctx op;
+           emit ctx " "
+       | _ -> emit ctx "(case ");
       let _ = pp_term ctx scrutinee in
       List.iter
         (fun branch ->

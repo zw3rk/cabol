@@ -78,6 +78,13 @@ let test_fixture ~lang ~exe ~fixture ~map_args ~min_names _ =
           assert_equal ~msg:(lang ^ " mapping source") ~printer:(fun s -> s)
             fixture mapping.Map.source)
         mappings;
+      (* Count alone misses a map that lost the first allowed/3
+         clause head while acquiring new generated names elsewhere.
+         The v3 reader reports zero-based source positions. *)
+      if lang = "cardalog" then
+        assert_bool "first allowed/3 clause head must map at line 14, column 1"
+          (List.exists (fun (m : Map.named_mapping) ->
+               m.original_line = 13 && m.original_column = 0) mappings);
       assert_bool
         (Printf.sprintf "%s O3 names %d below pinned %d" lang
            stats.Map.name_count min_names)
