@@ -151,7 +151,12 @@ let take_cont k env =
   let cont = Env.lookup_cont k env in
   match cont with
   | Var _ -> alpha_freshen cont
-  | _ when Env.lookup_cont_uses k env = 1 -> cont
+  (* Historical byte comparisons predate lane 86's single-use move.
+     Replay the original alpha-renaming order for those comparisons.
+     Release builds always keep the linear path. *)
+  | _ when Env.lookup_cont_uses k env = 1
+           && not (Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CONT_MOVE_DISABLE") ->
+      cont
   | _ -> alpha_freshen cont
 
 (** Number of Force applications needed for polymorphic UPLC builtins.
