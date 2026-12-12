@@ -168,7 +168,7 @@ let rec ty_of_desc (d : data_description) : IR.ty * int =
     | _ -> base
   in
   let base =
-    if d.occurs_dynamic then
+    if d.occurs_dynamic || d.occurs <> None then
       (match fst base with IR.TList _ as t -> (t, snd base) | t -> (IR.TList t, snd base))
     else base
   in
@@ -226,7 +226,10 @@ type ws_leaf = {
   wname : string;
   widx : int;
   wty : IR.ty;
+  (* For a fixed OCCURS leaf [wty] is [TList elem] and [wscale] is the
+     element scale; [woccurs] is the static element count. *)
   wscale : int;
+  woccurs : int option;
   wloc : Ast.loc;
 }
 
@@ -518,16 +521,27 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                   fallback e.loc
                     (Printf.sprintf "WORKING-STORAGE REDEFINES of unknown %s" target)
             end
-            else if has_fixed_occurs d then
-              fallback e.loc
-                (Printf.sprintf "fixed OCCURS %d WORKING-STORAGE item %s" (fst (Option.get d.occurs)) d.name)
+            else if has_fixed_occurs d then begin
+              let (n, _) = Option.get d.occurs in
+              if d.subordinates <> [] && d.picture = None && d.usage <> Some Data then
+                fallback e.loc
+                  (Printf.sprintf "fixed OCCURS %d WORKING-STORAGE item %s" n d.name)
+              else if n <= 0 || n > 256 then
+                fallback e.loc
+                  (Printf.sprintf "fixed OCCURS %d WORKING-STORAGE item %s exceeds the static bound" n d.name)
+              else begin
+                let ty, sc = storage_ty d in
+                let idx = List.length !ws_ref in
+                ws_ref := !ws_ref @ [ { wname = d.name; widx = idx; wty = ty; wscale = sc; woccurs = Some n; wloc = e.loc } ]
+              end
+            end
             else if d.subordinates <> [] && not d.occurs_dynamic
                     && d.picture = None && d.usage <> Some Data then
               walk_ws d.subordinates
             else begin
               let ty, sc = storage_ty d in
               let idx = List.length !ws_ref in
-              ws_ref := !ws_ref @ [ { wname = d.name; widx = idx; wty = ty; wscale = sc; wloc = e.loc } ]
+              ws_ref := !ws_ref @ [ { wname = d.name; widx = idx; wty = ty; wscale = sc; woccurs = None; wloc = e.loc } ]
             end)
       entries
   and find_ws_opt name =
@@ -1689,13 +1703,13 @@ and array_operand (env : env) (base : oval) (idxs : operand list)
            | None ->
                let v =
                  { oexpr = list_at_value sp base idx_expr elem_ty loc;
-                   oty = elem_ty; oscale = 0 }
+                   oty = elem_ty; oscale = base.oscale }
                in
                env.arr_cache := (k, (v.oexpr, v.oty, v.oscale)) :: !(env.arr_cache);
                v)
        | None ->
            { oexpr = list_at_value sp base idx_expr elem_ty loc;
-             oty = elem_ty; oscale = 0 })
+             oty = elem_ty; oscale = base.oscale })
   | _ -> fallback loc "multi-dimensional array access"
 
 and function_value (env : env) (fname : string) (args : operand list)
@@ -2400,6 +2414,82 @@ let bind_or_inline (env : env) (name : string) (ty : IR.ty) (scale : int)
     IR.ELet (j, ty, expr, cont (vals_set env name (IR.EVar (j, sp), ty, scale)), sp)
   end
 
+(* Immutable 1-based list update, unrolled to the static [depth]
+   bound: an index outside [1, depth] (or a shorter list) rejects,
+   matching the read-side bounds check in [list_at_value]. *)
+let list_update (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
+    (new_expr : IR.expr) (elem_ty : IR.ty) (depth : int) (result_ty : IR.ty)
+    : IR.expr =
+  let msg = "CBL-CIR: array index out of range" in
+  let rec go lst idx d =
+    if d <= 0 then IR.EReject (result_ty, msg, sp)
+    else
+      let hv = fresh "uh" and tv = fresh "ut" in
+      let cons_body =
+        IR.EIf
+          (IR.EBinop (IR.Eq, idx, IR.EInt (Z.one, sp), sp),
+           IR.EListCons (new_expr, IR.EVar (tv, sp), sp),
+           IR.EListCons
+             ( IR.EVar (hv, sp),
+               go (IR.EVar (tv, sp))
+                 (IR.EBinop (IR.Sub, idx, IR.EInt (Z.one, sp), sp))
+                 (d - 1),
+               sp ),
+           sp)
+      in
+      IR.EMatchList
+        ( { IR.ml_list = lst;
+            IR.ml_nil = IR.EReject (result_ty, msg, sp);
+            IR.ml_head = hv;
+            IR.ml_tail = tv;
+            IR.ml_cons = cons_body },
+          sp )
+  in
+  ignore elem_ty;
+  go list_expr idx_expr depth
+
+let array_assign_ss (env : env) (name : string) (idxs : operand list)
+    (v : oval) (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
+  let sp = sp_of loc in
+  match idxs with
+  | [ idx_op ] -> (
+      match find_ws env.ctx name with
+      | None ->
+          fallback loc
+            (Printf.sprintf "array-element assignment to non-WORKING-STORAGE %s" name)
+      | Some leaf -> (
+          match leaf.woccurs with
+          | None ->
+              fallback loc
+                (Printf.sprintf
+                   "array-element assignment to %s requires a fixed OCCURS bound" name)
+          | Some n -> (
+              let elem_ty =
+                match leaf.wty with IR.TList et -> et | t -> t
+              in
+              match vals_lookup env name with
+              | None ->
+                  fallback loc
+                    (Printf.sprintf "array-element assignment to %s has no current value" name)
+              | Some (cur, _, _) ->
+                  let idxv = operand_value env idx_op loc in
+                  let idx_expr = as_int_value idxv 0 loc in
+                  let new_expr = convert_value elem_ty leaf.wscale v loc in
+                  let idx_name = fresh "aidx" and new_name = fresh "aval" in
+                  let updated =
+                    list_update sp cur (IR.EVar (idx_name, sp))
+                      (IR.EVar (new_name, sp)) elem_ty n leaf.wty
+                  in
+                  let body =
+                    IR.ELet
+                      ( idx_name, IR.TInt, idx_expr,
+                        IR.ELet (new_name, elem_ty, new_expr, updated, sp),
+                        sp )
+                  in
+                  let () = arr_cache_invalidate env name in
+                  bind_or_inline env name leaf.wty leaf.wscale body sp cont)))
+  | _ -> fallback loc "multi-dimensional array-element assignment"
+
 let assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
@@ -2407,6 +2497,8 @@ let assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
    | OpIdentifier n -> arr_cache_invalidate env n
    | OpQualified (f, _) -> arr_cache_invalidate env f
    | OpQualifiedMulti (f, _) -> arr_cache_invalidate env f
+   | OpArrayAccess (n, _) -> arr_cache_invalidate env n
+   | OpQualifiedArray (f, _, _) -> arr_cache_invalidate env f
    | _ -> ());
   match dest with
   | OpIdentifier name -> (
@@ -2436,10 +2528,8 @@ let assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
           bind_or_inline env field leaf.wty leaf.wscale
             (convert_value leaf.wty leaf.wscale v loc) sp cont
       | None -> fallback loc (Printf.sprintf "assignment to qualified LINKAGE field %s" field))
-  | OpArrayAccess (name, _) ->
-      fallback loc (Printf.sprintf "array-element assignment to %s" name)
-  | OpQualifiedArray (field, _, _) ->
-      fallback loc (Printf.sprintf "array-element assignment to %s" field)
+  | OpArrayAccess (name, idxs) -> array_assign_ss env name idxs v loc cont
+  | OpQualifiedArray (field, _, idxs) -> array_assign_ss env field idxs v loc cont
   | _ -> fallback loc "assignment to a non-identifier destination"
 
 let require_ss (env : env) (result_ty : IR.ty) (cond : IR.expr) (msg : string)
@@ -2484,7 +2574,17 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
                 loc cont
           | None -> fallback loc (Printf.sprintf "ADD/SUBTRACT target %s has no current value" name))
       | None -> fallback loc (Printf.sprintf "ADD/SUBTRACT target %s is not a WORKING-STORAGE leaf" name))
-  | _ -> fallback loc "ADD/SUBTRACT to a non-identifier destination"
+  | _ -> (
+      let cur = operand_value env dest loc in
+      if not (IR.is_int_like cur.oty) then
+        fallback loc "ADD/SUBTRACT target is not an integer element"
+      else
+        let sv = operand_value env src loc in
+        let bop = if op = `Add then IR.Add else IR.Sub in
+        assign_ss env dest
+          { oexpr = IR.EBinop (bop, cur.oexpr, as_int_value sv cur.oscale loc, sp);
+            oty = IR.TInt; oscale = cur.oscale }
+          loc cont)
 
 
 let rec arith_value (env : env) (ae : arithmetic_expr node) : oval =
@@ -3341,15 +3441,37 @@ let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
               | None -> find_value2 tl)
         | ConditionName _ -> find_value2 tl)
   in
-  match find_value2 ctx.prog.data.node.working_storage with
-  | Some op -> (
-      match op with
-      | OpIdentifier id when upper id = "LOW-VALUES" ->
-          default_for_ty sp leaf.wty leaf.wloc
-      | _ ->
-          let v = operand_value dummy_env op leaf.wloc in
-          convert_value leaf.wty leaf.wscale v leaf.wloc)
-  | None -> default_for_ty sp leaf.wty leaf.wloc
+  (match leaf.woccurs with
+  | Some n -> (
+      let elem_ty =
+        match leaf.wty with IR.TList et -> et | t -> t
+      in
+      let elem_expr =
+        match find_value2 ctx.prog.data.node.working_storage with
+        | Some op -> (
+            match op with
+            | OpIdentifier id when upper id = "LOW-VALUES" ->
+                default_for_ty sp elem_ty leaf.wloc
+            | _ ->
+                let v = operand_value dummy_env op leaf.wloc in
+                convert_value elem_ty leaf.wscale v leaf.wloc)
+        | None -> default_for_ty sp elem_ty leaf.wloc
+      in
+      let rec repeat k =
+        if k <= 0 then IR.EListNil (elem_ty, sp)
+        else IR.EListCons (elem_expr, repeat (k - 1), sp)
+      in
+      repeat n)
+  | None -> (
+      match find_value2 ctx.prog.data.node.working_storage with
+      | Some op -> (
+          match op with
+          | OpIdentifier id when upper id = "LOW-VALUES" ->
+              default_for_ty sp leaf.wty leaf.wloc
+          | _ ->
+              let v = operand_value dummy_env op leaf.wloc in
+              convert_value leaf.wty leaf.wscale v leaf.wloc)
+      | None -> default_for_ty sp leaf.wty leaf.wloc))
 
 let desc_leaf_names (d : data_description) : string list =
   let rec go (d : data_description) =
