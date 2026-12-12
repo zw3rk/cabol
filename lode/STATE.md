@@ -18,24 +18,32 @@ route shares the IR used by the four other frontends. Both routes reach
 compile without retrying on legacy. See [USAGE](../USAGE.md#experimental-cardano-ir-backend)
 for the commands and the distinction between coverage and verdicts.
 
-The experimental route now validates 326 of 356 contract tests and 154
-of 155 corpus sources. The remaining 30 contract tests explicitly refuse
-unsupported constructs. Both routes reject CU-085, which subscripts a
-dynamic group. CU-085 and CU-229 have no registered CABOL runtime battery.
+The experimental route validates all 155 corpus sources and 326 of
+356 contract tests. The remaining 30 contract tests explicitly refuse
+unsupported constructs. CU-085 now uses the V3 redeemers map and a
+deployment-bound staking hash. Its 29 spending cases check the pinned
+library's `delegated_validation` with integer input and identity coercion.
+CU-229 is the only corpus source without a registered CABOL battery.
 CU-229 compiled at O1 and round-tripped through Flat (60,457 bytes).
 Its placeholder root rejected six empty-proof probes. In a separate
 copy with the empty-tree root, non-membership and insertion accepted.
 Membership, deletion, update and an unknown opcode rejected. These
 probes are separate from the registered corpus. O3 remains unverified.
 
-At `2ec6ab97e` all 9,200 registered corpus comparisons (153 programs)
+At `428e500ba` all 9,258 registered corpus comparisons (154 programs)
 and all 124 V3 benchmark comparisons agreed with legacy and the recorded
 verdicts across O1 and O3. No program fell back or timed out. At O3 the
-experimental scripts were smaller for 72 corpus programs, equal for one
-and larger for 80. CU-162 grew from 8,283 to 32,361 Flat bytes.
-The V3 benchmark auction (distinct from corpus CU-005) measured 2,975
-Flat bytes, 65,698,422 CPU and 239,497 memory on the first bid. The
-2,798-byte and 45M CPU targets remain open. Keep the default on legacy.
+experimental scripts were smaller for 95 corpus programs and larger for
+59. CU-162 is the largest increase at 21,737 versus 8,283 Flat bytes.
+
+The O3 V3 benchmark auction (distinct from CU-005) now passes both
+budgets. At `428e500ba`, A1-first-bid used 2,210 Flat bytes, 44,982,842
+CPU and 174,218 memory against legacy's 2,798 bytes, 57,041,045 CPU
+and 169,336 memory. `make test-cabol-cir` enforces the 2,798-byte and
+45M CPU limits. Only returning branches determine the join representation.
+A leading missing-datum rejection lets paragraph calls share the checked
+payload. Value lookups compare native keys after checking the Data kind
+and preserve first-match behavior. Legacy remains the default.
 
 The new lowering covers fixed arrays, nested maps, typed Data access,
 signature and BLS operations, paragraph exits and bounded loops. A
