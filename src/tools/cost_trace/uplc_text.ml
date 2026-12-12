@@ -455,6 +455,34 @@ let rec parse_term p =
           let t = parse_term p in
           expect_rparen p;
           Uplc_ast.Force t
+      | "constr" -> (
+          (* UPLC 1.1.0 CIP-85 native constructor term:
+             (constr tag field ...), fields are terms evaluated
+             left-to-right. Lowercase [constr] is a term; capitalised
+             [Constr] stays a bare Data literal and is rejected below. *)
+          let tag =
+            match next p with
+            | Atom s -> (
+                match int_of_string_opt s with
+                | Some tag when tag >= 0 -> tag
+                | Some _ ->
+                    raise
+                      (Parse_error ("negative constr tag: " ^ s))
+                | None ->
+                    raise (Parse_error ("bad constr tag: " ^ s)))
+            | _ -> raise (Parse_error "expected a constr tag")
+          in
+          let rec fields acc =
+            match peek p with
+            | Some RParen ->
+                ignore (next p);
+                Uplc_ast.Constr (tag, List.rev acc)
+            | None -> raise (Parse_error "unterminated constr")
+            | _ ->
+                let f = parse_term p in
+                fields (f :: acc)
+          in
+          fields [])
       | "case" ->
           (* PV11 UPLC 1.1.0: (case scrutinee branch ...), at least
              the scrutinee is required. *)
@@ -485,8 +513,8 @@ let rec parse_term p =
       | s when s = "program" ->
           raise (Parse_error "nested program block")
       | s
-        when s = "constr" || s = "Constr" || s = "map" || s = "Map"
-             || s = "list" || s = "List" ->
+        when s = "Constr" || s = "map" || s = "Map" || s = "list"
+             || s = "List" ->
           raise
             (Parse_error
                ("bare Data literal in term position (wrap in con data): " ^ s))

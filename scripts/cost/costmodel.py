@@ -249,6 +249,7 @@ TRACE_STEP_TO_CEK = {
     "const": "cekConst",
     "builtin": "cekBuiltin",
     "case": "cekCase",
+    "constr": "cekConstr",
     "error": None,
 }
 
