@@ -163,15 +163,8 @@ let test_sequential_accepts _ =
   let p = progs ~filename:"sequential.pascard" sequential_src in
   check_accept ~label:"sequential-spec" p ctx
 
-(* Review #5 public probe [Rep.pascard]: a record passed through an
-   identity helper inside a shared caller. The failure is in the shared
-   backend representation analysis ([src/backend/cardano_ir_lower.ml],
-   another worker's ownership), not PasCard lowering: Rep compiles at
-   both levels but evaluation under pluc fails with "Type mismatch:
-   Expected data constant". Kept here as a known-failure marker so the
-   regression is in-tree without a red suite on this branch; when the
-   backend fix lands, both levels accept and the final
-   [assert_failure] fires — then delete the wrapper. *)
+(* A record returned by an inlined identity helper must keep its
+   representation when the caller is shared across multiple calls. *)
 let rep_src =
   {|program Rep;
 uses PlutusV3;
@@ -206,14 +199,7 @@ end.
 
 let test_rep_record_helper _ =
   let p = progs ~filename:"Rep.pascard" rep_src in
-  let accepts prog =
-    let out = pluc_blob (pluc_run_args ~label:"rep-record-helper" prog [ ctx ]) in
-    includes out "(con unit ())"
-  in
-  if accepts p.plain && accepts p.dbg then
-    assert_failure
-      "Rep now accepts under pluc: remove the known-failure wrapper \
-       (review #5 backend fix landed)"
+  check_accept ~label:"rep-record-helper" p ctx
 
 let suite =
   "spec-cycle"
@@ -224,7 +210,7 @@ let suite =
       "diff-callback-cycle-refused" >:: test_diff_cb_cycle_refused;
       "acyclic-accepts" >:: test_acyclic_accepts;
       "sequential-accepts" >:: test_sequential_accepts;
-      "rep-record-helper-known-fail" >:: test_rep_record_helper;
+      "rep-record-helper" >:: test_rep_record_helper;
     ]
 
 let () = run_test_tt_main suite
