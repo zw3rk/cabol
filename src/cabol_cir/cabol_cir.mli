@@ -27,8 +27,8 @@
 val fallback_code : string
 
 (** Lower a validated CABOL program to a [Cardano_ir.program].
-    [Error] carries exactly one [CBL-CIR-FALLBACK] diagnostic (the first
-    unmapped construct, with its source location and root cause). *)
+    Unmapped constructs carry a located [CBL-CIR-FALLBACK]. Validation
+    errors retain their original Cardano_ir diagnostics. *)
 val lower_program :
   ?source_path:string ->
   Cabol_common.Ast.program ->

@@ -536,6 +536,13 @@ let build_ctx (prog : program) (source_path : string) : ctx =
   let has_fixed_occurs (d : data_description) =
     d.occurs <> None && not d.occurs_dynamic
   in
+  (* Working storage holds integer arithmetic results. Timestamp is a
+     wire type, while arithmetic and literal initialization yield TInt. *)
+  let storage_ty d =
+    match ty_of_desc d with
+    | IR.TPosixTime, scale -> IR.TInt, scale
+    | other -> other
+  in
   let rec walk_ws (entries : data_entry node list) =
     List.iter
       (fun (e : data_entry node) ->
@@ -547,7 +554,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
               let target = Option.get d.redefines in
               match find_ws_opt target with
               | Some leaf ->
-                  let aty, asc = ty_of_desc d in
+                  let aty, asc = storage_ty d in
                   alias_ref :=
                     (upper d.name, (leaf.widx, leaf.wty, aty, asc, e.loc))
                     :: !alias_ref
@@ -562,7 +569,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                     && d.picture = None && d.usage <> Some Data then
               walk_ws d.subordinates
             else begin
-              let ty, sc = ty_of_desc d in
+              let ty, sc = storage_ty d in
               let idx = List.length !ws_ref in
               ws_ref := !ws_ref @ [ { wname = d.name; widx = idx; wty = ty; wscale = sc; wloc = e.loc } ]
             end)
@@ -1123,6 +1130,24 @@ let drop_n n l =
   in
   go n l
 
+(* Linkage_role.datum names the purpose payload even for non-spending
+   scripts. Only Spending carries a Maybe datum. *)
+let purpose_payload (ctx : ctx) sp =
+  let decode raw =
+    match ctx.datum_ty with
+    | IR.TOpaqueData -> raw
+    | ty -> IR.EUnop (IR.DecodeData ty, raw, sp)
+  in
+  match ctx.prog.identification.node.script_purpose with
+  | Named Spending -> IR.EDatum (ctx.datum_ty, sp)
+  | Named Minting -> decode (IR.EScriptSubject sp)
+  | Named Certifying -> decode (IR.EScriptInfoArg (IR.SICert, sp))
+  | Named Proposing -> decode (IR.EScriptInfoArg (IR.SIProposal, sp))
+  | Named Voting -> decode (IR.EScriptInfoArg (IR.SIVoter, sp))
+  | Named Rewarding -> decode (IR.EScriptInfoArg (IR.SIRewardCred, sp))
+  | Any_purpose | No_context ->
+      fallback ctx.prog.identification.loc "unfixed ScriptInfo payload"
+
 let linkage_value (env : env) (path : string list) (_desc : data_description)
     (loc : Ast.loc) : oval =
   let ctx = env.ctx in
@@ -1134,7 +1159,7 @@ let linkage_value (env : env) (path : string list) (_desc : data_description)
       let base =
         match env.datum_var with
         | Some dv -> IR.EVar (dv, sp)
-        | None -> IR.EDatum (ctx.datum_ty, sp)
+        | None -> purpose_payload ctx sp
       in
       { oexpr = project_expr sp ctx.datum_ty ctx.datum_desc rel ty loc base;
         oty = ty; oscale = sc }
@@ -1775,6 +1800,13 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       fallback loc
         (Printf.sprintf "CALL %s expects %d argument(s), got %d" name n (List.length vals))
   in
+  (* CABOL map intrinsics compare the wire Data key and return the
+     first matching value as Data. The value can itself be a map. *)
+  let raw_map m =
+    let ty = IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData } in
+    IR.EUnop (IR.DecodeData ty, data_of_oval m sp, sp)
+  in
+  let lookup m k = IR.EMapLookup (raw_map m, data_of_oval k sp, sp) in
   let data_field (d : oval) (idx : oval) (conv : IR.expr -> oval) : oval =
     let data = data_of_oval d sp in
     let fields = IR.EUnop (IR.UnConstrFields, data, sp) in
@@ -1902,11 +1934,13 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
   | "COUNT-MINT-ASSETS-UNDER-POLICY" ->
       need 1;
       let pol = List.nth vals 0 in
-      let e =
-        with_option sp IR.TInt (IR.EMapLookup (IR.ETxMintData sp, pol.oexpr, sp))
-          (IR.TMap { key = IR.TBytes; value = IR.TInt }) "CBL-CIR: policy not in mint"
-          (fun inner -> IR.EListLen (IR.EMapKeys (inner, sp), sp))
-      in
+      let v = fresh "tokens" in
+      let inner = IR.TMap { key = IR.TBytes; value = IR.TInt } in
+      let lookup = IR.EMapLookup (IR.ETxMintData sp, as_tbytes sp pol, sp) in
+      let count = IR.EListLen (IR.EMapKeys (IR.EVar (v, sp), sp), sp) in
+      let e = IR.EMatchVariant (lookup,
+        [ { IR.arm_tag = 0; binders = [ (v, inner) ]; arm_body = count };
+          { IR.arm_tag = 1; binders = []; arm_body = IR.EInt (Z.zero, sp) } ], sp) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "OWN-SCRIPT-CREDENTIAL" ->
       need 0;
@@ -1962,7 +1996,8 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
   | "RIPEMD-160" -> need 1; { oexpr = IR.EUnop (IR.Ripemd160, (List.nth vals 0).oexpr, sp); oty = IR.TBytes; oscale = 0 }
   | "VERIFY-ED25519" ->
       need 3;
-      { oexpr = IR.ETernop (IR.VerifyEd25519, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, (List.nth vals 2).oexpr, sp);
+      { oexpr = IR.ETernop (IR.VerifyEd25519, as_tbytes sp (List.nth vals 0),
+                             as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
         oty = IR.TBool; oscale = 0 }
   | "COMPLEMENT-BYTESTRING" ->
       need 1;
@@ -1991,29 +2026,22 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       { oexpr = IR.EBinop (IR.ByteStringToInteger, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TInt; oscale = 0 }
   | "MAP-ENTRY-COUNT" ->
       need 1;
-      { oexpr = IR.EListLen (IR.EMapKeys ((List.nth vals 0).oexpr, sp), sp); oty = IR.TInt; oscale = 0 }
+      { oexpr = IR.EListLen (IR.EMapKeys (raw_map (List.hd vals), sp), sp);
+        oty = IR.TInt; oscale = 0 }
   | "MAP-CONTAINS-KEY" ->
       need 2;
-      let m = List.nth vals 0 and k = List.nth vals 1 in
-      let v = fresh "mkv" in
-      let elem_ty =
-        match m.oty with IR.TMap { key; value } -> IR.TTuple [ key; value ] | _ -> IR.TOpaqueData
-      in
-      let e = IR.EMatchVariant (IR.EMapLookup (m.oexpr, k.oexpr, sp),
-        [ { IR.arm_tag = 0; IR.binders = [ (v, elem_ty) ]; IR.arm_body = IR.EBool (true, sp) };
-          { IR.arm_tag = 1; IR.binders = []; IR.arm_body = IR.EBool (false, sp) } ], sp) in
-      { oexpr = e; oty = IR.TBool; oscale = 0 }
+      let opt = lookup (List.nth vals 0) (List.nth vals 1) in
+      let e = IR.EMatchVariant (opt,
+        [ { IR.arm_tag = 0; binders = [ (fresh "mkv", IR.TOpaqueData) ];
+            arm_body = IR.EInt (Z.one, sp) };
+          { IR.arm_tag = 1; binders = []; arm_body = IR.EInt (Z.zero, sp) } ], sp) in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "MAP-VALUE-OF-KEY" ->
       need 2;
-      let m = List.nth vals 0 and k = List.nth vals 1 in
-      let elem_ty =
-        match m.oty with IR.TMap { value; _ } -> IR.TOpaqueData |> fun _ -> value | _ -> IR.TOpaqueData
-      in
-      let e =
-        with_option sp elem_ty (IR.EMapLookup (m.oexpr, k.oexpr, sp)) elem_ty
-          "CBL-CIR: map key not found" (fun x -> x)
-      in
-      { oexpr = e; oty = elem_ty; oscale = 0 }
+      let opt = lookup (List.nth vals 0) (List.nth vals 1) in
+      let e = with_option sp IR.TOpaqueData opt IR.TOpaqueData
+                "CBL-CIR: map key not found" (fun x -> x) in
+      { oexpr = e; oty = IR.TOpaqueData; oscale = 0 }
   | "COUNT-SIGNATURES-IN" ->
       need 1;
       let v = List.nth vals 0 in
@@ -2080,7 +2108,8 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       { oexpr = IR.EUnop (IR.Sha3_256, as_bytes_expr sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
   | "VERIFY-ED25519-SIGNATURE" ->
       need 3;
-      { oexpr = IR.ETernop (IR.VerifyEd25519, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, (List.nth vals 2).oexpr, sp);
+      { oexpr = IR.ETernop (IR.VerifyEd25519, as_tbytes sp (List.nth vals 0),
+                             as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
         oty = IR.TBool; oscale = 0 }
   | "TX-VALID-FROM" | "TX-VALID-TO" ->
       need 0;
@@ -3148,6 +3177,7 @@ let reads_any (names : string list) (reads : string list) : bool =
 let lower_program ?(source_path = "") (prog : program) :
     (IR.program, D.t list) result =
   try
+    fresh_counter := 0;
     let ctx = build_ctx prog source_path in
     let purpose =
       match prog.identification.node.script_purpose with
@@ -3223,7 +3253,7 @@ let lower_program ?(source_path = "") (prog : program) :
             in
             if use_datum then
               IR.ELet (datum_name, ctx.datum_ty,
-                       IR.EDatum (ctx.datum_ty, sp0), b, sp0)
+                       purpose_payload ctx sp0, b, sp0)
             else b
           in
           { IR.fn_name = p.node.name;
@@ -3335,7 +3365,7 @@ let lower_program ?(source_path = "") (prog : program) :
       in
       if use_datum then
         IR.ELet (datum_name, ctx.datum_ty,
-                 IR.EDatum (ctx.datum_ty, sp0), b, sp0)
+                 purpose_payload ctx sp0, b, sp0)
       else b
     in
     let prog_name = prog.identification.node.contract_id in
@@ -3346,24 +3376,7 @@ let lower_program ?(source_path = "") (prog : program) :
     in
     (match IR.validate program with
      | Ok () -> Ok program
-     | Error diags ->
-         let first_msg =
-           match diags with
-           | d :: _ -> (
-               match d.D.primary with
-               | Some p ->
-                   Printf.sprintf "%s:%d:%d: %s: %s" p.filename p.line_start
-                     p.col_start d.D.code d.D.message
-               | None -> Printf.sprintf "%s: %s" d.D.code d.D.message)
-           | [] -> "unknown validation error"
-         in
-         Error [ to_diag (dummy_loc, Printf.sprintf "lowered IR failed Cardano_ir validation (%s)" first_msg) ])
+     | Error diags -> Error diags)
   with Fallback f -> Error [ to_diag f ]
 
-let lower_and_validate ?source_path prog =
-  match lower_program ?source_path prog with
-  | Ok p -> (
-      match IR.validate p with
-      | Ok () -> Ok p
-      | Error ds -> Error ds)
-  | Error ds -> Error ds
+let lower_and_validate = lower_program
