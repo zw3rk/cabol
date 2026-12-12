@@ -595,10 +595,49 @@ let rec refutable cx (t : A.term) =
 (* Goals: forward mode analysis.                                        *)
 (* ------------------------------------------------------------------ *)
 
+type tree_fold_site = {
+  tf_loc : D.loc;
+  tf_tree : string * int;
+  tf_step : string * int;
+  tf_extra : A.term list;
+  tf_head_arg_vars : string option list;
+}
+    (** A [foldl_list(step(Extra...), ...)] goal inside a tree clause,
+        with the clause's per-argument head variables. *)
+
+type tree_helper_site = {
+  th_loc : D.loc;
+  th_tree : string * int;
+  th_helper : string * int;
+  th_args : A.term list;
+  th_head_arg_vars : string option list;
+}
+    (** A list-helper call inside a tree clause, with the clause's
+        per-argument head variables. *)
+
+type tree_helper_fold_site = {
+  thf_loc : D.loc;
+  thf_tree : string * int;
+  thf_helper : string * int;
+  thf_step : string * int;
+  thf_extra : A.term list;
+  thf_head_arg_vars : string option list;
+}
+    (** The [foldl_list] goal inside a list-helper clause, with the
+        helper clause's per-argument head variables. *)
+
 type genv = {
   preds : (string * int, pred) Hashtbl.t;
   out_seen : (string * int, bool array) Hashtbl.t;
   params : (string * IR.ty) list;
+  tree_step_links : ((string * int) * (string * int) * int * int) list ref;
+      (** [(step key, tree key, tree argument j, step closure-extra
+          argument k)] relied on by a step clause's recursive call;
+          validated against every tree fold/helper call site after the
+          walk (BF-5). *)
+  tree_fold_sites : tree_fold_site list ref;
+  tree_helper_sites : tree_helper_site list ref;
+  tree_helper_fold_sites : tree_helper_fold_site list ref;
   meta_regs : (D.loc * (string * int) * pred * int) list ref;
       (** [(call site, meta predicate, concrete predicate, closure
           arity)] to validate after the walk. *)
@@ -943,8 +982,12 @@ and walk_user_call g cx bound (goal : A.goal) p args =
          alone, so any other term (a body-bound variable such as
          [N1 is N - 1], a literal, a compound) would be silently
          dropped for the root value. Require the exact head parameter
-         variable (same position for a direct self-call; any head
-         variable of the step clause for a step-mediated call). *)
+         variable at the same position for a direct self-call. For a
+         step-mediated call, require one of the step clause's
+         closure-extra head parameters (never its index/element/
+         accumulator parameters) and record the (j, k) link; the
+         deferred validation in [analyze] then checks that every
+         tree fold/helper call site supplies that extra unchanged. *)
       if (cx.tr_pred = Some key || cx.step_tree = Some key) && cx.negd = 0 then
         List.iteri
           (fun j (a : A.term) ->
@@ -962,8 +1005,26 @@ and walk_user_call g cx bound (goal : A.goal) p args =
                       if cx.cur_key = Some key then
                         (match List.nth_opt cx.head_arg_vars j with
                          | Some (Some hv) -> v = hv
-                         | _ -> SS.mem v cx.head_vars)
-                      else SS.mem v cx.head_vars
+                         | _ -> false)
+                      else (
+                        let nextra = List.length cx.head_arg_vars - 4 in
+                        let k =
+                          if nextra <= 0 then None
+                          else
+                            let rec find i =
+                              if i >= nextra then None
+                              else if List.nth_opt cx.head_arg_vars i = Some (Some v)
+                              then Some i
+                              else find (i + 1)
+                            in
+                            find 0
+                        in
+                        match (k, cx.cur_key) with
+                        | Some k, Some skey ->
+                            g.tree_step_links :=
+                              (skey, key, j, k) :: !(g.tree_step_links);
+                            true
+                        | _ -> false)
                   | _ -> false
                 in
                 if not ok then
@@ -978,6 +1039,16 @@ and walk_user_call g cx bound (goal : A.goal) p args =
                         variable unchanged" p.p_name p.p_arity (j + 1))))
           args
   | false -> ());
+  (* Record a list-helper call inside a tree clause for the deferred
+     non-tree `in` validation of the helper's fold step links. *)
+  (match (cx.tr_pred, p.p_helper, cx.negd) with
+   | Some tk, Some (hk, _li), 0 when hk = tk ->
+       g.tree_helper_sites :=
+         { th_loc = goal.A.gloc; th_tree = tk;
+           th_helper = (p.p_name, p.p_arity); th_args = args;
+           th_head_arg_vars = cx.head_arg_vars }
+         :: !(g.tree_helper_sites)
+   | _ -> ());
   let seen =
     match Hashtbl.find_opt g.out_seen (p.p_name, p.p_arity) with
     | Some a -> a
@@ -1248,6 +1319,32 @@ and walk_foldl_list g cx bound (goal : A.goal) args =
                    name arity);
               bound
           | Some p ->
+              (* Record tree fold sites for the deferred non-tree `in`
+                 validation: a fold directly in a tree clause, and the
+                 single fold inside a list-helper clause. *)
+              (match (cx.tr_pred, p.p_step_tree, cx.negd) with
+               | Some tk, Some stk, 0 when stk = tk ->
+                   g.tree_fold_sites :=
+                     { tf_loc = loc; tf_tree = tk;
+                       tf_step = (p.p_name, p.p_arity); tf_extra = extra;
+                       tf_head_arg_vars = cx.head_arg_vars }
+                     :: !(g.tree_fold_sites)
+               | _ -> ());
+              (match (cx.cur_key, p.p_step_tree, cx.negd) with
+               | Some hkey, Some tk, 0 -> (
+                   match Hashtbl.find_opt g.preds hkey with
+                   | Some hp -> (
+                       match hp.p_helper with
+                       | Some (hk, _li) when hk = tk ->
+                           g.tree_helper_fold_sites :=
+                             { thf_loc = loc; thf_tree = tk; thf_helper = hkey;
+                               thf_step = (p.p_name, p.p_arity);
+                               thf_extra = extra;
+                               thf_head_arg_vars = cx.head_arg_vars }
+                             :: !(g.tree_helper_fold_sites)
+                       | _ -> ())
+                   | None -> ())
+               | _ -> ());
               require_bound cx bound lst "the list";
               check_term cx lst (fresh_tv ());
               require_bound cx bound v0 "the initial accumulator";
@@ -1620,6 +1717,8 @@ let analyze (program : A.program) =
   let keys = List.rev !order in
   let g =
     { preds = Hashtbl.create 16; out_seen = Hashtbl.create 16; params = d.params;
+      tree_step_links = ref []; tree_fold_sites = ref [];
+      tree_helper_sites = ref []; tree_helper_fold_sites = ref [];
       meta_regs = ref []; meta_calls = ref [] }
   in
   List.iter
@@ -2279,6 +2378,98 @@ let analyze (program : A.program) =
               :: !warnings)
         g.preds
   | _ -> ());
+  (* BF-5 deferred validation: every (step, tree, j, k) link relied on
+     by a step clause must be supplied unchanged at each tree fold site,
+     transitively through list helpers (tree head variable -> helper
+     parameter -> step closure extra -> recursive call argument). *)
+  let tree_in_err loc msg =
+    err "CLOG-E3202" loc
+      ~help:"EFoldTree recursion carries the tree predicate's other `in` \
+             arguments unchanged from the clause head; compute derived \
+             values outside the recursive call"
+      msg
+  in
+  List.iter
+    (fun (skey, tkey, j, k) ->
+      List.iter
+        (fun (site : tree_fold_site) ->
+          if site.tf_tree = tkey && site.tf_step = skey then
+            let ok =
+              match
+                ( List.nth_opt site.tf_head_arg_vars j,
+                  List.nth_opt site.tf_extra k )
+              with
+              | Some (Some hv), Some ({ A.t = A.Var v; _ } : A.term) ->
+                  v = hv && not (is_anon v)
+              | _ -> false
+            in
+            if not ok then
+              tree_in_err site.tf_loc
+                (Printf.sprintf
+                   "tree fold step %s/%d modifies non-tree `in` argument \
+                    %d of %s/%d: the fold must pass the exact head \
+                    parameter variable as closure argument %d"
+                   (fst skey) (snd skey) (j + 1) (fst tkey) (snd tkey)
+                   (k + 1)))
+        !(g.tree_fold_sites);
+      List.iter
+        (fun (site : tree_helper_fold_site) ->
+          if site.thf_tree = tkey && site.thf_step = skey then
+            let call_sites =
+              List.filter
+                (fun (cs : tree_helper_site) ->
+                  cs.th_tree = tkey && cs.th_helper = site.thf_helper)
+                !(g.tree_helper_sites)
+            in
+            if call_sites <> [] then
+              let khs =
+                match List.nth_opt site.thf_extra k with
+                | Some ({ A.t = A.Var v; _ } : A.term)
+                  when not (is_anon v) ->
+                    List.filter_map
+                      (fun (i, hav) -> if hav = Some v then Some i else None)
+                      (List.mapi (fun i hav -> (i, hav))
+                         site.thf_head_arg_vars)
+                | _ -> []
+              in
+              (match khs with
+               | [] ->
+                   tree_in_err site.thf_loc
+                     (Printf.sprintf
+                        "tree list helper %s/%d modifies non-tree `in` \
+                         argument %d of %s/%d: its fold must pass its \
+                         exact head parameter variable as closure \
+                         argument %d to step %s/%d"
+                         (fst site.thf_helper) (snd site.thf_helper)
+                         (j + 1) (fst tkey) (snd tkey) (k + 1)
+                         (fst skey) (snd skey))
+               | _ ->
+                   List.iter
+                     (fun (cs : tree_helper_site) ->
+                       let ok =
+                         List.exists
+                           (fun kh ->
+                             match
+                               ( List.nth_opt cs.th_head_arg_vars j,
+                                 List.nth_opt cs.th_args kh )
+                             with
+                             | Some (Some hv),
+                               Some ({ A.t = A.Var v; _ } : A.term) ->
+                                 v = hv && not (is_anon v)
+                             | _ -> false)
+                           khs
+                       in
+                       if not ok then
+                         tree_in_err cs.th_loc
+                           (Printf.sprintf
+                              "tree list helper call modifies non-tree \
+                               `in` argument %d of %s/%d: the call must \
+                               pass the exact head parameter variable \
+                               unchanged"
+                              (j + 1) (fst tkey) (snd tkey)))
+                     call_sites))
+        !(g.tree_helper_fold_sites))
+    (List.sort_uniq compare !(g.tree_step_links));
   (* Meta-predicate registrations: the concrete predicate's output must
      not be captured by a closure argument. *)
   List.iter

@@ -454,6 +454,71 @@ let test_tree_non_tree_in_arg _ =
     ^ "eval(N, node(Children), R) :- foldl_list(step(N), Children, 0, R).\n"
     ^ "step(N, _, Elem, Acc0, Acc) :-\n"
     ^ "    N1 is N - 1, eval(N1, Elem, X), Acc is Acc0 + X.\n");
+  (* BF-5 bypass shape 1: a derived (or literal) closure extra at the
+     foldl_list call site, even though the step passes its own closure
+     parameter unchanged to the recursive call. *)
+  refused ~code:"CLOG-E3202"
+    (tree_decl
+    ^ spend_head_r ^ " :-\n    decode_data(Datum, T), eval(3, T, R), R =:= 8.\n"
+    ^ "eval(N, leaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, node(Children), R) :-\n"
+    ^ "    N1 is N - 1, foldl_list(step(N1), Children, 0, R).\n"
+    ^ "step(X, _, Elem, Acc0, Acc) :-\n"
+    ^ "    eval(X, Elem, V), Acc is Acc0 + V.\n");
+  refused ~code:"CLOG-E3202"
+    (tree_decl
+    ^ spend_head_r ^ " :-\n    decode_data(Datum, T), eval(3, T, R), R =:= 8.\n"
+    ^ "eval(N, leaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, node(Children), R) :- foldl_list(step(0), Children, 0, R).\n"
+    ^ "step(X, _, Elem, Acc0, Acc) :-\n"
+    ^ "    eval(X, Elem, V), Acc is Acc0 + V.\n");
+  (* Shape 1 through a list helper: the tree clause passes a derived
+     value to the helper, and a second variant where the helper's own
+     fold supplies a literal instead of its parameter. *)
+  refused ~code:"CLOG-E3202"
+    (tree_decl
+    ^ spend_head_r ^ " :-\n    decode_data(Datum, T), eval(3, T, R), R =:= 8.\n"
+    ^ "eval(N, leaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, node(Children), R) :-\n"
+    ^ "    N1 is N - 1, sum_kids(N1, Children, R).\n"
+    ^ "sum_kids(K, Children, R) :- foldl_list(step(K), Children, 0, R).\n"
+    ^ "step(X, _, Elem, Acc0, Acc) :-\n"
+    ^ "    eval(X, Elem, V), Acc is Acc0 + V.\n");
+  refused ~code:"CLOG-E3202"
+    (tree_decl
+    ^ spend_head_r ^ " :-\n    decode_data(Datum, T), eval(3, T, R), R =:= 8.\n"
+    ^ "eval(N, leaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, node(Children), R) :- sum_kids(N, Children, R).\n"
+    ^ "sum_kids(K, Children, R) :- foldl_list(step(0), Children, 0, R).\n"
+    ^ "step(X, _, Elem, Acc0, Acc) :-\n"
+    ^ "    eval(X, Elem, V), Acc is Acc0 + V.\n");
+  (* BF-5 bypass shape 2: the step substitutes its accumulator (or
+     index) head parameter for the tree predicate's non-tree `in`
+     argument instead of its closure extra. *)
+  refused ~code:"CLOG-E3202"
+    (tree_decl
+    ^ spend_head_r ^ " :-\n    decode_data(Datum, T), eval(3, T, R), R =:= 8.\n"
+    ^ "eval(N, leaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, node(Children), R) :- foldl_list(step(N), Children, 0, R).\n"
+    ^ "step(_, _, Elem, Acc0, Acc) :-\n"
+    ^ "    eval(Acc0, Elem, V), Acc is Acc0 + V.\n");
+  refused ~code:"CLOG-E3202"
+    (tree_decl
+    ^ spend_head_r ^ " :-\n    decode_data(Datum, T), eval(3, T, R), R =:= 8.\n"
+    ^ "eval(N, leaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, node(Children), R) :- foldl_list(step(N), Children, 0, R).\n"
+    ^ "step(_, I, Elem, Acc0, Acc) :-\n"
+    ^ "    eval(I, Elem, V), Acc is Acc0 + V.\n");
+  (* BF-5 bypass shape 3: a direct self-call where the non-tree `in`
+     head parameter is a compound pattern, so a tree field variable
+     was accepted by the old head-variable fallback. *)
+  refused ~code:"CLOG-E3202"
+    (":- data pair/2 = [p(integer, integer) -> constr(0)].\n"
+    ^ ":- data dtree/0 = [dleaf(integer) -> constr(0), dfork(pair, dtree) -> constr(1)].\n"
+    ^ spend_head_r ^ " :-\n"
+    ^ "    decode_data(Datum, T), eval(p(3, 0), T, R), R =:= 8.\n"
+    ^ "eval(p(A, _), dleaf(M), R) :- R is A + M.\n"
+    ^ "eval(p(_, _), dfork(P, Child), R) :- eval(P, Child, R).\n");
   (* A literal in the non-tree `in` position is likewise not the
      exact head parameter variable. *)
   refused ~code:"CLOG-E3202"
@@ -470,7 +535,37 @@ let test_tree_non_tree_in_arg _ =
   check_accept ~label:"BF5 unchanged N through direct child" p
     (ctx ~datum:(uC 1 [ uI 0; uC 0 [ uI 5 ] ]) ());
   check_reject ~label:"BF5 unchanged N wrong leaf" p
-    (ctx ~datum:(uC 1 [ uI 0; uC 0 [ uI 6 ] ]) ())
+    (ctx ~datum:(uC 1 [ uI 0; uC 0 [ uI 6 ] ]) ());
+  (* Unchanged non-tree argument through a foldl_list step closure and
+     through a list helper: admitted, evaluates normally. With the
+     entry's N = 3, the node [leaf(1), leaf(2)] sums (3+1) + (3+2) = 9. *)
+  let src_fold =
+    prelude "tbf5f" ^ tree_decl
+    ^ spend_head_r ^ " :-\n    decode_data(Datum, T), eval(3, T, R), R =:= 9.\n"
+    ^ "eval(N, leaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, node(Children), R) :- foldl_list(step(N), Children, 0, R).\n"
+    ^ "step(X, _, Elem, Acc0, Acc) :-\n"
+    ^ "    eval(X, Elem, V), Acc is Acc0 + V.\n"
+  in
+  let pf = progs ~filename:"tbf5f.clog" src_fold in
+  check_accept ~label:"BF5 unchanged N through foldl_list step" pf
+    (ctx ~datum:(node [ leaf 1; leaf 2 ]) ());
+  check_reject ~label:"BF5 unchanged N foldl_list wrong sum" pf
+    (ctx ~datum:(node [ leaf 1 ]) ());
+  let src_helper =
+    prelude "tbf5h" ^ tree_decl
+    ^ spend_head_r ^ " :-\n    decode_data(Datum, T), eval(3, T, R), R =:= 9.\n"
+    ^ "eval(N, leaf(M), R) :- R is N + M.\n"
+    ^ "eval(N, node(Children), R) :- sum_kids(N, Children, R).\n"
+    ^ "sum_kids(K, Children, R) :- foldl_list(step(K), Children, 0, R).\n"
+    ^ "step(X, _, Elem, Acc0, Acc) :-\n"
+    ^ "    eval(X, Elem, V), Acc is Acc0 + V.\n"
+  in
+  let ph = progs ~filename:"tbf5h.clog" src_helper in
+  check_accept ~label:"BF5 unchanged N through list helper" ph
+    (ctx ~datum:(node [ leaf 1; leaf 2 ]) ());
+  check_reject ~label:"BF5 unchanged N list helper wrong sum" ph
+    (ctx ~datum:(node [ leaf 1 ]) ())
 
 let suite =
   "clog_wave4b"
