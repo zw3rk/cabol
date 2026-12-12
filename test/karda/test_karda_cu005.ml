@@ -424,7 +424,7 @@ let count_nodes pred (e : IR.expr) : int =
     if pred e then incr n;
     match e with
     | IR.EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
-    | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
+    | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptInfo _ | EScriptSubject _
     | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
     | ETxProposals _ | ETxMintData _ | ETxInputs _ | ETxRefInputs _
     | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _ | ETxRedeemers _
@@ -434,7 +434,7 @@ let count_nodes pred (e : IR.expr) : int =
     | ECall (_, xs, _) -> List.iter go xs
     | EUnop (_, a, _) | EProject (a, _, _) | EFence (_, a, _)
     | ETxOutProj (_, a, _) | ETxInProj (_, a, _) | ERequire (a, _)
-    | EListLen (a, _) | EWithdrawOf (a, _) | ETxDatumLookup (a, _)
+    | EListLen (a, _) | EDataKind (a, _) | EWithdrawOf (a, _) | ETxDatumLookup (a, _)
     | ETxRedeemerLookup (a, _) | EMapKeys (a, _) | EMapEntries (a, _) ->
         go a
     | EBinop (_, a, b, _) | EMapLookup (a, b, _) | EListMem (a, b, _) ->
