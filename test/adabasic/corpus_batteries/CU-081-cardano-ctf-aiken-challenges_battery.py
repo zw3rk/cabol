@@ -239,7 +239,7 @@ TR_INS = [bank_in(), acc_in(1, 4 * M), acc_in(2, 6 * M)]
 # opening a new account with a 3000000 deposit
 OP_INS = [bank_in()]
 
-MT_ASSETS = [(EARLY_POL, [(b"X", 3)]), (ACC_H, [(b"B", 5), (b"A", 1), (b"C", 9)]),
+MT_ASSETS = [(EARLY_POL, [(b"X", 3)]), (ACC_H, [(b"A", 1), (b"B", 5), (b"C", 9)]),
              (LATE_POL, [(b"Y", 1)])]
 EXTRA = [(OTHER_POL, [(b"X", 5)])]
 USER_OUT = _out(_addr(0, K_USER), _val(1 * M), None)

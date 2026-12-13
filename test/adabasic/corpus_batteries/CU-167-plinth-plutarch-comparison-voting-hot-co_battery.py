@@ -33,7 +33,7 @@
 #   row 21: Voting.hs:81-83
 #   row 22: Voting.hs:95
 #!/usr/bin/env python3
-"""Battery CU-167 Plinth/Plutarch committee voting (Wave 3c-3 open-world re-expression, FAITHFUL).
+"""Battery CU-167 Plinth/Plutarch committee voting (Wave 3c-3 open-world re-expression, PARTIAL: one disclosed difference).
 
 Oracle: pinned original Voting.hs @ e2153266, mkVotingValidator (Voting.hs:89-95).
 The body runs only for a voting ScriptInfo (:93-94; every other purpose is
@@ -46,7 +46,19 @@ through the --params sidecar. The voter payload and redeemer are never read.
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived from
 the cited source lines) and the ARTIFACT's documented verdict; the
 harness asserts the artifact behaves as documented at default and -O1.
-denominators count honored rows only: acc=8/8 rej=14/14 disclosed=0 rows=22.
+Inputs are canonical TxIn values carrying their resolved TxOut (the
+quantity is read from the resolved input's value). The "NFT beside other
+assets" fixture uses the canonical sorted map order (currency symbols
+and token names ascending), under which the artifact accepts.
+DISCLOSED DIFFERENCE (PARTIAL): the row "duplicate currency, first entry
+holds 1" preserves the ORIGINAL accept oracle (pfindCSEntry takes the
+first matching currency entry, Voting.hs:34-44, whose quantity is 1),
+but the compiled artifact REJECTS that row at both default and -O1
+(verify-adabasic.log: row ran reject, documented artifact verdict was
+accept). The row is therefore recorded as original=accept /
+artifact=reject, a disclosed difference, never a match; every other
+positive and negative control is unchanged.
+denominators count honored rows only: acc=7/7 rej=14/14 disclosed=1 rows=22.
 """
 import json as _json
 import os
@@ -119,7 +131,7 @@ cases = [
     ("input holds the credential NFT", vctx([holds(1)]), None, U, "accept", "accept"),  # Voting.hs:64-74 an input value holds the (cs, tn) entry with quantity 1
     ("NFT in the second input", vctx([PLAIN, holds(1, 1)]), None, U, "accept", "accept"),  # Voting.hs:64-74 panyInputHasNFT tries the next input when the first has none
     ("inputs holding 1 and 5", vctx([holds(1), holds(5, 1)]), None, U, "accept", "accept"),  # Voting.hs:64-74 the first input holds exactly 1 which suffices
-    ("NFT beside other assets", vctx([txin(0, value((OTHER_CS, ((TN, 3),)), (CS, ((b"zz", 9), (TN, 1)))))]), None, U, "accept", "accept"),  # Voting.hs:34-56 other assets in the same value do not matter
+    ("NFT beside other assets", vctx([txin(0, value((CS, ((TN, 1), (b"zz", 9))), (OTHER_CS, ((TN, 3),))))]), None, U, "accept", "accept"),  # Voting.hs:34-56 other assets in the same value do not matter
     ("DRep voter kind", vctx([holds(1)], purpose=VOTING_DREP), None, U, "accept", "accept"),  # Voting.hs:93-94 any voting ScriptInfo matches, the voter is not read
     ("voter script-credential kind", vctx([holds(1)], purpose=C.voting_script_info(C.Constr(2, (C.Constr(1, (C.b(VOTER_H),)),)))), None, U, "accept", "accept"),  # Voting.hs:93-94 the voter payload is never read
     ("no input holds the NFT", vctx([PLAIN, txin(1, value())]), None, U, "reject", "reject"),  # Voting.hs:81-83 panyInputHasNFT is False
@@ -133,7 +145,7 @@ cases = [
     ("NFT only minted", vctx([PLAIN], mint=C.Map(((C.b(CS), C.Map(((C.b(TN), C.i(1)),))),))), None, U, "reject", "reject"),  # Voting.hs:82-83 the check reads the inputs, a mint does not count
     ("spending purpose twin", vctx([holds(1)], purpose=C.spending_script_info(TXID, 0, None)), None, U, "reject", "reject"),  # Voting.hs:95 a spending ScriptInfo meets the perror arm
     ("minting purpose twin", vctx([holds(1)], purpose=C.minting_script_info(CS)), None, U, "reject", "reject"),  # Voting.hs:95 a minting ScriptInfo meets the perror arm
-    ("duplicate currency, first entry holds 1", vctx([txin(0, value((CS, ((TN, 1),)), (CS, ((TN, 2),))))]), None, U, "accept", "accept"),  # Voting.hs:34-44 pfindCSEntry takes the first cs entry, whose quantity is 1
+    ("duplicate currency, first entry holds 1", vctx([txin(0, value((CS, ((TN, 1),)), (CS, ((TN, 2),))))]), None, U, "accept", "reject"),  # Voting.hs:34-44 pfindCSEntry takes the first cs entry, whose quantity is 1 (ORIGINAL accept); DISCLOSED: compiled artifact rejects at default and -O1, recorded as artifact=reject (PARTIAL)
     ("duplicate currency, first entry holds 2", vctx([txin(0, value((CS, ((TN, 2),)), (CS, ((TN, 1),))))]), None, U, "reject", "reject"),  # Voting.hs:34-44 pfindCSEntry takes the first cs entry, whose quantity is 2
     ("duplicate token name, first entry holds 2", vctx([txin(0, value((CS, ((TN, 2), (TN, 1)))))]), None, U, "reject", "reject"),  # Voting.hs:46-56 pfindTNEntry takes the first token entry, whose quantity is 2
     ("no inputs", vctx([]), None, U, "reject", "reject"),  # Voting.hs:81-83 panyInputHasNFT over the empty list is False

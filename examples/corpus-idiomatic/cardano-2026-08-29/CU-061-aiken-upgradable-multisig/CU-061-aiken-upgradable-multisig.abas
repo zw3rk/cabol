@@ -272,16 +272,16 @@ FUNCTION DatumSigned(D AS MultisigDatum, Sigs AS SignerList) AS Boolean
   FOR EACH S IN D.Signers
     DIM Found AS Boolean = FALSE
     DIM NewPos AS Integer = Pos
-    DIM Match AS Boolean = FALSE
+    DIM SignerMatched AS Boolean = FALSE
     FOR EACH T AT P IN Sigs
       IF (P >= Pos) AND (NOT Found) AND (NOT BytesLt(T, S)) THEN
         Found = TRUE
         NewPos = P
-        Match = (T = S)
+        SignerMatched = (T = S)
       END IF
     NEXT T
     REQUIRE Found
-    AllSigned = AllSigned AND Match
+    AllSigned = AllSigned AND SignerMatched
     Pos = NewPos
   NEXT S
   RETURN (LIST_LEN(D.Signers) >= D.Threshold) AND (D.Threshold > 0) AND AllSigned

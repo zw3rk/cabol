@@ -161,7 +161,7 @@ def row_ok(outs, **kw):
 
 cases = [
     ("acc-withdraw-honest", fctx([CONT, PAY]), DAT, RED, "accept", "accept"),  # FaucetValidator.hs:171-175 all five conjuncts hold
-    ("acc-withdraw-access-token-in-faucet-input", fctx([CONT, PAY], inputs=[C.Constr(0, (OWN_REF, out(script_addr(), v(5_000_000, (FAUCET, FNAME, 5000), (ACCESS, ANAME, 1)), inline(DAT))))]), DAT, RED, "accept", "accept"),  # FaucetValidator.hs:122-126 valueSpent includes the faucet input
+    ("acc-withdraw-access-token-in-faucet-input", fctx([CONT, PAY], inputs=[C.Constr(0, (OWN_REF, out(script_addr(), v(5_000_000, (ACCESS, ANAME, 1), (FAUCET, FNAME, 5000)), inline(DAT))))]), DAT, RED, "accept", "accept"),  # FaucetValidator.hs:122-126 valueSpent includes the faucet input
     ("acc-withdraw-sender-paid-in-two-outputs", fctx([CONT, out(key_addr(SENDER), v(2_000_000, (ACCESS, ANAME, 1))), out(key_addr(SENDER), v(2_000_000, (FAUCET, FNAME, 1000)))]), DAT, RED, "accept", "accept"),  # FaucetValidator.hs:128-135 valuePaidTo sums every output at the key
     ("acc-withdraw-sender-address-staked", fctx([CONT, out(key_addr(SENDER, stake=STAKE), v(2_000_000, (ACCESS, ANAME, 1), (FAUCET, FNAME, 1000)))]), DAT, RED, "accept", "accept"),  # FaucetValidator.hs:129 toPubKeyHash ignores the staking part
     ("acc-withdraw-sender-gets-more", fctx([CONT, out(key_addr(SENDER), v(2_000_000, (ACCESS, ANAME, 3), (FAUCET, FNAME, 1500)))]), DAT, RED, "accept", "accept"),  # FaucetValidator.hs:132,135 >= 1 and >= withdrawalAmount

@@ -127,10 +127,8 @@ NOTHING = C.Constr(1, ())
 def val(lovelace, tokens=0, extra=()):
     ents = [(C.b(b""), C.Map(((C.b(b""), C.i(lovelace)),)))]
     if tokens or extra:
-        inner = []
         if tokens:
-            inner.append((C.b(TOKEN), C.i(tokens)))
-        ents.append((C.b(POLICY), C.Map(tuple(inner))))
+            ents.append((C.b(POLICY), C.Map(((C.b(TOKEN), C.i(tokens)),))))
         for pol, name, q in extra:
             ents.append((C.b(pol), C.Map(((C.b(name), C.i(q)),))))
     return C.Map(tuple(ents))
