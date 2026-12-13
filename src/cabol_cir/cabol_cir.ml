@@ -9105,23 +9105,18 @@ let find_scan (sp : IR.span) (srcv : string) (lenv : string)
     List.fold_right
       (fun (dv, dl) next ->
         let dlen_e = IR.EVar (dl, sp) in
-        let remaining = IR.EBinop (IR.Sub, len_e, idx_e, sp) in
+        (* A short suffix is returned as a shorter slice and cannot
+           equal the delimiter. The range stop predicate already
+           excludes every iteration after the first match. *)
         let window = IR.ETernop (IR.SliceBytes, idx_e, dlen_e, src_e, sp) in
         IR.EIf
-          (IR.EBinop (IR.Gte, remaining, dlen_e, sp),
-           IR.EIf
-             (IR.EBinop (IR.Eq, window, IR.EVar (dv, sp), sp),
-              IR.EBinop
-                (IR.Add,
-                 IR.EBinop (IR.Mul, idx_e, IR.EInt (Z.of_int scan_mult, sp), sp),
-                 dlen_e, sp),
-              next, sp),
+          (IR.EBinop (IR.Eq, window, IR.EVar (dv, sp), sp),
+           IR.EBinop
+             (IR.Add,
+              IR.EBinop (IR.Mul, idx_e, IR.EInt (Z.of_int scan_mult, sp), sp),
+              dlen_e, sp),
            next, sp))
       delims (IR.EInt (Z.neg Z.one, sp))
-  in
-  let body =
-    IR.EIf (IR.EBinop (IR.Gte, acc_e, IR.EInt (Z.zero, sp), sp), acc_e,
-      try_delims, sp)
   in
   let loop =
     IR.EForRange
@@ -9132,7 +9127,7 @@ let find_scan (sp : IR.span) (srcv : string) (lenv : string)
          IR.for_acc = acc; IR.for_index = idxv;
          IR.for_stop =
            Some (IR.EBinop (IR.Gte, acc_e, IR.EInt (Z.zero, sp), sp));
-         IR.for_body = body }, sp)
+         IR.for_body = try_delims }, sp)
   in
   let codev = fresh "scancode" in
   let code_e = IR.EVar (codev, sp) in
@@ -9176,6 +9171,35 @@ let pic_width_of_name (ctx : ctx) (loc : Ast.loc) (what : string)
             (Printf.sprintf "%s %s has no alphanumeric PIC width" what name))
   | None ->
       fallback loc (Printf.sprintf "%s %s is not a declared item" what name)
+
+(* STRING scans from byte zero for one delimiter and only consumes
+   the prefix length. Check four consecutive positions per range step,
+   in order. A partial final slice cannot match a nonempty delimiter.
+   An empty delimiter already matches the first position on any
+   nonempty source. The input bound stays in bytes, not blocks. *)
+let string_prefix_length sp src len delim dlen =
+  let int n = IR.EInt (Z.of_int n, sp) and var n = IR.EVar (n, sp) in
+  let op o a b = IR.EBinop (o, a, b, sp) in
+  let acc = fresh "prefix" and idx = fresh "block" and pos = fresh "pos" in
+  let done_ v = op IR.Gte (var v) (int 0) in
+  let rec check offset =
+    if offset = 4 then int (-1)
+    else
+      let i = if offset = 0 then var pos else op IR.Add (var pos) (int offset) in
+      let slice = IR.ETernop (IR.SliceBytes, i, var dlen, var src, sp) in
+      IR.EIf (op IR.Eq slice (var delim), i, check (offset + 1), sp)
+  in
+  let loop =
+    IR.EForRange
+      ({ IR.for_lo = int 0;
+         IR.for_hi = op IR.Div (op IR.Add (var len) (int 3)) (int 4);
+         IR.for_bound = (IR.max_for_range_bound + 3) / 4;
+         IR.for_acc_ty = IR.TInt; IR.for_acc_init = int (-1);
+         IR.for_acc = acc; IR.for_index = idx; IR.for_stop = Some (done_ acc);
+         IR.for_body = IR.ELet (pos, IR.TInt, op IR.Mul (var idx) (int 4), check 0, sp) }, sp)
+  in
+  let n = fresh "matchpos" in
+  IR.ELet (n, IR.TInt, loop, IR.EIf (done_ n, var n, var len, sp), sp)
 
 let string_ss (env : env) (result_ty : IR.ty) (s : string_stmt)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
@@ -9267,19 +9291,7 @@ let string_ss (env : env) (result_ty : IR.ty) (s : string_stmt)
           | Some (DelimitedBy _) ->
               let dv = Option.get (List.nth delim_vars i) in
               let dl = Option.get (List.nth dlen_vars i) in
-              let state =
-                find_scan sp (List.nth src_vars i) (List.nth slen_vars i)
-                  [ (dv, dl) ] (IR.EInt (Z.zero, sp))
-              in
-              (* No match: the scan state keeps its init pos (0), so
-                 the transferred length is the full source length. *)
-              let sv = fresh "strstate" in
-              IR.ELet (sv, scan_state_ty, state,
-                IR.EIf
-                  (IR.EProject (IR.EVar (sv, sp), 1, sp),
-                   IR.EProject (IR.EVar (sv, sp), 0, sp),
-                   IR.EVar (List.nth slen_vars i, sp), sp),
-                sp)
+              string_prefix_length sp (List.nth src_vars i) (List.nth slen_vars i) dv dl
           | _ -> IR.EVar (List.nth slen_vars i, sp)
         in
         (tv, IR.TInt, len_expr))
