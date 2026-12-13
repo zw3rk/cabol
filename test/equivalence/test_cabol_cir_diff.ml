@@ -1,34 +1,51 @@
-(** Wave 4d-2 differential equivalence gate: legacy CPS vs opt-in
-    [--backend=cardano-ir] lowering ([Cabol_cir]).
+(** Wave 4d-2 differential equivalence gate: legacy CPS vs
+    [--backend=cardano-ir] lowering ([Cabol_cir]), after retirement of
+    the in-process legacy CPS lowering path.
 
-    Compile-level differential over every [.cabol] contract test and
-    every CABOL corpus unit, parsed exactly as the CLI parses them
+    No legacy compiler is linked into this test any more. Compile-level
+    differential over every [.cabol] contract test and every CABOL
+    corpus unit, parsed exactly as the CLI parses them
     (``-I copybooks`` relative to the project root; see [copy_dirs]):
 
-    - programs the legacy pipeline rejects (validator / type checker /
-      CPS transform) must NOT lower successfully through [Cabol_cir]
-      (a CIR success there would be a silent divergence);
-    - programs [Cabol_cir] cannot yet map must fail with the explicit
-      located [CBL-CIR-FALLBACK] diagnostic ONLY (never a silent
-      miscompile, never a bare internal error): a diagnostic list is a
-      fallback iff it is nonempty, every code is [fallback_code], and
-      no message wraps an internal validation failure. Anything else
-      is a distinct [Cir_other_error] outcome and fails the sweep;
-    - every source in the contract and corpus trees must lower.
-      A fallback now fails either sweep even if classified correctly;
-    - everything else must lower and pass [Cardano_ir.validate]
-      (a lowered-but-invalid program fails the sweep);
-    - a parse failure fails the sweep: with the CLI copybook path the
-      swept trees parse, and a parse failure here is a harness or
-      parser regression, not coverage;
+    - Normal [dune runtest] (the default): [CABOL_LEGACY_CLI] is unset,
+      so NO legacy comparison runs and none is claimed (the sweep logs
+      this explicitly). The sweep is strict CIR-only: every source must
+      parse, lower through [Cabol_cir], and pass
+      [Cardano_ir.validate]. A parse failure, a [CBL-CIR-FALLBACK]
+      diagnostic, any other lowering error, or invalid lowered IR
+      fails the sweep. A fallback is never silently absorbed: a
+      diagnostic list is a fallback iff it is nonempty, every code is
+      [fallback_code], and no message wraps an internal validation
+      failure; anything else is a distinct [Cir_other_error].
+    - Full gate (opt-in): when [CABOL_LEGACY_CLI] names an archived
+      legacy executable, each source is ALSO compiled through that
+      independent reference executable
+      (``compile -I copybooks --backend=legacy-cps``), and the
+      accept/reject verdicts are compared: a program the archived
+      legacy CLI rejects must NOT lower successfully through
+      [Cabol_cir] (a CIR success there would be a silent divergence),
+      and a legacy run that times out or exits 0 without output is a
+      distinct failure, never a verdict. An explicitly named but
+      missing/non-executable [CABOL_LEGACY_CLI] is a hard failure,
+      never a silent fall-back to the CIR-only sweep. The legacy side
+      is deliberately NOT run in the normal OUnit sweep: 155+ corpus
+      backend compilations through a subprocess are the full CLI
+      gate's job, not every [dune runtest].
+    - every source in the contract and corpus trees must lower and
+      validate in either mode (coverage counts are asserted:
+      category counts sum to the sweep total and totals must meet
+      the historical minima);
     - an empty or missing sweep directory fails the sweep (a vacuous
       pass is not evidence).
 
-    This gate is compile-level only. Runtime verdict equivalence of
-    the two generated validators on real inputs (deployment params,
-    pinned pluc, both optimization levels, recorded CABOL oracle) is
-    gated executably by [scripts/test/test_cabol_cir_parity.py], which
-    returns nonzero on any divergence. *)
+    Real legacy compatibility on the full gate is checked executably
+    by [scripts/test/test_cabol_cir_parity.py --section contracts]
+    and [--section corpus] with [--legacy-cabol "$CABOL_LEGACY_CLI"]
+    against the current CLI: compile classification on contracts and
+    runtime verdict equivalence (deployment params, pinned pluc,
+    optimization levels, recorded CABOL oracle) on corpus/bench. It
+    returns nonzero on any divergence. This OUnit gate is
+    compile-level only and never executes generated UPLC. *)
 
 open OUnit2
 
@@ -79,6 +96,7 @@ type outcome =
   | Cir_fallback of string
   | Cir_other_error of string
   | Cir_lowered_invalid of string
+  | Legacy_failed of string
 
 (** A diagnostic list counts as an explicit fallback only structurally:
     nonempty, every code is the fallback code, and no message wraps an
@@ -126,45 +144,168 @@ let classify_cir legacy_rejected cir =
              Cir_other_error
                (Printf.sprintf "non-fallback CIR error: %s" (diag_summary diags)))
 
-let legacy_rejects (prog : Cabol_common.Ast.program) : string option =
-  match Cabol_validation.Validator.validate_program prog with
-  | Cabol_validation.Validator.Invalid _ -> Some "validator"
-  | Valid -> (
-      match Cabol_validation.Type_checker.check_program prog with
-      | [] -> (
-          (try
-             ignore
-               (Cabol_cps.Transform.transform_program_with_locations prog);
-             None
-           with
-           | Cabol_cps.Transform_error.Error _ -> Some "cps-transform"
-           | _ -> Some "cps-transform (uncaught)"))
-      | _ -> Some "type-checker")
+(** Independent legacy reference verdict, obtained ONLY from the
+    archived executable named by [CABOL_LEGACY_CLI] (full gate). It is
+    never synthesised in-process: with the variable unset there is no
+    legacy verdict at all, and [classify] passes [None] legacy to
+    [classify_cir] explicitly. *)
+type legacy_verdict =
+  | Legacy_accepted
+  | Legacy_rejected
+  | Legacy_run_failed
 
-let classify file : outcome =
+(** Pure mapping of one external legacy compile run to a verdict.
+    A timeout is never a rejection, and exit 0 without an output file
+    is never an acceptance. *)
+let legacy_verdict_of_run ~timed_out rc has_output : legacy_verdict =
+  if timed_out then Legacy_run_failed
+  else if rc <> 0 then Legacy_rejected
+  else if has_output then Legacy_accepted
+  else Legacy_run_failed
+
+(** Resolve [CABOL_LEGACY_CLI]. Unset (normal [dune runtest]) means
+    strict CIR-only: no legacy run, no legacy claim. Explicitly named
+    but empty, missing, or non-executable is a hard failure: an
+    explicitly supplied reference archive must never silently degrade
+    into a sweep that looks differential but is not. *)
+let resolve_legacy_cli () : string option =
+  match Sys.getenv_opt "CABOL_LEGACY_CLI" with
+  | None -> None
+  | Some "" ->
+      assert_failure
+        "CABOL_LEGACY_CLI is empty: unset it for the strict CIR-only \
+         sweep or name the archived legacy executable"
+  | Some path ->
+      if not (Sys.file_exists path) then
+        assert_failure
+          (Printf.sprintf
+             "CABOL_LEGACY_CLI not found: %s (explicitly named archive \
+              must exist; refusing to fall back to a CIR-only sweep \
+              that silently drops the legacy comparison)"
+             path);
+      (try Unix.access path [ Unix.X_OK ]
+       with Unix.Unix_error _ ->
+         assert_failure
+           (Printf.sprintf "CABOL_LEGACY_CLI not executable: %s" path));
+      Some path
+
+let status_code = function
+  | Unix.WEXITED code -> code
+  | Unix.WSIGNALED signal | Unix.WSTOPPED signal -> 128 + signal
+
+let legacy_compile_timeout_s = 600.0
+
+(** Compile [file] through the archived legacy executable, mirroring
+    the parity gate's legacy route:
+    ``compile -I copybooks --backend=legacy-cps <file> -o <tmp>``.
+    Returns the external verdict plus a short reason string. Runs
+    only on the opt-in full gate (see [resolve_legacy_cli]). *)
+let legacy_verdict exe file : legacy_verdict * string =
+  let uplc, out_chan =
+    Filename.open_temp_file "cabol-cir-diff-legacy-" ".uplc"
+  in
+  close_out out_chan;
+  let argv =
+    Array.of_list
+      [
+        exe;
+        "compile";
+        "-I";
+        List.hd copy_dirs;
+        "--backend=legacy-cps";
+        file;
+        "-o";
+        uplc;
+      ]
+  in
+  let null_fd = Unix.openfile "/dev/null" [ Unix.O_WRONLY ] 0o600 in
+  let pid = Unix.create_process exe argv Unix.stdin null_fd null_fd in
+  Unix.close null_fd;
+  let deadline = Unix.time () +. legacy_compile_timeout_s in
+  let rec wait_loop () =
+    match Unix.waitpid [ Unix.WNOHANG ] pid with
+    | 0, _ ->
+        if Unix.time () > deadline then begin
+          Unix.kill pid Sys.sigkill;
+          ignore (Unix.waitpid [] pid);
+          (true, -1)
+        end
+        else begin
+          ignore (Unix.select [] [] 0.1);
+          wait_loop ()
+        end
+    | _, status -> (false, status_code status)
+  in
+  let timed_out, rc = wait_loop () in
+  let has_output =
+    try (Unix.stat uplc).Unix.st_size > 0 with Sys_error _ -> false
+  in
+  (try Sys.remove uplc with Sys_error _ -> ());
+  let verdict = legacy_verdict_of_run ~timed_out rc has_output in
+  let why =
+    match verdict with
+    | Legacy_accepted -> "legacy-cli accepted"
+    | Legacy_rejected ->
+        Printf.sprintf "legacy-cli rejected (exit %d)" rc
+    | Legacy_run_failed ->
+        if timed_out then
+          Printf.sprintf "legacy-cli timed out after %.0fs"
+            legacy_compile_timeout_s
+        else "legacy-cli exit 0 without output"
+  in
+  (verdict, why)
+
+let classify ~legacy_cli file : outcome =
   match Cabol_parser.Parse.parse_file ~copy_dirs file with
   | Error _ -> Parse_failed "parse failed (see CLI with -I copybooks)"
   | Ok prog -> (
-      let legacy = legacy_rejects prog in
-      match Cabol_cir.lower_program ~source_path:file prog with
-      | Ok ir -> (
-          match Cabol_backend.Cardano_ir.validate ir with
-          | Ok () -> classify_cir legacy (Ok ())
-          | Error diags ->
-              Cir_lowered_invalid
-                (Printf.sprintf "lowered IR failed validation: %s"
-                   (diag_summary diags)))
-      | Error diags -> classify_cir legacy (Error diags))
+      let legacy =
+        match legacy_cli with
+        | None -> None
+        | Some exe -> Some (legacy_verdict exe file)
+      in
+      match legacy with
+      | Some (Legacy_run_failed, why) -> Legacy_failed why
+      | _ -> (
+          let legacy_rejected =
+            match legacy with
+            | Some (Legacy_rejected, why) -> Some why
+            | _ -> None
+          in
+          match Cabol_cir.lower_program ~source_path:file prog with
+          | Ok ir -> (
+              match Cabol_backend.Cardano_ir.validate ir with
+              | Ok () -> classify_cir legacy_rejected (Ok ())
+              | Error diags ->
+                  Cir_lowered_invalid
+                    (Printf.sprintf "lowered IR failed validation: %s"
+                       (diag_summary diags)))
+          | Error diags -> classify_cir legacy_rejected (Error diags)))
 
 let sweep ~min_sources label files : unit =
-  let counts = ref (0, 0, 0, 0, 0, 0, 0) in
+  let legacy_cli = resolve_legacy_cli () in
+  Printf.eprintf "[cabol-cir-diff] %s: %s\n%!" label
+    (match legacy_cli with
+     | Some exe ->
+         Printf.sprintf
+           "legacy-comparison=run via CABOL_LEGACY_CLI=%s (archived \
+            executable, --backend=legacy-cps per source)"
+           exe
+     | None ->
+         "legacy-comparison=not-run (CABOL_LEGACY_CLI unset): strict \
+          CIR-only sweep, every source must lower and validate; no \
+          legacy comparison is claimed here - real legacy \
+          compatibility is gated on the full gate by \
+          scripts/test/test_cabol_cir_parity.py --section contracts \
+          and --section corpus with --legacy-cabol <archived exe>");
+  let counts = ref (0, 0, 0, 0, 0, 0, 0, 0) in
   let bad = ref [] in
   let fallback_index = ref [] in
   let both_reject_index = ref [] in
   List.iter
     (fun file ->
       let ( n_parse, n_accepted, n_both_rej, n_lowered, n_fallback, n_other,
-            n_invalid ) =
+            n_invalid, n_legacy_failed ) =
         !counts
       in
       let bad_outcome why =
@@ -172,39 +313,42 @@ let sweep ~min_sources label files : unit =
           (match why with
            | Parse_failed _ ->
                (n_parse + 1, n_accepted, n_both_rej, n_lowered, n_fallback,
-                n_other, n_invalid)
+                n_other, n_invalid, n_legacy_failed)
            | Cir_accepted_legacy_rejected _ ->
                (n_parse, n_accepted + 1, n_both_rej, n_lowered, n_fallback,
-                n_other, n_invalid)
+                n_other, n_invalid, n_legacy_failed)
            | Cir_other_error _ ->
                (n_parse, n_accepted, n_both_rej, n_lowered, n_fallback,
-                n_other + 1, n_invalid)
+                n_other + 1, n_invalid, n_legacy_failed)
            | Cir_lowered_invalid _ ->
                (n_parse, n_accepted, n_both_rej, n_lowered, n_fallback, n_other,
-                n_invalid + 1)
+                n_invalid + 1, n_legacy_failed)
+           | Legacy_failed _ ->
+               (n_parse, n_accepted, n_both_rej, n_lowered, n_fallback, n_other,
+                n_invalid, n_legacy_failed + 1)
            | _ -> assert false);
         bad := (file, why) :: !bad
       in
-      match classify file with
+      match classify ~legacy_cli file with
       | Parse_failed _ | Cir_accepted_legacy_rejected _ | Cir_other_error _
-      | Cir_lowered_invalid _ as o -> bad_outcome o
+      | Cir_lowered_invalid _ | Legacy_failed _ as o -> bad_outcome o
       | Both_reject cause ->
           counts :=
             (n_parse, n_accepted, n_both_rej + 1, n_lowered, n_fallback, n_other,
-             n_invalid);
+             n_invalid, n_legacy_failed);
           both_reject_index := (file, cause) :: !both_reject_index
       | Cir_lowered_validated ->
           counts :=
             (n_parse, n_accepted, n_both_rej, n_lowered + 1, n_fallback, n_other,
-             n_invalid)
+             n_invalid, n_legacy_failed)
       | Cir_fallback cause ->
           counts :=
             (n_parse, n_accepted, n_both_rej, n_lowered, n_fallback + 1, n_other,
-             n_invalid);
+             n_invalid, n_legacy_failed);
           fallback_index := (file, cause) :: !fallback_index)
     files;
   let ( n_parse, n_accepted, n_both_rej, n_lowered, n_fallback, n_other,
-        n_invalid ) =
+        n_invalid, n_legacy_failed ) =
     !counts
   in
   let total = List.length files in
@@ -213,13 +357,13 @@ let sweep ~min_sources label files : unit =
   assert_equal ~msg:(label ^ ": category counts must sum to the sweep total")
     total
     (n_parse + n_accepted + n_both_rej + n_lowered + n_fallback + n_other
-     + n_invalid);
+     + n_invalid + n_legacy_failed);
   Printf.eprintf
     "[cabol-cir-diff] %s: total=%d parse-failed=%d cir-accepted-legacy-\
      rejected=%d both-reject=%d cir-lowered-validated=%d cir-fallback=%d \
-     cir-other-error=%d cir-lowered-invalid=%d\n%!"
+     cir-other-error=%d cir-lowered-invalid=%d legacy-cli-failed=%d\n%!"
     label total n_parse n_accepted n_both_rej n_lowered n_fallback n_other
-    n_invalid;
+    n_invalid n_legacy_failed;
   List.iter
     (fun (f, c) -> Printf.eprintf "[cabol-cir-diff] FALLBACK %s :: %s\n%!" f c)
     (List.rev !fallback_index);
@@ -235,6 +379,7 @@ let sweep ~min_sources label files : unit =
           | Cir_accepted_legacy_rejected w -> w
           | Cir_other_error w -> w
           | Cir_lowered_invalid w -> w
+          | Legacy_failed w -> w
           | _ -> "internal: non-bad outcome in bad list"
         in
         f ^ " :: " ^ why)
@@ -244,11 +389,11 @@ let sweep ~min_sources label files : unit =
     ~msg:
       (Printf.sprintf
          "%s: divergent outcomes (parse failure, CIR accepted a \
-          legacy-rejected program, non-fallback CIR error, or invalid \
-          lowered IR):\n%s"
+          legacy-rejected program, non-fallback CIR error, invalid \
+          lowered IR, or archived legacy CLI run failure):\n%s"
          label (String.concat "\n" bad_msgs))
     [] bad_msgs;
-  assert_equal ~msg:(label ^ ": unexpected fallback on legacy-accepted source")
+  assert_equal ~msg:(label ^ ": unexpected fallback (every source must lower)")
     ~printer:string_of_int 0 n_fallback;
   assert_bool (Printf.sprintf "%s: only %d sources found" label total)
     (total >= min_sources);
@@ -291,8 +436,10 @@ let test_corpus_sweep _ctx =
 
 (** Negative self-tests: the classification must not silently absorb a
     non-fallback CIR error as a fallback (review #10), an empty
-    diagnostic list is not a fallback, and a legacy-accepted program
-    that CIR lowers while legacy rejects is a hard divergence. *)
+    diagnostic list is not a fallback, a legacy-accepted program that
+    CIR lowers while legacy rejects is a hard divergence, and the
+    archived-legacy-CLI verdict mapping must never turn a timeout or
+    an output-less exit 0 into an accept/reject verdict. *)
 let mk_diag code message : Cabol_backend.Diagnostic.t =
   Cabol_backend.Diagnostic.error ~code ~message ()
 
@@ -334,14 +481,27 @@ let test_classification _ctx =
      | _ -> false);
   (* CIR success where legacy rejects is the hard divergence. *)
   assert_bool "CIR accepted legacy-rejected must be a divergence"
-    (match classify_cir (Some "validator") (Ok ()) with
+    (match classify_cir (Some "legacy-cli rejected") (Ok ()) with
      | Cir_accepted_legacy_rejected _ -> true
      | _ -> false);
   (* Both reject: agreement, recorded distinctly from fallback. *)
   assert_bool "both-reject must be its own outcome"
-    (match classify_cir (Some "validator") (Error [ type_err ]) with
+    (match classify_cir (Some "legacy-cli rejected") (Error [ type_err ]) with
      | Both_reject _ -> true
-     | _ -> false)
+     | _ -> false);
+  (* Archived legacy CLI verdicts: only exit 0 with real output is an
+     acceptance, only a clean nonzero exit is a rejection; a timeout
+     or an output-less exit 0 is a run failure, never a verdict. *)
+  assert_bool "legacy exit 0 with output must be accepted"
+    (legacy_verdict_of_run ~timed_out:false 0 true = Legacy_accepted);
+  assert_bool "legacy nonzero exit must be rejected"
+    (legacy_verdict_of_run ~timed_out:false 1 false = Legacy_rejected);
+  assert_bool "legacy exit 0 without output must not be accepted"
+    (legacy_verdict_of_run ~timed_out:false 0 false = Legacy_run_failed);
+  assert_bool "legacy timeout must not be a rejection"
+    (legacy_verdict_of_run ~timed_out:true 0 true = Legacy_run_failed);
+  assert_bool "legacy timeout on nonzero exit must not be a rejection"
+    (legacy_verdict_of_run ~timed_out:true 1 false = Legacy_run_failed)
 
 let suite =
   "CABOL-CIR differential equivalence"

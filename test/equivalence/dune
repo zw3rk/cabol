@@ -9,9 +9,7 @@
   cabol.cir
   cabol.parser
   cabol.common
-  cabol.cps
   cabol.backend
-  cabol.validation
   ounit2
   unix
   zarith)
