@@ -1600,7 +1600,7 @@ END CONTRACT test-address-value-helper-functions.
       let expected =
         [
           (Cps_ast.PEqualsData, "address equality");
-          (Cps_ast.PUnMapData, "value map access");
+          (Cps_ast.PLookupCoin, "canonical output value lookup");
           (Cps_ast.PUnConstrData, "resolved input traversal");
           (Cps_ast.PAdd, "sum/count accumulation");
           (Cps_ast.PLte, "lovelace-at-least threshold");
@@ -3065,7 +3065,7 @@ END CONTRACT test-bounded-script-count-value-guard-no-value-bounds.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "4a4af9fbefc8baa0e98783a684c45cf7" prog in
+      let cps = lower_pinned "db35f5b109af01e268087abe6a2057e9" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:
@@ -3148,7 +3148,7 @@ END CONTRACT test-exact-output-count-flow-lovelace-sum.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "8d5d8a5a8d7641fa9142d59d7aeeb951" prog in
+      let cps = lower_pinned "403a57fc5c15e1a004b84df4ffe58385" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_primop PAdd" 9
         (count_primop Cps_ast.PAdd cps.body);
@@ -3159,7 +3159,7 @@ END CONTRACT test-exact-output-count-flow-lovelace-sum.
         0
         (count_letcont_param_prefix "sov_lov_bound_tail" cps.body);
       assert_equal ~printer:string_of_int
-        ~msg:"byte comparisons" 3
+        ~msg:"byte comparisons" 1
         (count_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "expected linkage lovelace should be unwrapped before comparison"
@@ -3372,9 +3372,9 @@ END CONTRACT test-bounded-script-lovelace-sums.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_lovelace_sums.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "22be7a736501648fedd881cc594bd340" prog in
+      let cps = lower_pinned "45cc0316abb7374dd1e9cadef5f2b7a1" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 4
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded script lovelace sums should null-check declared slots"
@@ -3411,9 +3411,9 @@ END CONTRACT test-bounded-script-lovelace-sums.
       assert_bool
         "bounded script lovelace sums should add matching lovelace"
         (contains_primop Cps_ast.PAdd cps.body);
-      assert_bool
-        "bounded script lovelace sums should decode value maps"
-        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 2
+        (count_primop Cps_ast.PLookupCoin cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"one bounded input lovelace slot should not tail after its final add"
@@ -3989,7 +3989,7 @@ END CONTRACT test-unbounded-value-sum-guard.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_value_sum_guard.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "d4af006709c418eb0e32df9910291cb9" prog in
+      let cps = lower_pinned "dcaf6c82ed9702c6dbe678e207da9eb3" prog in
       assert_bool
         "unbounded value-sum reject guard should keep recursive walkers"
         (count_builtin "fix" cps.body >= 1);
@@ -5362,7 +5362,7 @@ END CONTRACT test-continuing-datum-sequences-value.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "a1b12ded4415886dcc0f7897627978c5" prog in
+      let cps = lower_pinned "84a32a5891149ec2489b7f9757dbb98e" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_let_binding_prefix 'assert_unit'" 0
         (count_let_binding_prefix "assert_unit" cps.body)
@@ -5418,7 +5418,7 @@ END CONTRACT test-input-count-caches-following-value.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "43b560a5d8852c06fc69d05ae9570ab2" prog in
+      let cps = lower_pinned "248b6a0b81c39d1262abe2c6ed47ffea" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_letcont_param_prefix 'cti_exact1_empty'" 0
         (count_letcont_param_prefix "cti_exact1_empty" cps.body);
@@ -5537,7 +5537,7 @@ END CONTRACT test-input-count-multislot-keeps-value-decode.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "32e5393489c1ec35e6ad41e0d9c6ce79" prog in
+      let cps = lower_pinned "84b934eac2ee09c3be218da5b167bbda" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"multi-slot count guard should not bind exact-one field cache"
@@ -6297,13 +6297,13 @@ END CONTRACT test-indexed-asset-values-missing-bounds.
           code
   with
   | Ok prog ->
-      let cps = lower_pinned "f1f27b22c65cc99bb16ae8e423724cd9" prog in
+      let cps = lower_pinned "f9af48a22e5859e4b1fa8ff93055c804" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"walkers" 2
+        ~msg:"walkers" 0
         (count_builtin "fix" cps.body);
-      assert_bool
-        "unbounded indexed lookups should still decode selected values"
-        (contains_primop Cps_ast.PUnMapData cps.body)
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 2
+        (count_primop Cps_ast.PLookupCoin cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6394,16 +6394,16 @@ END CONTRACT test-bounded-continuing-output-lovelace-value.
           code
   with
   | Ok prog ->
-      let cps = lower_pinned "92fb34277aadbe624868e667957dd4e8" prog in
+      let cps = lower_pinned "2fc783f1d29ede1972f42afae076a327" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 3
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded continuing lovelace value should null-check declared output"
         (contains_primop Cps_ast.PNullList cps.body);
-      assert_bool
-        "bounded continuing lovelace value should decode value maps"
-        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 1
+        (count_primop Cps_ast.PLookupCoin cps.body);
       assert_bool
         "bounded continuing lovelace value should compare script hashes"
         (contains_primop Cps_ast.PEqualsByteString cps.body)
@@ -6449,9 +6449,9 @@ END CONTRACT test-unbounded-continuing-output-lovelace-value.
           code
   with
   | Ok prog ->
-      let cps = lower_pinned "7923af561172692f9d065ecf1c953d27" prog in
+      let cps = lower_pinned "2442d41ccabf0168e717606ce7b485a3" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 3
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -6617,9 +6617,9 @@ END CONTRACT test-bounded-output-address-lovelace-call.
 |} in
   match Parse.parse_string ~filename:"test_bounded_output_address_lovelace_call.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "940cdc3f4b0d242e83a62efdccb98d19" prog in
+      let cps = lower_pinned "8742a5906227803fe8b561bb3def05d0" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 3
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded output-address lovelace helper should null-check declared slots"
@@ -6630,9 +6630,9 @@ END CONTRACT test-bounded-output-address-lovelace-call.
       assert_bool
         "bounded output-address lovelace helper should compare lovelace threshold"
         (contains_primop Cps_ast.PLte cps.body);
-      assert_bool
-        "bounded output-address lovelace helper should decode output values"
-        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 1
+        (count_primop Cps_ast.PLookupCoin cps.body);
       assert_equal ~printer:string_of_int
         ~msg:"count_letcont_param_prefix 'coal_bound_tail'" 0
         (count_letcont_param_prefix "coal_bound_tail" cps.body)
@@ -6677,12 +6677,12 @@ END CONTRACT test-bounded-output-address-lovelace-guard.
 |} in
   match Parse.parse_string ~filename:"test_bounded_output_address_lovelace_guard.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "d34846d4fed4d493cb843d835152002f" prog in
+      let cps = lower_pinned "f55929a6f28b8c902bd76f25a8d9fb78" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_primop PAdd" 3
         (count_primop Cps_ast.PAdd cps.body);
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 3
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded lovelace reject guard should compare full addresses"
@@ -6690,9 +6690,9 @@ END CONTRACT test-bounded-output-address-lovelace-guard.
       assert_bool
         "bounded lovelace reject guard should compare lovelace threshold"
         (contains_primop Cps_ast.PLte cps.body);
-      assert_bool
-        "bounded lovelace reject guard should decode output values"
-        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 1
+        (count_primop Cps_ast.PLookupCoin cps.body);
       assert_equal ~printer:string_of_int
         ~msg:"count_letcont_param_prefix 'coal_exists_tail'" 0
         (count_letcont_param_prefix "coal_exists_tail" cps.body)
@@ -6734,9 +6734,9 @@ END CONTRACT test-unbounded-output-address-lovelace-call.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_output_address_lovelace_call.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "d67ee13fa0d19973a5dca694a5b06144" prog in
+      let cps = lower_pinned "91163e5d9042e01262d5fdf2276fcfa1" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 3
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
       assert_bool
         "unbounded output-address lovelace helper should null-check the walker and ADA maps"
@@ -7069,13 +7069,13 @@ END CONTRACT test-bounded-output-address-asset-sum-no-value-bounds.
           code
   with
   | Ok prog ->
-      let cps = lower_pinned "e7ef4df2efe9e7acaa513c50c5339c38" prog in
+      let cps = lower_pinned "6842d9bcac40f88e6e38d37d34efdc92" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 3
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
-      assert_bool
-        "bounded outputs without value bounds should still decode output values"
-        (contains_primop Cps_ast.PUnMapData cps.body)
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 1
+        (count_primop Cps_ast.PLookupCoin cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -7120,12 +7120,12 @@ END CONTRACT test-unbounded-output-address-asset-sum-call.
       let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
-        ~msg:"unbounded output-address asset sum should keep the output walker plus value lookups"
-        3
+        ~msg:"unbounded output-address asset sum should keep exactly the output walker"
+        1
         (count_builtin "fix" cps.body);
       assert_bool
-        "unbounded output-address asset sum should still decode output values"
-        (contains_primop Cps_ast.PUnMapData cps.body)
+        "unbounded output-address asset sum should use canonical output value lookup"
+        (contains_primop Cps_ast.PLookupCoin cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -7166,9 +7166,9 @@ END CONTRACT test-unbounded-output-address-lovelace-sum-call.
           code
   with
   | Ok prog ->
-      let cps = lower_pinned "e00a2d3c52de447983ba2eed9892d6e3" prog in
+      let cps = lower_pinned "93aba930763b7b5d226a65d0edfd18b5" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 3
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -7176,11 +7176,11 @@ END CONTRACT test-unbounded-output-address-lovelace-sum-call.
         0
         (count_letcont_prefix "lookup" cps.body);
       assert_equal ~printer:string_of_int
-        ~msg:"byte comparisons" 2
+        ~msg:"byte comparisons" 0
         (count_primop Cps_ast.PEqualsByteString cps.body);
-      assert_bool
-        "unbounded output-address lovelace sum should decode output values"
-        (contains_primop Cps_ast.PUnMapData cps.body)
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 1
+        (count_primop Cps_ast.PLookupCoin cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -7942,16 +7942,16 @@ END CONTRACT test-vc-sum-out-asset-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_sum_out_asset_free.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "f0a991f701fb90f764b3a77af8559e09" prog in
+      let cps = lower_pinned "9a8208905f3c9188db9e85df83472d3a" prog in
       assert_bool
         "unbounded outputs side sum should keep a recursive walker"
         (count_builtin "fix" cps.body >= 1);
       assert_bool
         "unbounded outputs side sum should accumulate with addition"
         (contains_primop Cps_ast.PAdd cps.body);
-      assert_bool
-        "unbounded outputs side sum should compare asset keys"
-        (contains_primop Cps_ast.PEqualsByteString cps.body)
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 1
+        (count_primop Cps_ast.PLookupCoin cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -8022,15 +8022,13 @@ END CONTRACT test-vc-sum-ref-in-free.
 |} in
   let assert_bounded (cps : Cps_ast.program) =
     (* The side scan honors the declared OCCURS bound (one delta per
-       slot, no side walker), but each per-slot asset lookup keeps its
-       two-level map walkers: reference inputs have no declared
-       value-map bound names, so [value_of_asset_lookup] walks the
-       maps. *)
+       slot, no side walker), and the resolved reference-input TxOut
+       asset read uses the canonical lookupCoin projection. *)
     assert_equal ~printer:string_of_int
         ~msg:"count_user_primop PAdd" 3
         (count_user_primop Cps_ast.PAdd cps.body);
     assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 3
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
     assert_bool
       "bounded reference-input sum should decode the reference-input list"
@@ -8038,25 +8036,24 @@ END CONTRACT test-vc-sum-ref-in-free.
     assert_bool
       "bounded reference-input sum should unwrap the TxInInfo wrapper"
       (contains_primop Cps_ast.PUnConstrData cps.body);
-    assert_bool
-      "bounded reference-input sum should compare asset keys"
-      (contains_primop Cps_ast.PEqualsByteString cps.body)
+    assert_equal ~printer:string_of_int
+      ~msg:"count_primop PLookupCoin" 1
+      (count_primop Cps_ast.PLookupCoin cps.body)
   in
   let assert_unbounded (cps : Cps_ast.program) =
-    assert_bool
-      "unbounded reference-input sum should keep the side walker plus \
-       the per-slot map walkers"
-      (count_builtin "fix" cps.body >= 3);
+    assert_equal ~printer:string_of_int
+      ~msg:"count_builtin 'fix'" 1
+      (count_builtin "fix" cps.body);
     assert_bool
       "unbounded reference-input sum should accumulate with addition"
       (contains_primop Cps_ast.PAdd cps.body)
   in
   (match Parse.parse_string ~filename:"test_vc_sum_ref_in_bnd.cabol" bounded with
-   | Ok prog -> assert_bounded (lower_pinned "cbb254359cd66c6424f4af2d719e0519" prog)
+   | Ok prog -> assert_bounded (lower_pinned "87f9f218258e253c0ae2435200e67da2" prog)
    | Error err ->
        assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err)));
   (match Parse.parse_string ~filename:"test_vc_sum_ref_in_free.cabol" unbounded with
-   | Ok prog -> assert_unbounded (lower_pinned "c74509c0e6d20c4310e6ed0d5df69818" prog)
+   | Ok prog -> assert_unbounded (lower_pinned "295818e5390ad464bb523e2249e37744" prog)
    | Error err ->
        assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err)))
 
@@ -8097,19 +8094,19 @@ END CONTRACT test-vc-side-lovelace-bnd.
 |} in
   match Parse.parse_string ~filename:"test_vc_side_lovelace_bnd.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "dc35cd9e39623e45c1205a6d3ac292b1" prog in
+      let cps = lower_pinned "610495d953ed7fa441272c18e116b2ce" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 4
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
       assert_equal ~printer:string_of_int
         ~msg:"count_user_primop PAdd" 6
         (count_user_primop Cps_ast.PAdd cps.body);
-      assert_bool
-        "lovelace reads should compare the empty ADA keys"
-        (contains_primop Cps_ast.PEqualsByteString cps.body);
-      assert_bool
-        "lovelace reads should decode value maps"
-        (contains_primop Cps_ast.PUnMapData cps.body)
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 2
+        (count_primop Cps_ast.PLookupCoin cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PUnMapData" 0
+        (count_primop Cps_ast.PUnMapData cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -8149,9 +8146,9 @@ END CONTRACT test-vc-side-lovelace-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_side_lovelace_free.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "9e5e1ac19869dede805ff83bb9309334" prog in
+      let cps = lower_pinned "f74f0382b0b3f2729111d1e851f91704" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 4
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
       assert_bool
         "unbounded lovelace sums should accumulate with addition"
@@ -8509,10 +8506,10 @@ END CONTRACT test-vc-nth-in-asset.
 |} in
   match Parse.parse_string ~filename:"test_vc_nth_in_asset.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "06ec0c243b4e054bf3b0d6bbc93c6224" prog in
-      assert_bool
-        "runtime-indexed input read should walk with a fix combinator"
-        (count_builtin "fix" cps.body >= 1);
+      let cps = lower_pinned "a2f44740e9289dc70b039236f1c68d48" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 0
+        (count_builtin "fix" cps.body);
       assert_bool
         "runtime-indexed input read should drop the indexed prefix"
         (contains_primop Cps_ast.PDropList cps.body);
@@ -8525,9 +8522,9 @@ END CONTRACT test-vc-nth-in-asset.
       assert_bool
         "runtime-indexed input read should fail closed past the last input"
         (vc_contains_terror "CBL-CIR: value-of-nth-*-asset index out of range" cps.body);
-      assert_bool
-        "runtime-indexed input read should compare asset keys"
-        (contains_primop Cps_ast.PEqualsByteString cps.body)
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 1
+        (count_primop Cps_ast.PLookupCoin cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -8567,19 +8564,19 @@ END CONTRACT test-vc-nth-out-asset.
 |} in
   match Parse.parse_string ~filename:"test_vc_nth_out_asset.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "5a8924c052b8c038f53be01ab487fcaa" prog in
-      assert_bool
-        "runtime-indexed output read should walk with a fix combinator"
-        (count_builtin "fix" cps.body >= 1);
+      let cps = lower_pinned "d7492e1d3f6f81a504453deebf63e549" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 0
+        (count_builtin "fix" cps.body);
       assert_bool
         "runtime-indexed output read should drop the indexed prefix"
         (contains_primop Cps_ast.PDropList cps.body);
       assert_bool
         "runtime-indexed output read should fail closed past the last output"
         (vc_contains_terror "CBL-CIR: value-of-nth-*-asset index out of range" cps.body);
-      assert_bool
-        "runtime-indexed output read should decode each element's value map"
-        (contains_primop Cps_ast.PUnMapData cps.body)
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 1
+        (count_primop Cps_ast.PLookupCoin cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -9905,14 +9902,14 @@ END CONTRACT test-ic-paid-own.
 |} in
   match Parse.parse_string ~filename:"test_ic_paid_own.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "9234eb6b299487c4135a336690cc00cd" prog in
+      let cps = lower_pinned "9d89c958ba4cf77d116836ca3849c6a2" prog in
       assert_bool
         "unbounded value-paid-to-own-script should keep a recursive \
          outputs walker on top of the identity derivation"
         (count_builtin "fix" cps.body >= 2);
-      assert_bool
-        "value-paid-to-own-script should decode each output's value map"
-        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PLookupCoin" 1
+        (count_primop Cps_ast.PLookupCoin cps.body);
       assert_bool
         "value-paid-to-own-script should accumulate the asset amounts"
         (contains_primop Cps_ast.PAdd cps.body);
