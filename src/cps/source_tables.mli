@@ -23,3 +23,6 @@
     already settled). Cardano target only; a no-op on any other
     target. *)
 val validate : Cabol_common.Ast.program -> unit
+
+(** A MOVE CORRESPONDING with no matching leaf paths writes nothing. *)
+val corresponding_writes : Cabol_common.Ast.program -> string -> string -> bool

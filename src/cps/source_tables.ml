@@ -521,7 +521,7 @@ let voc env loc ~suppress88 = function
 
 (* ---------- MOVE CORRESPONDING pairing ---------- *)
 
-let corr_find_group_subs env name =
+let corr_find_group_subs (prog : program) name =
   let rec find_subs entries =
     List.find_map
       (fun entry ->
@@ -531,12 +531,12 @@ let corr_find_group_subs env name =
         | ConditionName _ -> None)
       entries
   in
-  match find_subs env.ws with
+  match find_subs prog.data.node.working_storage with
   | Some _ as found -> found
   | None ->
       List.find_map
         (fun (_, _, entries) -> find_subs entries)
-        env.linkage_records
+        prog.data.node.linkage_records
 
 let corr_leaf_paths subs =
   let is_data = function
@@ -574,30 +574,31 @@ let corr_match_pairs src_leaves dst_leaves =
       | None -> None)
     src_leaves
 
+let corresponding_pairs prog src_record dest_record =
+  match corr_find_group_subs prog src_record, corr_find_group_subs prog dest_record with
+  | Some src, Some dst ->
+      corr_match_pairs (corr_leaf_paths src) (corr_leaf_paths dst)
+  | _ -> []
+
+let corresponding_writes prog src dst = corresponding_pairs prog src dst <> []
+
 let refuse_corresponding env stmt src_record dest_record =
-  match
-    (corr_find_group_subs env src_record, corr_find_group_subs env dest_record)
-  with
-  | Some src_subs, Some dst_subs ->
-      let pairs =
-        corr_match_pairs (corr_leaf_paths src_subs) (corr_leaf_paths dst_subs)
-      in
-      List.iter
-        (fun ((src_name, _), (dest_name, _)) ->
-          if is_exempt env src_name then ()
-          else
-            match table_field_under_group env src_record src_name with
-            | Some mark ->
-                raise_cbl62 (id_loc env stmt.loc src_record) src_name (Some mark)
-            | None ->
-                if is_exempt env dest_name then ()
-                else
-                  match table_field_under_group env dest_record dest_name with
-                  | Some mark ->
-                      raise_cbl62 (write_loc env stmt 0) dest_name (Some mark)
-                  | None -> ())
-        pairs
-  | _ -> ()
+  let pairs = corresponding_pairs env.prog src_record dest_record in
+  List.iter
+    (fun ((src_name, _), (dest_name, _)) ->
+      if is_exempt env src_name then ()
+      else
+        match table_field_under_group env src_record src_name with
+        | Some mark ->
+            raise_cbl62 (id_loc env stmt.loc src_record) src_name (Some mark)
+        | None ->
+            if is_exempt env dest_name then ()
+            else
+              match table_field_under_group env dest_record dest_name with
+              | Some mark ->
+                  raise_cbl62 (write_loc env stmt 0) dest_name (Some mark)
+              | None -> ())
+    pairs
 
 (* ---------- statement walk ---------- *)
 

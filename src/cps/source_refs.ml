@@ -496,7 +496,13 @@ let operand_write env loc = function
       qualified_write env loc field [ record ]
   | _ -> ()
 
-let rec wstms env ss = List.iter (wstmt env) ss
+(* PERFORM lowers its exit continuation first. Visit it first here
+   as well to preserve which operand is diagnosed on multiple writes. *)
+let rec wstms env = function
+  | [] -> ()
+  | ({node = PerformStmt _; _} as st) :: rest ->
+      wstms env rest; wstmt env st
+  | st :: rest -> wstmt env st; wstms env rest
 
 and wstmt env st =
   let wloc i = write_loc env st i in
@@ -509,12 +515,20 @@ and wstmt env st =
       List.iter (fun (_, s) -> wstms env s) when_clauses;
       opt_stmts when_other
   | EvaluateMatchingStmt { arms; when_other; _ } ->
+      (* The parser records one write span per non-wildcard binder
+         across all arms. Check the installation before it shadows
+         any existing name in the body. *)
+      List.concat_map (fun arm -> arm.arm_binds) arms
+      |> List.filter (fun name -> name <> "_")
+      |> List.iteri (fun i name -> bare_write env (wloc i) name);
       List.iter (fun arm -> wstms (bind env arm.arm_binds) arm.arm_stmts) arms;
       opt_stmts when_other
   | PerformStmt p -> wperform env st p
   | MoveStmt (_, dest) -> operand_write env (wloc 0) dest
   | MoveDisclosureStmt _ -> ()
-  | MoveCorresponding (_, dst, _) -> bare_write env (wloc 0) dst
+  | MoveCorresponding (src, dst, _) ->
+      if Source_tables.corresponding_writes env.prog src dst then
+        bare_write env (wloc 0) dst
   | AddStmt { dest; on_size_error; not_on_size_error; _ }
   | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
       operand_write env (wloc 0) dest;
@@ -582,8 +596,8 @@ let check_linkage_writes ~decls prog =
   let env = make_env decls prog in
   let proc = prog.procedure.node in
   List.iter
-    (fun (p : paragraph node) -> List.iter (wstms env) p.node.sentences)
+    (fun (p : paragraph node) -> wstms env (List.concat p.node.sentences))
     proc.paragraphs;
   List.iter
-    (fun (ep : entry_point node) -> List.iter (wstms env) ep.node.entry_sentences)
+    (fun (ep : entry_point node) -> wstms env (List.concat ep.node.entry_sentences))
     proc.entry_points

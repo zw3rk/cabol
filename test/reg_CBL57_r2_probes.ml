@@ -631,7 +631,7 @@ let t_varying_ws_allowed _ =
 let t_search_ws_allowed _ =
   assert_valid_and_lowers ~label:"search-ws"
     (valid_program_of_stmts
-       "    SEARCH WS-TABLE VARYING WS-I AT END CONTINUE WHEN WS-ROW = 1 \
+       "    SEARCH WS-TABLE VARYING WS-I AT END CONTINUE WHEN WS-ROW(WS-I) = 1 \
         CONTINUE END-SEARCH.\n    ACCEPT.\n")
 
 let t_map_ws_allowed _ =
