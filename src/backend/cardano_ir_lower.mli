@@ -20,6 +20,8 @@
     [-O3] hoists the (total) [trace] calls out of their branches. *)
 val lower_program :
   ?debug_labels:bool ->
+  ?cabol_checks:Cabol_common.Check_policy.t ->
+  ?context_free:bool ->
   Cardano_ir.program ->
   (Cabol_cps.Cps_ast.program, Diagnostic.t list) result
 
@@ -40,6 +42,8 @@ val compile :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?params:(string * Cabol_uplc.Uplc_ast.data) list ->
   ?debug_labels:bool ->
+  ?cabol_checks:Cabol_common.Check_policy.t ->
+  ?context_free:bool ->
   Backend_config.t ->
   Cardano_ir.program ->
   (Compile.compile_outcome, Diagnostic.t list)

@@ -6477,9 +6477,120 @@ let bind_txinfo_fields_incremental cx sp idxs body =
 
 (** Wrap [body] with the decode-once preamble. [nd] is the global
     (post-sinking) needs; [nd_all] drives raw TxInfo projection. *)
-let with_preamble cx sp nd nd_all body =
+(* CABOL's check classes apply at the ledger boundary. Keep this separate
+   from user Data decoding: an unchecked ledger never exempts a datum. *)
+module PP = Cabol_common.Purpose_payload
+module Checks = Cabol_common.Check_policy
+
+let purpose_spec = function
+  | SC.Spending -> PP.spec PP.Spending
+  | SC.Minting -> PP.spec PP.Minting
+  | SC.Rewarding -> PP.spec PP.Rewarding
+  | SC.Certifying -> PP.spec PP.Certifying
+  | SC.Voting -> PP.spec PP.Voting
+  | SC.Proposing -> PP.spec PP.Proposing
+
+let split_ledger cx sp check_tag data tag msg next =
+  if check_tag then split_constr cx sp data tag msg next
+  else
+    bind_prim cx sp C.PUnConstrData [data] (fresh cx "pair") (fun pair ->
+      bind_prim cx sp C.PSndPair [B.var sp pair] (fresh cx "fields") next)
+
+let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose body =
+  let spec = purpose_spec purpose in
+  let exact = policy.ledger_context && policy.scriptinfo_payload in
+  let msg = "cir: invalid ScriptInfo payload" in
+  let kind k v next =
+    let op, index = match k with
+      | PP.Data_constr -> C.PUnConstrData, 0
+      | PP.Data_map -> C.PUnMapData, 1
+      | PP.Data_list -> C.PUnListData, 2
+      | PP.Data_int -> C.PUnIData, 3
+      | PP.Data_bytes -> C.PUnBData, 4
+    in
+    if not policy.field_kinds then next
+    else if policy.d2 || not policy.fault_guards then
+      probe_kind cx sp (B.var sp v) op index msg (fun () -> next)
+    else expect_kind cx sp (B.var sp v) index msg (fun () -> next)
+  in
+  let unpair v f =
+    bind_prim cx sp C.PUnConstrData [B.var sp v] (fresh cx "pair") (fun pair ->
+      bind_prim cx sp C.PFstPair [B.var sp pair] (fresh cx "tag") (f pair))
+  in
+  let bound v limit next =
+    unpair v (fun pair tag ->
+      bind_prim cx sp C.PLt [B.var sp tag; B.int sp limit] (fresh cx "valid")
+        (fun valid -> B.if_ sp (B.var sp valid) (next pair) (cerr cx sp msg)))
+  in
+  let credential v next =
+    bound v (List.length PP.credential_tags) (fun pair ->
+      bind_prim cx sp C.PSndPair [B.var sp pair] (fresh cx "fields") (fun fs ->
+        take_fields cx sp fs PP.credential_arity true (fun vs ->
+          kind PP.credential_field_kind (List.hd vs) next)))
+  in
+  let maybe_datum v next =
+    (* Readers already require Just and decode the user value below. An
+       ignorer still requires a well-formed Maybe, including Nothing. *)
+    if nd.n_datum then next
+    else
+      unpair v (fun pair tag ->
+        bind_prim cx sp C.PSndPair [B.var sp pair] (fresh cx "fields") (fun fs ->
+          let k = fresh cx "kvalid" in
+          let arm n = check_arity cx sp fs n true msg (fun () -> B.cont_app sp k []) in
+          B.letcont sp k [] next
+            (B.case_ sp (B.var sp tag) [arm PP.maybe_just_arity; arm PP.maybe_nothing_arity])))
+  in
+  let field (f : PP.field) v next =
+    match f.nested with
+    | Some PP.Maybe_datum -> maybe_datum v next
+    | None -> if exact then kind f.kind v next else next
+    | Some _ when not (policy.ledger_context && policy.payload_shape) -> next
+    | Some PP.Txoutref when not policy.txoutref_walk -> next
+    | Some PP.Txoutref ->
+        split_constr cx sp (B.var sp v) PP.txoutref_tag msg (fun fs ->
+          take_fields cx sp fs PP.txoutref_arity true (fun vs ->
+            List.fold_right2 kind PP.txoutref_field_kinds vs next))
+    | Some PP.Credential -> credential v next
+    | Some PP.Voter -> bound v PP.voter_tag_bound (fun _ -> next)
+    | Some PP.Txcert -> bound v PP.txcert_tag_bound (fun _ -> next)
+    | Some PP.Gov_action -> bound v PP.gov_action_tag_bound (fun _ -> next)
+    | Some PP.Proposal_procedure ->
+        split_constr cx sp (B.var sp v) PP.proposal_procedure_tag msg (fun fs ->
+          take_fields cx sp fs PP.proposal_procedure_arity true (function
+            | [deposit; addr; action] ->
+                kind PP.proposal_deposit_kind deposit
+                  (credential addr (bound action PP.gov_action_tag_bound (fun _ -> next)))
+            | _ -> fail_l sp "CIR-E-LOWER" "proposal field drift"))
+  in
+  split_ledger cx sp (policy.purpose && policy.purpose_tag)
+    (B.var sp "cir_scriptinfo") spec.tag "cir: wrong purpose" (fun fs ->
+      take_fields cx sp fs (List.length spec.fields) exact (fun vs ->
+        let first = B.var sp (List.hd vs) in
+        let body = if nd.n_datum then bind_datum_raw cx sp body else body in
+        let body = if nd.n_ownref then B.let_ sp "cir_ownref" first body else body in
+        List.fold_right2 field spec.fields vs
+          (B.let_ sp "cir_si_fields" (B.var sp fs)
+             (B.let_ sp "cir_subject" first body))))
+
+let with_preamble ?cabol_checks ~context_free cx sp nd nd_all body =
+  let strict = match cabol_checks with
+    | None -> true
+    | Some (p : Checks.t) -> p.ledger_context && p.txinfo_arity in
+  let check_tx = Option.is_some cabol_checks && strict in
+  let need_tx = any_tx nd_all || check_tx in
+  let need_si = nd.n_scriptinfo || Option.is_some cabol_checks in
   let t = ref body in
   let wrap f = t := f !t in
+  if not context_free then begin
+  (match cabol_checks, cx.prog.IR.purpose with
+  | Some policy, Some purpose -> wrap (cabol_scriptinfo cx sp policy nd purpose)
+  | Some policy, None ->
+      if nd.n_scriptinfo then
+        wrap (fun inner -> B.let_ sp "cir_subject" (B.var sp "cir_scriptinfo") inner);
+      if policy.ledger_context then
+        wrap (fun inner -> probe_kind cx sp (B.var sp "cir_scriptinfo")
+          C.PUnConstrData 0 "cir: bad ScriptInfo" (fun () -> inner))
+  | None, _ ->
   (* Innermost: purpose-subject / own-ref / datum (need si fields). *)
   (if nd.n_scriptinfo then
      match cx.prog.IR.purpose with
@@ -6510,7 +6621,7 @@ let with_preamble cx sp nd nd_all body =
                (SC.script_info_tag p) "cir: wrong purpose" (fun sifields ->
                  check_arity cx sp sifields arity true
                    "cir: bad purpose payload" (fun () ->
-                     B.let_ sp "cir_si_fields" (B.var sp sifields) inner))));
+                     B.let_ sp "cir_si_fields" (B.var sp sifields) inner)))));
   (* Mint flattening (needs cir_tx_4). *)
   if nd.n_mintflat then
     wrap (fun inner -> bind_mint_flat cx sp (fun () -> inner));
@@ -6534,20 +6645,23 @@ let with_preamble cx sp nd nd_all body =
    if idxs <> [] then
      wrap (fun inner -> bind_txinfo_fields_incremental cx sp idxs inner));
   (* TxInfo split (needs txinfo). *)
-  if any_tx nd_all then
+  if need_tx then
     wrap (fun inner ->
-        split_constr cx sp (B.var sp "cir_txinfo") 0 "cir: bad TxInfo"
+        split_ledger cx sp strict (B.var sp "cir_txinfo") PP.txinfo_tag "cir: bad TxInfo"
           (fun txfields ->
-            B.let_ sp "cir_txinfo_fields" (B.var sp txfields) inner));
+            let bind () = B.let_ sp "cir_txinfo_fields" (B.var sp txfields) inner in
+            if check_tx then check_arity cx sp txfields PP.txinfo_arity true
+              "cir: bad TxInfo arity" bind
+            else bind ()));
   (* ScriptContext triple (always needed: redeemer/scriptinfo/txinfo). *)
   wrap (fun inner ->
-      split_constr cx sp (B.var sp "cir_ctx") 0 "cir: bad ScriptContext"
+      split_ledger cx sp strict (B.var sp "cir_ctx") PP.script_context_tag "cir: bad ScriptContext"
         (fun ctxfields ->
-          take_fields cx sp ctxfields 3 true (fun taken ->
+          take_fields cx sp ctxfields PP.script_context_arity strict (fun taken ->
               match taken with
               | [ txinfo; redeemer; scriptinfo ] ->
                   let inner =
-                    if nd.n_scriptinfo then
+                    if need_si then
                       B.let_ sp "cir_scriptinfo" (B.var sp scriptinfo) inner
                     else inner
                   in
@@ -6557,12 +6671,13 @@ let with_preamble cx sp nd nd_all body =
                     else inner
                   in
                   let inner =
-                    if any_tx nd_all || nd.n_scriptinfo then
+                    if need_tx || nd.n_scriptinfo then
                       B.let_ sp "cir_txinfo" (B.var sp txinfo) inner
                     else inner
                   in
                   inner
               | _ -> fail_l sp "CIR-E-LOWER" "context shape drift")));
+  end;
   (* Typed script params: decode each raw leading binder once, outermost
      (fail closed before any ledger view is touched). *)
   List.iter
@@ -6961,7 +7076,7 @@ let source_map_locs_of prog renamed : BI.source_map_locs =
     output_file = prog.IR.prog_name ^ ".uplc";
   }
 
-let lower_with_locs ?debug_labels prog =
+let lower_with_locs ?debug_labels ?cabol_checks ?(context_free = false) prog =
   match IR.validate prog with
   | Error ds -> Error ds
   | Ok () -> (
@@ -7002,17 +7117,17 @@ let lower_with_locs ?debug_labels prog =
         let core =
           bind_rt_prelude cx sp0 (bind_shared_fns lower_expr cx sp0 body_cps)
         in
-        let full = with_preamble cx sp0 nd_global nd core in
+        let full = with_preamble ?cabol_checks ~context_free cx sp0 nd_global nd core in
         let params = List.map fst prog.IR.script_params @ [ "cir_ctx" ] in
         Ok (B.program ~name:prog.IR.prog_name ~params ~body:full (), cx.bound)
       with Lower_error d -> Error [ d ])
 
-let lower_program ?debug_labels prog =
-  match lower_with_locs ?debug_labels prog with
+let lower_program ?debug_labels ?cabol_checks ?context_free prog =
+  match lower_with_locs ?debug_labels ?cabol_checks ?context_free prog with
   | Error ds -> Error ds
   | Ok (cps, _) -> Ok cps
 
-let compile ?requested_optimization ?params ?debug_labels config prog =
+let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?context_free config prog =
   match IR.validate prog with
   | Error ds -> Error ds
   | Ok () ->
@@ -7049,7 +7164,7 @@ let compile ?requested_optimization ?params ?debug_labels config prog =
               language_version = "1";
             }
           in
-          (match lower_with_locs ?debug_labels prog with
+          (match lower_with_locs ?debug_labels ?cabol_checks ?context_free prog with
           | Error ds -> Error ds
           | Ok (cps, renamed) ->
               let input : BI.t =

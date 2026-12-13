@@ -22,8 +22,7 @@ let to_diag (loc, reason) : D.t =
   D.error ~code:fallback_code
     ~message:
       (Printf.sprintf
-         "CBL-CIR-FALLBACK: %s (construct not yet lowered to Cardano_ir; \
-          compile with --backend=legacy-cps)" reason)
+         "unsupported CABOL construct: %s" reason)
     ~primary ~origin:D.Lowering ~language_id:"cabol" ()
 
 let fresh_counter = ref 0
@@ -7450,7 +7449,7 @@ let ref_inputs_read (ctx : ctx) (reads : string list) : ref_input_sel list =
       | None -> List.mem (upper s.ri_name) reads)
     ctx.ref_inputs
 
-let lower_program ?(source_path = "") (prog : program) :
+let lower_unlocked ?(source_path = "") (prog : program) :
     (IR.program, D.t list) result =
   try
     fresh_counter := 0;
@@ -7699,4 +7698,39 @@ let lower_program ?(source_path = "") (prog : program) :
      | Error diags -> Error diags)
   with Fallback f -> Error [ to_diag f ]
 
+(* Fresh binder names must remain local to one compilation, including
+   concurrent language-server requests. The backend has a separate lock. *)
+let name_lock = Mutex.create ()
+
+let lower_program ?source_path prog =
+  Mutex.lock name_lock;
+  Fun.protect ~finally:(fun () -> Mutex.unlock name_lock) (fun () ->
+    lower_unlocked ?source_path prog)
+
 let lower_and_validate = lower_program
+
+let context_free prog =
+  prog.identification.node.script_purpose = No_context
+  && prog.data.node.linkage_records = []
+
+let lower_cps ~source_path ~policy prog =
+  match lower_program ~source_path prog with
+  | Error ds -> Error ds
+  | Ok ir ->
+      Cabol_backend.Cardano_ir_lower.lower_program ~cabol_checks:policy
+        ~context_free:(context_free prog) ir
+
+let compile ~source_path ~policy (config : Cabol_backend.Backend_config.t) prog =
+  let module Phases = Cabol_common.Phase_timings in
+  match Phases.with_phase Phases.Transform (fun () -> lower_program ~source_path prog) with
+  | Error ds -> Error ds
+  | Ok ir ->
+      let params = List.filter_map
+        (fun (sp : Cabol_backend.Backend_config.script_param) ->
+          Option.map (fun data -> sp.sp_name, data) sp.sp_data)
+        config.script_params in
+      let policy = Cabol_common.Check_policy.with_d2_for_level config.optimization policy in
+      Cabol_backend.Cardano_ir_lower.compile ~requested_optimization:config.optimization
+        ~params ~cabol_checks:policy ~context_free:(context_free prog)
+        ~debug_labels:(Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CIR_LABELS")
+        config ir

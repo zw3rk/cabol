@@ -23,178 +23,70 @@ let validate_for_batch file program =
       then Error "validation failed"
       else require_type_safe program
 
-let compile_cardano_file_cir (opts : compile_options) file output_file program =
+let compile_cardano_file (opts : compile_options) file output_file program =
   let policy =
     Cabol_common.Check_policy.merge ~cli:opts.check_cli
       ~source:program.Cabol_common.Ast.environment.node.check_directives
   in
   Cabol_common.Check_policy.report policy;
-  match Cabol_common.Check_policy.refusal ~route:"cardano-ir" policy with
-  | Some message -> Error ("[CABOL-CHECK-ROUTE] " ^ message)
-  | None ->
-  match Cabol_cir.lower_program ~source_path:file program with
-  | Error diags ->
-      List.iter
-        (fun d ->
-          Printf.eprintf "%s: %s\n" file
-            (Cabol_backend.Diagnostic.to_string d))
-        diags;
-      (match diags with
-       | d :: _ -> Error d.Cabol_backend.Diagnostic.code
-       | [] -> Error "cardano-ir lowering failed")
-  | Ok cir_program ->
-      let base = Cabol_backend.Backend_config.default () in
-      let config : Cabol_backend.Backend_config.t =
-        {
-          base with
-          optimization = opts.optimization_level;
-          pretty = (if opts.source_map then false else not opts.compact);
-          validate_semantics = opts.validate;
-          emit_source_map = opts.source_map;
-          language_id = "cabol";
-        }
-      in
-      (match Cabol_backend.Cardano_ir_lower.compile
-               ~requested_optimization:opts.optimization_level config cir_program with
-       | Error diags ->
-           List.iter
-             (fun d ->
-               Printf.eprintf "%s: %s\n" file
-                 (Cabol_backend.Diagnostic.to_string d))
-             diags;
-           Error "backend compile failed for cardano-ir"
-       | Ok outcome ->
-           List.iter
-             (fun (d : Cabol_backend.Diagnostic.t) ->
-               match d.severity with
-               | Cabol_backend.Diagnostic.Error ->
-                   Printf.eprintf "%s: %s\n" file
-                     (Cabol_backend.Diagnostic.to_string d)
-               | Cabol_backend.Diagnostic.Warning
-               | Cabol_backend.Diagnostic.Info
-               | Cabol_backend.Diagnostic.Hint ->
-                   if opts.verbose then
-                     Printf.eprintf "%s: %s\n" file
-                       (Cabol_backend.Diagnostic.to_string d))
-             outcome.diagnostics;
-           (match outcome.artifacts with
-            | None -> Error (Printf.sprintf "backend compile failed for %s" file)
-            | Some artifacts ->
-                R1_warning.warn_if_always_accept ~file program
-                  artifacts.Cabol_backend.Backend_artifacts.uplc_program;
-                let oc = open_out output_file in
-                output_string oc artifacts.uplc_text;
-                close_out oc;
-                if opts.source_map then begin
-                  match artifacts.source_map_v3 with
-                  | Some map_json ->
-                      let map_file = output_file ^ ".map" in
-                      let moc = open_out map_file in
-                      output_string moc map_json;
-                      close_out moc
-                  | None ->
-                      raise
-                        (Failure
-                           (Printf.sprintf
-                              "source map requested but backend returned none for %s"
-                              file))
-                end;
-                if opts.verbose then Printf.eprintf "Wrote %s\n" output_file;
-                Ok ()))
-
-let compile_cardano_file (opts : compile_options) file output_file program =
-  let cps_prog, synthetic_loc_map =
-    try Cabol_cps.Transform.transform_program_with_locations program with
-    | Cabol_cps.Transform_error.Error
-        (Cabol_cps.Transform_error.LinkageWrite _ as err)
-      | Cabol_cps.Transform_error.Error
-        (Cabol_cps.Transform_error.DuplicateWsLinkage _ as err)
-      | Cabol_cps.Transform_error.Error
-        (Cabol_cps.Transform_error.AmbiguousName _ as err)
-      | Cabol_cps.Transform_error.Error
-        (Cabol_cps.Transform_error.StringRule _ as err) ->
-        (* CBL-57/CBL-61/CBL-77/CBL-63-65 carry their own registered
-         file:line:col: form (Transform_error.to_string); print it
-         bare, exactly as the compile/run/blueprint paths do. *)
-        Printf.eprintf "%s\n" (Cabol_cps.Transform_error.to_string err);
-        raise (Failure "CPS transformation failed")
-    | Cabol_cps.Transform_error.Error err ->
-        Printf.eprintf "CPS transformation error in %s: %s\n" file
-          (Cabol_cps.Transform_error.to_string err);
-        raise (Failure "CPS transformation failed")
-  in
-  let field_info =
-    Cabol_cps.Field_analysis.analyze_program program cps_prog
-  in
-  let source_map_locs =
-    if opts.source_map then
-      Some
-        (Cli_support.build_source_map_locs ~program ~synthetic_loc_map ~output_file)
-    else None
-  in
-  let input : Cabol_backend.Backend_input.t =
-    {
-      program = cps_prog;
-      source_files = [ { path = opts.input_file; content = None } ];
-      field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
-      language_id = "cabol";
-      language_version = "0.0.0";
-      purpose = None;
-      source_map_locs;
-    }
-  in
   let base = Cabol_backend.Backend_config.default () in
   let config : Cabol_backend.Backend_config.t =
     {
       base with
       optimization = opts.optimization_level;
-      (* Batch legacy: single-line layout (pretty=false); compact when
-         --source-map forces compact on the option record. *)
       pretty = (if opts.source_map then false else not opts.compact);
       validate_semantics = opts.validate;
       emit_source_map = opts.source_map;
       language_id = "cabol";
     }
   in
-  let outcome = Cabol_backend.Compile.compile_from_cps config input in
-  List.iter
-    (fun (d : Cabol_backend.Diagnostic.t) ->
-      match d.severity with
-      | Cabol_backend.Diagnostic.Error ->
-          Printf.eprintf "%s: %s\n" file
-            (Cabol_backend.Diagnostic.to_string d)
-      | Cabol_backend.Diagnostic.Warning
-      | Cabol_backend.Diagnostic.Info
-      | Cabol_backend.Diagnostic.Hint ->
-          if opts.verbose then
-            Printf.eprintf "%s: %s\n" file
-              (Cabol_backend.Diagnostic.to_string d))
-    outcome.diagnostics;
-  match outcome.artifacts with
-  | None -> Error (Printf.sprintf "backend compile failed for %s" file)
-  | Some artifacts ->
-      (* ADDENDUM 13(6): the R1 always-accept warning, same as compile. *)
-      R1_warning.warn_if_always_accept ~file program
-        artifacts.Cabol_backend.Backend_artifacts.uplc_program;
-      let oc = open_out output_file in
-      output_string oc artifacts.uplc_text;
-      close_out oc;
-      if opts.source_map then begin
-        match artifacts.source_map_v3 with
-        | Some map_json ->
-            let map_file = output_file ^ ".map" in
-            let moc = open_out map_file in
-            output_string moc map_json;
-            close_out moc
-        | None ->
-            raise
-              (Failure
-                 (Printf.sprintf
-                    "source map requested but backend returned none for %s"
-                    file))
-      end;
-      if opts.verbose then Printf.eprintf "Wrote %s\n" output_file;
-      Ok ()
+  (match Cabol_cir.compile ~source_path:file ~policy config program with
+   | Error diags ->
+       List.iter
+         (fun d ->
+           Printf.eprintf "%s: %s\n" file
+             (Cabol_backend.Diagnostic.to_string d))
+         diags;
+       (match diags with d :: _ -> Error d.Cabol_backend.Diagnostic.code
+        | [] -> Error "Cardano IR compilation failed")
+   | Ok outcome ->
+       List.iter
+         (fun (d : Cabol_backend.Diagnostic.t) ->
+           match d.severity with
+           | Cabol_backend.Diagnostic.Error ->
+               Printf.eprintf "%s: %s\n" file
+                 (Cabol_backend.Diagnostic.to_string d)
+           | Cabol_backend.Diagnostic.Warning
+           | Cabol_backend.Diagnostic.Info
+           | Cabol_backend.Diagnostic.Hint ->
+               if opts.verbose then
+                 Printf.eprintf "%s: %s\n" file
+                   (Cabol_backend.Diagnostic.to_string d))
+         outcome.diagnostics;
+       (match outcome.artifacts with
+        | None -> Error (Printf.sprintf "backend compile failed for %s" file)
+        | Some artifacts ->
+            R1_warning.warn_if_always_accept ~file program
+              artifacts.Cabol_backend.Backend_artifacts.uplc_program;
+            let oc = open_out output_file in
+            output_string oc artifacts.uplc_text;
+            close_out oc;
+            if opts.source_map then begin
+              match artifacts.source_map_v3 with
+              | Some map_json ->
+                  let map_file = output_file ^ ".map" in
+                  let moc = open_out map_file in
+                  output_string moc (Cabol_common.Check_policy.annotate_json map_json policy);
+                  close_out moc
+              | None ->
+                  raise
+                    (Failure
+                       (Printf.sprintf
+                          "source map requested but backend returned none for %s"
+                          file))
+            end;
+            if opts.verbose then Printf.eprintf "Wrote %s\n" output_file;
+            Ok ()))
 
 let compile_midnight_file (opts : compile_options) output_file program =
   let output_dir = midnight_output_dir output_file in
@@ -260,8 +152,6 @@ let compile_file_to (compile_opts : compile_options) file output_file =
                 if opts.midnight_summary_json then
                   Error
                     "MIDNIGHT-SUMMARY-001: --midnight-summary-json requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1"
-                else if opts.backend = Cardano_ir then
-                  compile_cardano_file_cir opts file output_file program
                 else compile_cardano_file opts file output_file program))
     | Error err ->
         Cabol_parser.Parse.print_error err;
@@ -473,7 +363,6 @@ let run_batch opts =
     blaster_prep_fuel = 10000;
     blaster_solver_timeout = 10;
     check_cli = Cabol_common.Check_policy.empty_cli;
-    backend = opts.backend;
   } in
   
   (* Compile each file *)
