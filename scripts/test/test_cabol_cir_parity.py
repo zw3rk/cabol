@@ -153,6 +153,49 @@ def resolve_cli(explicit=None):
     return str(cand) if cand.is_file() else None
 
 
+def resolve_legacy_cli(explicit=None):
+    """Separate legacy-cps reference executable; never the candidate.
+
+    Resolution order: explicit --legacy-cabol, then CABOL_LEGACY_CLI.
+    An explicitly named file must exist and be executable. With
+    neither source set this is a hard error (ValueError): reusing the
+    candidate -- which may no longer have a legacy-cps backend --
+    would silently invalidate every legacy comparison.
+    """
+    if explicit is not None:
+        if not explicit:
+            raise ValueError("empty legacy CABOL CLI (--legacy-cabol)")
+        return _explicit_candidate(
+            str(Path(explicit).absolute()), "legacy CABOL CLI")
+    env = os.environ.get("CABOL_LEGACY_CLI")
+    if env:
+        return _explicit_candidate(env, "legacy CABOL CLI (CABOL_LEGACY_CLI)")
+    raise ValueError(
+        "legacy-cps comparisons require a separate legacy executable: "
+        "pass --legacy-cabol or set CABOL_LEGACY_CLI "
+        "(the candidate is never reused as legacy)")
+
+
+def exe_for_backend(candidate, legacy, backend):
+    """Executable for a route: legacy only from the legacy reference."""
+    if backend == "legacy-cps":
+        if not legacy:
+            raise ValueError(
+                "legacy-cps route requires a separate legacy executable "
+                "(--legacy-cabol or CABOL_LEGACY_CLI)")
+        return legacy
+    return candidate
+
+
+def add_legacy_argument(parser):
+    """Add the shared --legacy-cabol option to an argument parser."""
+    parser.add_argument(
+        "--legacy-cabol", default=None,
+        help="separate reference executable for legacy-cps "
+             "(or set CABOL_LEGACY_CLI)")
+    return parser
+
+
 def unique_work_subdir(base, label):
     """Fresh per-run/per-unit directory: no stale UPLC can be reused."""
     base = Path(base)
@@ -564,6 +607,41 @@ def self_test():
             check(name, "no-error", "ValueError")
         except ValueError:
             pass
+    # Legacy resolution is strict: no candidate reuse, explicit or
+    # CABOL_LEGACY_CLI must name an existing executable.
+    saved_legacy = os.environ.pop("CABOL_LEGACY_CLI", None)
+    try:
+        try:
+            resolve_legacy_cli()
+            check("legacy-unset-strict", "no-error", "ValueError")
+        except ValueError:
+            pass
+        for name, fn in (("legacy-explicit-missing",
+                          lambda: resolve_legacy_cli(
+                              "/nonexistent/definitely-missing-binary-xyz")),
+                         ("legacy-empty", lambda: resolve_legacy_cli(""))):
+            try:
+                fn()
+                check(name, "no-error", "ValueError")
+            except ValueError:
+                pass
+        os.environ["CABOL_LEGACY_CLI"] = "/nonexistent/definitely-missing-binary-xyz"
+        try:
+            resolve_legacy_cli()
+            check("legacy-env-missing", "no-error", "ValueError")
+        except ValueError:
+            pass
+        check("legacy-route-exe", exe_for_backend("cand", "leg", "legacy-cps"), "leg")
+        check("legacy-route-cir", exe_for_backend("cand", "leg", "cardano-ir"), "cand")
+        try:
+            exe_for_backend("cand", None, "legacy-cps")
+            check("legacy-route-none", "no-error", "ValueError")
+        except ValueError:
+            pass
+    finally:
+        os.environ.pop("CABOL_LEGACY_CLI", None)
+        if saved_legacy is not None:
+            os.environ["CABOL_LEGACY_CLI"] = saved_legacy
     # Approved pluc identity wins when nothing is explicit.
     if Path(R.APPROVED_PLUC).is_file():
         saved = os.environ.pop("CABOL_PLUC", None)
@@ -744,13 +822,7 @@ def main():
 
     try:
         cli = resolve_cli(args.cabol)
-        if args.legacy_cabol is None:
-            args.legacy_cabol = cli
-        else:
-            if not args.legacy_cabol:
-                raise ValueError("empty --legacy-cabol")
-            args.legacy_cabol = _explicit_candidate(
-                str(Path(args.legacy_cabol).absolute()), "legacy CABOL CLI")
+        args.legacy_cabol = resolve_legacy_cli(args.legacy_cabol)
         pluc = resolve_pluc(args.pluc)
     except ValueError as e:
         print(f"[cabol-cir-parity] FAIL {e}")

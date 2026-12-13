@@ -27,6 +27,8 @@ sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "scripts" / "cost"))
 
 import contexts as C  # noqa: E402
+sys.path.insert(0, str(REPO / "scripts/test"))
+from test_cabol_cir_parity import add_legacy_argument, exe_for_backend, resolve_legacy_cli  # noqa: E402
 
 APPROVED_PLUC = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
 COPYBOOKS = REPO / "copybooks"
@@ -233,8 +235,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cabol", default=os.environ.get("CABOL_CIR_CLI", ""))
     ap.add_argument("--pluc", default=os.environ.get("CABOL_PLUC", APPROVED_PLUC))
+    add_legacy_argument(ap)
     args = ap.parse_args()
     cli = args.cabol or str(REPO / "_build/default/src/cabol.exe")
+    try:
+        legacy = resolve_legacy_cli(args.legacy_cabol)
+    except ValueError as e:
+        print(f"FAIL {e}")
+        return 1
     pluc = args.pluc
     if not Path(cli).is_file():
         print(f"FAIL cabol CLI not found: {cli}")
@@ -260,7 +268,7 @@ def main():
             for route in ("legacy-cps", "cardano-ir"):
                 for level in (1, 3):
                     uplc = td / f"{name}-{route}-O{level}.uplc"
-                    rc, err = compile_route(cli, route, level, src, uplc)
+                    rc, err = compile_route(exe_for_backend(cli, legacy, route), route, level, src, uplc)
                     if rc != 0:
                         check(f"{name} {route} O{level} compile", err.strip().splitlines()[-1:] and "FAIL", "ok")
                         continue
@@ -283,7 +291,7 @@ def main():
         for route in ("legacy-cps", "cardano-ir"):
             for level in (1, 3):
                 uplc = td / f"real-{route}-O{level}.uplc"
-                rc, err = compile_route(cli, route, level, real, uplc)
+                rc, err = compile_route(exe_for_backend(cli, legacy, route), route, level, real, uplc)
                 if rc != 0:
                     check(f"perform_until_test {route} O{level} compile", "FAIL", "ok")
                     continue

@@ -25,6 +25,8 @@ sys.path.insert(0, str(ROOT / "comparison/v3-bench"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import vectors as V  # noqa: E402
 from cost import contexts as C  # noqa: E402
+sys.path.insert(0, str(ROOT / "scripts/test"))
+from test_cabol_cir_parity import add_legacy_argument, exe_for_backend, resolve_legacy_cli  # noqa: E402
 
 I, B, Constr, Map = C.i, C.b, C.Constr, C.Map
 PAYEE = b"P" * 28
@@ -178,7 +180,7 @@ def category(run):
     return "fault"
 
 
-def check(cli, pluc, directory):
+def check(cli, legacy, pluc, directory):
     src = directory / "geq.cabol"
     src.write_text(SOURCE)
     case_list = [(name, arg(exp, outs), want) for name, exp, outs, want in cases()]
@@ -188,7 +190,7 @@ def check(cli, pluc, directory):
     for backend in ("legacy-cps", "cardano-ir"):
         for level in ("-O1", "-O3"):
             out = directory / f"geq-{backend}{level}.uplc"
-            subprocess.run([cli, "compile", "--backend=" + backend, level,
+            subprocess.run([exe_for_backend(cli, legacy, backend), "compile", "--backend=" + backend, level,
                             src, "-o", out],
                            check=True, timeout=120, capture_output=True)
             for name, rendered, want in case_list:
@@ -208,6 +210,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cabol", default=ROOT / "_build/default/src/cabol.exe")
     parser.add_argument("--pluc", default=shutil.which("pluc") or "pluc")
+    add_legacy_argument(parser)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        check(str(args.cabol), args.pluc, Path(tmp))
+        check(str(args.cabol), resolve_legacy_cli(args.legacy_cabol), args.pluc, Path(tmp))

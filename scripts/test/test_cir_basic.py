@@ -25,7 +25,9 @@ import sys
 import tempfile
 import unittest
 
-from test_cabol_cir_parity import classify_eval, resolve_cli, resolve_pluc
+from test_cabol_cir_parity import (classify_eval, exe_for_backend,
+                                 resolve_cli, resolve_legacy_cli,
+                                 resolve_pluc)
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -228,6 +230,7 @@ class CirBasicTest(unittest.TestCase):
             raise RuntimeError(
                 "cabol CLI or pinned pluc unavailable"
             )
+        cls.legacy_cli = resolve_legacy_cli()
         import cabol_corpus_batteries as B
         import contexts as C
 
@@ -254,7 +257,7 @@ class CirBasicTest(unittest.TestCase):
                 expected = "accept" if expect_accept else "reject"
                 for backend in ("legacy-cps", "cardano-ir"):
                     uplc = self.work / f"{name}.{backend}.uplc"
-                    comp = compile_one(EXE, backend, src, uplc, None)
+                    comp = compile_one(exe_for_backend(EXE, self.legacy_cli, backend), backend, src, uplc, None)
                     combined = comp.stdout + comp.stderr
                     self.assertEqual(
                         comp.returncode, 0, f"{name}/{backend}: {combined[-500:]}"
@@ -273,7 +276,7 @@ class CirBasicTest(unittest.TestCase):
                 self.assertTrue(src.exists(), f"missing {src}")
                 for backend in ("legacy-cps", "cardano-ir"):
                     uplc = self.work / f"{name}.{backend}.uplc"
-                    comp = compile_one(EXE, backend, src, uplc, copybooks)
+                    comp = compile_one(exe_for_backend(EXE, self.legacy_cli, backend), backend, src, uplc, copybooks)
                     combined = comp.stdout + comp.stderr
                     self.assertEqual(
                         comp.returncode, 0,

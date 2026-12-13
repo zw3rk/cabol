@@ -52,6 +52,22 @@ def resolve_explicit(value, label):
     return p
 
 
+def resolve_legacy(explicit):
+    """Separate legacy-cps executable (--legacy-cabol/CABOL_LEGACY_CLI).
+
+    Strict: the candidate is never reused as legacy.
+    """
+    if explicit is not None:
+        return resolve_explicit(explicit, "legacy CABOL CLI").absolute()
+    env = os.environ.get("CABOL_LEGACY_CLI")
+    if env:
+        return resolve_explicit(Path(env), "legacy CABOL CLI (CABOL_LEGACY_CLI)").absolute()
+    raise SystemExit(
+        "legacy-cps comparison requires a separate legacy executable: "
+        "pass --legacy-cabol or set CABOL_LEGACY_CLI "
+        "(the candidate is never reused as legacy)")
+
+
 def default_cabol():
     cand = REPO / "_build/default/src/cabol.exe"
     if cand.is_file() and os.access(cand, os.X_OK):
@@ -211,6 +227,17 @@ def self_test():
     assert not within_budget({"flat_bytes": None, "cpu": 1})
     arg = first_bid_arg()
     assert arg.startswith("(con data (Constr 0 ["), arg[:80]
+    saved = os.environ.pop("CABOL_LEGACY_CLI", None)
+    try:
+        try:
+            resolve_legacy(None)
+            raise AssertionError("legacy-unset must be strict")
+        except SystemExit:
+            pass
+        assert resolve_legacy(Path(sys.executable)).is_file()
+    finally:
+        if saved is not None:
+            os.environ["CABOL_LEGACY_CLI"] = saved
     print("[cir-profile] self-test ok")
     return 0
 
@@ -219,7 +246,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cabol", default=None)
     ap.add_argument("--legacy-cabol", type=Path,
-                    help="separate reference executable for legacy-cps")
+                    help="separate reference executable for legacy-cps "
+                         "(or set CABOL_LEGACY_CLI)")
     ap.add_argument("--pluc", default=None)
     ap.add_argument("--source", default=str(DEFAULT_SOURCE))
     ap.add_argument("--opt", default="O3")
@@ -234,8 +262,7 @@ def main(argv=None):
     if args.self_test:
         return self_test()
     cabol = resolve_explicit(args.cabol, "cabol") or default_cabol()
-    legacy = (resolve_explicit(args.legacy_cabol, "legacy CABOL CLI").absolute()
-              if args.legacy_cabol is not None else cabol)
+    legacy = resolve_legacy(args.legacy_cabol)
     pluc = default_pluc(args.pluc)
     source = Path(args.source)
     if args.check_budget and (source.resolve() != DEFAULT_SOURCE.resolve()

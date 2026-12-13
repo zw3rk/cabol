@@ -30,6 +30,8 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "scripts" / "cost"))
 sys.path.insert(0, str(REPO / "comparison" / "v3-bench"))
+sys.path.insert(0, str(REPO / "scripts/test"))
+from test_cabol_cir_parity import add_legacy_argument, exe_for_backend, resolve_legacy_cli  # noqa: E402
 
 HEADER = """IDENTIFICATION DIVISION.
 CONTRACT-ID. CIR-MATH-TEST.
@@ -179,6 +181,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cabol", default=str(REPO / "_build/default/src/cabol.exe"))
     ap.add_argument("--pluc", default=shutil.which("pluc") or "pluc")
+    add_legacy_argument(ap)
     args = ap.parse_args()
 
     import cabol_corpus_batteries as B  # noqa: E402
@@ -186,6 +189,11 @@ def main():
 
     ctx_arg = C.render_arg(B.BATTERIES["CU-212-pebble-two-party-escrow"][0]["ctx"])
     cabol = pathlib.Path(args.cabol)
+    try:
+        legacy = resolve_legacy_cli(args.legacy_cabol)
+    except ValueError as e:
+        print(f"FAIL {e}")
+        return 1
     if not cabol.exists():
         print(f"FAIL cabol binary missing: {cabol}")
         return 1
@@ -201,7 +209,7 @@ def main():
                 uplc = work / f"{name}.{backend}.uplc"
                 try:
                     comp = run(
-                        [str(cabol), "compile", f"--backend={backend}",
+                        [str(exe_for_backend(cabol, legacy, backend)), "compile", f"--backend={backend}",
                          "-o", str(uplc), str(src)],
                         timeout=180,
                     )

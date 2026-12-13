@@ -25,7 +25,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_cabol_cir_parity import classify_eval, resolve_cli, resolve_pluc
+from test_cabol_cir_parity import (add_legacy_argument, classify_eval,
+                                 exe_for_backend, resolve_cli,
+                                 resolve_legacy_cli, resolve_pluc)
 
 REPO = Path(__file__).resolve().parents[2]
 CONTRACTS = REPO / "test" / "contracts"
@@ -128,14 +130,20 @@ AUTH_HASH = bytes.fromhex("a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c
 
 class CirDeepTest(unittest.TestCase):
     exe = None
+    legacy_cli = None
     pluc = None
+
+    @classmethod
+    def setUpClass(cls):
+        if cls.legacy_cli is None:
+            cls.legacy_cli = resolve_legacy_cli()
 
     def compile(self, name, backend):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         out = Path(td.name) / "out.uplc"
         r = subprocess.run(
-            [str(self.exe), "compile", f"--backend={backend}", "-O1",
+            [str(exe_for_backend(self.exe, self.legacy_cli, backend)), "compile", f"--backend={backend}", "-O1",
              "-I", str(COPYBOOKS), str(CONTRACTS / name), "-o", str(out)],
             capture_output=True, text=True, timeout=120)
         return r.returncode, r.stdout + r.stderr, out
@@ -228,8 +236,13 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", default=None)
     ap.add_argument("--pluc", default=None)
+    add_legacy_argument(ap)
     args, rest = ap.parse_known_args()
     CirDeepTest.exe = resolve_cli(args.exe or os.environ.get("CABOL_EXE"))
+    try:
+        CirDeepTest.legacy_cli = resolve_legacy_cli(args.legacy_cabol)
+    except ValueError as e:
+        raise RuntimeError(str(e)) from e
     CirDeepTest.pluc = resolve_pluc(args.pluc)
     if not CirDeepTest.exe or not CirDeepTest.pluc:
         raise RuntimeError("cabol CLI or pinned pluc unavailable")

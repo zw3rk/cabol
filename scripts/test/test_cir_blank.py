@@ -26,7 +26,9 @@ import sys
 import tempfile
 
 
-from test_cabol_cir_parity import classify_eval, resolve_cli, resolve_pluc
+from test_cabol_cir_parity import (add_legacy_argument, classify_eval,
+                                 exe_for_backend, resolve_cli,
+                                 resolve_legacy_cli, resolve_pluc)
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "comparison" / "v3-bench"))
@@ -150,9 +152,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cabol")
     ap.add_argument("--pluc")
+    add_legacy_argument(ap)
     args = ap.parse_args()
     pluc = resolve_pluc(args.pluc)
     cabol = resolve_cli(args.cabol)
+    try:
+        legacy = resolve_legacy_cli(args.legacy_cabol)
+    except ValueError as e:
+        print(f"FAIL {e}")
+        return 1
     if not cabol or not pluc:
         print(f"FAIL cabol={cabol} pluc={pluc}")
         return 1
@@ -174,7 +182,7 @@ def main():
             compiled = {}
             for backend in ("legacy-cps", "cardano-ir"):
                 out, _ = compile_one(
-                    cabol, backend, src, work / f"ws{flag}.{backend}.uplc")
+                    exe_for_backend(cabol, legacy, backend), backend, src, work / f"ws{flag}.{backend}.uplc")
                 compiled[backend] = out
             for (name, cflag, state, amount, action, expect_accept) in CASES:
                 if cflag != flag:
@@ -199,7 +207,7 @@ def main():
             src.write_text(text)
             for backend in ("legacy-cps", "cardano-ir"):
                 out, comp_text = compile_one(
-                    cabol, backend, src, work / f"{name}.{backend}.uplc")
+                    exe_for_backend(cabol, legacy, backend), backend, src, work / f"{name}.{backend}.uplc")
                 needle = ("ambiguous condition-name" if name.startswith("amb")
                           else "unknown condition-name")
                 ok = out is None and (backend == "legacy-cps" or needle in comp_text)
@@ -207,13 +215,13 @@ def main():
 
         for name in CORPUS:
             src = REPO / "test" / "contracts" / f"{name}.cabol"
-            legacy, _ = compile_one(
-                cabol, "legacy-cps", src, work / f"{name}.legacy.uplc")
+            legacy_out, _ = compile_one(
+                exe_for_backend(cabol, legacy, "legacy-cps"), "legacy-cps", src, work / f"{name}.legacy.uplc")
             cir, _ = compile_one(
                 cabol, "cardano-ir", src, work / f"{name}.cir.uplc")
-            ok = legacy is not None and cir is not None
+            ok = legacy_out is not None and cir is not None
             check(f"corpus-{name}", ok,
-                  f"legacy={'ok' if legacy else 'fail'} "
+                  f"legacy={'ok' if legacy_out else 'fail'} "
                   f"cir={'ok' if cir else 'fallback'}")
 
     print(f"failures={failures}")

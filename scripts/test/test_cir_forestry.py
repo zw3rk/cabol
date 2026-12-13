@@ -6,6 +6,7 @@ root must also allow membership, deletion and update with a valid proof.
 This separate deployment does not alter the registered battery denominator.
 """
 
+import argparse
 import json
 import tempfile
 from pathlib import Path
@@ -46,6 +47,10 @@ def cases():
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parity.add_legacy_argument(ap)
+    args = ap.parse_args()
+    legacy = parity.resolve_legacy_cli(args.legacy_cabol)
     cli = parity.resolve_cli()
     pluc = parity.resolve_pluc()
     if not cli or not pluc:
@@ -60,7 +65,8 @@ def main():
         parity.compare_program(
             gate, cli, pluc, Path(work), "forestry:two-leaf",
             parity.CORPUS / UNIT / (UNIT + ".cabol"), vectors, levels,
-            params, 1500, 120, fallback_is_error=True, max_flat_bytes=16384)
+            params, 1500, 120, fallback_is_error=True, max_flat_bytes=16384,
+            legacy_cli=legacy)
     print(gate.summary())
     return int(bool(gate.failures) or gate.compared != len(levels) * len(vectors))
 

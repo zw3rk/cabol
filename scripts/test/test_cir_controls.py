@@ -23,7 +23,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_cabol_cir_parity import classify_eval, resolve_cli, resolve_pluc
+from test_cabol_cir_parity import (classify_eval, exe_for_backend,
+                                 resolve_cli, resolve_legacy_cli,
+                                 resolve_pluc)
 
 REPO = Path(__file__).resolve().parents[2]
 CLI = resolve_cli()
@@ -101,7 +103,8 @@ def verdict_if(cond):
 
 def compile_route(route, source, out, extra_args=()):
     out.unlink(missing_ok=True)
-    cmd = [str(CLI), "compile", "--backend=" + route, *extra_args, str(source), "-o", str(out)]
+    exe = exe_for_backend(CLI, resolve_legacy_cli() if route == "legacy-cps" else None, route)
+    cmd = [str(exe), "compile", "--backend=" + route, *extra_args, str(source), "-o", str(out)]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
     except subprocess.TimeoutExpired:
@@ -281,5 +284,10 @@ if __name__ == "__main__":
         sys.exit(2)
     if not PLUC or not Path(PLUC).is_file():
         print(f"pluc not found ({PLUC}); set CABOL_PLUC", file=sys.stderr)
+        sys.exit(2)
+    try:
+        resolve_legacy_cli()
+    except ValueError as e:
+        print(f"legacy CLI not found: {e}", file=sys.stderr)
         sys.exit(2)
     unittest.main(verbosity=1)

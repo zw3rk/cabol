@@ -199,6 +199,7 @@ class CirSumsTest(unittest.TestCase):
             raise unittest.SkipTest("cabol CLI not found; build src/cabol.exe")
         if not PLUC:
             raise unittest.SkipTest("pinned pluc not found")
+        cls.legacy_cli = parity.resolve_legacy_cli()
         cls.tmp = Path(tempfile.mkdtemp(prefix="cir-sums-"))
         cls.counter = 0
 
@@ -209,7 +210,7 @@ class CirSumsTest(unittest.TestCase):
         units = {}
         for route in ("legacy-cps", "cardano-ir"):
             uplc = self.tmp / f"{name}-{self.counter}.{route}.uplc"
-            cls, diag = parity.compile_route(CLI, route, "default", src,
+            cls, diag = parity.compile_route(parity.exe_for_backend(CLI, self.legacy_cli, route), route, "default", src,
                                              uplc, None, 180)
             units[route] = (cls, uplc, diag)
         return units

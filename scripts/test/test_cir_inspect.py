@@ -27,6 +27,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 CONTRACTS = REPO / "test" / "contracts"
+sys.path.insert(0, str(REPO / "scripts" / "test"))
+from test_cabol_cir_parity import add_legacy_argument, exe_for_backend, resolve_legacy_cli  # noqa: E402
 
 
 def find_exe(explicit):
@@ -71,12 +73,18 @@ HEADER = """\
 
 class CirInspectTest(unittest.TestCase):
     exe = None
+    legacy_cli = None
+
+    @classmethod
+    def setUpClass(cls):
+        if cls.legacy_cli is None:
+            cls.legacy_cli = resolve_legacy_cli()
 
     def compile(self, path: Path, backend: str):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "out.uplc"
             r = subprocess.run(
-                [str(self.exe), "compile", f"--backend={backend}", "-o", str(out), str(path)],
+                [str(exe_for_backend(self.exe, self.legacy_cli, backend)), "compile", f"--backend={backend}", "-o", str(out), str(path)],
                 capture_output=True, text=True, timeout=300,
             )
             return r.returncode, r.stdout + r.stderr
@@ -225,6 +233,11 @@ class CirInspectTest(unittest.TestCase):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", default=None)
+    add_legacy_argument(ap)
     args, rest = ap.parse_known_args()
     CirInspectTest.exe = find_exe(args.exe)
+    try:
+        CirInspectTest.legacy_cli = resolve_legacy_cli(args.legacy_cabol)
+    except ValueError as e:
+        ap.error(str(e))
     unittest.main(argv=[sys.argv[0]] + rest, verbosity=2)

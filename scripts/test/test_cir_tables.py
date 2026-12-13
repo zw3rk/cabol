@@ -20,6 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "comparison/v3-bench"))
 import vectors as V
+sys.path.insert(0, str(ROOT / "scripts/test"))
+from test_cabol_cir_parity import add_legacy_argument, exe_for_backend, resolve_legacy_cli  # noqa: E402
 from cost import contexts as C
 
 HEADER = """       IDENTIFICATION DIVISION.
@@ -235,8 +237,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cabol", default=ROOT / "_build/default/src/cabol.exe")
     parser.add_argument("--pluc", default=None)
+    add_legacy_argument(parser)
     args = parser.parse_args()
     exe = str(args.cabol)
+    try:
+        legacy = resolve_legacy_cli(args.legacy_cabol)
+    except ValueError as e:
+        raise SystemExit(f"FAIL {e}")
     if not Path(exe).exists():
         raise SystemExit(f"FAIL need cabol exe at {exe} (build src/cabol.exe)")
     pluc = args.pluc or shutil.which("pluc")
@@ -254,7 +261,7 @@ def main():
         for name, src_text, datum, expected in cases():
             a = arg(datum)
             for backend in ("legacy-cps", "cardano-ir"):
-                run, out = compile_backend(exe, backend, src_text,
+                run, out = compile_backend(exe_for_backend(exe, legacy, backend), backend, src_text,
                                            directory, name)
                 if run.returncode != 0 or not out.exists():
                     raise RuntimeError(

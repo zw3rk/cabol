@@ -83,6 +83,7 @@ class RefInputParity(unittest.TestCase):
     def setUpClass(cls):
         if not CLI or not PLUC:
             raise RuntimeError("cabol CLI or pinned pluc unavailable")
+        cls.legacy_cli = parity.resolve_legacy_cli()
         tmp = tempfile.TemporaryDirectory(prefix="cir-refs-")
         cls.addClassCleanup(tmp.cleanup)
         cls.tmp = Path(tmp.name)
@@ -94,7 +95,7 @@ class RefInputParity(unittest.TestCase):
             for route in ("legacy-cps", "cardano-ir"):
                 out = cls.tmp / f"{name}.{route}.uplc"
                 status, diags = parity.compile_route(
-                    CLI, route, "1", CONTRACTS / f"{name}.cabol", out, None, 90)
+                    parity.exe_for_backend(CLI, cls.legacy_cli, route), route, "1", CONTRACTS / f"{name}.cabol", out, None, 90)
                 if status != "ok":
                     raise AssertionError(f"{name} {route}: {diags}")
                 cls.uplc[(name, route)] = out

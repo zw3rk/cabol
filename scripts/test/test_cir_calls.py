@@ -169,6 +169,7 @@ class CirCallsTest(unittest.TestCase):
             raise AssertionError("cabol CLI not found; build src/cabol.exe")
         if not PLUC:
             raise AssertionError("pinned pluc not found")
+        cls.legacy_cli = parity.resolve_legacy_cli()
         tmp = tempfile.TemporaryDirectory(prefix="cir-calls-")
         cls.addClassCleanup(tmp.cleanup)
         cls.tmp = Path(tmp.name)
@@ -184,7 +185,7 @@ class CirCallsTest(unittest.TestCase):
         for route in ("legacy-cps", "cardano-ir"):
             uplc = self.tmp / f"{name}-{self.counter}.{route}.uplc"
             cls_, diag = parity.compile_route(
-                CLI, route, "default", src, uplc, None, 180)
+                parity.exe_for_backend(CLI, self.legacy_cli, route), route, "default", src, uplc, None, 180)
             units[route] = (cls_, uplc, diag)
         return units
 
@@ -195,7 +196,7 @@ class CirCallsTest(unittest.TestCase):
         for route in ("legacy-cps", "cardano-ir"):
             uplc = self.tmp / f"{name}-{self.counter}.{route}.uplc"
             cls_, diag = parity.compile_route(
-                CLI, route, "default", src, uplc, None, 180)
+                parity.exe_for_backend(CLI, self.legacy_cli, route), route, "default", src, uplc, None, 180)
             units[route] = (cls_, uplc, diag)
         return units
 

@@ -10,6 +10,8 @@ sys.path.insert(0, str(ROOT / "comparison/v3-bench"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import vectors as V
 from cost import contexts as C
+sys.path.insert(0, str(ROOT / "scripts/test"))
+from test_cabol_cir_parity import add_legacy_argument, exe_for_backend, resolve_legacy_cli  # noqa: E402
 
 
 def argument(lo, hi, mint=None):
@@ -275,7 +277,7 @@ def sources(template):
     yield "dead-result", prefix, body, [(inputs[0][0], False)]
 
 
-def check(cli, directory):
+def check(cli, legacy, directory):
     template = (ROOT / "test/contracts/perform_post_loop_test.cabol").read_text()
     count = 0
     for name, prefix, body, contexts in sources(template):
@@ -285,7 +287,7 @@ def check(cli, directory):
         for backend in ("legacy-cps", "cardano-ir"):
             for level in ("-O1", "-O3"):
                 out = directory / f"{name}-{backend}{level}.uplc"
-                subprocess.run([cli, "compile", "--backend=" + backend, level,
+                subprocess.run([exe_for_backend(cli, legacy, backend), "compile", "--backend=" + backend, level,
                                 src, "-o", out], check=True, timeout=30)
                 for index, (arg, accept) in enumerate(contexts):
                     run = subprocess.run(["pluc", "--timeout", "20", out, "--arg",
@@ -303,5 +305,11 @@ def check(cli, directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cabol", default=ROOT / "_build/default/src/cabol.exe")
+    add_legacy_argument(parser)
+    args = parser.parse_args()
+    try:
+        legacy = resolve_legacy_cli(args.legacy_cabol)
+    except ValueError as e:
+        parser.error(str(e))
     with tempfile.TemporaryDirectory() as tmp:
-        check(parser.parse_args().cabol, Path(tmp))
+        check(args.cabol, legacy, Path(tmp))

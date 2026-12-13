@@ -20,6 +20,8 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts/test"))
+from test_cabol_cir_parity import add_legacy_argument, resolve_legacy_cli  # noqa: E402
 
 HEADER = """       IDENTIFICATION DIVISION.
        CONTRACT-ID. CIR-EXITS-TEST.
@@ -203,7 +205,13 @@ def main() -> int:
         default=str(REPO / "_build/default/src/cabol.exe"),
         help="public CLI (default: _build/default/src/cabol.exe)",
     )
+    add_legacy_argument(ap)
     args = ap.parse_args()
+    try:
+        legacy_cli = resolve_legacy_cli(args.legacy_cabol)
+    except ValueError as e:
+        print(f"FAIL {e}")
+        return 1
     cli = args.cabol
     if not Path(cli).exists():
         alt = REPO / "src/cabol.exe"
@@ -219,7 +227,7 @@ def main() -> int:
         for name, body, expected in PROBES:
             src = work / f"{name}.cabol"
             src.write_text(HEADER + body + "       END CONTRACT CIR-EXITS-TEST.\n")
-            legacy = verdict(cli, "legacy-cps", src, work, name)
+            legacy = verdict(legacy_cli, "legacy-cps", src, work, name)
             cir = verdict(cli, "cardano-ir", src, work, name)
             ok = legacy == expected and cir == expected
             status = "ok" if ok else "FAIL"

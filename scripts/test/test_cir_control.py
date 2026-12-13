@@ -30,6 +30,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts" / "cost"))
 import contexts as C  # noqa: E402
+sys.path.insert(0, str(REPO / "scripts" / "test"))
+from test_cabol_cir_parity import exe_for_backend, resolve_legacy_cli  # noqa: E402
 
 
 def resolve_cli() -> Path:
@@ -391,7 +393,8 @@ def run(cmd, timeout=60):
 
 def compile_route(route, source: Path, out: Path):
     out.unlink(missing_ok=True)
-    rc, _so, err = run([str(CLI), "compile", "--backend=" + route,
+    exe = exe_for_backend(CLI, resolve_legacy_cli() if route == "legacy-cps" else None, route)
+    rc, _so, err = run([str(exe), "compile", "--backend=" + route,
                         str(source), "-o", str(out)])
     if rc != 0:
         return ("fallback" if "CBL-CIR-FALLBACK" in err else "compile_error"), err
@@ -492,5 +495,10 @@ if __name__ == "__main__":
         sys.exit(2)
     if not PLUC or not Path(PLUC).is_file():
         print(f"pluc not found ({PLUC}); set CABOL_PLUC", file=sys.stderr)
+        sys.exit(2)
+    try:
+        resolve_legacy_cli()
+    except ValueError as e:
+        print(f"legacy CLI not found: {e}", file=sys.stderr)
         sys.exit(2)
     unittest.main(verbosity=1)

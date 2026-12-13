@@ -21,6 +21,8 @@ sys.path.insert(0, str(ROOT / "comparison/v3-bench"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import vectors as V  # noqa: E402
 from cost import contexts as C  # noqa: E402
+sys.path.insert(0, str(ROOT / "scripts/test"))
+from test_cabol_cir_parity import add_legacy_argument, exe_for_backend, resolve_legacy_cli  # noqa: E402
 
 PARTNER = b"\xab" * 28
 OTHER = b"\xcd" * 28
@@ -202,7 +204,7 @@ def compile_one(cli, backend, level, src, out):
         text=True, capture_output=True, timeout=120)
 
 
-def check(cli, pluc, directory):
+def check(cli, legacy, pluc, directory):
     count = 0
     text = TEMPLATE.format(hash_hex=(b"\xab" * 28).hex(), body="{body}")
     for name, body, contexts in cases():
@@ -211,7 +213,7 @@ def check(cli, pluc, directory):
         for backend in ("legacy-cps", "cardano-ir"):
             for level in ("-O1", "-O3"):
                 out = directory / f"{name}-{backend}{level}.uplc"
-                r = compile_one(cli, backend, level, src, out)
+                r = compile_one(exe_for_backend(cli, legacy, backend), backend, level, src, out)
                 if r.returncode != 0:
                     raise RuntimeError(
                         f"{out.name} compile failed: {r.stderr.strip()[:400]}")
@@ -230,7 +232,7 @@ def check(cli, pluc, directory):
         src.write_text(text.replace("{body}", body))
         for backend in ("legacy-cps", "cardano-ir"):
             out = directory / f"{name}-{backend}.uplc"
-            r = compile_one(cli, backend, "-O1", src, out)
+            r = compile_one(exe_for_backend(cli, legacy, backend), backend, "-O1", src, out)
             if r.returncode == 0:
                 raise RuntimeError(f"{name} {backend} compiled, expected refusal")
             count += 1
@@ -241,6 +243,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cabol", default=ROOT / "_build/default/src/cabol.exe")
     parser.add_argument("--pluc", default=os.environ.get("CABOL_PLUC", "pluc"))
+    add_legacy_argument(parser)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        check(args.cabol, args.pluc, Path(tmp))
+        check(args.cabol, resolve_legacy_cli(args.legacy_cabol), args.pluc, Path(tmp))
