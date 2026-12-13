@@ -2560,7 +2560,9 @@ let build_ctx (prog : program) (source_path : string) : ctx =
   let tw_of nm =
     match List.assoc_opt nm tw_tbl with Some w -> w | None -> []
   in
-  let default_budget = 512 in
+  (* Expanded source statements, not CPS nodes. Large repeated
+     bodies duplicate their nested continuations before UPLC folding. *)
+  let default_budget = 16 in
   let perform_budget =
     match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_PERFORM_CALL_BUDGET" with
     | Some s -> (

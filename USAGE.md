@@ -3630,7 +3630,7 @@ CABOL_PHASE_TIMINGS=1 cabol compile mycontract.cabol -O 3 -o out.uplc
 # PERFORM diagnostics (default off, output unchanged):
 # one stderr line per paragraph (PERFORM sites, pasted CPS size)
 CABOL_DEBUG_PERFORM_SIZES=1 cabol compile mycontract.cabol -o out.uplc
-# test-only: replace the hybrid-PERFORM size budget S (n=0 forces every
+# Replace the default budget of 16 expanded source statements (0 forces every
 # paragraph reached from 2+ sites into a shared function). The budget S
 # still governs non-cyclic sharing only: paragraphs in a PERFORM cycle
 # always lower through shared call/return (one fix per cycle, depth
