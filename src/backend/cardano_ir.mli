@@ -89,12 +89,18 @@ type binop =
   | BlsMillerLoop  (** [TBlsG1] × [TBlsG2] → [TBlsMlResult]. *)
   | BlsMulMlResult  (** [TBlsMlResult] × [TBlsMlResult] → [TBlsMlResult]. *)
   | BlsFinalVerify  (** [TBlsMlResult] × [TBlsMlResult] → [TBool]. *)
+  | AppendString  (** String payload (bytes at IR level) concatenation. *)
+  | EqualsString  (** String payload equality → [TBool]. *)
+  | ChooseUnit  (** [(unit, v)]: [TUnit] × α → α ([chooseUnit]). *)
 
 (** Pure unary operators. *)
 type unop =
   | Neg | Not
   | ByteLength
   | ComplementBytes
+  | EncodeUtf8  (** String payload → [TBytes] ([encodeUtf8]). *)
+  | DecodeUtf8  (** [TBytes] → string payload ([decodeUtf8]). *)
+  | MkNilPairData  (** [TUnit] → empty pair-data list ([mkNilPairData]). *)
   | Sha2_256 | Sha3_256 | Blake2b_256 | Blake2b_224 | Keccak_256
   | Ripemd160  (** [TBytes] (20-byte digest); argument bytes-like. *)
   | CountSetBits  (** Population count; bytes-like argument, [TInt]. *)

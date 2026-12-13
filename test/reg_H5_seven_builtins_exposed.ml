@@ -117,6 +117,29 @@ let exposes_builtin call_line builtin _ =
     (contains arts.Cabol_backend.Backend_artifacts.uplc_text
        ("builtin " ^ builtin))
 
+let test_string_semantics _ =
+  let arts = compile (program {|
+        CALL "decode-utf8" USING WS-BYTES RETURNING WS-STR.
+        CALL "append-string" USING WS-STR WS-STR RETURNING WS-JOIN.
+        CALL "encode-utf8" USING WS-JOIN RETURNING WS-BACK.
+        IF WS-BACK IS NOT EQUAL TO "abcabc"
+            REJECT BECAUSE "UTF-8 round trip changed the payload"
+        END-IF.
+        CALL "equals-string" USING WS-STR WS-BYTES RETURNING WS-EQ.
+        IF WS-EQ IS NOT EQUAL TO "1"
+            REJECT BECAUSE "equal strings differ"
+        END-IF.
+        CALL "equals-string" USING WS-STR WS-JOIN RETURNING WS-EQ.
+        IF WS-EQ IS EQUAL TO "1"
+            REJECT BECAUSE "different strings compare equal"
+        END-IF.
+  |}) in
+  let sc = Cabol_kernel.Sc_fixture.to_script_context_data
+      (Cabol_kernel.Sc_fixture.c01_accept_fixture ()) in
+  match Eval.evaluate_validator_with_data arts sc with
+  | Eval.Success _ -> ()
+  | other -> assert_failure (Eval.string_of_outcome other)
+
 let test_choose_unit_semantics _ =
   let src =
     Printf.sprintf
@@ -193,6 +216,7 @@ let () =
   run_test_tt_main
     ("reg-h5-seven-builtins-exposed"
     >::: [
+           "strings round trip through UTF-8" >:: test_string_semantics;
            "append-string lowers to appendString"
            >:: exposes_builtin
                  {|

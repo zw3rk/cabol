@@ -3374,7 +3374,12 @@ let as_int_value (v : oval) (target_scale : int) (loc : Ast.loc) : IR.expr =
         rescale_int
           (IR.EBinop (IR.ByteStringToInteger, IR.EBool (true, sp), v.oexpr, sp))
           v.oscale target_scale sp
-  end else fallback loc "non-integer value in integer position"
+  end else if v.oty = IR.TOpaqueData then
+    (* A Data-valued operand (LINKAGE field or OCCURS element read as
+       raw Data) at an integer position unwraps with [unIData],
+       exactly like the typed LINKAGE reads. *)
+    rescale_int (IR.EUnop (IR.UnIData, v.oexpr, sp)) 0 target_scale sp
+  else fallback loc "non-integer value in integer position"
 
 let nth_list (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
     (elem_ty : IR.ty) (result_ty : IR.ty) (msg : string) : IR.expr =
@@ -3442,6 +3447,21 @@ let as_bytes_expr (sp : IR.span) (v : oval) : IR.expr =
           IR.EInt (Z.of_int 28, sp),
           rescale_int v.oexpr v.oscale 0 sp, sp )
   | _ -> v.oexpr
+
+(* A Boolean-position operand: a genuine [TBool] passes through; an
+   integer-carrying item (a numeric PIC holding TRUE/FALSE via MOVE)
+   coerces by non-zero test — the checker's UNKNOWN kind for data
+   items means the runtime representation decides, exactly as the
+   legacy untyped store did. A Data operand unwraps [unIData] first. *)
+let as_bool_value (v : oval) (loc : Ast.loc) : IR.expr =
+  let sp = sp_of loc in
+  match v.oty with
+  | IR.TBool -> v.oexpr
+  | t when IR.is_int_like t ->
+      IR.EBinop (IR.Neq, rescale_int v.oexpr v.oscale 0 sp, IR.EInt (Z.zero, sp), sp)
+  | IR.TOpaqueData ->
+      IR.EBinop (IR.Neq, IR.EUnop (IR.UnIData, v.oexpr, sp), IR.EInt (Z.zero, sp), sp)
+  | _ -> fallback loc "non-Boolean value in Boolean position"
 
 (* ------------------------------------------------------------------ *)
 (* SSA statement layer (pascard-style): mutable WORKING-STORAGE       *)
@@ -3910,8 +3930,19 @@ and function_value (env : env) (fname : string) (args : operand list)
           let vb = operand_value env b loc in
           if IR.is_bytes_like va.oty && IR.is_bytes_like vb.oty then
             { oexpr = IR.EBinop (IR.Eq, va.oexpr, vb.oexpr, sp); oty = IR.TBool; oscale = 0 }
+          else if va.oty = IR.TOpaqueData && vb.oty = IR.TOpaqueData then
+            { oexpr = IR.EBinop (IR.Eq, va.oexpr, vb.oexpr, sp); oty = IR.TBool; oscale = 0 }
+          else if va.oty = IR.TOpaqueData || vb.oty = IR.TOpaqueData then
+            { oexpr = IR.EBinop (IR.Eq, as_bytes_expr sp va, as_bytes_expr sp vb, sp); oty = IR.TBool; oscale = 0 }
           else fallback loc "EQUALS-BYTES on non-bytes operands"
       | _ -> fallback loc "EQUALS-BYTES arity")
+  | "LESS-THAN-EQUALS-BYTESTRING" -> (
+      match args with
+      | [ a; b ] ->
+          let va = operand_value env a loc in
+          let vb = operand_value env b loc in
+          { oexpr = IR.EBinop (IR.Lte, as_bytes_expr sp va, as_bytes_expr sp vb, sp); oty = IR.TBool; oscale = 0 }
+      | _ -> fallback loc "LESS-THAN-EQUALS-BYTESTRING arity")
   | "B-DATA" ->
       (match args with
        | [ a ] ->
@@ -4038,15 +4069,50 @@ and function_value (env : env) (fname : string) (args : operand list)
            { oexpr = IR.EBinop (bop, as_int_value va 0 loc, as_int_value vb 0 loc, sp);
              oty = IR.TBool; oscale = 0 }
        | _ -> fallback loc (Printf.sprintf "%s arity" (upper iname)))
-  | "BYTESTRING-TO-INTEGER" ->
+  | "BYTESTRING-TO-INTEGER" -> intrinsic_value env fname args loc
+  | ("BYTESTRING-XOR" | "BYTESTRING-AND" | "BYTESTRING-OR") as gname ->
+      (* Canonical GB spellings: equal-length guard, fail-closed.
+         A statically-known length mismatch is a located refusal at
+         the statement; otherwise the guard travels in the IR and
+         rejects at runtime with the named message. The legacy
+         [XOR/AND/OR-BYTESTRING] spellings below keep the raw
+         lowering with no guard (additive-only pin). *)
       (match args with
-       | [ flag; bs ] ->
-           let vf = operand_value env flag loc and vb = operand_value env bs loc in
-           if IR.is_bytes_like vb.oty then
-             { oexpr = IR.EBinop (IR.ByteStringToInteger, vf.oexpr, as_bytes_expr sp vb, sp);
-               oty = IR.TInt; oscale = 0 }
-           else fallback loc "BYTESTRING-TO-INTEGER on a non-bytes operand"
-       | _ -> fallback loc "BYTESTRING-TO-INTEGER arity")
+       | [ _flag; a; b ] ->
+           let va = operand_value env a loc and vb = operand_value env b loc in
+           let ea = as_bytes_expr sp va and eb = as_bytes_expr sp vb in
+           let static_len = function IR.EBytes (bs, _) -> Some (Bytes.length bs) | _ -> None in
+           (match static_len ea, static_len eb with
+            | Some la, Some lb when la <> lb ->
+                Cabol_cps.Transform_error.raise_located (Some loc)
+                  (Printf.sprintf
+                     "FUNCTION %s: operand length mismatch (%d vs %d bytes) — \
+                      bitwise operands must be equal length; CABOL never pads \
+                      or truncates" (upper gname) la lb)
+            | _ -> ());
+           let bop =
+             match upper gname with
+             | "BYTESTRING-AND" -> IR.BitAnd
+             | "BYTESTRING-OR" -> IR.BitOr
+             | _ -> IR.BitXor
+           in
+           let core = IR.EBinop (bop, ea, eb, sp) in
+           let guarded =
+             IR.EIf
+               ( IR.EBinop (IR.Eq, IR.EUnop (IR.ByteLength, ea, sp),
+                            IR.EUnop (IR.ByteLength, eb, sp), sp),
+               core,
+               IR.EReject (IR.TBytes,
+                 Printf.sprintf
+                   "FUNCTION %s: operand length mismatch — bitwise operands \
+                    must be equal length; CABOL never pads (this spelling \
+                    refuses the UPLC zero-extension)" (upper gname), sp),
+               sp )
+           in
+           { oexpr = guarded; oty = IR.TBytes; oscale = 0 }
+       | _ -> fallback loc (Printf.sprintf "FUNCTION %s arity" (upper gname)))
+  | ("AND-BYTESTRING" | "OR-BYTESTRING" | "XOR-BYTESTRING") as lname ->
+      intrinsic_value env lname args loc
   | "CONS-BYTES" ->
       (match args with
        | [ i; bs ] ->
@@ -4112,6 +4178,9 @@ and function_value (env : env) (fname : string) (args : operand list)
      | "VALUE-OF-REFERENCE-INPUT-ASSET"
      | "VALUE-OF-NTH-OUTPUT-ASSET"
      | "VALUE-OF-NTH-INPUT-ASSET" | "VALUE-OF-NTH-REFERENCE-INPUT-ASSET") as fname ->
+      intrinsic_value env fname args loc
+  | ( "COMPLEMENT-BYTESTRING" | "SHIFT-BYTESTRING" | "ROTATE-BYTESTRING"
+      | "TEST-BIT-BYTESTRING" | "WRITE-BIT-BYTESTRING" | "CONS-BYTESTRING" ) as fname ->
       intrinsic_value env fname args loc
   | ("COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT-TX-INPUTS-AT-SCRIPT") as fname ->
       intrinsic_value env fname args loc
@@ -4183,7 +4252,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
      match rejects with [msg]; a matched element without an inline
      datum rejects inside [OutInlineDatum] -- both exactly as the
      legacy CPS walkers in transform_v3_helpers.ml. *)
-  let first_inline_datum (coll : IR.collection) (is_input : bool)
+  let first_inline_datum ?(by_ref = false) (coll : IR.collection) (is_input : bool)
       (hash : oval) (msg : string) : IR.expr =
     let opt_ty =
       IR.TVariant
@@ -4194,9 +4263,12 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
               { IR.arm_tag = 1; IR.arm_name = "None"; IR.arm_fields = [] } ] }
     in
     let acc = fresh "rdfacc" and elem = fresh "rdfelem" and idxv = fresh "rdfi" in
-    let h = as_bytes_expr sp hash in
     let ev = IR.EVar (elem, sp) in
     let pays =
+      if by_ref then
+        IR.EBinop (IR.Eq, IR.ETxInProj (IR.InOutRef, ev, sp), data_of_oval hash sp, sp)
+      else
+      let h = as_bytes_expr sp hash in
       if is_input then
         IR.ETxInProj (IR.InTxOut (IR.OutPaysScript h), ev, sp)
       else
@@ -4227,6 +4299,15 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
     with_option sp IR.TOpaqueData found IR.TOpaqueData msg (fun d -> d)
   in
   match upper name with
+  | "READ-ATTESTED-DATUM-FIELD-INT" ->
+      need 2;
+      (match List.nth args 1 with
+       | OpInteger _ -> ()
+       | _ -> fallback loc "read-attested-datum-field-int field-index must be an integer literal");
+      let datum = first_inline_datum ~by_ref:true IR.TxInputs true
+          (List.hd vals) "CBL-CIR: no input found at expected outref" in
+      data_field { oexpr = datum; oty = IR.TOpaqueData; oscale = 0 } (List.nth vals 1)
+        (fun e -> { oexpr = IR.EUnop (IR.UnIData, e, sp); oty = IR.TInt; oscale = 0 })
   | ("READ-INPUT-DATUM-FIELD-INT" | "READ-INPUT-DATUM-FIELD-BYTES"
      | "READ-INPUT-DATUM-FIELD-DATA" | "READ-OUTPUT-DATUM-FIELD-INT"
      | "READ-OUTPUT-DATUM-FIELD-BYTES" | "READ-OUTPUT-DATUM-FIELD-DATA"
@@ -4321,6 +4402,35 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       need 1;
       { oexpr = IR.EUnop (IR.UnBData, data_of_oval (List.nth vals 0) sp, sp);
         oty = IR.TBytes; oscale = 0 }
+  | "APPEND-STRING" ->
+      need 2;
+      { oexpr = IR.EBinop (IR.AppendString, as_bytes_expr sp (List.nth vals 0), as_bytes_expr sp (List.nth vals 1), sp);
+        oty = IR.TBytes; oscale = 0 }
+  | "EQUALS-STRING" ->
+      need 2;
+      (* The RETURNING alphanumeric flag receives "1"/SPACE, the COBOL
+         flag convention the legacy untyped store realised. *)
+      { oexpr = IR.EIf (IR.EBinop (IR.EqualsString, as_bytes_expr sp (List.nth vals 0), as_bytes_expr sp (List.nth vals 1), sp),
+                        IR.EBytes (Bytes.of_string "1", sp),
+                        IR.EBytes (Bytes.of_string " ", sp), sp);
+        oty = IR.TBytes; oscale = 0 }
+  | "ENCODE-UTF8" ->
+      need 1;
+      { oexpr = IR.EUnop (IR.EncodeUtf8, as_bytes_expr sp (List.nth vals 0), sp);
+        oty = IR.TBytes; oscale = 0 }
+  | "DECODE-UTF8" ->
+      need 1;
+      { oexpr = IR.EUnop (IR.DecodeUtf8, as_bytes_expr sp (List.nth vals 0), sp);
+        oty = IR.TBytes; oscale = 0 }
+  | "CHOOSE-UNIT" ->
+      need 1;
+      let v = List.nth vals 0 in
+      { oexpr = IR.EBinop (IR.ChooseUnit, IR.EUnit sp, v.oexpr, sp);
+        oty = v.oty; oscale = v.oscale }
+  | "MK-NIL-PAIR-DATA" ->
+      need 0;
+      { oexpr = IR.EUnop (IR.MapData, IR.EUnop (IR.MkNilPairData, IR.EUnit sp, sp), sp);
+        oty = IR.TOpaqueData; oscale = 0 }
   | "CHOOSE-DATA" ->
       (* [choose-data d on-constr on-map on-list on-int on-bytes
          on-string]: CPS evaluates every operand eagerly, then
@@ -4899,57 +5009,72 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
         in
         IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp)) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
-  | "SHA2-256" -> need 1; { oexpr = IR.EUnop (IR.Sha2_256, (List.nth vals 0).oexpr, sp); oty = IR.TBytes; oscale = 0 }
-  | "SHA3-256" -> need 1; { oexpr = IR.EUnop (IR.Sha3_256, (List.nth vals 0).oexpr, sp); oty = IR.TBytes; oscale = 0 }
-  | "BLAKE2B-256" -> need 1; { oexpr = IR.EUnop (IR.Blake2b_256, (List.nth vals 0).oexpr, sp); oty = IR.TBytes; oscale = 0 }
-  | "BLAKE2B-224" -> need 1; { oexpr = IR.EUnop (IR.Blake2b_224, (List.nth vals 0).oexpr, sp); oty = IR.TBytes; oscale = 0 }
-  | "KECCAK-256" -> need 1; { oexpr = IR.EUnop (IR.Keccak_256, (List.nth vals 0).oexpr, sp); oty = IR.TBytes; oscale = 0 }
-  | "RIPEMD-160" -> need 1; { oexpr = IR.EUnop (IR.Ripemd160, (List.nth vals 0).oexpr, sp); oty = IR.TBytes; oscale = 0 }
+  | "SHA2-256" -> need 1; { oexpr = IR.EUnop (IR.Sha2_256, as_tbytes sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
+  | "SHA3-256" -> need 1; { oexpr = IR.EUnop (IR.Sha3_256, as_tbytes sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
+  | "BLAKE2B-256" -> need 1; { oexpr = IR.EUnop (IR.Blake2b_256, as_tbytes sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
+  | "BLAKE2B-224" -> need 1; { oexpr = IR.EUnop (IR.Blake2b_224, as_tbytes sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
+  | "KECCAK-256" -> need 1; { oexpr = IR.EUnop (IR.Keccak_256, as_tbytes sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
+  | "RIPEMD-160" -> need 1; { oexpr = IR.EUnop (IR.Ripemd160, as_tbytes sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
   | "VERIFY-ED25519" ->
       need 3;
       { oexpr = IR.ETernop (IR.VerifyEd25519, as_tbytes sp (List.nth vals 0),
                              as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
         oty = IR.TBool; oscale = 0 }
   | "VERIFY-ECDSA-SECP256K1" | "VERIFY_ECDSA_SECP256K1"
-  | "VERIFY-ECDSA-SECP256K1-SIGNATURE" ->
+  | "VERIFY-ECDSA-SECP256K1-SIGNATURE" | "VERIFY_ECDSA_SECP256K1_SIGNATURE" ->
       need 3;
       { oexpr = IR.ETernop (IR.VerifyEcdsaSecp256k1, as_tbytes sp (List.nth vals 0),
                              as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
         oty = IR.TBool; oscale = 0 }
   | "VERIFY-SCHNORR-SECP256K1" | "VERIFY_SCHNORR_SECP256K1"
-  | "VERIFY-SCHNORR-SECP256K1-SIGNATURE" ->
+  | "VERIFY-SCHNORR-SECP256K1-SIGNATURE" | "VERIFY_SCHNORR_SECP256K1_SIGNATURE" ->
       need 3;
       { oexpr = IR.ETernop (IR.VerifySchnorrSecp256k1, as_tbytes sp (List.nth vals 0),
                              as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
         oty = IR.TBool; oscale = 0 }
   | "COMPLEMENT-BYTESTRING" ->
       need 1;
-      { oexpr = IR.EUnop (IR.ComplementBytes, (List.nth vals 0).oexpr, sp); oty = IR.TBytes; oscale = 0 }
+      { oexpr = IR.EUnop (IR.ComplementBytes, as_tbytes sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
   | "SHIFT-BYTERING" -> fallback loc "CALL SHIFT-BYTERING"
   | "SHIFT-BYTESTRING" ->
       need 2;
-      { oexpr = IR.EBinop (IR.ShiftBytes, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBytes; oscale = 0 }
+      { oexpr = IR.EBinop (IR.ShiftBytes, as_tbytes sp (List.nth vals 0), as_int_value (List.nth vals 1) 0 loc, sp); oty = IR.TBytes; oscale = 0 }
   | "ROTATE-BYTESTRING" ->
       need 2;
-      { oexpr = IR.EBinop (IR.RotateBytes, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBytes; oscale = 0 }
+      { oexpr = IR.EBinop (IR.RotateBytes, as_tbytes sp (List.nth vals 0), as_int_value (List.nth vals 1) 0 loc, sp); oty = IR.TBytes; oscale = 0 }
   | "TEST-BIT-BYTESTRING" ->
       need 2;
-      { oexpr = IR.EBinop (IR.ReadBit, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBool; oscale = 0 }
+      { oexpr = IR.EBinop (IR.ReadBit, as_tbytes sp (List.nth vals 0), as_int_value (List.nth vals 1) 0 loc, sp); oty = IR.TBool; oscale = 0 }
   | "WRITE-BIT-BYTESTRING" ->
       need 3;
-      { oexpr = IR.ETernop (IR.WriteBits, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, (List.nth vals 2).oexpr, sp); oty = IR.TBytes; oscale = 0 }
+      { oexpr = IR.ETernop (IR.WriteBits, as_tbytes sp (List.nth vals 0), (List.nth vals 1).oexpr, as_bool_value (List.nth vals 2) loc, sp); oty = IR.TBytes; oscale = 0 }
   | "CONS-BYTESTRING" ->
       need 2;
-      { oexpr = IR.EBinop (IR.ConsByte, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBytes; oscale = 0 }
+      { oexpr = IR.EBinop (IR.ConsByte, as_int_value (List.nth vals 0) 0 loc, as_tbytes sp (List.nth vals 1), sp); oty = IR.TBytes; oscale = 0 }
   | "REPLICATE-BYTE" ->
       need 2;
       { oexpr = IR.EBinop (IR.ReplicateByte, as_int_value (List.nth vals 0) 0 loc, as_int_value (List.nth vals 1) 0 loc, sp); oty = IR.TBytes; oscale = 0 }
   | "INTEGER-TO-BYTESTRING" ->
       need 3;
-      { oexpr = IR.ETernop (IR.IntegerToByteString, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, (List.nth vals 2).oexpr, sp); oty = IR.TBytes; oscale = 0 }
+      (* Static width check: both width and value constant (unsigned
+         encoding, as in [Eval_reference.integer_to_bytestring]) —
+         refuse before the script would fault at runtime. *)
+      (match (List.nth vals 1).oexpr, (List.nth vals 2).oexpr with
+       | IR.EInt (w, _), IR.EInt (v, _)
+         when Z.sign w > 0
+              && (Z.sign v < 0
+                  || Z.gt (Z.of_int ((Z.numbits v + 7) / 8)) w) ->
+           Cabol_cps.Transform_error.raise_located (Some loc)
+             (Printf.sprintf
+                "FUNCTION INTEGER-TO-BYTESTRING: value %s does not fit in \
+                 width %s (%s byte(s)) — UPLC integerToByteString fails \
+                 the script; raise the width"
+                (Z.to_string v) (Z.to_string w) (Z.to_string w))
+       | _ -> ());
+      { oexpr = IR.ETernop (IR.IntegerToByteString, as_bool_value (List.nth vals 0) loc, as_int_value (List.nth vals 1) 0 loc, as_int_value (List.nth vals 2) 0 loc, sp); oty = IR.TBytes; oscale = 0 }
   | "BYTESTRING-TO-INTEGER" ->
       need 2;
-      { oexpr = IR.EBinop (IR.ByteStringToInteger, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TInt; oscale = 0 }
+      { oexpr = IR.EBinop (IR.ByteStringToInteger, as_bool_value (List.nth vals 0) loc, as_tbytes sp (List.nth vals 1), sp); oty = IR.TInt; oscale = 0 }
   | "MAP-ENTRY-COUNT" ->
       need 1;
       { oexpr = IR.EListLen (IR.EMapKeys (raw_map (List.hd vals), sp), sp);
@@ -4996,7 +5121,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       { oexpr = IR.EBinop (IR.BlsG1Equal, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBool; oscale = 0 }
   | "BLS12_381_G1_SCALARMUL" ->
       need 2;
-      { oexpr = IR.EBinop (IR.BlsG1ScalarMul, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBlsG1; oscale = 0 }
+      { oexpr = IR.EBinop (IR.BlsG1ScalarMul, as_int_value (List.nth vals 0) 0 loc, (List.nth vals 1).oexpr, sp); oty = IR.TBlsG1; oscale = 0 }
   | "BLS12_381_G1_COMPRESS" ->
       need 1;
       { oexpr = IR.EUnop (IR.BlsG1Compress, (List.nth vals 0).oexpr, sp); oty = IR.TBytes; oscale = 0 }
@@ -5008,7 +5133,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       { oexpr = IR.EUnop (IR.BlsG1Neg, (List.nth vals 0).oexpr, sp); oty = IR.TBlsG1; oscale = 0 }
   | "BLS12_381_G1_HASH_TO_GROUP" | "BLS12_381_G1_HASHTOGROUP" ->
       need 2;
-      { oexpr = IR.EBinop (IR.BlsG1HashToGroup, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBlsG1; oscale = 0 }
+      { oexpr = IR.EBinop (IR.BlsG1HashToGroup, as_tbytes sp (List.nth vals 0), as_tbytes sp (List.nth vals 1), sp); oty = IR.TBlsG1; oscale = 0 }
   | "BLS12_381_G2_ADD" ->
       need 2;
       { oexpr = IR.EBinop (IR.BlsG2Add, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBlsG2; oscale = 0 }
@@ -5017,7 +5142,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       { oexpr = IR.EBinop (IR.BlsG2Equal, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBool; oscale = 0 }
   | "BLS12_381_G2_SCALARMUL" ->
       need 2;
-      { oexpr = IR.EBinop (IR.BlsG2ScalarMul, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBlsG2; oscale = 0 }
+      { oexpr = IR.EBinop (IR.BlsG2ScalarMul, as_int_value (List.nth vals 0) 0 loc, (List.nth vals 1).oexpr, sp); oty = IR.TBlsG2; oscale = 0 }
   | "BLS12_381_G2_COMPRESS" ->
       need 1;
       { oexpr = IR.EUnop (IR.BlsG2Compress, (List.nth vals 0).oexpr, sp); oty = IR.TBytes; oscale = 0 }
@@ -5029,7 +5154,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       { oexpr = IR.EUnop (IR.BlsG2Neg, (List.nth vals 0).oexpr, sp); oty = IR.TBlsG2; oscale = 0 }
   | "BLS12_381_G2_HASH_TO_GROUP" | "BLS12_381_G2_HASHTOGROUP" ->
       need 2;
-      { oexpr = IR.EBinop (IR.BlsG2HashToGroup, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBlsG2; oscale = 0 }
+      { oexpr = IR.EBinop (IR.BlsG2HashToGroup, as_tbytes sp (List.nth vals 0), as_tbytes sp (List.nth vals 1), sp); oty = IR.TBlsG2; oscale = 0 }
   | "BLS12_381_MILLERLOOP" ->
       need 2;
       { oexpr = IR.EBinop (IR.BlsMillerLoop, (List.nth vals 0).oexpr, (List.nth vals 1).oexpr, sp); oty = IR.TBlsMlResult; oscale = 0 }
@@ -9867,6 +9992,41 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
                List.fold_right candidate dispatch_names unknown, sp))
   | CallLiteral name -> (
       let up = upper name in
+      let using_params = c.using_params and returning = c.returning in
+      (* The seven string/unit builtins name their exact usage on refusal
+         (H5): wrong operand count or a missing RETURNING variable is an
+         [InvalidCallUsage], never a silent tolerance. *)
+      let usage_error msg =
+        Cabol_cps.Transform_error.raise
+          (Cabol_cps.Transform_error.InvalidCallUsage msg)
+      in
+      (match up with
+       | "APPEND-STRING" ->
+           if List.length using_params <> 2 || returning = None then
+             usage_error "append-string requires 2 input(s) and a return variable"
+       | "EQUALS-STRING" ->
+           if List.length using_params <> 2 || returning = None then
+             usage_error "equals-string requires 2 input(s) and a return variable"
+       | "ENCODE-UTF8" ->
+           if List.length using_params <> 1 || returning = None then
+             usage_error "encode-utf8 requires 1 input(s) and a return variable"
+       | "DECODE-UTF8" ->
+           if List.length using_params <> 1 || returning = None then
+             usage_error "decode-utf8 requires 1 input(s) and a return variable"
+       | "CHOOSE-DATA" ->
+           if List.length using_params <> 7 || returning = None then
+             usage_error
+               "choose-data requires (data, constr, map, list, int, \
+                bytestring, string) branches and a RETURNING variable"
+       | "CHOOSE-UNIT" ->
+           if List.length using_params <> 1 || returning = None then
+             usage_error "choose-unit requires one operand and a RETURNING variable"
+       | "MK-NIL-PAIR-DATA" ->
+           if using_params <> [] || returning = None then
+             usage_error
+               "mk-nil-pair-data takes no parameters and requires a \
+                RETURNING variable"
+       | _ -> ());
       if up = "VALIDATE-TIME-AT-OR-BEFORE" || up = "VALIDATE-TIME-AT-OR-AFTER" then begin
         match c.using_params with
         | [ bound_op ] ->

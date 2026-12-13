@@ -31,7 +31,9 @@ let rec count_primop primop = function
       count_primop primop e1 + count_primop primop e2
   | Cps_ast.TIf (c, t, f) ->
       count_primop primop c + count_primop primop t + count_primop primop f
-  | Cps_ast.TApp (fn, args) ->
+  | Cps_ast.TConstr (_, args) ->
+      List.fold_left (fun n arg -> n + count_primop primop arg) 0 args
+  | Cps_ast.TCase (fn, args) | Cps_ast.TApp (fn, args) ->
       count_primop primop fn
       + List.fold_left (fun acc arg -> acc + count_primop primop arg) 0 args
   | Cps_ast.TContApp (_, args) ->
@@ -50,7 +52,8 @@ let rec contains_terror msg = function
   | Cps_ast.TIf (c, t, f) ->
       contains_terror msg c || contains_terror msg t
       || contains_terror msg f
-  | Cps_ast.TApp (fn, args) ->
+  | Cps_ast.TConstr (_, args) -> List.exists (contains_terror msg) args
+  | Cps_ast.TCase (fn, args) | Cps_ast.TApp (fn, args) ->
       contains_terror msg fn || List.exists (contains_terror msg) args
   | Cps_ast.TContApp (_, args) ->
       List.exists (contains_terror msg) args
@@ -226,6 +229,9 @@ let test_gb_xor_value_level_full_pipeline _ =
       ~ws_section:gb_ws_decl
       ~main_body:
         {|        MOVE FUNCTION BYTESTRING-XOR(FALSE, x"00ff", x"0ff0") TO WS-W.
+        IF WS-W IS NOT EQUAL TO x"0f0f"
+            REJECT BECAUSE "wrong XOR result"
+        END-IF.
 |}
   in
   let uplc = gb_compile ~label:"test_gb_xor_value" code in
@@ -257,7 +263,13 @@ let test_gb_and_or_value_level_full_pipeline _ =
       ~ws_section:gb_ws_decl
       ~main_body:
         {|        MOVE FUNCTION BYTESTRING-AND(TRUE, x"00ff", x"0ff0") TO WS-W.
+        IF WS-W IS NOT EQUAL TO x"00f0"
+            REJECT BECAUSE "wrong AND result"
+        END-IF.
         MOVE FUNCTION BYTESTRING-OR(TRUE, x"00ff", x"0ff0") TO WS-W.
+        IF WS-W IS NOT EQUAL TO x"0fff"
+            REJECT BECAUSE "wrong OR result"
+        END-IF.
 |}
   in
   let uplc = gb_compile ~label:"test_gb_and_or_value" code in

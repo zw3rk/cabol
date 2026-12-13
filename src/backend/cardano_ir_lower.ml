@@ -2705,6 +2705,17 @@ let lower_unop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
       ltv cx env a (fun av ->
           bind_prim cx sp C.PComplementByteString [ B.var sp av ]
             (fresh cx "c") (fun c -> B.cont_app sp k [ B.var sp c ]))
+  | IR.EncodeUtf8 | IR.DecodeUtf8 ->
+      (* IR carries strings as UTF-8 bytes. Validate at the UPLC
+         boundary and return bytes even for a decoded string. *)
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PDecodeUtf8 [ B.var sp av ] (fresh cx "s") (fun s ->
+            bind_prim cx sp C.PEncodeUtf8 [ B.var sp s ]
+              (fresh cx "bs") (fun bs -> B.cont_app sp k [ B.var sp bs ])))
+  | IR.MkNilPairData ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PMkNilPairData [ B.var sp av ]
+            (fresh cx "nil") (fun nil -> B.cont_app sp k [ B.var sp nil ]))
   | IR.Sha2_256 ->
       ltv cx env a (fun av ->
           bind_prim cx sp C.PSha256 [ B.var sp av ] (fresh cx "h")
@@ -2980,6 +2991,27 @@ let lower_binop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b k =
               bind_prim cx sp C.PAppendByteString
                 [ B.var sp av; B.var sp bv ]
                 (fresh cx "bs") (fun bs -> B.cont_app sp k [ B.var sp bs ])))
+  | IR.AppendString | IR.EqualsString ->
+      let decode x next =
+        bind_prim cx sp C.PDecodeUtf8 [ B.var sp x ] (fresh cx "s") next
+      in
+      ltv cx env a (fun av ->
+        ltv cx env b (fun bv ->
+          decode av (fun sa ->
+            decode bv (fun sb ->
+              let args = [ B.var sp sa; B.var sp sb ] in
+              let return v = B.cont_app sp k [ B.var sp v ] in
+              if op = IR.EqualsString then
+                bind_prim cx sp C.PEqualsString args (fresh cx "ok") return
+              else
+                bind_prim cx sp C.PAppendString args (fresh cx "s") (fun s ->
+                  bind_prim cx sp C.PEncodeUtf8 [ B.var sp s ] (fresh cx "bs") return)))))
+  | IR.ChooseUnit ->
+      ltv cx env a (fun av ->
+          ltv cx env b (fun bv ->
+              bind_prim cx sp C.PChooseUnit
+                [ B.var sp av; B.var sp bv ]
+                (fresh cx "v") (fun v -> B.cont_app sp k [ B.var sp v ])))
   | IR.ConsByte ->
       ltv cx env a (fun av ->
           ltv cx env b (fun bv ->

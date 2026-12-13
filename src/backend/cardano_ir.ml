@@ -45,11 +45,13 @@ type binop =
   | BlsG1Add | BlsG1Equal | BlsG1ScalarMul | BlsG1HashToGroup
   | BlsG2Add | BlsG2Equal | BlsG2ScalarMul | BlsG2HashToGroup
   | BlsMillerLoop | BlsMulMlResult | BlsFinalVerify
+  | AppendString | EqualsString | ChooseUnit
 
 type unop =
   | Neg | Not
   | ByteLength
   | ComplementBytes
+  | EncodeUtf8 | DecodeUtf8 | MkNilPairData
   | Sha2_256 | Sha3_256 | Blake2b_256 | Blake2b_224 | Keccak_256
   | Ripemd160 | CountSetBits | FindFirstSetBit
   | EncodeData of ty
@@ -954,6 +956,12 @@ and infer_unop cx op a sp =
       ignore (need_bytes "ByteLength");
       TInt
   | ComplementBytes -> need_bytes "ComplementBytes"
+  | EncodeUtf8 -> need_bytes "EncodeUtf8"
+  | DecodeUtf8 -> need_bytes "DecodeUtf8"
+  | MkNilPairData ->
+      if not (equal_ty ta TUnit) then
+        error cx "CIR-E-TYPE" "MkNilPairData needs TUnit" sp;
+      TList (TTuple [ TOpaqueData; TOpaqueData ])
   | Sha2_256 | Sha3_256 | Blake2b_256 | Blake2b_224 | Keccak_256 ->
       ignore (need_bytes "hash");
       TBytes
@@ -1093,6 +1101,12 @@ and infer_binop cx op a b sp =
   | AppendBytes ->
       if not (is_bytes_like ta && is_bytes_like tb) then
         error cx "CIR-E-TYPE" "AppendBytes needs bytes" sp
+  | AppendString | EqualsString ->
+      if not (is_bytes_like ta && is_bytes_like tb) then
+        error cx "CIR-E-TYPE" "string ops need bytes (IR string payload)" sp
+  | ChooseUnit ->
+      if not (equal_ty ta TUnit) then
+        error cx "CIR-E-TYPE" "ChooseUnit needs TUnit as its first argument" sp
   | ConsByte ->
       if not (is_int_like ta && is_bytes_like tb) then
         error cx "CIR-E-TYPE" "ConsByte needs (TInt, bytes)" sp
@@ -1153,10 +1167,11 @@ and infer_binop cx op a b sp =
           sp);
   match op with
   | Add | Sub | Mul | Div | Quot | Rem | Mod | IndexByte -> TInt
-  | Eq | Neq | Lt | Lte | Gt | Gte | And | Or -> TBool
+  | Eq | Neq | Lt | Lte | Gt | Gte | And | Or | EqualsString -> TBool
   | AppendBytes | ConsByte | ReplicateByte | BitAnd | BitOr | BitXor
-  | ShiftBytes | RotateBytes ->
+  | ShiftBytes | RotateBytes | AppendString ->
       TBytes
+  | ChooseUnit -> tb
   | ReadBit | BlsG1Equal | BlsG2Equal | BlsFinalVerify -> TBool
   | ByteStringToInteger -> TInt
   | ConstrData -> TOpaqueData
