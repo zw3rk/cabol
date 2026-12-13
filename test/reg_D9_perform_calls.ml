@@ -905,16 +905,26 @@ let test_f6_names _ =
   let binders =
     cps_binders_isolated ~label:"f6-names" ~source:f6_source ~budget:(Some 0)
   in
+  (* IR equivalent of the legacy [__cabol_perf_*] binder pin: the
+     forced run binds the shared paragraph function behind a
+     backend-owned [cir_fn_CHANGE_<n>] binder. The [cir_] prefix is
+     reserved by the IR validator (user binders with it are refused
+     as CIR-E-RESERVED), so a generated binder can never collide
+     with a source identifier. *)
   let generated =
-    List.filter (contains_inf "cabol_perf") binders
+    List.filter (fun b -> starts_with "cir_fn_CHANGE_" b) binders
   in
   assert_bool "forced run shares paragraphs (generated binders exist)"
     (generated <> []);
   List.iter
     (fun b ->
       assert_bool
-        (Printf.sprintf "generated binder %s starts with __" b)
-        (starts_with "__" b))
+        (Printf.sprintf "generated binder %s is backend-owned" b)
+        (starts_with "cir_fn_CHANGE_" b
+         && String.for_all
+              (fun c -> (c >= '0' && c <= '9') || c = '_')
+              (String.sub b (String.length "cir_fn_CHANGE_")
+                 (String.length b - String.length "cir_fn_CHANGE_"))))
     generated;
   (* Old single-underscore prefixes stay spellable and harmless. *)
   run_modes ~label:"f6-old-prefix-parity"
@@ -1259,10 +1269,14 @@ let test_f9_call_sites _ =
   let _ = src in
   let _ = oc in
   let _ = names in
+  (* IR equivalent of the legacy [cabol_perf] name pin: call-site and
+     shared-body segments carry the backend-owned shared-function
+     binder [cir_fn_CHANGE_<n>] in the source-map names array. *)
   let perf_lines =
     List.fold_left
       (fun acc (n, line) ->
-        if contains_inf "cabol_perf" (List.nth names n) then line :: acc else acc)
+        if contains_inf "cir_fn_CHANGE" (List.nth names n) then line :: acc
+        else acc)
       [] !found
     |> List.sort_uniq compare
   in

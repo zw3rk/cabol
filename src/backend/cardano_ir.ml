@@ -1662,7 +1662,7 @@ let is_reserved_name n =
   in
   has "cir_" || has "cirjoin_"
 
-let validate prog =
+let validate ?(allow_self_recursion = false) prog =
   let errors = ref [] in
   let push d = errors := d :: !errors in
   let start_sp =
@@ -1757,7 +1757,11 @@ let validate prog =
   (* Cycle detection over known helpers. *)
   let edges =
     List.map
-      (fun f -> (f.fn_name, List.filter known (calls_in_expr f.fn_body)))
+      (fun f ->
+        let edge n =
+          known n && not (allow_self_recursion && String.equal f.fn_name n)
+        in
+        (f.fn_name, List.filter edge (calls_in_expr f.fn_body)))
       prog.fns
   in
   let rec visit stack name =

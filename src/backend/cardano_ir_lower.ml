@@ -1432,6 +1432,25 @@ let analyze_fns cx prog penv =
         then c
         else '_')
   in
+  (* A helper on a call cycle must be shared: inlining it would
+     expand forever. Self-recursive helpers bind through [fix] in
+     [bind_shared_fns]. *)
+  let cyclic_of f =
+    let seen = Hashtbl.create 8 in
+    let rec dfs x =
+      if String.equal x f then true
+      else if Hashtbl.mem seen x then false
+      else begin
+        Hashtbl.add seen x ();
+        match Hashtbl.find_opt scans x with
+        | Some s -> List.exists dfs s.sc_calls
+        | None -> false
+      end
+    in
+    match Hashtbl.find_opt scans f with
+    | Some s -> List.exists dfs s.sc_calls
+    | None -> false
+  in
   let skeleton =
     List.filter_map
       (fun f ->
@@ -1440,7 +1459,9 @@ let analyze_fns cx prog penv =
           match IR.find_fn prog f with
           | None -> None
           | Some decl ->
-              let shared = calls_of f >= 2 || size_of f > 16 in
+              let shared =
+                calls_of f >= 2 || size_of f > 16 || cyclic_of f
+              in
               Some
                 {
                   fp_decl = decl;
@@ -1498,21 +1519,54 @@ let analyze_fns cx prog penv =
       (List.mapi (fun i p -> (p, i)) pl.fp_decl.IR.fn_params)
   in
   cx.rep_phase <- 0;
-  walk_reps cx penv prog.IR.body unify_param;
-  List.iter
-    (fun (pl : fn_plan) ->
-      if Hashtbl.mem reachable pl.fp_decl.IR.fn_name then
-        walk_reps cx (env_of_params pl) pl.fp_decl.IR.fn_body unify_param)
-    (List.rev skeleton);
-  (* Pillar 1D pass 2 (callee-first): return reps. *)
+  (* Iterate to a fixpoint: a cyclic helper's self-calls unify its
+     parameter reps from its own body env, which a single pass in
+     caller order can miss. Unification is monotone (Rep_sop ->
+     Rep_data), so the snapshot comparison terminates. *)
+  let param_snapshot () =
+    List.map
+      (fun (pl : fn_plan) ->
+        match Hashtbl.find_opt param_tbl pl.fp_decl.IR.fn_name with
+        | Some a -> Array.to_list a
+        | None -> [])
+      skeleton
+  in
+  let rec fixpass1 rounds =
+    let before = param_snapshot () in
+    walk_reps cx penv prog.IR.body unify_param;
+    List.iter
+      (fun (pl : fn_plan) ->
+        if Hashtbl.mem reachable pl.fp_decl.IR.fn_name then
+          walk_reps cx (env_of_params pl) pl.fp_decl.IR.fn_body unify_param)
+      (List.rev skeleton);
+    if param_snapshot () <> before && rounds > 0 then fixpass1 (rounds - 1)
+  in
+  let any_cyclic =
+    List.exists (fun (pl : fn_plan) -> cyclic_of pl.fp_decl.IR.fn_name) skeleton
+  in
+  fixpass1 (if any_cyclic then List.length skeleton + 2 else 0);
+  (* Pillar 1D pass 2 (callee-first): return reps. Iterated for the
+     same reason: a cyclic helper's return rep reads its own
+     [rep_returns] entry through its self-calls. *)
   cx.rep_phase <- 1;
   let returns : (string, val_rep) Hashtbl.t = Hashtbl.create 16 in
-  List.iter
-    (fun (pl : fn_plan) ->
-      let r = rep_of_expr cx (env_of_params pl) pl.fp_decl.IR.fn_body in
-      Hashtbl.replace returns pl.fp_decl.IR.fn_name r;
-      cx.rep_returns <- (pl.fp_decl.IR.fn_name, r) :: cx.rep_returns)
-    skeleton;
+  let rec fixpass2 rounds =
+    let changed = ref false in
+    List.iter
+      (fun (pl : fn_plan) ->
+        let r = rep_of_expr cx (env_of_params pl) pl.fp_decl.IR.fn_body in
+        match Hashtbl.find_opt returns pl.fp_decl.IR.fn_name with
+        | Some old when old = r -> ()
+        | _ ->
+            changed := true;
+            Hashtbl.replace returns pl.fp_decl.IR.fn_name r;
+            cx.rep_returns <-
+              (pl.fp_decl.IR.fn_name, r)
+              :: List.remove_assoc pl.fp_decl.IR.fn_name cx.rep_returns)
+      skeleton;
+    if !changed && rounds > 0 then fixpass2 (rounds - 1)
+  in
+  fixpass2 (if any_cyclic then List.length skeleton + 2 else 0);
   cx.rep_phase <- 2;
   List.map
     (fun (pl : fn_plan) ->
@@ -2302,7 +2356,7 @@ let decode_as_rep cx sp src_ty dst_ty rep v k =
     [EDispatch] arm with zero free variables. The body returns through
     an identity continuation ([letcont kret [r] = halt r]), i.e.
     direct style; call sites bind the application to a fresh variable. *)
-let bind_shared_fns (lower : lower_fn) cx sp0 rest =
+let bind_shared_fns ~report_sizes (lower : lower_fn) cx sp0 rest =
   let shared = List.filter (fun (p : fn_plan) -> p.fp_shared) cx.fns in
   List.fold_right
     (fun (p : fn_plan) rest ->
@@ -2328,6 +2382,9 @@ let bind_shared_fns (lower : lower_fn) cx sp0 rest =
             B.letcont sp0 kret [ r ] (B.halt sp0 (B.var sp0 r))
               (lower cx env_body decl.IR.fn_body kret)
           in
+          if report_sizes then
+            Printf.eprintf "cabol-perform-size para=%s shared=true source=cir pasted=%d\n%!"
+              decl.IR.fn_name (Cabol_cps.Cps_sweep.cps_node_count body);
           let params = param_cvs @ p.fp_hidden in
           (* B10: a 0-param/0-hidden shared helper would otherwise be a
              bare body evaluated strictly at validator entry; wrap it
@@ -2347,6 +2404,19 @@ let bind_shared_fns (lower : lower_fn) cx sp0 rest =
                   ( C.TValue (C.VBuiltin "lambda"),
                     [ C.TVar param; b ] ))
               params body
+          in
+          (* Self-recursive helpers bind through [fix]: the self
+             binder is named [fn_cv] itself, so the shared-call
+             lowering inside the body (which references [fn_cv])
+             resolves to the fix self-parameter. *)
+          let lam =
+            if List.mem decl.IR.fn_name (IR.calls_in_expr decl.IR.fn_body) then
+              C.TApp
+                ( C.TValue (C.VBuiltin "fix"),
+                  [ C.TApp
+                      ( C.TValue (C.VBuiltin "lambda"),
+                        [ C.TVar fn_cv; lam ] ) ] )
+            else lam
           in
           B.let_ sp0 fn_cv lam rest)
     shared rest
@@ -7287,7 +7357,7 @@ let source_map_locs_of prog renamed : BI.source_map_locs =
   }
 
 let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = false) prog =
-  match IR.validate prog with
+  match IR.validate ~allow_self_recursion:(Option.is_some cabol_layout) prog with
   | Error ds -> Error ds
   | Ok () -> (
       try
@@ -7335,7 +7405,10 @@ let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = f
             (lower_expr cx env0 prog.IR.body kf)
         in
         let core =
-          bind_rt_prelude cx sp0 (bind_shared_fns lower_expr cx sp0 body_cps)
+          bind_rt_prelude cx sp0 (bind_shared_fns
+            ~report_sizes:(Option.is_some cabol_layout &&
+              Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_PERFORM_SIZES")
+            lower_expr cx sp0 body_cps)
         in
         let entry = match cabol_layout with Some plan -> plan.entry | None -> sp0 in
         let full = with_preamble ?cabol_checks ?cabol_layout ~context_free cx entry nd_global nd core in
@@ -7349,7 +7422,7 @@ let lower_program ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog =
   | Ok (cps, _) -> Ok cps
 
 let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_layout ?context_free config prog =
-  match IR.validate prog with
+  match IR.validate ~allow_self_recursion:(Option.is_some cabol_layout) prog with
   | Error ds -> Error ds
   | Ok () ->
       let declared = List.map fst prog.IR.script_params in

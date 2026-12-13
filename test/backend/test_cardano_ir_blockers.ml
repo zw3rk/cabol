@@ -726,9 +726,17 @@ let test_validate_cycles _ =
       fn_span = fresh_sp ();
     }
   in
-  match IR.validate (mini ~fns:[ mk "f" "g"; mk "g" "f" ] "cyc" eunit) with
-  | Ok () -> assert_failure "expected CIR-E-CYCLE"
-  | Error ds -> assert_bool "expected CIR-E-CYCLE" (has_code "CIR-E-CYCLE" ds)
+  let cycle = mini ~fns:[ mk "f" "g"; mk "g" "f" ] "cyc" eunit in
+  let self = mini ~fns:[ mk "f" "f" ] "self" eunit in
+  let refuse = function
+    | Ok () -> assert_failure "expected CIR-E-CYCLE"
+    | Error ds -> assert_bool "expected CIR-E-CYCLE" (has_code "CIR-E-CYCLE" ds)
+  in
+  refuse (IR.validate cycle);
+  refuse (IR.validate self);
+  refuse (IR.validate ~allow_self_recursion:true cycle);
+  assert_bool "CABOL can lower a direct self-call"
+    (Result.is_ok (IR.validate ~allow_self_recursion:true self))
 
 let t_datum_r =
   IR.TRecord

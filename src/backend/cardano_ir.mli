@@ -581,8 +581,9 @@ type program = {
     [cir_] or [cirjoin_], the prefixes of lowering-internal names.
     [DecodeData]/[ERedeemer]/[EDatum] decoding is shallow: nested fields
     are checked when projected or matched, so unread malformed fields are
-    accepted. *)
-val validate : program -> (unit, Diagnostic.t list) result
+    accepted. Only the CABOL paragraph lowering may opt in to direct self-calls.
+    Distinct mutually recursive helpers are always refused. *)
+val validate : ?allow_self_recursion:bool -> program -> (unit, Diagnostic.t list) result
 
 (** R1/R2 unconditional-accept warning ([None] when inapplicable). Surfaced
     by [compile] even though [validate] only reports errors. *)
@@ -618,6 +619,9 @@ val collection_elem_ty : collection -> ty
 
 (** Look up a helper by name. *)
 val find_fn : program -> var -> fn_decl option
+
+(** Names of helpers called anywhere in [e] (for cycle checks). *)
+val calls_in_expr : expr -> var list
 
 (** Type of an expression under an environment ([Error] on first mismatch).
     The lowering pass uses this so both paths share one type assignment. *)

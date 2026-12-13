@@ -554,6 +554,18 @@ type ref_input_sel = {
   ri_filters : reference_input_filter list;
 }
 
+(* One cyclic PERFORM SCC lowered as a single mutually recursive IR
+   function: [scc_fn_name] takes a member tag (index into
+   [scc_members]) then the union of the members' used leaves, and
+   returns the union of their transitive writes. *)
+type scc_info = {
+  scc_members : string list;
+  scc_fn_name : string;
+  scc_may_halt : bool;
+  scc_param_leaves : string list;
+  scc_mods : string list;
+}
+
 type ctx = {
   prog : program;
   source_path : string;
@@ -582,6 +594,19 @@ type ctx = {
      GOBACK, or PERFORM one that does). PERFORM sites inline these so
      the halt reaches the top-level continuation; see [perform_ss]. *)
   may_halt : string list;
+  (* DEBT-D9 hybrid selection on Cardano IR (legacy
+     [CABOL_DEBUG_PERFORM_CALL_BUDGET] semantics): a paragraph is
+     shared as one IR function iff it has at least two PERFORM sites
+     and its fully pasted size exceeds [perform_budget] expanded
+     statements; every other non-halting paragraph is pasted at its
+     PERFORM sites. Halting or single-statement-oversized paragraphs
+     that would have been shared are pasted and listed in
+     [punt_paras] (diagnosed under CABOL_DEBUG_PERFORM_PUNTS).
+     Cyclic SCCs are always shared via [sccs]. *)
+  perform_budget : int;
+  shared_paras : string list;
+  punt_paras : string list;
+  sccs : scc_info list;
   ref_inputs : ref_input_sel list;
   inline_budget : int ref;
   (* Set when a STRING numeric source emits the shared digit
@@ -1059,6 +1084,13 @@ let perform_targets_with (expand_thru : string -> string -> string list)
         | EvaluateMatchingStmt r ->
             List.iter (fun a -> scan_stmts a.arm_stmts) r.arms;
             (match r.when_other with Some o -> scan_stmts o | None -> ())
+        | SearchStmt (SearchBasic r) ->
+            scan_stmts r.at_end;
+            List.iter (fun (_, b) -> scan_stmts b) r.when_clauses
+        | SearchStmt (SearchAll r) -> scan_stmts r.at_end; scan_stmts (snd r.when_clause)
+        | AddStmt r -> Option.iter scan_stmts r.on_size_error; Option.iter scan_stmts r.not_on_size_error
+        | SubtractStmt r -> Option.iter scan_stmts r.on_size_error; Option.iter scan_stmts r.not_on_size_error
+        | ComputeStmt r -> Option.iter scan_stmts r.on_size_error; Option.iter scan_stmts r.not_on_size_error
         | _ -> ())
       ss
   and scan_perform (pp : perform_stmt) =
@@ -1969,49 +2001,9 @@ let build_ctx (prog : program) (source_path : string) : ctx =
           (upper p.node.name, mods_of_writes writes))
         paras
     in
+    let order = List.map (fun (p : paragraph node) -> p.node.name) paras in
     let targets_of (p : paragraph node) =
-      let acc = ref [] in
-      let rec scan_stmts (ss : statement node list) =
-        List.iter
-          (fun (n : statement node) ->
-            match n.node with
-            | PerformStmt (PerformParagraph nm) -> acc := upper nm :: !acc
-            | PerformStmt (PerformThru r) ->
-                acc :=
-                  (match thru_range_opt
-                           (List.map (fun (q : paragraph node) -> q.node.name) paras)
-                           r.from_para r.to_para with
-                   | Some range -> List.map upper range
-                   | None -> [ upper r.from_para; upper r.to_para ])
-                  @ !acc
-            | PerformStmt (PerformTestAfter inner) -> scan_perform inner
-            | PerformStmt (PerformVarying r) -> scan_stmts r.body
-            | PerformStmt (PerformUntil r) -> scan_stmts r.body
-            | PerformStmt (PerformTimes r) -> scan_stmts r.body
-            | PerformStmt (PerformVaryingMap r) -> scan_stmts r.body
-            | IfStmt r ->
-                scan_stmts r.then_stmts;
-                (match r.else_stmts with Some e -> scan_stmts e | None -> ())
-            | EvaluateStmt r ->
-                List.iter (fun (_, ss) -> scan_stmts ss) r.when_clauses;
-                (match r.when_other with Some o -> scan_stmts o | None -> ())
-            | EvaluateMatchingStmt r ->
-                List.iter (fun a -> scan_stmts a.arm_stmts) r.arms;
-                (match r.when_other with Some o -> scan_stmts o | None -> ())
-            | _ -> ())
-          ss
-      and scan_perform (pp : perform_stmt) =
-        match pp with
-        | PerformParagraph nm -> acc := upper nm :: !acc
-        | PerformTestAfter inner -> scan_perform inner
-        | PerformVarying r -> scan_stmts r.body
-        | PerformUntil r -> scan_stmts r.body
-        | PerformTimes r -> scan_stmts r.body
-        | PerformVaryingMap r -> scan_stmts r.body
-        | _ -> ()
-      in
-      scan_stmts (List.concat p.node.sentences);
-      !acc
+      perform_targets_in order (List.concat p.node.sentences)
     in
     let targets = List.map (fun p -> (upper p.node.name, targets_of p)) paras in
     let mods_ref = ref direct in
@@ -2245,10 +2237,272 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     done;
     !acc
   in
+  (* ---- Paragraph call selection (DEBT-D9 hybrid on IR) ---- *)
+  let para_names_orig =
+    List.map (fun (p : paragraph node) -> p.node.name) prog.procedure.node.paragraphs
+  in
+  let para_names_up = List.map upper para_names_orig in
+  let full_targets_of_stmts = perform_targets_in para_names_orig in
+  let call_edges =
+    List.map
+      (fun (nm, ss) ->
+        ( nm,
+          List.filter (fun t -> List.mem t para_names_up) (full_targets_of_stmts ss) ))
+      para_stmts
+  in
+  let edges_of nm =
+    match List.assoc_opt nm call_edges with Some e -> e | None -> []
+  in
+  (* Reachability fixpoint (bounded by the paragraph list). *)
+  let reach_tbl = ref call_edges in
+  for _ = 1 to List.length para_names_up + 1 do
+    reach_tbl :=
+      List.map
+        (fun (nm, direct) ->
+          let extra =
+            List.concat_map
+              (fun t ->
+                match List.assoc_opt t !reach_tbl with Some e -> e | None -> [])
+              direct
+          in
+          (nm, List.sort_uniq String.compare (direct @ extra)))
+        !reach_tbl
+  done;
+  let reaches a b =
+    match List.assoc_opt a !reach_tbl with
+    | Some e -> List.mem b e
+    | None -> false
+  in
+  let scc_groups =
+    let assigned = ref [] in
+    List.filter_map
+      (fun nm ->
+        if List.mem nm !assigned then None
+        else
+          let grp =
+            List.filter
+              (fun m -> m = nm || (reaches nm m && reaches m nm))
+              para_names_up
+          in
+          assigned := grp @ !assigned;
+          if List.length grp > 1 || List.mem nm (edges_of nm) then Some grp
+          else None)
+      para_names_up
+  in
+  let in_scc nm =
+    List.exists (fun g -> List.mem nm g) scc_groups
+  in
+  (* Direct PERFORM site count over every paragraph body. *)
+  let site_counts = Hashtbl.create 16 in
+  List.iter
+    (fun (_, ss) ->
+      List.iter
+        (fun t ->
+          let n =
+            match Hashtbl.find_opt site_counts t with Some n -> n | None -> 0
+          in
+          Hashtbl.replace site_counts t (n + 1))
+        (full_targets_of_stmts ss))
+    para_stmts;
+  let sites_of nm =
+    match Hashtbl.find_opt site_counts nm with Some n -> n | None -> 0
+  in
+  (* Fully pasted size in expanded statements (PERFORMs expand their
+     callees; a cycle edge counts 1 so SCC sizes stay finite). *)
+  let size_memo = Hashtbl.create 16 in
+  let rec expression_nodes (e : arithmetic_expr node) =
+    match e.node with
+    | AEBinary (a, _, b) -> 1 + expression_nodes a + expression_nodes b
+    | _ -> 1
+  in
+  let rec expanded_size stack nm =
+    if List.mem nm stack then 1
+    else
+      match Hashtbl.find_opt size_memo nm with
+      | Some n -> n
+      | None ->
+          let ss =
+            match List.assoc_opt nm para_stmts with Some ss -> ss | None -> []
+          in
+          let n = size_stmts (nm :: stack) ss in
+          if not (in_scc nm) then Hashtbl.replace size_memo nm n;
+          n
+  and size_stmts stack ss =
+    List.fold_left (fun a s -> a + size_stmt stack s) 0 ss
+  and size_stmt stack (s : statement node) =
+    let opt_size = function
+      | Some ss -> size_stmts stack ss
+      | None -> 0
+    in
+    match s.node with
+    | PerformStmt p -> size_perform stack p
+    | IfStmt r -> 1 + size_stmts stack r.then_stmts + opt_size r.else_stmts
+    | EvaluateStmt r ->
+        1
+        + List.fold_left (fun a (_, b) -> a + size_stmts stack b) 0 r.when_clauses
+        + opt_size r.when_other
+    | EvaluateMatchingStmt r ->
+        1
+        + List.fold_left (fun a (x : when_constr_arm) -> a + size_stmts stack x.arm_stmts) 0 r.arms
+        + opt_size r.when_other
+    | SearchStmt (SearchBasic r) ->
+        1 + size_stmts stack r.at_end
+        + List.fold_left (fun a (_, b) -> a + size_stmts stack b) 0 r.when_clauses
+    | SearchStmt (SearchAll r) ->
+        1 + size_stmts stack r.at_end + size_stmts stack (snd r.when_clause)
+    | AddStmt r -> 1 + opt_size r.on_size_error + opt_size r.not_on_size_error
+    | SubtractStmt r -> 1 + opt_size r.on_size_error + opt_size r.not_on_size_error
+    | ComputeStmt r -> 1 + expression_nodes r.expr + opt_size r.on_size_error + opt_size r.not_on_size_error
+    | _ -> 1
+  and size_perform stack = function
+    | PerformParagraph nm -> 1 + expanded_size stack (upper nm)
+    | PerformThru r -> (
+        match thru_range_opt para_names_orig r.from_para r.to_para with
+        | Some range ->
+            1 + List.fold_left (fun a n -> a + expanded_size stack (upper n)) 0 range
+        | None -> 1)
+    | PerformVarying r -> 1 + size_stmts stack r.body
+    | PerformUntil r -> 1 + size_stmts stack r.body
+    | PerformTimes r -> 1 + size_stmts stack r.body
+    | PerformVaryingMap r -> 1 + size_stmts stack r.body
+    | PerformTestAfter inner -> size_perform stack inner
+  in
+  (* Leaf statements inside one top-level statement (PERFORMs count 1):
+     a paragraph carrying one oversized statement stays pasted, as in
+     the legacy single-statement depth punt (reg_D9 f10-nested). *)
+  let rec leaves_stmts ss =
+    List.fold_left (fun a s -> a + leaves_stmt s) 0 ss
+  and leaves_stmt (s : statement node) =
+    let opt_leaves = function Some ss -> leaves_stmts ss | None -> 0 in
+    match s.node with
+    | PerformStmt (PerformVarying r) -> 1 + leaves_stmts r.body
+    | PerformStmt (PerformUntil r) -> 1 + leaves_stmts r.body
+    | PerformStmt (PerformTimes r) -> 1 + leaves_stmts r.body
+    | PerformStmt (PerformVaryingMap r) -> 1 + leaves_stmts r.body
+    | PerformStmt (PerformTestAfter inner) -> leaves_perform inner
+    | IfStmt r -> 1 + leaves_stmts r.then_stmts + opt_leaves r.else_stmts
+    | EvaluateStmt r ->
+        1
+        + List.fold_left (fun a (_, b) -> a + leaves_stmts b) 0 r.when_clauses
+        + opt_leaves r.when_other
+    | EvaluateMatchingStmt r ->
+        1
+        + List.fold_left (fun a (x : when_constr_arm) -> a + leaves_stmts x.arm_stmts) 0 r.arms
+        + opt_leaves r.when_other
+    | SearchStmt (SearchBasic r) ->
+        1 + leaves_stmts r.at_end
+        + List.fold_left (fun a (_, b) -> a + leaves_stmts b) 0 r.when_clauses
+    | SearchStmt (SearchAll r) ->
+        1 + leaves_stmts r.at_end + leaves_stmts (snd r.when_clause)
+    | AddStmt r -> 1 + opt_leaves r.on_size_error + opt_leaves r.not_on_size_error
+    | SubtractStmt r -> 1 + opt_leaves r.on_size_error + opt_leaves r.not_on_size_error
+    | ComputeStmt r -> 1 + opt_leaves r.on_size_error + opt_leaves r.not_on_size_error
+    | _ -> 1
+  and leaves_perform = function
+    | PerformVarying r -> 1 + leaves_stmts r.body
+    | PerformUntil r -> 1 + leaves_stmts r.body
+    | PerformTimes r -> 1 + leaves_stmts r.body
+    | PerformVaryingMap r -> 1 + leaves_stmts r.body
+    | PerformTestAfter inner -> leaves_perform inner
+    | PerformParagraph _ | PerformThru _ -> 1
+  in
+  let single_stmt_limit = 512 in
+  let stmt_oversized nm =
+    match List.assoc_opt nm para_stmts with
+    | Some ss -> List.exists (fun s -> leaves_stmt s > single_stmt_limit) ss
+    | None -> false
+  in
+  (* Transitive writes over the full walker (SCC return sets). *)
+  let tw_tbl =
+    let direct nm =
+      let ss =
+        match List.assoc_opt nm para_stmts with Some ss -> ss | None -> []
+      in
+      mods_of_writes
+        (List.concat_map (fun (n : statement node) -> stmt_writes table_indexes cond_names n.node) ss)
+    in
+    let tbl = ref (List.map (fun nm -> (nm, direct nm)) para_names_up) in
+    for _ = 1 to List.length para_names_up + 1 do
+      tbl :=
+        List.map
+          (fun (nm, cur) ->
+            let extra =
+              List.concat_map
+                (fun t -> match List.assoc_opt t !tbl with Some w -> w | None -> [])
+                (edges_of nm)
+            in
+            (nm, mods_of_writes (cur @ extra)))
+          !tbl
+    done;
+    !tbl
+  in
+  let tw_of nm =
+    match List.assoc_opt nm tw_tbl with Some w -> w | None -> []
+  in
+  let default_budget = 512 in
+  let perform_budget =
+    match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_PERFORM_CALL_BUDGET" with
+    | Some s -> (
+        match int_of_string_opt (String.trim s) with
+        | Some n when n >= 0 -> n
+        | _ -> default_budget)
+    | None -> default_budget
+  in
+  let would_share nm =
+    sites_of nm >= 2 && expanded_size [] nm > perform_budget && not (in_scc nm)
+  in
+  let shared_paras =
+    List.filter
+      (fun nm ->
+        would_share nm
+        && not (List.mem nm may_halt)
+        && not (stmt_oversized nm))
+      para_names_up
+  in
+  let punt_paras =
+    List.filter
+      (fun nm ->
+        would_share nm
+        && (List.mem nm may_halt || stmt_oversized nm))
+      para_names_up
+  in
+  let sccs =
+    List.map
+      (fun members ->
+        let union_ws names =
+          List.filter_map
+            (fun l ->
+              if List.exists (fun n -> List.mem (upper l.wname) n) names then
+                Some (upper l.wname)
+              else None)
+            ws
+        in
+        let first = List.hd members in
+        let fn_name =
+          match List.assoc_opt first fn_names with Some n -> n | None -> first
+        in
+        {
+          scc_members = members;
+          scc_fn_name = fn_name;
+          scc_may_halt = List.exists (fun m -> List.mem m may_halt) members;
+          scc_param_leaves =
+            union_ws
+              ((List.map
+                  (fun m ->
+                    match List.assoc_opt m used_vars with
+                    | Some u -> u
+                    | None -> [])
+                  members)
+               @ List.map tw_of members);
+          scc_mods = union_ws (List.map tw_of members);
+        })
+      scc_groups
+  in
   { prog; source_path; ws; ws_aliases = !alias_ref; callee_mods; callee_live_mods; storage_reads; used_vars; helpers; pieces;
     datum_desc; datum_ty; datum_shape_ty; redeemer_desc; redeemer_ty;
     redeemer_shape_ty; txinfo_children;
     table_indexes; cond_names; fn_names; performed; para_stmts; may_halt;
+    perform_budget; shared_paras; punt_paras; sccs;
     ref_inputs;
     inline_budget = ref 4096; digit_fmt_used = ref false;
     lane37_taint = ref [] }
@@ -8509,6 +8763,154 @@ let unstring_ss (env : env) (result_ty : IR.ty) (u : unstring_stmt)
   in
   bind_all sp bindings guarded
 
+let desc_leaf_names (d : data_description) : string list =
+  let rec go (d : data_description) =
+    upper d.name :: List.concat_map go (Linkage_role.groups d.subordinates)
+  in
+  go d
+
+let reads_any (names : string list) (reads : string list) : bool =
+  List.exists (fun n -> List.mem n reads) names
+
+(* For selected reference inputs, scan [txInfo.reference_inputs] in
+   ledger order; the first script-hash match with an inline datum
+   whose filters all pass binds the datum. A hash match without an
+   inline datum rejects immediately; a filter miss continues the
+   walk; exhausting the list rejects "not found". Identical inputs
+   are never deduplicated: the fold keeps the first capture. *)
+let selected_ref_input_data (env : env) (sel : ref_input_sel) (loc : Ast.loc)
+    : IR.expr =
+  let ctx = env.ctx in
+  let sp = sp_of loc in
+  let target : oval =
+    match sel.ri_target with
+    | ScriptHashLiteral lit ->
+        { oexpr = IR.EBytes (hex_bytes_of_string loc lit, sp);
+          oty = IR.THash28; oscale = 0 }
+    | ScriptHashBinding bn -> select_value ctx bn sp loc
+  in
+  let opt_ty =
+    IR.TVariant
+      { name = "CBL_RIF";
+        arms =
+          [ { IR.arm_tag = 0; IR.arm_name = "Some";
+              IR.arm_fields = [ ("v", IR.TOpaqueData) ] };
+            { IR.arm_tag = 1; IR.arm_name = "None"; IR.arm_fields = [] } ] }
+  in
+  let filter_ok (datum_v : string) (elem_v : string) : IR.expr =
+    let field_data idx =
+      nth_list sp
+        (IR.EUnop (IR.UnConstrFields, IR.EVar (datum_v, sp), sp))
+        (IR.EInt (Z.of_int idx, sp)) IR.TOpaqueData IR.TOpaqueData
+        "CBL-CIR: selected reference input datum field out of range"
+    in
+    let one = function
+      | ReferenceInputContainingAsset (pol_op, name_op) ->
+          let pol = operand_value env pol_op loc in
+          let nm = operand_value env name_op loc in
+          let amount =
+            IR.ETxInProj
+              (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol;
+                                         token = as_bytes_expr sp nm }),
+               IR.EVar (elem_v, sp), sp)
+          in
+          IR.EBinop (IR.Gt, amount, IR.EInt (Z.zero, sp), sp)
+      | ReferenceInputDatumFieldEquals (idx, expected_op) ->
+          let expected = operand_value env expected_op loc in
+          IR.EBinop (IR.Eq, field_data idx,
+                     encode_data expected.oexpr expected.oty sp, sp)
+      | ReferenceInputDatumFieldCompare (idx, op, expected_op) ->
+          let bop =
+            match op with
+            | LessThan -> IR.Lt
+            | GreaterThan -> IR.Gt
+            | NotLessThan -> IR.Gte
+            | NotGreaterThan -> IR.Lte
+            | Equal | NotEqual ->
+                fallback loc
+                  "selected reference input datum-field comparisons support \
+                   LESS THAN, GREATER THAN, NOT LESS THAN, and NOT GREATER THAN"
+          in
+          let expected = operand_value env expected_op loc in
+          IR.EBinop (bop, IR.EUnop (IR.UnIData, field_data idx, sp),
+                     as_int_value expected 0 loc, sp)
+      | ReferenceInputDatumFieldConstrTagIs (idx, expected_op) ->
+          let expected = operand_value env expected_op loc in
+          IR.EBinop (IR.Eq, IR.EUnop (IR.UnConstrTag, field_data idx, sp),
+                     as_int_value expected 0 loc, sp)
+    in
+    List.fold_right
+      (fun f acc -> IR.EBinop (IR.And, one f, acc, sp))
+      sel.ri_filters (IR.EBool (true, sp))
+  in
+  let acc = fresh "rifacc" and elem = fresh "rifelem" and idxv = fresh "rifi" in
+  let ev = IR.EVar (elem, sp) in
+  let pays =
+    IR.ETxInProj (IR.InTxOut (IR.OutPaysScript (as_bytes_expr sp target)), ev, sp)
+  in
+  let datum_v = fresh "rifdatum" in
+  let keep = fresh "rifkeep" in
+  let captured_body =
+    IR.EIf
+      (IR.ETxInProj (IR.InTxOut IR.OutHasInlineDatum, ev, sp),
+       IR.ELet (datum_v, IR.TOpaqueData,
+                IR.ETxInProj (IR.InTxOut IR.OutInlineDatum, ev, sp),
+                IR.EIf (filter_ok datum_v elem,
+                        IR.EMakeVariant (opt_ty, 0, [ IR.EVar (datum_v, sp) ], sp),
+                        IR.EVar (acc, sp), sp),
+                sp),
+       IR.EReject (opt_ty,
+                   "reference input " ^ sel.ri_name ^ " has no inline datum", sp),
+       sp)
+  in
+  let body =
+    IR.EMatchVariant (IR.EVar (acc, sp),
+      [ { IR.arm_tag = 0; IR.binders = [ (keep, IR.TOpaqueData) ];
+          IR.arm_body = IR.EVar (acc, sp) };
+        { IR.arm_tag = 1; IR.binders = [];
+          IR.arm_body = captured_body } ],
+      sp)
+  in
+  let found =
+    IR.EFold ({ IR.fold_coll = IR.TxRefInputs; IR.fold_acc_ty = opt_ty;
+                IR.fold_acc_init = IR.EMakeVariant (opt_ty, 1, [], sp);
+                IR.fold_acc = acc; IR.fold_elem = elem;
+                IR.fold_index = idxv; IR.fold_pred = Some pays;
+                IR.fold_body = body }, sp)
+  in
+  with_option sp IR.TOpaqueData found IR.TOpaqueData
+    ("reference input " ^ sel.ri_name ^ " not found") (fun d -> d)
+
+(* Bind the selected reference inputs in [entries] around [body_of],
+   in declaration order, threading each decoded datum variable into
+   the environment the body is lowered with. *)
+let wrap_ref_inputs (env : env) (entries : ref_input_sel list) (loc : Ast.loc)
+    (body_of : env -> IR.expr) : IR.expr =
+  let sp = sp_of loc in
+  let rec go env entries =
+    match entries with
+    | [] -> body_of env
+    | sel :: rest ->
+        let raw = selected_ref_input_data env sel loc in
+        let var = fresh "refin" in
+        let value =
+          if sel.ri_shape_ty = IR.TOpaqueData then raw
+          else IR.EUnop (IR.DecodeData sel.ri_shape_ty, raw, sp)
+        in
+        IR.ELet (var, sel.ri_shape_ty, value,
+                 go { env with ref_vars = (upper sel.ri_name, var) :: env.ref_vars } rest,
+                 sp)
+  in
+  go env entries
+
+let ref_inputs_read (ctx : ctx) (reads : string list) : ref_input_sel list =
+  List.filter
+    (fun (s : ref_input_sel) ->
+      match s.ri_desc with
+      | Some d -> reads_any (desc_leaf_names d) reads
+      | None -> List.mem (upper s.ri_name) reads)
+    ctx.ref_inputs
+
 let rec stmts_ss (env : env) (result_ty : IR.ty) (stmts : statement node list)
     (cont : env -> IR.expr) : IR.expr =
   match stmts with
@@ -9858,66 +10260,198 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
   match p with
-  | PerformParagraph name
-    when List.mem (upper name) env.ctx.may_halt -> (
-      (* ACCEPT / GOBACK halt the whole validator in legacy CPS, even
-         inside a PERFORMed paragraph: a local fn return would resume
-         the caller continuation and diverge. Inline halting
-         paragraphs at the PERFORM site so the halt reaches the
-         enclosing continuation directly. Cycles and the inlining
-         budget refuse (preserved fallback) instead of diverging or
-         exploding. The paragraph fn copy becomes unreachable (every
-         PERFORM site inlines) and is typed with fail-closed
-         placeholders; see the ACCEPT / GOBACK cases in [stmt_ss]. *)
+  | PerformParagraph name -> (
       let up = upper name in
-      if List.mem up env.inline_stack then
-        fallback loc "recursive PERFORM of a halting paragraph"
-      else
-        match List.assoc_opt up env.ctx.para_stmts with
-        | None ->
+      let punt_note () =
+        if
+          List.mem up env.ctx.punt_paras
+          && Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_PERFORM_PUNTS"
+        then
+          Printf.eprintf
+            "cabol-perform-punt: paragraph %s pasted instead of shared \
+             (budget %d)\n%!"
+            name env.ctx.perform_budget
+      in
+      let cycle_text_of_stack () =
+        String.concat " -> " (List.rev (up :: env.inline_stack))
+      in
+      match
+        List.find_opt
+          (fun (s : scc_info) -> List.mem up s.scc_members)
+          env.ctx.sccs
+      with
+      | Some scc ->
+          if scc.scc_may_halt then
+            let rotated =
+              let rec rotate seen = function
+                | [] -> [up]
+                | x :: _ as tail when x = up -> tail @ List.rev seen @ [up]
+                | x :: xs -> rotate (x :: seen) xs
+              in
+              rotate [] scc.scc_members
+            in
             fallback loc
-              (Printf.sprintf "PERFORM of unknown paragraph %s" name)
-        | Some ss ->
-            let cost = List.length ss in
-            if !(env.ctx.inline_budget) < cost then
-              fallback loc "PERFORM inlining budget exceeded for halting paragraph"
-            else begin
-              env.ctx.inline_budget := !(env.ctx.inline_budget) - cost;
-              stmts_ss
-                { env with inline_stack = up :: env.inline_stack }
-                result_ty ss
-                (fun e -> cont { e with inline_stack = env.inline_stack })
-            end)
-  | PerformParagraph name ->
-      let fn_name =
-        match List.assoc_opt (upper name) env.ctx.fn_names with
-        | Some n -> n
-        | None -> fallback loc (Printf.sprintf "PERFORM of unknown paragraph %s" name)
-      in
-      let mods =
-        match List.assoc_opt (upper name) env.ctx.callee_live_mods with
-        | Some m -> m
-        | None -> []
-      in
-      let arg_leaves =
-        match List.assoc_opt (upper name) env.ctx.used_vars with
-        | Some used -> List.filter (fun l -> List.mem (upper l.wname) used) env.ctx.ws
-        | None -> env.ctx.ws
-      in
-      let args =
-        List.map
-          (fun leaf ->
-            match vals_lookup env leaf.wname with
-            | Some (e, _, _) -> e
-            | None -> IR.EUnit sp)
-          arg_leaves
-      in
-      let args =
-        match env.entry_datum with
-        | Some v -> IR.EVar (v, sp) :: args
-        | None -> args
-      in
-      rebind_ss env mods (IR.ECall (fn_name, args, sp)) cont sp
+              (Printf.sprintf
+                 "PERFORM cycle (%s): halting paragraph in recursive PERFORM"
+                 (String.concat " -> " rotated))
+          else begin
+            let tag =
+              List.fold_left
+                (fun (i, found) m -> if m = up then (i, Some i) else (i + 1, found))
+                (0, None) scc.scc_members
+              |> snd |> Option.get
+            in
+            let arg_leaves =
+              List.filter_map (fun un -> find_ws env.ctx un) scc.scc_param_leaves
+            in
+            let leaf_args =
+              List.map
+                (fun leaf ->
+                  match vals_lookup env leaf.wname with
+                  | Some (e, _, _) -> e
+                  | None -> IR.EUnit sp)
+                arg_leaves
+            in
+            let args =
+              match env.entry_datum with
+              | Some v ->
+                  IR.EInt (Z.of_int tag, sp) :: IR.EVar (v, sp) :: leaf_args
+              | None -> IR.EInt (Z.of_int tag, sp) :: leaf_args
+            in
+            rebind_ss env scc.scc_mods
+              (IR.ECall (scc.scc_fn_name, args, sp))
+              cont sp
+          end
+      | None when List.mem up env.ctx.may_halt -> (
+          (* ACCEPT / GOBACK halt the whole validator in legacy CPS, even
+             inside a PERFORMed paragraph: a local fn return would resume
+             the caller continuation and diverge. Inline halting
+             paragraphs at the PERFORM site so the halt reaches the
+             enclosing continuation directly. Cycles and the inlining
+             budget refuse (preserved fallback) instead of diverging or
+             exploding. *)
+          if List.mem up env.inline_stack then
+            fallback loc
+              (Printf.sprintf
+                 "PERFORM cycle (%s): recursive PERFORM of a halting paragraph"
+                 (cycle_text_of_stack ()))
+          else
+            match List.assoc_opt up env.ctx.para_stmts with
+            | None ->
+                fallback loc
+                  (Printf.sprintf "PERFORM of unknown paragraph %s" name)
+            | Some ss ->
+                let cost = List.length ss in
+                if !(env.ctx.inline_budget) < cost then
+                  fallback loc
+                    "PERFORM inlining budget exceeded for halting paragraph"
+                else begin
+                  punt_note ();
+                  env.ctx.inline_budget := !(env.ctx.inline_budget) - cost;
+                  stmts_ss
+                    { env with inline_stack = up :: env.inline_stack }
+                    result_ty ss
+                    (fun e -> cont { e with inline_stack = env.inline_stack })
+                end)
+      | None when List.mem up env.ctx.shared_paras ->
+          let fn_name =
+            match List.assoc_opt up env.ctx.fn_names with
+            | Some n -> n
+            | None ->
+                fallback loc
+                  (Printf.sprintf "PERFORM of unknown paragraph %s" name)
+          in
+          let mods =
+            match List.assoc_opt up env.ctx.callee_live_mods with
+            | Some m -> m
+            | None -> []
+          in
+          let arg_leaves =
+            match List.assoc_opt up env.ctx.used_vars with
+            | Some used ->
+                List.filter (fun l -> List.mem (upper l.wname) used) env.ctx.ws
+            | None -> env.ctx.ws
+          in
+          let args =
+            List.map
+              (fun leaf ->
+                match vals_lookup env leaf.wname with
+                | Some (e, _, _) -> e
+                | None -> IR.EUnit sp)
+              arg_leaves
+          in
+          let args =
+            match env.entry_datum with
+            | Some v -> IR.EVar (v, sp) :: args
+            | None -> args
+          in
+          rebind_ss env mods (IR.ECall (fn_name, args, sp)) cont sp
+      | None -> (
+          (* Pasted path: splice the paragraph body at this site under
+             the caller's current SSA environment, exactly like the
+             legacy pasted form. Datum / redeemer / reference-input
+             bindings the callee needs but the caller env lacks are
+             bound around the splice, mirroring the paragraph fn
+             copies. *)
+          if List.mem up env.inline_stack then
+            fallback loc
+              (Printf.sprintf
+                 "PERFORM cycle (%s): recursive PERFORM of a pasted paragraph"
+                 (cycle_text_of_stack ()))
+          else
+            match List.assoc_opt up env.ctx.para_stmts with
+            | None ->
+                fallback loc
+                  (Printf.sprintf "PERFORM of unknown paragraph %s" name)
+            | Some ss ->
+                punt_note ();
+                let reads = stmts_reads env.ctx.cond_names ss in
+                let env_p =
+                  { env with inline_stack = up :: env.inline_stack; exit_ok = false }
+                in
+                let datum_wrap body_of =
+                  let use_datum =
+                    env_p.entry_datum = None
+                    && env_p.datum_rec = None
+                    && env_p.datum_var = None
+                    && (match env.ctx.datum_desc with
+                        | Some dd -> reads_any (desc_leaf_names dd) reads
+                        | None -> false)
+                  in
+                  if use_datum then
+                    let dn = fresh "datum" in
+                    IR.ELet
+                      ( dn,
+                        purpose_payload_ty env.ctx,
+                        purpose_payload env.ctx sp,
+                        body_of { env_p with datum_var = Some dn },
+                        sp )
+                  else body_of env_p
+                in
+                let redeemer_wrap env0 body_of =
+                  let use_redeemer =
+                    env0.redeemer_var = None
+                    && (match env.ctx.redeemer_desc with
+                        | Some rd -> reads_any (desc_leaf_names rd) reads
+                        | None -> false)
+                  in
+                  if use_redeemer then
+                    let rn = fresh "redeemer" in
+                    IR.ELet
+                      ( rn,
+                        env.ctx.redeemer_shape_ty,
+                        IR.ERedeemer (env.ctx.redeemer_shape_ty, sp),
+                        body_of { env0 with redeemer_var = Some rn },
+                        sp )
+                  else body_of env0
+                in
+                datum_wrap (fun e1 ->
+                    redeemer_wrap e1 (fun e2 ->
+                        wrap_ref_inputs e2 (ref_inputs_read env.ctx reads) loc
+                          (fun e3 ->
+                            stmts_ss e3 result_ty ss (fun out ->
+                              cont { env with vals = out.vals;
+                                     length_sources = out.length_sources }))))))
   | PerformThru { from_para; to_para } -> (
       (* Execute the inclusive procedure-division range in order by
          chaining the ordinary paragraph calls; unknown or reversed
@@ -10677,154 +11211,6 @@ let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
               convert_value leaf.wty leaf.wscale v leaf.wloc)
       | None -> default_for_ty sp leaf.wty leaf.wloc)))
 
-let desc_leaf_names (d : data_description) : string list =
-  let rec go (d : data_description) =
-    upper d.name :: List.concat_map go (Linkage_role.groups d.subordinates)
-  in
-  go d
-
-let reads_any (names : string list) (reads : string list) : bool =
-  List.exists (fun n -> List.mem n reads) names
-
-(* For selected reference inputs, scan [txInfo.reference_inputs] in
-   ledger order; the first script-hash match with an inline datum
-   whose filters all pass binds the datum. A hash match without an
-   inline datum rejects immediately; a filter miss continues the
-   walk; exhausting the list rejects "not found". Identical inputs
-   are never deduplicated: the fold keeps the first capture. *)
-let selected_ref_input_data (env : env) (sel : ref_input_sel) (loc : Ast.loc)
-    : IR.expr =
-  let ctx = env.ctx in
-  let sp = sp_of loc in
-  let target : oval =
-    match sel.ri_target with
-    | ScriptHashLiteral lit ->
-        { oexpr = IR.EBytes (hex_bytes_of_string loc lit, sp);
-          oty = IR.THash28; oscale = 0 }
-    | ScriptHashBinding bn -> select_value ctx bn sp loc
-  in
-  let opt_ty =
-    IR.TVariant
-      { name = "CBL_RIF";
-        arms =
-          [ { IR.arm_tag = 0; IR.arm_name = "Some";
-              IR.arm_fields = [ ("v", IR.TOpaqueData) ] };
-            { IR.arm_tag = 1; IR.arm_name = "None"; IR.arm_fields = [] } ] }
-  in
-  let filter_ok (datum_v : string) (elem_v : string) : IR.expr =
-    let field_data idx =
-      nth_list sp
-        (IR.EUnop (IR.UnConstrFields, IR.EVar (datum_v, sp), sp))
-        (IR.EInt (Z.of_int idx, sp)) IR.TOpaqueData IR.TOpaqueData
-        "CBL-CIR: selected reference input datum field out of range"
-    in
-    let one = function
-      | ReferenceInputContainingAsset (pol_op, name_op) ->
-          let pol = operand_value env pol_op loc in
-          let nm = operand_value env name_op loc in
-          let amount =
-            IR.ETxInProj
-              (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol;
-                                         token = as_bytes_expr sp nm }),
-               IR.EVar (elem_v, sp), sp)
-          in
-          IR.EBinop (IR.Gt, amount, IR.EInt (Z.zero, sp), sp)
-      | ReferenceInputDatumFieldEquals (idx, expected_op) ->
-          let expected = operand_value env expected_op loc in
-          IR.EBinop (IR.Eq, field_data idx,
-                     encode_data expected.oexpr expected.oty sp, sp)
-      | ReferenceInputDatumFieldCompare (idx, op, expected_op) ->
-          let bop =
-            match op with
-            | LessThan -> IR.Lt
-            | GreaterThan -> IR.Gt
-            | NotLessThan -> IR.Gte
-            | NotGreaterThan -> IR.Lte
-            | Equal | NotEqual ->
-                fallback loc
-                  "selected reference input datum-field comparisons support \
-                   LESS THAN, GREATER THAN, NOT LESS THAN, and NOT GREATER THAN"
-          in
-          let expected = operand_value env expected_op loc in
-          IR.EBinop (bop, IR.EUnop (IR.UnIData, field_data idx, sp),
-                     as_int_value expected 0 loc, sp)
-      | ReferenceInputDatumFieldConstrTagIs (idx, expected_op) ->
-          let expected = operand_value env expected_op loc in
-          IR.EBinop (IR.Eq, IR.EUnop (IR.UnConstrTag, field_data idx, sp),
-                     as_int_value expected 0 loc, sp)
-    in
-    List.fold_right
-      (fun f acc -> IR.EBinop (IR.And, one f, acc, sp))
-      sel.ri_filters (IR.EBool (true, sp))
-  in
-  let acc = fresh "rifacc" and elem = fresh "rifelem" and idxv = fresh "rifi" in
-  let ev = IR.EVar (elem, sp) in
-  let pays =
-    IR.ETxInProj (IR.InTxOut (IR.OutPaysScript (as_bytes_expr sp target)), ev, sp)
-  in
-  let datum_v = fresh "rifdatum" in
-  let keep = fresh "rifkeep" in
-  let captured_body =
-    IR.EIf
-      (IR.ETxInProj (IR.InTxOut IR.OutHasInlineDatum, ev, sp),
-       IR.ELet (datum_v, IR.TOpaqueData,
-                IR.ETxInProj (IR.InTxOut IR.OutInlineDatum, ev, sp),
-                IR.EIf (filter_ok datum_v elem,
-                        IR.EMakeVariant (opt_ty, 0, [ IR.EVar (datum_v, sp) ], sp),
-                        IR.EVar (acc, sp), sp),
-                sp),
-       IR.EReject (opt_ty,
-                   "reference input " ^ sel.ri_name ^ " has no inline datum", sp),
-       sp)
-  in
-  let body =
-    IR.EMatchVariant (IR.EVar (acc, sp),
-      [ { IR.arm_tag = 0; IR.binders = [ (keep, IR.TOpaqueData) ];
-          IR.arm_body = IR.EVar (acc, sp) };
-        { IR.arm_tag = 1; IR.binders = [];
-          IR.arm_body = captured_body } ],
-      sp)
-  in
-  let found =
-    IR.EFold ({ IR.fold_coll = IR.TxRefInputs; IR.fold_acc_ty = opt_ty;
-                IR.fold_acc_init = IR.EMakeVariant (opt_ty, 1, [], sp);
-                IR.fold_acc = acc; IR.fold_elem = elem;
-                IR.fold_index = idxv; IR.fold_pred = Some pays;
-                IR.fold_body = body }, sp)
-  in
-  with_option sp IR.TOpaqueData found IR.TOpaqueData
-    ("reference input " ^ sel.ri_name ^ " not found") (fun d -> d)
-
-(* Bind the selected reference inputs in [entries] around [body_of],
-   in declaration order, threading each decoded datum variable into
-   the environment the body is lowered with. *)
-let wrap_ref_inputs (env : env) (entries : ref_input_sel list) (loc : Ast.loc)
-    (body_of : env -> IR.expr) : IR.expr =
-  let sp = sp_of loc in
-  let rec go env entries =
-    match entries with
-    | [] -> body_of env
-    | sel :: rest ->
-        let raw = selected_ref_input_data env sel loc in
-        let var = fresh "refin" in
-        let value =
-          if sel.ri_shape_ty = IR.TOpaqueData then raw
-          else IR.EUnop (IR.DecodeData sel.ri_shape_ty, raw, sp)
-        in
-        IR.ELet (var, sel.ri_shape_ty, value,
-                 go { env with ref_vars = (upper sel.ri_name, var) :: env.ref_vars } rest,
-                 sp)
-  in
-  go env entries
-
-let ref_inputs_read (ctx : ctx) (reads : string list) : ref_input_sel list =
-  List.filter
-    (fun (s : ref_input_sel) ->
-      match s.ri_desc with
-      | Some d -> reads_any (desc_leaf_names d) reads
-      | None -> List.mem (upper s.ri_name) reads)
-    ctx.ref_inputs
-
 (* Resolve COBOL layout before lowering. REDEFINES aliases occupy no
    wire position, whereas even a typed FILLER consumes one. *)
 let linkage_layout (prog : program) =
@@ -10995,7 +11381,17 @@ let lower_unlocked ?(source_path = "") (prog : program) :
             wrap_ref_inputs env0 (ref_inputs_read ctx para_reads) dummy_loc
               (fun envr ->
                 stmts_ss envr ret_ty para_stmts_all
-                  (fun e -> build_join e mods sp0))
+                  (fun e ->
+                    (* Fault injection exercises the typed return invariant.
+                       Debug_env gates the switch out of release builds. *)
+                    let ret =
+                      if Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_NO_SHARED_TAIL_THREAD"
+                      then IR.EUnit sp0 else build_join e mods sp0
+                    in
+                    match ret, ret_ty with
+                    | IR.EUnit _, ty when ty <> IR.TUnit ->
+                        fallback p.loc (Printf.sprintf "[CBL-86] shared paragraph %s returned unit instead of its live state" p.node.name)
+                    | _ -> ret))
           in
           let body =
             let b =
@@ -11023,8 +11419,118 @@ let lower_unlocked ?(source_path = "") (prog : program) :
             IR.fn_return = ret_ty;
             IR.fn_body = body;
             IR.fn_span = sp_of p.loc })
-        prog.procedure.node.paragraphs
+        (List.filter
+           (fun (p : paragraph node) -> List.mem (upper p.node.name) ctx.shared_paras)
+           prog.procedure.node.paragraphs)
     in
+    (* Cyclic SCCs: one merged mutually recursive function per SCC,
+       dispatched on a tag parameter (see [scc_info]). *)
+    let scc_fns =
+      List.map
+        (fun (scc : scc_info) ->
+          let ret_ty = join_ty_of ctx scc.scc_mods in
+          let param_leaves =
+            List.filter_map (fun un -> find_ws ctx un) scc.scc_param_leaves
+          in
+          let tag_name = fresh "tag" in
+          let param_names =
+            List.map (fun leaf -> fresh ("arg_" ^ leaf.wname)) param_leaves
+          in
+          let vals0 =
+            List.map2
+              (fun leaf pn ->
+                (upper leaf.wname, IR.EVar (pn, sp0), leaf.wty, leaf.wscale))
+              param_leaves param_names
+          in
+          let entry_datum = Option.map (fun _ -> fresh "payload") guard in
+          let datum_rec = Option.map (fun _ -> fresh "record") entry_datum in
+          let arm_for member_up =
+            let para =
+              List.find
+                (fun (p : paragraph node) -> upper p.node.name = member_up)
+                prog.procedure.node.paragraphs
+            in
+            let ss = paragraph_stmts para in
+            let reads = stmts_reads ctx.cond_names ss in
+            let datum_name = fresh "datum" and redeemer_name = fresh "redeemer" in
+            let use_datum =
+              (match ctx.datum_desc with
+               | Some dd -> reads_any (desc_leaf_names dd) reads
+               | None -> false)
+              && Option.is_none entry_datum
+            in
+            let use_redeemer =
+              match ctx.redeemer_desc with
+              | Some rd -> reads_any (desc_leaf_names rd) reads
+              | None -> false
+            in
+            let env0 : env =
+              { ctx; vals = vals0; in_fn = true; para = Some para.node.name;
+                at_top = false; tail_ok = false; exit_ok = false; inline_stack = [];
+                live_after = scc.scc_mods;
+                ref_vars = [];
+                datum_var = (if use_datum then Some datum_name else None);
+                datum_rec; entry_datum;
+                redeemer_var =
+                  (if use_redeemer then Some redeemer_name else None);
+                length_sources = []; arr_cache = ref [];
+                ret_build = Some (fun e -> build_join e scc.scc_mods sp0);
+                si_match = false }
+            in
+            let body0 =
+              wrap_ref_inputs env0 (ref_inputs_read ctx reads) dummy_loc
+                (fun envr ->
+                  stmts_ss envr ret_ty ss
+                    (fun e -> build_join e scc.scc_mods sp0))
+            in
+            let b =
+              if use_redeemer then
+                IR.ELet (redeemer_name, ctx.redeemer_shape_ty,
+                        IR.ERedeemer (ctx.redeemer_shape_ty, sp0), body0, sp0)
+              else body0
+            in
+            match entry_datum, datum_rec with
+            | Some v, Some r ->
+                IR.ELet (r, ctx.datum_shape_ty, IR.EVar (v, sp0), b, sp0)
+            | _ when use_datum ->
+                IR.ELet (datum_name, purpose_payload_ty ctx,
+                        purpose_payload ctx sp0, b, sp0)
+            | _ -> b
+          in
+          let dispatch =
+            let rec go idx = function
+              | [] ->
+                  IR.EReject
+                    (ret_ty, "CBL-CIR: PERFORM cycle tag out of range", sp0)
+              | m :: rest ->
+                  let body = arm_for m in
+                  if rest = [] then body
+                  else
+                    IR.EIf
+                      ( IR.EBinop
+                          ( IR.Eq, IR.EVar (tag_name, sp0),
+                            IR.EInt (Z.of_int idx, sp0), sp0 ),
+                        body, go (idx + 1) rest, sp0 )
+            in
+            go 0 scc.scc_members
+          in
+          let leaf_params =
+            List.map2 (fun leaf pn -> (pn, leaf.wty)) param_leaves param_names
+          in
+          let params =
+            (tag_name, IR.TInt)
+            :: (match entry_datum with
+                | Some v -> (v, ctx.datum_shape_ty) :: leaf_params
+                | None -> leaf_params)
+          in
+          { IR.fn_name = scc.scc_fn_name;
+            IR.fn_params = params;
+            IR.fn_return = ret_ty;
+            IR.fn_body = dispatch;
+            IR.fn_span = sp0 })
+      ctx.sccs
+    in
+    let fns = fns @ scc_fns in
     let helper_fns =
       let seen = ref [] in
       List.filter_map
@@ -11168,7 +11674,7 @@ let lower_unlocked ?(source_path = "") (prog : program) :
     in
     if context_free prog && Cabol_backend.Cardano_ir_lower.needed_txinfo_fields program <> [] then
       require_context prog prog.procedure.loc;
-    (match IR.validate program with
+    (match IR.validate ~allow_self_recursion:true program with
      | Ok () -> Ok program
      | Error diags -> Error diags)
   with Fallback f -> Error [ to_diag f ]
