@@ -98,3 +98,38 @@ Done means:
   session tests.
 - Ship the DAP server in the static release artifacts and wire launch/attach
   configurations in `editors/`.
+
+## Post-v0.2.0 Performance
+
+Wave 4e at `ccf720a50` closed with 620/620 V3 verdicts at O1 and O3
+and 735/735 compiled O3 deployments below 16 KiB. The
+[12-compiler standings](comparison/v3-bench/results/wave4e/COMPARISON.md)
+rank the five O3 builds and seven external compilers by fee score.
+
+| Contract | Fee leader (lovelace) | CABOL | PasCard | AdaBasic | CardaLog | Karda |
+|---|---|---:|---:|---:|---:|---:|
+| Auction | Pebble 61,603 | 6 | 4 | 3 | 2 | 5 |
+| Vesting | Scalus 9,729 | 8 | 7 | 4 | 5 | 6 |
+| Escrow | PasCard 18,080 | 4 | 1 | 2 | 6 | 3 |
+| Minting | Scalus 12,131 | 6 | 2 | 8 | 5 | 3 |
+
+Vesting places 4–7 tie on all metrics and appear alphabetically.
+Across 20 O3 builds, the family matched or beat
+both Pebble and Moist on CPU in 19, memory in 12, fee in 8 and Flat size
+in 7. Future work should target the [remaining gaps](lode/STATE.md#calls-and-reductions).
+
+- **Auction** — CardaLog beats Pebble on CPU and memory but costs 150 extra
+  Flat bytes and 5,348 more lovelace. Karda and CABOL remain 100 and 272
+  bytes above CardaLog. AdaBasic leads all 12 on both CPU and memory.
+- **Vesting** — The four 252-byte scripts exceed Moist by 53 bytes and
+  Scalus by 71. Their fee is just 22 lovelace above Pebble.
+- **Minting** — PasCard trails Scalus by 86 bytes and 4,474 lovelace.
+  Profile large foreign maps separately. Preserve full-fold validation
+  where the source reads every entry and first-match semantics for
+  policy-scoped lookups.
+
+Keep the [fail-closed checks](comparison/v3-bench/README.md#validation-outside-the-scored-vectors).
+All five reject all four malformed Vesting tags and field counts that
+Pebble and Moist accept. All five and Pebble reject both noncanonical
+Escrow outputs that Moist accepts. These probes do not isolate the cost
+of validation.

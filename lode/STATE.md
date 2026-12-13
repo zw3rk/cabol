@@ -304,10 +304,20 @@ The integrated `dune runtest -j1` passed for backend, Karda, CardaLog,
 AdaBasic, PasCard, CPS, unit and family datum suites. The Karda corpus
 checker verified the 155-unit inventory and reran 22 selected batteries
 covering numeric reductions, Auction and the large scripts.
-The previous full CABOL replay matched 9,310 corpus and 124 benchmark
-outcomes. This round measured the complete O3 corpus for size and
-used the V3 vectors, targeted batteries and regression suites for runtime
-checks.
+
+The final Wave 4e replay at `ccf720a50` matched all 9,310 CABOL corpus
+verdicts at default O3 and O1 against both the registered expectations
+and the archived `9865d8420` compiler. All 155 units had batteries,
+none fell back, and all 155 O3 scripts were below 16,384 Flat bytes.
+The release binary matched the Wave 4e benchmark binary byte for byte.
+With the [archived CLI configured](../USAGE.md), the sequential run used
+
+```sh
+CABOL_CIR_CLI="$PWD/_build_verify_release/default/src/cabol.exe" \
+  timeout 10800 python3 -Bu scripts/test/test_cabol_cir_parity.py \
+  --section corpus --require-lowered --require-batteries \
+  --max-cir-flat-bytes 16383 --jobs 1
+```
 
 #### Corpus size limits
 
