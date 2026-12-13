@@ -35,7 +35,7 @@
                                                                     (lam cir_tl_25_61
                                                                       (case cir_tl_25_61 (error) (case [(builtin unConstrData) cir_hd_404_6] (lam pv11_pair_a_124
                                                                         (lam pv11_pair_b_125
-                                                                          (case pv11_pair_a_124 (case [(force (builtin tailList)) [(force (builtin dropList)) (con integer 4) pv11_pair_b_125]] (error) (case pv11_pair_b_125 (lam cir_hd_51_73
+                                                                          (case pv11_pair_a_124 (case pv11_pair_b_125 (lam cir_hd_51_73
                                                                             (lam cir_tl_52_74
                                                                               (case cir_tl_52_74 (lam cir_hd_53_75
                                                                                 (lam cir_tl_54_76
@@ -69,6 +69,6 @@
                                                                                                       [(builtin multiplyInteger) cir_n_112_85 (con integer 997)]] (error)))
                                                                                                     [(builtin unIData) cir_hd_53_75]])
                                                                                                   [(builtin unIData) cir_hd_24_60]])
-                                                                                                [(builtin unIData) cir_hd_22_58]])))))))))))))))))))))))))))))))))))))))))
+                                                                                                [(builtin unIData) cir_hd_22_58]]))))))))))))))))))))))))))))))))))))))))
                                                   [(builtin unIData) cir_hd_352_41]])
                                                 [(builtin unBData) cir_hd_350_39]])))))))))))))))))))))))))))))))))))))))))))

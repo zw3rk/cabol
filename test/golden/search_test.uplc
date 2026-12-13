@@ -92,7 +92,7 @@
                                                                                 [(builtin listData) [(builtin unListData) cir_jx_355_84]]])])) (error)))
                                                                       [(builtin unListData) cir_d_309_76]])
                                                                     [(builtin listData) [f_mkCons_419 [(builtin iData) (con integer 7)] [(builtin unListData) [(builtin listData) cir_tl_94_71]]]]])) (error)))
-                                                              [cse_0_418 [cse_0_418 [cse_0_418 [cse_0_418 [(builtin mkNilData) (con unit ())]]]]]])
+                                                              [cse_0_418 [cse_0_418 [cse_0_418 [cse_0_418 (con (list data) [])]]]]])
                                                             (case pv11_pair_a_408 (case [(force (builtin tailList)) pv11_pair_b_409] (error) (con unit ())) (case pv11_pair_b_409 (error) (con unit ())))]))))
                                                       [(builtin unIData) cir_hd_1344_41]])
                                                     [(builtin unBData) cir_hd_1342_39]])))))))))))))))))))))))))))))))))))))))))))

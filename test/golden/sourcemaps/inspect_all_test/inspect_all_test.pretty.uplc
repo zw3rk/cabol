@@ -110,7 +110,7 @@
                                                                                     [(builtin listData) [(builtin unListData) cir_jx_442_88]]])])) (error)))
                                                                           [(builtin unListData) cir_d_396_80]])
                                                                         [(builtin listData) [cse_1_528 [(builtin unListData) [(builtin listData) cir_tl_111_75]]]]])) (error)))
-                                                                  [cse_0_527 [cse_0_527 [cse_0_527 [cse_0_527 [cse_0_527 [(builtin mkNilData) (con unit ())]]]]]]])
+                                                                  [cse_0_527 [cse_0_527 [cse_0_527 [cse_0_527 [cse_0_527 (con (list data) [])]]]]]])
                                                                 (case pv11_pair_a_517 (case [(force (builtin tailList)) pv11_pair_b_518] (error) (con unit ())) (case pv11_pair_b_518 (error) (con unit ())))]))))
                                                           [(builtin unIData) cir_hd_1738_41]])
                                                         [(builtin unBData) cir_hd_1736_39]])))))))))))))))))))))))))))))))))))))))))))

@@ -42,7 +42,7 @@
                                                                             (case [(builtin equalsInteger) cir_n_270_82 (con integer 99)] (error) (con unit ())))
                                                                             [(builtin unIData) cir_hd_265_80]])) (error)))
                                                                       [(builtin unListData) cir_jx_97_70]])])) (error)))
-                                                            [cse_0_137 [cse_0_137 [cse_0_137 [(builtin mkNilData) (con unit ())]]]]])
+                                                            [cse_0_137 [cse_0_137 [cse_0_137 (con (list data) [])]]]])
                                                           (case pv11_pair_a_127 (case [(force (builtin tailList)) pv11_pair_b_128] (error) (con unit ())) (case pv11_pair_b_128 (error) (con unit ())))]))))
                                                     [(builtin unIData) cir_hd_308_41]])
                                                   [(builtin unBData) cir_hd_306_39]])))))))))))))))))))))))))))))))))))))))))))
