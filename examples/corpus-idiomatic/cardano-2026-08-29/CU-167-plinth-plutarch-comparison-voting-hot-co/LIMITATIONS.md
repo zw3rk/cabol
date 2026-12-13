@@ -13,8 +13,9 @@ deviation — never a silent simplification.
 
 ## pascard
 
-- PasCard checks the voting purpose and looks for one input carrying exactly one unit of the credential NFT (Voting.hs:64-74, 89-95). The deployment parameters are Cs and Tn in `r37-batteries/CU-167.params.json`. The live battery is PARTIAL.
-- Voting.hs:34-56 takes the first matching currency and token. PV11 rejects duplicate keys in resolved values. In `acc-duplicate-currency-first-entry-holds-1` this changes an original accept to a rejection. All other 17 rows agree.
+- The voting validator mkVotingValidator (Voting.hs:89-95) rejects other purposes. The search panyInputHasNFT (Voting.hs:64-74) looks for an input with exactly one credential NFT.
+- csData and tnData (Voting.hs:89-90) are Cs and Tn in `r37-batteries/CU-167.params.json`.
+- The source uses `pfindCSEntry` and `pfindTNEntry` (Voting.hs:34-56) to take the first matching currency and token. PV11 rejects duplicate keys in resolved values. In `acc-duplicate-currency-first-entry-holds-1` this changes an original accept to a rejection. The other 17 rows agree, so the live battery is PARTIAL.
 - (retired form, superseded w3a) the r32 PARTIAL form used the retired verb with a sum narrowing (>= 1 and not >= 2); the r32 battery covered the pre-Wave-2 surface and is no longer a live claim.
 
 ## adabasic
