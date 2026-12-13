@@ -46,6 +46,25 @@ let mixed_tuple _ =
     bind 4 (mk_integer 7) (var 4) in
   ignore (both pack None bad)
 
+(* A closed initializer may already saturate a faulting builtin. Its
+   failure must precede the next initializer in either source order. *)
+let prelude_order _ =
+  let decode = Apply (Builtin UnIData, Constant (Data (B Bytes.empty))) in
+  let divide = op DivideInteger (mk_integer 1) (mk_integer 0) in
+  let first a b expected =
+    let t = bind 1 a (bind 2 b (bind 3 (mk_integer 1) (bind 4 (mk_integer 2) (var 4)))) in
+    let packed = C.prelude t in
+    (match packed with
+     | Case (Constr (0, [x;y;_;_]), [_]) -> assert_equal (a,b) (x,y)
+     | _ -> assert_failure "expected packed initializers");
+    List.iter (fun program ->
+      match E.run (mk_program program) with
+      | E.Failure msg -> assert_equal ~printer:Fun.id expected msg
+      | _ -> assert_failure "expected first saturated builtin to fail") [t;packed]
+  in
+  first decode divide "unIData: expected I Data";
+  first divide decode "divideInteger: divide by zero"
+
 let direct = C.direct ~is_z:O.is_z_combinator ~uses:O.count_name_uses
     ~subst:O.uplc_subst_name
 
@@ -263,6 +282,16 @@ let size_rescue _ =
   let copy a b =
     bind a blob (op SubtractInteger (var b)
       (Apply (Builtin LengthOfByteString, var a))) in
+  let permute i =
+    let x = 30000 + i * 3 in
+    let y = x + 1 in
+    bind x (mk_integer 4) @@ bind y (mk_integer 7) @@ bind (x+2) blob
+      (if i = 0 then sub (var x) (var y) else sub (var y) (var x)) in
+  List.iter (fun (i,n) ->
+    let t = Case (mk_integer i, [permute 0; permute 1]) in
+    assert_bool "parameter order survives sharing"
+      (bytes (both shrink (Some n) t) < 16384)
+  ) [0,-3; 1,3];
   let choose i =
     bind 20001 (mk_integer 8504) @@ bind 20002 (mk_integer 8507) @@
     Case (mk_integer i, [copy 20003 20001; copy 20004 20002]) in
@@ -319,6 +348,7 @@ let () = run_test_tt_main ("compact" >::: [
   "large script sharing" >:: size_rescue;
   "prelude" >:: tuple;
   "mixed tuple" >:: mixed_tuple;
+  "strict prelude order" >:: prelude_order;
   "recursion" >:: recursion;
   "projections" >:: projections;
   "variant guard" >:: variant_guard;
