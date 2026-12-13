@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "test/golden/sourcemaps/tiny/tiny.uplc",
+  "file": "tiny.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/tiny/tiny.cabol"],
-  "names": ["PROGRAM", "ctx"],
-  "mappings": "AAAOA,eAAA,KAAAC,K,CAAA,O,C"
+  "names": ["PROGRAM", "cir_ctx"],
+  "mappings": "AAAAA,eAAA,KAAAC,S,CAAA,O,C"
 }

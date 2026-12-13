@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "test/golden/sourcemaps/test_goto_def/test_goto_def.uplc",
+  "file": "test_goto_def.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/test_goto_def/test_goto_def.cabol"],
-  "names": ["PROGRAM", "ctx", "?"],
-  "mappings": "AAAOA,eAsBI,KAAAC,K,CAAAC,a,C"
+  "names": ["PROGRAM", "cir_ctx", "?"],
+  "mappings": "AAAAA,eAAA,KAAAC,S,CAAAC,a,C"
 }

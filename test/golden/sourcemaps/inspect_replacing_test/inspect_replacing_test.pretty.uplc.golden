@@ -1,63 +1,63 @@
-(program 1.1.0 [(lam f_chooseData_6754
-  [(lam factor_6755
-    (lam ctx_0
-      (case [factor_6755 ctx_0] (error) (case [(builtin unConstrData) ctx_0] (lam pv11_pair_a_6734
-        (lam pv11_pair_b_6735
-          (case [(builtin equalsInteger) pv11_pair_a_6734 (con integer 0)] (error) (case pv11_pair_b_6735 (lam D_TRANSACTION_6596
-            (lam pv11_list_t_6753
-              (case pv11_list_t_6753 (lam pv11_list_h_6750
-                (lam pv11_list_t_6751
-                  [(lam D_REDEEMER_6599
-                    (case pv11_list_t_6751 (lam SCRIPT_INFO_6602
-                      (lam pv11_list_t_6749
-                        (case pv11_list_t_6749 (lam pv11_list_h_6746
-                          (lam pv11_list_t_6747
-                            (error))) (case [factor_6755 D_TRANSACTION_6596] (error) (case [(builtin unConstrData) D_TRANSACTION_6596] (lam pv11_pair_a_6732
-                          (lam pv11_pair_b_6733
-                            (case [(builtin equalsInteger) pv11_pair_a_6732 (con integer 0)] (error) (case [(force (builtin nullList)) [(force (builtin tailList)) [(force (builtin dropList)) (con integer 15) pv11_pair_b_6733]]] (error) (case [factor_6755 SCRIPT_INFO_6602] (error) (case [(builtin unConstrData) SCRIPT_INFO_6602] (lam pv11_pair_a_6730
-                              (lam pv11_pair_b_6731
-                                (case [(builtin equalsInteger) pv11_pair_a_6730 (con integer 1)] (error) (case pv11_pair_b_6731 (lam pv11_list_h_6744
-                                  (lam pv11_list_t_6745
-                                    (case pv11_list_t_6745 (lam pv11_list_h_6742
-                                      (lam pv11_list_t_6743
-                                        (case pv11_list_t_6743 (lam pv11_list_h_6740
-                                          (lam pv11_list_t_6741
-                                            (error))) (case [factor_6755 pv11_list_h_6744] (error) (case [(builtin unConstrData) pv11_list_h_6744] (lam pv11_pair_a_6728
-                                          (lam pv11_pair_b_6729
-                                            (case [(builtin equalsInteger) pv11_pair_a_6728 (con integer 0)] (error) [(lam v3_shape_tail_73_6664
-                                              [(lam v3_pay_txid_59_6665
-                                                [(lam v3_shape_tail_74_6666
-                                                  [(lam v3_pay_idx_60_6667
-                                                    (case v3_shape_tail_74_6666 (lam pv11_list_h_6738
-                                                      (lam pv11_list_t_6739
-                                                        (error))) (case [f_chooseData_6754 v3_pay_txid_59_6665 (con bool False) (con bool False) (con bool False) (con bool False) (con bool True)] (error) (case [f_chooseData_6754 v3_pay_idx_60_6667 (con bool False) (con bool False) (con bool False) (con bool True) (con bool False)] (error) [(lam v3_maybe_ignore_unit_41_6701
-                                                      [(lam pat_len_6_6703
-                                                        (case [(builtin equalsByteString) [(lam f_6718
-                                                            [(lam x_6721
-                                                              [f_6718 (lam v_6722
-                                                                  [x_6721 x_6721 v_6722])])
-                                                              (lam x_6719
-                                                                [f_6718 (lam v_6720
-                                                                    [x_6719 x_6719 v_6720])])])
-                                                            (lam self_1_6704
-                                                              (lam pos_3_6705
-                                                                (lam result_4_6706
-                                                                  [(lam remaining_9_6707
-                                                                    (case [(builtin lessThanInteger) remaining_9_6707 pat_len_6_6703] (case [(builtin equalsByteString) [(builtin sliceByteString) pos_3_6705 pat_len_6_6703 (con bytestring #41424341424341424341)] (con bytestring #41)] [self_1_6704 [(builtin addInteger) pos_3_6705 (con integer 1)] [(builtin appendByteString) result_4_6706 [(builtin sliceByteString) pos_3_6705 (con integer 1) (con bytestring #41424341424341424341)]]] [self_1_6704 [(builtin addInteger) pos_3_6705 pat_len_6_6703] [(builtin appendByteString) result_4_6706 (con bytestring #58)]]) [(builtin appendByteString) result_4_6706 [(builtin sliceByteString) pos_3_6705 remaining_9_6707 (con bytestring #41424341424341424341)]]))
-                                                                    [(builtin subtractInteger) [(builtin lengthOfByteString) (con bytestring #41424341424341424341)] pos_3_6705]])))
-                                                            (con integer 0)
-                                                            (con bytestring #)] (con bytestring #58424358424358424358)] (error) (con unit ())))
-                                                        [(builtin lengthOfByteString) (con bytestring #41)]])
-                                                      (case [factor_6755 pv11_list_h_6742] (error) (case [(builtin unConstrData) pv11_list_h_6742] (lam pv11_pair_a_6726
-                                                        (lam pv11_pair_b_6727
-                                                          (case pv11_pair_b_6727 (lam pv11_list_h_6736
-                                                            (lam pv11_list_t_6737
-                                                              (case [(force (builtin nullList)) pv11_list_t_6737] (error) (case [(builtin equalsInteger) pv11_pair_a_6726 (con integer 0)] (error) (con unit ()))))) (case [(builtin equalsInteger) pv11_pair_a_6726 (con integer 1)] (error) (con unit ())))))))]))))
-                                                    [(force (builtin headList)) v3_shape_tail_73_6664]])
-                                                  [(force (builtin tailList)) v3_shape_tail_73_6664]])
-                                                [(force (builtin headList)) pv11_pair_b_6729]])
-                                              [(force (builtin tailList)) pv11_pair_b_6729]])))))))) (error)))) (error)))))))))))))))) (error)))
-                    [(force (builtin headList)) pv11_list_t_6753]])) (error)))) (error)))))))))
-    (lam ctx_6756
-      [f_chooseData_6754 ctx_6756 (con bool True) (con bool False) (con bool False) (con bool False) (con bool False)])])
-  (force (builtin chooseData))])
+(program 1.1.0 (lam cir_ctx_0
+  (case [(builtin unConstrData) cir_ctx_0] (lam pv11_pair_a_105
+    (lam pv11_pair_b_106
+      (case pv11_pair_a_105 (case pv11_pair_b_106 (lam cir_hd_259_4
+        (lam cir_tl_260_5
+          (case cir_tl_260_5 (lam cir_hd_261_6
+            (lam cir_tl_262_7
+              (case cir_tl_262_7 (lam cir_hd_263_8
+                (lam cir_tl_264_9
+                  (case cir_tl_264_9 (error) (case [(builtin unConstrData) cir_hd_259_4] (lam pv11_pair_a_103
+                    (lam pv11_pair_b_104
+                      (case pv11_pair_a_103 (case [(force (builtin tailList)) [(force (builtin dropList)) (con integer 15) pv11_pair_b_104]] (error) (case [(builtin unConstrData) cir_hd_263_8] (lam pv11_pair_a_101
+                        (lam pv11_pair_b_102
+                          (case [(builtin equalsInteger) pv11_pair_a_101 (con integer 1)] (error) (case pv11_pair_b_102 (lam cir_hd_186_33
+                            (lam cir_tl_187_34
+                              (case cir_tl_187_34 (lam cir_hd_188_35
+                                (lam cir_tl_189_36
+                                  (case cir_tl_189_36 (error) (case [(builtin unConstrData) cir_hd_186_33] (lam pv11_pair_a_99
+                                    (lam pv11_pair_b_100
+                                      (case pv11_pair_a_99 (case pv11_pair_b_100 (lam cir_hd_205_40
+                                        (lam cir_tl_206_41
+                                          (case cir_tl_206_41 (lam cir_hd_207_42
+                                            (lam cir_tl_208_43
+                                              (case cir_tl_208_43 (error) [(lam cir_probe_211_44
+                                                [(lam cir_probe_209_45
+                                                  (case [(builtin unConstrData) cir_hd_188_35] (lam pv11_pair_a_97
+                                                    (lam pv11_pair_b_98
+                                                      [(lam cir_valid_maybe_198_50
+                                                        [(lam cir_n_15_51
+                                                          [(lam cir_n_20_52
+                                                            (case [(builtin lessThanInteger) (con integer 0) cir_n_20_52] (error) [(lam k_cirjoin_k_47_94
+                                                              (case [(builtin lessThanInteger) cir_n_15_51 (con integer 0)] [k_cirjoin_k_47_94 cir_n_15_51] [k_cirjoin_k_47_94 (con integer 0)]))
+                                                              (lam cir_within_48_54
+                                                                (case [(builtin lessThanEqualsInteger) cir_within_48_54 (con integer 4096)] (error) [(lam f_56
+                                                                  [(lam x_57
+                                                                    [f_56 (lam v_58
+                                                                        [x_57 x_57 v_58])])
+                                                                    (lam x_59
+                                                                      [f_56 (lam v_60
+                                                                          [x_59 x_59 v_60])])])
+                                                                  (lam cir_self_53_61
+                                                                    (lam cir_i_54_62
+                                                                      (lam cir_acc_55_63
+                                                                        (case [(builtin lessThanEqualsInteger) cir_n_15_51 cir_i_54_62] (case cir_acc_55_63 (lam cir_sf_60_71
+                                                                          (lam cir_sf_61_72
+                                                                            (lam cir_sf_62_73
+                                                                              [(lam k_cirjoin_k_67_76
+                                                                                (force [(force (builtin ifThenElse)) cir_sf_61_72 (delay [k_cirjoin_k_67_76 cir_acc_55_63]) (delay (case [(builtin lessThanInteger) [(builtin subtractInteger) cir_n_15_51 cir_sf_60_71] cir_n_20_52] (case [(builtin equalsByteString) [(builtin sliceByteString) cir_sf_60_71 cir_n_20_52 (con bytestring #41424341424341424341)] (con bytestring #41)] [k_cirjoin_k_67_76 (constr 0 [(builtin addInteger) cir_sf_60_71 (con integer 1)] (con bool False) [(builtin appendByteString) cir_sf_62_73 [(builtin sliceByteString) cir_sf_60_71 (con integer 1) (con bytestring #41424341424341424341)]])] [k_cirjoin_k_67_76 (constr 0 [(builtin addInteger) cir_sf_60_71 cir_n_20_52] (con bool False) [(builtin appendByteString) cir_sf_62_73 (con bytestring #58)])]) [k_cirjoin_k_67_76 (constr 0 cir_sf_60_71 (con bool True) [(builtin appendByteString) cir_sf_62_73 [(builtin sliceByteString) cir_sf_60_71 [(builtin subtractInteger) cir_n_15_51 cir_sf_60_71] (con bytestring #41424341424341424341)]])]))]))
+                                                                                (lam cir_jx_68_74
+                                                                                  [cir_self_53_61 [(builtin addInteger) cir_i_54_62 (con integer 1)] cir_jx_68_74])])))) (case cir_acc_55_63 (lam cir_sf_156_65
+                                                                          (lam cir_sf_157_66
+                                                                            (lam cir_sf_158_67
+                                                                              [(lam k_cirjoin_k_171_69
+                                                                                (case [(builtin equalsByteString) cir_sf_158_67 (con bytestring #58424358424358424358)] [k_cirjoin_k_171_69 (con bool True)] [k_cirjoin_k_171_69 (con bool False)]))
+                                                                                (lam cir_jx_172_68
+                                                                                  (force [(force (builtin ifThenElse)) cir_jx_172_68 (delay (error)) (delay (con unit ()))]))]))))))))
+                                                                  (con integer 0)
+                                                                  (constr 0 (con integer 0) (con bool False) (con bytestring #))]))]))
+                                                            [(builtin lengthOfByteString) (con bytestring #41)]])
+                                                          [(builtin lengthOfByteString) (con bytestring #41424341424341424341)]])
+                                                        (case pv11_pair_a_97 (case [(force (builtin tailList)) pv11_pair_b_98] (error) (con unit ())) (case pv11_pair_b_98 (error) (con unit ())))]))))
+                                                  [(builtin unIData) cir_hd_207_42]])
+                                                [(builtin unBData) cir_hd_205_40]])))))))))))))))))))))))))))))))))))))))))))

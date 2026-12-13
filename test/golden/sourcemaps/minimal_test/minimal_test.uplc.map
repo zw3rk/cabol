@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "test/golden/sourcemaps/minimal_test/minimal_test.uplc",
+  "file": "minimal_test.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/minimal_test/minimal_test.cabol"],
-  "names": ["PROGRAM", "ctx", "?"],
-  "mappings": "AAAOA,eAaI,KAAAC,K,CAAAC,a,C"
+  "names": ["PROGRAM", "cir_ctx", "?"],
+  "mappings": "AAAAA,eAAA,KAAAC,S,CAAAC,a,C"
 }

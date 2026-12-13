@@ -1,8 +1,8 @@
 {
   "version": 3,
-  "file": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-sourcemap-golden.9PhGJj/tiny.pretty.uplc",
+  "file": "tiny.pretty.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/tiny/tiny.cabol"],
-  "names": ["PROGRAM", "ctx"],
-  "mappings": "AAAOA,eAAA,KAAAC,K;EAAA,O,C"
+  "names": ["PROGRAM", "cir_ctx"],
+  "mappings": "AAAAA,eAAA,KAAAC,S;EAAA,O,C"
 }

@@ -70,7 +70,7 @@ compare_variant() {
     # shellcheck disable=SC2086
     # C1 made COPY resolution fail closed, so fixtures exercising COPY
     # need the copybook directory passed explicitly.
-    if ! _build/default/src/cabol.exe compile "$cabol_file" \
+    if ! "$CABOL_BIN" compile "$cabol_file" \
         -I copybooks -o "$uplc_file" --source-map $cli_flag 2>/dev/null; then
         echo -e "${RED}✗ $tag:${NC} Compilation failed"
         FAILED_TESTS=$((FAILED_TESTS + 1))
@@ -94,7 +94,12 @@ compare_variant() {
     fi
     if [[ "$UPDATE" == "1" ]]; then
         cp "$uplc_file" "$golden_uplc"
-        cp "$map_file" "$golden_map"
+        # The v3 file member identifies the adjacent checked-in executable.
+        # Avoid embedding a temporary build path in either tracked copy.
+        sed -E "s|^  \"file\": \".*\",$|  \"file\": \"${test_name}${suffix}.uplc\",|" \
+            "$map_file" > "$golden_map"
+        cp "$golden_uplc" "${golden_uplc%.golden}"
+        cp "$golden_map" "${golden_map%.golden}"
         echo -e "${YELLOW}↻ $tag${NC} re-pinned"
         UPDATED_TESTS=$((UPDATED_TESTS + 1))
         return
@@ -146,12 +151,15 @@ check_golden_status() {
     fi
 }
 
-# Build the compiler first
-echo -e "${BLUE}Building compiler...${NC}"
-make build > /dev/null 2>&1 || {
-    echo -e "${RED}Failed to build compiler${NC}"
+# A caller comparing a specific build can pin the executable.
+if [[ -z "${CABOL_BIN:-}" ]]; then
+    timeout 900 dune build -j 1 src/cabol.exe
+    CABOL_BIN=_build/default/src/cabol.exe
+fi
+if [[ ! -x "$CABOL_BIN" ]]; then
+    echo "Missing CABOL compiler $CABOL_BIN" >&2
     exit 1
-}
+fi
 
 # Run tests for each directory in golden/sourcemaps
 for test_dir in "$GOLDEN_DIR"/*; do

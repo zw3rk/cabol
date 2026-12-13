@@ -1,1087 +1,655 @@
-(program 1.1.0
-[(lam f_mkCons_751
-   [(lam f_headList_752
-      [(lam f_tailList_753
-         [(lam f_nullList_754
-            [(lam f_dropList_755
-               [(lam f_chooseData_756
-                  [(lam f_fstPair_757
-                     [(lam f_sndPair_758
-                        [(lam factor_759
-                           [(lam cse_0_750
-                              [(lam Z_710
-                                 (lam ctx_0
-                                   (case
-                                     [factor_759 ctx_0]
-                                     (error)
-                                     [(lam selected_script_cred_1_4
-                                        [(lam IUSD_POLICY_5
-                                           (case
-                                             [(builtin unConstrData) ctx_0]
-                                             (lam pv11_pair_a_728
-                                               (lam pv11_pair_b_729
-                                                 (case
-                                                   [(builtin equalsInteger)
-                                                     pv11_pair_a_728
-                                                     (con integer 0)]
-                                                   (error)
-                                                   (case
-                                                     pv11_pair_b_729
-                                                     (lam pv11_list_h_748
-                                                       (lam pv11_list_t_749
-                                                         (case
-                                                           pv11_list_t_749
-                                                           (lam pv11_list_h_746
-                                                             (lam pv11_list_t_747
-                                                               (case
-                                                                 pv11_list_t_747
-                                                                 (lam pv11_list_h_744
-                                                                   (lam pv11_list_t_745
-                                                                    (case
-                                                                    pv11_list_t_745
-                                                                    (lam pv11_list_h_742
-                                                                    (lam pv11_list_t_743
-                                                                    (error)))
-                                                                    (case
-                                                                    [factor_759
-                                                                    pv11_list_h_748]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_748]
-                                                                    (lam pv11_pair_a_726
-                                                                    (lam pv11_pair_b_727
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_726
-                                                                    (con integer 0)]
-                                                                    (error)
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 15)
-                                                                    pv11_pair_b_727]]]
-                                                                    (error)
-                                                                    (case
-                                                                    [factor_759
-                                                                    pv11_list_h_744]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_744]
-                                                                    (lam pv11_pair_a_724
-                                                                    (lam pv11_pair_b_725
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_724
-                                                                    (con integer 1)]
-                                                                    (error)
-                                                                    (case
-                                                                    pv11_pair_b_725
-                                                                    (lam pv11_list_h_740
-                                                                    (lam pv11_list_t_741
-                                                                    (case
-                                                                    pv11_list_t_741
-                                                                    (lam pv11_list_h_738
-                                                                    (lam pv11_list_t_739
-                                                                    (case
-                                                                    pv11_list_t_739
-                                                                    (lam pv11_list_h_736
-                                                                    (lam pv11_list_t_737
-                                                                    (error)))
-                                                                    (case
-                                                                    [factor_759
-                                                                    pv11_list_h_740]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_740]
-                                                                    (lam pv11_pair_a_722
-                                                                    (lam pv11_pair_b_723
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_722
-                                                                    (con integer 0)]
-                                                                    (error)
-                                                                    [(lam v3_shape_tail_1064_64
-                                                                    [(lam v3_pay_txid_1050_65
-                                                                    [(lam v3_shape_tail_1065_66
-                                                                    [(lam v3_pay_idx_1051_67
-                                                                    (case
-                                                                    v3_shape_tail_1065_66
-                                                                    (lam pv11_list_h_734
-                                                                    (lam pv11_list_t_735
-                                                                    (error)))
-                                                                    (case
-                                                                    [f_chooseData_756
-                                                                    v3_pay_txid_1050_65
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool True)]
-                                                                    (error)
-                                                                    (case
-                                                                    [f_chooseData_756
-                                                                    v3_pay_idx_1051_67
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool False)
-                                                                    (con bool True)
-                                                                    (con bool False)]
-                                                                    (error)
-                                                                    (case
-                                                                    [factor_759
-                                                                    pv11_list_h_738]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_738]
-                                                                    (lam pv11_pair_a_720
-                                                                    (lam pv11_pair_b_721
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_720
-                                                                    (con integer 0)]
-                                                                    (error)
-                                                                    (case
-                                                                    pv11_pair_b_721
-                                                                    (lam pv11_list_h_732
-                                                                    (lam pv11_list_t_733
-                                                                    (case
-                                                                    pv11_list_t_733
-                                                                    (lam pv11_list_h_730
-                                                                    (lam pv11_list_t_731
-                                                                    (error)))
-                                                                    [Z_710
-                                                                    (lam ri_self_970_91
-                                                                    (lam ri_lst_971_92
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    ri_lst_971_92]
-                                                                    [(lam ri_to_flds_979_100
-                                                                    (case
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    ri_to_flds_979_100]]]]]
-                                                                    (lam pv11_pair_a_718
-                                                                    (lam pv11_pair_b_719
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_718
-                                                                    (con integer 1)]
-                                                                    [ri_self_970_91
-                                                                    [f_tailList_753
-                                                                    ri_lst_971_92]]
-                                                                    (case
-                                                                    [(builtin equalsByteString)
-                                                                    [(builtin unBData)
-                                                                    [f_headList_752
-                                                                    pv11_pair_b_719]]
-                                                                    (con bytestring #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd)]
-                                                                    [ri_self_970_91
-                                                                    [f_tailList_753
-                                                                    ri_lst_971_92]]
-                                                                    (case
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_tailList_753
-                                                                    ri_to_flds_979_100]]]]
-                                                                    (lam pv11_pair_a_716
-                                                                    (lam pv11_pair_b_717
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_716
-                                                                    (con integer 2)]
-                                                                    (error)
-                                                                    [(lam PRICE_FEED_119
-                                                                    [(lam link_fields_cached_vault_datum_908_122
-                                                                    [(lam WS_CUR_COLL_uw_917_123
-                                                                    [(lam WS_CUR_DEBT_uw_925_124
-                                                                    [(lam WS_CUR_PRICE_uw_927_125
-                                                                    [(lam WS_AMOUNT_uw_929_126
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_746]]]]
-                                                                    (con integer 0)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_746]]]]
-                                                                    (con integer 1)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_746]]]]
-                                                                    (con integer 2)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_746]]]]
-                                                                    (con integer 3)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_746]]]]
-                                                                    (con integer 4)]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin unIData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_746]]]]
-                                                                    (con integer 5)]
-                                                                    (error)
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [Z_710
-                                                                    (lam contains_rec_652
-                                                                    (lam elem_653
-                                                                    (lam lst_654
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lst_654]
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_653
-                                                                    [f_headList_752
-                                                                    lst_654]]
-                                                                    [contains_rec_652
-                                                                    elem_653
-                                                                    [f_tailList_753
-                                                                    lst_654]]
-                                                                    (con bool True))
-                                                                    (con bool False)))))
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_732]]]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 7)
-                                                                    pv11_pair_b_727]]]]]
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin addInteger)
-                                                                    [Z_710
-                                                                    (lam lookup_self_887_622
-                                                                    (lam lookup_lst_888_623
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_888_623]
-                                                                    [(lam lookup_head_p_890_625
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_890_625]
-                                                                    IUSD_POLICY_5]
-                                                                    [lookup_self_887_622
-                                                                    [f_tailList_753
-                                                                    lookup_lst_888_623]]
-                                                                    [Z_710
-                                                                    (lam lookup_self_872_635
-                                                                    (lam lookup_lst_873_636
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_873_636]
-                                                                    [(lam lookup_head_p_875_638
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_875_638]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #69555344)]]
-                                                                    [lookup_self_872_635
-                                                                    [f_tailList_753
-                                                                    lookup_lst_873_636]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_875_638]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_873_636]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_890_625]]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_888_623]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 3)
-                                                                    pv11_pair_b_727]]]]]
-                                                                    WS_CUR_DEBT_uw_925_124]
-                                                                    (con integer 0)]
-                                                                    (error)
-                                                                    (con unit ())))
-                                                                    (delay
-                                                                    (error))]))
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    WS_CUR_COLL_uw_917_123
-                                                                    WS_CUR_PRICE_uw_927_125]
-                                                                    (con integer 10000)]
-                                                                    [(builtin multiplyInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    (con integer 13000)
-                                                                    WS_CUR_DEBT_uw_925_124]
-                                                                    (con integer 1000000)]]
-                                                                    (con bool True)
-                                                                    (con bool False))
-                                                                    (delay
-                                                                    (error))
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin addInteger)
-                                                                    [Z_710
-                                                                    (lam lookup_self_801_565
-                                                                    (lam lookup_lst_802_566
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_802_566]
-                                                                    [(lam lookup_head_p_804_568
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_804_568]
-                                                                    IUSD_POLICY_5]
-                                                                    [lookup_self_801_565
-                                                                    [f_tailList_753
-                                                                    lookup_lst_802_566]]
-                                                                    [Z_710
-                                                                    (lam lookup_self_786_578
-                                                                    (lam lookup_lst_787_579
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_787_579]
-                                                                    [(lam lookup_head_p_789_581
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_789_581]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #69555344)]]
-                                                                    [lookup_self_786_578
-                                                                    [f_tailList_753
-                                                                    lookup_lst_787_579]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_789_581]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_787_579]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_804_568]]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_802_566]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 3)
-                                                                    pv11_pair_b_727]]]]]
-                                                                    WS_CUR_DEBT_uw_925_124]
-                                                                    (con integer 0)]
-                                                                    (error)
-                                                                    (con unit ())))]))
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    (con integer 0)
-                                                                    WS_AMOUNT_uw_929_126]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    WS_CUR_DEBT_uw_925_124
-                                                                    WS_AMOUNT_uw_929_126]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [(builtin addInteger)
-                                                                    [Z_710
-                                                                    (lam lookup_self_640_478
-                                                                    (lam lookup_lst_641_479
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_641_479]
-                                                                    [(lam lookup_head_p_643_481
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_643_481]
-                                                                    IUSD_POLICY_5]
-                                                                    [lookup_self_640_478
-                                                                    [f_tailList_753
-                                                                    lookup_lst_641_479]]
-                                                                    [Z_710
-                                                                    (lam lookup_self_625_491
-                                                                    (lam lookup_lst_626_492
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_626_492]
-                                                                    [(lam lookup_head_p_628_494
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_628_494]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #69555344)]]
-                                                                    [lookup_self_625_491
-                                                                    [f_tailList_753
-                                                                    lookup_lst_626_492]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_628_494]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_626_492]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_643_481]]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_641_479]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 3)
-                                                                    pv11_pair_b_727]]]]]
-                                                                    WS_AMOUNT_uw_929_126]
-                                                                    (con integer 0)]
-                                                                    (error)
-                                                                    [(lam voa_cached_toflds_665_517
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    voa_cached_toflds_665_517]]]]
-                                                                    selected_script_cred_1_4]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_tailList_753
-                                                                    voa_cached_toflds_665_517]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_751
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_732]]]
-                                                                    [f_mkCons_751
-                                                                    [(builtin iData)
-                                                                    WS_CUR_COLL_uw_917_123]
-                                                                    [f_mkCons_751
-                                                                    [(builtin iData)
-                                                                    [(builtin subtractInteger)
-                                                                    WS_CUR_DEBT_uw_925_124
-                                                                    WS_AMOUNT_uw_929_126]]
-                                                                    [f_mkCons_751
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [cse_0_750
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_732]]]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]
-                                                                    (error)
-                                                                    (con unit ()))))
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [(builtin unListData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_tailList_753
-                                                                    pv11_pair_b_727]]]]]]]])
-                                                                    (error))))
-                                                                    [(lam link_fields_cached_vault_datum_390_352
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [Z_710
-                                                                    (lam contains_rec_453
-                                                                    (lam elem_454
-                                                                    (lam lst_455
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lst_455]
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_454
-                                                                    [f_headList_752
-                                                                    lst_455]]
-                                                                    [contains_rec_453
-                                                                    elem_454
-                                                                    [f_tailList_753
-                                                                    lst_455]]
-                                                                    (con bool True))
-                                                                    (con bool False)))))
-                                                                    [f_headList_752
-                                                                    link_fields_cached_vault_datum_390_352]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 7)
-                                                                    pv11_pair_b_727]]]]]
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    (con integer 0)
-                                                                    WS_AMOUNT_uw_929_126]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_710
-                                                                    (lam lookup_self_466_379
-                                                                    (lam lookup_lst_467_380
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_467_380]
-                                                                    [(lam lookup_head_p_469_382
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_469_382]
-                                                                    IUSD_POLICY_5]
-                                                                    [lookup_self_466_379
-                                                                    [f_tailList_753
-                                                                    lookup_lst_467_380]]
-                                                                    [Z_710
-                                                                    (lam lookup_self_451_392
-                                                                    (lam lookup_lst_452_393
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_452_393]
-                                                                    [(lam lookup_head_p_454_395
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_454_395]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #69555344)]]
-                                                                    [lookup_self_451_392
-                                                                    [f_tailList_753
-                                                                    lookup_lst_452_393]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_454_395]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_452_393]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_469_382]]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_467_380]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 3)
-                                                                    pv11_pair_b_727]]]]]
-                                                                    WS_AMOUNT_uw_929_126]
-                                                                    (error)
-                                                                    [(lam WS_NEW_DEBT_408
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    WS_CUR_COLL_uw_917_123
-                                                                    WS_CUR_PRICE_uw_927_125]
-                                                                    (con integer 10000)]
-                                                                    [(builtin multiplyInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    (con integer 15000)
-                                                                    WS_NEW_DEBT_408]
-                                                                    (con integer 1000000)]]
-                                                                    [(lam voa_cached_toflds_507_425
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    voa_cached_toflds_507_425]]]]
-                                                                    selected_script_cred_1_4]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_tailList_753
-                                                                    voa_cached_toflds_507_425]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_751
-                                                                    [f_headList_752
-                                                                    link_fields_cached_vault_datum_390_352]
-                                                                    [f_mkCons_751
-                                                                    [(builtin iData)
-                                                                    WS_CUR_COLL_uw_917_123]
-                                                                    [f_mkCons_751
-                                                                    [(builtin iData)
-                                                                    WS_NEW_DEBT_408]
-                                                                    [f_mkCons_751
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [cse_0_750
-                                                                    link_fields_cached_vault_datum_390_352]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]
-                                                                    (error)
-                                                                    (con unit ()))))
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [(builtin unListData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_tailList_753
-                                                                    pv11_pair_b_727]]]]]]]]
-                                                                    (error)))
-                                                                    [(builtin addInteger)
-                                                                    WS_CUR_DEBT_uw_925_124
-                                                                    WS_AMOUNT_uw_929_126]])))
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_732]]])
-                                                                    [(lam link_fields_cached_vault_datum_184_237
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [Z_710
-                                                                    (lam contains_rec_339
-                                                                    (lam elem_340
-                                                                    (lam lst_341
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lst_341]
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_340
-                                                                    [f_headList_752
-                                                                    lst_341]]
-                                                                    [contains_rec_339
-                                                                    elem_340
-                                                                    [f_tailList_753
-                                                                    lst_341]]
-                                                                    (con bool True))
-                                                                    (con bool False)))))
-                                                                    [f_headList_752
-                                                                    link_fields_cached_vault_datum_184_237]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 7)
-                                                                    pv11_pair_b_727]]]]]
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    (con integer 0)
-                                                                    WS_AMOUNT_uw_929_126]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    WS_CUR_COLL_uw_917_123
-                                                                    WS_AMOUNT_uw_929_126]
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_710
-                                                                    (lam lookup_self_264_265
-                                                                    (lam lookup_lst_265_266
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_265_266]
-                                                                    [(lam lookup_head_p_267_268
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_267_268]
-                                                                    IUSD_POLICY_5]
-                                                                    [lookup_self_264_265
-                                                                    [f_tailList_753
-                                                                    lookup_lst_265_266]]
-                                                                    [Z_710
-                                                                    (lam lookup_self_249_278
-                                                                    (lam lookup_lst_250_279
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_250_279]
-                                                                    [(lam lookup_head_p_252_281
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_252_281]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #69555344)]]
-                                                                    [lookup_self_249_278
-                                                                    [f_tailList_753
-                                                                    lookup_lst_250_279]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_252_281]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_250_279]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_267_268]]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_265_266]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 3)
-                                                                    pv11_pair_b_727]]]]]
-                                                                    (con integer 0)]
-                                                                    (error)
-                                                                    [(lam WS_NEW_COLL_294
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    WS_NEW_COLL_294
-                                                                    WS_CUR_PRICE_uw_927_125]
-                                                                    (con integer 10000)]
-                                                                    [(builtin multiplyInteger)
-                                                                    [(builtin multiplyInteger)
-                                                                    (con integer 15000)
-                                                                    WS_CUR_DEBT_uw_925_124]
-                                                                    (con integer 1000000)]]
-                                                                    [(lam voa_cached_toflds_305_311
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    voa_cached_toflds_305_311]]]]
-                                                                    selected_script_cred_1_4]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_tailList_753
-                                                                    voa_cached_toflds_305_311]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_751
-                                                                    [f_headList_752
-                                                                    link_fields_cached_vault_datum_184_237]
-                                                                    [f_mkCons_751
-                                                                    [(builtin iData)
-                                                                    WS_NEW_COLL_294]
-                                                                    [f_mkCons_751
-                                                                    [(builtin iData)
-                                                                    WS_CUR_DEBT_uw_925_124]
-                                                                    [f_mkCons_751
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [cse_0_750
-                                                                    link_fields_cached_vault_datum_184_237]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]
-                                                                    (error)
-                                                                    (con unit ()))))
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [(builtin unListData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_tailList_753
-                                                                    pv11_pair_b_727]]]]]]]]
-                                                                    (error)))
-                                                                    [(builtin subtractInteger)
-                                                                    WS_CUR_COLL_uw_917_123
-                                                                    WS_AMOUNT_uw_929_126]])
-                                                                    (error))))
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_732]]])
-                                                                    [(lam link_fields_cached_vault_datum_2_132
-                                                                    (force
-                                                                    [(force
-                                                                    (builtin ifThenElse))
-                                                                    [Z_710
-                                                                    (lam contains_rec_224
-                                                                    (lam elem_225
-                                                                    (lam lst_226
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lst_226]
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    elem_225
-                                                                    [f_headList_752
-                                                                    lst_226]]
-                                                                    [contains_rec_224
-                                                                    elem_225
-                                                                    [f_tailList_753
-                                                                    lst_226]]
-                                                                    (con bool True))
-                                                                    (con bool False)))))
-                                                                    [f_headList_752
-                                                                    link_fields_cached_vault_datum_2_132]
-                                                                    [(builtin unListData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 7)
-                                                                    pv11_pair_b_727]]]]]
-                                                                    (delay
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    (con integer 0)
-                                                                    WS_AMOUNT_uw_929_126]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    [Z_710
-                                                                    (lam lookup_self_78_159
-                                                                    (lam lookup_lst_79_160
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_79_160]
-                                                                    [(lam lookup_head_p_81_162
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_81_162]
-                                                                    IUSD_POLICY_5]
-                                                                    [lookup_self_78_159
-                                                                    [f_tailList_753
-                                                                    lookup_lst_79_160]]
-                                                                    [Z_710
-                                                                    (lam lookup_self_63_172
-                                                                    (lam lookup_lst_64_173
-                                                                    (case
-                                                                    [f_nullList_754
-                                                                    lookup_lst_64_173]
-                                                                    [(lam lookup_head_p_66_175
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_757
-                                                                    lookup_head_p_66_175]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #69555344)]]
-                                                                    [lookup_self_63_172
-                                                                    [f_tailList_753
-                                                                    lookup_lst_64_173]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_66_175]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_64_173]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_758
-                                                                    lookup_head_p_81_162]]]))
-                                                                    [f_headList_752
-                                                                    lookup_lst_79_160]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_dropList_755
-                                                                    (con integer 3)
-                                                                    pv11_pair_b_727]]]]]
-                                                                    (con integer 0)]
-                                                                    (error)
-                                                                    [(lam voa_cached_toflds_99_196
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    voa_cached_toflds_99_196]]]]
-                                                                    selected_script_cred_1_4]
-                                                                    (error)
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_752
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_tailList_753
-                                                                    voa_cached_toflds_99_196]]]]]]
-                                                                    [(builtin constrData)
-                                                                    (con integer 0)
-                                                                    [f_mkCons_751
-                                                                    [f_headList_752
-                                                                    link_fields_cached_vault_datum_2_132]
-                                                                    [f_mkCons_751
-                                                                    [(builtin iData)
-                                                                    [(builtin addInteger)
-                                                                    WS_CUR_COLL_uw_917_123
-                                                                    WS_AMOUNT_uw_929_126]]
-                                                                    [f_mkCons_751
-                                                                    [(builtin iData)
-                                                                    WS_CUR_DEBT_uw_925_124]
-                                                                    [f_mkCons_751
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [cse_0_750
-                                                                    link_fields_cached_vault_datum_2_132]]]
-                                                                    [(builtin mkNilData)
-                                                                    (con unit ())]]]]]]]
-                                                                    (error)
-                                                                    (con unit ()))))
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [(builtin unListData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_tailList_753
-                                                                    pv11_pair_b_727]]]]]]]])))
-                                                                    (delay
-                                                                    (error))]))
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_732]]]))
-                                                                    [(builtin unIData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_746]]]]]])
-                                                                    [(builtin unIData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    PRICE_FEED_119]]]]]])
-                                                                    [(builtin unIData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_tailList_753
-                                                                    link_fields_cached_vault_datum_908_122]]]]])
-                                                                    [(builtin unIData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    link_fields_cached_vault_datum_908_122]]]])
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    pv11_list_h_732]]])
-                                                                    [f_headList_752
-                                                                    pv11_pair_b_717]]))))))))))
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    [f_sndPair_758
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_752
-                                                                    ri_lst_971_92]]]]]]]]
-                                                                    (error))))
-                                                                    [(builtin unListData)
-                                                                    [f_headList_752
-                                                                    [f_tailList_753
-                                                                    pv11_pair_b_727]]]])))
-                                                                    (error)))))))))))
-                                                                    [f_headList_752
-                                                                    v3_shape_tail_1064_64]])
-                                                                    [f_tailList_753
-                                                                    v3_shape_tail_1064_64]])
-                                                                    [f_headList_752
-                                                                    pv11_pair_b_723]])
-                                                                    [f_tailList_753
-                                                                    pv11_pair_b_723]]))))))))
-                                                                    (error))))
-                                                                    (error))))))))))))))))
-                                                                 (error))))
-                                                           (error))))
-                                                     (error)))))))
-                                          [(builtin bData)
-                                            (con bytestring #feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface)]])
-                                       [(builtin constrData)
-                                         (con integer 1)
-                                         [f_mkCons_751
-                                           [(builtin bData)
-                                             (con bytestring #deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead)]
-                                           [(builtin mkNilData) (con unit ())]]]])))
-                                (lam f_711
-                                  [(lam x_712
-                                     [f_711 (lam v_713 [x_712 x_712 v_713])])
-                                    (lam x_714
-                                      [f_711 (lam v_715 [x_714 x_714 v_715])])])])
-                             [f_dropList_755 (con integer 2)]])
-                          (lam ctx_760
-                            [f_chooseData_756
-                              ctx_760
-                              (con bool True)
-                              (con bool False)
-                              (con bool False)
-                              (con bool False)
-                              (con bool False)])])
-                       (force (force (builtin sndPair)))])
-                    (force (force (builtin fstPair)))])
-                 (force (builtin chooseData))])
-              (force (builtin dropList))])
-           (force (builtin nullList))])
-        (force (builtin tailList))])
-     (force (builtin headList))])
-  (force (builtin mkCons))])
+(program 1.1.0 [(lam f_ifThenElse_1169
+  [(lam f_mkCons_1170
+    [(lam f_tailList_1171
+      [(lam f_fstPair_1172
+        [(lam cse_0_1168
+          [(lam Z_1056
+            (lam cir_ctx_0
+              (case [(builtin unConstrData) cir_ctx_0] (lam pv11_pair_a_1166
+                (lam pv11_pair_b_1167
+                  (case pv11_pair_a_1166 (case pv11_pair_b_1167 (lam cir_hd_2371_4
+                    (lam cir_tl_2372_5
+                      (case cir_tl_2372_5 (lam cir_hd_2373_6
+                        (lam cir_tl_2374_7
+                          (case cir_tl_2374_7 (lam cir_hd_2375_8
+                            (lam cir_tl_2376_9
+                              (case cir_tl_2376_9 (error) (case [(builtin unConstrData) cir_hd_2371_4] (lam pv11_pair_a_1164
+                                (lam pv11_pair_b_1165
+                                  (case pv11_pair_a_1164 (case [f_tailList_1171 [(force (builtin dropList)) (con integer 15) pv11_pair_b_1165]] (error) (case [f_tailList_1171 pv11_pair_b_1165] (lam cir_txhd_2316_30
+                                    (lam cir_txtl_2317_31
+                                      [(lam cir_tx_2_32
+                                        [(lam cir_tl2_2321_34
+                                          [(lam cir_tx_4_35
+                                            [(lam cir_tx_8_37
+                                              [(lam cir_lst_2312_38
+                                                [(lam cir_lst_2310_39
+                                                  [(lam cir_lst_2308_40
+                                                    (case [(builtin unConstrData) cir_hd_2375_8] (lam pv11_pair_a_1162
+                                                      (lam pv11_pair_b_1163
+                                                        (case [(builtin equalsInteger) pv11_pair_a_1162 (con integer 1)] (error) (case pv11_pair_b_1163 (lam cir_hd_2276_45
+                                                          (lam cir_tl_2277_46
+                                                            (case cir_tl_2277_46 (lam cir_hd_2278_47
+                                                              (lam cir_tl_2279_48
+                                                                (case cir_tl_2279_48 (error) (case [(builtin unConstrData) cir_hd_2276_45] (lam pv11_pair_a_1160
+                                                                  (lam pv11_pair_b_1161
+                                                                    (case pv11_pair_a_1160 (case pv11_pair_b_1161 (lam cir_hd_2298_52
+                                                                      (lam cir_tl_2299_53
+                                                                        (case cir_tl_2299_53 (lam cir_hd_2300_54
+                                                                          (lam cir_tl_2301_55
+                                                                            (case cir_tl_2301_55 (error) [(lam cir_probe_2304_56
+                                                                              [(lam cir_probe_2302_57
+                                                                                (case pv11_pair_b_1163 (lam cir_hd_2280_58
+                                                                                  (lam cir_tl_2281_59
+                                                                                    (case [(builtin unConstrData) [(force (builtin headList)) cir_tl_2281_59]] (lam pv11_pair_a_1158
+                                                                                      (lam pv11_pair_b_1159
+                                                                                        (case pv11_pair_a_1158 (case pv11_pair_b_1159 (lam cir_hd_2290_64
+                                                                                          (lam cir_tl_2291_65
+                                                                                            (case cir_tl_2291_65 (error) [(lam cir_rt_pays_87
+                                                                                              [(lam cir_rt_asset_qty_210
+                                                                                                (case [(builtin unConstrData) cir_hd_2290_64] (lam pv11_pair_a_1156
+                                                                                                  (lam pv11_pair_b_1157
+                                                                                                    (case pv11_pair_a_1156 (case [f_tailList_1171 [cse_0_1168 pv11_pair_b_1157]] (error) (case [(builtin unConstrData) cir_hd_2290_64] (lam pv11_pair_a_1154
+                                                                                                      (lam pv11_pair_b_1155
+                                                                                                        (case pv11_pair_a_1154 (case pv11_pair_b_1155 (lam cir_hd_32_221
+                                                                                                          (lam cir_tl_33_222
+                                                                                                            (case cir_tl_33_222 (lam cir_hd_34_223
+                                                                                                              (lam cir_tl_35_224
+                                                                                                                (case cir_tl_35_224 (lam cir_hd_36_225
+                                                                                                                  (lam cir_tl_37_226
+                                                                                                                    (case cir_tl_37_226 (lam cir_hd_38_227
+                                                                                                                      (lam cir_tl_39_228
+                                                                                                                        (case cir_tl_39_228 (error) (case [(builtin unConstrData) cir_hd_2373_6] (lam pv11_pair_a_1152
+                                                                                                                          (lam pv11_pair_b_1153
+                                                                                                                            (case pv11_pair_a_1152 (case [f_tailList_1171 [f_tailList_1171 pv11_pair_b_1153]] (error) (case [(builtin unConstrData) cir_hd_2373_6] (lam pv11_pair_a_1150
+                                                                                                                              (lam pv11_pair_b_1151
+                                                                                                                                (case pv11_pair_a_1150 (case pv11_pair_b_1151 (lam cir_hd_59_237
+                                                                                                                                  (lam cir_tl_60_238
+                                                                                                                                    (case cir_tl_60_238 (lam cir_hd_61_239
+                                                                                                                                      (lam cir_tl_62_240
+                                                                                                                                        (case cir_tl_62_240 (error) [Z_1056 (lam cir_self_113_246
+                                                                                                                                            (lam cir_lxs_114_247
+                                                                                                                                              (lam cir_lacc_115_248
+                                                                                                                                                (case cir_lxs_114_247 (lam cir_hd_118_249
+                                                                                                                                                  (lam cir_tl_119_250
+                                                                                                                                                    (case [(builtin unConstrData) cir_hd_118_249] (lam pv11_pair_a_1076
+                                                                                                                                                      (lam pv11_pair_b_1077
+                                                                                                                                                        (case pv11_pair_a_1076 (case pv11_pair_b_1077 (lam cir_hd_126_254
+                                                                                                                                                          (lam cir_tl_127_255
+                                                                                                                                                            (case cir_tl_127_255 (lam cir_hd_128_256
+                                                                                                                                                              (lam cir_tl_129_257
+                                                                                                                                                                (case cir_tl_129_257 (error) (case [(builtin unConstrData) cir_hd_128_256] (lam pv11_pair_a_1074
+                                                                                                                                                                  (lam pv11_pair_b_1075
+                                                                                                                                                                    (case pv11_pair_a_1074 (case pv11_pair_b_1075 (lam cir_hd_138_261
+                                                                                                                                                                      (lam cir_tl_139_262
+                                                                                                                                                                        (case cir_tl_139_262 (lam cir_hd_140_263
+                                                                                                                                                                          (lam cir_tl_141_264
+                                                                                                                                                                            (case cir_tl_141_264 (lam cir_hd_142_265
+                                                                                                                                                                              (lam cir_tl_143_266
+                                                                                                                                                                                (case cir_tl_143_266 (lam cir_hd_144_267
+                                                                                                                                                                                  (lam cir_tl_145_268
+                                                                                                                                                                                    (case cir_tl_145_268 (error) (force [f_ifThenElse_1169 [cir_rt_pays_87 cir_hd_138_261 (con integer 1) (con bytestring #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd)] (delay [(lam k_cirjoin_k_151_271
+                                                                                                                                                                                        (case cir_lacc_115_248 (lam cir_cb_rifkeep_151_153_272
+                                                                                                                                                                                          [k_cirjoin_k_151_271 cir_lacc_115_248]) (case [(builtin unConstrData) cir_hd_128_256] (lam pv11_pair_a_1072
+                                                                                                                                                                                          (lam pv11_pair_b_1073
+                                                                                                                                                                                            (case pv11_pair_a_1072 (case pv11_pair_b_1073 (lam cir_hd_164_276
+                                                                                                                                                                                              (lam cir_tl_165_277
+                                                                                                                                                                                                (case cir_tl_165_277 (lam cir_hd_166_278
+                                                                                                                                                                                                  (lam cir_tl_167_279
+                                                                                                                                                                                                    (case cir_tl_167_279 (lam cir_hd_168_280
+                                                                                                                                                                                                      (lam cir_tl_169_281
+                                                                                                                                                                                                        (case cir_tl_169_281 (lam cir_hd_170_282
+                                                                                                                                                                                                          (lam cir_tl_171_283
+                                                                                                                                                                                                            (case cir_tl_171_283 (error) (case [(builtin equalsInteger) [f_fstPair_1172 [(builtin unConstrData) cir_hd_168_280]] (con integer 2)] (error) (case [(builtin unConstrData) cir_hd_128_256] (lam pv11_pair_a_1070
+                                                                                                                                                                                                              (lam pv11_pair_b_1071
+                                                                                                                                                                                                                (case pv11_pair_a_1070 (case pv11_pair_b_1071 (lam cir_hd_192_291
+                                                                                                                                                                                                                  (lam cir_tl_193_292
+                                                                                                                                                                                                                    (case cir_tl_193_292 (lam cir_hd_194_293
+                                                                                                                                                                                                                      (lam cir_tl_195_294
+                                                                                                                                                                                                                        (case cir_tl_195_294 (lam cir_hd_196_295
+                                                                                                                                                                                                                          (lam cir_tl_197_296
+                                                                                                                                                                                                                            (case cir_tl_197_296 (lam cir_hd_198_297
+                                                                                                                                                                                                                              (lam cir_tl_199_298
+                                                                                                                                                                                                                                (case cir_tl_199_298 (error) (case [(builtin unConstrData) cir_hd_196_295] (lam pv11_pair_a_1068
+                                                                                                                                                                                                                                  (lam pv11_pair_b_1069
+                                                                                                                                                                                                                                    (case [(builtin equalsInteger) pv11_pair_a_1068 (con integer 2)] (error) (case pv11_pair_b_1069 (lam cir_hd_206_303
+                                                                                                                                                                                                                                      (lam cir_tl_207_304
+                                                                                                                                                                                                                                        (case cir_tl_207_304 (error) [k_cirjoin_k_151_271 (constr 0 cir_hd_206_303)])))))))))))))))))))))))))))))))))))))))))))))
+                                                                                                                                                                                        (lam cir_jx_152_270
+                                                                                                                                                                                          [cir_self_113_246 cir_tl_119_250 cir_jx_152_270])]) (delay [cir_self_113_246 cir_tl_119_250 cir_lacc_115_248])]))))))))))))))))))))))))))))))) (case cir_lacc_115_248 (lam cir_cb_optv_152_220_306
+                                                                                                                                                  (case [(builtin unConstrData) cir_cb_optv_152_220_306] (lam pv11_pair_a_1148
+                                                                                                                                                    (lam pv11_pair_b_1149
+                                                                                                                                                      (case pv11_pair_a_1148 (case [f_tailList_1171 [(force (builtin dropList)) (con integer 2) pv11_pair_b_1149]] (error) (case [(builtin unConstrData) cir_cb_optv_152_220_306] (lam pv11_pair_a_1146
+                                                                                                                                                        (lam pv11_pair_b_1147
+                                                                                                                                                          (case pv11_pair_a_1146 (case pv11_pair_b_1147 (lam cir_hd_240_316
+                                                                                                                                                            (lam cir_tl_241_317
+                                                                                                                                                              (case cir_tl_241_317 (lam cir_hd_242_318
+                                                                                                                                                                (lam cir_tl_243_319
+                                                                                                                                                                  (case cir_tl_243_319 (lam cir_hd_244_320
+                                                                                                                                                                    (lam cir_tl_245_321
+                                                                                                                                                                      (case cir_tl_245_321 (error) (case [(builtin equalsInteger) [(builtin unIData) cir_hd_59_237] (con integer 0)] (case [(builtin equalsInteger) [(builtin unIData) cir_hd_59_237] (con integer 1)] [(lam cir_n_284_658
+                                                                                                                                                                        [(lam k_cirjoin_k_290_661
+                                                                                                                                                                          (case [(builtin equalsInteger) cir_n_284_658 (con integer 2)] (case [(builtin equalsInteger) [(builtin unIData) cir_hd_59_237] (con integer 3)] (case [(builtin equalsInteger) [(builtin unIData) cir_hd_59_237] (con integer 4)] (case [(builtin equalsInteger) [(builtin unIData) cir_hd_59_237] (con integer 5)] (error) [(lam cir_n_340_1008
+                                                                                                                                                                            [(lam cir_callres_342_1054
+                                                                                                                                                                              [k_cirjoin_k_290_661 (con unit ())])
+                                                                                                                                                                              (case [(builtin unConstrData) cir_hd_2290_64] (lam pv11_pair_a_1080
+                                                                                                                                                                                (lam pv11_pair_b_1081
+                                                                                                                                                                                  (case pv11_pair_a_1080 (case [f_tailList_1171 [cse_0_1168 pv11_pair_b_1081]] (error) (case [(builtin unConstrData) cir_hd_2290_64] (lam pv11_pair_a_1078
+                                                                                                                                                                                    (lam pv11_pair_b_1079
+                                                                                                                                                                                      (case pv11_pair_a_1078 (case pv11_pair_b_1079 (lam cir_hd_2130_1025
+                                                                                                                                                                                        (lam cir_tl_2131_1026
+                                                                                                                                                                                          (case cir_tl_2131_1026 (lam cir_hd_2132_1027
+                                                                                                                                                                                            (lam cir_tl_2133_1028
+                                                                                                                                                                                              (case cir_tl_2133_1028 (lam cir_hd_2134_1029
+                                                                                                                                                                                                (lam cir_tl_2135_1030
+                                                                                                                                                                                                  (case cir_tl_2135_1030 (lam cir_hd_2136_1031
+                                                                                                                                                                                                    (lam cir_tl_2137_1032
+                                                                                                                                                                                                      (case cir_tl_2137_1032 (error) [(lam k_cirjoin_k_2140_1039
+                                                                                                                                                                                                        [(lam cir_bs_2146_1040
+                                                                                                                                                                                                          [Z_1056 (lam cir_self_2156_1048
+                                                                                                                                                                                                              (lam cir_lxs_2157_1049
+                                                                                                                                                                                                                (case cir_lxs_2157_1049 (lam cir_hd_2158_1050
+                                                                                                                                                                                                                  (lam cir_tl_2159_1051
+                                                                                                                                                                                                                    (case [(builtin equalsData) cir_hd_2158_1050 [(builtin bData) cir_bs_2146_1040]] [cir_self_2156_1048 cir_tl_2159_1051] [k_cirjoin_k_2140_1039 (con bool True)]))) [k_cirjoin_k_2140_1039 (con bool False)]))) [(builtin unListData) cir_tx_8_37]])
+                                                                                                                                                                                                          [(builtin unBData) cir_hd_2130_1025]])
+                                                                                                                                                                                                        (lam cir_jx_2141_1033
+                                                                                                                                                                                                          (force [f_ifThenElse_1169 cir_jx_2141_1033 (delay [(lam cir_rtqty_2171_1034
+                                                                                                                                                                                                              [(lam k_cirjoin_k_2187_1037
+                                                                                                                                                                                                                (case [(builtin equalsInteger) [(builtin addInteger) cir_rtqty_2171_1034 cir_n_340_1008] (con integer 0)] [k_cirjoin_k_2187_1037 (con bool True)] [k_cirjoin_k_2187_1037 (con bool False)]))
+                                                                                                                                                                                                                (lam cir_jx_2188_1036
+                                                                                                                                                                                                                  (force [f_ifThenElse_1169 cir_jx_2188_1036 (delay (error)) (delay (con unit ()))]))])
+                                                                                                                                                                                                              [cir_rt_asset_qty_210 cir_tx_4_35 (con bytestring #feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface) (con bytestring #69555344)]]) (delay (error))]))]))))))))))))))))))))))])
+                                                                                                                                                                            [(builtin unIData) cir_hd_36_225]]) [(lam cir_n_350_981
+                                                                                                                                                                            [(lam cir_n_356_982
+                                                                                                                                                                              [(lam cir_callres_364_1005
+                                                                                                                                                                                [k_cirjoin_k_290_661 (con unit ())])
+                                                                                                                                                                                (case [(builtin lessThanEqualsInteger) [(builtin multiplyInteger) [(builtin multiplyInteger) (con integer 13000) cir_n_356_982] (con integer 1000000)] [(builtin multiplyInteger) [(builtin multiplyInteger) cir_n_350_981 [(builtin unIData) cir_hd_242_318]] (con integer 10000)]] [(lam cir_rtqty_2077_1000
+                                                                                                                                                                                  [(lam k_cirjoin_k_2093_1003
+                                                                                                                                                                                    (case [(builtin equalsInteger) [(builtin addInteger) cir_rtqty_2077_1000 cir_n_356_982] (con integer 0)] [k_cirjoin_k_2093_1003 (con bool True)] [k_cirjoin_k_2093_1003 (con bool False)]))
+                                                                                                                                                                                    (lam cir_jx_2094_1002
+                                                                                                                                                                                      (force [f_ifThenElse_1169 cir_jx_2094_1002 (delay (error)) (delay (con unit ()))]))])
+                                                                                                                                                                                  [cir_rt_asset_qty_210 cir_tx_4_35 (con bytestring #feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface) (con bytestring #69555344)]] (error))])
+                                                                                                                                                                              [(builtin unIData) cir_hd_36_225]])
+                                                                                                                                                                            [(builtin unIData) cir_hd_34_223]]) [(lam cir_n_372_835
+                                                                                                                                                                            [(lam cir_n_378_836
+                                                                                                                                                                              [(lam cir_callres_386_976
+                                                                                                                                                                                [k_cirjoin_k_290_661 (con unit ())])
+                                                                                                                                                                                [(lam cir_cb_arg_WS_AMOUNT_95_1671_841
+                                                                                                                                                                                  (lam cir_cb_arg_WS_IUSD_NAME_96_1672_842
+                                                                                                                                                                                    (lam cir_cb_arg_WS_IUSD_MINT_97_1673_843
+                                                                                                                                                                                      (lam cir_tx_2_844
+                                                                                                                                                                                        (lam cir_tx_4_845
+                                                                                                                                                                                          (lam cir_datum_raw_846
+                                                                                                                                                                                            (case [(builtin unConstrData) cir_datum_raw_846] (lam pv11_pair_a_1096
+                                                                                                                                                                                              (lam pv11_pair_b_1097
+                                                                                                                                                                                                (case pv11_pair_a_1096 (case [f_tailList_1171 [cse_0_1168 pv11_pair_b_1097]] (error) (case [(builtin unConstrData) cir_datum_raw_846] (lam pv11_pair_a_1094
+                                                                                                                                                                                                  (lam pv11_pair_b_1095
+                                                                                                                                                                                                    (case pv11_pair_a_1094 (case pv11_pair_b_1095 (lam cir_hd_1699_857
+                                                                                                                                                                                                      (lam cir_tl_1700_858
+                                                                                                                                                                                                        (case cir_tl_1700_858 (lam cir_hd_1701_859
+                                                                                                                                                                                                          (lam cir_tl_1702_860
+                                                                                                                                                                                                            (case cir_tl_1702_860 (lam cir_hd_1703_861
+                                                                                                                                                                                                              (lam cir_tl_1704_862
+                                                                                                                                                                                                                (case cir_tl_1704_862 (lam cir_hd_1705_863
+                                                                                                                                                                                                                  (lam cir_tl_1706_864
+                                                                                                                                                                                                                    (case cir_tl_1706_864 (error) (case [(builtin lessThanEqualsInteger) cir_cb_arg_WS_AMOUNT_95_1671_841 (con integer 0)] (case [(builtin lessThanInteger) cir_n_378_836 cir_cb_arg_WS_AMOUNT_95_1671_841] [(lam cir_rtqty_1737_867
+                                                                                                                                                                                                                      [(lam k_cirjoin_k_1753_974
+                                                                                                                                                                                                                        (case [(builtin equalsInteger) [(builtin addInteger) cir_rtqty_1737_867 cir_cb_arg_WS_AMOUNT_95_1671_841] (con integer 0)] [k_cirjoin_k_1753_974 (con bool True)] [k_cirjoin_k_1753_974 (con bool False)]))
+                                                                                                                                                                                                                        (lam cir_jx_1754_869
+                                                                                                                                                                                                                          (force [f_ifThenElse_1169 cir_jx_1754_869 (delay (error)) (delay [(lam cir_n_1764_870
+                                                                                                                                                                                                                              (case [(builtin unListData) cir_tx_2_844] (lam cir_hd_1777_872
+                                                                                                                                                                                                                                (lam cir_tl_1778_873
+                                                                                                                                                                                                                                  (case [(builtin unConstrData) cir_hd_1777_872] (lam pv11_pair_a_1092
+                                                                                                                                                                                                                                    (lam pv11_pair_b_1093
+                                                                                                                                                                                                                                      (case pv11_pair_a_1092 (case pv11_pair_b_1093 (lam cir_hd_1792_877
+                                                                                                                                                                                                                                        (lam cir_tl_1793_878
+                                                                                                                                                                                                                                          (case cir_tl_1793_878 (lam cir_hd_1794_879
+                                                                                                                                                                                                                                            (lam cir_tl_1795_880
+                                                                                                                                                                                                                                              (case cir_tl_1795_880 (lam cir_hd_1796_881
+                                                                                                                                                                                                                                                (lam cir_tl_1797_882
+                                                                                                                                                                                                                                                  (case cir_tl_1797_882 (lam cir_hd_1798_883
+                                                                                                                                                                                                                                                    (lam cir_tl_1799_884
+                                                                                                                                                                                                                                                      (case cir_tl_1799_884 (error) (force [f_ifThenElse_1169 [cir_rt_pays_87 cir_hd_1792_877 (con integer 1) (con bytestring #deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead)] (delay (case [(builtin unListData) cir_tx_2_844] (lam cir_hd_1815_887
+                                                                                                                                                                                                                                                          (lam cir_tl_1816_888
+                                                                                                                                                                                                                                                            (case [(builtin unConstrData) cir_hd_1815_887] (lam pv11_pair_a_1090
+                                                                                                                                                                                                                                                              (lam pv11_pair_b_1091
+                                                                                                                                                                                                                                                                (case pv11_pair_a_1090 (case pv11_pair_b_1091 (lam cir_hd_1832_892
+                                                                                                                                                                                                                                                                  (lam cir_tl_1833_893
+                                                                                                                                                                                                                                                                    (case cir_tl_1833_893 (lam cir_hd_1834_894
+                                                                                                                                                                                                                                                                      (lam cir_tl_1835_895
+                                                                                                                                                                                                                                                                        (case cir_tl_1835_895 (lam cir_hd_1836_896
+                                                                                                                                                                                                                                                                          (lam cir_tl_1837_897
+                                                                                                                                                                                                                                                                            (case cir_tl_1837_897 (lam cir_hd_1838_898
+                                                                                                                                                                                                                                                                              (lam cir_tl_1839_899
+                                                                                                                                                                                                                                                                                (case cir_tl_1839_899 (error) [(lam cir_pair_1841_900
+                                                                                                                                                                                                                                                                                  [(lam k_cirjoin_k_1848_905
+                                                                                                                                                                                                                                                                                    (case [(builtin equalsInteger) [f_fstPair_1172 cir_pair_1841_900] (con integer 2)] (case [(builtin unConstrData) cir_hd_1815_887] (lam pv11_pair_a_1084
+                                                                                                                                                                                                                                                                                      (lam pv11_pair_b_1085
+                                                                                                                                                                                                                                                                                        (case pv11_pair_a_1084 (case pv11_pair_b_1085 (lam cir_hd_1860_941
+                                                                                                                                                                                                                                                                                          (lam cir_tl_1861_942
+                                                                                                                                                                                                                                                                                            (case cir_tl_1861_942 (lam cir_hd_1862_943
+                                                                                                                                                                                                                                                                                              (lam cir_tl_1863_944
+                                                                                                                                                                                                                                                                                                (case cir_tl_1863_944 (lam cir_hd_1864_945
+                                                                                                                                                                                                                                                                                                  (lam cir_tl_1865_946
+                                                                                                                                                                                                                                                                                                    (case cir_tl_1865_946 (lam cir_hd_1866_947
+                                                                                                                                                                                                                                                                                                      (lam cir_tl_1867_948
+                                                                                                                                                                                                                                                                                                        (case cir_tl_1867_948 (error) (case [(builtin unConstrData) cir_hd_1864_945] (lam pv11_pair_a_1082
+                                                                                                                                                                                                                                                                                                          (lam pv11_pair_b_1083
+                                                                                                                                                                                                                                                                                                            (case [(builtin equalsInteger) pv11_pair_a_1082 (con integer 1)] (error) (case pv11_pair_b_1083 (lam cir_hd_1874_953
+                                                                                                                                                                                                                                                                                                              (lam cir_tl_1875_954
+                                                                                                                                                                                                                                                                                                                (case cir_tl_1875_954 (error) [(lam cir_bs_1876_955
+                                                                                                                                                                                                                                                                                                                  (case [(builtin equalsInteger) [(builtin lengthOfByteString) cir_bs_1876_955] (con integer 32)] (error) [k_cirjoin_k_1848_905 [(builtin equalsData) [(builtin bData) cir_bs_1876_955] [(builtin constrData) (con integer 0) [f_mkCons_1170 [(builtin bData) [(builtin unBData) cir_hd_1699_857]] [f_mkCons_1170 [(builtin iData) cir_n_372_835] [f_mkCons_1170 [(builtin iData) cir_n_1764_870] [f_mkCons_1170 [(builtin iData) [(builtin unIData) cir_hd_1705_863]] [(builtin mkNilData) (con unit ())]]]]]]]]))
+                                                                                                                                                                                                                                                                                                                  [(builtin unBData) cir_hd_1874_953]]))))))))))))))))))))))))) (case [(builtin unConstrData) cir_hd_1815_887] (lam pv11_pair_a_1088
+                                                                                                                                                                                                                                                                                      (lam pv11_pair_b_1089
+                                                                                                                                                                                                                                                                                        (case pv11_pair_a_1088 (case pv11_pair_b_1089 (lam cir_hd_1952_909
+                                                                                                                                                                                                                                                                                          (lam cir_tl_1953_910
+                                                                                                                                                                                                                                                                                            (case cir_tl_1953_910 (lam cir_hd_1954_911
+                                                                                                                                                                                                                                                                                              (lam cir_tl_1955_912
+                                                                                                                                                                                                                                                                                                (case cir_tl_1955_912 (lam cir_hd_1956_913
+                                                                                                                                                                                                                                                                                                  (lam cir_tl_1957_914
+                                                                                                                                                                                                                                                                                                    (case cir_tl_1957_914 (lam cir_hd_1958_915
+                                                                                                                                                                                                                                                                                                      (lam cir_tl_1959_916
+                                                                                                                                                                                                                                                                                                        (case cir_tl_1959_916 (error) (case [(builtin unConstrData) cir_hd_1956_913] (lam pv11_pair_a_1086
+                                                                                                                                                                                                                                                                                                          (lam pv11_pair_b_1087
+                                                                                                                                                                                                                                                                                                            (case [(builtin equalsInteger) pv11_pair_a_1086 (con integer 2)] (error) (case pv11_pair_b_1087 (lam cir_hd_1966_921
+                                                                                                                                                                                                                                                                                                              (lam cir_tl_1967_922
+                                                                                                                                                                                                                                                                                                                (case cir_tl_1967_922 (error) [k_cirjoin_k_1848_905 [(builtin equalsData) cir_hd_1966_921 [(builtin constrData) (con integer 0) [f_mkCons_1170 [(builtin bData) [(builtin unBData) cir_hd_1699_857]] [f_mkCons_1170 [(builtin iData) cir_n_372_835] [f_mkCons_1170 [(builtin iData) cir_n_1764_870] [f_mkCons_1170 [(builtin iData) [(builtin unIData) cir_hd_1705_863]] [(builtin mkNilData) (con unit ())]]]]]]]])))))))))))))))))))))))))))
+                                                                                                                                                                                                                                                                                    (lam cir_jx_1849_904
+                                                                                                                                                                                                                                                                                      (force [f_ifThenElse_1169 cir_jx_1849_904 (delay (con unit ())) (delay (error))]))])
+                                                                                                                                                                                                                                                                                  [(builtin unConstrData) cir_hd_1836_896]]))))))))))))))))))) (error))) (delay (error))])))))))))))))))))))) (error)))
+                                                                                                                                                                                                                              [(builtin subtractInteger) cir_n_378_836 cir_cb_arg_WS_AMOUNT_95_1671_841]])]))])
+                                                                                                                                                                                                                      [cir_rt_asset_qty_210 cir_tx_4_845 (con bytestring #feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface) cir_cb_arg_WS_IUSD_NAME_96_1672_842]] (error)) (error))))))))))))))))))))))))))))))
+                                                                                                                                                                                  [(builtin unIData) cir_hd_61_239]
+                                                                                                                                                                                  (con bytestring #69555344)
+                                                                                                                                                                                  (con integer 0)
+                                                                                                                                                                                  cir_tx_2_32
+                                                                                                                                                                                  cir_tx_4_35
+                                                                                                                                                                                  cir_hd_2290_64]])
+                                                                                                                                                                              [(builtin unIData) cir_hd_36_225]])
+                                                                                                                                                                            [(builtin unIData) cir_hd_34_223]]) [(lam cir_n_394_662
+                                                                                                                                                                            [(lam cir_n_400_663
+                                                                                                                                                                              [(lam cir_n_406_664
+                                                                                                                                                                                [(lam cir_callres_414_830
+                                                                                                                                                                                  [k_cirjoin_k_290_661 (con unit ())])
+                                                                                                                                                                                  [(lam cir_cb_arg_WS_AMOUNT_76_1268_673
+                                                                                                                                                                                    (lam cir_cb_arg_WS_LHS_77_1269_674
+                                                                                                                                                                                      (lam cir_cb_arg_WS_RHS_78_1270_675
+                                                                                                                                                                                        (lam cir_cb_arg_WS_IUSD_NAME_79_1271_676
+                                                                                                                                                                                          (lam cir_cb_arg_WS_IUSD_MINT_80_1272_677
+                                                                                                                                                                                            (lam cir_tx_2_678
+                                                                                                                                                                                              (lam cir_tx_4_679
+                                                                                                                                                                                                (lam cir_tx_8_680
+                                                                                                                                                                                                  (lam cir_datum_raw_681
+                                                                                                                                                                                                    (case [(builtin unConstrData) cir_datum_raw_681] (lam pv11_pair_a_1112
+                                                                                                                                                                                                      (lam pv11_pair_b_1113
+                                                                                                                                                                                                        (case pv11_pair_a_1112 (case [f_tailList_1171 [cse_0_1168 pv11_pair_b_1113]] (error) (case [(builtin unConstrData) cir_datum_raw_681] (lam pv11_pair_a_1110
+                                                                                                                                                                                                          (lam pv11_pair_b_1111
+                                                                                                                                                                                                            (case pv11_pair_a_1110 (case pv11_pair_b_1111 (lam cir_hd_1298_692
+                                                                                                                                                                                                              (lam cir_tl_1299_693
+                                                                                                                                                                                                                (case cir_tl_1299_693 (lam cir_hd_1300_694
+                                                                                                                                                                                                                  (lam cir_tl_1301_695
+                                                                                                                                                                                                                    (case cir_tl_1301_695 (lam cir_hd_1302_696
+                                                                                                                                                                                                                      (lam cir_tl_1303_697
+                                                                                                                                                                                                                        (case cir_tl_1303_697 (lam cir_hd_1304_698
+                                                                                                                                                                                                                          (lam cir_tl_1305_699
+                                                                                                                                                                                                                            (case cir_tl_1305_699 (error) [(lam k_cirjoin_k_1308_815
+                                                                                                                                                                                                                              [(lam cir_bs_1314_816
+                                                                                                                                                                                                                                [Z_1056 (lam cir_self_1324_824
+                                                                                                                                                                                                                                    (lam cir_lxs_1325_825
+                                                                                                                                                                                                                                      (case cir_lxs_1325_825 (lam cir_hd_1326_826
+                                                                                                                                                                                                                                        (lam cir_tl_1327_827
+                                                                                                                                                                                                                                          (case [(builtin equalsData) cir_hd_1326_826 [(builtin bData) cir_bs_1314_816]] [cir_self_1324_824 cir_tl_1327_827] [k_cirjoin_k_1308_815 (con bool True)]))) [k_cirjoin_k_1308_815 (con bool False)]))) [(builtin unListData) cir_tx_8_680]])
+                                                                                                                                                                                                                                [(builtin unBData) cir_hd_1298_692]])
+                                                                                                                                                                                                                              (lam cir_jx_1309_700
+                                                                                                                                                                                                                                (force [f_ifThenElse_1169 cir_jx_1309_700 (delay (case [(builtin lessThanEqualsInteger) cir_cb_arg_WS_AMOUNT_76_1268_673 (con integer 0)] [(lam cir_rtqty_1352_702
+                                                                                                                                                                                                                                    [(lam k_cirjoin_k_1362_813
+                                                                                                                                                                                                                                      (case [(builtin equalsInteger) cir_rtqty_1352_702 cir_cb_arg_WS_AMOUNT_76_1268_673] [k_cirjoin_k_1362_813 (con bool True)] [k_cirjoin_k_1362_813 (con bool False)]))
+                                                                                                                                                                                                                                      (lam cir_jx_1363_703
+                                                                                                                                                                                                                                        (force [f_ifThenElse_1169 cir_jx_1363_703 (delay (error)) (delay [(lam cir_n_1373_704
+                                                                                                                                                                                                                                            (case [(builtin lessThanInteger) [(builtin multiplyInteger) [(builtin multiplyInteger) cir_n_394_662 cir_n_406_664] (con integer 10000)] [(builtin multiplyInteger) [(builtin multiplyInteger) (con integer 15000) cir_n_1373_704] (con integer 1000000)]] (case [(builtin unListData) cir_tx_2_678] (lam cir_hd_1415_711
+                                                                                                                                                                                                                                              (lam cir_tl_1416_712
+                                                                                                                                                                                                                                                (case [(builtin unConstrData) cir_hd_1415_711] (lam pv11_pair_a_1108
+                                                                                                                                                                                                                                                  (lam pv11_pair_b_1109
+                                                                                                                                                                                                                                                    (case pv11_pair_a_1108 (case pv11_pair_b_1109 (lam cir_hd_1430_716
+                                                                                                                                                                                                                                                      (lam cir_tl_1431_717
+                                                                                                                                                                                                                                                        (case cir_tl_1431_717 (lam cir_hd_1432_718
+                                                                                                                                                                                                                                                          (lam cir_tl_1433_719
+                                                                                                                                                                                                                                                            (case cir_tl_1433_719 (lam cir_hd_1434_720
+                                                                                                                                                                                                                                                              (lam cir_tl_1435_721
+                                                                                                                                                                                                                                                                (case cir_tl_1435_721 (lam cir_hd_1436_722
+                                                                                                                                                                                                                                                                  (lam cir_tl_1437_723
+                                                                                                                                                                                                                                                                    (case cir_tl_1437_723 (error) (force [f_ifThenElse_1169 [cir_rt_pays_87 cir_hd_1430_716 (con integer 1) (con bytestring #deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead)] (delay (case [(builtin unListData) cir_tx_2_678] (lam cir_hd_1453_726
+                                                                                                                                                                                                                                                                        (lam cir_tl_1454_727
+                                                                                                                                                                                                                                                                          (case [(builtin unConstrData) cir_hd_1453_726] (lam pv11_pair_a_1106
+                                                                                                                                                                                                                                                                            (lam pv11_pair_b_1107
+                                                                                                                                                                                                                                                                              (case pv11_pair_a_1106 (case pv11_pair_b_1107 (lam cir_hd_1470_731
+                                                                                                                                                                                                                                                                                (lam cir_tl_1471_732
+                                                                                                                                                                                                                                                                                  (case cir_tl_1471_732 (lam cir_hd_1472_733
+                                                                                                                                                                                                                                                                                    (lam cir_tl_1473_734
+                                                                                                                                                                                                                                                                                      (case cir_tl_1473_734 (lam cir_hd_1474_735
+                                                                                                                                                                                                                                                                                        (lam cir_tl_1475_736
+                                                                                                                                                                                                                                                                                          (case cir_tl_1475_736 (lam cir_hd_1476_737
+                                                                                                                                                                                                                                                                                            (lam cir_tl_1477_738
+                                                                                                                                                                                                                                                                                              (case cir_tl_1477_738 (error) [(lam cir_pair_1479_739
+                                                                                                                                                                                                                                                                                                [(lam k_cirjoin_k_1486_744
+                                                                                                                                                                                                                                                                                                  (case [(builtin equalsInteger) [f_fstPair_1172 cir_pair_1479_739] (con integer 2)] (case [(builtin unConstrData) cir_hd_1453_726] (lam pv11_pair_a_1100
+                                                                                                                                                                                                                                                                                                    (lam pv11_pair_b_1101
+                                                                                                                                                                                                                                                                                                      (case pv11_pair_a_1100 (case pv11_pair_b_1101 (lam cir_hd_1498_780
+                                                                                                                                                                                                                                                                                                        (lam cir_tl_1499_781
+                                                                                                                                                                                                                                                                                                          (case cir_tl_1499_781 (lam cir_hd_1500_782
+                                                                                                                                                                                                                                                                                                            (lam cir_tl_1501_783
+                                                                                                                                                                                                                                                                                                              (case cir_tl_1501_783 (lam cir_hd_1502_784
+                                                                                                                                                                                                                                                                                                                (lam cir_tl_1503_785
+                                                                                                                                                                                                                                                                                                                  (case cir_tl_1503_785 (lam cir_hd_1504_786
+                                                                                                                                                                                                                                                                                                                    (lam cir_tl_1505_787
+                                                                                                                                                                                                                                                                                                                      (case cir_tl_1505_787 (error) (case [(builtin unConstrData) cir_hd_1502_784] (lam pv11_pair_a_1098
+                                                                                                                                                                                                                                                                                                                        (lam pv11_pair_b_1099
+                                                                                                                                                                                                                                                                                                                          (case [(builtin equalsInteger) pv11_pair_a_1098 (con integer 1)] (error) (case pv11_pair_b_1099 (lam cir_hd_1512_792
+                                                                                                                                                                                                                                                                                                                            (lam cir_tl_1513_793
+                                                                                                                                                                                                                                                                                                                              (case cir_tl_1513_793 (error) [(lam cir_bs_1514_794
+                                                                                                                                                                                                                                                                                                                                (case [(builtin equalsInteger) [(builtin lengthOfByteString) cir_bs_1514_794] (con integer 32)] (error) [k_cirjoin_k_1486_744 [(builtin equalsData) [(builtin bData) cir_bs_1514_794] [(builtin constrData) (con integer 0) [f_mkCons_1170 [(builtin bData) [(builtin unBData) cir_hd_1298_692]] [f_mkCons_1170 [(builtin iData) cir_n_394_662] [f_mkCons_1170 [(builtin iData) cir_n_1373_704] [f_mkCons_1170 [(builtin iData) [(builtin unIData) cir_hd_1304_698]] [(builtin mkNilData) (con unit ())]]]]]]]]))
+                                                                                                                                                                                                                                                                                                                                [(builtin unBData) cir_hd_1512_792]]))))))))))))))))))))))))) (case [(builtin unConstrData) cir_hd_1453_726] (lam pv11_pair_a_1104
+                                                                                                                                                                                                                                                                                                    (lam pv11_pair_b_1105
+                                                                                                                                                                                                                                                                                                      (case pv11_pair_a_1104 (case pv11_pair_b_1105 (lam cir_hd_1590_748
+                                                                                                                                                                                                                                                                                                        (lam cir_tl_1591_749
+                                                                                                                                                                                                                                                                                                          (case cir_tl_1591_749 (lam cir_hd_1592_750
+                                                                                                                                                                                                                                                                                                            (lam cir_tl_1593_751
+                                                                                                                                                                                                                                                                                                              (case cir_tl_1593_751 (lam cir_hd_1594_752
+                                                                                                                                                                                                                                                                                                                (lam cir_tl_1595_753
+                                                                                                                                                                                                                                                                                                                  (case cir_tl_1595_753 (lam cir_hd_1596_754
+                                                                                                                                                                                                                                                                                                                    (lam cir_tl_1597_755
+                                                                                                                                                                                                                                                                                                                      (case cir_tl_1597_755 (error) (case [(builtin unConstrData) cir_hd_1594_752] (lam pv11_pair_a_1102
+                                                                                                                                                                                                                                                                                                                        (lam pv11_pair_b_1103
+                                                                                                                                                                                                                                                                                                                          (case [(builtin equalsInteger) pv11_pair_a_1102 (con integer 2)] (error) (case pv11_pair_b_1103 (lam cir_hd_1604_760
+                                                                                                                                                                                                                                                                                                                            (lam cir_tl_1605_761
+                                                                                                                                                                                                                                                                                                                              (case cir_tl_1605_761 (error) [k_cirjoin_k_1486_744 [(builtin equalsData) cir_hd_1604_760 [(builtin constrData) (con integer 0) [f_mkCons_1170 [(builtin bData) [(builtin unBData) cir_hd_1298_692]] [f_mkCons_1170 [(builtin iData) cir_n_394_662] [f_mkCons_1170 [(builtin iData) cir_n_1373_704] [f_mkCons_1170 [(builtin iData) [(builtin unIData) cir_hd_1304_698]] [(builtin mkNilData) (con unit ())]]]]]]]])))))))))))))))))))))))))))
+                                                                                                                                                                                                                                                                                                  (lam cir_jx_1487_743
+                                                                                                                                                                                                                                                                                                    (force [f_ifThenElse_1169 cir_jx_1487_743 (delay (con unit ())) (delay (error))]))])
+                                                                                                                                                                                                                                                                                                [(builtin unConstrData) cir_hd_1474_735]]))))))))))))))))))) (error))) (delay (error))])))))))))))))))))))) (error)) (error)))
+                                                                                                                                                                                                                                            [(builtin addInteger) cir_n_400_663 cir_cb_arg_WS_AMOUNT_76_1268_673]])]))])
+                                                                                                                                                                                                                                    [cir_rt_asset_qty_210 cir_tx_4_679 (con bytestring #feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface) cir_cb_arg_WS_IUSD_NAME_79_1271_676]] (error))) (delay (error))]))])))))))))))))))))))))))))))))))
+                                                                                                                                                                                    [(builtin unIData) cir_hd_61_239]
+                                                                                                                                                                                    (con integer 0)
+                                                                                                                                                                                    (con integer 0)
+                                                                                                                                                                                    (con bytestring #69555344)
+                                                                                                                                                                                    (con integer 0)
+                                                                                                                                                                                    cir_tx_2_32
+                                                                                                                                                                                    cir_tx_4_35
+                                                                                                                                                                                    cir_tx_8_37
+                                                                                                                                                                                    cir_hd_2290_64]])
+                                                                                                                                                                                [(builtin unIData) cir_hd_242_318]])
+                                                                                                                                                                              [(builtin unIData) cir_hd_36_225]])
+                                                                                                                                                                            [(builtin unIData) cir_hd_34_223]]))
+                                                                                                                                                                          (lam cir_jx_277_1063
+                                                                                                                                                                            (con unit ()))])
+                                                                                                                                                                        [(builtin unIData) cir_hd_59_237]] [(lam cir_n_422_488
+                                                                                                                                                                        [(lam cir_n_428_489
+                                                                                                                                                                          [(lam cir_n_434_490
+                                                                                                                                                                            [(lam cir_callres_442_657
+                                                                                                                                                                              (con unit ()))
+                                                                                                                                                                              [(lam cir_cb_arg_WS_AMOUNT_52_848_499
+                                                                                                                                                                                (lam cir_cb_arg_WS_LHS_53_849_500
+                                                                                                                                                                                  (lam cir_cb_arg_WS_RHS_54_850_501
+                                                                                                                                                                                    (lam cir_cb_arg_WS_IUSD_NAME_55_851_502
+                                                                                                                                                                                      (lam cir_cb_arg_WS_IUSD_MINT_56_852_503
+                                                                                                                                                                                        (lam cir_tx_2_504
+                                                                                                                                                                                          (lam cir_tx_4_505
+                                                                                                                                                                                            (lam cir_tx_8_506
+                                                                                                                                                                                              (lam cir_datum_raw_507
+                                                                                                                                                                                                (case [(builtin unConstrData) cir_datum_raw_507] (lam pv11_pair_a_1128
+                                                                                                                                                                                                  (lam pv11_pair_b_1129
+                                                                                                                                                                                                    (case pv11_pair_a_1128 (case [f_tailList_1171 [cse_0_1168 pv11_pair_b_1129]] (error) (case [(builtin unConstrData) cir_datum_raw_507] (lam pv11_pair_a_1126
+                                                                                                                                                                                                      (lam pv11_pair_b_1127
+                                                                                                                                                                                                        (case pv11_pair_a_1126 (case pv11_pair_b_1127 (lam cir_hd_878_518
+                                                                                                                                                                                                          (lam cir_tl_879_519
+                                                                                                                                                                                                            (case cir_tl_879_519 (lam cir_hd_880_520
+                                                                                                                                                                                                              (lam cir_tl_881_521
+                                                                                                                                                                                                                (case cir_tl_881_521 (lam cir_hd_882_522
+                                                                                                                                                                                                                  (lam cir_tl_883_523
+                                                                                                                                                                                                                    (case cir_tl_883_523 (lam cir_hd_884_524
+                                                                                                                                                                                                                      (lam cir_tl_885_525
+                                                                                                                                                                                                                        (case cir_tl_885_525 (error) [(lam k_cirjoin_k_888_642
+                                                                                                                                                                                                                          [(lam cir_bs_894_643
+                                                                                                                                                                                                                            [Z_1056 (lam cir_self_904_651
+                                                                                                                                                                                                                                (lam cir_lxs_905_652
+                                                                                                                                                                                                                                  (case cir_lxs_905_652 (lam cir_hd_906_653
+                                                                                                                                                                                                                                    (lam cir_tl_907_654
+                                                                                                                                                                                                                                      (case [(builtin equalsData) cir_hd_906_653 [(builtin bData) cir_bs_894_643]] [cir_self_904_651 cir_tl_907_654] [k_cirjoin_k_888_642 (con bool True)]))) [k_cirjoin_k_888_642 (con bool False)]))) [(builtin unListData) cir_tx_8_506]])
+                                                                                                                                                                                                                            [(builtin unBData) cir_hd_878_518]])
+                                                                                                                                                                                                                          (lam cir_jx_889_526
+                                                                                                                                                                                                                            (force [f_ifThenElse_1169 cir_jx_889_526 (delay (case [(builtin lessThanEqualsInteger) cir_cb_arg_WS_AMOUNT_52_848_499 (con integer 0)] (case [(builtin lessThanInteger) cir_n_422_488 cir_cb_arg_WS_AMOUNT_52_848_499] [(lam cir_rtqty_943_529
+                                                                                                                                                                                                                                [(lam k_cirjoin_k_955_640
+                                                                                                                                                                                                                                  (case [(builtin equalsInteger) cir_rtqty_943_529 (con integer 0)] [k_cirjoin_k_955_640 (con bool True)] [k_cirjoin_k_955_640 (con bool False)]))
+                                                                                                                                                                                                                                  (lam cir_jx_956_530
+                                                                                                                                                                                                                                    (force [f_ifThenElse_1169 cir_jx_956_530 (delay (error)) (delay [(lam cir_n_966_531
+                                                                                                                                                                                                                                        (case [(builtin lessThanInteger) [(builtin multiplyInteger) [(builtin multiplyInteger) cir_n_966_531 cir_n_434_490] (con integer 10000)] [(builtin multiplyInteger) [(builtin multiplyInteger) (con integer 15000) cir_n_428_489] (con integer 1000000)]] (case [(builtin unListData) cir_tx_2_504] (lam cir_hd_1008_538
+                                                                                                                                                                                                                                          (lam cir_tl_1009_539
+                                                                                                                                                                                                                                            (case [(builtin unConstrData) cir_hd_1008_538] (lam pv11_pair_a_1124
+                                                                                                                                                                                                                                              (lam pv11_pair_b_1125
+                                                                                                                                                                                                                                                (case pv11_pair_a_1124 (case pv11_pair_b_1125 (lam cir_hd_1023_543
+                                                                                                                                                                                                                                                  (lam cir_tl_1024_544
+                                                                                                                                                                                                                                                    (case cir_tl_1024_544 (lam cir_hd_1025_545
+                                                                                                                                                                                                                                                      (lam cir_tl_1026_546
+                                                                                                                                                                                                                                                        (case cir_tl_1026_546 (lam cir_hd_1027_547
+                                                                                                                                                                                                                                                          (lam cir_tl_1028_548
+                                                                                                                                                                                                                                                            (case cir_tl_1028_548 (lam cir_hd_1029_549
+                                                                                                                                                                                                                                                              (lam cir_tl_1030_550
+                                                                                                                                                                                                                                                                (case cir_tl_1030_550 (error) (force [f_ifThenElse_1169 [cir_rt_pays_87 cir_hd_1023_543 (con integer 1) (con bytestring #deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead)] (delay (case [(builtin unListData) cir_tx_2_504] (lam cir_hd_1046_553
+                                                                                                                                                                                                                                                                    (lam cir_tl_1047_554
+                                                                                                                                                                                                                                                                      (case [(builtin unConstrData) cir_hd_1046_553] (lam pv11_pair_a_1122
+                                                                                                                                                                                                                                                                        (lam pv11_pair_b_1123
+                                                                                                                                                                                                                                                                          (case pv11_pair_a_1122 (case pv11_pair_b_1123 (lam cir_hd_1063_558
+                                                                                                                                                                                                                                                                            (lam cir_tl_1064_559
+                                                                                                                                                                                                                                                                              (case cir_tl_1064_559 (lam cir_hd_1065_560
+                                                                                                                                                                                                                                                                                (lam cir_tl_1066_561
+                                                                                                                                                                                                                                                                                  (case cir_tl_1066_561 (lam cir_hd_1067_562
+                                                                                                                                                                                                                                                                                    (lam cir_tl_1068_563
+                                                                                                                                                                                                                                                                                      (case cir_tl_1068_563 (lam cir_hd_1069_564
+                                                                                                                                                                                                                                                                                        (lam cir_tl_1070_565
+                                                                                                                                                                                                                                                                                          (case cir_tl_1070_565 (error) [(lam cir_pair_1072_566
+                                                                                                                                                                                                                                                                                            [(lam k_cirjoin_k_1079_571
+                                                                                                                                                                                                                                                                                              (case [(builtin equalsInteger) [f_fstPair_1172 cir_pair_1072_566] (con integer 2)] (case [(builtin unConstrData) cir_hd_1046_553] (lam pv11_pair_a_1116
+                                                                                                                                                                                                                                                                                                (lam pv11_pair_b_1117
+                                                                                                                                                                                                                                                                                                  (case pv11_pair_a_1116 (case pv11_pair_b_1117 (lam cir_hd_1091_607
+                                                                                                                                                                                                                                                                                                    (lam cir_tl_1092_608
+                                                                                                                                                                                                                                                                                                      (case cir_tl_1092_608 (lam cir_hd_1093_609
+                                                                                                                                                                                                                                                                                                        (lam cir_tl_1094_610
+                                                                                                                                                                                                                                                                                                          (case cir_tl_1094_610 (lam cir_hd_1095_611
+                                                                                                                                                                                                                                                                                                            (lam cir_tl_1096_612
+                                                                                                                                                                                                                                                                                                              (case cir_tl_1096_612 (lam cir_hd_1097_613
+                                                                                                                                                                                                                                                                                                                (lam cir_tl_1098_614
+                                                                                                                                                                                                                                                                                                                  (case cir_tl_1098_614 (error) (case [(builtin unConstrData) cir_hd_1095_611] (lam pv11_pair_a_1114
+                                                                                                                                                                                                                                                                                                                    (lam pv11_pair_b_1115
+                                                                                                                                                                                                                                                                                                                      (case [(builtin equalsInteger) pv11_pair_a_1114 (con integer 1)] (error) (case pv11_pair_b_1115 (lam cir_hd_1105_619
+                                                                                                                                                                                                                                                                                                                        (lam cir_tl_1106_620
+                                                                                                                                                                                                                                                                                                                          (case cir_tl_1106_620 (error) [(lam cir_bs_1107_621
+                                                                                                                                                                                                                                                                                                                            (case [(builtin equalsInteger) [(builtin lengthOfByteString) cir_bs_1107_621] (con integer 32)] (error) [k_cirjoin_k_1079_571 [(builtin equalsData) [(builtin bData) cir_bs_1107_621] [(builtin constrData) (con integer 0) [f_mkCons_1170 [(builtin bData) [(builtin unBData) cir_hd_878_518]] [f_mkCons_1170 [(builtin iData) cir_n_966_531] [f_mkCons_1170 [(builtin iData) cir_n_428_489] [f_mkCons_1170 [(builtin iData) [(builtin unIData) cir_hd_884_524]] [(builtin mkNilData) (con unit ())]]]]]]]]))
+                                                                                                                                                                                                                                                                                                                            [(builtin unBData) cir_hd_1105_619]]))))))))))))))))))))))))) (case [(builtin unConstrData) cir_hd_1046_553] (lam pv11_pair_a_1120
+                                                                                                                                                                                                                                                                                                (lam pv11_pair_b_1121
+                                                                                                                                                                                                                                                                                                  (case pv11_pair_a_1120 (case pv11_pair_b_1121 (lam cir_hd_1183_575
+                                                                                                                                                                                                                                                                                                    (lam cir_tl_1184_576
+                                                                                                                                                                                                                                                                                                      (case cir_tl_1184_576 (lam cir_hd_1185_577
+                                                                                                                                                                                                                                                                                                        (lam cir_tl_1186_578
+                                                                                                                                                                                                                                                                                                          (case cir_tl_1186_578 (lam cir_hd_1187_579
+                                                                                                                                                                                                                                                                                                            (lam cir_tl_1188_580
+                                                                                                                                                                                                                                                                                                              (case cir_tl_1188_580 (lam cir_hd_1189_581
+                                                                                                                                                                                                                                                                                                                (lam cir_tl_1190_582
+                                                                                                                                                                                                                                                                                                                  (case cir_tl_1190_582 (error) (case [(builtin unConstrData) cir_hd_1187_579] (lam pv11_pair_a_1118
+                                                                                                                                                                                                                                                                                                                    (lam pv11_pair_b_1119
+                                                                                                                                                                                                                                                                                                                      (case [(builtin equalsInteger) pv11_pair_a_1118 (con integer 2)] (error) (case pv11_pair_b_1119 (lam cir_hd_1197_587
+                                                                                                                                                                                                                                                                                                                        (lam cir_tl_1198_588
+                                                                                                                                                                                                                                                                                                                          (case cir_tl_1198_588 (error) [k_cirjoin_k_1079_571 [(builtin equalsData) cir_hd_1197_587 [(builtin constrData) (con integer 0) [f_mkCons_1170 [(builtin bData) [(builtin unBData) cir_hd_878_518]] [f_mkCons_1170 [(builtin iData) cir_n_966_531] [f_mkCons_1170 [(builtin iData) cir_n_428_489] [f_mkCons_1170 [(builtin iData) [(builtin unIData) cir_hd_884_524]] [(builtin mkNilData) (con unit ())]]]]]]]])))))))))))))))))))))))))))
+                                                                                                                                                                                                                                                                                              (lam cir_jx_1080_570
+                                                                                                                                                                                                                                                                                                (force [f_ifThenElse_1169 cir_jx_1080_570 (delay (con unit ())) (delay (error))]))])
+                                                                                                                                                                                                                                                                                            [(builtin unConstrData) cir_hd_1067_562]]))))))))))))))))))) (error))) (delay (error))])))))))))))))))))))) (error)) (error)))
+                                                                                                                                                                                                                                        [(builtin subtractInteger) cir_n_422_488 cir_cb_arg_WS_AMOUNT_52_848_499]])]))])
+                                                                                                                                                                                                                                [cir_rt_asset_qty_210 cir_tx_4_505 (con bytestring #feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface) cir_cb_arg_WS_IUSD_NAME_55_851_502]] (error)) (error))) (delay (error))]))])))))))))))))))))))))))))))))))
+                                                                                                                                                                                [(builtin unIData) cir_hd_61_239]
+                                                                                                                                                                                (con integer 0)
+                                                                                                                                                                                (con integer 0)
+                                                                                                                                                                                (con bytestring #69555344)
+                                                                                                                                                                                (con integer 0)
+                                                                                                                                                                                cir_tx_2_32
+                                                                                                                                                                                cir_tx_4_35
+                                                                                                                                                                                cir_tx_8_37
+                                                                                                                                                                                cir_hd_2290_64]])
+                                                                                                                                                                            [(builtin unIData) cir_hd_242_318]])
+                                                                                                                                                                          [(builtin unIData) cir_hd_36_225]])
+                                                                                                                                                                        [(builtin unIData) cir_hd_34_223]]) [(lam cir_n_450_325
+                                                                                                                                                                        [(lam cir_n_456_326
+                                                                                                                                                                          [(lam cir_callres_464_481
+                                                                                                                                                                            (con unit ()))
+                                                                                                                                                                            [(lam cir_cb_arg_WS_AMOUNT_34_470_331
+                                                                                                                                                                              (lam cir_cb_arg_WS_IUSD_NAME_35_471_332
+                                                                                                                                                                                (lam cir_cb_arg_WS_IUSD_MINT_36_472_333
+                                                                                                                                                                                  (lam cir_tx_2_334
+                                                                                                                                                                                    (lam cir_tx_4_335
+                                                                                                                                                                                      (lam cir_tx_8_336
+                                                                                                                                                                                        (lam cir_datum_raw_337
+                                                                                                                                                                                          (case [(builtin unConstrData) cir_datum_raw_337] (lam pv11_pair_a_1144
+                                                                                                                                                                                            (lam pv11_pair_b_1145
+                                                                                                                                                                                              (case pv11_pair_a_1144 (case [f_tailList_1171 [cse_0_1168 pv11_pair_b_1145]] (error) (case [(builtin unConstrData) cir_datum_raw_337] (lam pv11_pair_a_1142
+                                                                                                                                                                                                (lam pv11_pair_b_1143
+                                                                                                                                                                                                  (case pv11_pair_a_1142 (case pv11_pair_b_1143 (lam cir_hd_498_348
+                                                                                                                                                                                                    (lam cir_tl_499_349
+                                                                                                                                                                                                      (case cir_tl_499_349 (lam cir_hd_500_350
+                                                                                                                                                                                                        (lam cir_tl_501_351
+                                                                                                                                                                                                          (case cir_tl_501_351 (lam cir_hd_502_352
+                                                                                                                                                                                                            (lam cir_tl_503_353
+                                                                                                                                                                                                              (case cir_tl_503_353 (lam cir_hd_504_354
+                                                                                                                                                                                                                (lam cir_tl_505_355
+                                                                                                                                                                                                                  (case cir_tl_505_355 (error) [(lam k_cirjoin_k_508_466
+                                                                                                                                                                                                                    [(lam cir_bs_514_467
+                                                                                                                                                                                                                      [Z_1056 (lam cir_self_524_475
+                                                                                                                                                                                                                          (lam cir_lxs_525_476
+                                                                                                                                                                                                                            (case cir_lxs_525_476 (lam cir_hd_526_477
+                                                                                                                                                                                                                              (lam cir_tl_527_478
+                                                                                                                                                                                                                                (case [(builtin equalsData) cir_hd_526_477 [(builtin bData) cir_bs_514_467]] [cir_self_524_475 cir_tl_527_478] [k_cirjoin_k_508_466 (con bool True)]))) [k_cirjoin_k_508_466 (con bool False)]))) [(builtin unListData) cir_tx_8_336]])
+                                                                                                                                                                                                                      [(builtin unBData) cir_hd_498_348]])
+                                                                                                                                                                                                                    (lam cir_jx_509_356
+                                                                                                                                                                                                                      (force [f_ifThenElse_1169 cir_jx_509_356 (delay (case [(builtin lessThanEqualsInteger) cir_cb_arg_WS_AMOUNT_34_470_331 (con integer 0)] [(lam cir_rtqty_552_358
+                                                                                                                                                                                                                          [(lam k_cirjoin_k_564_464
+                                                                                                                                                                                                                            (case [(builtin equalsInteger) cir_rtqty_552_358 (con integer 0)] [k_cirjoin_k_564_464 (con bool True)] [k_cirjoin_k_564_464 (con bool False)]))
+                                                                                                                                                                                                                            (lam cir_jx_565_359
+                                                                                                                                                                                                                              (force [f_ifThenElse_1169 cir_jx_565_359 (delay (error)) (delay [(lam cir_n_575_360
+                                                                                                                                                                                                                                  (case [(builtin unListData) cir_tx_2_334] (lam cir_hd_588_362
+                                                                                                                                                                                                                                    (lam cir_tl_589_363
+                                                                                                                                                                                                                                      (case [(builtin unConstrData) cir_hd_588_362] (lam pv11_pair_a_1140
+                                                                                                                                                                                                                                        (lam pv11_pair_b_1141
+                                                                                                                                                                                                                                          (case pv11_pair_a_1140 (case pv11_pair_b_1141 (lam cir_hd_603_367
+                                                                                                                                                                                                                                            (lam cir_tl_604_368
+                                                                                                                                                                                                                                              (case cir_tl_604_368 (lam cir_hd_605_369
+                                                                                                                                                                                                                                                (lam cir_tl_606_370
+                                                                                                                                                                                                                                                  (case cir_tl_606_370 (lam cir_hd_607_371
+                                                                                                                                                                                                                                                    (lam cir_tl_608_372
+                                                                                                                                                                                                                                                      (case cir_tl_608_372 (lam cir_hd_609_373
+                                                                                                                                                                                                                                                        (lam cir_tl_610_374
+                                                                                                                                                                                                                                                          (case cir_tl_610_374 (error) (force [f_ifThenElse_1169 [cir_rt_pays_87 cir_hd_603_367 (con integer 1) (con bytestring #deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead)] (delay (case [(builtin unListData) cir_tx_2_334] (lam cir_hd_626_377
+                                                                                                                                                                                                                                                              (lam cir_tl_627_378
+                                                                                                                                                                                                                                                                (case [(builtin unConstrData) cir_hd_626_377] (lam pv11_pair_a_1138
+                                                                                                                                                                                                                                                                  (lam pv11_pair_b_1139
+                                                                                                                                                                                                                                                                    (case pv11_pair_a_1138 (case pv11_pair_b_1139 (lam cir_hd_643_382
+                                                                                                                                                                                                                                                                      (lam cir_tl_644_383
+                                                                                                                                                                                                                                                                        (case cir_tl_644_383 (lam cir_hd_645_384
+                                                                                                                                                                                                                                                                          (lam cir_tl_646_385
+                                                                                                                                                                                                                                                                            (case cir_tl_646_385 (lam cir_hd_647_386
+                                                                                                                                                                                                                                                                              (lam cir_tl_648_387
+                                                                                                                                                                                                                                                                                (case cir_tl_648_387 (lam cir_hd_649_388
+                                                                                                                                                                                                                                                                                  (lam cir_tl_650_389
+                                                                                                                                                                                                                                                                                    (case cir_tl_650_389 (error) [(lam cir_pair_652_390
+                                                                                                                                                                                                                                                                                      [(lam k_cirjoin_k_659_395
+                                                                                                                                                                                                                                                                                        (case [(builtin equalsInteger) [f_fstPair_1172 cir_pair_652_390] (con integer 2)] (case [(builtin unConstrData) cir_hd_626_377] (lam pv11_pair_a_1132
+                                                                                                                                                                                                                                                                                          (lam pv11_pair_b_1133
+                                                                                                                                                                                                                                                                                            (case pv11_pair_a_1132 (case pv11_pair_b_1133 (lam cir_hd_671_431
+                                                                                                                                                                                                                                                                                              (lam cir_tl_672_432
+                                                                                                                                                                                                                                                                                                (case cir_tl_672_432 (lam cir_hd_673_433
+                                                                                                                                                                                                                                                                                                  (lam cir_tl_674_434
+                                                                                                                                                                                                                                                                                                    (case cir_tl_674_434 (lam cir_hd_675_435
+                                                                                                                                                                                                                                                                                                      (lam cir_tl_676_436
+                                                                                                                                                                                                                                                                                                        (case cir_tl_676_436 (lam cir_hd_677_437
+                                                                                                                                                                                                                                                                                                          (lam cir_tl_678_438
+                                                                                                                                                                                                                                                                                                            (case cir_tl_678_438 (error) (case [(builtin unConstrData) cir_hd_675_435] (lam pv11_pair_a_1130
+                                                                                                                                                                                                                                                                                                              (lam pv11_pair_b_1131
+                                                                                                                                                                                                                                                                                                                (case [(builtin equalsInteger) pv11_pair_a_1130 (con integer 1)] (error) (case pv11_pair_b_1131 (lam cir_hd_685_443
+                                                                                                                                                                                                                                                                                                                  (lam cir_tl_686_444
+                                                                                                                                                                                                                                                                                                                    (case cir_tl_686_444 (error) [(lam cir_bs_687_445
+                                                                                                                                                                                                                                                                                                                      (case [(builtin equalsInteger) [(builtin lengthOfByteString) cir_bs_687_445] (con integer 32)] (error) [k_cirjoin_k_659_395 [(builtin equalsData) [(builtin bData) cir_bs_687_445] [(builtin constrData) (con integer 0) [f_mkCons_1170 [(builtin bData) [(builtin unBData) cir_hd_498_348]] [f_mkCons_1170 [(builtin iData) cir_n_575_360] [f_mkCons_1170 [(builtin iData) cir_n_456_326] [f_mkCons_1170 [(builtin iData) [(builtin unIData) cir_hd_504_354]] [(builtin mkNilData) (con unit ())]]]]]]]]))
+                                                                                                                                                                                                                                                                                                                      [(builtin unBData) cir_hd_685_443]]))))))))))))))))))))))))) (case [(builtin unConstrData) cir_hd_626_377] (lam pv11_pair_a_1136
+                                                                                                                                                                                                                                                                                          (lam pv11_pair_b_1137
+                                                                                                                                                                                                                                                                                            (case pv11_pair_a_1136 (case pv11_pair_b_1137 (lam cir_hd_763_399
+                                                                                                                                                                                                                                                                                              (lam cir_tl_764_400
+                                                                                                                                                                                                                                                                                                (case cir_tl_764_400 (lam cir_hd_765_401
+                                                                                                                                                                                                                                                                                                  (lam cir_tl_766_402
+                                                                                                                                                                                                                                                                                                    (case cir_tl_766_402 (lam cir_hd_767_403
+                                                                                                                                                                                                                                                                                                      (lam cir_tl_768_404
+                                                                                                                                                                                                                                                                                                        (case cir_tl_768_404 (lam cir_hd_769_405
+                                                                                                                                                                                                                                                                                                          (lam cir_tl_770_406
+                                                                                                                                                                                                                                                                                                            (case cir_tl_770_406 (error) (case [(builtin unConstrData) cir_hd_767_403] (lam pv11_pair_a_1134
+                                                                                                                                                                                                                                                                                                              (lam pv11_pair_b_1135
+                                                                                                                                                                                                                                                                                                                (case [(builtin equalsInteger) pv11_pair_a_1134 (con integer 2)] (error) (case pv11_pair_b_1135 (lam cir_hd_777_411
+                                                                                                                                                                                                                                                                                                                  (lam cir_tl_778_412
+                                                                                                                                                                                                                                                                                                                    (case cir_tl_778_412 (error) [k_cirjoin_k_659_395 [(builtin equalsData) cir_hd_777_411 [(builtin constrData) (con integer 0) [f_mkCons_1170 [(builtin bData) [(builtin unBData) cir_hd_498_348]] [f_mkCons_1170 [(builtin iData) cir_n_575_360] [f_mkCons_1170 [(builtin iData) cir_n_456_326] [f_mkCons_1170 [(builtin iData) [(builtin unIData) cir_hd_504_354]] [(builtin mkNilData) (con unit ())]]]]]]]])))))))))))))))))))))))))))
+                                                                                                                                                                                                                                                                                        (lam cir_jx_660_394
+                                                                                                                                                                                                                                                                                          (force [f_ifThenElse_1169 cir_jx_660_394 (delay (con unit ())) (delay (error))]))])
+                                                                                                                                                                                                                                                                                      [(builtin unConstrData) cir_hd_647_386]]))))))))))))))))))) (error))) (delay (error))])))))))))))))))))))) (error)))
+                                                                                                                                                                                                                                  [(builtin addInteger) cir_n_450_325 cir_cb_arg_WS_AMOUNT_34_470_331]])]))])
+                                                                                                                                                                                                                          [cir_rt_asset_qty_210 cir_tx_4_335 (con bytestring #feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface) cir_cb_arg_WS_IUSD_NAME_35_471_332]] (error))) (delay (error))]))])))))))))))))))))))))))))))))
+                                                                                                                                                                              [(builtin unIData) cir_hd_61_239]
+                                                                                                                                                                              (con bytestring #69555344)
+                                                                                                                                                                              (con integer 0)
+                                                                                                                                                                              cir_tx_2_32
+                                                                                                                                                                              cir_tx_4_35
+                                                                                                                                                                              cir_tx_8_37
+                                                                                                                                                                              cir_hd_2290_64]])
+                                                                                                                                                                          [(builtin unIData) cir_hd_36_225]])
+                                                                                                                                                                        [(builtin unIData) cir_hd_34_223]]))))))))))))))))))))) (error)))))) cir_lst_2310_39 (constr 1)])))))))))))))))))))))))))))))))))))))))
+                                                                                                (lam cir_rtval_2196_88
+                                                                                                  (lam cir_rtpol_2197_89
+                                                                                                    (lam cir_rttok_2198_90
+                                                                                                      [Z_1056 (lam cir_self_2203_98
+                                                                                                          (lam cir_lxs_2204_99
+                                                                                                            (case cir_lxs_2204_99 (lam cir_hd_2205_100
+                                                                                                              (lam cir_tl_2206_101
+                                                                                                                [(lam cir_ky_2207_102
+                                                                                                                  (case [(force (builtin chooseData)) cir_ky_2207_102 (con bool False) (con bool False) (con bool False) (con bool False) (con bool True)] [cir_self_2203_98 cir_tl_2206_101] (case [(builtin equalsByteString) [(builtin unBData) cir_ky_2207_102] cir_rtpol_2197_89] [cir_self_2203_98 cir_tl_2206_101] [Z_1056 (lam cir_self_2219_143
+                                                                                                                      (lam cir_lxs_2220_144
+                                                                                                                        (case cir_lxs_2220_144 (lam cir_hd_2221_145
+                                                                                                                          (lam cir_tl_2222_146
+                                                                                                                            [(lam cir_ky_2223_147
+                                                                                                                              (case [(force (builtin chooseData)) cir_ky_2223_147 (con bool False) (con bool False) (con bool False) (con bool False) (con bool True)] [cir_self_2219_143 cir_tl_2222_146] (case [(builtin equalsByteString) [(builtin unBData) cir_ky_2223_147] cir_rttok_2198_90] [cir_self_2219_143 cir_tl_2222_146] [(builtin unIData) [(force (force (builtin sndPair))) cir_hd_2221_145]])))
+                                                                                                                              [f_fstPair_1172 cir_hd_2221_145]])) (con integer 0)))) [(builtin unMapData) [(force (force (builtin sndPair))) cir_hd_2205_100]]])))
+                                                                                                                  [f_fstPair_1172 cir_hd_2205_100]])) (con integer 0)))) [(builtin unMapData) cir_rtval_2196_88]])))])
+                                                                                              (lam cir_rtaddr_2237_66
+                                                                                                (lam cir_rttag_2238_67
+                                                                                                  (lam cir_rtwho_2239_68
+                                                                                                    (case [(builtin unConstrData) cir_rtaddr_2237_66] (lam pv11_pair_a_1066
+                                                                                                      (lam pv11_pair_b_1067
+                                                                                                        (case pv11_pair_a_1066 (case pv11_pair_b_1067 (lam cir_hd_2250_73
+                                                                                                          (lam cir_tl_2251_74
+                                                                                                            (case cir_tl_2251_74 (lam cir_hd_2252_75
+                                                                                                              (lam cir_tl_2253_76
+                                                                                                                (case cir_tl_2253_76 (error) (case [(builtin unConstrData) cir_hd_2250_73] (lam pv11_pair_a_1064
+                                                                                                                  (lam pv11_pair_b_1065
+                                                                                                                    (case [(builtin equalsInteger) pv11_pair_a_1064 cir_rttag_2238_67] (con bool False) (case pv11_pair_b_1065 (lam cir_hd_2262_81
+                                                                                                                      (lam cir_tl_2263_82
+                                                                                                                        (case cir_tl_2263_82 (error) [(builtin equalsByteString) [(builtin unBData) cir_hd_2262_81] cir_rtwho_2239_68]))))))))))))))))))))))]))))))))))))
+                                                                                [(builtin unIData) cir_hd_2300_54]])
+                                                                              [(builtin unBData) cir_hd_2298_52]])))))))))))))))))))))))
+                                                    [(builtin unListData) cir_tx_8_37]])
+                                                  [(builtin unListData) cir_txhd_2316_30]])
+                                                [(builtin unListData) cir_tx_2_32]])
+                                              [(force (builtin headList)) [(force (builtin dropList)) (con integer 4) cir_tl2_2321_34]]])
+                                            [(force (builtin headList)) cir_tl2_2321_34]])
+                                          [f_tailList_1171 [f_tailList_1171 cir_txtl_2317_31]]])
+                                        [(force (builtin headList)) cir_txtl_2317_31]]))))))))))))))))))))))))
+            (lam f_1057
+              [(lam x_1058
+                [f_1057 (lam v_1059
+                    [x_1058 x_1058 v_1059])])
+                (lam x_1060
+                  [f_1057 (lam v_1061
+                      [x_1060 x_1060 v_1061])])])])
+          [(force (builtin dropList)) (con integer 3)]])
+        (force (force (builtin fstPair)))])
+      (force (builtin tailList))])
+    (force (builtin mkCons))])
+  (force (builtin ifThenElse))])
