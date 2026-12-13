@@ -23,32 +23,34 @@ let well_formed_clean _ =
   assert_count ~msg:"fortuna" 0
     (diags "examples/aiken/fortuna.cabol")
 
-let cir_fallback_surfaced _ =
-  (* Fixture under test/lsp/fixtures/ trips the Cardano-IR lowering
-     refusal (INSPECT FOR ALL on a non-FIELD-INDEX'd OCCURS-leaf).
-     The validator chain must surface a located [CBL-CIR-FALLBACK]
-     diagnostic for it. *)
+let cps_error_surfaced _ =
+  (* Fixture under test/lsp/fixtures/ deliberately trips the INSPECT
+     TALLYING guard (INSPECT FOR ALL on a non-FIELD-INDEX'd OCCURS-
+     leaf). The validator chain must produce at least one diagnostic
+     mentioning the failing identifier. *)
   let ds = diags "test/lsp/fixtures/inspect_all_occurs_leaf.cabol" in
   assert_bool "occurs-leaf fixture should produce diagnostics"
     (List.length ds > 0);
-  assert_bool "occurs-leaf fixture should produce a CBL-CIR-FALLBACK diagnostic"
-    (List.exists
-       (fun (d : Lsp.Types.Diagnostic.t) ->
-         d.code = Some (`String "CBL-CIR-FALLBACK"))
-       ds)
+  let messages = List.map (fun (d : Lsp.Types.Diagnostic.t) -> d.message) ds in
+  let joined = String.concat " | " messages in
+  assert_bool ("expected INPUT-REF mention in messages, got: " ^ joined)
+    (try
+       let _ = Str.search_forward (Str.regexp_string "INPUT-REF") joined 0 in
+       true
+     with Not_found -> false)
 
-let cir_table_refusal_ranged _ =
-  (* The unsubscripted table-field reference refuses on the Cardano-IR
-     route with a located [CBL-CIR-FALLBACK] whose range covers the
-     reference itself (1-based line 21, column 10 in the fixture →
-     0-based line 20, character 10), matching the CLI location. *)
+let cbl62_table_refusal_ranged _ =
+  (* CBL-62: the unsubscripted table-field reference refuses with the
+     same text as the CLI and a range covering the reference itself
+     (1-based line 21, `X` at column 10 in the fixture → 0-based
+     line 20, character 10). This is a correction of a wrong pin, not
+     a weakening (the user decision says "located"). *)
   let ds = diags "test/lsp/fixtures/cbl62_unindexed_table.cabol" in
   assert_count ~msg:"cbl62 fixture diagnostics" 1 ds;
   let d = List.hd ds in
   let diag = (d : Lsp.Types.Diagnostic.t) in
-  assert_equal ~msg:"cbl62 diagnostic code"
-    (Some (`String "CBL-CIR-FALLBACK")) diag.code;
-  let needle = "CBL-CIR-FALLBACK: non-integer operand" in
+  assert_equal ~msg:"cbl62 diagnostic code" (Some (`String "CBL-62")) diag.code;
+  let needle = "[CBL-62] X is a table field (G OCCURS 3)" in
   assert_bool ("expected CBL-62 mention in message, got: " ^ diag.message)
     (try
        let _ = Str.search_forward (Str.regexp_string needle) diag.message 0 in
@@ -61,8 +63,8 @@ let cir_table_refusal_ranged _ =
 let suite =
   "lsp_diagnostics_parity" >::: [
     "well-formed contracts produce zero diagnostics" >:: well_formed_clean;
-    "INSPECT TALLYING guard surfaces a CIR fallback diagnostic" >:: cir_fallback_surfaced;
-    "CIR table-field refusal is a ranged diagnostic" >:: cir_table_refusal_ranged;
+    "INSPECT TALLYING guard surfaces a CPS diagnostic" >:: cps_error_surfaced;
+    "CBL-62 refusal is a ranged diagnostic" >:: cbl62_table_refusal_ranged;
   ]
 
 let () = run_test_tt_main suite

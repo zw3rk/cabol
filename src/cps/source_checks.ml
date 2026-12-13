@@ -1410,4 +1410,10 @@ let validate (prog0 : program) =
     (fun (_, _, entries) -> check_pic_value_mismatch entries)
     prog.data.node.linkage_records;
   refuse_script_param_writes prog.script_parameters prog.procedure;
-  if cbl57_active then Source_refs.check_linkage_writes ~decls prog
+  if cbl57_active then (
+    Source_refs.check_linkage_writes ~decls prog;
+    Source_tables.validate prog;
+    Source_strings.validate prog;
+    Source_compare.validate prog;
+    Source_arith.validate prog;
+    Source_width.validate prog)

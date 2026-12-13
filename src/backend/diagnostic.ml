@@ -67,7 +67,9 @@ let to_string d =
           d.message
     | Some loc ->
         Printf.sprintf "%s:%d:%d: %s: [%s] %s" loc.filename loc.line_start
-          loc.col_start (string_of_severity d.severity) d.code d.message
+          (if d.language_id = Some "cabol" && String.starts_with ~prefix:"CBL-" d.code
+           then loc.col_start + 1 else loc.col_start)
+          (string_of_severity d.severity) d.code d.message
   in
   match d.notes with
   | [] -> head

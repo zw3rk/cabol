@@ -177,7 +177,8 @@ let diagnostic_of_backend_diag (d : Cabol_backend.Diagnostic.t) =
   in
   Diagnostic.create () ~range ~severity ~source:"cabol"
     ~code:(`String d.Cabol_backend.Diagnostic.code)
-    ~message:d.Cabol_backend.Diagnostic.message
+    ~message:(if d.language_id = Some "cabol" && String.starts_with ~prefix:"CBL-" d.code
+              then Printf.sprintf "[%s] %s" d.code d.message else d.message)
 
 (* Run the same validator chain that cabol.ml runs at compile time.
    Single parse — the result is reused for every downstream stage.

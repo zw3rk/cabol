@@ -208,7 +208,7 @@ def main():
             for backend in ("legacy-cps", "cardano-ir"):
                 out, comp_text = compile_one(
                     exe_for_backend(cabol, legacy, backend), backend, src, work / f"{name}.{backend}.uplc")
-                needle = ("ambiguous condition-name" if name.startswith("amb")
+                needle = ("[CBL-77] WS-ON is ambiguous" if name.startswith("amb")
                           else "unknown condition-name")
                 ok = out is None and (backend == "legacy-cps" or needle in comp_text)
                 check(f"{name}-{backend}-refused", ok)

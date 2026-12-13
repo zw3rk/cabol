@@ -10,6 +10,11 @@
   transform_context
   source_cbl77
   source_refs
+  source_tables
+  source_strings
+  source_width
+  source_arith
+  source_compare
   source_checks
   cps_sweep
   transform_utils
