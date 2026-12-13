@@ -4545,6 +4545,13 @@ let fold_ledger_bounded (sp : IR.span) (coll : IR.collection)
                     IR.EInt (Z.of_int limit, sp), sp ));
            IR.fold_body = body_fn elem acc }, sp)
 
+let fold_declared ctx sp coll =
+  let field = match coll with
+    | IR.TxInputs -> 0 | IR.TxRefInputs -> 1 | IR.TxOutputs -> 2
+    | IR.TxSignatories -> 8 | _ -> invalid_arg "expected a TxInfo list"
+  in
+  fold_ledger_bounded sp coll (txinfo_occurs_bound ctx field)
+
 (* Bounded [Value] asset quantity: scan at most [policy_limit] outer
    (policy) entries and, under a matched policy, at most
    [token_limit] inner (token) entries; a match beyond either bound
@@ -4603,7 +4610,9 @@ let bounded_asset_qty (sp : IR.span) (pol : oval) (nm : oval)
       ( ires, acc_ty, inner_fold,
         mkacc
           (IR.EBinop (IR.Add, proj oacc 0, one, sp))
-          (proj ires 1) (proj ires 2),
+          (* The first matching policy owns the lookup even when the
+             requested token is absent from its inner map. *)
+          (proj ires 1) (IR.EBool (true, sp)),
         sp )
   in
   let outer_body =
@@ -4636,6 +4645,35 @@ let bounded_asset_qty (sp : IR.span) (pol : oval) (nm : oval)
   in
   let res = fresh "vbres" in
   IR.ELet (res, acc_ty, outer_fold, proj res 1, sp)
+
+let ledger_asset_qty ctx sp coll elem pol nm =
+  let bounds = match coll with
+    | IR.TxInputs -> input_value_map_bounds ctx
+    | IR.TxOutputs -> output_value_map_bounds ctx
+    | _ -> None
+  in
+  let project field = match coll with
+    | IR.TxOutputs -> IR.ETxOutProj (field, elem, sp)
+    | _ -> IR.ETxInProj (IR.InTxOut field, elem, sp)
+  in
+  match bounds with
+  | Some b -> bounded_asset_qty sp pol nm (project IR.OutValueData) b
+  | None -> project (IR.OutAsset {policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm})
+
+let data_of_oval (v : oval) (sp : IR.span) : IR.expr =
+  encode_data v.oexpr v.oty sp
+
+
+let bounded_signature ctx sp signer otherwise =
+  match txinfo_occurs_bound ctx 8 with
+  | None -> otherwise ()
+  | Some limit ->
+      let matches = fold_ledger_bounded sp IR.TxSignatories (Some limit)
+        (fun elem acc ->
+          let actual = encode_data (IR.EVar (elem, sp)) IR.TBytes sp in
+          IR.EIf (IR.EBinop (IR.Eq, actual, data_of_oval signer sp, sp),
+                  IR.EInt (Z.one, sp), IR.EVar (acc, sp), sp)) in
+      IR.EBinop (IR.Eq, matches, IR.EInt (Z.one, sp), sp)
 
 (* The running validator's own script hash, derived from the context
    per purpose (legacy [own_script_hash_data_lookup]): SPENDING
@@ -4800,10 +4838,6 @@ let raw_asset_qty sp value policy token =
   lookup value policy "vgov" (fun tokens ->
     lookup tokens token "vgqv" (fun quantity ->
       IR.EUnop (IR.UnIData, quantity, sp)))
-
-let data_of_oval (v : oval) (sp : IR.span) : IR.expr =
-  encode_data v.oexpr v.oty sp
-
 
 let rec operand_value (env : env) (op : operand) (loc : Ast.loc) : oval =
   let sp = sp_of loc in
@@ -5680,9 +5714,15 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       need 2;
       let pol = List.hd vals and token = List.nth vals 1 in
       let qty =
-        if IR.is_bytes_like pol.oty && IR.is_bytes_like token.oty then
-          IR.EMintQty (pol.oexpr, token.oexpr, sp)
-        else
+        match value_map_bounds env.ctx
+                ["MINT-VALUE-POLICIES"; "MINT-ASSET-POLICIES"]
+                ["MINT-VALUE-TOKENS"; "MINT-ASSET-TOKENS"] with
+        | Some bounds when IR.is_bytes_like pol.oty && IR.is_bytes_like token.oty ->
+            bounded_asset_qty sp pol token
+              (encode_data (IR.ETxMintData sp) IR.value_ty sp) bounds
+        | _ when IR.is_bytes_like pol.oty && IR.is_bytes_like token.oty ->
+            IR.EMintQty (pol.oexpr, token.oexpr, sp)
+        | _ ->
           raw_asset_qty sp (encode_data (IR.ETxMintData sp) IR.value_ty sp)
             (data_of_oval pol sp) (data_of_oval token sp)
       in
@@ -5711,7 +5751,6 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
   | "SUM-REFERENCE-INPUT-VALUE-OF-ASSET" ->
       need 2;
       let pol = List.nth vals 0 and nm = List.nth vals 1 in
-      let pol_e = as_bytes_expr sp pol and nm_e = as_bytes_expr sp nm in
       let is_output = upper name = "SUM-OUTPUT-VALUE-OF-ASSET" in
       let is_input = upper name = "SUM-INPUT-VALUE-OF-ASSET" in
       let coll =
@@ -5719,30 +5758,8 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
         else if is_input then IR.TxInputs
         else IR.TxRefInputs
       in
-      let bounds =
-        if is_output then output_value_map_bounds env.ctx
-        else if is_input then input_value_map_bounds env.ctx
-        else None
-      in
-      let e = fold_ledger sp coll IR.TOpaqueData (fun elem acc ->
-        let ev = IR.EVar (elem, sp) in
-        let amt =
-          match bounds with
-          | Some b when is_output ->
-              bounded_asset_qty sp pol nm
-                (IR.ETxOutProj (IR.OutValueData, ev, sp)) b
-          | Some b ->
-              bounded_asset_qty sp pol nm
-                (IR.ETxInProj (IR.InTxOut IR.OutValueData, ev, sp)) b
-          | None ->
-              if is_output then
-                IR.ETxOutProj
-                  (IR.OutAsset { policy = pol_e; token = nm_e }, ev, sp)
-              else
-                IR.ETxInProj
-                  (IR.InTxOut
-                     (IR.OutAsset { policy = pol_e; token = nm_e }), ev, sp)
-        in
+      let e = fold_declared env.ctx sp coll (fun elem acc ->
+        let amt = ledger_asset_qty env.ctx sp coll (IR.EVar (elem, sp)) pol nm in
         IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp)) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "VALUE-OF-INPUT-ASSET" | "VALUE-OF-REFERENCE-INPUT-ASSET" ->
@@ -5891,7 +5908,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
   | "COUNT-TX-REFERENCE-INPUTS-AT-SCRIPT" ->
       need 1;
       let h = List.nth vals 0 in
-      let e = fold_ledger sp IR.TxRefInputs IR.TOpaqueData (fun elem acc ->
+      let e = fold_declared env.ctx sp IR.TxRefInputs (fun elem acc ->
         let pays =
           IR.ETxInProj
             (IR.InTxOut (IR.OutPaysScript (as_bytes_expr sp h)),
@@ -6010,14 +6027,14 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       ic_require_own_identity_purpose env.ctx loc
         "count-tx-outputs-at-own-script";
       let e = with_own_script_hash env.ctx sp (fun own ->
-        fold_ledger sp IR.TxOutputs IR.TOpaqueData (fun elem acc ->
+        fold_declared env.ctx sp IR.TxOutputs (fun elem acc ->
           let pays = IR.ETxOutProj (IR.OutPaysScript (IR.EVar (own, sp)), IR.EVar (elem, sp), sp) in
           IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp))) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "SUM-OUTPUT-LOVELACE" | "SUM-INPUT-LOVELACE" ->
       let coll = if upper name = "SUM-OUTPUT-LOVELACE" then IR.TxOutputs else IR.TxInputs in
       need 0;
-      let e = fold_ledger sp coll IR.TOpaqueData (fun elem acc ->
+      let e = fold_declared env.ctx sp coll (fun elem acc ->
         let amt =
           if upper name = "SUM-OUTPUT-LOVELACE" then
             IR.ETxOutProj (IR.OutLovelace, IR.EVar (elem, sp), sp)
@@ -6132,7 +6149,8 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
         | [] -> zero
         | present :: signer :: rest ->
             let enabled = IR.EBinop (IR.Eq, as_int_value present 0 loc, one, sp) in
-            let signed = IR.EListMem (data_of_oval signer sp, signers, sp) in
+            let signed = bounded_signature env.ctx sp signer (fun () ->
+                IR.EListMem (data_of_oval signer sp, signers, sp)) in
             let checked = IR.EIf (signed, one,
               IR.EReject (IR.TInt, "CBL-CIR: signature not found", sp), sp) in
             IR.EBinop (IR.Add, IR.EIf (enabled, checked, zero, sp), count rest, sp)
@@ -6218,7 +6236,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
   | "VALUE-SPENT-OF-ASSET" ->
       need 2;
       let pol = List.nth vals 0 and nm = List.nth vals 1 in
-      let e = fold_ledger sp IR.TxInputs IR.TOpaqueData (fun elem acc ->
+      let e = fold_declared env.ctx sp IR.TxInputs (fun elem acc ->
         let amt = IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }), IR.EVar (elem, sp), sp) in
         IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp)) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
@@ -6254,24 +6272,22 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
                 (purpose_spelling other)));
       need 0;
       let e = with_own_script_hash env.ctx sp (fun own ->
-        fold_ledger sp IR.TxInputs IR.TOpaqueData (fun elem acc ->
+        fold_declared env.ctx sp IR.TxInputs (fun elem acc ->
           let pays = IR.ETxInProj (IR.InTxOut (IR.OutPaysScript (IR.EVar (own, sp))), IR.EVar (elem, sp), sp) in
           IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp))) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
-  | "SUM-INPUT-VALUE-AT-SCRIPT" ->
+  | "SUM-INPUT-VALUE-AT-SCRIPT" | "SUM-OUTPUT-VALUE-AT-SCRIPT" ->
       need 3;
       let h = List.nth vals 0 and pol = List.nth vals 1 and nm = List.nth vals 2 in
-      let e = fold_ledger sp IR.TxInputs IR.TOpaqueData (fun elem acc ->
-        let pays = IR.ETxInProj (IR.InTxOut (IR.OutPaysScript (as_bytes_expr sp h)), IR.EVar (elem, sp), sp) in
-        let amt = IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }), IR.EVar (elem, sp), sp) in
-        IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp), IR.EVar (acc, sp), sp)) in
-      { oexpr = e; oty = IR.TInt; oscale = 0 }
-  | "SUM-OUTPUT-VALUE-AT-SCRIPT" ->
-      need 3;
-      let h = List.nth vals 0 and pol = List.nth vals 1 and nm = List.nth vals 2 in
-      let e = fold_ledger sp IR.TxOutputs IR.TOpaqueData (fun elem acc ->
-        let pays = IR.ETxOutProj (IR.OutPaysScript (as_bytes_expr sp h), IR.EVar (elem, sp), sp) in
-        let amt = IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, IR.EVar (elem, sp), sp) in
+      let output = upper name = "SUM-OUTPUT-VALUE-AT-SCRIPT" in
+      let coll = if output then IR.TxOutputs else IR.TxInputs in
+      let e = fold_declared env.ctx sp coll (fun elem acc ->
+        let ev = IR.EVar (elem, sp) in
+        let test = IR.OutPaysScript (as_bytes_expr sp h) in
+        let pays =
+          if output then IR.ETxOutProj (test, ev, sp)
+          else IR.ETxInProj (IR.InTxOut test, ev, sp) in
+        let amt = ledger_asset_qty env.ctx sp coll ev pol nm in
         IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp), IR.EVar (acc, sp), sp)) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM-INPUT-VALUE-AT-ADDRESS" ->
@@ -6280,19 +6296,14 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       let is_output = upper name = "SUM-OUTPUT-VALUE-AT-ADDRESS" in
       let coll = if is_output then IR.TxOutputs else IR.TxInputs in
       let addr_e = data_of_oval addr sp in
-      let e = fold_ledger sp coll IR.TOpaqueData (fun elem acc ->
+      let e = fold_declared env.ctx sp coll (fun elem acc ->
         let out_e = IR.EVar (elem, sp) in
         let addr_of_out =
           if is_output then IR.ETxOutProj (IR.OutAddressData, out_e, sp)
           else IR.ETxInProj (IR.InTxOut IR.OutAddressData, out_e, sp)
         in
         let same = IR.EBinop (IR.Eq, addr_of_out, addr_e, sp) in
-        let amt =
-          if is_output then
-            IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, out_e, sp)
-          else
-            IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }), out_e, sp)
-        in
+        let amt = ledger_asset_qty env.ctx sp coll out_e pol nm in
         IR.EIf (same, IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp), IR.EVar (acc, sp), sp)) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
@@ -6303,7 +6314,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       let is_output = String.starts_with ~prefix:"COUNT-TX-OUTPUTS" (upper name) in
       let coll = if is_output then IR.TxOutputs else IR.TxInputs in
       let addr_e = data_of_oval addr sp in
-      let e = fold_ledger sp coll IR.TOpaqueData (fun elem acc ->
+      let e = fold_declared env.ctx sp coll (fun elem acc ->
         let out_e = IR.EVar (elem, sp) in
         let addr_of_out =
           if is_output then IR.ETxOutProj (IR.OutAddressData, out_e, sp)
@@ -6324,7 +6335,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       let h = List.nth vals 0 and pol = List.nth vals 1 and nm = List.nth vals 2 in
       let is_output = String.starts_with ~prefix:"COUNT-TX-OUTPUTS" (upper name) in
       let coll = if is_output then IR.TxOutputs else IR.TxInputs in
-      let e = fold_ledger sp coll IR.TOpaqueData (fun elem acc ->
+      let e = fold_declared env.ctx sp coll (fun elem acc ->
         let out_e = IR.EVar (elem, sp) in
         let pays =
           if is_output then
@@ -6332,12 +6343,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
           else
             IR.ETxInProj (IR.InTxOut (IR.OutPaysScript (as_bytes_expr sp h)), out_e, sp)
         in
-        let amt =
-          if is_output then
-            IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, out_e, sp)
-          else
-            IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }), out_e, sp)
-        in
+        let amt = ledger_asset_qty env.ctx sp coll out_e pol nm in
         let cond = IR.EBinop (IR.And, pays, IR.EBinop (IR.Gt, amt, IR.EInt (Z.zero, sp), sp), sp) in
         IR.EIf (cond, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp)) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
@@ -6974,12 +6980,12 @@ let validate_signature_ss (env : env) (result_ty : IR.ty) (id : string)
     fallback loc "VALIDATE SIGNATURE of a Data (non-bytes) operand"
   else
     with_strict_field env result_ty v (fun env v ->
-      let signed =
+      let signed = bounded_signature env.ctx sp v (fun () ->
         if IR.is_bytes_like v.oty then
           IR.EListMem (bytes_coerce sp v.oexpr v.oty IR.TBytes, IR.ETxSignatories sp, sp)
         else
           let signers = encode_data (IR.ETxSignatories sp) (IR.TList IR.TBytes) sp in
-          IR.EListMem (data_of_oval v sp, IR.EUnop (IR.UnListData, signers, sp), sp)
+          IR.EListMem (data_of_oval v sp, IR.EUnop (IR.UnListData, signers, sp), sp))
       in
       require_ss env result_ty signed "CBL-CIR: signature missing" loc cont)
 
