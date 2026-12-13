@@ -7217,9 +7217,12 @@ let collect_binders prog =
       col_end = 0;
     }
   in
-  let acc = ref [] in
+  let acc = ref [] and seen = Hashtbl.create 128 in
   let add n (sp : IR.span) =
-    if not (List.mem_assoc n !acc) then acc := (n, aloc sp) :: !acc
+    if not (Hashtbl.mem seen n) then begin
+      Hashtbl.add seen n ();
+      acc := (n, aloc sp) :: !acc
+    end
   in
   List.iter (fun (n, _) -> add n start) prog.IR.script_params;
   add "cir_ctx" start;

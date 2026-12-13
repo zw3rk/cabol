@@ -282,10 +282,12 @@ let loc_map_for ~(input : Backend_input.t)
     | Some locs -> locs.loc_map
     | None -> []
   in
+  let explicit = Hashtbl.create (List.length loc_map) in
+  List.iter (fun (name, _) -> Hashtbl.replace explicit name ()) loc_map;
   let derived =
     Add_locations_enhanced.cps_binding_locations optimized_cps.body
     |> List.filter (fun (name, (loc : Cabol_common.Ast.loc)) ->
-        not (List.mem_assoc name loc_map) && origin_matches_source input loc)
+        not (Hashtbl.mem explicit name) && origin_matches_source input loc)
   in
   loc_map @ derived
 
