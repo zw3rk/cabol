@@ -152,6 +152,7 @@ let rec pluc_term = function
   | U.Constr (tag, fields) ->
       Printf.sprintf "(constr %d %s)" tag
         (String.concat " " (List.map pluc_term fields))
+  | U.Constant (U.List (U.TyData, [])) -> "(con (list data) [])"
   | U.Constant _ -> assert_failure "pluc_term: composite constant outside this suite"
 
 let pp_pluc_program term = Printf.sprintf "(program 1.1.0 %s)\n" (pluc_term term)

@@ -689,8 +689,8 @@ let needed_fields_test _ =
     [ 0; 2; 7; 8 ]
     (Lower.needed_txinfo_fields auction_program)
 
-(** Count [TLet] binders for an exact variable name in CPS. *)
-let count_tlets name prog =
+(** Count preamble binding sites for an exact variable name in CPS. *)
+let count_bindings name prog =
   let open Cabol_cps.Cps_ast in
   let n = ref 0 in
   let rec go = function
@@ -718,7 +718,15 @@ let count_tlets name prog =
         go b
     | TSelect (t, _) -> go t
     | TConstr (_, fields) -> List.iter go fields
-    | TCase (s, branches) -> go s; List.iter go branches
+    | TCase (s, branches) -> go s; List.iter branch branches
+  and branch = function
+    (* A list case binds its head and suffix as branch parameters.
+       Helper functions also take globals by name, but passing an
+       already decoded list into a helper does not decode it again. *)
+    | TApp (TValue (VBuiltin "lambda"), [TVar x; body]) ->
+        if x = name then incr n;
+        branch body
+    | body -> go body
   in
   go prog.Cabol_cps.Cps_ast.body;
   !n
@@ -732,7 +740,7 @@ let test_preamble_decode_once _ =
   List.iter
     (fun name ->
       assert_equal ~msg:("preamble binds " ^ name ^ " once")
-        ~printer:string_of_int 1 (count_tlets name cps))
+        ~printer:string_of_int 1 (count_bindings name cps))
     [
       "cir_txinfo_fields"; "cir_txinfo"; "cir_tx_0"; "cir_tx_2";
       "cir_tx_7"; "cir_tx_8"; "cir_inputs"; "cir_outputs";
