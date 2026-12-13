@@ -22,6 +22,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
@@ -606,51 +607,55 @@ class TestBites(unittest.TestCase):
         expect_fail(lambda: C.check_coverage(records, units, audits),
                     "CABOL-CR-012")
 
-    def test_cr012_uncompilable_exempt(self):
-        # Units whose committed artifact is refused by the locked route
-        # keep artifact records with no battery rows; the UNCOMPILABLE
-        # table exempts them from the artifact-needs-batteries rule.
+    def test_cr012_all_artifacts_executed(self):
         records, units, audits = real_tables()
-        # CU-085 left the exemption when its real battery landed;
-        # CU-229 remains the exempt negative control.
-        assert "CU-085-merkleized-validator" not in B.UNCOMPILABLE
-        assert B.BATTERIES.get("CU-085-merkleized-validator")
-        for uid in ("CU-229-scalus-merkle-patricia-forestry",):
-            rec = [r for r in records if r["unit_id"] == uid][0]
-            assert rec["artifact"] is not None, uid
-            assert rec["batteries"] == [], uid
-            assert rec["class"] == "RECORDED GAP", uid
-            assert rec.get("uncompilable"), uid
+        self.assertEqual({}, B.UNCOMPILABLE)
+        for uid in ("CU-085-merkleized-validator",
+                    "CU-229-scalus-merkle-patricia-forestry"):
+            rec = next(r for r in records if r["unit_id"] == uid)
+            self.assertIsNotNone(rec["artifact"])
+            self.assertIsNone(rec["uncompilable"])
+            self.assertEqual("FAITHFUL", rec["class"])
+            self.assertTrue(B.BATTERIES[uid])
+            self.assertEqual(len(B.BATTERIES[uid]), len(rec["batteries"]))
         C.check_coverage(records, units, audits)
 
     def test_cr012_uncompilable_exemption_load_bearing(self):
-        # Without the UNCOMPILABLE entry the same records fail
-        # coverage: the exemption is what admits them.
+        # No live exemption remains. Simulate a refused artifact, then
+        # remove only its exemption and prove that coverage fails.
+        uid = "CU-229-scalus-merkle-patricia-forestry"
         records, units, audits = real_tables()
-        saved = B.UNCOMPILABLE
-        B.UNCOMPILABLE = {}
-        try:
+        records = [dict(r, batteries=[], uncompilable="test refusal",
+                        **{"class": "RECORDED GAP"})
+                   if r["unit_id"] == uid else r for r in records]
+        with patch.dict(B.BATTERIES):
+            del B.BATTERIES[uid]
+            with patch.dict(B.UNCOMPILABLE, {uid: "test refusal"}):
+                C.check_coverage(records, units, audits)
             expect_fail(lambda: C.check_coverage(records, units, audits),
                         "CABOL-CR-012")
-        finally:
-            B.UNCOMPILABLE = saved
 
     def test_cr012_uncompilable_lists_rows(self):
-        # An exempt unit must not list battery rows at the same time.
-        saved = B.BATTERIES.get("CU-229-scalus-merkle-patricia-forestry")
-        B.BATTERIES["CU-229-scalus-merkle-patricia-forestry"] = [{
-            "battery": "forged", "expect_cabol": "REJECT",
-            "expect_original": "ACCEPT", "kind": "gap"}]
-        try:
-            records, units, audits = real_tables()
+        records, units, audits = real_tables()
+        uid = "CU-229-scalus-merkle-patricia-forestry"
+        with patch.dict(B.UNCOMPILABLE, {uid: "test refusal"}):
             expect_fail(lambda: C.check_coverage(records, units, audits),
                         "CABOL-CR-012")
-        finally:
-            if saved is None:
-                B.BATTERIES.pop("CU-229-scalus-merkle-patricia-forestry",
-                                None)
-            else:
-                B.BATTERIES["CU-229-scalus-merkle-patricia-forestry"] = saved
+
+    def test_cu229_empty_tree(self):
+        uid = "CU-229-scalus-merkle-patricia-forestry"
+        with open(C.params_sidecar(uid)) as fh:
+            self.assertEqual({"params": [{"name": "FORESTRY-ROOT",
+                                         "data": "5820" + "00" * 32}]},
+                             json.load(fh))
+        rows = B.BATTERIES[uid]
+        self.assertGreaterEqual(len(rows), 26)
+        self.assertEqual(len(rows), len({r["battery"] for r in rows}))
+        self.assertEqual({"acc-empty-verify-nonmembership",
+                          "acc-empty-nonmembership-any-key", "acc-empty-insert"},
+                         {r["battery"] for r in rows if r["expect_cabol"] == "ACCEPT"})
+        for r in rows:
+            self.assertEqual(r["expect_original"], r["expect_cabol"])
 
     def test_cu085_battery_invariants(self):
         # Positive control: CU-085 now carries a real battery whose
@@ -739,15 +744,19 @@ class TestBites(unittest.TestCase):
             B.UNCOMPILABLE = saved
 
     def test_cr012_uncompilable_genuine(self):
-        # Control: the committed UNCOMPILABLE entries genuinely
-        # refuse the real compiler, so the probe passes.
         exe = os.path.join(REPO, "_build", "default", "src", "cabol.exe")
         if not os.path.isfile(exe):
             self.skipTest("no built cabol.exe")
         records, _, _ = real_tables()
-        with tempfile.TemporaryDirectory(
-                prefix="cabol-genuine-") as workdir:
+        with tempfile.TemporaryDirectory(prefix="cabol-genuine-") as workdir:
             C.check_uncompilable_genuine(records, exe, workdir)
+            # Keep the refusal path exercised even with an empty real table.
+            src = os.path.join(workdir, "invalid.cabol")
+            _write(src, "       IDENTIFICATION DIVISION.\n")
+            uid = "invalid-test-artifact"
+            with patch.dict(B.UNCOMPILABLE, {uid: "incomplete program"}):
+                C.check_uncompilable_genuine(
+                    [{"unit_id": uid, "artifact": src}], exe, workdir)
 
     def test_cr013_cap_probes_clean(self):
         C.check_capability_probes()

@@ -8,10 +8,12 @@
 
 ## cabol
 
-- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.cabol | Contract: CU-229-SCALUS-MERKLE-PATRICIA-FORESTRY | Author: W5-CU-229-CABOL
+Run `scripts/test/test_cabol_cir_parity.py --section corpus --unit CU-229-scalus-merkle-patricia-forestry --require-batteries --require-lowered` with Python 3.
+The runner passes the committed empty-tree parameter file to both
+backends. The 26 cases at each level include empty-proof checks for all
+five operations, non-empty proofs against the wrong root, malformed
+arguments and a minting context. The operation expectations follow
+`MerklePatriciaForestry.scala` lines 46–104 and 201–208.
 
 ## pascard
 

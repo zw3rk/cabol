@@ -77,17 +77,10 @@
       * parse has no acceptance effect.
       *
       * Instantiations on the locked surface (CBL-30(3)):
-      *   - root (the expected 32-byte forestry root) is the baked-in
-      *     constant of a deployment. Relocating it to the datum would
-      *     let the datum owner retarget the accepted set (a trust-
-      *     model change; the CU-085 argument), so the disclosed-
-      *     placeholder spelling applies: WS-ROOT PIC X(32) VALUE
-      *     SPACES defers initialization to deployment (the compiler
-      *     rejects a VALUE literal narrower than the PIC width,
-      *     #151). The deployer substitutes the forestry root; until
-      *     then the entry rejects all but a computationally
-      *     infeasible blake2b_256 collision with 32 space bytes
-      *     (fail closed).
+      *   - The expected 32-byte root belongs to the deployment
+      *     (MerklePatriciaForestry, line 13). FORESTRY-ROOT is a
+      *     script parameter so a spender cannot supply a new root.
+      *     The example sidecar uses the empty tree (32 zero bytes).
       *   - op, key, value, next-value and proof (the caller's
       *     runtime inputs) relocate to the REDEEMER (the CU-087
       *     indices / CU-228 element-proof precedent). The source
@@ -222,15 +215,7 @@
       * branch-vs-neighbor fork inequality require and the null-
       * subtree sparse towers are reproduced exactly. It is
       * stronger at the bound corners (unreachable for well-formed
-      * proofs) and equal at the fault corners above. As shipped
-      * (WS-ROOT = SPACES) it accepts nothing (fail closed) until
-      * the deployer substitutes the root.
-      *
-      * Locked-form artifact: accepted-pending-route per A6 —
-      * today's check route still rejects the locked fixture
-      * surface (style guide read-first item 1, HARNESS.md
-      * baseline 2026-09-22); per the work order this lane ran no
-      * builds, parsers, or compilers — the controller verifies.
+      * proofs) and equal at the fault corners above.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -238,13 +223,9 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 FORESTRY-ROOT USAGE DATA.
        WORKING-STORAGE SECTION.
-      *
-      *    The expected 32-byte forestry root (the source's root
-      *    parameter, MerklePatriciaForestry(root) line 13).
-      *    Deployment placeholder per CBL-30(3): VALUE SPACES defers
-      *    initialization (#151 VALUE-width check); the deployer
-      *    substitutes the forestry root at deployment.
        01 WS-FORESTRY-ROOT.
           05 WS-ROOT           PIC X(32) VALUE SPACES.
       *
@@ -491,6 +472,8 @@
       *
       *    apply's root-width require (MerklePatriciaForestry.scala
       *    111-113): the deployment root must be a blake2b digest.
+           CALL "data-as-bytestring" USING FORESTRY-ROOT
+               RETURNING WS-ROOT
            MOVE FUNCTION LENGTH-BYTESTRING(WS-ROOT)
                TO WS-ROOT-LEN
            IF WS-ROOT-LEN IS NOT EQUAL TO WS-DIGEST-SIZE

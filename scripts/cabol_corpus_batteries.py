@@ -251,12 +251,95 @@ BATTERIES = {}
 # rows and class RECORDED GAP; the checker exempts them from the
 # artifact-needs-batteries coverage rule (CABOL-CR-012) on the strength
 # of this table. Reason strings cite the refusing compiler rule.
-UNCOMPILABLE = {
-    "CU-229-scalus-merkle-patricia-forestry":
-        "BE-UPLC-DEPTH: program nesting depth 1330 exceeds the pinned "
-        "evaluator limit 1024 after O3 + rescue shaping (backend "
-        "refuses instead of emitting an unloadable artifact)",
-}
+UNCOMPILABLE = {}
+
+
+# CU-229 adapts a library to a spending gate. FORESTRY-ROOT is the
+# deployment's NullHash (32 zero bytes). For an empty proof, the excluding
+# root is NullHash and the including root is the hash of the leaf
+# (MerklePatriciaForestry.scala:201-208). Only non-membership and insertion
+# can succeed. The returned state root is outside this verdict interface.
+def _cu229_rows():
+    from hashlib import blake2b
+
+    key, value = b"key", b"val"
+    path = blake2b(key, digest_size=32).digest()
+    branch = C.Constr(0, (C.i(0), C.b(bytes(128))))
+    leaf = C.Constr(2, (C.i(0), C.b(bytes([path[0] ^ 0x10]) + path[1:]),
+                        C.b(bytes([1]) * 32)))
+
+    def fork(nibble, skip=0, tag=0):
+        neighbor = C.Constr(tag, (C.i(nibble), C.b(b""), C.b(bytes([2]) * 32)))
+        return C.Constr(1, (C.i(skip), neighbor))
+
+    first = path[0] >> 4
+    other = first ^ 1
+    neighbor = fork(other)
+
+    def envelope(op, steps=(), k=key):
+        return C.Constr(0, (C.i(op), C.b(k), C.b(value), C.b(b"next"),
+                            C.List(steps)))
+
+    def case(name, data, reason, verdict="REJECT"):
+        return row(name, spend(redeemer=data), verdict, verdict, "wire",
+                   "MerklePatriciaForestry.scala " + reason)
+
+    good = envelope(2)
+    return [
+        case("acc-empty-verify-nonmembership", good,
+             "62-66 empty proof excludes the key", "ACCEPT"),
+        case("acc-empty-nonmembership-any-key", envelope(2, k=b"absent"),
+             "62-66 empty proof excludes a different key", "ACCEPT"),
+        case("acc-empty-insert", envelope(3),
+             "71-78 insertion checks the excluding root", "ACCEPT"),
+        case("rej-empty-membership", envelope(1), "51-59 no matching leaf"),
+        case("rej-empty-delete", envelope(4), "83-90 no leaf to delete"),
+        case("rej-empty-update", envelope(5), "94-104 no old value"),
+        case("rej-unknown-op-0", envelope(0), "46-104 undefined operation"),
+        case("rej-unknown-op-6", envelope(6), "46-104 undefined operation"),
+        case("rej-fork-membership-wrong-root", envelope(1, (neighbor,)),
+             "135-148 a fork cannot prove membership in an empty tree"),
+        case("rej-branch-membership-wrong-root", envelope(1, (branch,)),
+             "130-133 nonempty branch under the empty root"),
+        case("rej-leaf-membership-wrong-root", envelope(1, (leaf,)),
+             "140-148 neighboring leaf under the empty root"),
+        case("rej-two-step-membership-wrong-root",
+             envelope(1, (branch, fork((path[0] & 15) ^ 1))),
+             "128-148 branch and fork under the empty root"),
+        case("rej-nonmembership-with-fork-proof", envelope(2, (neighbor,)),
+             "217-239 excluding the final fork leaves a nonempty neighbor"),
+        case("rej-insert-with-fork-proof", envelope(3, (neighbor,)),
+             "71-78 excluding root differs from NullHash"),
+        case("rej-delete-with-fork-proof", envelope(4, (neighbor,)),
+             "83-90 including root differs from NullHash"),
+        case("rej-update-with-fork-proof", envelope(5, (neighbor,)),
+             "94-104 old root differs from NullHash"),
+        case("rej-fork-nibble-collision", envelope(1, (fork(first),)),
+             "182 branch and neighbor must differ"),
+        case("rej-malformed-redeemer-int", C.i(0), "46-104 missing arguments"),
+        case("rej-malformed-redeemer-short", C.Constr(0, good.fields[:-1]),
+             "41 missing proof"),
+        case("rej-malformed-op-field-bytes",
+             C.Constr(0, (C.b(b"\\x02"),) + good.fields[1:]),
+             "46-104 invalid operation type"),
+        case("rej-malformed-proof-not-list",
+             C.Constr(0, good.fields[:-1] + (C.b(b""),)), "41 expected a list"),
+        case("rej-malformed-step-tag-3", envelope(2, (C.Constr(3, (C.i(0),)),)),
+             "33-36 unknown ProofStep"),
+        case("rej-malformed-fork-neighbor-tag", envelope(2, (fork(other, tag=1),)),
+             "23-28 malformed Neighbor"),
+        case("rej-malformed-branch-short-neighbors",
+             envelope(1, (C.Constr(0, (C.i(0), C.b(bytes(32)))),)),
+             "165-168 incomplete neighbor hashes"),
+        case("rej-malformed-negative-skip", envelope(1, (fork(other, skip=-1),)),
+             "135-138 invalid nibble offset"),
+        row("rej-minting-purpose", mint(redeemer=good), "REJECT", "REJECT",
+            "purpose", "LD-C3 spending harness with otherwise valid arguments"),
+    ]
+
+
+BATTERIES["CU-229-scalus-merkle-patricia-forestry"] = _cu229_rows()
+
 
 # --- CU-111 opshin simple-script (spending; tree relocated to datum) ---------
 # Source: simple_script.py — Script tree was a validator PARAMETER; the

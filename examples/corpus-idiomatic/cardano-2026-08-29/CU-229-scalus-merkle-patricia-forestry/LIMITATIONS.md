@@ -6,16 +6,23 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- D2 Case 3 depth gate (BE-UPLC-DEPTH): the unit is recorded `uncompilable` — the compile runs through CPS/optimization but the backend refuses with located BE-UPLC-DEPTH (measured program nesting depth 1330 exceeds the pinned evaluator limit 1024 after O3 + rescue shaping; src/backend/compile.ml depth_limit_diagnostic), so no artifact ships. The refusal is fail-closed and genuine (re-proven by `check_cabol_corpus_records.py --cabol`, CABOL-CR-012). Ledger follows the CU-063/CU-085 pattern: `uncompilable` names the refusing gate with empty battery rows and class RECORDED GAP. Depth relief is compiler-side work (optimizer/rescue shaping), not a fixture edit.
-- Returned new state root (insert/delete/update, source 78/90/104) has no value-returning form (CBL-25): computed exactly into WS-NEW-ROOT and unconsumed at the boundary; consumption is deployment-side (no output-datum check fabricated, A2).
-- isEmpty (48) and empty (107) dropped: pure query/constructor with no acceptance effect.
-- Recursion (doIncluding/doCombined/nibbles/merkle*/sparseMerkle*) has no subroutine form (CBL-25): rendered as a bounded table fold plus paragraph climbs; membership is taken from the combined walk's including half (byte-equal, banner argument flagged for review).
-- Declared walk bounds WS-MAX-STEPS=256 / WS-MAX-SKIP=256 are artifact bounds, not source policy; beyond them the artifact rejects (never truncates) - strictly stronger, and unreachable for well-formed proofs over a 256-nibble blake2b_256 path.
-- Failure-mode corners: malformed redeemer fields fault the typed binds; a short Branch neighbors string faults SLICE-BYTES; a negative skip passes the decode and faults at the first out-of-range byte read - same reject verdicts as the source's traps, different mechanism.
-- Null-hash constants are derived at entry (REPLICATE-BYTE plus three blake2b_256 doublings, per the source's own derivation comment Merkling.scala 15-16) instead of precomputed hex literals: cost-only difference; a 64-hex-digit literal does not fit fixed Area-B columns.
-- Net acceptance relation (CBL-28): neither weaker nor stronger on well-shaped proofs within the declared bounds; stronger at the bound corners; equal at the fault corners; as shipped (WS-ROOT = SPACES) it accepts nothing until the deployer substitutes the root.
+The source is a library. The spending harness pins its expected 32-byte
+root with the `FORESTRY-ROOT` script parameter. The sidecar selects the
+empty tree. With this root, non-membership and insertion can succeed.
+The other three operations require an existing key. Tests on the empty
+tree cannot demonstrate successful membership, deletion or update.
 
-Lane uncertainties for the reviewer: Parser acceptance NOT run (L-4; controller verifies). Flagged for review in the banner: (1) CONS-BYTES and REPLICATE-BYTE are compiler-registered (transform_expr.ml 1172-1173, 1203-1204, read this session) but absent from the GRAMMAR section 6 catalogue and corpus-unattested; (2) SLICE-BYTES(0,0,str) as empty-bytestring seed; (3) variable-index INDEX-BYTES / variable-start SLICE-BYTES; (4) the OCCURS 256 TIMES work table; (5) the five-target EVALUATE MATCHING bind (attested max two, CU-111); (6) the including-via-combined equivalence claim. Static checks I ran on the artifact: IF/END-IF 43/43, EVALUATE/END-EVALUATE 2/2, PERFORM VARYING/END-PERFORM 4/4 balanced; all 16 PERFORM paragraph targets defined; all 10 CALL RETURNING targets plain fields; every referenced WS field declared; no tabs, no C-family operators, no code line over 72 columns; header 12 A1 keys single-line in order. Evidence for every attestation cited in the banner was read this session (CU-228/CU-060/CU-087/CU-085/CU-111 artifacts, FC03/FC06, grammar, transform_expr.ml/transform.ml).
+The harness checks the source's five operation gates. It computes the
+new state root on insertion, deletion and update, but the verdict does
+not expose that value. The library's standalone `empty` constructor
+and `isEmpty` query have no spending gate.
+
+The walk uses the including half of the combined traversal for
+membership. It rejects more than 256 steps or a skip above 256, which bounds
+the implementation beyond the 64 nibbles in a valid key digest.
+Malformed carriers and invalid offsets can fail during decoding or a
+byte read. The tests compare verdicts, without distinguishing the
+point of failure.
 
 ## pascard
 
