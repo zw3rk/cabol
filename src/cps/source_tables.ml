@@ -19,9 +19,15 @@ type env = {
   linkage_params : string list;
   exempt : string list; (* uppercase multiply-bound names *)
   redefines : (string * (string * Redefines_types.redefines_info)) list;
+  bound : string list;
+      (* uppercase names bound by an enclosing EVALUATE MATCHING arm,
+         SEARCH VARYING clause, or PERFORM VARYING MAP: a bare read of
+         such a name reads the binder, never the declared item *)
 }
 
 let is_exempt env name = List.mem (up name) env.exempt
+
+let is_bound env name = List.mem (up name) env.bound
 
 (* ---------- locations (same carriers as Source_refs) ---------- *)
 
@@ -216,7 +222,7 @@ let mark_of_bare_no_redefines env name =
       | None -> None)
 
 let rec mark_of_bare env seen name =
-  if is_exempt env name then None
+  if is_exempt env name || is_bound env name then None
   else
     match List.assoc_opt name env.redefines with
     | Some (_, info) when not (List.mem (up name) seen) ->
@@ -328,7 +334,7 @@ let refuse_display_chain env loc name chain_opt =
             | [] -> ()))
 
 let display_chain_bare env name =
-  if List.mem_assoc name env.redefines then None
+  if is_bound env name || List.mem_assoc name env.redefines then None
   else chain_of_bare_no_redefines env name
 
 let refuse_display env fallback op =
@@ -441,7 +447,7 @@ let first_table_field_in_group env group_name =
       first group None
 
 let refuse_group_operand env loc group_name =
-  if is_exempt env group_name then ()
+  if is_exempt env group_name || is_bound env group_name then ()
   else
     match first_table_field_in_group env group_name with
     | None -> ()
@@ -713,7 +719,16 @@ and stmt env st =
       opt_stmts when_other
   | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
       refuse_bare env (iloc scrutinee) scrutinee;
-      List.iter (fun arm -> stmts env arm.arm_stmts) arms;
+      List.iter
+        (fun arm ->
+          let env' =
+            {
+              env with
+              bound = List.map up arm.arm_binds @ env.bound;
+            }
+          in
+          stmts env' arm.arm_stmts)
+        arms;
       opt_stmts when_other
   | PerformStmt p -> perform env st p
   | MoveStmt (src, dest) ->
@@ -776,13 +791,18 @@ and stmt env st =
       refuse_bare env (wloc 0) id;
       refuse_operand env (oloc value) value
   | SetStmt (SetCondition (id, _)) -> refuse_88 env (wloc 0) id ""
-  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+  | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
+      let env' =
+        match varying with
+        | Some v -> { env with bound = up v :: env.bound }
+        | None -> env
+      in
       List.iter
         (fun (w, body) ->
-          cond env w.loc ~suppress88:false w.node;
-          stmts env body)
+          cond env' w.loc ~suppress88:false w.node;
+          stmts env' body)
         when_clauses;
-      stmts env at_end
+      stmts env' at_end
   | SearchStmt (SearchAll { at_end; when_clause; _ }) ->
       let w, body = when_clause in
       cond env w.loc ~suppress88:false w.node;
@@ -822,7 +842,11 @@ and perform env st = function
   | PerformUntil { until; body } ->
       cond env until.loc ~suppress88:false until.node;
       stmts env body
-  | PerformVaryingMap { body; _ } -> stmts env body
+  | PerformVaryingMap { key_var; value_var; body; _ } ->
+      let env' =
+        { env with bound = up key_var :: up value_var :: env.bound }
+      in
+      stmts env' body
   | PerformTimes { count; body } ->
       refuse_operand env count.loc count.node;
       stmts env body
@@ -980,6 +1004,7 @@ let validate (prog : program) =
         linkage_records;
         linkage_params = List.map (fun (n, _, _) -> n) linkage_records;
         exempt = compute_multiply_bound prog;
+        bound = [];
         redefines =
           Redefines_utils.build_full_redefines_map prog.data.node.working_storage;
       }

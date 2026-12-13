@@ -541,6 +541,9 @@ type ws_leaf = {
   wscale : int;
   woccurs : int option;
   wloc : Ast.loc;
+  wpath : string list;
+      (* ancestor WORKING-STORAGE group names, root first; [] at top
+         level. Distinguishes multiply-bound leaves of one name. *)
 }
 
 (* One SELECT ... ASSIGN TO REFERENCE-INPUT binding: the LINKAGE
@@ -655,6 +658,30 @@ type env = {
 
 let find_ws ctx name =
   List.find_opt (fun l -> same_name l.wname name) ctx.ws
+
+let leaf_key ctx (leaf : ws_leaf) : string =
+  if not (List.exists (fun l -> l.widx <> leaf.widx && same_name l.wname leaf.wname) ctx.ws)
+  then upper leaf.wname
+  else
+  String.concat "." (List.map upper (leaf.wpath @ [ leaf.wname ]))
+
+let find_ws_qualified (ctx : ctx) (field : string) (quals : string list) :
+    ws_leaf option =
+  let want = List.map upper (List.rev quals) in
+  let suffix_match path =
+    let rev_want = List.rev want in
+    let rev_path = List.rev (List.map upper path) in
+    let rec prefix_match a b =
+      match (a, b) with
+      | [], _ -> true
+      | _ :: _, [] -> false
+      | x :: xs, y :: ys -> x = y && prefix_match xs ys
+    in
+    prefix_match rev_want rev_path
+  in
+  List.find_opt
+    (fun l -> same_name l.wname field && suffix_match l.wpath)
+    ctx.ws
 
 let find_alias ctx name =
   List.find_opt (fun (n, _) -> String.equal n (upper name)) ctx.ws_aliases
@@ -1413,7 +1440,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     | IR.TPosixTime, scale -> IR.TInt, scale
     | other -> other
   in
-  let rec walk_ws (entries : data_entry node list) =
+  let rec walk_ws (path : string list) (entries : data_entry node list) =
     List.iter
       (fun (e : data_entry node) ->
         match e.node with
@@ -1468,7 +1495,8 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                      [WS-R-VAL (WS-K)] lowers through the same 1-based
                      list machinery as a leaf OCCURS array. Nested
                      OCCURS and REDEFINES inside the group stay refused. *)
-                  let rec register_leaves (entries : data_entry node list) =
+                  let group_names : string list ref = ref [] in
+                  let rec register_leaves (path : string list) (entries : data_entry node list) =
                     List.iter
                       (fun (se : data_entry node) ->
                         match se.node with
@@ -1487,8 +1515,8 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                                    s.name n d.name)
                             else if s.subordinates <> [] && s.picture = None
                                     && s.usage <> Some Data then
-                              register_leaves s.subordinates
-                            else if find_ws_opt s.name <> None then
+                              register_leaves (path @ [ s.name ]) s.subordinates
+                            else if List.exists (same_name s.name) !group_names then
                               fallback se.loc
                                 (Printf.sprintf
                                    "duplicate WORKING-STORAGE name %s inside fixed OCCURS %d group %s"
@@ -1500,38 +1528,39 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                                 | IR.TList _ as t -> t
                                 | t -> IR.TList t
                               in
+                              group_names := s.name :: !group_names;
                               let idx = List.length !ws_ref in
                               ws_ref :=
                                 !ws_ref
                                 @ [ { wname = s.name; widx = idx; wty = lty;
                                       wscale = sc; woccurs = Some n;
-                                      wloc = se.loc } ]
+                                      wloc = se.loc; wpath = path } ]
                             end)
                       entries
                   in
-                  register_leaves d.subordinates
+                  register_leaves (path @ [ d.name ]) d.subordinates
               else if n <= 0 || n > 256 then
                 fallback e.loc
                   (Printf.sprintf "fixed OCCURS %d WORKING-STORAGE item %s exceeds the static bound" n d.name)
               else begin
                 let ty, sc = storage_ty d in
                 let idx = List.length !ws_ref in
-                ws_ref := !ws_ref @ [ { wname = d.name; widx = idx; wty = ty; wscale = sc; woccurs = Some n; wloc = e.loc } ]
+                ws_ref := !ws_ref @ [ { wname = d.name; widx = idx; wty = ty; wscale = sc; woccurs = Some n; wloc = e.loc; wpath = path } ]
               end
             end
             else if d.subordinates <> [] && not d.occurs_dynamic
                     && d.picture = None && d.usage <> Some Data then
-              walk_ws d.subordinates
+              walk_ws (path @ [ d.name ]) d.subordinates
             else begin
               let ty, sc = storage_ty d in
               let idx = List.length !ws_ref in
-              ws_ref := !ws_ref @ [ { wname = d.name; widx = idx; wty = ty; wscale = sc; woccurs = None; wloc = e.loc } ]
+              ws_ref := !ws_ref @ [ { wname = d.name; widx = idx; wty = ty; wscale = sc; woccurs = None; wloc = e.loc; wpath = path } ]
             end)
       entries
   and find_ws_opt name =
     List.find_opt (fun l -> same_name l.wname name) !ws_ref
   in
-  walk_ws prog.data.node.working_storage;
+  walk_ws [] prog.data.node.working_storage;
   (* ---- BLS-typed WORKING-STORAGE promotion ----
      Legacy CPS storage is untyped: a PIC byte-string carrier can hold
      a BLS12-381 builtin result (G1/G2 point or Miller-loop result)
@@ -1734,7 +1763,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
   let ws =
     List.fold_left (fun leaves (_, idx, loc) ->
       if List.exists (fun l -> same_name l.wname idx) leaves then leaves
-      else leaves @ [{wname = idx; widx = List.length leaves; wloc = loc;
+      else leaves @ [{wname = idx; widx = List.length leaves; wloc = loc; wpath = [];
                       wty = IR.TInt; wscale = 0; woccurs = None}])
       promoted_ws index_decls
   in
@@ -1773,7 +1802,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                  || List.exists (fun l -> same_name l.wname wname) acc
               then acc
               else acc @ [{ wname; widx = List.length acc; wty; wscale;
-                            woccurs = None; wloc = s.loc }])
+                            woccurs = None; wloc = s.loc; wpath = [] }])
               leaves names
         | _ -> leaves
       in
@@ -1790,7 +1819,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
         when not (declared varying)
              && not (List.exists (fun l -> same_name l.wname varying) leaves) ->
           leaves @ [{ wname = varying; widx = List.length leaves;
-                      wty = IR.TInt; wscale = 0; woccurs = None; wloc = s.loc }]
+                      wty = IR.TInt; wscale = 0; woccurs = None; wloc = s.loc; wpath = [] }]
       | _ -> leaves
     in
     List.fold_left counter locals (List.concat_map paragraph_stmts paragraphs)
@@ -3863,12 +3892,18 @@ let qualified_value (env : env) (field : string) (quals : string list)
     let path, desc, _ = resolve_linkage ctx suffix loc in
     fst (linkage_value ~qualified:true ~subs:[] env path desc loc)
   end else
+    match find_ws_qualified ctx field quals with
+    | Some leaf -> (
+        match vals_lookup env (leaf_key ctx leaf) with
+        | Some (e, ty, sc) -> { oexpr = e; oty = ty; oscale = sc }
+        | None -> ident_value env field loc)
+    | None -> (
     match find_ws ctx field with
     | Some _ -> ident_value env field loc
     | None ->
         let suffix = List.rev quals @ [ field ] in
         let path, desc, _ = resolve_linkage ctx suffix loc in
-        fst (linkage_value ~qualified:true ~subs:[] env path desc loc)
+        fst (linkage_value ~qualified:true ~subs:[] env path desc loc))
 
 (* Subscripted LINKAGE reads: when [name] resolves through LINKAGE
    (the fallthrough of [ident_value] / [qualified_value]), the pending
@@ -4364,7 +4399,16 @@ let convert_value (target_ty : IR.ty) (target_scale : int) (v : oval)
     (* Arithmetic yields an unrefined integer; an equal-scale MOVE
        otherwise retains the LINKAGE timestamp type on a TInt let. *)
     IR.EBinop (IR.Add, v.oexpr, IR.EInt (Z.zero, sp), sp)
-  else if IR.is_int_like target_ty then as_int_value v target_scale loc
+  else if IR.is_int_like target_ty then (
+    match v.oty with
+    | IR.TList et when IR.is_int_like et ->
+        (* Whole-table to scalar MOVE (e.g. MOVE CORRESPONDING from an
+           OCCURS column): the legacy untyped store kept the column;
+           the typed store takes its first element. *)
+        with_option sp target_ty v.oexpr et
+          "CBL-CIR: MOVE from empty table"
+          (fun el -> rescale_int el v.oscale target_scale sp)
+    | _ -> as_int_value v target_scale loc)
   else if IR.is_bytes_like target_ty && IR.is_bytes_like v.oty then
     coerce_bytes_to sp
       (slice_to_width sp (pad_literal_to_width sp v.oexpr target_ty) target_ty)
@@ -4480,6 +4524,8 @@ and function_value (env : env) (fname : string) (args : operand list)
           let list_expr =
             match lv.oty with
             | IR.TList IR.TOpaqueData -> lv.oexpr
+            | IR.TList _ ->
+                IR.EUnop (IR.UnListData, encode_data lv.oexpr lv.oty sp, sp)
             | IR.TOpaqueData -> IR.EUnop (IR.UnListData, lv.oexpr, sp)
             | _ -> fallback loc "CONSTR-DATA fields argument is not a Data list"
           in
@@ -6137,7 +6183,7 @@ let bind_or_inline (env : env) (name : string) (ty : IR.ty) (scale : int)
    hit is guaranteed and out-of-range indices reject exactly as the
    unrolled form does. *)
 let list_update_fold (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
-    (new_expr : IR.expr) (elem_ty : IR.ty) (depth : int) (result_ty : IR.ty)
+    (new_expr : IR.expr) (elem_ty : IR.ty) (depth : int option) (result_ty : IR.ty)
     : IR.expr =
   let msg = "CBL-CIR: array index out of range" in
   let lv = fresh "ulist" and iv = fresh "uidx0" and nv = fresh "unew" in
@@ -6166,7 +6212,9 @@ let list_update_fold (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
     IR.EBinop (IR.And,
       IR.EBinop (IR.Gte, IR.EVar (iv, sp), one, sp),
       IR.EBinop (IR.And,
-        IR.EBinop (IR.Lte, IR.EVar (iv, sp), IR.EInt (Z.of_int depth, sp), sp),
+        (match depth with
+         | None -> IR.EBool (true, sp)
+         | Some n -> IR.EBinop (IR.Lte, IR.EVar (iv, sp), IR.EInt (Z.of_int n, sp), sp)),
         IR.EBinop (IR.Lte, IR.EVar (iv, sp), IR.EListLen (IR.EVar (lv, sp), sp), sp),
         sp),
       sp)
@@ -6215,7 +6263,7 @@ let list_update (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
           sp )
   in
   if depth > array_unroll_limit then
-    list_update_fold sp list_expr idx_expr new_expr elem_ty depth result_ty
+    list_update_fold sp list_expr idx_expr new_expr elem_ty (Some depth) result_ty
   else begin
     ignore elem_ty;
     go list_expr idx_expr depth
@@ -6231,12 +6279,17 @@ let array_assign_ss (env : env) (name : string) (idxs : operand list)
           fallback loc
             (Printf.sprintf "array-element assignment to non-WORKING-STORAGE %s" name)
       | Some leaf -> (
-          match leaf.woccurs with
-          | None ->
+          let dynamic_elem =
+            match leaf.woccurs with
+            | None -> (match leaf.wty with IR.TList et -> Some et | _ -> None)
+            | Some _ -> None
+          in
+          match leaf.woccurs, dynamic_elem with
+          | None, None ->
               fallback loc
                 (Printf.sprintf
                    "array-element assignment to %s requires a fixed OCCURS bound" name)
-          | Some n -> (
+          | bound, _ -> (
               let elem_ty =
                 match leaf.wty with IR.TList et -> et | t -> t
               in
@@ -6300,8 +6353,12 @@ let array_assign_ss (env : env) (name : string) (idxs : operand list)
                     let raw_ty = IR.TList IR.TOpaqueData in
                     let raw = IR.EUnop (IR.UnListData, encode_data cur leaf.wty sp, sp) in
                     let cell = encode_data (IR.EVar (new_name, sp)) elem_ty sp in
-                    let changed = list_update sp raw (IR.EVar (idx_name, sp))
-                        cell IR.TOpaqueData n raw_ty in
+                    let changed =
+                      let idx = IR.EVar (idx_name, sp) in
+                      match bound with
+                      | Some n -> list_update sp raw idx cell IR.TOpaqueData n raw_ty
+                      | None -> list_update_fold sp raw idx cell IR.TOpaqueData None raw_ty
+                    in
                     IR.EUnop (IR.DecodeData leaf.wty, IR.EUnop (IR.ListData, changed, sp), sp)
                   in
                   let body =
@@ -6357,7 +6414,7 @@ let move_source_is_data (env : env) (src : operand) (v : oval) : bool =
       | Some n -> select_literal env.ctx n <> None
       | None -> false)
 
-let assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
+let rec assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
   (match dest with
@@ -6370,9 +6427,17 @@ let assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
   match dest with
   | OpIdentifier name -> (
       match find_ws env.ctx name with
-      | Some leaf ->
-          bind_or_inline env name leaf.wty leaf.wscale
-            (convert_value leaf.wty leaf.wscale v loc) sp cont
+      | Some leaf -> (
+          match vals_lookup env name with
+          | Some (_, shadow_ty, shadow_sc)
+            when not (IR.equal_ty shadow_ty leaf.wty) ->
+              (* A flow binder (pattern arm, SEARCH VARYING) shadows the
+                 declared leaf: the write stores into the binder. *)
+              bind_or_inline env name shadow_ty shadow_sc
+                (convert_value shadow_ty shadow_sc v loc) sp cont
+          | _ ->
+              bind_or_inline env name leaf.wty leaf.wscale
+                (convert_value leaf.wty leaf.wscale v loc) sp cont)
       | None -> (
           match find_alias env.ctx name with
           | Some (_, (idx, base_ty, alias_ty, asc, _)) ->
@@ -6400,12 +6465,15 @@ let assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
                     (* Undeclared destination: legacy CPS introduces an
                        implicit local item typed by this first write. *)
                     bind_or_inline env name v.oty v.oscale v.oexpr sp cont)))
-  | OpQualified (field, _) | OpQualifiedMulti (field, _) -> (
-      match find_ws env.ctx field with
+  | OpQualified (field, record) ->
+      assign_ss env (OpQualifiedMulti (field, [record])) v loc cont
+  | OpQualifiedMulti (field, quals) -> (
+      match find_ws_qualified env.ctx field quals with
       | Some leaf ->
-          bind_or_inline env field leaf.wty leaf.wscale
+          bind_or_inline env (leaf_key env.ctx leaf) leaf.wty leaf.wscale
             (convert_value leaf.wty leaf.wscale v loc) sp cont
-      | None -> fallback loc (Printf.sprintf "assignment to qualified LINKAGE field %s" field))
+      | None ->
+          fallback loc (Printf.sprintf "assignment to qualified non-WORKING-STORAGE field %s" field))
   | OpArrayAccess (name, idxs) -> array_assign_ss env name idxs v loc cont
   | OpQualifiedArray (field, _, idxs) -> array_assign_ss env field idxs v loc cont
   | _ -> fallback loc "assignment to a non-identifier destination"
@@ -8698,7 +8766,7 @@ let scoped_control env body loc cont =
         List.mapi
           (fun i flag ->
             { wname = flag; widx = List.length env.ctx.ws + i; wty = IR.TInt;
-              wscale = 0; woccurs = None; wloc = loc })
+              wscale = 0; woccurs = None; wloc = loc; wpath = [] })
           [exit_flag; cycle_flag]
       in
       let ctx = { env.ctx with ws = env.ctx.ws @ leaves } in
@@ -10433,7 +10501,15 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
   in
   let mods0 = branch_mods env all_stmts in
   let bind_mods =
-    List.concat_map (fun a -> List.map upper a.arm_binds) arms
+    List.concat_map
+      (fun a ->
+        List.filter_map
+          (fun b ->
+            match find_ws env.ctx b with
+            | Some l when l.woccurs = None -> Some (upper b)
+            | _ -> None)
+          a.arm_binds)
+      arms
   in
   let mods =
     List.filter_map
@@ -10510,10 +10586,10 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
                      (fun e bind bn ->
                        let bt = snd (List.nth va.arm_fields (List.find_index (fun n -> String.equal n bn) binder_names |> Option.get)) in
                        match find_ws env.ctx bind with
-                       | Some leaf ->
+                       | Some leaf when leaf.woccurs = None ->
                            let cv = convert_value leaf.wty leaf.wscale { oexpr = IR.EVar (bn, sp); oty = bt; oscale = 0 } loc in
                            vals_set e bind (cv, leaf.wty, leaf.wscale)
-                       | None -> vals_set e bind (IR.EVar (bn, sp), bt, 0))
+                       | _ -> vals_set e bind (IR.EVar (bn, sp), bt, 0))
                      base_env a.arm_binds binder_names
                  in
                  let env1 =
@@ -10549,10 +10625,10 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
                  IR.TOpaqueData "CBL-CIR: constr field out of range"
              in
              match find_ws env.ctx bind with
-             | Some leaf ->
+             | Some leaf when leaf.woccurs = None ->
                  let cv = convert_value leaf.wty leaf.wscale { oexpr = fdata; oty = IR.TOpaqueData; oscale = 0 } loc in
                  vals_set e bind (cv, leaf.wty, leaf.wscale)
-             | None -> vals_set e bind (fdata, IR.TOpaqueData, 0))
+             | _ -> vals_set e bind (fdata, IR.TOpaqueData, 0))
            base (List.combine (List.init (List.length a.arm_binds) Fun.id) a.arm_binds)
        in
        let base =
@@ -11948,9 +12024,12 @@ let lower_unlocked ?(source_path = "") (prog : program) :
     let body =
       let init_names = List.map (fun _ -> fresh "init") ctx.ws in
       let vals0 =
-        List.map2
-          (fun leaf n -> (upper leaf.wname, IR.EVar (n, sp0), leaf.wty, leaf.wscale))
-          ctx.ws init_names
+        List.concat (List.map2
+          (fun leaf n ->
+            (upper leaf.wname, IR.EVar (n, sp0), leaf.wty, leaf.wscale)
+            :: (if String.equal (leaf_key ctx leaf) (upper leaf.wname) then []
+                else [ (leaf_key ctx leaf, IR.EVar (n, sp0), leaf.wty, leaf.wscale) ]))
+          ctx.ws init_names)
       in
       let main_reads = stmts_reads ctx.cond_names main_stmts in
       let datum_name = fresh "datum" in
