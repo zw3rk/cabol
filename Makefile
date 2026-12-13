@@ -1679,6 +1679,7 @@ test-cabol-cir-features: $(CABOL_LEGACY_CLI) ## Exercise CABOL Cardano IR constr
 	@timeout 60 python3 -B scripts/test/test_cir_profile.py --self-test
 	@timeout 420 python3 -B scripts/test/test_call_cir_budget.py
 
+test-cabol-cir: export CABOL_CIR_ARCHIVE_JOBS ?= 4
 test-cabol-cir: test-cabol-cir-features ## Check CABOL lowering, interval endpoints and V3 benchmark verdicts
 	@timeout 900 dune build -j 1 src/cabol.exe test/equivalence/test_cabol_cir_diff.exe
 	@OUNIT_RUNNER=sequential timeout 600 _build/default/test/equivalence/test_cabol_cir_diff.exe

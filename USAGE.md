@@ -95,6 +95,13 @@ The Make targets build an independent reference from Git revision
 instead. A shallow checkout needs that executable or the pinned commit.
 The installed compiler needs neither.
 
+The compile comparison in `make test-cabol-cir` runs up to four archived
+compiler processes at once. Set `CABOL_CIR_ARCHIVE_JOBS` from 1 to 8 to
+adjust concurrency. Only the archive runs in parallel. IR validation and
+diagnostics stay in source order. The standalone OUnit executable uses
+one job by default. Set `CABOL_PHASE_TIMINGS=1` for per-source timings
+of parsing, archive execution, lowering and validation.
+
 After building the reference, run a compile check or a single battery with
 
 ```bash

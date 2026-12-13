@@ -10,6 +10,7 @@
   cabol.parser
   cabol.common
   cabol.backend
+  threads
   ounit2
   unix
   zarith)

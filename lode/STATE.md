@@ -76,23 +76,33 @@ the registered contexts and parameters.
   cases per level, including successful membership, delete and update.
   The spending verdict does not expose returned state roots.
 - The compiler can outline closed terms at their evaluation sites to
-  keep CU-229 within the evaluator's 1,024-level limit.
+  keep CU-229 within the evaluator's 1,024-level limit. A PERFORM under
+  EVALUATE MATCHING can share a paragraph when all pattern fields use
+  declared scalar storage. Lexical bindings and script-purpose guards
+  remain local to the arm. The D9 test limits each pretty O1 compilation
+  to 2,000,000 text bytes to catch renewed expansion. The checked fixture
+  measured 1,348,578 bytes and the unchecked fixture 1,334,038 bytes.
 
 ### Retirement checks
 
-All 356 contract fixtures compile through Cardano IR. The original
-retirement comparison against `9865d8420` covered 9,434 registered
-outcomes (9,310 corpus and 124 V3 benchmark cases). The release audit
-at retirement verified all 34 gated settings on its fixtures.
+All 356 contract fixtures and 155 corpus sources lowered and validated
+through Cardano IR without fallback. The integrated comparison against
+`9865d8420` agreed on 9,434 registered outcomes (9,310 corpus and 124 V3
+benchmark cases). The separate two-leaf CU-229 comparison agreed on 34
+outcomes. The release debug-environment audit passed.
 
-All 155 O3 corpus scripts fit within 16,384 Flat bytes, excluding
-transaction overhead. CU-229 was largest at 13,681 bytes, down from
-28,327. At O3, 106 scripts shrank and 49 grew. Median size fell from
-2,309 to 2,222 bytes. At O1, 75 shrank and 80 grew. Median size rose
-from 5,186 to 7,375 bytes. The size limit applies to O3 only.
+The timed compilation sweep in `make test-cabol-cir` starts larger
+archived inputs first. It uses four archive workers by default and
+reports results in source order. Running it alongside the corpus
+comparison took 596.95 seconds of the 600-second allowance on the
+development host. Run the two checks sequentially on busy machines.
+
+All 155 O3 corpus scripts passed the 16,384-byte Flat size check.
+Transaction overhead is additional. O1 scripts have separate runtime
+comparisons and no such size limit.
 
 The V3 benchmark auction is separate from CU-005. At O3 the
-A1-first-bid case used 2,164 Flat bytes, 43,144,576 CPU and 172,010
+A1-first-bid case used 2,190 Flat bytes, 42,693,276 CPU and 171,746
 memory. The archived build used 2,798 bytes, 57,041,045 CPU and
 169,336 memory. The candidate meets the 2,798-byte and 45M CPU limits.
 The evaluator and profiler agreed on the verdict and execution units.

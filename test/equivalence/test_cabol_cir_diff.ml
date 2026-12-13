@@ -267,15 +267,54 @@ let timed file phase f =
       Printf.eprintf "[cabol-cir-diff] elapsed %s %.4f %s\n%!" phase
         (Unix.gettimeofday () -. start) name)
 
-let classify ~legacy_cli file : outcome =
+(* Only the archived compiler processes overlap. Keep all parser and
+   compiler state in the OUnit thread and report results in source order.
+   Each worker owns its temporary file and reaps its own child. *)
+let archive_verdicts legacy_cli files =
+  match legacy_cli with
+  | None -> List.map (fun file -> (file, None)) files
+  | Some exe ->
+      let jobs =
+        match Sys.getenv_opt "CABOL_CIR_ARCHIVE_JOBS" with
+        | None -> 1
+        | Some s -> (
+            match int_of_string_opt s with
+            | Some n when n >= 1 && n <= 8 -> n
+            | _ -> assert_failure "CABOL_CIR_ARCHIVE_JOBS must be in 1..8")
+      in
+      (* Start large inputs early to avoid leaving the slowest archive
+         processes until all other workers have run out of work. *)
+      let queue =
+        files
+        |> List.mapi (fun i path -> ((Unix.stat path).st_size, i, path))
+        |> List.stable_sort (fun (a, _, _) (b, _, _) -> Int.compare b a)
+        |> Array.of_list
+      in
+      let results = Array.make (Array.length queue) None in
+      let next = Atomic.make 0 in
+      let rec worker () =
+        let slot = Atomic.fetch_and_add next 1 in
+        if slot < Array.length queue then begin
+          let _, i, file = queue.(slot) in
+          results.(i) <- Some
+            (try timed file "archive" (fun () -> legacy_verdict exe file)
+             with exn -> (Legacy_run_failed, Printexc.to_string exn));
+          worker ()
+        end
+      in
+      let extra = max 0 (min jobs (Array.length queue) - 1) in
+      let pool = List.init extra (fun _ -> Thread.create worker ()) in
+      worker ();
+      List.iter Thread.join pool;
+      List.mapi (fun i file ->
+        match results.(i) with
+        | None -> assert_failure ("missing archived compiler verdict for " ^ file)
+        | Some _ as verdict -> (file, verdict)) files
+
+let classify ~legacy file : outcome =
   match timed file "parse" (fun () -> Cabol_parser.Parse.parse_file ~copy_dirs file) with
   | Error _ -> Parse_failed "parse failed (see CLI with -I copybooks)"
   | Ok prog -> (
-      let legacy =
-        match legacy_cli with
-        | None -> None
-        | Some exe -> Some (timed file "archive" (fun () -> legacy_verdict exe file))
-      in
       match legacy with
       | Some (Legacy_run_failed, why) -> Legacy_failed why
       | _ -> (
@@ -315,7 +354,7 @@ let sweep ~min_sources label files : unit =
   let fallback_index = ref [] in
   let both_reject_index = ref [] in
   List.iter
-    (fun file ->
+    (fun (file, legacy) ->
       let ( n_parse, n_accepted, n_both_rej, n_lowered, n_fallback, n_other,
             n_invalid, n_legacy_failed ) =
         !counts
@@ -341,7 +380,7 @@ let sweep ~min_sources label files : unit =
            | _ -> assert false);
         bad := (file, why) :: !bad
       in
-      match classify ~legacy_cli file with
+      match classify ~legacy file with
       | Parse_failed _ | Cir_accepted_legacy_rejected _ | Cir_other_error _
       | Cir_lowered_invalid _ | Legacy_failed _ as o -> bad_outcome o
       | Both_reject cause ->
@@ -358,7 +397,7 @@ let sweep ~min_sources label files : unit =
             (n_parse, n_accepted, n_both_rej, n_lowered, n_fallback + 1, n_other,
              n_invalid, n_legacy_failed);
           fallback_index := (file, cause) :: !fallback_index)
-    files;
+    (archive_verdicts legacy_cli files);
   let ( n_parse, n_accepted, n_both_rej, n_lowered, n_fallback, n_other,
         n_invalid, n_legacy_failed ) =
     !counts
