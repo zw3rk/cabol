@@ -262,15 +262,15 @@ run_test "loop 1..3, accumulate total" "$GOLDEN_DIR/loop_test.uplc" "$CTX_LOOP" 
 # nft-mint requires: (a) the SELECT'd UTXO ref is spent, (b) exactly one
 # distinct asset is minted under CURRENT-POLICY-ID, (c) that asset's
 # quantity is 1. Hardcoded MINT-AUTHORITY-UTXO is hash#0 where hash =
-# #b4a3c2d1e5f6789012345678901234567890123456789012345678901234.
+# #a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2.
 echo ""
 echo "8. nft-mint (oneshot NFT minting policy)"
-AUTH_HASH="#b4a3c2d1e5f6789012345678901234567890123456789012345678901234"
+AUTH_HASH="#a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
 AUTH_REF="Constr 0 [B $AUTH_HASH, I 0]"
 # Placeholder TxOut: Constr 0 [Address, Value, Datum, RefScript]
 DUMMY_OUT="Constr 0 [Constr 0 [Constr 0 [B #00], Constr 1 []], Map [], Constr 0 [], Constr 1 []]"
 AUTH_INPUT="Constr 0 [$AUTH_REF, $DUMMY_OUT]"
-WRONG_REF="Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0]"
+WRONG_REF="Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0]"
 WRONG_INPUT="Constr 0 [$WRONG_REF, $DUMMY_OUT]"
 POLICY_ID="#cafebabecafebabecafebabecafebabecafebabecafebabecafebabe"
 ASSET_NAME="#deadbeef"
