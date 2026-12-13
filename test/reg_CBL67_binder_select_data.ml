@@ -456,7 +456,8 @@ let compile_via_cli ~label ?(hook_names = []) source level =
     | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
   in
   assert_bool
-    (Printf.sprintf "%s O%d: CLI must exit 0" label level)
+    (Printf.sprintf "%s O%d: CLI must exit 0, stderr %s" label level
+       (In_channel.with_open_bin err_path In_channel.input_all))
     (status = 0);
   (uplc_path, err_path)
 
@@ -877,7 +878,7 @@ let pluc_exit_first uplc_path arg = eval_uplc uplc_path arg
    the two pluc exit codes (with the O0 fault text when [needle0] is
    given): the documented-gap shape — one cell per U3 Unknown class
    pins its O0/O3 outcomes so a future change is visible. *)
-let assert_o0_o3_outcomes ~label ~arg ~o0 ~o3 ?(needle0 = "") source =
+let assert_o0_o3_outcomes ~label ~arg ~o0 ~o3 ?(needle0 = "") ?needle3 source =
   require_pluc ();
   let uplc0, _ = compile_via_cli ~label source 0 in
   let s0, out0 = pluc_exit_first uplc0 arg in
@@ -888,8 +889,12 @@ let assert_o0_o3_outcomes ~label ~arg ~o0 ~o3 ?(needle0 = "") source =
           (String.sub out0 0 (min 400 (String.length out0))))
        (contains out0 needle0));
   let uplc3, _ = compile_via_cli ~label source 3 in
-  let s3, _ = pluc_exit_first uplc3 arg in
-  assert_equal ~msg:(label ^ ": O3 exit") ~printer:string_of_int o3 s3
+  let s3, out3 = pluc_exit_first uplc3 arg in
+  assert_equal ~msg:(label ^ ": O3 exit: " ^ out3) ~printer:string_of_int o3 s3;
+  let needle3 = Option.value needle3 ~default:needle0 in
+  if needle3 <> "" && o3 = 6 then
+    assert_bool (label ^ ": O3 fault must name " ^ needle3 ^ ", got " ^ out3)
+      (contains out3 needle3)
 
 (* Compile [source] at 0, 1, 2, 3 and pin the same pluc fault
    ([needle] in the first output line) at every level: the
@@ -1143,7 +1148,7 @@ let t_r10_search_after_bytes_faults _ =
     source;
   assert_faults_at_all_levels ~label:"c67-r10-search-bytes"
     ~arg:(map_bytes_datum_r9 `True)
-    ~needle:"Expected bytestring constant" source
+    ~needle:"Type mismatch: unBData((I 1)) failed: expected B (bytestring), got major type 0 (integer)" source
 
 (* Wrong-builtin dual 2 (review B3): `IF K = 1` after the nested MAP
    re-bind is Unknown, so the historical dispatch lowers it — the
@@ -1164,7 +1169,7 @@ let t_r10_nested_map_after_int_faults _ =
     ~hook_absent:[ ("K", "Int") ]
     source;
   assert_faults_at_all_levels ~label:"c67-r10-nested-int"
-    ~arg:datum_two_maps ~needle:"Expected integer constant" source
+    ~arg:datum_two_maps ~needle:"Type mismatch: unIData((B #41)) failed: expected I (integer), got major type 2 (bytestring)" source
 
 let select_utxo_u1 =
   "       ON-CHAIN-IO SECTION.\n       REFERENCE-INPUT-CONTROL.\n       SELECT U1 ASSIGN TO UTXO-REFERENCE \"0000000000000000000000000000000000000000000000000000000000000000#0\".\n"
@@ -1223,7 +1228,7 @@ let t_r10_gap_mixed_data_outcomes _ =
      the O3 erasure depended on the halt-erasing wrap, which is deleted. *)
   assert_o0_o3_outcomes ~label:"c67-r10-gap-mixed"
     ~arg:(spending_arg_r9 "Constr 0 [List [], Constr 3 []]")
-    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Type mismatch: unIData((B #61)) failed: expected I (integer), got major type 2 (bytestring)" source
 
 (* Binder written anywhere in its scope (flow-insensitive — the write
    sits after the read): review B4a. O0 faults, O3 faults (level-consistent
@@ -1246,7 +1251,7 @@ let t_r10_gap_write_anywhere_outcomes _ =
      with O0 (same needle). See c67-r10-gap-mixed. *)
   assert_o0_o3_outcomes ~label:"c67-r10-gap-write"
     ~arg:(map_bytes_datum_r9 `True)
-    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Type mismatch: unIData((B #41)) failed: expected I (integer), got major type 2 (bytestring)" source
 
 (* Re-bound binder (U1): the nested MAP re-bind leaves K Unknown; the
    dead IF on the bytes key faults at O0 and is NOT erased at O3
@@ -1267,12 +1272,10 @@ let t_r10_gap_rebound_outcomes _ =
     ~hook_absent:[ ("K", "Int") ]
     source;
   assert_o0_o3_outcomes ~label:"c67-r10-gap-rebind" ~arg:datum_two_maps
-    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Type mismatch: unIData((B #41)) failed: expected I (integer), got major type 2 (bytestring)" source
 
-(* REDEFINES crossing picture (review B4c): R over an alphanumeric
-   base with a numeric picture answers Unknown; the dead IF faults at
-   O0 and O3 (level-consistent 6/6). Lane 41 r10, K6 (REVIEW-R3 B7):
-   re-pinned O3 0 -> 6. *)
+(* The source hook stays Unknown. The numeric overlay now reads the
+   byte value of "a" and can evaluate the comparison at every level. *)
 let t_r10_gap_redefines_outcomes _ =
   let source =
     ws_write_program ~contract:"C67-R10-GAP-REDEF" ~selects:""
@@ -1283,10 +1286,8 @@ let t_r10_gap_redefines_outcomes _ =
   assert_cli_compiles_every_level ~label:"c67-r10-gap-redef"
     ~hook_present:[ ("R", "Unknown") ]
     source;
-  (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
-     with O0 (same needle). See c67-r10-gap-mixed. *)
-  assert_o0_o3_outcomes ~label:"c67-r10-gap-redef" ~arg:unused_datum_arg_r9
-    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
+  assert_value_at_levels ~label:"c67-r10-gap-redef" ~expect:`Accept
+    ~arg:unused_datum_arg_r9 source
 
 (* LINKAGE USAGE DATA: unwrapped by the other operand's kind, so it
    stays Unknown; the dead numeric IF faults at O0 and O3 alike. *)
@@ -1310,7 +1311,8 @@ let t_r10_gap_linkage_nopic_outcomes _ =
       ~stmts:"           IF LINK-U = 1 ACCEPT ELSE ACCEPT END-IF."
   in
   assert_o0_o3_outcomes ~label:"c67-r10-gap-lknopic"
-    ~arg:unused_datum_arg_r9 ~o0:6 ~o3:6 ~needle0:"unIData" source
+    ~needle3:"Evaluation error: tailList: empty list"
+    ~arg:unused_datum_arg_r9 ~o0:6 ~o3:6 ~needle0:"Evaluation error: Encountered error term" source
 
 (* SCRIPT-PARAMETERS read: Unknown; the dead IF compiles and evaluates
    the same at O0 and O3 (params arrive as leading lambdas, so pluc
@@ -1425,7 +1427,7 @@ let t_r10_gap_arith_binder_outcomes _ =
   in
   assert_o0_o3_outcomes ~label:"c67-r10-gap-arith"
     ~arg:(map_bytes_datum_r9 `True)
-    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Type mismatch: unIData((B #41)) failed: expected I (integer), got major type 2 (bytestring)" source
 
 (* Site gating for UTXO-REFERENCE at a FUNCTION-argument position: the
    U2 proof fires only at Compare sites, so LENGTH-BYTESTRING(SLX)
@@ -1442,7 +1444,7 @@ let t_r10_gap_utxo_funcarg_outcomes _ =
     ~hook_present:[ ("SLX", "Unknown") ]
     source;
   assert_o0_o3_outcomes ~label:"c67-r10-gap-ufunc" ~arg:unused_datum_arg_r9
-    ~o0:6 ~o3:0 ~needle0:"Expected bytestring constant" source
+    ~o0:6 ~o3:6 ~needle0:"Type mismatch: unBData((Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000, I 2])) failed: expected B (bytestring), got major type 6 (tagged)" source
 
 (* ---------- Lane 34 round 11: review-R5 Z1/Z2 cells ---------- *)
 
@@ -1772,11 +1774,11 @@ let t_r11_para_match_dead_faults _ =
     ~hook_absent:[ ("K", "Bytes") ]
     source;
   assert_faults_at_all_levels ~label:"c67-r11-para-match" ~arg:datum_ld_maps
-    ~needle:"Expected integer constant" source
+    ~needle:"Type mismatch: unIData((B #41)) failed: expected I (integer), got major type 2 (bytestring)" source
 
 (* Z1 paragraph re-bind per binder form: a nested PERFORM VARYING
    ... IN with the same key/value inside the performed paragraph
-   re-binds the MAP binder program-wide (faults like STAGE). *)
+   re-binds the MAP binder in the caller. The counter exits at 2. *)
 let t_r11_para_nested_map_dead_faults _ =
   let source =
     para_map_program ~contract:"C67-R11-PARA-NESTED" ~ws:""
@@ -1795,19 +1797,19 @@ let t_r11_para_nested_map_dead_faults _ =
     ~hook_absent:[ ("K", "Bytes") ]
     source;
   assert_faults_at_all_levels ~label:"c67-r11-para-nested"
-    ~arg:datum_two_maps ~needle:"Expected integer constant" source
+    ~arg:datum_two_maps ~needle:"Type mismatch: unIData((B #41)) failed: expected I (integer), got major type 2 (bytestring)" source
 
 (* Z1 paragraph re-bind per binder form: a PERFORM VARYING counter
    with the same spelling inside the performed paragraph re-binds
-   the MAP binder program-wide (faults like STAGE). *)
-let t_r11_para_counter_dead_faults _ =
+   the MAP binder in the caller. The counter exits at 2. *)
+let t_r11_para_counter_value _ =
   let source =
     para_map_program ~contract:"C67-R11-PARA-COUNTER" ~ws:""
       ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
       ~key_var:"K" ~value_var:"V" ~map_name:"M"
       ~stmts:
         "           PERFORM PARA-B\n\
-        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF"
+        \           IF K = 2 ACCEPT ELSE REJECT END-IF"
       ~paras:
         "       PARA-B.\n\
         \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 1\n\
@@ -1818,8 +1820,8 @@ let t_r11_para_counter_dead_faults _ =
     ~hook_present:[ ("K", "Unknown") ]
     ~hook_absent:[ ("K", "Bytes") ]
     source;
-  assert_faults_at_all_levels ~label:"c67-r11-para-counter"
-    ~arg:(map_bytes_datum_r9 `True) ~needle:"Expected integer constant"
+  assert_value_at_levels ~label:"c67-r11-para-counter"
+    ~arg:(map_bytes_datum_r9 `True) ~expect:`Accept
     source
 
 (* Z1 kept fact (the "front end proves these" common case, as
@@ -1853,7 +1855,7 @@ let t_r11_gap_group_outcomes _ =
   (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
      with O0 (same needle). See c67-r10-gap-mixed. *)
   assert_o0_o3_outcomes ~label:"c67-r11-gap-group" ~arg:unused_datum_arg_r9
-    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Type mismatch: unIData((B #61)) failed: expected I (integer), got major type 2 (bytestring)" source
 
 (* Round-11 Z2b gap cell (review R5 B3): a MAP binder read inside a
    performed paragraph answers Unknown (the classifier walks each
@@ -1880,7 +1882,7 @@ let t_r11_gap_mapK_in_para_outcomes _ =
      with O0 (same needle). See c67-r10-gap-mixed. *)
   assert_o0_o3_outcomes ~label:"c67-r11-gap-para"
     ~arg:(map_bytes_datum_r9 `True)
-    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Type mismatch: unIData((B #41)) failed: expected I (integer), got major type 2 (bytestring)" source
 
 (* ---------- Lane 34 round 12: review-R6 F1/F2 cells ---------- *)
 
@@ -2137,7 +2139,7 @@ let t_r12_gap_search_varying_outcomes _ =
   (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
      with O0 (same needle). See c67-r10-gap-mixed. *)
   assert_o0_o3_outcomes ~label:"c67-r12-gap-search" ~arg:unused_datum_arg_r9
-    ~o0:6 ~o3:6 ~needle0:"Expected bytestring constant" source
+    ~o0:6 ~o3:6 ~needle0:"Type mismatch: unBData((I 1)) failed: expected B (bytestring), got major type 0 (integer)" source
 
 let suite =
   "cbl67_binder_select_data" >::: [
@@ -2222,7 +2224,7 @@ let suite =
     "r11 Z1 paragraph nested MAP rebind faults like STAGE"
       >:: t_r11_para_nested_map_dead_faults;
     "r11 Z1 paragraph counter rebind faults like STAGE"
-      >:: t_r11_para_counter_dead_faults;
+      >:: t_r11_para_counter_value;
     "r11 Z1 singly-bound binder keeps MAP-OF fact"
       >:: t_r11_single_binder_keeps_fact;
     "r11 Z2a gap WS group item outcomes" >:: t_r11_gap_group_outcomes;
