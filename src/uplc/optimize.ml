@@ -6172,6 +6172,40 @@ let rec keeper_rename_pass term =
       (Constr (tag, fields'), reqs)
   | Var _ | Constant _ | Error | Builtin _ -> (term, [])
 
+(* A strict first argument can block beta reduction of every argument
+   that follows it. Remove a later, already evaluated argument by
+   walking back through the matching lambdas. Keep all earlier
+   applications in order and check every intervening binder for capture. *)
+let inline_curried term =
+  let rec walk t =
+    let t = map_opt_children walk t in
+    match t with
+    | Apply (f, a) when (match view f with Apply _ -> true | _ -> false) ->
+        let rec peel depth = function
+          | TLocated (loc, b) ->
+              Option.map (fun x -> TLocated (loc,x)) (peel depth b)
+          | Apply (g, x) ->
+              Option.map (fun h -> Apply (h,x)) (peel (depth+1) g)
+          | t -> descend depth t
+        and descend depth = function
+          | TLocated (loc, b) ->
+              Option.map (fun x -> TLocated (loc,x)) (descend depth b)
+          | Lambda ((Name _ as x), b) when depth > 0 && view a <> Var x ->
+              Option.map (fun r -> Lambda (x,r)) (descend (depth-1) b)
+          | Lambda ((Name _ as x), b) when depth = 0 ->
+              let ok = match view a with
+                | Var (Name _) -> subst_name_is_safe x a b
+                | Constant _ -> count_name_uses_capped 2 x b <= 1
+                | _ -> false in
+              if ok then Some (uplc_subst_name x a b) else None
+          | _ -> None
+        in
+        (match view a with
+         | Var (Name _) | Constant _ -> Option.value ~default:t (peel 0 f)
+         | _ -> t)
+    | _ -> t
+  in walk term
+
 (** Beta2, O3-only ([CABOL_DEBUG_UPLC_DISABLE] name ["beta2"]): one
     [beta_reduce] round plus [eliminate_dead_bindings_fixpoint] after the
     single-shot passes ([pv11list]) and before [cse], preceded by the
@@ -6789,6 +6823,7 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
     |> note_uplc_pass "o3-pv11list"
     |> timed ~round:0 "beta2" (gate "beta2" (guarded beta2_reduce))
     |> note_uplc_pass "o3-beta2"
+    |> timed ~round:0 "curried" (gate "beta2" (guarded inline_curried))
     |> timed ~round:0 "bool-folds" (gate "bool-folds" (guarded
          (Compact.bool_folds ~is_z:is_z_combinator ~uses:count_name_uses
             ~is_bool:(is_known_bool_condition []) ~spine:apply_spine
@@ -6814,6 +6849,9 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
                       (try_bool_case_delay_elision env)
                 | _ -> None)
            | _ -> None)))))
+    |> timed ~round:0 "booleans" (gate "pv11case" (gate "lazycase" (guarded
+         (Compact.booleans ~uses:count_name_uses ~spine:apply_spine ~is_if:is_ifthenelse_head
+            ~is_bool:(is_known_bool_condition [])))))
     |> timed ~round:0 "cse" (gate "cse" (guarded Cse.apply_cse)) (* CSE on the fully reduced term *)
     |> note_uplc_pass "o3-cse"
     |> timed ~round:0 "deadbind-cse" (guarded eliminate_dead_bindings_fixpoint)  (* Clean up after CSE *)

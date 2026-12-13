@@ -271,6 +271,37 @@ let dominated_width _ =
     (bind 1 (bs "aa") (Case (length 1 3, [guard 1 (mk_integer 7); Error]))))
 
 
+let decoded_pair _ =
+  let project op x = Apply (Force (Force (Builtin op)), un (var x)) in
+  let decode d =
+    bind 1 d @@ bind 2 (project SndPair 1) @@ bind 3 (project FstPair 1)
+      (Case (var 3, [Case (var 2, [lam 4 (lam 5 (Apply (Builtin UnIData, var 4)))])]))
+  in
+  (match both C.projections (Some 7) (decode (constr 0)) with
+   | Apply (Lambda (_,Case (_,[_])),_) -> ()
+   | _ -> assert_failure "expected one matched pair");
+  List.iter (fun d -> ignore (both C.projections None (decode d)))
+    [constr 1; Constant (Data (I Z.zero)); Constant (Data (Constr (Z.zero,[])))];
+  let distinct = bind 1 (constr 0) @@ bind 2 (constr 1) @@
+    bind 3 (project SndPair 1) @@ bind 4 (project FstPair 2) (var 4) in
+  ignore (both C.projections (Some 1) distinct)
+
+let width_limit _ =
+  let limit n body = Case (op LessThanInteger (mk_integer n)
+    (Apply (Builtin LengthOfByteString, var 1)), [body;Error]) in
+  let input n body = bind 1 (Constant (ByteString (Bytes.make n 'x'))) body in
+  let t n = input n (limit 3 (limit 4 (mk_integer 8))) in
+  assert_equal (input 3 (limit 3 (mk_integer 8))) (both C.projections (Some 8) (t 3));
+  ignore (both C.projections None (t 4));
+  ignore (both C.projections None (input 3 (limit 3 (limit 2 (mk_integer 8)))))
+
+let integer_sections _ =
+  let plus t = op AddInteger t (mk_integer 1) in
+  let bad = Apply (Builtin UnIData, Constant (Data (B Bytes.empty))) in
+  let t n = Case (mk_integer n, [plus (mk_integer 8);plus bad;plus Error;plus (mk_bool true)]) in
+  ignore (both C.prelude (Some 9) (t 0));
+  List.iter (fun n -> ignore (both C.prelude None (t n))) [1;2;3]
+
 let size_rescue _ =
   let bytes t =
     match Cabol_uplc.Flat_encode.encode_program (1,1,0) t with
@@ -341,6 +372,9 @@ let () = run_test_tt_main ("compact" >::: [
   "dominated" >:: dominated;
   "explicit tag error" >:: explicit_tag_error;
   "boolean folds" >:: bool_folds;
+  "decoded pair" >:: decoded_pair;
+  "width limit" >:: width_limit;
+  "integer sections stay partial" >:: integer_sections;
   "boolean decoder" >:: decoder_bool;
   "exact spine" >:: exact_spine;
   "coins" >:: coins;

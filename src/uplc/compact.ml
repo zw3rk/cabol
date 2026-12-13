@@ -123,9 +123,56 @@ let direct ~is_z ~uses ~subst t =
     | t -> map_children (go zs) t
   in go Names.empty t
 
+(* One integer constant and an unsaturated binary builtin form a closed
+   value. Move only these values to the prelude. In particular the
+   other operand stays under its original guards, evaluated exactly once. *)
+let share_integer_sections term =
+  let module Sections = Map.Make (struct type t = default_fun * Z.t let compare = compare end) in
+  let counts = ref Sections.empty in
+  (* External callers may have built the input with a separate supply. *)
+  let reserved = Hashtbl.create 64 in
+  let rec walk record = function
+    | (Lambda (Name (_,i),_) | Var (Name (_,i))) as t ->
+        Hashtbl.replace reserved i ();
+        map_children (walk record) t
+    | Apply (f, r) as t ->
+        let default () = map_children (walk record) t in
+        (match view f with
+         | Apply (op, l) ->
+             (match view op, view l, view r with
+              | Builtin ((EqualsInteger | AddInteger) as b), _, Constant (Integer n) ->
+                  record (b,n) default (fun x -> Apply (under f (fun _ -> Var x), walk record l))
+              | Builtin ((EqualsInteger | AddInteger) as b), Constant (Integer n), _ ->
+                  record (b,n) default (fun x -> Apply (under f (fun _ -> Var x), walk record r))
+              | _ -> default ())
+         | _ -> default ())
+    | t -> map_children (walk record) t
+  in
+  let count key default _ =
+    counts := Sections.update key (function None -> Some 1 | Some n -> Some (n+1)) !counts;
+    default ()
+  in
+  ignore (walk count term);
+  let rec fresh () =
+    match fresh_name "integer_section" with
+    | Name (_,i) when Hashtbl.mem reserved i -> fresh ()
+    | x -> x
+  in
+  (* Amortize the strict initializer across at least four sites. *)
+  let helpers = Sections.filter_map (fun _ uses ->
+    if uses >= 4 then Some (fresh ()) else None) !counts in
+  if Sections.is_empty helpers then term else
+    let replace key default use =
+      match Sections.find_opt key helpers with Some x -> use x | None -> default ()
+    in
+    Sections.fold (fun (b,n) x body ->
+      Apply (Lambda (x,body), Apply (Builtin b, Constant (Integer n))))
+      helpers (walk replace term)
+
 (* Only group closed definitions. In particular no initializer can refer
    to another binder in the group. Constr evaluates fields left to right. *)
 let prelude ?(closed_lambda = fun _ -> false) term =
+  let term = share_integer_sections term in
   (* Partial builtin applications introduced by CSE frequently sit
      between forced builtins and closed helpers. Keep the original
      left-to-right initializer order and stop at the first dependency. *)
@@ -159,6 +206,7 @@ type fact =
   | Fields of name * name
   | Tag of int option
   | Width of Z.t
+  | At_most of Z.t
   | Spine
   | Empty_after of int list
   | Unpacked of default_fun * name
@@ -270,6 +318,19 @@ let fuse_tag_guard unique env fn arg =
        | _ -> None)
   | _ -> None
 
+(* The two projections of the same decoded pair can bind their results
+   directly. The first still decodes the datum before the body runs. *)
+let projection op t =
+  match view t with
+  | Apply (f, a) ->
+      (match view f, view a with
+       | Force g, Apply (un, d) when view un = Builtin UnConstrData ->
+           (match view g, view d with
+            | Force b, Var x when view b = Builtin op -> Some (x,a)
+            | _ -> None)
+       | _ -> None)
+  | _ -> None
+
 let projections term =
   let unique = unique_binders term in
   let remember x fact env = if unique x then Env.add x fact env else env in
@@ -292,6 +353,16 @@ let projections term =
               | Some fused -> go env fused)
          | Lambda (x, b), Var y when unique x && unique y && x <> y ->
              under f (fun _ -> go (remember x (Alias y) env) b)
+         | Lambda (fs, b), Apply _ when unique fs &&
+             Option.is_some (projection SndPair a) ->
+             (match projection SndPair a, view b with
+              | Some (x, pair), Apply (g, tag) when unique x ->
+                  (match view g, projection FstPair tag with
+                   | Lambda (v, rest), Some (y, _) when x = y && unique v ->
+                       let arm = lambda g (lambda f rest) in
+                       select env (under a (fun _ -> pair)) [under b (fun _ -> arm)]
+                   | _ -> Apply (go env f, a))
+              | _ -> Apply (go env f, a))
          | Lambda (x, b), Apply (op, d) when unique x ->
              (match view op, view d with
               | Builtin ((UnBData | UnIData | UnListData | UnMapData | UnConstrData) as fn), Var y ->
@@ -312,6 +383,11 @@ let projections term =
                    | Builtin FstPair, Some (Fields (tag, _)) -> under f (fun _ -> Var tag)
                    | Builtin SndPair, Some (Fields (_, fs)) -> under f (fun _ -> Var fs)
                    | _ -> Apply (go env f, a))
+              | _ -> Apply (go env f, a))
+         | Apply (op, n), Var xs when view n = Constant (Integer Z.one) ->
+             (match view op, Env.find_opt xs env with
+              | Force b, Some (Cons (_, t)) when view b = Builtin DropList ->
+                  under f (fun _ -> Var t)
               | _ -> Apply (go env f, a))
          | Force op, Var xs ->
              (match view op, Env.find_opt xs env with
@@ -354,6 +430,15 @@ let projections term =
            would fault on negative or out-of-range tags, bypassing the
            caller's chosen error term. *)
         (match view cmp, view c with
+         | Apply (lt, n), Apply (len, bs)
+           when view lt = Builtin LessThanInteger && view len = Builtin LengthOfByteString ->
+             (match view n, view bs with
+              | Constant (Integer i), Var v when unique v ->
+                  (match Env.find_opt v env with
+                   | Some (At_most k) when Z.leq k i -> go env no
+                   | Some (Width k) -> go env (if Z.leq k i then no else yes)
+                   | _ -> Case (s, [go (remember v (At_most i) env) no; go env yes]))
+              | _ -> default ())
          | Apply (eq, x), Constant (Integer i)
            when view eq = Builtin EqualsInteger && Z.sign i >= 0 && Z.fits_int i ->
              (match view x with
@@ -411,7 +496,7 @@ let return_join ~uses ~boolean ~self node =
   match node with
   | Apply (fn, kfn) ->
       (match view fn, view kfn with
-       | Lambda (k, calls), Lambda (_,b)
+       | Lambda (k, calls), Lambda (v,b)
          when (match view b with
            | Apply (f,_) -> (match view f with Apply (r,_) -> view r = Var self | _ -> false)
            | _ -> false) ->
@@ -430,7 +515,17 @@ let return_join ~uses ~boolean ~self node =
            (try
               let arg = peel calls in
               if !count >= 2 && uses k calls = !count then
-                Apply (kfn, under fn (fun _ -> arg))
+                (* The guarded step has two lambdas. Applying self to
+                   an already bound tail only builds the second closure.
+                   A computed tail must stay after the argument. *)
+                let arg = under fn (fun _ -> arg) in
+                (match view b with
+                 | Apply (f, a) when view a = Var v && uses v f = 0 ->
+                     (match view f with
+                      | Apply (_, tl) when (match view tl with Var _ -> true | _ -> false) ->
+                          under kfn (fun _ -> under b (fun _ -> Apply (f,arg)))
+                      | _ -> Apply (kfn, arg))
+                 | _ -> Apply (kfn, arg))
               else node
             with Escape -> node)
        | _ -> node)
@@ -571,3 +666,82 @@ let joins ~spine ~is_if ~is_bool ~free term =
          | _ -> t)
     | _ -> t
   in visit term
+
+(* A Boolean decoder passed through a local function loses its static
+   type at the call. Recover it only at exact saturation. A continuation
+   parameter is Boolean only when every use is a direct Boolean call. *)
+let booleans ~uses ~spine ~is_if ~is_bool term =
+  let unique = unique_binders term in
+  let rec arity n t = match view t with
+    | Lambda (_, b) -> arity (n+1) b
+    | _ -> n,t
+  in
+  let known facts t =
+    match spine t with
+    | f, args ->
+        match view f with
+        | Var v -> Env.find_opt v facts = Some (List.length args)
+        | _ -> is_bool t
+  in
+  let all_calls facts k calls =
+    let exception Escape in
+    let rec visit = function
+      | Apply (op, a) when view op = Var k && known facts a -> visit a
+      | Var n when n = k -> raise Escape
+      | Lambda (_, b) | TLocated (_, b) | Force b | Delay b -> visit b
+      | Apply (f, x) -> visit f; visit x
+      | Case (s, arms) -> visit s; List.iter visit arms
+      | Constr (_, xs) -> List.iter visit xs
+      | _ -> ()
+    in
+    try visit calls; true with Escape -> false
+  in
+  (* A call common to both arms can take the selected argument.
+     Only cross a proven Boolean case: other cases may apply a selected
+     branch to fields. Neither argument is computed on the other arm. *)
+  let select facts test no yes =
+    let choose a b =
+      match view a, view b with
+      | Constant (Bool false), Constant (Bool true) -> test
+      | _ -> Case (test,[a;b])
+    in
+    if not (known facts test) then Case (test,[no;yes]) else
+      match view no, view yes with
+      | Apply (f,x), Apply (g,y) ->
+          (match view f, view g with
+           | Var a, Var b when a = b && unique a ->
+               Apply (f, choose (under no (fun _ -> x)) (under yes (fun _ -> y)))
+           | _ -> choose no yes)
+      | _ -> choose no yes
+  in
+  let rec go facts = function
+    | Apply (f,a) when (match view f with Lambda (k,_) -> unique k | _ -> false) ->
+        (match view f with
+         | Lambda (k, calls) ->
+             let inside = match view a with
+               | Lambda (p,_) when unique p && all_calls facts k calls ->
+                   Env.add p 0 facts
+               | _ -> facts
+             in
+             let a = go inside a in
+             let n, body = arity 0 a in
+             let scope =
+               if known inside body then Env.add k n facts else facts in
+             let calls = go scope calls in
+             (match view a, view calls with
+              | Lambda _, Apply (op,x) when view op = Var k && uses k x = 0 ->
+                  under f (fun _ -> under calls (fun _ -> Apply (a,x)))
+              | _ -> Apply (lambda f calls,a))
+         | _ -> assert false)
+    | Case (test,[no;yes]) ->
+        select facts (go facts test) (go facts no) (go facts yes)
+    | Force app as t ->
+        (match spine app with
+         | op, [test;yes;no] when is_if op && known facts test ->
+             (match view yes, view no with
+              | Delay y, Delay n -> select facts (go facts test)
+                  (under no (fun _ -> go facts n)) (under yes (fun _ -> go facts y))
+              | _ -> map_children (go facts) t)
+         | _ -> map_children (go facts) t)
+    | t -> map_children (go facts) t
+  in go Env.empty term

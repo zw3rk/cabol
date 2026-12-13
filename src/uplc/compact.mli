@@ -24,3 +24,10 @@ val joins :
   is_bool:(term -> bool) ->
   free:(term -> name list) ->
   term -> term
+
+val booleans :
+  uses:(name -> term -> int) ->
+  spine:(term -> term * term list) ->
+  is_if:(term -> bool) ->
+  is_bool:(term -> bool) ->
+  term -> term

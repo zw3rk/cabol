@@ -397,6 +397,21 @@ let test_ledger_collections _ =
   in
   check_accept ~label:"TxRedeemers/TxDatums folds" prog (ledger_ctx ())
 
+let test_find_index _ =
+  let at i = ebinop IR.Eq (evar "i") (eint i) in
+  let find pred result =
+    IR.EFindUnique
+      ({IR.find_coll = IR.TxRedeemers; find_elem = "e"; find_index = "i";
+        find_pred = pred; find_ty = IR.TInt; find_body = result}, fresh_sp ())
+  in
+  let run expr value = o3 (mini "find-index" (req_int "found" expr value eunit)) in
+  let by_value = ebinop IR.Eq (eproject (evar "e") 1) (edata_of_data red2_d) in
+  check_accept ~label:"index in predicate" (run (find (at 1) (eint 7)) 7) (ledger_ctx ());
+  check_accept ~label:"index in result" (run (find by_value (evar "i")) 1) (ledger_ctx ());
+  check_reject ~label:"no match" (run (find (at 2) (eint 7)) 7) (ledger_ctx ());
+  check_reject ~label:"multiple matches without index"
+    (run (find (ebinop IR.Eq (eint 1) (eint 1)) (eint 7)) 7) (ledger_ctx ())
+
 let test_etx_views_reject _ =
   (* Ledger-order guard: index 0 of datums is hash1, not hash2. *)
   let prog =
@@ -1052,6 +1067,7 @@ let suite =
          "lt-bool validation" >:: test_lt_bool_rejected;
          "etx views + ledger order" >:: test_etx_views;
          "ledger collections" >:: test_ledger_collections;
+         "unique search indexes" >:: test_find_index;
          "etx views reject (ledger order)" >:: test_etx_views_reject;
          "list ops" >:: test_list_ops;
          "list-at reject" >:: test_list_at_reject;

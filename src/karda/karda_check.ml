@@ -176,6 +176,7 @@ type cx = {
   spec_done : (string * (string * IR.ty)) list ref;
   spec_busy : string list ref;
   spec_counter : int ref;
+  share_reductions : bool;
 }
 
 let fresh cx base =
@@ -2365,7 +2366,7 @@ and elab_app ?(mt = false) cx f args sp : kv =
     substituted away (its body inlines at each use inside the spec).
     [Cardano_ir] therefore stays 100% first-order — no dynamic
     closures ever reach the backend. Calls whose arguments are not
-    all scalars (a ledger vector, [tx], whole collections) and
+    all scalars (a ledger vector or whole collections) and
     recursive higher-order calls (already being specialised) fall
     back to plain inlining, which is the same substitution without
     the named declaration. *)
@@ -2403,7 +2404,21 @@ and call_lambda ?(mt = false) cx ps body lsp args sp : kv =
         (match kv with KFn _ -> true | _ -> Option.is_some (scalar_of kv)))
       arg_kvs
   in
-  if not (has_cb && all_scalar_or_cb) then inline ()
+  (* A transaction view is a compile-time namespace. Numeric reductions
+     can share their loop by specializing the view away, with each
+     remaining scalar passed by value. Keep Boolean reductions inline:
+     passing their results through a function loses the local Boolean
+     proof and increases execution costs on short lists. *)
+  let reduction =
+    cx.share_reductions &&
+    (match body with [Derived (("+" | "*"), "/", _, _)] -> true | _ -> false) &&
+    List.exists (function KTx -> true | _ -> false) arg_kvs &&
+    List.exists (function KS _ -> true | _ -> false) arg_kvs &&
+    List.for_all (function
+      | KTx | KS (_, (IR.TInt | IR.TBytes | IR.THash28 | IR.THash32 | IR.TAssetName)) -> true
+      | _ -> false) arg_kvs
+  in
+  if not (reduction || (has_cb && all_scalar_or_cb)) then inline ()
   else begin
     (* The specialization key: callee span, callback spans and the
        scalar argument shapes. Distinct call sites with the same
@@ -2414,6 +2429,7 @@ and call_lambda ?(mt = false) cx ps body lsp args sp : kv =
     in
     let cb_key kv =
       match kv with
+      | KTx -> "tx"
       | KFn (_, _, csp) -> "cb" ^ span_key csp
       | KS (_, t) -> "s" ^ show_ty t
       | KCount _ -> "sint"
@@ -3406,7 +3422,8 @@ let new_cx globals =
     spec_fns = ref [];
     spec_done = ref [];
     spec_busy = ref [];
-    spec_counter = ref 0 }
+    spec_counter = ref 0;
+    share_reductions = false }
 
 (** Name a freshly built codec after the binding that introduces it. *)
 let name_codec n = function
@@ -3535,8 +3552,8 @@ let check_module (m : module_) : checked =
     added by this function as the first argument). The result is a Boolean
     [Cardano_ir] expression whose unique-index forms are in must-true
     position. *)
-let elab_logic (c : checked) (args : kv list) : IR.expr * IR.fn_decl list =
-  let cx = new_cx c.c_globals in
+let elab_logic ~share_reductions (c : checked) (args : kv list) : IR.expr * IR.fn_decl list =
+  let cx = { (new_cx c.c_globals) with share_reductions } in
   let ps, body, lsp = c.c_vspec.v_logic in
   let sp = c.c_vspec.v_span in
   let args = KTx :: args in
@@ -3589,7 +3606,8 @@ let elab_arm (c : checked) (shared : cx) (s : arm_spec) :
       spec_fns = shared.spec_fns;
       spec_done = shared.spec_done;
       spec_busy = shared.spec_busy;
-      spec_counter = shared.spec_counter }
+      spec_counter = shared.spec_counter;
+      share_reductions = shared.share_reductions }
   in
   let fns_before = !(cx.spec_fns) in
   let sp = s.a_span in
@@ -3691,8 +3709,8 @@ let elab_arm (c : checked) (shared : cx) (s : arm_spec) :
     [Cardano_ir.dispatch_arm] (each arm body is the prelude lets around
     an [ERequire] of the arm logic), together with the specialised
     [H__spec_<n>] declarations the arms emitted. *)
-let dispatch_arms (c : checked) : IR.dispatch_arm list * IR.fn_decl list =
-  let shared = new_cx c.c_globals in
+let dispatch_arms ~share_reductions (c : checked) : IR.dispatch_arm list * IR.fn_decl list =
+  let shared = { (new_cx c.c_globals) with share_reductions } in
   let arms, fns =
     List.fold_left
       (fun (arms, fns) (s : arm_spec) ->

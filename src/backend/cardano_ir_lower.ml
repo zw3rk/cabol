@@ -4295,18 +4295,24 @@ let lower_find_unique (lower : lower_fn) (ltv : ltv_fn) cx env sp
         :: (s.IR.find_index, (IR.TInt, Rep_native, fiv, []))
         :: env
       in
+      (* The position of a successful match and the traversal counter
+         are distinct. A predicate can inspect the latter even if the
+         result does not retain the former. Never skip a predicate or
+         stop counting after the first hit. *)
+      let retain = expr_mentions_var s.IR.find_index s.IR.find_body in
+      let count = retain || expr_mentions_var s.IR.find_index s.IR.find_pred in
+      let state xs cnt elem found index =
+        [xs; cnt; elem] @ (if retain then [found] else [])
+        @ (if count then [index] else [])
+      in
       let rec_step tl_term cnt_term fe_term fi_term =
-        bind_prim cx sp C.PAdd [ B.var sp iv; B.int sp 1 ] (fresh cx "i2")
-          (fun i2 ->
-            C.TApp
-              ( C.TVar self,
-                [
-                  B.var sp tl_term;
-                  cnt_term;
-                  fe_term;
-                  fi_term;
-                  B.var sp i2;
-                ] ))
+        let step next =
+          C.TApp (C.TVar self, state (B.var sp tl_term) cnt_term fe_term fi_term next)
+        in
+        if count then
+          bind_prim cx sp C.PAdd [ B.var sp iv; B.int sp 1 ] (fresh cx "i2")
+            (fun i2 -> step (B.var sp i2))
+        else step (B.int sp 0)
       in
       let walk =
         (if not cx.debug_labels then
@@ -4369,7 +4375,7 @@ let lower_find_unique (lower : lower_fn) (ltv : ltv_fn) cx env sp
                                    (B.var sp fev) (B.var sp fiv)))
                              (lower cx env_pred s.IR.find_pred kf)))))))
       in
-      let loop_fn = fix_app self [ xsv; cntv; fev; fiv; iv ] walk in
+      let loop_fn = fix_app self (state xsv cntv fev fiv iv) walk in
       let loopv = fresh cx "loop" in
       let kd0 = fresh cx "kd0" in
       let d0 = fresh cx "d0" in
@@ -4377,13 +4383,8 @@ let lower_find_unique (lower : lower_fn) (ltv : ltv_fn) cx env sp
         (B.let_ sp loopv loop_fn
            (C.TApp
               ( C.TVar loopv,
-                [
-                  B.var sp xs_list;
-                  B.int sp 0;
-                  B.var sp d0;
-                  B.int sp 0;
-                  B.int sp 0;
-                ] )))
+                state (B.var sp xs_list) (B.int sp 0) (B.var sp d0)
+                  (B.int sp 0) (B.int sp 0) )))
         (constr_data cx sp 0 [] kd0))
 
 (* ------------------------------------------------------------------ *)
@@ -6268,7 +6269,7 @@ let lower_data_kind (lower : lower_fn) (ltv : ltv_fn) cx env sp e k =
         (fresh cx "kind")
         (fun kv -> B.cont_app sp k [ B.var sp kv ]))
 
-let fence_extended cx sp ~lower jn ext closure =
+let fence_extended cx sp ~lower finish ext closure =
   with_constr_parts cx sp (B.var sp ext) (fun etag efields ->
       let fin_branch =
         take_fields cx sp efields 1 true (fun taken ->
@@ -6279,7 +6280,7 @@ let fence_extended cx sp ~lower jn ext closure =
                   (fresh cx "t") (fun t ->
                     let shift = if lower then C.PAdd else C.PSub in
                     let on_value v =
-                      B.cont_app sp jn [ B.bool sp true; B.var sp v ] in
+                      finish true (B.var sp v) in
                     match closure with
                     | `Offset delta ->
                         bind_prim cx sp shift [B.var sp t; B.var sp delta]
@@ -6292,7 +6293,7 @@ let fence_extended cx sp ~lower jn ext closure =
       in
       let infinite () =
         require_empty cx sp efields "cir: infinite bound has fields"
-          (B.cont_app sp jn [B.bool sp false; B.int sp 0])
+          (finish false (B.int sp 0))
       in
       if not (cx.guard_unwraps || cx.debug_labels) then
         (* Pillar 1E: [Case] over the extended tag (0/1/2). *)
@@ -6323,14 +6324,12 @@ let fence_extended cx sp ~lower jn ext closure =
     (Int: the CLOSED integral bound, [L] / [L + 1] for a lower bound and
     [U] / [U - 1] for an upper bound when the flag is open; [0] and unused
     when infinite). A non-0/1 closure flag or unknown extended tag is a
-    hard error. All outcomes jump to one [cirjoin_k_] join holding [inner]. *)
+    hard error. A native pair returns both values to one strict case,
+    keeping all bound checks ahead of [inner]. Debug and guarded paths
+    retain the explicit continuation. *)
 let bind_fence_side cx sp ~lower bound fin_var val_var inner =
-  let jn = fresh_join cx in
-  let fin = fresh cx "fin" in
-  let v = fresh cx "bv" in
-  B.letcont sp jn [ fin; v ]
-    (B.let_ sp fin_var (B.var sp fin) (B.let_ sp val_var (B.var sp v) inner))
-    (split_constr cx sp (B.var sp bound) 0 "cir: bad interval bound"
+  let decode finish =
+    split_constr cx sp (B.var sp bound) 0 "cir: bad interval bound"
        (fun bf ->
          take_fields cx sp bf 2 true (fun taken ->
              match taken with
@@ -6344,7 +6343,7 @@ let bind_fence_side cx sp ~lower bound fin_var val_var inner =
                            let delta = fresh cx "offset" in
                            B.let_ sp delta
                              (B.case_ sp (B.var sp ctag) [B.int sp 1; B.int sp 0])
-                             (fence_extended cx sp ~lower jn ext (`Offset delta))
+                             (fence_extended cx sp ~lower finish ext (`Offset delta))
                          else
                          (* closure tag must be 0 (open) or 1 (closed). *)
                          bind_prim cx sp C.PLte
@@ -6359,11 +6358,19 @@ let bind_fence_side cx sp ~lower bound fin_var val_var inner =
                                          [ B.var sp ctag; B.int sp 1 ]
                                          (fresh cx "isclosed")
                                          (fun is_closed ->
-                                           fence_extended cx sp ~lower jn ext
+                                           fence_extended cx sp ~lower finish ext
                                              (`Closed (B.var sp is_closed))))
                                       (cerr cx sp "cir: bad closure flag")))
                                (cerr cx sp "cir: bad closure flag"))))
-             | _ -> fail_l sp "CIR-E-LOWER" "bound drift")))
+             | _ -> fail_l sp "CIR-E-LOWER" "bound drift"))
+  in
+  if cx.guard_unwraps || cx.debug_labels then
+    let jn = fresh_join cx in
+    B.letcont sp jn [fin_var; val_var] inner
+      (decode (fun finite value -> B.cont_app sp jn [B.bool sp finite; value]))
+  else
+    B.case_ sp (decode (fun finite value -> B.constr sp 0 [B.bool sp finite; value]))
+      [lam_wrap [fin_var; val_var] inner]
 
 (** Exact Plutus V3 integral fence against the normalized bounds bound by
     the preamble ([cir_lo]/[cir_hi]): one native comparison behind one
