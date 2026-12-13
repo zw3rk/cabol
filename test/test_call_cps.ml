@@ -19,6 +19,9 @@ let rec contains_primop primop = function
       List.exists (contains_primop primop) args
   | Cps_ast.TSelect (term, _) -> contains_primop primop term
   | Cps_ast.THalt term -> contains_primop primop term
+  | Cps_ast.TConstr (_, fields) -> List.exists (contains_primop primop) fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      contains_primop primop scrutinee || List.exists (contains_primop primop) branches
   | _ -> false
 
 let rec count_primop primop = function
@@ -45,6 +48,11 @@ let rec count_primop primop = function
         0 args
   | Cps_ast.TSelect (term, _) -> count_primop primop term
   | Cps_ast.THalt term -> count_primop primop term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + count_primop primop arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      count_primop primop scrutinee
+      + List.fold_left (fun acc arg -> acc + count_primop primop arg) 0 branches
   | _ -> 0
 
 (* Every V3 program carries a preamble that validates the script purpose and
@@ -128,6 +136,9 @@ let rec takes_nonreader_maybe_path = function
   | Cps_ast.TContApp (_, args) -> List.exists takes_nonreader_maybe_path args
   | Cps_ast.TSelect (term, _) -> takes_nonreader_maybe_path term
   | Cps_ast.THalt term -> takes_nonreader_maybe_path term
+  | Cps_ast.TConstr (_, fields) -> List.exists takes_nonreader_maybe_path fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      takes_nonreader_maybe_path scrutinee || List.exists takes_nonreader_maybe_path branches
   | _ -> false
 
 (* Lane 95 r2 N2: the list-case-first dispatch compares the tag in
@@ -170,6 +181,11 @@ let rec count_builtin name = function
         0 args
   | Cps_ast.TSelect (term, _) -> count_builtin name term
   | Cps_ast.THalt term -> count_builtin name term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + count_builtin name arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      count_builtin name scrutinee
+      + List.fold_left (fun acc arg -> acc + count_builtin name arg) 0 branches
   | _ -> 0
 
 let rec count_if_with_literal_bool_condition expected = function
@@ -207,6 +223,11 @@ let rec count_if_with_literal_bool_condition expected = function
   | Cps_ast.TSelect (term, _) ->
       count_if_with_literal_bool_condition expected term
   | Cps_ast.THalt term -> count_if_with_literal_bool_condition expected term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + count_if_with_literal_bool_condition expected arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      count_if_with_literal_bool_condition expected scrutinee
+      + List.fold_left (fun acc arg -> acc + count_if_with_literal_bool_condition expected arg) 0 branches
   | _ -> 0
 
 let rec contains_if_then_error message = function
@@ -233,6 +254,9 @@ let rec contains_if_then_error message = function
       List.exists (contains_if_then_error message) args
   | Cps_ast.TSelect (term, _) -> contains_if_then_error message term
   | Cps_ast.THalt term -> contains_if_then_error message term
+  | Cps_ast.TConstr (_, fields) -> List.exists (contains_if_then_error message) fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      contains_if_then_error message scrutinee || List.exists (contains_if_then_error message) branches
   | _ -> false
 
 let rec count_let_binding name = function
@@ -261,6 +285,11 @@ let rec count_let_binding name = function
         0 args
   | Cps_ast.TSelect (term, _) -> count_let_binding name term
   | Cps_ast.THalt term -> count_let_binding name term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + count_let_binding name arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      count_let_binding name scrutinee
+      + List.fold_left (fun acc arg -> acc + count_let_binding name arg) 0 branches
   | _ -> 0
 
 let has_prefix prefix value =
@@ -296,6 +325,11 @@ let rec count_let_binding_prefix prefix = function
         0 args
   | Cps_ast.TSelect (term, _) -> count_let_binding_prefix prefix term
   | Cps_ast.THalt term -> count_let_binding_prefix prefix term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + count_let_binding_prefix prefix arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      count_let_binding_prefix prefix scrutinee
+      + List.fold_left (fun acc arg -> acc + count_let_binding_prefix prefix arg) 0 branches
   | _ -> 0
 
 let rec count_var_ref name = function
@@ -323,6 +357,11 @@ let rec count_var_ref name = function
         0 args
   | Cps_ast.TSelect (term, _) -> count_var_ref name term
   | Cps_ast.THalt term -> count_var_ref name term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + count_var_ref name arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      count_var_ref name scrutinee
+      + List.fold_left (fun acc arg -> acc + count_var_ref name arg) 0 branches
   | _ -> 0
 
 let rec count_app_callee_prefix prefix = function
@@ -357,6 +396,11 @@ let rec count_app_callee_prefix prefix = function
         0 args
   | Cps_ast.TSelect (term, _) -> count_app_callee_prefix prefix term
   | Cps_ast.THalt term -> count_app_callee_prefix prefix term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + count_app_callee_prefix prefix arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      count_app_callee_prefix prefix scrutinee
+      + List.fold_left (fun acc arg -> acc + count_app_callee_prefix prefix arg) 0 branches
   | _ -> 0
 
 let rec count_letcont_prefix prefix = function
@@ -385,6 +429,11 @@ let rec count_letcont_prefix prefix = function
         0 args
   | Cps_ast.TSelect (term, _) -> count_letcont_prefix prefix term
   | Cps_ast.THalt term -> count_letcont_prefix prefix term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + count_letcont_prefix prefix arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      count_letcont_prefix prefix scrutinee
+      + List.fold_left (fun acc arg -> acc + count_letcont_prefix prefix arg) 0 branches
   | _ -> 0
 
 let rec count_letcont_param_prefix prefix = function
@@ -417,6 +466,11 @@ let rec count_letcont_param_prefix prefix = function
         0 args
   | Cps_ast.TSelect (term, _) -> count_letcont_param_prefix prefix term
   | Cps_ast.THalt term -> count_letcont_param_prefix prefix term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + count_letcont_param_prefix prefix arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      count_letcont_param_prefix prefix scrutinee
+      + List.fold_left (fun acc arg -> acc + count_letcont_param_prefix prefix arg) 0 branches
   | _ -> 0
 
 let string_of_int_list xs =
@@ -448,6 +502,9 @@ let rec contains_pbdata_wrapping_select = function
       List.exists contains_pbdata_wrapping_select args
   | Cps_ast.TSelect (term, _) -> contains_pbdata_wrapping_select term
   | Cps_ast.THalt term -> contains_pbdata_wrapping_select term
+  | Cps_ast.TConstr (_, fields) -> List.exists contains_pbdata_wrapping_select fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      contains_pbdata_wrapping_select scrutinee || List.exists contains_pbdata_wrapping_select branches
   | _ -> false
 
 let rec contains_pbdata_wrapping_literal = function
@@ -482,6 +539,9 @@ let rec contains_pbdata_wrapping_literal = function
       List.exists contains_pbdata_wrapping_literal args
   | Cps_ast.TSelect (term, _) -> contains_pbdata_wrapping_literal term
   | Cps_ast.THalt term -> contains_pbdata_wrapping_literal term
+  | Cps_ast.TConstr (_, fields) -> List.exists contains_pbdata_wrapping_literal fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      contains_pbdata_wrapping_literal scrutinee || List.exists contains_pbdata_wrapping_literal branches
   | _ -> false
 
 let test_call_sha256_cps _ =
@@ -518,6 +578,9 @@ END CONTRACT test-sha256.
         | Cps_ast.TLet (_, e1, e2) -> contains_sha256 e1 || contains_sha256 e2
         | Cps_ast.TLetCont (_, _, e1, e2) -> contains_sha256 e1 || contains_sha256 e2
         | Cps_ast.TIf (_, t, f) -> contains_sha256 t || contains_sha256 f
+        | Cps_ast.TConstr (_, fields) -> List.exists contains_sha256 fields
+        | Cps_ast.TCase (scrutinee, branches) ->
+            contains_sha256 scrutinee || List.exists contains_sha256 branches
         | _ -> false
       in
       let located term = Cps_ast.TLocated (prog.environment.loc, term) in
@@ -570,6 +633,9 @@ END CONTRACT test-blake2b.
         | Cps_ast.TLet (_, e1, e2) -> contains_blake2b e1 || contains_blake2b e2
         | Cps_ast.TLetCont (_, _, e1, e2) -> contains_blake2b e1 || contains_blake2b e2
         | Cps_ast.TIf (_, t, f) -> contains_blake2b t || contains_blake2b f
+        | Cps_ast.TConstr (_, fields) -> List.exists contains_blake2b fields
+        | Cps_ast.TCase (scrutinee, branches) ->
+            contains_blake2b scrutinee || List.exists contains_blake2b branches
         | _ -> false
       in
       let located term = Cps_ast.TLocated (prog.environment.loc, term) in
@@ -627,6 +693,9 @@ END CONTRACT test-time.
         | Cps_ast.TLet (_, e1, e2) -> contains_time_select e1 || contains_time_select e2
         | Cps_ast.TLetCont (_, _, e1, e2) -> contains_time_select e1 || contains_time_select e2
         | Cps_ast.TIf (_, t, f) -> contains_time_select t || contains_time_select f
+        | Cps_ast.TConstr (_, fields) -> List.exists contains_time_select fields
+        | Cps_ast.TCase (scrutinee, branches) ->
+            contains_time_select scrutinee || List.exists contains_time_select branches
         | _ -> false
       in
       let located term = Cps_ast.TLocated (prog.environment.loc, term) in
@@ -744,6 +813,9 @@ END CONTRACT test-assert-because.
         | Cps_ast.TContApp (_, args) -> List.exists contains_reason args
         | Cps_ast.TSelect (term, _) -> contains_reason term
         | Cps_ast.THalt term -> contains_reason term
+        | Cps_ast.TConstr (_, fields) -> List.exists contains_reason fields
+        | Cps_ast.TCase (scrutinee, branches) ->
+            contains_reason scrutinee || List.exists contains_reason branches
         | _ -> false
       in
       let located term = Cps_ast.TLocated (prog.environment.loc, term) in
@@ -815,6 +887,9 @@ END CONTRACT test-serialise-data.
             List.exists contains_serialise_data args
         | Cps_ast.TSelect (term, _) -> contains_serialise_data term
         | Cps_ast.THalt term -> contains_serialise_data term
+        | Cps_ast.TConstr (_, fields) -> List.exists contains_serialise_data fields
+        | Cps_ast.TCase (scrutinee, branches) ->
+            contains_serialise_data scrutinee || List.exists contains_serialise_data branches
         | _ -> false
       in
       let located term = Cps_ast.TLocated (prog.environment.loc, term) in
@@ -887,6 +962,9 @@ END CONTRACT test-index-bytestring.
             List.exists contains_index_bytestring args
         | Cps_ast.TSelect (term, _) -> contains_index_bytestring term
         | Cps_ast.THalt term -> contains_index_bytestring term
+        | Cps_ast.TConstr (_, fields) -> List.exists contains_index_bytestring fields
+        | Cps_ast.TCase (scrutinee, branches) ->
+            contains_index_bytestring scrutinee || List.exists contains_index_bytestring branches
         | _ -> false
       in
       let located term = Cps_ast.TLocated (prog.environment.loc, term) in
@@ -970,6 +1048,9 @@ END CONTRACT test-less-than-equals-bytestring.
         | Cps_ast.TSelect (term, _) ->
             contains_less_than_equals_bytestring term
         | Cps_ast.THalt term -> contains_less_than_equals_bytestring term
+        | Cps_ast.TConstr (_, fields) -> List.exists contains_less_than_equals_bytestring fields
+        | Cps_ast.TCase (scrutinee, branches) ->
+            contains_less_than_equals_bytestring scrutinee || List.exists contains_less_than_equals_bytestring branches
         | _ -> false
       in
       let located term = Cps_ast.TLocated (prog.environment.loc, term) in
@@ -7949,6 +8030,9 @@ let rec vc_contains_terror msg = function
       List.exists (vc_contains_terror msg) args
   | Cps_ast.TSelect (term, _) -> vc_contains_terror msg term
   | Cps_ast.THalt term -> vc_contains_terror msg term
+  | Cps_ast.TConstr (_, fields) -> List.exists (vc_contains_terror msg) fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      vc_contains_terror msg scrutinee || List.exists (vc_contains_terror msg) branches
   | _ -> false
 
 (** Assert that [code] transforms to a Located error with exactly
@@ -9631,6 +9715,11 @@ let rec ic_count_var_use name = function
       List.fold_left (fun acc arg -> acc + ic_count_var_use name arg) 0 args
   | Cps_ast.TSelect (term, _) -> ic_count_var_use name term
   | Cps_ast.THalt term -> ic_count_var_use name term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + ic_count_var_use name arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      ic_count_var_use name scrutinee
+      + List.fold_left (fun acc arg -> acc + ic_count_var_use name arg) 0 branches
   | _ -> 0
 
 (* The RETURNING-binding delta: a CALL must add exactly one binding
@@ -9658,6 +9747,11 @@ let rec ic_count_bindings name = function
       List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 args
   | Cps_ast.TSelect (term, _) -> ic_count_bindings name term
   | Cps_ast.THalt term -> ic_count_bindings name term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      ic_count_bindings name scrutinee
+      + List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 branches
   | _ -> 0
 
 let ic_assert_returning_bound_once ~label ~with_calls ~without_calls var =
@@ -9683,7 +9777,21 @@ let assert_credential_result program =
     | IR.ELet (_, IR.TOpaqueData,
                (IR.EScriptInfoArg (IR.SIRewardCred, _) |
                 IR.EBinop (IR.ConstrData, _, _, _)), _, _) -> true
-    | IR.ELet (_, _, _, body, _) -> check body
+    | IR.ELet (_, _, bound, body, _) -> check bound || check body
+    | IR.EDispatch (arms, _) ->
+        List.exists (fun arm -> check arm.IR.dispatch_body) arms
+    | IR.EIf (_, then_branch, else_branch, _) ->
+        check then_branch || check else_branch
+    | IR.EMatchVariant (scrutinee, arms, _) ->
+        check scrutinee
+        || List.exists (fun arm -> check arm.IR.arm_body) arms
+    | IR.EMakeVariant (_, _, fields, _) -> List.exists check fields
+    | IR.EProject (term, _, _) -> check term
+    | IR.ECall (_, args, _) -> List.exists check args
+    | IR.EUnop (_, term, _) -> check term
+    | IR.EBinop (_, left, right, _) -> check left || check right
+    | IR.ETernop (_, a, b, c, _) -> check a || check b || check c
+    | IR.EListCons (head, tail, _) -> check head || check tail
     | _ -> false
   in
   match Cabol_cir.lower_program program with
@@ -13756,10 +13864,10 @@ let test_sp_applied_instance_is_one_binder _ =
   match sp_compile ~sidecar_text:sp_fee_42 sp_fee_lock_source with
   | Sp_compiled (arts, _) ->
       let text = arts.Cabol_backend.Backend_artifacts.uplc_text in
-      let prefix = "(program 1.1.0\n(lam ctx" in
+      let prefix = "(program 1.1.0\n(lam cir_ctx_1" in
       assert_bool
         (Printf.sprintf
-           "applied instance should start with the ctx binder only; got: %s"
+           "applied instance should start with the cir_ctx_1 binder only; got: %s"
            (String.sub text 0 (min 80 (String.length text))))
         (String.length text >= String.length prefix
          && String.sub text 0 (String.length prefix) = prefix);

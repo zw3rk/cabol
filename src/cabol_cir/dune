@@ -1,5 +1,5 @@
 (library
  (name cabol_cir)
  (public_name cabol.cir)
- (modules cabol_cir)
+ (modules cabol_cir call_diagnostics)
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc zarith))

@@ -3875,7 +3875,7 @@ let require_scriptinfo_name_purpose (env : env) (name : string)
       match ctx.prog.identification.node.script_purpose with
       | Named _ when owner = lowering_purpose ctx -> ()
       | Named _ ->
-          fallback loc
+          Call_diagnostics.raise_located loc
             (Printf.sprintf
                "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
                 ScriptInfo); %s ScriptInfo carries no %s"
@@ -3916,7 +3916,7 @@ let ic_require_own_identity_purpose (ctx : ctx) (loc : Ast.loc)
   match purpose with
   | Spending | Minting | Rewarding -> ()
   | Certifying | Voting | Proposing ->
-      fallback loc
+      Call_diagnostics.raise_located loc
         (Printf.sprintf
            "%s requires a purpose whose ScriptInfo carries the running \
             script's own credential (SPENDING, MINTING or REWARDING); \
@@ -3928,7 +3928,7 @@ let xr_require_rewarding (ctx : ctx) (loc : Ast.loc) (form_name : string) :
   match lowering_purpose ctx with
   | Rewarding -> ()
   | other ->
-      fallback loc
+      Call_diagnostics.raise_located loc
         (Printf.sprintf
            "%s requires SCRIPT-PURPOSE. REWARDING. (the stake credential \
             exists only in Rewarding ScriptInfo); %s ScriptInfo carries \
@@ -3967,7 +3967,7 @@ let ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
           then select_value ctx name sp loc
           else if up = "CURRENT-POLICY-ID" then
             { oexpr = IR.EUnop (IR.UnBData, IR.EScriptSubject sp, sp);
-              oty = IR.THash28; oscale = 0 }
+              oty = IR.TBytes; oscale = 0 }
           else if up = "CURRENT-PROPOSAL" then
             { oexpr = IR.EScriptInfoArg (IR.SIProposal, sp); oty = IR.TOpaqueData; oscale = 0 }
           else if up = "CURRENT-CERTIFICATE" then
@@ -4499,7 +4499,7 @@ let own_script_hash_oval (ctx : ctx) (sp : IR.span) : oval =
   match lowering_purpose ctx with
   | Minting ->
       { oexpr = IR.EUnop (IR.UnBData, IR.EScriptSubject sp, sp);
-        oty = IR.THash28; oscale = 0 }
+        oty = IR.TBytes; oscale = 0 }
   | Rewarding ->
       let cv = fresh "owncred" in
       let fields =
@@ -4517,12 +4517,12 @@ let own_script_hash_oval (ctx : ctx) (sp : IR.span) : oval =
                         IR.EInt (Z.one, sp), sp),
              IR.EUnop (IR.UnBData, payload, sp),
              IR.EReject
-               (IR.THash28,
+               (IR.TBytes,
                 "I-C: the running validator's own credential is not a \
                  ScriptCredential (fail-closed)", sp),
              sp), sp)
       in
-      { oexpr = e; oty = IR.THash28; oscale = 0 }
+      { oexpr = e; oty = IR.TBytes; oscale = 0 }
   | Spending | Certifying | Voting | Proposing ->
       { oexpr = IR.EOwnScriptHash sp; oty = IR.THash28; oscale = 0 }
 
@@ -6056,7 +6056,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       (match lowering_purpose env.ctx with
        | Spending -> ()
        | other ->
-           fallback loc
+           Call_diagnostics.raise_located loc
              (Printf.sprintf
                 "count-tx-inputs-at-own-address requires SCRIPT-PURPOSE. \
                  SPENDING. (the own address resolves from the spent \
@@ -11740,6 +11740,18 @@ and perform_until_ss (env : env) (result_ty : IR.ty)
 and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
+  (* CALLs whose result is intrinsically Data: a RETURNING variable
+     holds the raw Data so later Data consumers see it directly,
+     instead of a bytes conversion that faults on Constr/Map/List
+     payloads. *)
+  let data_bound_call up =
+    match up with
+    | "OWN-SCRIPT-CREDENTIAL" | "REWARD-CREDENTIAL"
+    | "DATA-CONSTR-FIELD-DATA" | "READ-OUTPUT-DATUM"
+    | "READ-INPUT-DATUM-FIELD-DATA" | "READ-OUTPUT-DATUM-FIELD-DATA"
+    | "READ-REFERENCE-INPUT-DATUM-FIELD-DATA" | "MAP-VALUE-OF-KEY" -> true
+    | _ -> false
+  in
   match c.call_target with
   | CallIdentifier id -> (
       (* Evaluate the target once. A candidate can be inadmissible
@@ -11772,7 +11784,7 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
       in
       let exception Rest of exn in
       let continuation e =
-        try cont e with (Fallback _ | Cabol_cps.Transform_error.Error _) as exn -> raise (Rest exn)
+        try cont e with (Fallback _ | Call_diagnostics.Refusal _ | Cabol_cps.Transform_error.Error _) as exn -> raise (Rest exn)
       in
       let candidate name next =
         let branch =
@@ -11785,6 +11797,7 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
           | Cabol_cps.Transform_error.Error (Cabol_cps.Transform_error.InvalidCallUsage _) -> None
           | Cabol_cps.Transform_error.Error (Cabol_cps.Transform_error.Located (_, msg))
             when String.starts_with ~prefix:"Invalid CALL usage:" msg -> None
+          | Call_diagnostics.Refusal _ -> None
           | Fallback _ -> None
         in
         match branch with
@@ -11799,6 +11812,7 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
   | CallLiteral name -> (
       let up = upper name in
       let using_params = c.using_params and returning = c.returning in
+      Call_diagnostics.check_call ~loc ~name ~using_params ~returning;
       (* The seven string/unit builtins name their exact usage on refusal
          (H5): wrong operand count or a missing RETURNING variable is an
          [InvalidCallUsage], never a silent tolerance. *)
@@ -11850,13 +11864,13 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
         let v = intrinsic_value env name c.using_params loc in
         match c.returning with
         | Some dest
-          when (up = "OWN-SCRIPT-CREDENTIAL" || up = "REWARD-CREDENTIAL")
+          when data_bound_call up && v.oty = IR.TOpaqueData
                && find_ws env.ctx dest <> None ->
             (* Data-bound results (legacy [mark_data_bound]): the
-               RETURNING variable holds the raw Credential Data, so
-               later reads feed Data consumers (credential equality,
-               withdrawal-at-credential) without a bytes re-wrap that
-               would fault on a Constr payload. *)
+               RETURNING variable holds the raw Data, so later reads
+               feed Data consumers (credential equality,
+               withdrawal-at-credential, datum-field reads) without a
+               bytes re-wrap that would fault on a Constr payload. *)
             bind_or_inline env dest IR.TOpaqueData 0 v.oexpr sp cont
         | Some dest -> assign_ss env (OpIdentifier dest) v loc cont
         | None ->
@@ -12526,7 +12540,10 @@ let checked_program ?source_path prog =
     (try
        check_select_utxo_literals prog;
        lower_unlocked ?source_path prog
-     with Fallback f -> Error [ to_diag f ]))
+     with
+     | Call_diagnostics.Refusal (loc, msg) ->
+         Cabol_cps.Transform_error.raise_located (Some loc) msg
+     | Fallback f -> Error [ to_diag f ]))
 
 let with_source_diagnostics f =
   try f () with Cabol_cps.Transform_error.Error e -> Error (source_diagnostics e)
