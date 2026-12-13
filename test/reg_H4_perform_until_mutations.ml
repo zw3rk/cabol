@@ -38,21 +38,41 @@ let rec fold_term f acc term =
   | TValue _ | TVar _ | TError _ -> acc
 
 let self_call_args cps =
-  (* DEF-B-09: the fix-combinator self binder is fresh_var'd now, so
-     match any self-prefixed binder instead of the literal name. *)
+  (* The range loop binds a fresh self parameter. *)
   fold_term
     (fun acc term ->
       match strip term with
       | TApp (fn, args) -> (
           match strip fn with
-          | TVar v when String.length v >= 4 && String.sub v 0 4 = "self" ->
+          | TVar v when String.starts_with ~prefix:"cir_self_" v ->
               args :: acc
           | _ -> acc)
       | _ -> acc)
     [] cps.body
 
-let arg_is_var name term =
-  match strip term with TVar v -> String.equal v name | _ -> false
+(* Follow the continuation arguments back to the SET literal. The
+   loop counter is also a variable but cannot satisfy this check. *)
+let receives_set cps term =
+  let bindings = fold_term (fun acc t -> match t with
+    | TLetCont (k, [v], _, _) -> (v, k) :: acc
+    | _ -> acc) [] cps.body in
+  let lets = fold_term (fun acc t -> match t with
+    | TLet (v, rhs, _) -> (v, rhs) :: acc
+    | _ -> acc) [] cps.body in
+  let rec reaches seen t =
+    match strip t with
+    | TValue (VByteString b) -> Bytes.equal b (Bytes.of_string "Y")
+    | TVar v when not (List.mem v seen) ->
+        (match List.assoc_opt v lets, List.assoc_opt v bindings with
+         | Some rhs, _ -> reaches (v :: seen) rhs
+         | None, None -> false
+         | None, Some k ->
+             fold_term (fun found t -> found || match t with
+               | TContApp (target, [x]) when target = k -> reaches (v :: seen) x
+               | _ -> false) false cps.body)
+    | _ -> false
+  in
+  reaches [] term
 
 let arg_is_unit term =
   match strip term with TValue VUnit -> true | _ -> false
@@ -199,7 +219,7 @@ let test_h4_set_88_threads_parent_and_compiles _ =
   assert_bool
     "SET IS-OK TO TRUE must pass parent WS-FLAG as a loop accumulator \
      (pre-fix collected SetCondition as acc and recursed with unit)"
-    (List.exists (fun args -> List.exists (arg_is_var "WS-FLAG") args) calls);
+    (List.exists (function [_index; acc] -> receives_set cps acc | _ -> false) calls);
   assert_bool
     "must not recurse with only unit (that DCE's the SET and never terminates)"
     (not
