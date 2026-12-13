@@ -405,18 +405,8 @@ let compile_uplc ~optimization source_name source =
            (String.concat "; "
               (List.map Backend.Diagnostic.to_string outcome.diagnostics))))
 
-(* Review probes and round-2 probes that must compile exactly as at
-   base: byte-identical UPLC at -O1 (pinned against the base-compiler
-   artifact) and compiling at default too.
-   Lane 48 (purpose-shape parity): the snapshots were re-pinned with
-   the Spending preamble's TxOutRef payload check in place. The delta
-   is uniform across all four probes (+680 normalized tokens: the
-   shared gate prefix; same binder roles, shifted fresh counters) and
-   the suite's structural probe asserts (map/search/correspondence
-   counts and shapes) still pass, so the probe lowerings themselves
-   are unchanged. A checks-off comparison cannot reuse these
-   snapshots: --unchecked=ledger-context also strips the old ledger
-   walks the base artifact contains. *)
+(* The O1 pins use the Cardano IR compiler. Check exact output as
+   well as Flat equivalence under continuation-name replay. *)
 let assert_compiles_as_base source_name =
   let source = read_fixture (source_name ^ ".cabal") in
   let compile () =
