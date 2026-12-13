@@ -21,13 +21,12 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-FLAGS.
-          05 WS-CURRENT-SLOT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VALID-FROM   PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
        01 SCRIPT-CONTEXT.
        05 VESTING-TRANSACTION.
-          10 TX-INFO.
-             15 CURRENT-SLOT   PIC S9(18) USAGE COMP-5.
+          10 FILLER         PIC X(1).
       *
        05 VESTING-REDEEMER.
           10 ACTION            PIC X(6).
@@ -47,20 +46,27 @@
        PROCEDURE DIVISION.
        VALIDATE-VESTING.
       *
-           MOVE CURRENT-SLOT TO WS-CURRENT-SLOT.
-      *
-      *    After deadline: only the beneficiary's claim is allowed.
-      *    Before deadline: only the owner's cancel is allowed.
-           IF WS-CURRENT-SLOT >= DEADLINE
-              VALIDATE SIGNATURE OF BENEFICIARY-PKH
+      *    V3 supplies an interval, not a current slot. The entire
+      *    interval must be on the correct side of the deadline.
+           MOVE FUNCTION TX-VALID-FROM() TO WS-VALID-FROM.
+           IF WS-VALID-FROM >= DEADLINE
+              IF CLAIM-ACTION
+                 VALIDATE SIGNATURE OF BENEFICIARY-PKH
+              ELSE
+                 REJECT BECAUSE "Expected a claim after deadline"
+              END-IF
            ELSE
               IF CANCEL-ACTION
-                 VALIDATE SIGNATURE OF OWNER-PKH
+                 IF FUNCTION TX-VALID-TO() < DEADLINE
+                    VALIDATE SIGNATURE OF OWNER-PKH
+                 ELSE
+                    REJECT BECAUSE "Cancellation reaches deadline"
+                 END-IF
               ELSE
                  REJECT BECAUSE "Cannot claim before deadline"
               END-IF
            END-IF.
-      *
+
            ACCEPT.
       *
        END CONTRACT VESTING-WITH-COPYBOOKS.

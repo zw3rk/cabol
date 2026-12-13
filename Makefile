@@ -1663,7 +1663,7 @@ compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC
 .PHONY: test-cabol-cir-features test-cabol-cir test-cabol-cir-parity
 test-cabol-cir-features: ## Exercise CABOL Cardano IR constructs through the CLI and pinned evaluator
 	@timeout 900 dune build -j 1 src/cabol.exe
-	@set -e; for feature in math prim exits control arrays tables inspect fixed inline sums geq bytes until data bls access optional; do \
+	@set -e; for feature in math prim exits control arrays tables inspect fixed inline sums geq bytes until data bls access optional blank calls refs controls basic deep; do \
 		echo "Checking Cardano IR $$feature"; \
 		timeout 620 python3 -B "scripts/test/test_cir_$$feature.py"; \
 	done

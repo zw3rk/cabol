@@ -11,11 +11,7 @@ with crafted datum/redeemer values, so accept and reject verdicts
 must agree on both routes. Ambiguous and unknown bare conditions
 must stay compile-time refusals on both routes.
 
-The seven corpus contracts whose only CIR refusal was the empty
-LINKAGE name are also compiled on both routes: six must lower on
-cardano-ir outright; marketplace_listing_cip68 must get past its
-bare ACTION-* conditions and may only refuse on the ROYALTY-BPS
-read through its SELECT REFERENCE-INPUT record (a separate slice).
+All seven affected contracts must compile on both routes.
 
 Run:
   timeout 600 python3 scripts/test/test_cir_blank.py
@@ -24,20 +20,19 @@ Run:
 from __future__ import annotations
 
 import argparse
-import os
 import pathlib
-import shutil
 import subprocess
 import sys
 import tempfile
+
+
+from test_cabol_cir_parity import classify_eval, resolve_cli, resolve_pluc
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "comparison" / "v3-bench"))
 sys.path.insert(0, str(REPO / "scripts"))
 import vectors as V  # noqa: E402
 from cost import contexts as C  # noqa: E402
-
-PINNED_PLUC = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
 
 HEADER = """       IDENTIFICATION DIVISION.
        CONTRACT-ID. CIR-BLANK-TEST.
@@ -148,18 +143,17 @@ def compile_one(cabol, backend, src, out, extra=()):
 
 def pluc_verdict(pluc, uplc, arg):
     ev = run([pluc, "--timeout", "30", str(uplc), "--arg", arg], timeout=90)
-    return "accept" if ev.returncode == 0 else (
-        "reject" if ev.returncode == 6 else f"pluc-rc{ev.returncode}")
+    return classify_eval(ev.returncode, ev.stdout).lower()
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cabol", default=str(REPO / "_build/default/src/cabol.exe"))
-    ap.add_argument("--pluc", default=os.environ.get("CABOL_PLUC") or PINNED_PLUC)
+    ap.add_argument("--cabol")
+    ap.add_argument("--pluc")
     args = ap.parse_args()
-    pluc = args.pluc if pathlib.Path(args.pluc).exists() else shutil.which("pluc")
-    cabol = pathlib.Path(args.cabol)
-    if not cabol.exists() or not pluc:
+    pluc = resolve_pluc(args.pluc)
+    cabol = resolve_cli(args.cabol)
+    if not cabol or not pluc:
         print(f"FAIL cabol={cabol} pluc={pluc}")
         return 1
 
@@ -211,21 +205,13 @@ def main():
                 ok = out is None and (backend == "legacy-cps" or needle in comp_text)
                 check(f"{name}-{backend}-refused", ok)
 
-        # The seven corpus contracts: the empty LINKAGE-name refusal
-        # is gone on cardano-ir; cip68 may only refuse later, on its
-        # selected reference-input read.
         for name in CORPUS:
             src = REPO / "test" / "contracts" / f"{name}.cabol"
             legacy, _ = compile_one(
                 cabol, "legacy-cps", src, work / f"{name}.legacy.uplc")
-            cir, cir_text = compile_one(
+            cir, _ = compile_one(
                 cabol, "cardano-ir", src, work / f"{name}.cir.uplc")
-            empty_refusal = "unresolved LINKAGE name  " in cir_text
-            if name == "marketplace_listing_cip68":
-                ok = (legacy is not None and cir is None and not empty_refusal
-                      and "LINKAGE ROYALTY-BPS outside" in cir_text)
-            else:
-                ok = legacy is not None and cir is not None and not empty_refusal
+            ok = legacy is not None and cir is not None
             check(f"corpus-{name}", ok,
                   f"legacy={'ok' if legacy else 'fail'} "
                   f"cir={'ok' if cir else 'fallback'}")

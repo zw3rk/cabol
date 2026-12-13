@@ -14,9 +14,8 @@
       fallback iff it is nonempty, every code is [fallback_code], and
       no message wraps an internal validation failure. Anything else
       is a distinct [Cir_other_error] outcome and fails the sweep;
-    - all legacy-accepted corpus units must now lower, including units
-      with no runtime battery. The wider contract tests may still refuse
-      unsupported constructs explicitly;
+    - every source in the contract and corpus trees must lower.
+      A fallback now fails either sweep even if classified correctly;
     - everything else must lower and pass [Cardano_ir.validate]
       (a lowered-but-invalid program fails the sweep);
     - a parse failure fails the sweep: with the CLI copybook path the
@@ -157,7 +156,7 @@ let classify file : outcome =
                    (diag_summary diags)))
       | Error diags -> classify_cir legacy (Error diags))
 
-let sweep ?(require_lowered = false) label files : unit =
+let sweep ~min_sources label files : unit =
   let counts = ref (0, 0, 0, 0, 0, 0, 0) in
   let bad = ref [] in
   let fallback_index = ref [] in
@@ -249,14 +248,12 @@ let sweep ?(require_lowered = false) label files : unit =
           lowered IR):\n%s"
          label (String.concat "\n" bad_msgs))
     [] bad_msgs;
-  if require_lowered then begin
-    assert_equal ~msg:(label ^ ": fallback on legacy-accepted corpus source")
-      ~printer:string_of_int 0 n_fallback;
-    assert_bool (Printf.sprintf "%s: only %d corpus sources found" label total)
-      (total >= 155);
-    assert_equal ~msg:(label ^ ": every corpus source must lower and validate")
-      ~printer:string_of_int total n_lowered
-  end
+  assert_equal ~msg:(label ^ ": unexpected fallback on legacy-accepted source")
+    ~printer:string_of_int 0 n_fallback;
+  assert_bool (Printf.sprintf "%s: only %d sources found" label total)
+    (total >= min_sources);
+  assert_equal ~msg:(label ^ ": every source must lower and validate")
+    ~printer:string_of_int total n_lowered
 
 let test_bench_lower _ctx =
   let label = "comparison/v3-bench/contracts/cabol" in
@@ -283,14 +280,14 @@ let test_bench_lower _ctx =
 let test_contracts_sweep _ctx =
   let label = "test/contracts" in
   let dir = Filename.concat project_root label in
-  sweep label (list_cabol_files label dir)
+  sweep ~min_sources:356 label (list_cabol_files label dir)
 
 let test_corpus_sweep _ctx =
   let label = "corpus-idiomatic" in
   let dir =
     Filename.concat project_root "examples/corpus-idiomatic/cardano-2026-08-29"
   in
-  sweep ~require_lowered:true label (list_cabol_files label dir)
+  sweep ~min_sources:155 label (list_cabol_files label dir)
 
 (** Negative self-tests: the classification must not silently absorb a
     non-fallback CIR error as a fallback (review #10), an empty
