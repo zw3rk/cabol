@@ -377,13 +377,17 @@ def script_addr(h=OWNP, stake=None):
 
 
 def value(lovelace, assets=()):
-    pairs = [(C.b(b""), C.Map(((C.b(b""), C.i(lovelace)),)))]
+    # Canonical TxOut value encoding: sorted keys, no zero quantities,
+    # no empty policy maps. Ada is the (b"", b"") entry.
     pols = {}
+    if lovelace:
+        pols[b""] = [(b"", lovelace)]
     for pol, name, q in assets:
-        pols.setdefault(pol, []).append((C.b(name), C.i(q)))
-    for pol, toks in pols.items():
-        pairs.append((C.b(pol), C.Map(tuple(toks))))
-    return C.Map(tuple(pairs))
+        if q:
+            pols.setdefault(pol, []).append((name, q))
+    return C.Map(tuple(
+        (C.b(pol), C.Map(tuple((C.b(n), C.i(q)) for n, q in sorted(pols[pol]))))
+        for pol in sorted(pols)))
 
 
 def txout(addr, val, datum=NO_DATUM):
@@ -669,8 +673,17 @@ def mint_of(*entries):
 
 
 def value_raw(entries):
-    """A Value from (policy, [(name, qty), ...]) entries, verbatim."""
-    return C.Map(tuple((C.b(p), C.Map(tuple((C.b(n), C.i(q)) for n, q in toks))) for p, toks in entries))
+    """A TxOut Value from (policy, [(name, qty), ...]) entries, canonicalized
+    (sorted keys, zero quantities and empty policy maps dropped) but with
+    entry presence otherwise verbatim (e.g. a missing ada entry stays missing)."""
+    pols = {}
+    for p, toks in entries:
+        kept = [(n, q) for n, q in toks if q]
+        if kept:
+            pols.setdefault(p, []).extend(kept)
+    return C.Map(tuple(
+        (C.b(p), C.Map(tuple((C.b(n), C.i(q)) for n, q in sorted(pols[p]))))
+        for p in sorted(pols)))
 
 
 cases = [

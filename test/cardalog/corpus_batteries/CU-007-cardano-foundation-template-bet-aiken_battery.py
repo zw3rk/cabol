@@ -125,10 +125,15 @@ def key_addr(k, stake=None):
 def script_addr(h, stake=None):
     return C.Constr(0, (C.Constr(1, (C.b(h),)), NOTHING if stake is None else C.just(C.Constr(0, (C.Constr(0, (C.b(stake),)),)))))
 def value(lov, pol=None, name=TOK, qty=1):
-    pairs = [(C.b(b""), C.Map(((C.b(b""), C.i(lov)),)))]
-    if pol is not None:
-        pairs.append((C.b(pol), C.Map(((C.b(name), C.i(qty)),))))
-    return C.Map(tuple(pairs))
+    # Canonical TxOut value encoding: sorted keys, no zero quantities.
+    entries = {}
+    if lov:
+        entries[b""] = [(b"", lov)]
+    if pol is not None and qty:
+        entries.setdefault(pol, []).append((name, qty))
+    return C.Map(tuple(
+        (C.b(p), C.Map(tuple((C.b(n), C.i(q)) for n, q in sorted(entries[p]))))
+        for p in sorted(entries)))
 NO_DATUM = C.Constr(0, ())
 def hash_datum(h=b"h" * 32): return C.Constr(1, (C.b(h),))
 def inline(d): return C.Constr(2, (d,))
@@ -170,7 +175,7 @@ cases = [
     ("join: extra change output to P2 key address", join_ctx(N_JOIN, outs=[out(script_addr(POL), value(6_000_000, POL), inline(N_JOIN)), out(key_addr(P2), value(2_000_000))]), D_OPEN, JOIN, "accept", "accept"),  # bet.ak:88-95 only script-address outputs counted
     ("join: signers [P4,P2]", join_ctx(N_JOIN, signers=(P4, P2)), D_OPEN, JOIN, "accept", "accept"),  # bet.ak:108 key_signed list membership
     ("join: closed upper bound EXP-1", join_ctx(N_JOIN, validity=iv(1753162820, True, EXP - 1, True)), D_OPEN, JOIN, "accept", "accept"),  # bet.ak:117 valid_before upper < expiration
-    ("join: input value holds a second policy as well", join_ctx(N_JOIN, inputs=[txin(out(script_addr(POL), C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(3_000_000)),))), (C.b(FAKE), C.Map(((C.b(b"x"), C.i(1)),))), (C.b(POL), C.Map(((C.b(TOK), C.i(1)),))))), inline(D_OPEN)))]), D_OPEN, JOIN, "accept", "accept"),  # bet.ak:82-86 policies membership
+    ("join: input value holds a second policy as well", join_ctx(N_JOIN, inputs=[txin(out(script_addr(POL), C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(3_000_000)),))), (C.b(POL), C.Map(((C.b(TOK), C.i(1)),))), (C.b(FAKE), C.Map(((C.b(b"x"), C.i(1)),))))), inline(D_OPEN)))]), D_OPEN, JOIN, "accept", "accept"),  # bet.ak:82-86 policies membership
     ("join: closed upper bound EXP", join_ctx(N_JOIN, validity=iv(1753162820, True, EXP, True)), D_OPEN, JOIN, "reject", "reject"),  # bet.ak:117 valid_before is strict
     ("join: upper bound +inf", join_ctx(N_JOIN, validity=C.interval_closed_from(1753162820)), D_OPEN, JOIN, "reject", "reject"),  # bet.ak:117 infinite upper fails valid_before
     ("join: opponent already present", join_ctx(N_JOIN, datum=D_FULL), D_FULL, JOIN, "reject", "reject"),  # bet.ak:106 current player2 must be empty

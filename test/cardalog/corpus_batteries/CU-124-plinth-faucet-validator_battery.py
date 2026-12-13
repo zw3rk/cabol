@@ -109,13 +109,17 @@ def key_addr(pkh, stake=None):
 
 
 def value(lovelace, assets=()):
+    # Canonical TxOut value encoding: sorted keys, no zero quantities,
+    # no empty policy maps. Ada is the (b"", b"") entry.
     inner = {}
+    if lovelace:
+        inner[b""] = [(b"", lovelace)]
     for pol, tok, qty in assets:
-        inner.setdefault(pol, []).append((tok, qty))
-    pairs = [(C.b(b""), C.Map(((C.b(b""), C.i(lovelace)),)))]
-    for pol, toks in inner.items():
-        pairs.append((C.b(pol), C.Map(tuple((C.b(t), C.i(q)) for t, q in toks))))
-    return C.Map(tuple(pairs))
+        if qty:
+            inner.setdefault(pol, []).append((tok, qty))
+    return C.Map(tuple(
+        (C.b(pol), C.Map(tuple((C.b(t), C.i(q)) for t, q in sorted(inner[pol]))))
+        for pol in sorted(inner)))
 
 
 def inline(d):

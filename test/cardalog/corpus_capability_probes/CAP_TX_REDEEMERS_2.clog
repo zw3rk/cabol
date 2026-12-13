@@ -1,4 +1,4 @@
-% CAP-TX-REDEEMERS-2: tx_redeemers/2 has no accessor; only the running script's redeemer is readable.
+% CAP-TX-REDEEMERS-2: the ledger redeemer map accessor is available.
 :- module(probe_tx_redeemers_2, [probe/1]).
 :- use_module(cardano_plutus_v3).
 probe(script_context(Tx, _, spending_script(_, _))) :-

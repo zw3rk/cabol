@@ -128,10 +128,17 @@ def stake_of(stake):
 def key_addr(k, stake=None): return C.Constr(0, (C.Constr(0, (C.b(k),)), stake_of(stake)))
 def script_addr(h, stake=None): return C.Constr(0, (C.Constr(1, (C.b(h),)), stake_of(stake)))
 def value(lov, toks=()):
-    pairs = [(C.b(b""), C.Map(((C.b(b""), C.i(lov)),)))]
-    for pol in dict.fromkeys(p for p, _, _ in toks):
-        pairs.append((C.b(pol), C.Map(tuple((C.b(n), C.i(q)) for p, n, q in toks if p == pol))))
-    return C.Map(tuple(pairs))
+    # Canonical TxOut value encoding: sorted keys, no zero quantities,
+    # no empty policy maps. Ada is the (b"", b"") entry.
+    entries = {}
+    if lov:
+        entries[b""] = [(b"", lov)]
+    for p, n, q in toks:
+        if q:
+            entries.setdefault(p, []).append((n, q))
+    return C.Map(tuple(
+        (C.b(p), C.Map(tuple((C.b(n), C.i(q)) for n, q in sorted(entries[p]))))
+        for p in sorted(entries)))
 NO_DATUM = C.Constr(0, ())
 def hash_datum(h=b"h" * 32): return C.Constr(1, (C.b(h),))
 def inline(d): return C.Constr(2, (d,))

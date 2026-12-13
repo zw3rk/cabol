@@ -1,0 +1,6 @@
+% CAP-TX-REDEEMERS-1: tx_redeemers/2 exists (Wave 4b); the wrong-arity
+% call tx_redeemers/1 is unknown (CLOG-E3004).
+:- module(probe_tx_redeemers_1, [probe/1]).
+:- use_module(cardano_plutus_v3).
+probe(script_context(Tx, _, spending_script(_, _))) :-
+    tx_redeemers(Tx).
