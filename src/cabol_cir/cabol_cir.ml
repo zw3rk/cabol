@@ -405,6 +405,7 @@ type ctx = {
   redeemer_ty : IR.ty;
   redeemer_shape_ty : IR.ty;
   txinfo_children : data_description list;
+  table_indexes : (string * string) list;
   cond_names : (string * (string * string) list) list;
   fn_names : (string * string) list;
   performed : string list;
@@ -659,7 +660,12 @@ let condition_parents cond_names cn =
         (List.find_opt (fun (name, _) -> same_name name cn) names))
     cond_names
 
-let rec stmt_writes cond_names (s : statement) : string list =
+(* The implicit alias lives inside SEARCH. Its declared INDEXED BY
+   item is mutable storage, including when the table is in LINKAGE. *)
+let search_indexes table_indexes table =
+  upper (table ^ "_IDX") :: Option.to_list (List.assoc_opt (upper table) table_indexes)
+
+let rec stmt_writes table_indexes cond_names (s : statement) : string list =
   let dest_name = function
     | OpIdentifier n -> [ upper n ]
     | OpQualified (f, _) -> [ upper f ]
@@ -668,7 +674,7 @@ let rec stmt_writes cond_names (s : statement) : string list =
     | OpQualifiedArray (f, _, _) -> [ upper f ]
     | _ -> []
   in
-  let many = List.concat_map (fun (n : statement node) -> stmt_writes cond_names n.node) in
+  let many = List.concat_map (fun (n : statement node) -> stmt_writes table_indexes cond_names n.node) in
   match s with
   | MoveStmt (_, dest) -> dest_name dest
   | MoveDisclosureStmt (_, dest) -> dest_name dest
@@ -694,16 +700,16 @@ let rec stmt_writes cond_names (s : statement) : string list =
       List.map upper (List.concat_map (fun a -> a.arm_binds) r.arms)
       @ List.concat_map (fun a -> many a.arm_stmts) r.arms
       @ (match r.when_other with Some o -> many o | None -> [])
-  | PerformStmt p -> perform_writes cond_names p
+  | PerformStmt p -> perform_writes table_indexes cond_names p
   | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses }) ->
       (* The implicit index steps through the scan; WHEN/AT END bodies
          may write storage. *)
-      upper (table_name ^ "_IDX")
-      :: (match varying with Some v -> [ upper v ] | None -> [])
+      search_indexes table_indexes table_name
+      @ (match varying with Some v -> [ upper v ] | None -> [])
       @ many at_end
       @ List.concat_map (fun (_, ss) -> many ss) when_clauses
   | SearchStmt (SearchAll { table_name; at_end; when_clause = (_, ss) }) ->
-      upper (table_name ^ "_IDX") :: many at_end @ many ss
+      search_indexes table_indexes table_name @ many at_end @ many ss
   | SetStmt (SetIndex (n, _)) -> [ upper n ]
   | SetStmt (SetCondition (n, _)) -> List.map fst (condition_parents cond_names n)
   | InspectStmt r -> [ upper r.tallying ]
@@ -717,15 +723,15 @@ let rec stmt_writes cond_names (s : statement) : string list =
       @ (match r.tallying with Some t -> [ upper t ] | None -> [])
   | _ -> []
 
-and perform_writes cond_names (p : perform_stmt) : string list =
-  let many = List.concat_map (fun (n : statement node) -> stmt_writes cond_names n.node) in
+and perform_writes table_indexes cond_names (p : perform_stmt) : string list =
+  let many = List.concat_map (fun (n : statement node) -> stmt_writes table_indexes cond_names n.node) in
   match p with
   | PerformParagraph _ -> [ "*" ]
   | PerformThru _ -> [ "*" ]
   | PerformVarying r -> upper r.varying :: many r.body
   | PerformUntil r -> many r.body
   | PerformTimes r -> many r.body
-  | PerformTestAfter p -> perform_writes cond_names p
+  | PerformTestAfter p -> perform_writes table_indexes cond_names p
   | PerformVaryingMap r ->
       List.filter (fun n -> not (same_name n r.key_var || same_name n r.value_var))
         (many r.body)
@@ -1175,6 +1181,21 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       (fun acc (_, _, entries) -> collect_cond_names entries acc)
       acc prog.data.node.linkage_records
   in
+  let rec indexes entries =
+    List.concat_map (fun (e : data_entry node) ->
+      match e.node with
+      | ConditionName _ -> []
+      | DataDescription d ->
+          let children = indexes d.subordinates in
+          match d.occurs with
+          | Some (_, Some idx) -> (upper d.name, upper idx, e.loc) :: children
+          | _ -> children) entries
+  in
+  let index_decls =
+    indexes prog.data.node.working_storage
+    @ List.concat_map (fun (_, _, es) -> indexes es) prog.data.node.linkage_records
+  in
+  let table_indexes = List.map (fun (t, i, _) -> (t, i)) index_decls in
   (* ---- WORKING-STORAGE flattening ---- *)
   let ws_ref : ws_leaf list ref = ref [] in
   let alias_ref : (string * (int * IR.ty * IR.ty * int * Ast.loc)) list ref = ref [] in
@@ -1470,7 +1491,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
            | _ -> fallback s.loc "unsupported PERFORM with BLS storage")
       | _ ->
           check (match s.node with ComputeStmt r -> arith_reads r.expr | _ -> stmt_reads cond_names s.node);
-          let writes = stmt_writes cond_names s.node in
+          let writes = stmt_writes table_indexes cond_names s.node in
           List.filter (fun n -> List.mem n assigned || List.mem n writes) carriers
     in
     ignore (seq [] [] (entry_stmts paragraphs))
@@ -1481,7 +1502,16 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       (fun (n, (idx, _, aty, asc, loc)) ->
         (n, (idx, (List.nth promoted_ws idx).wty, aty, asc, loc)))
       !alias_ref;
-  let ws = promoted_ws in
+  (* Append the index slots after promotion so REDEFINES offsets are
+     unchanged. Flow joins and paragraph calls can then use the same
+     read/write analysis for index items and ordinary scalar storage. *)
+  let ws =
+    List.fold_left (fun leaves (_, idx, loc) ->
+      if List.exists (fun l -> same_name l.wname idx) leaves then leaves
+      else leaves @ [{wname = idx; widx = List.length leaves; wloc = loc;
+                      wty = IR.TInt; wscale = 0; woccurs = None}])
+      promoted_ws index_decls
+  in
   let ws_upper_set =
     List.map (fun l -> upper l.wname) ws
   in
@@ -1710,7 +1740,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
         (fun (p : paragraph node) ->
           let ss = List.concat p.node.sentences in
           let writes =
-            List.concat_map (fun (n : statement node) -> stmt_writes cond_names n.node) ss
+            List.concat_map (fun (n : statement node) -> stmt_writes table_indexes cond_names n.node) ss
             @ corr_dest_leaves prog ss
           in
           (upper p.node.name, mods_of_writes writes))
@@ -1812,7 +1842,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                     s.ri_filters)
               ref_inputs
           in
-          let writes = List.concat_map (fun (n : statement node) -> stmt_writes cond_names n.node) ss in
+          let writes = List.concat_map (fun (n : statement node) -> stmt_writes table_indexes cond_names n.node) ss in
           (* A view reads its backing storage even if the paragraph
              mentions only a subordinate of the REDEFINES group. *)
           let used = reads @ ref_filter_reads @ writes in
@@ -1995,7 +2025,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
   { prog; source_path; ws; ws_aliases = !alias_ref; callee_mods; callee_live_mods; storage_reads; used_vars; helpers; pieces;
     datum_desc; datum_ty; datum_shape_ty; redeemer_desc; redeemer_ty;
     redeemer_shape_ty; txinfo_children;
-    cond_names; fn_names; performed; para_stmts; may_halt;
+    table_indexes; cond_names; fn_names; performed; para_stmts; may_halt;
     ref_inputs;
     inline_budget = ref 4096; digit_fmt_used = ref false;
     lane37_taint = ref [] }
@@ -4954,7 +4984,7 @@ let qualified_ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
 
 let mods_of_stmts (ctx : ctx) (ss : statement node list) : string list =
   let writes =
-    List.concat_map (fun (n : statement node) -> stmt_writes ctx.cond_names n.node) ss
+    List.concat_map (fun (n : statement node) -> stmt_writes ctx.table_indexes ctx.cond_names n.node) ss
     @ corr_dest_leaves ctx.prog ss
   in
   let via_perform =
@@ -8213,7 +8243,13 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
            assign_ss env (OpIdentifier field) rhs loc cont
        | [] -> fallback loc ("unknown condition-name " ^ name)
        | _ -> fallback loc ("ambiguous condition-name " ^ name))
-  | SearchStmt s -> search_ss env result_ty s loc cont
+  | SearchStmt search ->
+      let varying_loc =
+        match List.find_opt (fun (st, _) -> st == s) env.ctx.prog.write_span_stmts with
+        | Some (_, first :: _) -> first
+        | _ -> loc
+      in
+      search_ss env result_ty search ~varying_loc loc cont
   | ExitPerformStmt ->
       fallback loc
         "EXIT PERFORM is only supported directly inside an inline \
@@ -8224,7 +8260,7 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
          inline PERFORM loop body"
   | ExitCircuitStmt -> fallback loc "EXIT CIRCUIT"
 
-and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt)
+and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt) ~varying_loc
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
   let is_all = match s with SearchAll _ -> true | SearchBasic _ -> false in
@@ -8296,9 +8332,16 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt)
                when List.nth ctx.ws widx |> fun l -> l.woccurs <> None ->
                  (Option.get (List.nth ctx.ws widx).woccurs, None)
              | _ ->
-                 fallback loc
-                   (Printf.sprintf
-                      "SEARCH requires a fixed OCCURS bound on %s" table_name)))
+                 (* A group wrapper can name a single fixed table. Do
+                    not choose between multiple children or infer a
+                    bound from a dynamic declaration. *)
+                 match Linkage_role.groups d.subordinates with
+                 | [{ occurs = Some (count, _); occurs_dynamic = false; _ }] ->
+                     (count, None)
+                 | _ ->
+                     fallback loc
+                       (Printf.sprintf
+                          "SEARCH requires a fixed OCCURS bound on %s" table_name)))
     | Some _ ->
         fallback loc
           (Printf.sprintf "SEARCH requires a fixed OCCURS bound on %s"
@@ -8355,7 +8398,7 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt)
        then
          (match find_desc_any v with
           | None ->
-              lane37_refuse loc "CBL-83"
+              lane37_refuse varying_loc "CBL-83"
                 (Printf.sprintf
                    "%s is not declared (no DATA DIVISION item, INDEXED BY \
                     index, or flow-local binder spells it); SEARCH \
@@ -8372,7 +8415,7 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt)
                         || d.declared_type = Some DtPosixTime
                   in
                   if numeric then
-                    lane37_refuse loc "CBL-57"
+                    lane37_refuse varying_loc "CBL-57"
                       (Printf.sprintf
                          "%s is a LINKAGE item (read-only transaction \
                           input); MOVE it into a WORKING-STORAGE item \
@@ -8425,7 +8468,7 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt)
      same join so the continuation observes the arm's final value. *)
   let writes_all =
     List.concat_map
-      (fun (st : statement node) -> stmt_writes ctx.cond_names st.node)
+      (fun (st : statement node) -> stmt_writes ctx.table_indexes ctx.cond_names st.node)
       all_stmts
   in
   let extra_mods =
@@ -8603,15 +8646,19 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt)
         | (cond, ss) :: rest ->
             let arm = lower_arm env_pos ss in
             let next = clauses rest in
-            IR.EIf (cond_value env_pos cond, arm, next, sp)
+            (* Keep a single fall-through edge per WHEN. A dynamic
+               entry skips earlier comparisons without forcing their
+               operands or duplicating the remainder of the scan. *)
+            let test = cond_value env_pos cond in
+            let enabled = match guard_entry with
+              | None -> test
+              | Some entry ->
+                  IR.EIf (IR.EBinop (IR.Gte, IR.EInt (Z.of_int pos, sp), entry, sp),
+                          test, IR.EBool (false, sp), sp)
+            in
+            IR.EIf (enabled, arm, next, sp)
       in
-      let body = with_arr_cache_saved env (fun () -> clauses when_clauses) in
-      match guard_entry with
-      | None -> body
-      | Some entry_e ->
-          IR.EIf
-            ( IR.EBinop (IR.Gte, IR.EInt (Z.of_int pos, sp), entry_e, sp),
-              body, lower_from (pos + 1), sp )
+      with_arr_cache_saved env (fun () -> clauses when_clauses)
     end
   in
   lower_from start_pos
@@ -9570,7 +9617,10 @@ let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
       | None -> find_desc (fun _ d -> same_name d.name leaf.wname) ws in
     Option.bind desc (fun d -> d.value)
   in
-  (match leaf.wty with
+  if List.exists (fun (_, idx) -> same_name idx leaf.wname) ctx.table_indexes
+     && corr_find_desc ctx.prog.data.node.working_storage leaf.wname = None
+  then IR.EInt (Z.one, sp)
+  else (match leaf.wty with
   | IR.TBlsG1 | IR.TBlsG2 | IR.TBlsMlResult ->
       default_for_ty sp leaf.wty leaf.wloc
   | _ -> (
