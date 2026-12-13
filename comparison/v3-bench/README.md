@@ -29,8 +29,18 @@ accept/reject `ScriptContext` battery (4 workloads, 62 vectors). Every
 compiler is run on the same vectors; a contract that disagrees with a
 vector is reported as such and its costs are not compared.
 
-See the [recorded 12-compiler results](RESULTS.md) and the
-[Wave 4e before and after tables](results/wave4e/REPORT.md).
+The [12-compiler comparison](results/wave4e/COMPARISON.md) shows fee scores
+and per-contract rankings for Flat size, CPU, memory and fee. The
+[interactive dashboard](../../docs/benchmark-dashboard.html) lets you sort
+by each metric. See the [before and after tables](results/wave4e/REPORT.md)
+for family improvements and [the original snapshot](RESULTS.md) for the
+historical ecosystem run.
+
+Regenerate the comparison from the saved results at the repository root.
+
+```bash
+python3 scripts/test/report_wave4e.py --comparison-out comparison/v3-bench/results/wave4e/COMPARISON.md
+```
 
 ## Wave 4e
 

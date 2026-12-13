@@ -14,7 +14,10 @@ from vectors import WORKLOADS
 
 LANGS = ("adabasic", "cabol", "cardalog", "karda", "pascard")
 REFERENCE_LANGS = ("pebble", "moist")
+EXTERNAL_LANGS = ("aiken", "moist", "opshin", "pebble", "plinth", "plutarch", "scalus")
 LEVELS = ("O1", "O3")
+COMPARISON_DIR = Path(__file__).resolve().parents[2] / "comparison/v3-bench/results/wave4e"
+COMPARISON_FILES = ("after-o1.json", "after-o3.json", "external.json")
 
 EXPECTED = {wl: {v.name: "accept" if v.accept else "reject" for v in vectors()}
             for wl, vectors in WORKLOADS.items()}
@@ -48,7 +51,11 @@ def load_cells(path: Path, label: str, evaluator: set[str]) -> list:
     evaluator.add(sha)
     if len(evaluator) != 1:
         raise ReportError(f"{label}: pluc differs across runs")
-    if label != "reference":
+    if label == "external":
+        level = data.get("env", {}).get("opt_level")
+        if level in (1, 3):
+            raise ReportError(f"{label}: wrong optimization level {level}")
+    elif label != "reference":
         level = data.get("env", {}).get("opt_level")
         if level not in (1, 3) or not label.endswith(f"O{level}"):
             raise ReportError(f"{label}: wrong or missing optimization level {level}")
@@ -252,37 +259,108 @@ def render(before, after, reference, sources) -> str:
     return "\n".join(lines)
 
 
+def render_comparison(after, external, sources) -> str:
+    lines = [
+        "# Plutus V3 benchmark across all 12 compilers",
+        "",
+        "Each contract ranks the five family compilers at O1 and O3 alongside seven "
+        "external builds. Lower fees rank first, with ties sorted by Flat size, "
+        "CPU, memory and compiler name. All rows use the same vectors and pinned evaluator.",
+        "",
+        "CPU and memory are execution units for the first accepting scenario. Fee is "
+        "the benchmark score in lovelace, including the script witness. "
+        "See [the benchmark rules](../../README.md#rules-of-the-benchmark) and "
+        "[the separate validation probes](../../README.md#validation-outside-the-scored-vectors).",
+        "",
+        "## Fee scores in lovelace",
+        "",
+        "Each compiler matched all 62 verdicts. This overview uses O3 for the family. "
+        "Bold marks the lowest score for each workload.",
+        "",
+        "| Compiler | " + " | ".join(w.title() for w in WORKLOADS) + " |",
+        "|---|" + "---:|" * len(WORKLOADS),
+    ]
+    fees = {w: {lang: row["fee_lovelace"] for lang, row in
+                (after["O3"][w] | external[w]).items()} for w in WORKLOADS}
+    names = {"cabol": "CABOL", "pascard": "PasCard", "adabasic": "AdaBasic",
+             "cardalog": "CardaLog", "opshin": "OpShin"}
+    for lang in sorted(LANGS + EXTERNAL_LANGS):
+        cells = [names.get(lang, lang.title())]
+        for scores in fees.values():
+            cell = fmt(scores[lang])
+            cells.append(f"**{cell}**" if scores[lang] == min(scores.values()) else cell)
+        lines.append("| " + " | ".join(cells) + " |")
+    lines.extend(["", "## Rankings by contract", "",
+                  "Inputs include " + ", ".join(sources) + ".", ""])
+    lines.append("| Contract | Rank | Level | Compiler | Matched/total | Flat (B) | CPU | Memory | Fee (lovelace) |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
+    for wl in WORKLOADS:
+        rows = [(level, lang, after[level][wl][lang]) for level in LEVELS for lang in LANGS]
+        rows.extend(("external", lang, external[wl][lang]) for lang in EXTERNAL_LANGS)
+        rows.sort(key=lambda item: (
+            item[2]["fee_lovelace"], item[2]["flat_bytes"], item[2]["first_cpu"],
+            item[2]["first_mem"], item[1], item[0]))
+        for rank, (level, lang, row) in enumerate(rows, start=1):
+            lines.append(
+                f"| {wl} | {rank} | {level} | {lang} | {row['matched']}/{row['total']} | "
+                f"{fmt(row['flat_bytes'])} | {fmt(row['first_cpu'])} | "
+                f"{fmt(row['first_mem'])} | {fmt(row['fee_lovelace'])} |"
+            )
+    lines.append("")
+    return "\n".join(lines)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Emit a Wave 4e before and after benchmark report")
-    parser.add_argument("--before-o1", required=True, type=Path)
-    parser.add_argument("--before-o3", required=True, type=Path)
-    parser.add_argument("--after-o1", required=True, type=Path)
-    parser.add_argument("--after-o3", required=True, type=Path)
-    parser.add_argument("--reference", required=True, type=Path)
-    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--before-o1", type=Path)
+    parser.add_argument("--before-o3", type=Path)
+    parser.add_argument("--after-o1", type=Path)
+    parser.add_argument("--after-o3", type=Path)
+    parser.add_argument("--reference", type=Path)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--comparison-out", type=Path,
+                        help="also write the all-compiler comparison table; "
+                             "with no other arguments it reads the saved wave4e JSON files")
     args = parser.parse_args(argv)
+    inputs = (args.before_o1, args.before_o3, args.after_o1, args.after_o3, args.reference)
+    standalone = args.comparison_out and not args.out and not any(inputs)
+    if standalone:
+        args.after_o1, args.after_o3, args.reference = (
+            COMPARISON_DIR / name for name in COMPARISON_FILES)
+    elif not args.out or not all(inputs):
+        parser.error("provide --comparison-out alone or all five inputs and --out")
+    if args.comparison_out and args.out and args.out.resolve() == args.comparison_out.resolve():
+        parser.error("the report and comparison need different output files")
     try:
         evaluator = set()
-        before = {
-            "O1": summarize(args.before_o1, "before O1", LANGS, evaluator),
-            "O3": summarize(args.before_o3, "before O3", LANGS, evaluator),
-        }
         after = {
             "O1": summarize(args.after_o1, "after O1", LANGS, evaluator),
             "O3": summarize(args.after_o3, "after O3", LANGS, evaluator),
         }
-        reference = summarize(args.reference, "reference", REFERENCE_LANGS, evaluator)
         sources = [
-            f"before O1 {args.before_o1.name}",
-            f"before O3 {args.before_o3.name}",
             f"after O1 {args.after_o1.name}",
             f"after O3 {args.after_o3.name}",
             f"reference {args.reference.name}",
         ]
-        text = render(before, after, reference, sources)
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(text, encoding="utf-8")
+        outputs = {}
+        if args.comparison_out:
+            external = summarize(args.reference, "external", EXTERNAL_LANGS, evaluator)
+            outputs[args.comparison_out] = render_comparison(after, external, sources)
+        if args.out:
+            before = {
+                "O1": summarize(args.before_o1, "before O1", LANGS, evaluator),
+                "O3": summarize(args.before_o3, "before O3", LANGS, evaluator),
+            }
+            reference = summarize(args.reference, "reference", REFERENCE_LANGS, evaluator)
+            sources = [f"before O1 {args.before_o1.name}", f"before O3 {args.before_o3.name}"] + sources
+            outputs[args.out] = render(before, after, reference, sources)
+        for path, text in outputs.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
     except ReportError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     return 0
