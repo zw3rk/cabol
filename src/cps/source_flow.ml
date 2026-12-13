@@ -33,10 +33,13 @@ type ctx = {
   para_map : (string * paragraph node) list;
   mutable flow_mode : bool;
   mutable performed_now : bool;
+  mutable hidden_items : binding list;
   executed : (string * loc) list ref;
   reached : string list ref;
   on_stack : string list ref;
   cache : (string * fenv) list ref;
+  (* Report the most recent candidate. Keep the first reference on ties. *)
+  mutable deferred : ((string * int * int) * (unit -> unit)) option;
 }
 
 let refuse84 at_loc ref_spell cand_spell cand_loc =
@@ -51,6 +54,22 @@ let refuse_be at_loc name =
          Printf.sprintf
            "%s is read where no declaration or loop counter reaches it"
            name ))
+
+let loc_key (l : loc) = (l.filename, l.line_start, l.col_start)
+
+let record_deferred ctx cand_loc report =
+  let key = loc_key cand_loc in
+  match ctx.deferred with
+  | Some (old, _) when old >= key -> ()
+  | _ -> ctx.deferred <- Some (key, report)
+
+let record84 ctx at_loc ref_spell cand_spell cand_loc =
+  record_deferred ctx cand_loc (fun () -> refuse84 at_loc ref_spell cand_spell cand_loc)
+
+let record_be ctx at_loc name =
+  record_deferred ctx at_loc (fun () -> refuse_be at_loc name)
+
+let raise_deferred ctx = Option.iter (fun (_, report) -> report ()) ctx.deferred
 
 (* ---------- locations (mirrors Source_refs) ---------- *)
 
@@ -141,12 +160,9 @@ let merge_env a b =
 
 let remove_upper env u = List.remove_assoc u env
 
-let latest_binding bs =
-  List.fold_left
-    (fun best b ->
-      let key (l : loc) = (l.filename, l.line_start, l.col_start) in
-      if key b.b_loc > key best.b_loc then b else best)
-    (List.hd bs) bs
+(* Bindings are appended in flow order. A call can execute a later
+   source line before the next statement in its caller. *)
+let latest_binding bs = List.hd (List.rev bs)
 
 let env_key env =
   let parts =
@@ -171,7 +187,8 @@ let env_key env =
    MAP entries and MATCHING binders are scoped to the body. *)
 let exported b = b.b_kind = Implicit || b.b_kind = Varying_b
 
-(** Implicit bindings a callee adds beyond the caller's environment. *)
+(** An exact rewrite can change the reaching source location even
+    when the spelling is unchanged. Carry that location to the caller. *)
 let implicit_delta caller_env exit_env =
   List.filter_map
     (fun (u, bs) ->
@@ -179,7 +196,7 @@ let implicit_delta caller_env exit_env =
         List.filter
           (fun b ->
             exported b
-            && not (List.exists (fun c -> String.equal c.b_spell b.b_spell) (lookup caller_env u)))
+            && not (mem_binding b (lookup caller_env u)))
           bs
       in
       match fresh with [] -> None | _ -> Some (u, fresh))
@@ -232,12 +249,18 @@ let check_read ctx env at_loc name dests =
       if List.exists (fun b -> b.b_spell = name) bs then env
       else
         let b = latest_binding bs in
-        refuse84 at_loc name b.b_spell b.b_loc
+        record84 ctx at_loc name b.b_spell b.b_loc;
+        env
     else
       match last_candidate ctx name with
-      | Some (s, l) when s <> name -> refuse84 at_loc name s l
+      | Some (s, l) when s <> name ->
+          record84 ctx at_loc name s l;
+          env
       | Some _ ->
-          if eligible ctx name dests then refuse_be at_loc name else env
+          if eligible ctx name dests then (
+            record_be ctx at_loc name;
+            env)
+          else env
       | None -> env
 
 let check_write ctx env at_loc name =
@@ -253,25 +276,26 @@ let check_write ctx env at_loc name =
             (fun b -> b.b_spell = name && b.b_kind = Implicit)
             bs
         then
-          add_binding env
+          shadow_binding env
             { b_spell = name; b_loc = at_loc; b_kind = Implicit }
         else env
       else
         let b = latest_binding bs in
-        refuse84 at_loc name b.b_spell b.b_loc
-    else
-      let diffs =
-        List.filter
-          (fun (s, _) -> same s name && s <> name)
-          !(ctx.executed)
-      in
-      (match diffs with
-      | [] -> ()
-      | _ ->
-          let s, l = List.nth diffs (List.length diffs - 1) in
-          refuse84 at_loc name s l);
+        record84 ctx at_loc name b.b_spell b.b_loc;
+        (* A performed paragraph can supply the reaching definition
+           on its next invocation. Keep that write in its exit state. *)
+        if ctx.performed_now && b.b_kind = Implicit then
+          shadow_binding env { b_spell = name; b_loc = at_loc; b_kind = Implicit }
+        else env
+    else (
+      (* A later introduction in a different branch cannot shadow a
+         write that has not executed yet. *)
+      (match List.find_opt (fun (s, _) -> same s name && s <> name)
+               (List.rev !(ctx.executed)) with
+      | Some (s, l) -> record84 ctx at_loc name s l
+      | None -> ());
       note_executed ctx name at_loc;
-      add_binding env { b_spell = name; b_loc = at_loc; b_kind = Implicit }
+      add_binding env { b_spell = name; b_loc = at_loc; b_kind = Implicit })
 
 (* ---------- introduction pre-passes ---------- *)
 
@@ -543,7 +567,13 @@ and stmt ctx env st =
       let merged =
         if a1 && a2 then merge_env e1 e2 else if a1 then e1 else if a2 then e2 else merge_env e1 e2
       in
-      (merged, a1 || a2)
+      (* Both arms are checked for source errors, but a statically
+         unreachable write cannot become a reaching definition. *)
+      (match condition.node with
+       | CondCompare ({node=AEOperand (OpInteger x); _}, Equal,
+                      {node=AEOperand (OpInteger y); _}) ->
+           if x = y then (e1, a1) else (e2, a2)
+       | _ -> (merged, a1 || a2))
   | EvaluateStmt { expr; when_clauses; when_other } ->
       let env = check_read ctx env (iloc expr) expr [] in
       let outs =
@@ -588,7 +618,12 @@ and stmt ctx env st =
           (fun e u ->
             match List.assoc_opt u env with
             | Some bs -> (u, bs) :: List.remove_assoc u e
-            | None -> remove_upper e u)
+            | None ->
+                if not ao && List.for_all (fun (out, live) ->
+                     not live || lookup out u <> []) outs then
+                  let bs = List.map (fun b -> {b with b_kind = Implicit}) (lookup merged u) in
+                  (u, bs) :: List.remove_assoc u e
+                else remove_upper e u)
           merged bind_uppers
       in
       (merged, List.exists snd all)
@@ -709,7 +744,16 @@ and stmt ctx env st =
       let env = check_read ctx env (iloc table_name) table_name [] in
       let env =
         match varying with
-        | Some v -> check_write ctx env (wl 0) v
+        | Some v ->
+            (* SEARCH VARYING writes the index, including when a
+               surrounding VARYING temporarily hid an implicit item. *)
+            if List.exists (fun b -> b.b_kind = Varying_b && b.b_spell = v)
+                 (lookup env (up v)) then
+              List.iter (fun b ->
+                if same b.b_spell v && b.b_spell <> v then
+                  record84 ctx b.b_loc b.b_spell v (wl 0))
+                ctx.hidden_items;
+            check_write ctx env (wl 0) v
         | None -> env
       in
       let outs =
@@ -900,7 +944,11 @@ and perform ctx env st = function
         else shadow_binding env { b_spell = varying; b_loc = bloc; b_kind = Varying_b }
       in
       let _ = cond ctx benv until.loc until.node [] in
+      let saved = ctx.hidden_items in
+      ctx.hidden_items <-
+        List.filter (fun b -> b.b_kind = Implicit) (lookup env (up varying)) @ saved;
       let out = fixpoint_body ctx benv body in
+      ctx.hidden_items <- saved;
       (merge_env env out, true)
   | PerformUntil { until; body } ->
       let out = fixpoint_body ctx env body in
@@ -909,7 +957,9 @@ and perform ctx env st = function
   | PerformTimes { count; body } ->
       let env = operand ctx env (op_loc ctx.prog count.loc count.node) count.node [] in
       let out = fixpoint_body ctx env body in
-      (merge_env env out, true)
+      (match count.node with
+       | OpInteger 0 -> env, true
+       | _ -> merge_env env out, true)
   | PerformVaryingMap { key_var; value_var; map_name; body } ->
       let env = check_read ctx env (id_loc ctx.prog st.loc map_name) map_name [] in
       let benv = env in
@@ -1025,10 +1075,11 @@ let validate prog =
       para_map;
       flow_mode = true;
       performed_now = false;
-      executed = ref [];
+      hidden_items = []; executed = ref [];
       reached = ref [];
       on_stack = ref [];
       cache = ref [];
+      deferred = None;
     }
   in
   let proc = prog.procedure.node in
@@ -1063,4 +1114,5 @@ let validate prog =
         ctx.performed_now <- false;
         ignore (analyze_para_seq ctx [] p.node.sentences);
         ctx.performed_now <- saved))
-    paras
+    paras;
+  raise_deferred ctx

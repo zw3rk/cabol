@@ -926,7 +926,7 @@ let r21_cells =
      Refused "REG-C84-R21-c25-ctr-perform-x-zero-times.cabol:18:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 13:28)? Names are case-sensitive.");
     ("R21-c26-ctr-thru-mid-dead-twice-X", "REG-C84-R21-c26-ctr-thru-mid-dead-twice-X", r21_source_c26_ctr_thru_mid_dead_twice_X,
      CompiledValue "(program 1.1.0 (con integer 0))",
-     Refused "REG-C84-R21-c26-ctr-thru-mid-dead-twice-X.cabol:19:24: error: [BE-CPS-WF] qq is read where no declaration or loop counter reaches it");
+     CompiledValue "(program 1.1.0 (con integer 0))");
     ("R21-c26-ctr-thru-mid-dead-twice", "REG-C84-R21-c26-ctr-thru-mid-dead-twice", r21_source_c26_ctr_thru_mid_dead_twice,
      Refused "REG-C84-R21-c26-ctr-thru-mid-dead-twice.cabol:19:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 21:28)? Names are case-sensitive.",
      Refused "REG-C84-R21-c26-ctr-thru-mid-dead-twice.cabol:19:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 21:28)? Names are case-sensitive.");
@@ -1022,10 +1022,10 @@ let r21_cells =
      Refused "REG-C84-R21-c41-search-varying-caseonly.cabol:14:29: error: [CBL-84] QQ is not declared; did you mean qq (declared at 13:28)? Names are case-sensitive.");
     ("R21-c42-ctr-shared-callee-twice-X", "REG-C84-R21-c42-ctr-shared-callee-twice-X", r21_source_c42_ctr_shared_callee_twice_X,
      CompiledValue "(program 1.1.0 (con integer 0))",
-     Refused "REG-C84-R21-c42-ctr-shared-callee-twice-X.cabol:17:49: error: [BE-CPS-WF] qq is read where no declaration or loop counter reaches it");
+     CompiledValue "(program 1.1.0 (con integer 0))");
     ("R21-c42-ctr-shared-callee-twice", "REG-C84-R21-c42-ctr-shared-callee-twice", r21_source_c42_ctr_shared_callee_twice,
      Refused "REG-C84-R21-c42-ctr-shared-callee-twice.cabol:21:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 17:28)? Names are case-sensitive.",
-     Refused "cannot lower PERFORM of P: it may halt and the caller continues; please restructure");
+     Refused "REG-C84-R21-c42-ctr-shared-callee-twice.cabol:21:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 17:28)? Names are case-sensitive.");
     ("R21-c43-dead-arm-caseonly-write-X", "REG-C84-R21-c43-dead-arm-caseonly-write-X", r21_source_c43_dead_arm_caseonly_write_X,
      CompiledValue "(program 1.1.0 (con integer 1))",
      CompiledValue "(program 1.1.0 (con integer 1))");
@@ -1075,8 +1075,8 @@ let r21_cells =
      Refused "REG-C84-R21-c50-ctr-thru-read-before-live-plus.cabol:16:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 18:28)? Names are case-sensitive.",
      Refused "REG-C84-R21-c50-ctr-thru-read-before-live-plus.cabol:16:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 18:28)? Names are case-sensitive.");
     ("R21-c51-ctr-para-loop-main-read-live-X", "REG-C84-R21-c51-ctr-para-loop-main-read-live-X", r21_source_c51_ctr_para_loop_main_read_live_X,
-     Refused "REG-C84-R21-c51-ctr-para-loop-main-read-live-X.cabol:14:24: error: [BE-CPS-WF] qq is read where no declaration or loop counter reaches it",
-     Refused "REG-C84-R21-c51-ctr-para-loop-main-read-live-X.cabol:14:24: error: [BE-CPS-WF] qq is read where no declaration or loop counter reaches it");
+     CompiledValue "(program 1.1.0 (con integer 2))",
+     CompiledValue "(program 1.1.0 (con integer 2))");
     ("R21-c51-ctr-para-loop-main-read-live", "REG-C84-R21-c51-ctr-para-loop-main-read-live", r21_source_c51_ctr_para_loop_main_read_live,
      Refused "REG-C84-R21-c51-ctr-para-loop-main-read-live.cabol:14:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 17:28)? Names are case-sensitive.",
      Refused "REG-C84-R21-c51-ctr-para-loop-main-read-live.cabol:14:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 17:28)? Names are case-sensitive.");
@@ -1212,13 +1212,13 @@ let check_cell (tag, label, source, expect_default, expect_b0) =
                  [OTHER: OUnit_failure(...)]; the pinned bare
                  diagnostic must appear verbatim inside. *)
               assert_bool
-                (Printf.sprintf "%s: refusal text and location" label)
+                (Printf.sprintf "%s: refusal text and location, expected %s got %s" label want text)
                 (contains_sub want text)
           | CompiledNone ->
-              assert_equal "COMPILED" text
+              assert_equal ~printer:Fun.id "COMPILED" text
                 ~msg:(Printf.sprintf "%s: must compile" label)
           | CompiledValue want ->
-              assert_equal "COMPILED" text
+              assert_equal ~printer:Fun.id "COMPILED" text
                 ~msg:(Printf.sprintf "%s: must compile" label);
               require_pluc ();
               let uplc = compile_isolated ~label ~source ~budget in

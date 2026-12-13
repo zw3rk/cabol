@@ -20,6 +20,8 @@ type env = {
   stmt_loc : loc;
   paras : (string * loc) list;
   indexed : (string * loc) list;
+  checked_paras : (string, unit) Hashtbl.t;
+  direct_calls : bool;
 }
 
 let select_name = function
@@ -99,13 +101,17 @@ let make_env decls prog =
     linkage_params =
       List.map (fun (n, _, _) -> n) prog.data.node.linkage_records;
     redefines =
-      Redefines_utils.build_full_redefines_map
-        prog.data.node.working_storage;
+      Redefines_utils.build_full_redefines_map prog.data.node.working_storage
+      @ List.concat_map (fun (_, _, entries) ->
+          Redefines_utils.build_full_redefines_map entries)
+          prog.data.node.linkage_records;
     stmt_loc = prog.identification.loc;
     paras =
       List.map (fun (p : paragraph node) -> (p.node.name, p.loc))
         prog.procedure.node.paragraphs;
     indexed = indexed_decls;
+    checked_paras = Hashtbl.create 16;
+    direct_calls = false;
   }
 
 let bind env names = { env with locals = names @ env.locals }
@@ -192,36 +198,78 @@ let index_check env loc name =
           (Source_cbl77.cbl84_decl_at loc.filename nloc)
     | _ -> ()
 
-let bare env loc name =
-  (* CBL-84 for SELECT names: a case-variant spelling denotes no
-     binding (SELECT resolution is exact), even though the shadow
-     set folds case for data-declaration ambiguity. *)
-  let select_ci =
-    List.filter
-      (same_ident name)
+(** Case-variant spellings of SELECT names, SCRIPT-PARAMETERS,
+    PROCEDURE/entry USING names and INDEXED BY indexes denote no
+    binding (those resolutions are exact), even though the shadow
+    set folds case for data-declaration ambiguity. Refuse CBL-84
+    naming the declared spelling at its declaration site. *)
+let shadow_case_candidates env name =
+  let selects =
+    List.map
+      (fun n -> (n, env.prog.environment.loc))
       (List.map select_name
          (env.prog.environment.node.reference_inputs
          @ env.prog.environment.node.reference_scripts))
   in
-  (match select_ci with
-  | [ sel ] when sel <> name && not (List.mem name env.locals) ->
-      if
-        not
-          (List.exists
-             (fun (d : cbl77_decl) ->
-               (not d.c77_cond) && d.c77_spelling = name)
-             env.decls)
-      then
-        Source_cbl77.refuse_case_mismatch_at loc name
-          { c77_spelling = sel;
-            c77_ws = false;
-            c77_path = [];
-            c77_parent = None;
-            c77_cond = false;
-            c77_loc = env.prog.environment.loc;
-            c77_alias = false;
-            c77_group_leaf = false }
-  | _ -> ());
+  let params = env.prog.script_parameters in
+  let proc = env.prog.procedure.node in
+  let using_names =
+    (match proc.procedure_using with Some n -> [ n ] | None -> [])
+    @ List.concat_map (fun (ep : entry_point node) -> ep.node.entry_using)
+        proc.entry_points
+  in
+  let using =
+    List.map
+      (fun n ->
+        let dloc =
+          match
+            List.find_opt
+              (fun (d : cbl77_decl) -> d.c77_spelling = n)
+              env.decls
+          with
+          | Some d -> d.c77_loc
+          | None -> env.prog.procedure.loc
+        in
+        (n, dloc))
+      using_names
+  in
+  let indexed = env.indexed in
+  let ci =
+    List.filter (fun (n, _) -> same_ident n name) (selects @ params @ using @ indexed)
+  in
+  let rec dedupe acc = function
+    | [] -> List.rev acc
+    | (n, l) :: rest ->
+        if List.exists (fun (n2, l2) -> n2 = n && l2 = l) acc then dedupe acc rest
+        else dedupe ((n, l) :: acc) rest
+  in
+  dedupe [] ci
+
+let shadow_case_check env loc name =
+  if List.mem name env.locals then ()
+  else
+    match shadow_case_candidates env name with
+    | [ (spelling, sloc) ] when spelling <> name ->
+        if
+          not
+            (List.exists
+               (fun (d : cbl77_decl) ->
+                 (not d.c77_cond) && d.c77_spelling = name)
+               env.decls)
+        then
+          Source_cbl77.refuse_case_mismatch_at loc name
+            { c77_spelling = spelling;
+              c77_ws = false;
+              c77_path = [];
+              c77_parent = None;
+              c77_cond = false;
+              c77_loc = sloc;
+              c77_alias = false;
+              c77_group_leaf = false }
+    | _ -> ()
+
+let bare env loc name =
+  shadow_case_check env loc name;
   if is_shadow env name then ()
   else (
     let cands = Source_cbl77.cbl77_data_named env.decls name in
@@ -517,15 +565,41 @@ and stmt env st =
       stmts env body;
       stmts env at_end
   | CallStmt c ->
+      (match c.call_target with
+      | CallLiteral _ -> ()
+      | CallIdentifier id ->
+          let loc = iloc id in
+          if List.mem id env.locals then ()
+          else if Source_cbl77.cbl77_data_named env.decls id <> [] then
+            bare env loc id
+          else if shadow_case_candidates env id <> [] then
+            shadow_case_check env loc id
+          else
+            Error.raise
+              (Error.Located
+                 ( Some loc,
+                   "Invalid CALL usage: Unknown function: " ^ id )));
       List.iter (fun op -> operand env (oloc op) op) c.using_params;
       Option.iter (fun r -> bare env (wloc 0) r) c.returning
   | GobackStmt ret -> Option.iter (operand env (oloc (Option.value ~default:(OpLiteral "") ret))) ret
 
 and perform env st = function
-  | PerformParagraph name -> para_check env st.loc name
+  | PerformParagraph name ->
+      para_check env st.loc name;
+      if env.direct_calls then List.iter (fun (p : paragraph node) ->
+        if p.node.name = name then check_paragraph env p)
+        env.prog.procedure.node.paragraphs
   | PerformThru { from_para; to_para } ->
       para_check env st.loc from_para;
-      para_check env st.loc to_para
+      para_check env st.loc to_para;
+      let rec walk active = function
+        | [] -> ()
+        | (p : paragraph node) :: rest ->
+            let active = active || p.node.name = from_para in
+            if active then check_paragraph env p;
+            if not (active && p.node.name = to_para) then walk active rest
+      in
+      if env.direct_calls then walk false env.prog.procedure.node.paragraphs
   | PerformVarying { varying; from; by; until; body } ->
       varying_intro env (write_loc env st 0) varying;
       operand env (op_loc env st.loc from.node) from.node;
@@ -543,12 +617,29 @@ and perform env st = function
       stmts env body
   | PerformTestAfter inner -> perform env st inner
 
+(* Check declarations in first-use order. A callee's VARYING
+   introduction can precede a read earlier in the source file. Check
+   unreachable paragraphs too, once the entry walk has completed. *)
+and check_paragraph env (p : paragraph node) =
+  if not (Hashtbl.mem env.checked_paras p.node.name) then (
+    Hashtbl.add env.checked_paras p.node.name ();
+    let entry = match env.prog.procedure.node.paragraphs with
+      | first :: _ -> first.node.name = p.node.name
+      | [] -> false
+    in
+    let check (s : statement node) =
+      let direct_calls = entry && match s.node with
+        | PerformStmt (PerformParagraph _ | PerformThru _) -> true
+        | _ -> false
+      in
+      stmt { env with locals = []; direct_calls } s
+    in
+    List.iter (List.iter check) p.node.sentences)
+
 let check_program ~decls prog =
   let env = make_env decls prog in
   let proc = prog.procedure.node in
-  List.iter
-    (fun (p : paragraph node) -> List.iter (stmts env) p.node.sentences)
-    proc.paragraphs;
+  List.iter (check_paragraph env) proc.paragraphs;
   List.iter
     (fun (ep : entry_point node) -> List.iter (stmts env) ep.node.entry_sentences)
     proc.entry_points

@@ -329,7 +329,7 @@ let refusal_cells ~tag ~mk ~ref_needle ~ref_offset ~ref_name ~decl_name
                you mean %s (declared at %s)? Names are case-sensitive."
               label line (col0 + 1) ref_name decl_name decl_at
           in
-          assert_equal expected text
+          assert_equal ~printer:Fun.id expected text
             ~msg:(Printf.sprintf "%s: refusal text and location" label)))
     cases
 
@@ -392,7 +392,7 @@ let para_cells =
                case-sensitive."
               label line (col0 + 1) lab_line (lab_col0 + 1)
           in
-          assert_equal expected text
+          assert_equal ~printer:Fun.id expected text
             ~msg:(Printf.sprintf "%s: refusal text and location" label)))
     cases
 
@@ -636,7 +636,9 @@ let compile_isolated ~label ~source ~budget =
             let oc = open_out_bin err_path in
             Fun.protect
               ~finally:(fun () -> close_out_noerr oc)
-              (fun () -> output_string oc (Printexc.to_string exn))
+              (fun () -> output_string oc (match exn with
+                | Cabol_cps.Transform_error.Error err -> Cabol_cps.Transform_error.to_string err
+                | _ -> Printexc.to_string exn))
           with Sys_error _ -> ());
          exit 1))
   | pid -> (
@@ -702,10 +704,10 @@ let custom_cells ~tag ~build ~key ~ref_needle ~ref_offset ~ref_name
                    case-sensitive."
                   label line (col0 + 1) ref_name decl_name expect_at
               in
-              assert_equal expected text
+              assert_equal ~printer:Fun.id expected text
                 ~msg:(Printf.sprintf "%s: refusal text and location" label)
           | Compiled value ->
-              assert_equal "COMPILED" text
+              assert_equal ~printer:Fun.id "COMPILED" text
                 ~msg:(Printf.sprintf "%s: silent compile" label);
               (match value with
               | None -> ()
@@ -718,7 +720,7 @@ let custom_cells ~tag ~build ~key ~ref_needle ~ref_offset ~ref_name
                        label status
                        (String.sub out 0 (min 200 (String.length out))))
                     (status = 0);
-                  assert_equal v (first_line out)
+                  assert_equal ~printer:Fun.id v (first_line out)
                     ~msg:(label ^ ": value"))))
     cases
 
@@ -911,7 +913,7 @@ let using_clause_cells ~tag ~key ~ref_needle ~ref_offset ~ref_name
                   (err.location.col_start + 1)
                   err.code err.message
               in
-              assert_equal expected actual
+              assert_equal ~printer:Fun.id expected actual
                 ~msg:(Printf.sprintf "%s: clause refusal text and location"
                         label)
           | _ ->
@@ -1046,7 +1048,7 @@ let r2_exact_cells =
           let text =
             refusal_text_isolated ~label:tag ~source ~budget:None
           in
-          assert_equal "COMPILED" text
+          assert_equal ~printer:Fun.id "COMPILED" text
             ~msg:(Printf.sprintf "%s: exact spelling must compile" tag)))
     r2_exact_sources
 
@@ -1220,7 +1222,7 @@ let r4_called_exact_cells =
               let text =
                 refusal_text_isolated ~label ~source ~budget
               in
-              assert_equal "COMPILED" text
+              assert_equal ~printer:Fun.id "COMPILED" text
                 ~msg:(Printf.sprintf "%s: exact spelling must compile" tag)))
         (called_cases @ called_shared_cases))
     r4_called_exact
@@ -1262,7 +1264,7 @@ let test_twin77 _ =
     Printf.sprintf "%s.cabol:%d:%d: error: [CBL-77] %s" label line
       (col0 + 1) twin77_message
   in
-  assert_equal expected text ~msg:"twin77: CBL-77 text and location";
+  assert_equal ~printer:Fun.id expected text ~msg:"twin77: CBL-77 text and location";
   assert_bool "twin77: no CBL-84" (not (contains_sub "[CBL-84]" text))
 
 (** An undeclared SEARCH VARYING name stays CBL-83 (pasted and shared,
@@ -1304,7 +1306,7 @@ let twin83_cells =
             Printf.sprintf "%s.cabol:%d:%d: error: [CBL-83] %s" id line
               (col0 + 1) twin83_message
           in
-          assert_equal expected text
+          assert_equal ~printer:Fun.id expected text
             ~msg:(Printf.sprintf "%s: CBL-83 text and location" id)))
     cases
 
@@ -1448,7 +1450,7 @@ let call_nothing_cells =
                             function: %s"
               id line (col0 + 1) target
           in
-          assert_equal expected text
+          assert_equal ~printer:Fun.id expected text
             ~msg:(Printf.sprintf "%s: CALL-operand refusal text" id)))
     cases
 
@@ -1688,7 +1690,7 @@ let r5_conflict_cells =
                    you mean %s (declared at %s)? Names are case-sensitive."
                   label ref_at ref_name decl_name decl_pos
               in
-              assert_equal expected text
+              assert_equal ~printer:Fun.id expected text
                 ~msg:(Printf.sprintf "%s: refusal text and location" label)))
         [ ("", None); ("-b0", Some 0) ])
     r5_conflict_specs
@@ -1757,7 +1759,7 @@ let r5_shadow_compile_cells =
               let text =
                 refusal_text_isolated ~label ~source ~budget
               in
-              assert_equal "COMPILED" text
+              assert_equal ~printer:Fun.id "COMPILED" text
                 ~msg:(Printf.sprintf "%s: shadow counter must compile" tag)))
         [ ("", None); ("-b0", Some 0) ])
     r5_shadow_specs
@@ -1772,7 +1774,7 @@ let test_r5_shadow_value ~tag ~source_of ~budget _ =
     (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id status
        (String.sub out 0 (min 200 (String.length out))))
     (status = 0);
-  assert_equal "(program 1.1.0 (con integer 18))" (first_line out)
+  assert_equal ~printer:Fun.id "(program 1.1.0 (con integer 18))" (first_line out)
     ~msg:(id ^ ": value")
 
 let r5_shadow_value_cells =
@@ -2156,7 +2158,7 @@ let r6_refusal_cells =
                    case-sensitive."
                   label line (col0 + 1) ref_name decl_line (decl_col0 + 1)
               in
-              assert_equal expected text
+              assert_equal ~printer:Fun.id expected text
                 ~msg:(Printf.sprintf "%s: refusal text and location" label)))
         [ ("", None); ("-b0", Some 0) ])
     r6_refusal_specs
@@ -2196,7 +2198,7 @@ let test_r6_exact_compiles ~tag ~suffix ~tail ~budget _ =
   let id = "REG-C84-" ^ tag ^ suffix in
   let source = r6_exact_build tag tail ~id in
   let text = refusal_text_isolated ~label:id ~source ~budget in
-  assert_equal "COMPILED" text
+  assert_equal ~printer:Fun.id "COMPILED" text
     ~msg:(Printf.sprintf "%s: exact twin must compile" tag)
 
 let r6_exact_cells =
@@ -2254,7 +2256,7 @@ let test_r6_new_exact ~tag ~build ~tail ~value ~suffix ~budget _ =
          arguments; the r7 probe driver covers them with the real V3
          context). *)
       let text = refusal_text_isolated ~label:id ~source ~budget in
-      assert_equal "COMPILED" text ~msg:(id ^ ": compiles")
+      assert_equal ~printer:Fun.id "COMPILED" text ~msg:(id ^ ": compiles")
   | Some v ->
       require_pluc ();
       let uplc = compile_isolated ~label:id ~source ~budget in
@@ -2263,7 +2265,7 @@ let test_r6_new_exact ~tag ~build ~tail ~value ~suffix ~budget _ =
         (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id status
            (String.sub out 0 (min 200 (String.length out))))
         (status = 0);
-      assert_equal v (first_line out) ~msg:(id ^ ": value")
+      assert_equal ~printer:Fun.id v (first_line out) ~msg:(id ^ ": value")
 
 let r6_new_exact_cells =
   List.concat_map
@@ -2920,7 +2922,7 @@ let r7_review_exact_compile_cells =
           let id = "REG-C84-" ^ tag ^ suffix in
           (tag ^ suffix)
           >:: (fun _ ->
-                assert_equal "COMPILED"
+                assert_equal ~printer:Fun.id "COMPILED"
                   (refusal_text_isolated ~label:id ~source ~budget)
                   ~msg:(id ^ ": exact twin compiles")))
         [ ("", None); ("-b0", Some 0) ])
@@ -3033,7 +3035,7 @@ let r11_refusal ~tag ~key ~ref_needle ~ref_offset ~decl_needle ~decl_last
                case-sensitive."
               label rline (rcol0 + 1) rtok dtok dline (dcol0 + 1)
           in
-          assert_equal expected text
+          assert_equal ~printer:Fun.id expected text
             ~msg:(Printf.sprintf "%s: refusal text and location" label)))
     [
       ("-pasted", `Pasted, None);
@@ -3139,7 +3141,7 @@ let r11_exact_cells =
                          id text)
                       (contains_sub expected text)
                 | _ ->
-                    assert_equal "COMPILED" text
+                    assert_equal ~printer:Fun.id "COMPILED" text
                       ~msg:(id ^ ": exact twin must compile")))
         [
           ("-pasted", `Pasted, None);
@@ -3289,7 +3291,9 @@ let r11_file_uplc_isolated ~label ~copy_dirs ~main_path ~main_content
             let oc = open_out_bin err_path in
             Fun.protect
               ~finally:(fun () -> close_out_noerr oc)
-              (fun () -> output_string oc (Printexc.to_string exn))
+              (fun () -> output_string oc (match exn with
+                | Cabol_cps.Transform_error.Error err -> Cabol_cps.Transform_error.to_string err
+                | _ -> Printexc.to_string exn))
           with Sys_error _ -> ());
          exit 1))
   | pid -> (
@@ -3369,7 +3373,7 @@ let test_r11_b1_exact ~suffix ~budget _ =
     r11_file_text_isolated ~label:id ~copy_dirs ~main_path
       ~main_content:r11_b1_exact_main ~extra_sources ~budget
   in
-  assert_equal "COMPILED" text ~msg:(id ^ ": exact twin must compile");
+  assert_equal ~printer:Fun.id "COMPILED" text ~msg:(id ^ ": exact twin must compile");
   let uplc =
     r11_file_uplc_isolated ~label:id ~copy_dirs ~main_path
       ~main_content:r11_b1_exact_main ~extra_sources ~budget
@@ -3441,7 +3445,7 @@ let test_r11_b3copy_bad ~suffix ~budget _ =
        (declared at %s:%d:%d)? Names are case-sensitive."
       main_path rline (rcol0 + 1) copy_path dline (dcol0 + 1)
   in
-  assert_equal expected text ~msg:(id ^ ": refusal text and location")
+  assert_equal ~printer:Fun.id expected text ~msg:(id ^ ": refusal text and location")
 
 let test_r11_b3copy_exact ~suffix ~budget _ =
   require_pluc ();
@@ -3465,7 +3469,7 @@ let test_r11_b3copy_exact ~suffix ~budget _ =
     r11_file_text_isolated ~label:id ~copy_dirs ~main_path
       ~main_content:r11_b3copy_exact_main ~extra_sources ~budget
   in
-  assert_equal "COMPILED" text ~msg:(id ^ ": exact twin must compile");
+  assert_equal ~printer:Fun.id "COMPILED" text ~msg:(id ^ ": exact twin must compile");
   let uplc =
     r11_file_uplc_isolated ~label:id ~copy_dirs ~main_path
       ~main_content:r11_b3copy_exact_main ~extra_sources ~budget
@@ -3545,7 +3549,7 @@ let r12_nested_overwrite_cells =
                    case-sensitive."
                   label rline (rcol0 + 1) dline (dcol0 + 1)
               in
-              assert_equal expected text
+              assert_equal ~printer:Fun.id expected text
                 ~msg:(Printf.sprintf "%s: live binding, not the \
                        overwritten callee install" label)))
         [ ("", None); ("-b0", Some 0) ])
@@ -3619,7 +3623,7 @@ let r12_nested_search_qq_exact_bad_cells =
                mean QQ (declared at %d:%d)? Names are case-sensitive."
               label rline (rcol0 + 1) dline (dcol0 + 1)
           in
-          assert_equal expected text
+          assert_equal ~printer:Fun.id expected text
             ~msg:(label ^ ": mixed-spelling write refuses located")))
     [ ("", None); ("-b0", Some 0) ]
 
@@ -3640,7 +3644,7 @@ let r12_nested_search_exact_cells =
               let text =
                 refusal_text_isolated ~label:id ~source ~budget
               in
-              assert_equal "COMPILED" text
+              assert_equal ~printer:Fun.id "COMPILED" text
                 ~msg:(id ^ ": P-bound SEARCH compiles");
               let uplc = compile_isolated ~label:id ~source ~budget in
               let status, out = eval_uplc uplc "(con unit ())" in
@@ -3677,7 +3681,7 @@ let r12_nested_search_bad_cells =
                 let text =
                   refusal_text_isolated ~label ~source ~budget
                 in
-                assert_equal "COMPILED" text
+                assert_equal ~printer:Fun.id "COMPILED" text
                   ~msg:(id ^ ": default control compiles");
                 let uplc = compile_isolated ~label ~source ~budget in
                 let status, out = eval_uplc uplc "(con unit ())" in
@@ -3706,7 +3710,7 @@ let r12_nested_search_bad_cells =
                      case-sensitive."
                     label rline (rcol0 + 1) dline (dcol0 + 1)
                 in
-                assert_equal expected text
+                assert_equal ~printer:Fun.id expected text
                   ~msg:(Printf.sprintf "%s: P-scope binding, not MAIN" label))) ])
         [ ("", None, def_expect); ("-b0", Some 0, "REFUSE") ])
     [ ("qq", "REFUSE"); ("QQ", "REFUSE"); ("Z", "REFUSE") ]
@@ -3864,7 +3868,7 @@ let r15_b1a_cells =
                    case-sensitive."
                   label rline (rcol0 + 1) dline (dcol0 + 1)
               in
-              assert_equal expected text
+              assert_equal ~printer:Fun.id expected text
                 ~msg:(Printf.sprintf "%s: callee reaching install" label)))
         [ ("", None); ("-b0", Some 0) ])
     (r15_b1a_shapes @ r15_b1a_write_shapes)
@@ -3986,7 +3990,7 @@ let r15_times_cells =
                    case-sensitive."
                   label rline (rcol0 + 1) dline (dcol0 + 1)
               in
-              assert_equal expected text
+              assert_equal ~printer:Fun.id expected text
                 ~msg:(Printf.sprintf "%s: TIMES reaching install" label)))
         [ ("", None); ("-b0", Some 0) ])
     r15_times_shapes
@@ -4009,14 +4013,14 @@ let r15_times_exact_cells =
               let text =
                 refusal_text_isolated ~label:id ~source ~budget
               in
-              assert_equal "COMPILED" text
+              assert_equal ~printer:Fun.id "COMPILED" text
                 ~msg:(id ^ ": exact TIMES twin compiles");
               let uplc = compile_isolated ~label:id ~source ~budget in
               let status, out = eval_uplc uplc "(con unit ())" in
               assert_bool
                 (Printf.sprintf "%s: expected ACCEPT, got %d" id status)
                 (status = 0);
-              assert_equal value (first_line out) ~msg:(id ^ ": value")))
+              assert_equal ~printer:Fun.id value (first_line out) ~msg:(id ^ ": value")))
         [ ("", None); ("-b0", Some 0) ])
     [
       ( "R15-TIMES-DIRECT-EXACT",
@@ -4082,14 +4086,14 @@ let r15_b2_exact_cells =
               let text =
                 refusal_text_isolated ~label:id ~source ~budget
               in
-              assert_equal "COMPILED" text
+              assert_equal ~printer:Fun.id "COMPILED" text
                 ~msg:(id ^ ": exact counter read compiles");
               let uplc = compile_isolated ~label:id ~source ~budget in
               let status, out = eval_uplc uplc "(con unit ())" in
               assert_bool
                 (Printf.sprintf "%s: expected ACCEPT, got %d" id status)
                 (status = 0);
-              assert_equal value (first_line out) ~msg:(id ^ ": value")))
+              assert_equal ~printer:Fun.id value (first_line out) ~msg:(id ^ ": value")))
         [ ("", None); ("-b0", Some 0) ])
     [
       ( "R15-B2-PLAIN-MAINQQ",
@@ -4108,55 +4112,21 @@ let r15_b2_exact_cells =
         "(program 1.1.0 (con integer 1))" );
     ]
 
-(** Lane 69 r15 (review r14 B2): without MAIN's write the exact
-    counter read compiles at default with BASE's value. *)
-let r15_b2_nomain_default =
-  ("R15-B2-PLAIN-NOMAIN-default" >:: fun _ ->
-    let label = "REG-C84-R15-B2-PLAIN-NOMAIN-default" in
+(* Counter initialized in P and read in S, including shared calls. *)
+let r15_b2_nomain budget =
+  let tag = "R15-B2-PLAIN-NOMAIN-" ^ (if budget = None then "default" else "b0") in
+  tag >:: (fun _ ->
+    let label = "REG-C84-" ^ tag in
     let source =
       r15_b2_source ~id:label
-        ~main:("           PERFORM P.\n" ^ "           PERFORM P.\n")
+        ~main:"           PERFORM P.\n           PERFORM P.\n"
         ~sbody:"           COMPUTE L = QQ.\n"
     in
     require_pluc ();
-    let text = refusal_text_isolated ~label ~source ~budget:None in
-    assert_equal "COMPILED" text ~msg:(label ^ ": default compiles");
-    let uplc = compile_isolated ~label ~source ~budget:None in
+    let uplc = compile_isolated ~label ~source ~budget in
     let status, out = eval_uplc uplc "(con unit ())" in
-    assert_bool
-      (Printf.sprintf "%s: expected ACCEPT, got %d" label status)
-      (status = 0);
-    assert_equal "(program 1.1.0 (con integer 1))" (first_line out)
-      ~msg:(label ^ ": value"))
-
-(** Lane 69 r20 (controller decision, rules 2-3): without MAIN's
-    write the exact counter read compiles at default with BASE's
-    value (cell above) and dies at budget-0 where BASE dies — now
-    with the located free-variable error.
-    Lane 69 r21 (R20-B3): the validator carries the read's own span,
-    so the pin names the orphaned loop-condition read (`UNTIL QQ` in
-    P) rather than the caller's `PERFORM P` statement span. *)
-let r15_b2_nomain_bad =
-  ("R15-B2-PLAIN-NOMAIN-b0" >:: fun _ ->
-    let label = "REG-C84-R15-B2-PLAIN-NOMAIN-b0" in
-    let source =
-      r15_b2_source ~id:label
-        ~main:("           PERFORM P.\n" ^ "           PERFORM P.\n")
-        ~sbody:"           COMPUTE L = QQ.\n"
-    in
-    let text = refusal_text_isolated ~label ~source ~budget:(Some 0) in
-    let ref_idx = index_of ~label source "UNTIL QQ" + 6 in
-    let rline, rcol0 = line_col_of_index source ref_idx in
-    let expected =
-      Printf.sprintf
-        "%s.cabol:%d:%d: error: [BE-CPS-WF] QQ is read where no \
-         declaration or loop counter reaches it"
-        label rline (rcol0 + 1)
-    in
-    assert_bool
-      (Printf.sprintf "%s: located free-variable refusal, got %s" label
-         text)
-      (contains_sub expected text))
+    assert_equal ~msg:out 0 status;
+    assert_equal ~printer:Fun.id "(program 1.1.0 (con integer 1))" (first_line out))
 
 (** Lane 69 r17 (review r15 B1): a loop body writing the name only in
     a literal-dead arm changes nothing — the reaching pre-loop
@@ -4315,7 +4285,7 @@ let r17_b1_cells =
                        case-sensitive."
                       label rline (rcol0 + 1) dline (dcol0 + 1)
                   in
-                  assert_equal expected text
+                  assert_equal ~printer:Fun.id expected text
                     ~msg:
                       (Printf.sprintf "%s: dead-arm loop reaching install"
                          label)))
@@ -4515,7 +4485,7 @@ let r17_b2_cells =
                        case-sensitive."
                       label rline (rcol0 + 1) dline (dcol0 + 1)
                   in
-                  assert_equal expected text
+                  assert_equal ~printer:Fun.id expected text
                     ~msg:
                       (Printf.sprintf "%s: exit-loop reaching install" label)))
             [ ("", None); ("-b0", Some 0) ])
@@ -4560,7 +4530,7 @@ let r17_b2_extra_cells =
                    case-sensitive."
                   label rline (rcol0 + 1) dline (dcol0 + 1)
               in
-              assert_equal expected text
+              assert_equal ~printer:Fun.id expected text
                 ~msg:(Printf.sprintf "%s: exit-loop reaching install" label)))
         [ ("", None); ("-b0", Some 0) ];
       [
@@ -4590,7 +4560,7 @@ let r17_b2_extra_cells =
                mean QQ (declared at %d:%d)? Names are case-sensitive."
               label rline (rcol0 + 1) dline (dcol0 + 1)
           in
-          assert_equal expected text
+          assert_equal ~printer:Fun.id expected text
             ~msg:(label ^ ": exit-loop in-paragraph read"));
       ];
     ]
@@ -4649,13 +4619,13 @@ let r17_b3_value_cell ~tag ~ws ~paras ~value (suffix, budget) =
   (tag ^ suffix) >:: (fun _ ->
       require_pluc ();
       let text = refusal_text_isolated ~label:id ~source ~budget in
-      assert_equal "COMPILED" text ~msg:(id ^ ": counter read compiles");
+      assert_equal ~printer:Fun.id "COMPILED" text ~msg:(id ^ ": counter read compiles");
       let uplc = compile_isolated ~label:id ~source ~budget in
       let status, out = eval_uplc uplc "(con unit ())" in
       assert_bool
         (Printf.sprintf "%s: expected ACCEPT, got %d" id status)
         (status = 0);
-      assert_equal value (first_line out) ~msg:(id ^ ": value"))
+      assert_equal ~printer:Fun.id value (first_line out) ~msg:(id ^ ": value"))
 
 let r17_b3_bad_cell ~tag ~ws ~paras (suffix, budget) =
   let id = "REG-C84-" ^ tag ^ suffix in
@@ -4673,7 +4643,7 @@ let r17_b3_bad_cell ~tag ~ws ~paras (suffix, budget) =
            qq (declared at %d:%d)? Names are case-sensitive."
           label rline (rcol0 + 1) dline (dcol0 + 1)
       in
-      assert_equal expected text
+      assert_equal ~printer:Fun.id expected text
         ~msg:(label ^ ": unreached counter refuses located"))
 
 (** Lane 69 r21 (controller correction 2026-11-12): with the WS item
@@ -4700,7 +4670,7 @@ let r17_b3_varying_cell ~tag ~ws ~paras ~varying ~varying_off ~ref_name
            %s (declared at %d:%d)? Names are case-sensitive."
           label rline (rcol0 + 1) ref_name decl_name dline (dcol0 + 1)
       in
-      assert_equal expected text
+      assert_equal ~printer:Fun.id expected text
         ~msg:(label ^ ": VARYING over declared item refuses located"))
 
 let r17_b3_budgets = [ ("", None); ("-b0", Some 0) ]
@@ -4885,18 +4855,9 @@ let r17_b3_cells =
         r17_b3_budgets;
     ]
 
-(** Lane 69 r18 (a), re-pinned in r20 (controller decision): reads
-    after the paragraph or range returns — a straight-line read, a
-    THRU use, a second loop, an unperformed paragraph.
-    With `[01 qq]` declared the read is case-only against a reachable
-    declaration and refuses located `CBL-84` naming it (rule 1; the
-    r18 counter candidate is gone under rule 2). Without a
-    declaration the read is exact: the name checker stays silent and
-    the lowering dies where BASE dies — with the located free-
-    variable error (rule 3), since the read is live (`COMPUTE L =
-    QQ`, `L` returned). Compiling shapes (flow-carried exact uses,
-    exact writes) are untouched: the check settles them silently as
-    today. *)
+(** A performed VARYING counter reaches later paragraphs and the
+    caller at both budgets. Case-only declarations still refuse at
+    the first VARYING operand. *)
 let r18a_header ws_extra =
   "       IDENTIFICATION DIVISION.\n"
   ^ "       CONTRACT-ID. PROBE.\n"
@@ -5008,33 +4969,20 @@ let r18a_cells =
                            %d:%d)? Names are case-sensitive."
                           label rline (rcol0 + 1) dline (dcol0 + 1)
                       in
-                      assert_equal expected text
+                      assert_equal ~printer:Fun.id expected text
                         ~msg:
                           (Printf.sprintf "%s: case-only names declaration"
                              label)
                   | _ ->
-                      (* Lane 69 r20 (controller decision, rules 2-3):
-                         exact spelling, no declaration — the name
-                         checker stays silent and the lowering dies
-                         where main dies, now located at the COMPUTE
-                         read. *)
-                      let noref_idx =
-                        index_of ~label source "COMPUTE L = QQ" + 12
-                      in
-                      let rline, rcol0 =
-                        line_col_of_index source noref_idx
-                      in
-                      let expected =
-                        Printf.sprintf
-                          "%s.cabol:%d:%d: error: [BE-CPS-WF] QQ is read \
-                           where no declaration or loop counter reaches \
-                           it"
-                          label rline (rcol0 + 1)
-                      in
-                      assert_bool
-                        (Printf.sprintf "%s: located free-variable refusal"
-                           label)
-                        (contains_sub expected text)))
+                      require_pluc ();
+                      assert_equal ~printer:Fun.id "COMPILED" text;
+                      let uplc = compile_isolated ~label ~source ~budget in
+                      let status, out = eval_uplc uplc "(con unit ())" in
+                      assert_equal ~msg:out 0 status;
+                      let value = if shape = "twoloop" then 5 else 2 in
+                      assert_equal ~printer:Fun.id
+                        (Printf.sprintf "(program 1.1.0 (con integer %d))" value)
+                        (first_line out)))
             budgets)
         [ ("ws", "       01 qq PIC 9 VALUE 5.\n"); ("nows", "") ])
     r18a_bodies
@@ -5084,7 +5032,7 @@ let r18b_cells =
                you mean qq (declared at %d:%d)? Names are case-sensitive."
               label rline (rcol0 + 1) dline (dcol0 + 1)
           in
-          assert_equal expected text
+          assert_equal ~printer:Fun.id expected text
             ~msg:(Printf.sprintf "%s: thru-use-before-loop pin" label)))
     budgets
 
@@ -5162,7 +5110,7 @@ let suite =
            r15_times_cells;
            r15_times_exact_cells;
            r15_b2_exact_cells;
-           [ r15_b2_nomain_default; r15_b2_nomain_bad ];
+           [ r15_b2_nomain None; r15_b2_nomain (Some 0) ];
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r17_b4_cells;
