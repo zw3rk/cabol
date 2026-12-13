@@ -1725,7 +1725,35 @@ let cancel_data_roundtrips term =
     Anything else (notably a variable of unknown type or an Integer)
     must not be rewritten: case on a non-Bool scrutinee picks a branch
     where ifThenElse fails. *)
-let is_known_bool_condition env term = typeof_env env term = Some SBool
+let is_known_bool_condition env term =
+  (* Decoder cases apply two implicit arguments on pairs and nonempty
+     lists. Prove the result after those applications, independently for
+     every returning arm. A rejecting arm stays in place. Never infer
+     the arity of an unknown scrutinee from a branch's syntax. *)
+  let rec returns_bool env t =
+    match strip_outer_loc t with
+    | _, Case (s, arms) ->
+        let branch components t =
+          match strip_outer_loc t, components with
+          | (_, Error), _ -> true
+          | _, None -> returns_bool env t
+          | (_, Lambda ((Name _ as a), inner)), Some (ta, tb) ->
+              (match strip_outer_loc inner with
+               | _, Lambda ((Name _ as b), body) ->
+                   let env = (a, ta) :: remove_name a env in
+                   returns_bool ((b, tb) :: remove_name b env) body
+               | _ -> false)
+          | _ -> false
+        in
+        (match typeof_env env s, arms with
+         | Some (SPair (a, b)), [pair] -> branch (Some (a, b)) pair
+         | Some (SList (Some elt) as xs), cons :: ([] | [_] as nil) ->
+             branch (Some (elt, xs)) cons && List.for_all (branch None) nil
+         | Some (SBool | SInt), _ :: _ -> List.for_all (branch None) arms
+         | _ -> typeof_env env t = Some SBool)
+    | _ -> typeof_env env t = Some SBool
+  in
+  returns_bool env term
 
 (** Try the ifThenElse -> case rewrite at one node:
     [[(force (builtin ifThenElse)) c t e]] (possibly under an outer
@@ -6768,6 +6796,19 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
        bisection control must preserve the variable-argument redexes. *)
     |> timed ~round:0 "projections"
          (gate "beta2" (gate "projections" (guarded Compact.projections)))
+    (* Pair and list lowering can expose a boolean decoder after the
+       first pv11case pass. Only revisit delayed calls on case results. *)
+    |> timed ~round:0 "decoder-case" (gate "pv11case" (gate "lazycase" (guarded
+         (map_with_env [] (fun env node ->
+           match node with
+           | Force app ->
+               (match apply_spine app with
+                | head, [c; _; _] when is_ifthenelse_head head &&
+                     (match strip_outer_loc c with _, Case _ -> true | _ -> false) ->
+                    Option.bind (try_ifthenelse_to_case env node)
+                      (try_bool_case_delay_elision env)
+                | _ -> None)
+           | _ -> None)))))
     |> timed ~round:0 "cse" (gate "cse" (guarded Cse.apply_cse)) (* CSE on the fully reduced term *)
     |> note_uplc_pass "o3-cse"
     |> timed ~round:0 "deadbind-cse" (guarded eliminate_dead_bindings_fixpoint)  (* Clean up after CSE *)
@@ -6785,7 +6826,8 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
   else after_fb)
   |> timed ~round:0 "direct" (gate "direct" (guarded
        (Compact.direct ~is_z:is_z_combinator ~uses:count_name_uses ~subst:uplc_subst_name)))
-  |> timed ~round:0 "tuple" (gate "tuple" (guarded Compact.prelude))
+  |> timed ~round:0 "tuple" (gate "tuple" (guarded
+       (Compact.prelude ~closed_lambda:(fun t -> NameSet.is_empty (free_name_set t)))))
 
 (** O3 with the factoring pass disabled (paired factoring control). *)
 let optimize_o3_without_factor term = optimize_o3_term ~factor:false term

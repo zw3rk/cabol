@@ -466,37 +466,49 @@ let lookup_prog name key ~hit_ok =
    hit still wins, even if decoding that hit fails. Counting projections
    includes all pairs without decoding keys or values. *)
 let test_map_match_bytes _ =
-  let t = IR.TMap {key = IR.TBytes; value = IR.TInt} in
-  let key = Bytes.of_string "x" in
-  let found = IR.EMapLookup (evar "m", ebytes key, fresh_sp ()) in
-  let first =
-    ematch found
-      [ {arm_tag = 1; binders = []; arm_body = eint 0};
-        {arm_tag = 0; binders = ["n", IR.TInt]; arm_body = evar "n"} ]
+  let run (ty, size, bad_size) =
+    let t = IR.TMap {key = ty; value = IR.TInt} in
+    let key = Bytes.make size 'x' in
+    let query n =
+      let literal = ebytes (Bytes.make n 'x') in
+      if ty = IR.TBytes then literal else
+      eunop (IR.DecodeData ty) (eunop (IR.EncodeData IR.TBytes) literal)
+    in
+    let check ?(width = size) n out =
+      let found = IR.EMapLookup (evar "m", query width, fresh_sp ()) in
+      let first =
+        ematch found
+          [ {arm_tag = 1; binders = []; arm_body = eint 0};
+            {arm_tag = 0; binders = ["n", IR.TInt]; arm_body = evar "n"} ]
+      in
+      let length e = IR.EListLen (e, fresh_sp ()) in
+      let count label e = reqn label (ebinop IR.Eq (length e) (eint n)) in
+      mini "byte-keys"
+        (elet "m" t (IR.ERedeemer (t, fresh_sp ()))
+           (count "keys" (IR.EMapKeys (evar "m", fresh_sp ()))
+              (count "entries" (IR.EMapEntries (evar "m", fresh_sp ()))
+                 (reqn "first" (ebinop IR.Eq first (eint out)) eunit))))
+    in
+    let data xs = bare ~redeemer:(uM xs) () in
+    let hit n = uB key, uI n in
+    let other = uI 1, uB key in
+    List.iter (fun level ->
+      let p = compile_text level (check 3 7) in
+      assert_pluc_accept ~label:"nonbytes key then duplicate" p (data [other; hit 7; hit 9]);
+      assert_pluc_reject ~label:"different duplicate wins" p (data [other; hit 9; hit 7]);
+      assert_pluc_reject ~label:"bad first value cannot fall through" p
+        (data [other; (uB key, uB key); hit 7]);
+      assert_pluc_accept ~label:"absent byte key"
+        (compile_text level (check 1 0)) (data [other]);
+      assert_pluc_accept ~label:"empty map"
+        (compile_text level (check 0 0)) (data []);
+      Option.iter (fun width ->
+        assert_pluc_reject ~label:"typed key checked even for an empty map"
+          (compile_text level (check ~width 0 0)) (data [])) bad_size)
+      [O.O1; O.O3]
   in
-  let check n out =
-    let length e = IR.EListLen (e, fresh_sp ()) in
-    let count label e = reqn label (ebinop IR.Eq (length e) (eint n)) in
-    mini "byte-keys"
-      (elet "m" t (IR.ERedeemer (t, fresh_sp ()))
-         (count "keys" (IR.EMapKeys (evar "m", fresh_sp ()))
-            (count "entries" (IR.EMapEntries (evar "m", fresh_sp ()))
-               (reqn "first" (ebinop IR.Eq first (eint out)) eunit))))
-  in
-  let data xs = bare ~redeemer:(uM xs) () in
-  let hit n = uB key, uI n in
-  let other = uI 1, uB key in
-  List.iter (fun level ->
-    let p = compile_text level (check 3 7) in
-    assert_pluc_accept ~label:"nonbytes key then duplicate" p (data [other; hit 7; hit 9]);
-    assert_pluc_reject ~label:"different duplicate wins" p (data [other; hit 9; hit 7]);
-    assert_pluc_reject ~label:"bad first value cannot fall through" p
-      (data [other; (uB key, uB key); hit 7]);
-    assert_pluc_accept ~label:"absent byte key"
-      (compile_text level (check 1 0)) (data [other]);
-    assert_pluc_accept ~label:"empty map"
-      (compile_text level (check 0 0)) (data []))
-    [O.O1; O.O3]
+  List.iter run [IR.TBytes, 1, None; IR.THash28, 28, Some 27;
+                 IR.THash32, 32, Some 31; IR.TAssetName, 32, Some 33]
 
 let test_map_lookup _ =
   let hit = o3 (lookup_prog "lookup-hit" 2 ~hit_ok:true) in

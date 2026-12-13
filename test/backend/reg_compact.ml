@@ -33,6 +33,19 @@ let tuple _ =
   | Case (Constr (0, [_; _; _; _]), [_]) -> ()
   | _ -> assert_failure "expected only the four independent definitions"
 
+let mixed_tuple _ =
+  let pack = C.prelude ~closed_lambda:(fun t -> O.ExactNameSet.is_empty (O.free_name_set t)) in
+  let t = bind 1 (Force (Builtin HeadList)) @@ bind 2 (mk_integer 3) @@
+    bind 3 (Apply (Builtin AddInteger, mk_integer 4)) @@ bind 4 (lam 7 (var 7)) @@
+    bind 5 (lam 8 (Apply (var 3, var 8))) (Apply (var 5, Apply (var 4, var 2))) in
+  (match both pack (Some 7) t with
+   | Case (Constr (0, [_; _; _; _]), [_]) -> ()
+   | _ -> assert_failure "only closed initializers belong in the tuple");
+  let bad = bind 1 (Force (Builtin HeadList)) @@ bind 2 (mk_integer 0) @@
+    bind 3 (op DivideInteger (mk_integer 1) (mk_integer 0)) @@
+    bind 4 (mk_integer 7) (var 4) in
+  ignore (both pack None bad)
+
 let direct = C.direct ~is_z:O.is_z_combinator ~uses:O.count_name_uses
     ~subst:O.uplc_subst_name
 
@@ -102,6 +115,36 @@ let dominated _ =
   assert_equal (bind 1 (Constant (Data (I (Z.of_int 8)))) (bind 2 (decode ()) (var 2)))
     (both C.projections (Some 8) t)
 
+let variant_guard _ =
+  let nil xs ok = Case (xs, [Error; ok]) in
+  let check = Case (var 2,
+    [Case (var 3, [lam 4 (lam 5 (nil (var 5) mk_unit)); Error]);
+     nil (var 3) mk_unit]) in
+  let read = Case (var 3, [lam 6 (lam 7 (Apply (Builtin UnIData, var 6)))]) in
+  let test tag xs first =
+    let data = Constant (Data (Constr (Z.of_int tag, xs))) in
+    bind 1 data (fields (var 1) 2 3
+      (bind 8 check (Case (var 2, [first; mk_integer 42]))))
+  in
+  let one = [I Z.one] in
+  let ok = test 0 one read in
+  let result = both C.projections (Some 1) ok in
+  (match result with
+   | Apply (Lambda (_, Case (_, [Lambda (_, Lambda (_, body))])), _) ->
+       assert_equal ~printer:string_of_int 1 (O.count_name_uses (name 2) body)
+   | _ -> assert_failure "expected a single dominating tag split");
+  (* This decoder faults even on a valid empty second variant. *)
+  ignore (both C.projections (Some 42) (test 1 [] read));
+  (* Guard an otherwise successful branch on malformed payloads. *)
+  List.iter (fun (tag, xs) ->
+    ignore (both C.projections None (test tag xs (mk_integer 7))))
+    [0, []; 0, one @ one; 1, one; 2, []];
+  (* Moving the first arm under the guard's h would capture x4. *)
+  ignore (both C.projections (Some 9) (bind 4 (mk_integer 9) (test 0 one (var 4))));
+  (* A strict let that uses its result cannot simply be discarded. *)
+  let use = Apply (Apply (Force (Builtin ChooseUnit), var 8), mk_integer 8) in
+  ignore (both C.projections (Some 8) (test 0 one use))
+
 let explicit_tag_error _ =
   let eq = op EqualsInteger (var 2) (mk_integer 0) in
   let guard b = Case (eq, [Error; b]) in
@@ -126,6 +169,12 @@ let exact_spine _ =
   let two = [I Z.zero; I Z.one] in
   let twice = nil (tail (tail (var 3))) pair in
   assert_equal (term two pair) (both C.projections (Some 1) (term two twice));
+  let drop xs = Apply (Apply (Force (Builtin DropList), mk_integer 1), xs) in
+  let checked = nil (tail (drop (var 3))) pair in
+  assert_equal (term two pair) (both C.projections (Some 1) (term two checked));
+  List.iter (fun xs -> ignore (both C.projections None (term xs checked)))
+    [[]; [I Z.one]; I Z.one :: two];
+  ignore (both C.projections None (term two (nil (drop (var 3)) pair)));
   List.iter (fun xs -> ignore (both C.projections None (term xs twice)))
     [[]; [I Z.one]; I Z.one :: two];
   (* Checking one tail instead of two is a materially different guard. *)
@@ -133,6 +182,30 @@ let exact_spine _ =
   (* A second arm on the initial cons match can accept the short list. *)
   let optional = Case (var 3, [lam 4 (lam 5 (nil (var 5) (mk_integer 8))); mk_integer 9]) in
   ignore (both C.projections None (term [] (nil (tail (var 3)) optional)))
+
+let decoder_bool _ =
+  let cond b = Force (Apply (Apply (Apply (Force (Builtin IfThenElse), b),
+      Delay (mk_integer 7)), Delay Error)) in
+  let decoded scrutinee branch =
+    cond (fields scrutinee 2 3 (Case (var 2,
+      [Case (var 3, [lam 4 (lam 5 branch); Error]); Error])))
+  in
+  let rewrite t = O.ifthenelse_to_case t |> O.bool_case_delay_elision in
+  let ok = decoded (constr 0) (op EqualsInteger (Apply (Builtin UnIData, var 4)) (mk_integer 7)) in
+  (match both rewrite (Some 7) ok with
+   | Case _ -> ()
+   | _ -> assert_failure "expected direct Bool case on decoder result");
+  (* An integer 1 is a valid Case index but not a Boolean. *)
+  let bad = decoded (constr 0) (mk_integer 1) in
+  assert_equal bad (both rewrite None bad);
+  let shadow = bind 4 (Constant (Bool true)) (decoded (constr 0) (var 4)) in
+  assert_equal shadow (both rewrite None shadow);
+  ignore (both rewrite None (decoded (constr 1) (Constant (Bool true))));
+  let mk_nil = Apply (Builtin MkNilData, mk_unit) in
+  let len xs = Case (xs, [Error; mk_integer 0]) in
+  assert_equal (len (Constant (List (TyData, []))))
+    (both C.projections (Some 0) (len mk_nil));
+  ignore (both C.projections None (len (Apply (Builtin MkNilData, Error))))
 
 let bool_folds _ =
   let cond b t f = Force (Apply (Apply (Apply (Force (Builtin IfThenElse), b),
@@ -188,9 +261,12 @@ let () = run_test_tt_main ("compact" >::: [
   "dominated" >:: dominated;
   "explicit tag error" >:: explicit_tag_error;
   "boolean folds" >:: bool_folds;
+  "boolean decoder" >:: decoder_bool;
   "exact spine" >:: exact_spine;
   "coins" >:: coins;
   "prelude" >:: tuple;
+  "mixed tuple" >:: mixed_tuple;
   "recursion" >:: recursion;
   "projections" >:: projections;
+  "variant guard" >:: variant_guard;
 ])

@@ -62,12 +62,45 @@ def minting():
     return cases
 
 
+def mint_scope(lang):
+    """Replay source-specific reads, preserving wire order and duplicate keys."""
+    base = v.minting_vectors()[0].ctx
+    tx, redeemer, info = base.fields
+    own, = tx.fields[4].pairs
+    policy, tokens = own
+    foreign = v.B(v.OTHER_POLICY)
+    bad_inner = foreign, v.I(999)
+    scoped = lang == "cabol"
+    # The relation in CardaLog binds both token and quantity even on a
+    # foreign row. The other three folds project them inside a policy guard.
+    skips_fields = lang != "cardalog"
+    cases = {}
+
+    def add(label, entries, accept):
+        mint = v.Map(entries)
+        new_tx = replace(tx, fields=(*tx.fields[:4], mint, *tx.fields[5:]))
+        cases[label] = (replace(base, fields=(new_tx, redeemer, info)), accept)
+
+    add("bad foreign map before", (bad_inner, own), scoped)
+    add("bad foreign map after", (own, bad_inner), scoped)
+    add("bad foreign name", (own, (foreign, v.Map(((v.I(1), v.I(1)),)))), skips_fields)
+    add("bad foreign amount", (own, (foreign, v.Map(((v.B(b"x"), v.B(b"x")),)))), skips_fields)
+    add("duplicate policy", (own, own), scoped)
+    add("duplicate token", ((policy, v.Map(tokens.pairs * 2)),), False)
+    wrong = policy, v.Map(((v.B(v.MINT_TOKEN), v.I(2)),))
+    add("wrong amount and bad foreign map", (wrong, bad_inner), False)
+    return cases
+
+
 def probes(lang):
     # The two references have distinct observed behavior outside the ABI.
     for task, cases in (("vesting", vesting()), ("escrow", escrow())):
         permissive = lang == "moist" or (lang == "pebble" and task == "vesting")
         yield task, {k: (ctx, k == "valid" or permissive) for k, ctx in cases.items()}
-    yield "minting", minting()
+    cases = minting()
+    if lang not in ("moist", "pebble"):
+        cases.update(mint_scope(lang))
+    yield "minting", cases
 
 
 def main():
@@ -99,7 +132,7 @@ def main():
                         path, v.C.render_arg(ctx), pluc=env["pluc_path"], timeout=30)
                     if result["verdict"] != expected:
                         raise SystemExit(f"{path} {label} expected {expected}, got {result}")
-                    if task == "minting" and accepts:
+                    if task == "minting" and accepts and "foreign, own" in label:
                         print(f"{run} {lang} {label} CPU={result['cpu']} memory={result['memory']}")
                 print(f"{run} {lang} {task} passed {len(cases)} checks")
 

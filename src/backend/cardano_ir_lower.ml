@@ -2123,21 +2123,37 @@ let decode_bytes cx sp (dv : C.term) len_check k =
                           (cerr cx sp "cir: asset name too long")
                           (B.cont_app sp k [ B.var sp bs ])))))
 
-(** Single-exit shape validator: [cases] pairs each admissible constructor
-    tag with its exact field count. A Bool [ok] is computed through small
-    branches into one join and tested once, so [next ()] appears exactly
-    once whatever the number of arms. *)
+(** Check the tag before any field projection. Small tags use a strict
+    case returning unit, with the success continuation outside the case.
+    Both missing and surplus fields still reach an explicit rejection.
+    The labelled and sparse forms keep the boolean join. *)
 let check_tag_arity cx sp cases tagv fields err_msg next =
+  let max_tag = List.fold_left (fun m (t, _) -> max m t) 0 cases in
+  let dense = not cx.debug_labels && max_tag < 32
+              && List.for_all (fun (t, _) -> t >= 0) cases in
+  if dense && cx.compact_guards then
+    let reject () = cerr cx sp err_msg in
+    let rec exact cur n =
+      let arms =
+        if n = 0 then [reject (); B.unit sp] else
+        let h = fresh cx "hd" in
+        let t = fresh cx "tl" in
+        [lam_wrap [h; t] (exact t (n - 1)); reject ()]
+      in B.case_ sp (B.var sp cur) arms
+    in
+    let guard = B.case_ sp (B.var sp tagv)
+      (List.init (max_tag + 1) (fun tag ->
+         match List.assoc_opt tag cases with
+         | None -> reject ()
+         | Some n -> exact fields n))
+    in
+    B.let_ sp (fresh cx "checked") guard (next ())
+  else
   let kok = fresh_join cx in
   let ok = fresh cx "ok" in
   B.letcont sp kok [ ok ]
     (B.if_ sp (B.var sp ok) (next ()) (cerr cx sp err_msg))
-    (let max_tag = List.fold_left (fun m (t, _) -> max m t) 0 cases in
-     if
-       not cx.debug_labels
-       && List.for_all (fun (t, _) -> t >= 0) cases
-       && max_tag < 32
-     then
+    (if dense then
        (* Pillar 1E: one PV11 [Case] over the tag integer; gap tags
           jump to the false join, out-of-range tags trap in Case.
           Negative/large tags fall back to the PEq chain (B9). *)
@@ -3637,7 +3653,7 @@ let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
     | IR.EMapLookup (m, key, at),
       IR.TOption { some_tag = 0; none_tag = 1; elem; _ }
       when not cx.debug_labels && List.length arms = 2
-           && tyof cx env key = IR.TBytes ->
+           && IR.is_bytes_like (tyof cx env key) ->
         let find tag = List.find_opt (fun (a : IR.match_arm) -> a.arm_tag = tag) arms in
         (match find 0, find 1 with
          | Some ({binders = [(_, bt)]; _} as hit), Some ({binders = []; _} as miss)
@@ -6597,13 +6613,10 @@ let apply_sunk_binds cx sp arm_nd inner =
     wrap (fun body -> bind_range_sides cx sp need_lo need_hi body);
   !t
 
-(** Pillar 1C incremental TxInfo projection: walk the needed field
-    indices once from index 0 — [tailList] for delta 1, double tail
-    for delta 2, one [dropList] for delta >= 3 — binding each
-    [cir_tx_<idx>] with [headList], or one 1-arm list [Case] fusing
-    head+tail when consecutive indices are both needed. Short lists
-    fail closed: [dropList] yields [], on which [headList] / the
-    1-arm [Case] immediately errors. *)
+(** Selected indices are strictly increasing. A one-arm cons case both
+    requires the selected cell and returns the suffix for the next skip.
+    No later field is inspected until the current match has succeeded.
+    Keep the explicit projections on the labelled path. *)
 let bind_txinfo_fields_incremental cx sp idxs body =
   let advance cur delta next =
     if delta <= 0 then next cur
@@ -6623,23 +6636,13 @@ let bind_txinfo_fields_incremental cx sp idxs body =
     | [] -> body
     | idx :: rest ->
         advance cur (idx - cur_idx) (fun lst ->
-            match rest with
-            | next_idx :: rest2
-              when next_idx = idx + 1 && not cx.debug_labels ->
-                let hd = fresh cx "txhd" in
-                let tl = fresh cx "txtl" in
-                let branch =
-                  lam_wrap [ hd; tl ]
-                    (B.let_ sp (tx_field_var idx) (B.var sp hd)
-                       (bind_prim cx sp C.PHeadList [ B.var sp tl ]
-                          (tx_field_var next_idx)
-                          (fun _ -> go tl (idx + 1) rest2)))
-                in
-                B.case_ sp (B.var sp lst) [ branch ]
-            | _ ->
-                bind_prim cx sp C.PHeadList [ B.var sp lst ]
-                  (tx_field_var idx)
-                  (fun _ -> go lst idx rest))
+            if cx.debug_labels then
+              bind_prim cx sp C.PHeadList [ B.var sp lst ]
+                (tx_field_var idx) (fun _ -> go lst idx rest)
+            else
+              let tl = fresh cx "txtl" in
+              B.case_ sp (B.var sp lst)
+                [lam_wrap [tx_field_var idx; tl] (go tl (idx + 1) rest)])
   in
   go "cir_txinfo_fields" 0 idxs
 

@@ -125,10 +125,16 @@ let direct ~is_z ~uses ~subst t =
 
 (* Only group closed definitions. In particular no initializer can refer
    to another binder in the group. Constr evaluates fields left to right. *)
-let prelude term =
+let prelude ?(closed_lambda = fun _ -> false) term =
+  (* Partial builtin applications introduced by CSE frequently sit
+     between forced builtins and closed helpers. Keep the original
+     left-to-right initializer order and stop at the first dependency. *)
   let rec closed t = match view t with
     | Force t -> closed t
     | Builtin _ | Constant _ -> true
+    | Lambda _ -> closed_lambda t
+    | Apply (f, a) ->
+        (match view a with Constant _ -> closed f | _ -> false)
     | _ -> false
   in
   let rec collect rev t = match view t with
@@ -190,7 +196,10 @@ let tail_path s =
    destructuring. On a known list, n single-arm cons matches followed
    by a nil check reject both shorter and longer spines. Only look
    through the matches themselves, never through other computations.
-   A dropList is not a strict tail and cannot justify this rewrite. *)
+   A dropList by itself is not a strict tail. But dropping n cells
+   followed by a strict tail requires at least n+1, and checking nil
+   after that tail requires exactly n+1. Consume the actual matches
+   without ever expanding a potentially large integer literal. *)
 let rec matches_arity xs path body =
   match path, view body with
   | [], Case (s, [err; _]) -> view s = Var xs && view err = Error
@@ -198,7 +207,67 @@ let rec matches_arity xs path body =
       (match binary fn with
        | Some (_, tl, b, _) -> matches_arity tl rest b
        | None -> false)
+  | n :: (-1 :: _ as rest), _ when n >= 0 ->
+      let rec skip n xs body =
+        if n = 0 then matches_arity xs rest body else
+        match view body with
+        | Case (s, [fn]) when view s = Var xs ->
+            (match binary fn with
+             | Some (_, tl, b, _) -> skip (n - 1) tl b
+             | None -> false)
+        | _ -> false
+      in skip n xs body
   | _ -> false
+
+(* A strict variant guard returns unit on exactly one path through the
+   field spine. If the continuation immediately dispatches on the same
+   integer tag, put each arm at that success leaf. No payload decoder
+   moves in front of the arity check. Only follow known list matches:
+   other Case scrutinees may implicitly apply a different number of
+   arguments. Unique binders prevent capture under the cons lambdas. *)
+let fuse_tag_guard unique env fn arg =
+  let exception Skip in
+  let rec used x = function
+    | Var y -> x = y
+    | TLocated (_, t) | Lambda (_, t) | Force t | Delay t -> used x t
+    | Apply (a, b) -> used x a || used x b
+    | Case (s, bs) -> used x s || List.exists (used x) bs
+    | Constr (_, xs) -> List.exists (used x) xs
+    | Error | Constant _ | Builtin _ -> false
+  in
+  let rec insert xs guard arm =
+    under guard (function
+      | Case (s, [cons; nil]) when view s = Var xs ->
+          (match view cons, view nil with
+           | Error, Constant Unit -> Case (s, [cons; under nil (fun _ -> arm)])
+           | _, Error ->
+               (match binary cons with
+                | Some (h, t, check, rebuild) when unique h && unique t ->
+                    Case (s, [rebuild (insert t check arm); nil])
+                | _ -> raise Skip)
+           | _ -> raise Skip)
+      | _ -> raise Skip)
+  in
+  let combine guard arm =
+    match view guard with
+    | Error -> guard
+    | Case (s, _) ->
+        (match view s with
+         | Var v when Env.find_opt v env = Some Spine -> insert v guard arm
+         | _ -> raise Skip)
+    | _ -> raise Skip
+  in
+  match view fn, view arg with
+  | Lambda (x, body), Case (tag, checks) ->
+      (match view tag, view body with
+       | Var v, Case (other, arms)
+         when Env.find_opt v env = Some (Tag None) && view other = Var v
+              && List.length checks = List.length arms && not (used x body) ->
+           (try Some (under arg (fun _ -> under fn (fun _ -> under body (fun _ ->
+               Case (tag, List.map2 combine checks arms)))))
+            with Skip -> None)
+       | _ -> None)
+  | _ -> None
 
 let projections term =
   let unique = unique_binders term in
@@ -213,11 +282,18 @@ let projections term =
     | Apply (f, a) ->
         let a = go env a in
         (match view f, view a with
+         | Builtin MkNilData, Constant Unit ->
+             under f (fun _ -> under a (fun _ -> Constant (List (TyData, []))))
+         | Lambda _, Case _ ->
+             let f = go env f in
+             (match fuse_tag_guard unique env f a with
+              | None -> Apply (f, a)
+              | Some fused -> go env fused)
          | Lambda (x, b), Var y when unique x && unique y && x <> y ->
              under f (fun _ -> go (remember x (Alias y) env) b)
          | Lambda (x, b), Apply (op, d) when unique x ->
              (match view op, view d with
-              | Builtin ((UnBData | UnIData | UnListData | UnMapData) as fn), Var y ->
+              | Builtin ((UnBData | UnIData | UnListData | UnMapData | UnConstrData) as fn), Var y ->
                   let body = go (remember y (Unpacked (fn, x)) env) b in
                   Apply (lambda f body, a)
               | _ -> Apply (go env f, a))
@@ -225,6 +301,17 @@ let projections term =
              (match Env.find_opt y env with
               | Some (Unpacked (fn, x)) when op = fn -> under f (fun _ -> Var x)
               | _ -> Apply (f, a))
+         | Force op, Apply (un, d) when view un = Builtin UnConstrData ->
+             (* The dominating pair match evaluated this very decoder.
+                Keep the consumer (including any explicit tag error)
+                in its original branch. *)
+             (match view op, view d with
+              | Force b, Var x ->
+                  (match view b, Env.find_opt x env with
+                   | Builtin FstPair, Some (Fields (tag, _)) -> under f (fun _ -> Var tag)
+                   | Builtin SndPair, Some (Fields (_, fs)) -> under f (fun _ -> Var fs)
+                   | _ -> Apply (go env f, a))
+              | _ -> Apply (go env f, a))
          | Force op, Var xs ->
              (match view op, Env.find_opt xs env with
               | Builtin HeadList, Some (Cons (h, _)) -> Var h

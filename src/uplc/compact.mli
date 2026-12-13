@@ -7,7 +7,7 @@ val direct :
   subst:(name -> term -> term -> term) ->
   term -> term
 
-val prelude : term -> term
+val prelude : ?closed_lambda:(term -> bool) -> term -> term
 val projections : term -> term
 
 val bool_folds :
