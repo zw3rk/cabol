@@ -123,7 +123,11 @@ let purpose_tag (p : script_purpose) : int =
    reads keep the historical opaque treatment. *)
 let legacy_elem_applies (legacy : bool) (d : data_description) =
   legacy && d.subordinates = [] && (d.occurs <> None || d.occurs_dynamic)
-  && d.declared_type <> Some DtPosixTimeRange && d.usage <> Some Data
+  && d.declared_type <> Some DtPosixTimeRange
+  (* Plain [USAGE DATA] (no typed USAGE) stays opaque; a typed
+     BYTE-STRING also carries [usage = Data] in the AST, so the
+     exclusion must key on the declared type, not the usage. *)
+  && not (d.usage = Some Data && d.declared_type = None)
   && not (is_filler d.name)
 
 let base_ty_of_desc (legacy : bool) (d : data_description) : IR.ty * int =
@@ -132,7 +136,6 @@ let base_ty_of_desc (legacy : bool) (d : data_description) : IR.ty * int =
   let scale = pic_scale pic in
   match d.declared_type with
     | _ when d.occurs_dynamic && d.subordinates = [] &&
-             d.usage <> Some Data &&
              (d.declared_type = Some DtInteger || d.declared_type = Some DtByteString) ->
         (match pic.pic_alpha with Some _ -> (IR.TBytes, 0) | None -> (IR.TInt, scale))
     | _ when legacy_elem_applies legacy d ->

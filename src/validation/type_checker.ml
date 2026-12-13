@@ -889,9 +889,8 @@ let canonical_function_key name =
   | Unknown -> normalise_function_name name
 
 (** LD-C4 canonical CALL builtins: the exact literal spellings the
-    Cardano lowering accepts (Cabol_cps.Transform.dispatch_table in
-    transform.ml, minus [blake2b], which is an alias of [blake2b_256]).
-    This list mirrors that table — a consistency test
+    Cardano lowering accepts, excluding aliases such as [blake2b].
+    The consistency test
     (test/reg_LDC4_canonical_spellings.ml) compiles one probe per name
     on each side. CALL strings are exact values: any other spelling
     that still names a known builtin (letter-case variants, [blake2b])

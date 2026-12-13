@@ -118,6 +118,7 @@ type ctx = {
   strict_lengths : bool;
   compact_guards : bool;
   guard_unwraps : bool;
+  checked_spending_datum : bool;
   debug_labels : bool;
       (** Emit a [trace "<msg> @file:line"] before each error term (for the
           discriminating-reject battery; never in deployable output). *)
@@ -150,11 +151,12 @@ type ctx = {
           (cycle guard; newest first). *)
 }
 
-let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps prog =
+let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spending_datum prog =
   {
     prog;
     counter = 0;
     compact_guards = compact_guards && not debug_labels;
+    checked_spending_datum;
     guard_unwraps;
     strict_lengths =
       (match prog.IR.check_policy with
@@ -6513,10 +6515,119 @@ let split_ledger cx sp check_tag data tag msg next =
     bind_prim cx sp C.PUnConstrData [data] (fresh cx "pair") (fun pair ->
       bind_prim cx sp C.PSndPair [B.var sp pair] (fresh cx "fields") next)
 
-let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose body =
+(** Physical shapes declared by CABOL LINKAGE. A missing child check
+    still occupies its position in a tagged record. *)
+type data_shape =
+  | Scalar of Cardano_ir.ty
+  | Record of int * data_shape option list
+  | Optional of data_shape
+  | Items of int option * data_shape
+  | Time_range
+
+type cabol_layout = {
+  tx_fields : (int * data_shape) list;
+  redeemer_shape : data_shape option;
+  info_fields : (int * data_shape) list;
+}
+
+(* Force schema checks before the user body, even when the user ignores
+   a field. Use the same decoder and list representation as projections. *)
+let rec check_shape cx sp shape value next =
+  let msg = "cir: invalid LINKAGE field" in
+  match shape with
+  | Scalar ty ->
+      let k = fresh cx "checked" in
+      B.letcont sp k [fresh cx "decoded"] next (decode_as cx sp ty value k)
+  | Record (tag, children) ->
+      split_constr cx sp (B.var sp value) tag msg (fun fs ->
+        take_fields cx sp fs (List.length children) true (fun values ->
+          List.fold_right2 (fun child v body ->
+            match child with
+            | None -> body
+            | Some field -> check_shape cx sp field v body) children values next))
+  | Optional item ->
+      with_constr_parts cx sp (B.var sp value) (fun tag fs ->
+        let some = take_fields cx sp fs 1 true (function
+          | [v] -> check_shape cx sp item v (B.unit sp)
+          | _ -> fail_l sp "CIR-E-LOWER" "optional field drift") in
+        let none = require_empty cx sp fs msg (B.unit sp) in
+        let guard =
+          if not (cx.guard_unwraps || cx.debug_labels) then
+            B.case_ sp (B.var sp tag) [some; none]
+          else bind_prim cx sp C.PEq [B.var sp tag; B.int sp 0] (fresh cx "just")
+            (fun just -> B.if_ sp (B.var sp just) some
+              (bind_prim cx sp C.PEq [B.var sp tag; B.int sp 1] (fresh cx "nothing")
+                (fun nil -> B.if_ sp (B.var sp nil) none (cerr cx sp msg))))
+        in
+        B.let_ sp (fresh cx "checked") guard next)
+  | Items (length, item) ->
+      expect_kind cx sp (B.var sp value) 2 msg (fun () ->
+        bind_prim cx sp C.PUnListData [B.var sp value] (fresh cx "items")
+          (fun xs ->
+            let self = fresh cx "check_items" and rest = fresh cx "rest" in
+            let hd = fresh cx "item" and tl = fresh cx "tail" in
+            let params, args, done_, step =
+              match length with
+              | None ->
+                  [rest], [B.var sp xs], B.unit sp,
+                  C.TApp (B.var sp self, [B.var sp tl])
+              | Some n ->
+                  let remaining = fresh cx "remaining" in
+                  let at_end =
+                    bind_prim cx sp C.PEq [B.var sp remaining; B.int sp 0]
+                      (fresh cx "exact") (fun ok ->
+                        B.if_ sp (B.var sp ok) (B.unit sp) (cerr cx sp msg)) in
+                  let step =
+                    bind_prim cx sp C.PSub [B.var sp remaining; B.int sp 1]
+                      (fresh cx "left") (fun left ->
+                        C.TApp (B.var sp self, [B.var sp tl; B.var sp left])) in
+                  [rest; remaining], [B.var sp xs; B.int sp n], at_end, step
+            in
+            let cons = lam_wrap [hd; tl] (check_shape cx sp item hd step) in
+            let loop = fix_app self params
+              (B.case_ sp (B.var sp rest) [cons; done_]) in
+            (* Empty and singleton primitive lists need no fixed point.
+               Keep one structural loop for all longer tails. *)
+            let checked = match length, item with
+              | None, Scalar _ when not (cx.debug_labels || cx.guard_unwraps) ->
+                  let first = fresh cx "first" and more = fresh cx "more" in
+                  let nonempty = lam_wrap [fresh cx "head"; fresh cx "tail"]
+                    (C.TApp (loop, [B.var sp more])) in
+                  let tail = B.case_ sp (B.var sp more) [nonempty; B.unit sp] in
+                  let cons = lam_wrap [first; more] (check_shape cx sp item first tail) in
+                  B.case_ sp (B.var sp xs) [cons; B.unit sp]
+              | _ -> C.TApp (loop, args) in
+            B.let_ sp (fresh cx "checked") checked next))
+  | Time_range ->
+      (* The declared interval promises the lower bound. The upper
+         bound is decoded separately only for an actual upper read. *)
+      split_constr cx sp (B.var sp value) 0 msg (fun fs ->
+        take_fields cx sp fs 2 true (function
+          | [lo; _] -> bind_fence_side cx sp ~lower:true lo
+              (fresh cx "finite") (fresh cx "time") next
+          | _ -> fail_l sp "CIR-E-LOWER" "interval field drift"))
+
+let check_layout cx sp nd layout body =
+  let tx_fields = List.filter (function
+    | 7, Time_range when nd.n_lo -> false
+    | _ -> true) layout.tx_fields in
+  let body = List.fold_right (fun (index, shape) inner ->
+    check_shape cx sp shape (tx_field_var index) inner) tx_fields body in
+  let body = match layout.redeemer_shape with
+    | None -> body
+    | Some shape -> check_shape cx sp shape "cir_redeemer_raw" body
+  in
+  body
+
+let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose layout body =
   let spec = purpose_spec purpose in
   let exact = policy.ledger_context && policy.scriptinfo_payload in
   let msg = "cir: invalid ScriptInfo payload" in
+  let declared = match layout with None -> [] | Some l -> l.info_fields in
+  (* A declared OPTIONAL field checks both Maybe tags and the exact
+     arity of each arm, as well as the payload on the Just arm. *)
+  let validates_maybe = List.exists (function
+    | 1, Optional _ -> true | _ -> false) declared in
   let kind k v next =
     let op, index = match k with
       | PP.Data_constr -> C.PUnConstrData, 0
@@ -6552,7 +6663,7 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose body =
   let maybe_datum v next =
     (* Readers already require Just and decode the user value below. An
        ignorer still requires a well-formed Maybe, including Nothing. *)
-    if nd.n_datum then next
+    if nd.n_datum || validates_maybe then next
     else
       unpair v (fun pair tag ->
         bind_prim cx sp C.PSndPair [B.var sp pair] (fresh cx "fields") (fun fs ->
@@ -6598,106 +6709,26 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose body =
     (B.var sp "cir_scriptinfo") spec.tag "cir: wrong purpose" (fun fs ->
       take_fields cx sp fs (List.length spec.fields) exact (fun vs ->
         let first = B.var sp (List.hd vs) in
+        (* Reuse the cells from the exact ScriptInfo walk. The ledger
+           decoder already validates a standard TxOutRef, including both
+           scalar kinds. Keep stricter user declarations independent. *)
+        let implied = function
+          | 0, Record (tag, [Some (Scalar IR.TBytes); Some (Scalar IR.TInt)]) ->
+              purpose = SC.Spending && tag = PP.txoutref_tag &&
+              policy.payload_shape && policy.ledger_context &&
+              policy.txoutref_walk && policy.field_kinds
+          | _ -> false
+        in
+        let body = List.fold_right (fun ((idx, shape) as entry) inner ->
+            if implied entry then inner
+            else match List.nth_opt vs idx with
+              | Some v -> check_shape cx sp shape v inner
+              | None -> cerr cx sp msg) declared body in
         let body = if nd.n_datum then bind_datum_raw cx sp body else body in
         let body = if nd.n_ownref then B.let_ sp "cir_ownref" first body else body in
         List.fold_right2 field spec.fields vs
           (B.let_ sp "cir_si_fields" (B.var sp fs)
              (B.let_ sp "cir_subject" first body))))
-
-(** Physical shapes declared by CABOL LINKAGE. A missing child check
-    still occupies its position in a tagged record. *)
-type data_shape =
-  | Scalar of Cardano_ir.ty
-  | Record of int * data_shape option list
-  | Optional of data_shape
-  | Items of int option * data_shape
-  | Time_range
-
-type cabol_layout = {
-  tx_fields : (int * data_shape) list;
-  redeemer_shape : data_shape option;
-  info_fields : (int * data_shape) list;
-}
-
-(* Force schema checks before the user body, even when the user ignores
-   a field. Use the same decoder and list representation as projections. *)
-let rec check_shape cx sp shape value next =
-  let msg = "cir: invalid LINKAGE field" in
-  match shape with
-  | Scalar ty ->
-      let k = fresh cx "checked" in
-      B.letcont sp k [fresh cx "decoded"] next (decode_as cx sp ty value k)
-  | Record (tag, children) ->
-      split_constr cx sp (B.var sp value) tag msg (fun fs ->
-        take_fields cx sp fs (List.length children) true (fun values ->
-          List.fold_right2 (fun child v body ->
-            match child with
-            | None -> body
-            | Some field -> check_shape cx sp field v body) children values next))
-  | Optional item ->
-      with_constr_parts cx sp (B.var sp value) (fun tag fs ->
-        let some = take_fields cx sp fs 1 true (function
-          | [v] -> check_shape cx sp item v (B.unit sp)
-          | _ -> fail_l sp "CIR-E-LOWER" "optional field drift") in
-        let none = require_empty cx sp fs msg (B.unit sp) in
-        let guard =
-          bind_prim cx sp C.PEq [B.var sp tag; B.int sp 0] (fresh cx "just")
-            (fun just -> B.if_ sp (B.var sp just) some
-              (bind_prim cx sp C.PEq [B.var sp tag; B.int sp 1] (fresh cx "nothing")
-                (fun nil -> B.if_ sp (B.var sp nil) none (cerr cx sp msg))))
-        in
-        B.let_ sp (fresh cx "checked") guard next)
-  | Items (length, item) ->
-      expect_kind cx sp (B.var sp value) 2 msg (fun () ->
-        bind_prim cx sp C.PUnListData [B.var sp value] (fresh cx "items")
-          (fun xs ->
-            let self = fresh cx "check_items" and rest = fresh cx "rest" in
-            let hd = fresh cx "item" and tl = fresh cx "tail" in
-            let params, args, done_, step =
-              match length with
-              | None ->
-                  [rest], [B.var sp xs], B.unit sp,
-                  C.TApp (B.var sp self, [B.var sp tl])
-              | Some n ->
-                  let remaining = fresh cx "remaining" in
-                  let at_end =
-                    bind_prim cx sp C.PEq [B.var sp remaining; B.int sp 0]
-                      (fresh cx "exact") (fun ok ->
-                        B.if_ sp (B.var sp ok) (B.unit sp) (cerr cx sp msg)) in
-                  let step =
-                    bind_prim cx sp C.PSub [B.var sp remaining; B.int sp 1]
-                      (fresh cx "left") (fun left ->
-                        C.TApp (B.var sp self, [B.var sp tl; B.var sp left])) in
-                  [rest; remaining], [B.var sp xs; B.int sp n], at_end, step
-            in
-            let cons = lam_wrap [hd; tl] (check_shape cx sp item hd step) in
-            let loop = fix_app self params
-              (B.case_ sp (B.var sp rest) [cons; done_]) in
-            B.let_ sp (fresh cx "checked") (C.TApp (loop, args)) next))
-  | Time_range ->
-      (* The declared interval promises the lower bound. The upper
-         bound is decoded separately only for an actual upper read. *)
-      split_constr cx sp (B.var sp value) 0 msg (fun fs ->
-        take_fields cx sp fs 2 true (function
-          | [lo; _] -> bind_fence_side cx sp ~lower:true lo
-              (fresh cx "finite") (fresh cx "time") next
-          | _ -> fail_l sp "CIR-E-LOWER" "interval field drift"))
-
-let check_layout cx sp nd layout body =
-  let fields name checks next =
-    List.fold_right (fun (index, shape) inner ->
-      nth_field cx sp name index (fun v -> check_shape cx sp shape v inner))
-      checks next
-  in
-  let tx_fields = List.filter (function
-    | 7, Time_range when nd.n_lo -> false
-    | _ -> true) layout.tx_fields in
-  let body = fields "cir_txinfo_fields" tx_fields body in
-  let body = match layout.redeemer_shape with
-    | None -> body
-    | Some shape -> check_shape cx sp shape "cir_redeemer_raw" body
-  in
-  fields "cir_si_fields" layout.info_fields body
 
 let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body =
   let strict = match cabol_checks with
@@ -6714,7 +6745,7 @@ let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body
   if not context_free then begin
   Option.iter (fun plan -> wrap (check_layout cx sp nd plan)) layout;
   (match cabol_checks, cx.prog.IR.purpose with
-  | Some policy, Some purpose -> wrap (cabol_scriptinfo cx sp policy nd purpose)
+  | Some policy, Some purpose -> wrap (cabol_scriptinfo cx sp policy nd purpose layout)
   | Some policy, None ->
       if nd.n_scriptinfo then
         wrap (fun inner -> B.let_ sp "cir_subject" (B.var sp "cir_scriptinfo") inner);
@@ -6772,7 +6803,10 @@ let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body
   (if nd.n_lo || nd.n_hi then
      wrap (fun inner -> bind_range_sides cx sp nd.n_lo nd.n_hi inner));
   (* Raw tx field Datas: one incremental spine walk (Pillar 1C). *)
-  (let idxs = fields_of_needs nd_all in
+  (let idxs = match layout with
+     | None -> fields_of_needs nd_all
+     | Some plan -> List.sort_uniq compare
+         (List.map fst plan.tx_fields @ fields_of_needs nd_all) in
    if idxs <> [] then
      wrap (fun inner -> bind_txinfo_fields_incremental cx sp idxs inner));
   (* TxInfo split (needs txinfo). *)
@@ -6938,6 +6972,12 @@ let rec lower_expr cx env e k =
       lower_call lower_expr lower_to_var cx env sp f args k
   | IR.EHalt (value, _) ->
       lower_to_var cx env value (fun v -> B.halt sp (B.var sp v))
+  (* The strict CABOL Spending preamble has forced the exact Maybe
+     tag and arity on this very cell. DecodeData for TOption is shallow
+     and preserves its Data representation, so project the cell directly. *)
+  | IR.EUnop (IR.DecodeData (IR.TOption { some_tag = 0; none_tag = 1; _ }),
+              (IR.EScriptInfoArg (IR.SISpendingDatum, _) as a), _)
+      when cx.checked_spending_datum -> lower_expr cx env a k
   | IR.EUnop (op, a, _) -> lower_unop lower_expr lower_to_var cx env sp op a k
   | IR.EBinop (op, a, b, _) ->
       lower_binop lower_expr lower_to_var cx env sp op a b k
@@ -7219,7 +7259,13 @@ let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = f
           ~some:(fun (p : Checks.t) -> p.d2) cabol_checks in
         let guard_unwraps = Option.fold ~none:false
           ~some:(fun (p : Checks.t) -> p.fault_guards && not p.d2) cabol_checks in
-        let cx = mk_ctx ?debug_labels ~compact_guards ~guard_unwraps prog in
+        let checked_spending_datum =
+          not context_free && prog.IR.purpose = Some SC.Spending &&
+          Option.fold ~none:false ~some:(fun (p : Checks.t) ->
+            p.ledger_context && p.scriptinfo_payload && p.purpose && p.purpose_tag)
+            cabol_checks in
+        let cx = mk_ctx ?debug_labels ~compact_guards ~guard_unwraps
+            ~checked_spending_datum prog in
         let nd = compute_needs prog in
         let sp0 : D.loc =
           {
