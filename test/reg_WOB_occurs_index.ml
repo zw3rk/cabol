@@ -939,7 +939,7 @@ PROCEDURE DIVISION.
               | None -> "NO-ARTIFACTS"
               | Some arts -> (
                   let marker =
-                    let needle = "__cabol_perf_fn_" in
+                    let needle = "cir_fn_MEASURE_" in
                     let hay =
                       arts.Cabol_backend.Backend_artifacts.uplc_text
                     in
@@ -1320,7 +1320,7 @@ let test_lane70_shared_b0 _ =
                  lane70_compile ~label ~source
                    Cabol_common.Optimization_level.default
                in
-               let marker = "__cabol_perf_fn_" in
+               let marker = "cir_fn_MEASURE_" in
                let shared =
                  let n = String.length uplc - String.length marker in
                  let rec count i acc =

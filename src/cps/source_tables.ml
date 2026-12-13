@@ -251,13 +251,47 @@ let refuse_bare env loc name = raise_cbl62 loc name (mark_of_bare env [] name)
 let refuse_qualified env loc field records =
   raise_cbl62 loc field (mark_of_qualified env field records)
 
+(* Check the exact declaration selected by the operand. A nested
+   field consumes one subscript at each enclosing table, outermost
+   first. A flat leaf still uses the normal element reader. *)
+let check_descent env loc field qualifiers indices =
+  let module R = Field_resolver in
+  let fail msg = Error.raise_located (Some loc) ("error: [CBL-82] " ^ msg) in
+  let descent = match qualifiers with
+    | [] -> R.find_occurs_descent env.linkage_records env.linkage_params field
+    | qs -> R.find_occurs_descent_qualified env.linkage_records env.linkage_params field qs
+  in
+  (match descent with
+   | R.No_occurs_above -> ()
+   | R.Unsupported message -> fail message
+   | R.Supported info ->
+       let outer = match List.rev info.group_result.field_path with
+         | name :: _ -> name
+         | [] -> info.group_result.param_name
+       in
+       let levels = outer :: List.filter_map
+         (function R.Table name -> Some name | R.Field _ -> None) info.steps in
+       let need = List.length levels and got = List.length indices in
+       if need <> got then fail (Printf.sprintf
+         "%s needs %d subscript%s (one per OCCURS level: %s); got %d"
+         field need (if need = 1 then "" else "s") (String.concat ", " levels) got));
+  List.iter (function
+    | OpInteger i when i < 1 ->
+        Error.raise_located (Some loc)
+          (Printf.sprintf "%s index %d is not 1-based" field i)
+    | _ -> ()) indices
+
 let rec refuse_operand env fallback op =
   let loc = op_loc env fallback op in
   match op with
   | OpIdentifier id -> refuse_bare env loc id
   | OpQualified (field, record) -> refuse_qualified env loc field [ record ]
   | OpQualifiedMulti (field, records) -> refuse_qualified env loc field records
-  | OpArrayAccess (_, indices) | OpQualifiedArray (_, _, indices) ->
+  | OpArrayAccess (name, indices) ->
+      check_descent env loc name [] indices;
+      List.iter (refuse_operand env loc) indices
+  | OpQualifiedArray (name, parent, indices) ->
+      check_descent env loc name [parent] indices;
       List.iter (refuse_operand env loc) indices
   | OpFunctionCall (fname, args) ->
       let whole =
