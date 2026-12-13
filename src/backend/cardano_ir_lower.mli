@@ -5,6 +5,21 @@
     [compile] below is the caller-facing entry (OCaml forbids cyclic
     compilation units, so it lives here rather than in [Cardano_ir]). *)
 
+(** Physical shapes declared by CABOL LINKAGE. A missing child check
+    still occupies its position in a tagged record. *)
+type data_shape =
+  | Scalar of Cardano_ir.ty
+  | Record of int * data_shape option list
+  | Optional of data_shape
+  | Items of int option * data_shape
+  | Time_range
+
+type cabol_layout = {
+  tx_fields : (int * data_shape) list;
+  redeemer_shape : data_shape option;
+  info_fields : (int * data_shape) list;
+}
+
 (** Lower a validated program to CPS. Returns validation diagnostics
     ([Error]) without invoking the backend. Post-validation internal
     failures are returned as [CIR-E-LOWER] diagnostics, never raised.
@@ -21,6 +36,7 @@
 val lower_program :
   ?debug_labels:bool ->
   ?cabol_checks:Cabol_common.Check_policy.t ->
+  ?cabol_layout:cabol_layout ->
   ?context_free:bool ->
   Cardano_ir.program ->
   (Cabol_cps.Cps_ast.program, Diagnostic.t list) result
@@ -43,6 +59,7 @@ val compile :
   ?params:(string * Cabol_uplc.Uplc_ast.data) list ->
   ?debug_labels:bool ->
   ?cabol_checks:Cabol_common.Check_policy.t ->
+  ?cabol_layout:cabol_layout ->
   ?context_free:bool ->
   Backend_config.t ->
   Cardano_ir.program ->

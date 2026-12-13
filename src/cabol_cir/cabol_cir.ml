@@ -113,15 +113,29 @@ let purpose_tag (p : script_purpose) : int =
   | Minting -> 0 | Spending -> 1 | Rewarding -> 2 | Certifying -> 3
   | Voting -> 4 | Proposing -> 5
 
-let rec ty_of_desc (d : data_description) : IR.ty * int =
+(* A scalar OCCURS leaf outside the datum-checked scope keeps the
+   legacy PIC element rule (lane 52 B3): PIC X/A unwraps bytes,
+   anything else — including a missing PIC — unwraps an integer.
+   Inside the checked scope the declared USAGE decides instead, so
+   the reader agrees with the datum gate. POSIX-TIME-RANGE elements
+   keep their opaque type here: in checked scope they are refused
+   before lowering (see [refuse_unsupported_occurs]), and untagged
+   reads keep the historical opaque treatment. *)
+let legacy_elem_applies (legacy : bool) (d : data_description) =
+  legacy && d.subordinates = [] && (d.occurs <> None || d.occurs_dynamic)
+  && d.declared_type <> Some DtPosixTimeRange && d.usage <> Some Data
+  && not (is_filler d.name)
+
+let base_ty_of_desc (legacy : bool) (d : data_description) : IR.ty * int =
   (* returns (ty, scale) *)
   let pic = match d.picture with Some p -> parse_pic p | None -> { pic_alpha = None; pic_num = None } in
   let scale = pic_scale pic in
-  let base : IR.ty * int =
-    match d.declared_type with
+  match d.declared_type with
     | _ when d.occurs_dynamic && d.subordinates = [] &&
              d.usage <> Some Data &&
              (d.declared_type = Some DtInteger || d.declared_type = Some DtByteString) ->
+        (match pic.pic_alpha with Some _ -> (IR.TBytes, 0) | None -> (IR.TInt, scale))
+    | _ when legacy_elem_applies legacy d ->
         (match pic.pic_alpha with Some _ -> (IR.TBytes, 0) | None -> (IR.TInt, scale))
     | None when d.occurs <> None && d.subordinates = [] &&
                 d.usage = None && d.picture = None -> (IR.TInt, 0)
@@ -165,11 +179,15 @@ let rec ty_of_desc (d : data_description) : IR.ty * int =
             | Some _, _ -> (IR.TBytes, 0)
             | None, Some _ -> (IR.TInt, scale)
             | None, None -> (IR.TOpaqueData, 0)))
-  in
+
+(* Wrap a scalar base type with the group substitution, the OCCURS
+   list, and the OPTIONAL wrapper. [group] computes the group type
+   for [d] under the caller's scope. *)
+let wrap_ty (group : data_description -> IR.ty) (d : data_description)
+    (base : IR.ty * int) : IR.ty * int =
   let base =
     match base with
-    | IR.TOpaqueData, sc when d.subordinates <> [] ->
-        (group_ty d, sc)
+    | IR.TOpaqueData, sc when d.subordinates <> [] -> (group d, sc)
     | _ -> base
   in
   let base =
@@ -180,15 +198,13 @@ let rec ty_of_desc (d : data_description) : IR.ty * int =
       (match fst base with IR.TList _ as t -> (t, snd base) | t -> (IR.TList t, snd base))
     else base
   in
-  let base =
-    if d.optional_item then
-      let t, sc = base in
-      (IR.TOption { some_tag = 0; none_tag = 1; elem = t }, sc)
-    else base
-  in
-  base
+  if d.optional_item then
+    let t, sc = base in
+    (IR.TOption { some_tag = 0; none_tag = 1; elem = t }, sc)
+  else base
 
-and group_ty (d : data_description) : IR.ty =
+let group_ty_with (field_ty : data_description -> IR.ty) (d : data_description)
+    : IR.ty =
   let subs : data_description list = Linkage_role.groups d.subordinates in
   let named = List.filter (fun (s : data_description) -> not (is_filler s.name)) subs in
   (* Variant-of-records: ≥2 named children carrying distinct TAGs. *)
@@ -201,7 +217,7 @@ and group_ty (d : data_description) : IR.ty =
           let atag = Option.get (tag_of_desc s) in
           let fields =
             List.map
-              (fun (f : data_description) -> (f.name, fst (ty_of_desc f)))
+              (fun (f : data_description) -> (f.name, field_ty f))
               (Linkage_role.groups s.subordinates)
           in
           { IR.arm_tag = atag; IR.arm_name = s.name; IR.arm_fields = fields })
@@ -219,12 +235,127 @@ and group_ty (d : data_description) : IR.ty =
       List.filter_map
         (fun s ->
           if s.redefines <> None then None
-          else Some (s.name, fst (ty_of_desc s)))
+          else Some (s.name, field_ty s))
         subs
     in
     IR.TRecord
       { name = d.name; constr_tag = ctag; arity = IR.Exact_arity; fields }
   end
+
+let rec ty_rec (legacy_of : data_description -> bool) (d : data_description)
+    : IR.ty * int =
+  wrap_ty
+    (group_ty_with (fun f -> fst (ty_rec legacy_of f)))
+    d (base_ty_of_desc (legacy_of d) d)
+
+(* Uniform-scope type: [legacy] selects the PIC element rule for
+   every scalar OCCURS leaf in the tree. *)
+let ty_of_desc_l (legacy : bool) (d : data_description) : IR.ty * int =
+  ty_rec (fun _ -> legacy) d
+
+let ty_of_desc (d : data_description) : IR.ty * int = ty_of_desc_l false d
+
+(* ---- Datum-scope typing (lane 52 B3) ----
+
+   The datum boundary checks a tagged ScriptInfo's datum subtree;
+   untagged records and the redeemer are never element-checked, so
+   their OCCURS elements keep the legacy PIC rule. Within a checked
+   subtree the walker recurses from the datum child into TAGged
+   groups and static OCCURS tables, and below that through static
+   tables and ordinary nested groups; a child outside that walk
+   (FILLER, a REDEFINES overlay, an opaque untagged group) falls
+   back to the legacy rule for its subtree. *)
+
+let datum_fields_d (d : data_description) : data_description list =
+  List.filter (fun (k : data_description) -> k.redefines = None)
+    (Linkage_role.groups d.subordinates)
+
+let is_plain_group_d (d : data_description) =
+  d.occurs = None && not d.occurs_dynamic && d.declared_type = None
+  && List.exists (fun (k : data_description) -> not (is_filler k.name))
+       (datum_fields_d d)
+
+let is_pic_scalar_d (k : data_description) =
+  k.declared_type = None && k.occurs = None && not k.occurs_dynamic
+  && k.tag = None && k.map_of = None && not k.optional_item
+  && k.picture <> None && datum_fields_d k = []
+
+let static_occurs_d (d : data_description) =
+  match d.occurs with Some _ -> d.field_index = None | None -> false
+
+let scope_recurses_d (top : bool) (d : data_description) =
+  if top then d.tag <> None || static_occurs_d d
+  else static_occurs_d d || is_plain_group_d d
+
+let scope_child_ok_d (k : data_description) =
+  (not (is_filler k.name)) && k.redefines = None
+  && (k.declared_type <> None || k.occurs <> None || is_plain_group_d k
+      || is_pic_scalar_d k)
+
+let rec ty_datum (top : bool) (checked : bool) (d : data_description)
+    : IR.ty * int =
+  wrap_ty
+    (fun parent ->
+      let child_checked (k : data_description) =
+        checked && scope_recurses_d top parent && scope_child_ok_d k
+      in
+      (* Like [group_ty_with], but variant-arm fields descend through
+         their arm group before applying the scope rules. *)
+      let subs : data_description list = Linkage_role.groups parent.subordinates in
+      let named =
+        List.filter (fun (s : data_description) -> not (is_filler s.name)) subs
+      in
+      let tagged =
+        List.filter_map (fun s -> Option.map (fun t -> (t, s)) (tag_of_desc s)) named
+      in
+      if
+        List.length named >= 2 && List.length tagged >= 2
+        && List.length tagged = List.length named
+      then begin
+        let arms =
+          List.map
+            (fun s ->
+              let atag = Option.get (tag_of_desc s) in
+              let s_checked = child_checked s in
+              let fields =
+                List.map
+                  (fun (f : data_description) ->
+                    ( f.name,
+                      fst
+                        (ty_datum false
+                           (s_checked && scope_recurses_d false s
+                            && scope_child_ok_d f)
+                           f) ))
+                  (Linkage_role.groups s.subordinates)
+              in
+              { IR.arm_tag = atag; IR.arm_name = s.name; IR.arm_fields = fields })
+            named
+        in
+        IR.TVariant { name = parent.name; arms }
+      end else begin
+        let ctag =
+          match parent.tag with
+          | Some (TagNumber n, _) -> n
+          | Some (TagPurpose p, _) -> purpose_tag p
+          | None -> 0
+        in
+        let fields =
+          List.filter_map
+            (fun s ->
+              if s.redefines <> None then None
+              else Some (s.name, fst (ty_datum false (child_checked s) s)))
+            subs
+        in
+        IR.TRecord
+          { name = parent.name; constr_tag = ctag; arity = IR.Exact_arity; fields }
+      end)
+    d (base_ty_of_desc (not checked) d)
+
+(* Datum/redeemer root type. [checked] is the boundary scope at the
+   root itself (tagged ScriptInfo datum: true; untagged or redeemer:
+   false). *)
+let ty_of_desc_scoped (checked : bool) (d : data_description) : IR.ty * int =
+  ty_datum true checked d
 
 (* ------------------------------------------------------------------ *)
 (* Lowering context: WORKING-STORAGE leaves, LINKAGE roles/paths.     *)
@@ -281,6 +412,12 @@ type ctx = {
   may_halt : string list;
   ref_inputs : ref_input_sel list;
   inline_budget : int ref;
+  (* Set when a STRING numeric source emits the shared digit
+     formatter call; the helper fn is then added to the program. *)
+  digit_fmt_used : bool ref;
+  (* Upper names of numeric items proven byte-tainted by a
+     whole-program write pre-pass (see [lane37_tainted_items]). *)
+  lane37_taint : string list ref;
 }
 
 type env = {
@@ -513,7 +650,13 @@ let corr_dest_leaves (prog : program) (ss : statement node list) : string list =
   in
   scan ss
 
-let rec stmt_writes (s : statement) : string list =
+let condition_parents cond_names cn =
+  List.filter_map (fun (field, names) ->
+      Option.map (fun (_, value) -> field, value)
+        (List.find_opt (fun (name, _) -> same_name name cn) names))
+    cond_names
+
+let rec stmt_writes cond_names (s : statement) : string list =
   let dest_name = function
     | OpIdentifier n -> [ upper n ]
     | OpQualified (f, _) -> [ upper f ]
@@ -522,7 +665,7 @@ let rec stmt_writes (s : statement) : string list =
     | OpQualifiedArray (f, _, _) -> [ upper f ]
     | _ -> []
   in
-  let many = List.concat_map (fun (n : statement node) -> stmt_writes n.node) in
+  let many = List.concat_map (fun (n : statement node) -> stmt_writes cond_names n.node) in
   match s with
   | MoveStmt (_, dest) -> dest_name dest
   | MoveDisclosureStmt (_, dest) -> dest_name dest
@@ -548,7 +691,7 @@ let rec stmt_writes (s : statement) : string list =
       List.map upper (List.concat_map (fun a -> a.arm_binds) r.arms)
       @ List.concat_map (fun a -> many a.arm_stmts) r.arms
       @ (match r.when_other with Some o -> many o | None -> [])
-  | PerformStmt p -> perform_writes p
+  | PerformStmt p -> perform_writes cond_names p
   | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses }) ->
       (* The implicit index steps through the scan; WHEN/AT END bodies
          may write storage. *)
@@ -559,7 +702,7 @@ let rec stmt_writes (s : statement) : string list =
   | SearchStmt (SearchAll { table_name; at_end; when_clause = (_, ss) }) ->
       upper (table_name ^ "_IDX") :: many at_end @ many ss
   | SetStmt (SetIndex (n, _)) -> [ upper n ]
-  | SetStmt (SetCondition (n, _)) -> [ upper n ]
+  | SetStmt (SetCondition (n, _)) -> List.map fst (condition_parents cond_names n)
   | InspectStmt r -> [ upper r.tallying ]
   | InspectReplacingStmt r -> [ upper r.target ]
   | StringStmt r ->
@@ -571,15 +714,15 @@ let rec stmt_writes (s : statement) : string list =
       @ (match r.tallying with Some t -> [ upper t ] | None -> [])
   | _ -> []
 
-and perform_writes (p : perform_stmt) : string list =
-  let many = List.concat_map (fun (n : statement node) -> stmt_writes n.node) in
+and perform_writes cond_names (p : perform_stmt) : string list =
+  let many = List.concat_map (fun (n : statement node) -> stmt_writes cond_names n.node) in
   match p with
   | PerformParagraph _ -> [ "*" ]
   | PerformThru _ -> [ "*" ]
   | PerformVarying r -> upper r.varying :: many r.body
   | PerformUntil r -> many r.body
   | PerformTimes r -> many r.body
-  | PerformTestAfter p -> perform_writes p
+  | PerformTestAfter p -> perform_writes cond_names p
   | PerformVaryingMap r ->
       List.filter (fun n -> not (same_name n r.key_var || same_name n r.value_var))
         (many r.body)
@@ -942,6 +1085,80 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     Linkage_role.of_records ~skip:reference_input_names
       prog.data.node.linkage_records
   in
+  (* ---- Typed OCCURS refusal (lane 52) ----
+     A static OCCURS item whose element kind the datum boundary
+     cannot check is refused at compile time, located at the
+     declaration: emitting a gate the reader cannot satisfy would
+     compile an always-reject program. That is USAGE
+     POSIX-TIME-RANGE (an interval element has no boundary check and
+     an indexed read would fault). The scan covers exactly the
+     items the boundary checks: the TX-INFO typed direct children
+     in the sixteen ledger fields (always lowered), and — only on
+     tagged records — the ScriptInfo datum subtree the walker
+     visits. An untagged record's interior is opaque and never
+     refused. *)
+  let refuse_unsupported_occurs () =
+    let refuse_self (d : data_description) loc =
+      match d.occurs, d.declared_type with
+      | Some _, Some DtPosixTimeRange when d.field_index = None ->
+          Cabol_cps.Transform_error.raise_located (Some loc)
+            (Printf.sprintf
+               "OCCURS item %s declares USAGE POSIX-TIME-RANGE: an \
+                interval table has no datum-boundary check and an \
+                indexed read would fault; remove OCCURS or change \
+                the usage."
+               d.name)
+      | _ -> ()
+    in
+    let records = prog.data.node.linkage_records in
+    (* TX-INFO: direct children at implicit positions inside the
+       sixteen fields, or named by an in-range FIELD-INDEX. FILLER
+       occupies a position; a REDEFINES overlay occupies none. *)
+    (match pieces.txinfo with
+     | None -> ()
+     | Some name -> (
+         match Linkage_role.find_group name records with
+         | None -> ()
+         | Some (_, _, entries) ->
+             let field_count = Cabol_common.Plutus_v3.TxInfo.treasury_donation + 1 in
+             let rec go pos = function
+               | [] -> ()
+               | (e : data_entry node) :: rest -> (
+                   match e.node with
+                   | ConditionName _ -> go pos rest
+                   | DataDescription d ->
+                       if d.redefines <> None then go pos rest
+                       else begin
+                         let idx = Option.value d.field_index ~default:pos in
+                         if
+                           idx >= 0 && idx < field_count
+                           && not (is_filler d.name)
+                         then refuse_self d e.loc;
+                         go (pos + 1) rest
+                       end)
+             in
+             go 0 entries));
+    (* ScriptInfo datum boundary: exists only on tagged records. *)
+    if Linkage_role.si_tagged records pieces then
+      match Linkage_role.script_info_desc records pieces with
+      | None -> ()
+      | Some si ->
+          let rec refuse_nodes ~nested (entries : data_entry node list) =
+            List.iter
+              (fun (e : data_entry node) ->
+                match e.node with
+                | ConditionName _ -> ()
+                | DataDescription d when is_filler d.name -> ()
+                | DataDescription d when d.redefines <> None && nested -> ()
+                | DataDescription d ->
+                    refuse_self d e.loc;
+                    if nested || d.tag <> None then
+                      refuse_nodes ~nested:true d.subordinates)
+              entries
+          in
+          refuse_nodes ~nested:false si.subordinates
+  in
+  refuse_unsupported_occurs ();
   let cond_names =
     let acc = collect_cond_names prog.data.node.working_storage [] in
     List.fold_left
@@ -957,7 +1174,9 @@ let build_ctx (prog : program) (source_path : string) : ctx =
   (* Working storage holds integer arithmetic results. Timestamp is a
      wire type, while arithmetic and literal initialization yield TInt. *)
   let storage_ty d =
-    match ty_of_desc d with
+    (* WORKING-STORAGE is never datum-checked: OCCURS elements keep
+       the legacy PIC rule. *)
+    match ty_of_desc_l true d with
     | IR.TPosixTime, scale -> IR.TInt, scale
     | other -> other
   in
@@ -1241,7 +1460,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
            | _ -> fallback s.loc "unsupported PERFORM with BLS storage")
       | _ ->
           check (match s.node with ComputeStmt r -> arith_reads r.expr | _ -> stmt_reads cond_names s.node);
-          let writes = stmt_writes s.node in
+          let writes = stmt_writes cond_names s.node in
           List.filter (fun n -> List.mem n assigned || List.mem n writes) carriers
     in
     ignore (seq [] [] (entry_stmts paragraphs))
@@ -1347,8 +1566,11 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       | IR.TOption { elem; _ } -> elem
       | t -> t
     in
+    let datum_checked =
+      Linkage_role.si_tagged records pieces
+    in
     match datum_desc with
-    | Some d -> strip_option (fst (ty_of_desc d))
+    | Some d -> strip_option (fst (ty_of_desc_scoped datum_checked d))
     | None -> IR.TOpaqueData
   in
   let redeemer_ty =
@@ -1357,7 +1579,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       | t -> t
     in
     match redeemer_desc with
-    | Some d -> strip_option (fst (ty_of_desc d))
+    | Some d -> strip_option (fst (ty_of_desc_scoped false d))
     | None -> IR.TOpaqueData
   in
   (* A tagged leaf has no named fields to project, but its tag is
@@ -1405,7 +1627,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
             in
             let ty =
               match desc with
-              | Some d -> fst (ty_of_desc d)
+              | Some d -> fst (ty_of_desc_l true d)
               | None -> IR.TOpaqueData
             in
             Some { ri_name = nm; ri_desc = desc; ri_ty = ty;
@@ -1478,7 +1700,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
         (fun (p : paragraph node) ->
           let ss = List.concat p.node.sentences in
           let writes =
-            List.concat_map (fun (n : statement node) -> stmt_writes n.node) ss
+            List.concat_map (fun (n : statement node) -> stmt_writes cond_names n.node) ss
             @ corr_dest_leaves prog ss
           in
           (upper p.node.name, mods_of_writes writes))
@@ -1580,7 +1802,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                     s.ri_filters)
               ref_inputs
           in
-          let writes = List.concat_map (fun (n : statement node) -> stmt_writes n.node) ss in
+          let writes = List.concat_map (fun (n : statement node) -> stmt_writes cond_names n.node) ss in
           (upper para.node.name, mods_of_writes (reads @ ref_filter_reads @ writes)))
         paras
     in
@@ -1754,7 +1976,8 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     redeemer_shape_ty; txinfo_children;
     cond_names; fn_names; performed; para_stmts; may_halt;
     ref_inputs;
-    inline_budget = ref 4096 }
+    inline_budget = ref 4096; digit_fmt_used = ref false;
+    lane37_taint = ref [] }
 
 (* ------------------------------------------------------------------ *)
 (* Expression helpers.                                                *)
@@ -3073,6 +3296,170 @@ let fold_ledger_pred (sp : IR.span) (coll : IR.collection)
               IR.fold_index = idxv; IR.fold_pred = Some (pred_fn elem);
               IR.fold_body = body_fn elem acc }, sp)
 
+(* Bounded OCCURS ledger views (legacy [txinfo_occurs_bound] /
+   [linkage_occurs_bound_by_name]): a LINKAGE [OCCURS n] on a TxInfo
+   FIELD-INDEX child, or on a value-map policy/token child, bounds the
+   runtime walkers to the first [n] elements — tails beyond the bound
+   are invisible, exactly as the legacy CPS walkers scanned only the
+   declared prefix. This is general linkage semantics, not a
+   BLASTER-only view. *)
+let linkage_occurs_bound_by_name (ctx : ctx) (names : string list) :
+    int option =
+  let expected = List.map upper names in
+  List.find_map
+    (fun (_, (d : data_description), _) ->
+      let u = upper d.name in
+      if
+        List.exists
+          (fun n -> u = n || String.ends_with ~suffix:("-" ^ n) u)
+          expected
+      then (match d.occurs with Some (c, _) -> Some c | None -> None)
+      else None)
+    (linkage_paths ctx)
+
+let txinfo_occurs_bound (ctx : ctx) (idx : int) : int option =
+  List.find_map
+    (fun (_, (d : data_description), _) ->
+      match d.field_index, d.occurs with
+      | Some i, Some (c, _) when i = idx -> Some c
+      | _ -> None)
+    (linkage_paths ctx)
+
+let value_map_bounds (ctx : ctx) (pol_names : string list)
+    (tok_names : string list) : (int * int) option =
+  match
+    ( linkage_occurs_bound_by_name ctx pol_names,
+      linkage_occurs_bound_by_name ctx tok_names )
+  with
+  | Some p, Some t -> Some (p, t)
+  | _ -> None
+
+let output_value_map_bounds (ctx : ctx) : (int * int) option =
+  value_map_bounds ctx
+    [ "OUTPUT-VALUE-POLICIES"; "OUTPUT-ASSET-POLICIES" ]
+    [ "OUTPUT-VALUE-TOKENS"; "OUTPUT-ASSET-TOKENS" ]
+
+let input_value_map_bounds (ctx : ctx) : (int * int) option =
+  value_map_bounds ctx
+    [ "INPUT-VALUE-POLICIES"; "INPUT-ASSET-POLICIES" ]
+    [ "INPUT-VALUE-TOKENS"; "INPUT-ASSET-TOKENS" ]
+
+(* Ledger fold restricted to the first [bound] elements when a
+   LINKAGE OCCURS bound applies; unbounded otherwise. *)
+let fold_ledger_bounded (sp : IR.span) (coll : IR.collection)
+    (bound : int option) (body_fn : string -> string -> IR.expr) :
+    IR.expr =
+  match bound with
+  | None -> fold_ledger sp coll IR.TInt body_fn
+  | Some limit ->
+      let acc = fresh "foldacc" and elem = fresh "foldelem"
+      and idxv = fresh "foldi" in
+      IR.EFold
+        ({ IR.fold_coll = coll;
+           IR.fold_acc_ty = IR.TInt;
+           IR.fold_acc_init = IR.EInt (Z.zero, sp);
+           IR.fold_acc = acc;
+           IR.fold_elem = elem;
+           IR.fold_index = idxv;
+           IR.fold_pred =
+             Some
+               (IR.EBinop
+                  ( IR.Lt, IR.EVar (idxv, sp),
+                    IR.EInt (Z.of_int limit, sp), sp ));
+           IR.fold_body = body_fn elem acc }, sp)
+
+(* Bounded [Value] asset quantity: scan at most [policy_limit] outer
+   (policy) entries and, under a matched policy, at most
+   [token_limit] inner (token) entries; a match beyond either bound
+   contributes 0 (legacy [bounded_value_of_asset_lookup]). The fold
+   state is [(seen, quantity, found)] carried in a record because
+   [EMapFold] binders carry no position. *)
+let bounded_asset_qty (sp : IR.span) (pol : oval) (nm : oval)
+    (value_data : IR.expr) (policy_limit, token_limit) : IR.expr =
+  let inner_ty = IR.TMap { key = IR.TBytes; value = IR.TInt } in
+  let outer_ty = IR.TMap { key = IR.TBytes; value = inner_ty } in
+  let acc_ty =
+    IR.TRecord
+      { name = "CBVBACC"; constr_tag = 0; arity = IR.Exact_arity;
+        fields = [ ("seen", IR.TInt); ("qty", IR.TInt); ("found", IR.TBool) ] }
+  in
+  let mkacc seen qty found =
+    IR.EMakeRecord (acc_ty, [ seen; qty; found ], sp)
+  in
+  let proj acc i = IR.EProject (IR.EVar (acc, sp), i, sp) in
+  let zero = IR.EInt (Z.zero, sp) and one = IR.EInt (Z.one, sp) in
+  let oacc = fresh "vbacc" and opol = fresh "vbpol" and ovalb = fresh "vboval" in
+  let iacc = fresh "vbiacc" and itok = fresh "vbtok" and iqv = fresh "vbqtyv" in
+  let inner_body =
+    IR.EIf
+      (IR.EBinop
+         ( IR.Or, proj iacc 2,
+           IR.EBinop
+             ( IR.Gte, proj iacc 0, IR.EInt (Z.of_int token_limit, sp), sp ),
+           sp ),
+       IR.EVar (iacc, sp),
+       IR.EIf
+         (IR.EBinop (IR.Eq, IR.EVar (itok, sp), as_bytes_expr sp nm, sp),
+          mkacc
+            (IR.EBinop (IR.Add, proj iacc 0, one, sp))
+            (IR.EVar (iqv, sp)) (IR.EBool (true, sp)),
+          mkacc
+            (IR.EBinop (IR.Add, proj iacc 0, one, sp))
+            (proj iacc 1) (IR.EBool (false, sp)),
+          sp),
+       sp)
+  in
+  let inner_fold =
+    IR.EMapFold
+      ({ IR.map_fold_map = IR.EVar (ovalb, sp);
+         IR.map_fold_acc_ty = acc_ty;
+         IR.map_fold_acc_init =
+           mkacc zero zero (IR.EBool (false, sp));
+         IR.map_fold_acc = iacc;
+         IR.map_fold_key = itok;
+         IR.map_fold_value = iqv;
+         IR.map_fold_body = inner_body }, sp)
+  in
+  let ires = fresh "vbires" in
+  let matched_outer =
+    IR.ELet
+      ( ires, acc_ty, inner_fold,
+        mkacc
+          (IR.EBinop (IR.Add, proj oacc 0, one, sp))
+          (proj ires 1) (proj ires 2),
+        sp )
+  in
+  let outer_body =
+    IR.EIf
+      (IR.EBinop
+         ( IR.Or, proj oacc 2,
+           IR.EBinop
+             ( IR.Gte, proj oacc 0, IR.EInt (Z.of_int policy_limit, sp), sp ),
+           sp ),
+       IR.EVar (oacc, sp),
+       IR.EIf
+         (IR.EBinop (IR.Eq, IR.EVar (opol, sp), as_bytes_expr sp pol, sp),
+          matched_outer,
+          mkacc
+            (IR.EBinop (IR.Add, proj oacc 0, one, sp))
+            (proj oacc 1) (IR.EBool (false, sp)),
+          sp),
+       sp)
+  in
+  let outer_fold =
+    IR.EMapFold
+      ({ IR.map_fold_map = IR.EUnop (IR.DecodeData outer_ty, value_data, sp);
+         IR.map_fold_acc_ty = acc_ty;
+         IR.map_fold_acc_init =
+           mkacc zero zero (IR.EBool (false, sp));
+         IR.map_fold_acc = oacc;
+         IR.map_fold_key = opol;
+         IR.map_fold_value = ovalb;
+         IR.map_fold_body = outer_body }, sp)
+  in
+  let res = fresh "vbres" in
+  IR.ELet (res, acc_ty, outer_fold, proj res 1, sp)
+
 (* The running validator's own script hash, derived from the context
    per purpose (legacy [own_script_hash_data_lookup]): SPENDING
    searches the inputs for the own TxOutRef; MINTING is the currency
@@ -3533,6 +3920,9 @@ and function_value (env : env) (fname : string) (args : operand list)
   | "VERIFY-SCHNORR-SECP256K1-SIGNATURE" ->
       intrinsic_value env "verify-schnorr-secp256k1" args loc
   | "VALUE-OF-MINT-ASSET" -> intrinsic_value env "value-of-mint-asset" args loc
+  | ("VALUE-OF-OUTPUT-ASSET" | "VALUE-OF-NTH-OUTPUT-ASSET"
+     | "VALUE-OF-NTH-INPUT-ASSET" | "VALUE-OF-NTH-REFERENCE-INPUT-ASSET") as fname ->
+      intrinsic_value env fname args loc
   | ("COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT-TX-INPUTS-AT-SCRIPT") as fname ->
       intrinsic_value env fname args loc
   | "VALUE-PAID-TO-PUBKEY" -> intrinsic_value env "VALUE-PAID-TO-PUBKEY" args loc
@@ -3949,9 +4339,21 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       let coll, proj =
         match upper name with
         | "VALUE-OF-NTH-OUTPUT-ASSET" ->
-            (IR.ETxOutputs sp, fun e -> IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, e, sp))
+            (IR.ETxOutputs sp, fun e ->
+              match output_value_map_bounds env.ctx with
+              | Some bounds ->
+                  bounded_asset_qty sp pol nm
+                    (IR.ETxOutProj (IR.OutValueData, e, sp)) bounds
+              | None ->
+                  IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, e, sp))
         | "VALUE-OF-NTH-INPUT-ASSET" ->
-            (IR.ETxInputs sp, fun e -> IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }), e, sp))
+            (IR.ETxInputs sp, fun e ->
+              match input_value_map_bounds env.ctx with
+              | Some bounds ->
+                  bounded_asset_qty sp pol nm
+                    (IR.ETxInProj (IR.InTxOut IR.OutValueData, e, sp)) bounds
+              | None ->
+                  IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }), e, sp))
         | _ ->
             (IR.ETxRefInputs sp, fun e -> IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }), e, sp))
       in
@@ -3965,6 +4367,15 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       need 2;
       { oexpr = IR.EMintQty (as_bytes_expr sp (List.nth vals 0), as_bytes_expr sp (List.nth vals 1), sp);
         oty = IR.TInt; oscale = 0 }
+  | "COUNT-MINT-ASSETS" ->
+      need 0;
+      let acc = fresh "assets" and tokens = fresh "tokens" in
+      let count = IR.EListLen (IR.EMapKeys (IR.EVar (tokens, sp), sp), sp) in
+      let fold = { IR.map_fold_map = IR.ETxMintData sp;
+        map_fold_acc_ty = IR.TInt; map_fold_acc_init = IR.EInt (Z.zero, sp);
+        map_fold_acc = acc; map_fold_key = fresh "policy"; map_fold_value = tokens;
+        map_fold_body = IR.EBinop (IR.Add, IR.EVar (acc, sp), count, sp) } in
+      { oexpr = IR.EMapFold (fold, sp); oty = IR.TInt; oscale = 0 }
   | "COUNT-MINT-ASSETS-UNDER-POLICY" ->
       need 1;
       let pol = List.nth vals 0 in
@@ -4054,7 +4465,11 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       need 1;
       let h = List.nth vals 0 in
       let coll = if upper name = "COUNT-TX-OUTPUTS-AT-SCRIPT" then IR.TxOutputs else IR.TxInputs in
-      let e = fold_ledger sp coll IR.TOpaqueData (fun elem acc ->
+      let bound =
+        txinfo_occurs_bound env.ctx
+          (if upper name = "COUNT-TX-OUTPUTS-AT-SCRIPT" then 2 else 0)
+      in
+      let e = fold_ledger_bounded sp coll bound (fun elem acc ->
         let pays =
           if upper name = "COUNT-TX-OUTPUTS-AT-SCRIPT" then
             IR.ETxOutProj (IR.OutPaysScript h.oexpr, IR.EVar (elem, sp), sp)
@@ -4262,7 +4677,14 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
              with_option sp IR.TInt
                (IR.EListAt (IR.ETxOutputs sp, IR.EInt (Z.of_int n, sp), sp))
                IR.TOpaqueData "CBL-CIR: value-of-output-asset index out of range"
-               (fun out -> IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, out, sp))
+               (fun out ->
+                 match output_value_map_bounds env.ctx with
+                 | Some bounds ->
+                     bounded_asset_qty sp pol nm
+                       (IR.ETxOutProj (IR.OutValueData, out, sp))
+                       bounds
+                 | None ->
+                     IR.ETxOutProj (IR.OutAsset { policy = as_bytes_expr sp pol; token = as_bytes_expr sp nm }, out, sp))
            in
            { oexpr = e; oty = IR.TInt; oscale = 0 }
        | _ -> fallback loc "value-of-output-asset index must be an integer literal")
@@ -4411,33 +4833,20 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
            { oexpr = IR.EBinop (bop, as_bytes_expr sp (List.nth vals 1), as_bytes_expr sp (List.nth vals 2), sp);
              oty = IR.TBytes; oscale = 0 }
        | _ -> fallback loc "and/or-bytestring with extendToLeft=true (or non-literal flag)")
-  | _ when String.starts_with ~prefix:"DATUM-SCHEMA-" (upper name) ->
-      (* Datum-schema family (legacy Datum_schema): resolve the
-         spelling against the mined corpus datum library (either
-         CamelCase or snake_case, case-insensitively) and yield the
-         module's declared primary Constr tag. Unknown modules and
-         name-resolvable but shape-unrecorded modules are located
-         compile-time refusals, exactly as in the legacy CALL surface. *)
-      need 0;
-      (match Family_datums.resolve_call_spelling name with
-       | None ->
-           fallback loc
-             (Printf.sprintf
-                "unknown datum-schema module '%s': not a mined corpus datum module"
-                name)
-       | Some (schema, canonical) ->
-           (match Family_datums.primary schema with
-            | None ->
-                fallback loc
-                  (Printf.sprintf
-                     "datum-schema module '%s' is name-resolvable but its constr shape is unrecorded in the mined library (no tag to yield)"
-                     canonical)
-            | Some c ->
-                { oexpr = IR.EInt (Z.of_int c.Family_datums.ctag, sp);
-                  oty = IR.TInt; oscale = 0 }))
-  | _ -> fallback loc (Printf.sprintf "CALL intrinsic %s" name)
-
-
+  | _ when Cabol_cps.Datum_schema.is_family_spelling name ->
+      let module Schema = Cabol_cps.Datum_schema in
+      let invalid msg = Cabol_cps.Transform_error.raise_located (Some loc)
+          ("Invalid CALL usage: " ^ msg) in
+      (match Schema.resolve name with
+       | None -> invalid (Schema.unknown_module_message name)
+       | Some schema ->
+           if args <> [] then invalid (Schema.using_params_message schema);
+           match Schema.primary_tag schema with
+           | None -> invalid (Schema.unrecorded_shape_message schema)
+           | Some tag ->
+               { oexpr = IR.EInt (Z.of_int tag, sp); oty = IR.TInt; oscale = 0 })
+  | _ -> Cabol_cps.Transform_error.raise_located (Some loc)
+           ("Invalid CALL usage: Unknown function: " ^ name)
 
 let qualified_ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
   (* The parser records an entry even for an unqualified token. An
@@ -4449,7 +4858,7 @@ let qualified_ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
 
 let mods_of_stmts (ctx : ctx) (ss : statement node list) : string list =
   let writes =
-    List.concat_map (fun (n : statement node) -> stmt_writes n.node) ss
+    List.concat_map (fun (n : statement node) -> stmt_writes ctx.cond_names n.node) ss
     @ corr_dest_leaves ctx.prog ss
   in
   let via_perform =
@@ -5669,6 +6078,532 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
           loc cont)
 
 
+(* Lane 37 (CBL-69..73, LENGTH OF widths): classification by the
+   declaration an operand reads, mirroring the legacy CPS rules.
+   Refusals raise [StringRule] so [lower_cps_exn] callers keep the
+   typed (loc, code, message) triple. *)
+let lane37_refuse (loc : Ast.loc) (code : string) (msg : string) : 'a =
+  raise
+    (Cabol_cps.Transform_error.Error
+       (Cabol_cps.Transform_error.StringRule (loc, code, msg)))
+
+let pic_is_alpha_str (pic : string) : bool =
+  let up = upper pic in
+  String.contains up 'X' || String.contains up 'A'
+
+let pic_is_signed_str (pic : string) : bool = String.contains (upper pic) 'S'
+
+let pic_is_numeric_str (pic : string) : bool =
+  String.contains pic '9' && not (pic_is_alpha_str pic)
+
+let pic_display_length (pic : string) : int =
+  let up = upper pic in
+  let n = String.length up in
+  let is_pos c =
+    match c with
+    | '9' | 'X' | 'A' | 'Z' | 'B' | '0' | '*' | '$' | '-' | '+' | '/' | ','
+    | '.' -> true
+    | _ -> false
+  in
+  let rec scan i run acc =
+    if i >= n then acc + run
+    else
+      let c = up.[i] in
+      if c = '(' then begin
+        let close =
+          match String.index_from_opt up (i + 1) ')' with
+          | Some j -> j
+          | None -> n
+        in
+        let reps =
+          match int_of_string_opt (String.sub up (i + 1) (close - i - 1)) with
+          | Some k when k > 0 -> k
+          | _ -> 1
+        in
+        let run = if run = 0 then 1 else run in
+        scan (min n (close + 1)) 0 (acc + (run * reps))
+      end else if is_pos c then scan (i + 1) (run + 1) acc
+      else scan (i + 1) run acc
+  in
+  scan 0 0 0
+
+let lane37_display_name (op : operand) : string =
+  match op with
+  | OpIdentifier id -> id
+  | OpQualified (f, r) -> f ^ " OF " ^ r
+  | OpQualifiedMulti (f, rs) -> f ^ " OF " ^ String.concat " OF " rs
+  | OpArrayAccess (id, _) -> id
+  | OpQualifiedArray (f, r, _) -> f ^ " OF " ^ r
+  | _ -> ""
+
+let lane37_all_paths (ctx : ctx) :
+    (data_description list * data_description) list =
+  let acc = ref [] in
+  let rec walk path (entries : data_entry node list) =
+    List.iter
+      (fun (e : data_entry node) ->
+        match e.node with
+        | DataDescription d ->
+            let p = path @ [ d ] in
+            acc := (p, d) :: !acc;
+            walk p d.subordinates
+        | ConditionName _ -> ())
+      entries
+  in
+  List.iter (fun e -> walk [] [ e ]) ctx.prog.data.node.working_storage;
+  List.iter
+    (fun (_, _, entries) -> List.iter (fun e -> walk [] [ e ]) entries)
+    ctx.prog.data.node.linkage_records;
+  List.rev !acc
+
+let lane37_desc_path (ctx : ctx) (op : operand) :
+    (data_description list * data_description) option =
+  let paths = lane37_all_paths ctx in
+  let names_of (p : data_description list) = List.map (fun (d : data_description) -> d.name) p in
+  match op with
+  | OpIdentifier id ->
+      List.find_opt (fun ((_, d) : data_description list * data_description) -> same_name d.name id) paths
+  | OpQualified (f, r) ->
+      List.find_opt
+        (fun ((p, _) : data_description list * data_description) -> suffix_match [ r; f ] (names_of p))
+        paths
+  | OpQualifiedMulti (f, rs) ->
+      List.find_opt
+        (fun ((p, _) : data_description list * data_description) -> suffix_match (List.rev rs @ [ f ]) (names_of p))
+        paths
+  | OpArrayAccess (id, _) ->
+      List.find_opt (fun ((_, d) : data_description list * data_description) -> same_name d.name id) paths
+  | OpQualifiedArray (f, r, _) ->
+      List.find_opt
+        (fun ((p, _) : data_description list * data_description) -> suffix_match [ r; f ] (names_of p))
+        paths
+  | _ -> None
+
+let lane37_is_group_desc (d : data_description) : bool =
+  Linkage_role.groups d.subordinates <> []
+
+(* A read whose storage is a REDEFINES window over alphanumeric
+   storage keeps the byte behavior (no digits, no numeric
+   refusals), exactly as the legacy alias/window rule. *)
+let lane37_byte_backed (ctx : ctx) (op : operand)
+    (path : data_description list) : bool =
+  let alias_bytes name =
+    match find_alias ctx name with
+    | Some (_, (_, base_ty, _, _, _)) -> IR.is_bytes_like base_ty
+    | None -> false
+  in
+  let base_is_alpha name =
+    match find_desc_for_name ctx name with
+    | Some bd -> (
+        match bd.picture with
+        | Some pic -> pic_is_alpha_str pic
+        | None -> false)
+    | None -> false
+  in
+  let leaf_name =
+    match op with
+    | OpIdentifier id -> Some id
+    | OpArrayAccess (id, _) -> Some id
+    | _ -> (match path with [] -> None | _ -> Some (List.hd (List.rev path)).name)
+  in
+  (match leaf_name with Some nm -> alias_bytes nm | None -> false)
+  || List.exists
+       (fun d ->
+         match d.redefines with
+         | Some base -> base_is_alpha base
+         | None -> false)
+       path
+
+let lane37_kind_int (v : oval) : bool = IR.is_int_like v.oty
+
+(* Whole-program byte-taint pre-pass (lane 37 round 6): a numeric
+   item written from byte-capable storage (SET from an alphanumeric
+   item, MOVE of a tainted item, COMPUTE of a tainted operand)
+   keeps byte behavior at STRING/LENGTH reads. Computed once per
+   program over every statement list; conservative and global. *)
+let lane37_tainted_items (ctx : ctx) : string list =
+  let desc_of name = find_desc_for_name ctx name in
+  let op_name = function
+    | OpIdentifier id -> Some id
+    | OpQualified (f, _) -> Some f
+    | OpQualifiedMulti (f, _) -> Some f
+    | OpArrayAccess (id, _) -> Some id
+    | OpQualifiedArray (f, _, _) -> Some f
+    | _ -> None
+  in
+  let is_bytes_source tainted op =
+    match op with
+    | OpLiteral _ -> true
+    | _ -> (
+        match op_name op with
+        | None -> false
+        | Some nm ->
+            if List.exists (same_name nm) tainted then true
+            else (
+              match desc_of nm with
+              | None -> false
+              | Some d -> (
+                  match d.picture with
+                  | None -> false
+                  | Some pic -> pic_is_alpha_str pic)))
+  in
+  let dest_name = op_name in
+  let rec writes_of_stmt tainted st acc =
+    match st.node with
+    | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
+        if is_bytes_source tainted src.node then
+          (match dest_name dest with
+           | Some nm -> upper nm :: acc
+           | None -> acc)
+        else acc
+    | SetStmt (SetIndex (nm, src)) ->
+        if is_bytes_source tainted src then upper nm :: acc else acc
+    | ComputeStmt r ->
+        let rec has_tainted (ae : arithmetic_expr node) =
+          match ae.node with
+          | AEOperand o -> is_bytes_source tainted o
+          | AEBinary (l, _, r) -> has_tainted l || has_tainted r
+          | AELengthOf _ -> false
+        in
+        if has_tainted r.expr then upper r.dest :: acc else acc
+    | IfStmt r ->
+        let acc = List.fold_left (fun a st -> writes_of_stmt tainted st a) acc r.then_stmts in
+        (match r.else_stmts with
+         | Some ss -> List.fold_left (fun a st -> writes_of_stmt tainted st a) acc ss
+         | None -> acc)
+    | PerformStmt p -> (
+        match p with
+        | PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformTimes { body; _ } | PerformVaryingMap { body; _ } ->
+            List.fold_left (fun a st -> writes_of_stmt tainted st a) acc body
+        | PerformTestAfter inner -> writes_of_stmt tainted { st with node = PerformStmt inner } acc
+        | _ -> acc)
+    | EvaluateStmt r ->
+        let acc =
+          List.fold_left
+            (fun a (_, ss) -> List.fold_left (fun a2 st -> writes_of_stmt tainted st a2) a ss)
+            acc r.when_clauses
+        in
+        (match r.when_other with
+         | Some ss -> List.fold_left (fun a st -> writes_of_stmt tainted st a) acc ss
+         | None -> acc)
+    | _ -> acc
+  in
+  let all_stmts =
+    entry_stmts ctx.prog.procedure.node.paragraphs
+    @ List.concat_map paragraph_stmts ctx.prog.procedure.node.paragraphs
+  in
+  let cur = ref [] in
+  for _ = 1 to 5 do
+    let next =
+      List.fold_left (fun a st -> writes_of_stmt !cur st a) !cur all_stmts
+    in
+    cur := next
+  done;
+  !cur
+
+let lane37_is_tainted (ctx : ctx) (op : operand) : bool =
+  if !(ctx.lane37_taint) = [] then ctx.lane37_taint := lane37_tainted_items ctx;
+  match op with
+  | OpIdentifier id | OpArrayAccess (id, _) ->
+      List.exists (same_name id) !(ctx.lane37_taint)
+  | OpQualified (f, _) | OpQualifiedMulti (f, _) | OpQualifiedArray (f, _, _) ->
+      List.exists (same_name f) !(ctx.lane37_taint)
+  | _ -> false
+
+let bytes_operand_expr (env : env) (op : operand) (loc : Ast.loc)
+    (what : string) : IR.expr =
+  let sp = sp_of loc in
+  let v = operand_value env op loc in
+  if IR.is_bytes_like v.oty then coerce_bytes_to sp v.oexpr v.oty IR.TBytes
+  else if v.oty = IR.TOpaqueData then IR.EUnop (IR.UnBData, v.oexpr, sp)
+  else fallback loc (Printf.sprintf "%s operand is not a byte value" what)
+
+let lane37_digits_expr (env : env) (v : oval) (width : int) (loc : Ast.loc) :
+    IR.expr =
+  env.ctx.digit_fmt_used := true;
+  let sp = sp_of loc in
+  IR.ECall
+    ( "cb_format_digits",
+      [ as_int_value v 0 loc; IR.EInt (Z.of_int width, sp) ],
+      sp )
+
+let lane37_tainted_bytes_expr (v : oval) (width : int) (loc : Ast.loc) :
+    IR.expr =
+  let sp = sp_of loc in
+  IR.ETernop
+    ( IR.IntegerToByteString, IR.EBool (true, sp),
+      IR.EInt (Z.of_int width, sp), as_int_value v 0 loc, sp )
+
+let lane37_scalar_desc (d : data_description) : bool =
+  (not (lane37_is_group_desc d))
+  && d.occurs = None && (not d.occurs_dynamic)
+  && d.map_of = None && (not d.optional_item)
+
+let string_source_expr (env : env) (op : operand) (loc : Ast.loc) : IR.expr =
+  let sp = sp_of loc in
+  match op with
+  | OpInteger n ->
+      IR.EBytes (Bytes.of_string (string_of_int (abs n)), sp)
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ -> (
+      match lane37_desc_path env.ctx op with
+      | Some (path, d) when lane37_scalar_desc d -> (
+          let name = lane37_display_name op in
+          let backed = lane37_byte_backed env.ctx op path in
+          match d.picture with
+          | Some pic when pic_is_alpha_str pic ->
+              bytes_operand_expr env op loc "STRING"
+          | Some pic when pic_is_numeric_str pic ->
+              if backed then bytes_operand_expr env op loc "STRING"
+              else if pic_is_signed_str pic then
+                if lane37_is_tainted env.ctx op then
+                  bytes_operand_expr env op loc "STRING"
+                else
+                  lane37_refuse loc "CBL-69"
+                    (Printf.sprintf
+                       "STRING source %s is signed (PIC %s); use an \
+                        unsigned PIC 9 or alphanumeric item."
+                       name pic)
+              else if lane37_is_tainted env.ctx op then begin
+                let v = operand_value env op loc in
+                if IR.is_int_like v.oty then
+                  lane37_tainted_bytes_expr v (pic_display_length pic) loc
+                else bytes_operand_expr env op loc "STRING"
+              end else (
+                match d.usage with
+                | Some Binary ->
+                    lane37_refuse loc "CBL-79"
+                      (Printf.sprintf
+                         "STRING source %s is a USAGE BINARY integer \
+                          (PIC %s); it holds an integer, not character \
+                          data; use a DISPLAY item."
+                         name pic)
+                | Some Data ->
+                    lane37_refuse loc "CBL-79"
+                      (Printf.sprintf
+                         "STRING source %s is a USAGE DATA integer \
+                          (PIC %s); it holds an integer, not character \
+                          data; use a DISPLAY item."
+                         name pic)
+                | _ -> (
+                    let v = operand_value env op loc in
+                    if lane37_kind_int v then
+                      lane37_digits_expr env v (pic_display_length pic) loc
+                    else bytes_operand_expr env op loc "STRING"))
+          | Some _ -> bytes_operand_expr env op loc "STRING"
+          | None ->
+              (* PIC-less integer-proven WS scalar: CBL-73. *)
+              let v = operand_value env op loc in
+              if lane37_kind_int v && (not backed) then
+                lane37_refuse loc "CBL-73"
+                  (Printf.sprintf
+                     "STRING source %s has no PIC; declare PIC 9(n) to \
+                      give its digit width."
+                     name)
+              else bytes_operand_expr env op loc "STRING")
+      | _ -> bytes_operand_expr env op loc "STRING")
+  | _ -> bytes_operand_expr env op loc "STRING"
+
+let lane37_delim_refuse_check (env : env) (what : string) (op : operand)
+    (loc : Ast.loc) : unit =
+  match op with
+  | OpInteger n ->
+      lane37_refuse loc "CBL-70"
+        (Printf.sprintf
+           "%s delimiter must be alphanumeric: it is the numeric \
+            literal %d."
+           what n)
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ -> (
+      match lane37_desc_path env.ctx op with
+      | Some (path, d) when lane37_scalar_desc d ->
+          if lane37_byte_backed env.ctx op path then ()
+          else
+            let name = lane37_display_name op in
+            (match d.picture with
+             | Some pic when pic_is_numeric_str pic ->
+                 let v = operand_value env op loc in
+                 if lane37_kind_int v && not (lane37_is_tainted env.ctx op)
+                 then
+                   lane37_refuse loc "CBL-70"
+                     (Printf.sprintf
+                        "%s delimiter must be alphanumeric: %s is \
+                         declared as PIC %s."
+                        what name pic)
+             | None ->
+                 let v = operand_value env op loc in
+                 if lane37_kind_int v then
+                   lane37_refuse loc "CBL-70"
+                     (Printf.sprintf
+                        "%s delimiter must be alphanumeric: %s holds \
+                         an integer value, not bytes."
+                        what name)
+             | _ -> ())
+      | _ -> ())
+  | _ -> ()
+
+let unstring_source_check (env : env) (op : operand) (loc : Ast.loc) : unit =
+  match op with
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ -> (
+      match lane37_desc_path env.ctx op with
+      | Some (path, d) when lane37_scalar_desc d ->
+          if lane37_byte_backed env.ctx op path then ()
+          else
+            (match d.picture with
+             | Some pic when pic_is_numeric_str pic ->
+                 let v = operand_value env op loc in
+                 if lane37_kind_int v && not (lane37_is_tainted env.ctx op)
+                 then
+                   lane37_refuse loc "CBL-72"
+                     (Printf.sprintf
+                        "UNSTRING source %s is numeric (PIC %s); use \
+                         an alphanumeric item."
+                        (lane37_display_name op) pic)
+             | _ -> ())
+      | _ -> ())
+  | _ -> ()
+
+let unstring_source_expr (env : env) (op : operand) (loc : Ast.loc) :
+    IR.expr =
+  match lane37_desc_path env.ctx op with
+  | Some (_, d)
+    when lane37_scalar_desc d && lane37_is_tainted env.ctx op -> (
+      match d.picture with
+      | Some pic when pic_is_numeric_str pic ->
+          let v = operand_value env op loc in
+          if IR.is_int_like v.oty then
+            lane37_tainted_bytes_expr v (pic_display_length pic) loc
+          else bytes_operand_expr env op loc "UNSTRING"
+      | _ -> bytes_operand_expr env op loc "UNSTRING")
+  | _ -> bytes_operand_expr env op loc "UNSTRING"
+
+(* LENGTH OF (lane 37): a table keeps the list count; a plain
+   group refuses CBL-71; a numeric scalar is its PIC width; an
+   alphanumeric scalar is its run-time byte length; REDEFINES
+   aliases and tainted numeric scalars keep the list-count
+   lowering (base behavior). *)
+let length_of_expr (env : env) (id : string) (loc : Ast.loc) : IR.expr =
+  let sp = sp_of loc in
+  let op = OpIdentifier id in
+  match lane37_desc_path env.ctx op with
+  | Some (path, d) -> (
+      if lane37_is_group_desc d && d.occurs = None && not d.occurs_dynamic
+      then begin
+        let members =
+          List.map (fun (m : data_description) -> m.name)
+            (Linkage_role.groups d.subordinates)
+        in
+        let shown =
+          let rec take n acc = function
+            | [] -> List.rev acc
+            | _ when n <= 0 -> List.rev acc
+            | x :: xs -> take (n - 1) (x :: acc) xs
+          in
+          take 3 [] members
+        in
+        let hint =
+          match shown with
+          | [] -> "use LENGTH OF its members"
+          | _ ->
+              let listed = "use LENGTH OF " ^ String.concat ", " shown in
+              if List.length members > List.length shown then listed ^ ", ..."
+              else listed
+        in
+        lane37_refuse loc "CBL-71"
+          (Printf.sprintf
+             "LENGTH OF a group item is not defined in CABOL (members \
+              are separate values); %s."
+             hint)
+      end else if
+        d.occurs <> None || d.occurs_dynamic || d.map_of <> None
+        || d.redefines <> None
+        || lane37_byte_backed env.ctx op path
+      then
+        let v = ident_value env id loc in
+        IR.EListLen (v.oexpr, sp)
+      else if lane37_scalar_desc d then (
+        match d.picture with
+        | Some pic when pic_is_numeric_str pic ->
+            let v = ident_value env id loc in
+            if lane37_kind_int v && not (lane37_is_tainted env.ctx op) then
+              IR.EInt (Z.of_int (pic_display_length pic), sp)
+            else IR.EListLen (v.oexpr, sp)
+        | Some pic when pic_is_alpha_str pic ->
+            let v = ident_value env id loc in
+            if IR.is_bytes_like v.oty then
+              IR.EUnop (IR.ByteLength, v.oexpr, sp)
+            else
+              IR.EUnop
+                (IR.ByteLength, bytes_operand_expr env op loc "LENGTH OF", sp)
+        | _ ->
+            let v = ident_value env id loc in
+            IR.EListLen (v.oexpr, sp))
+      else
+        let v = ident_value env id loc in
+        IR.EListLen (v.oexpr, sp))
+  | None ->
+      let v = ident_value env id loc in
+      IR.EListLen (v.oexpr, sp)
+
+let cb_format_digits_fn (sp0 : IR.span) : IR.fn_decl =
+  let state_ty =
+    IR.TRecord
+      { name = "CBFMT"; constr_tag = 0; arity = IR.Exact_arity;
+        fields = [ ("acc", IR.TBytes); ("place", IR.TInt) ] }
+  in
+  let accv = "cbf_acc" and idxv = "cbf_i" in
+  let acc_e = IR.EVar (accv, sp0) in
+  let state_e = acc_e in
+  let bytes_e = IR.EProject (state_e, 0, sp0) in
+  let place_e = IR.EProject (state_e, 1, sp0) in
+  let v_e = IR.EVar ("cbf_v", sp0) in
+  let abs_e =
+    IR.EIf
+      ( IR.EBinop (IR.Lt, v_e, IR.EInt (Z.zero, sp0), sp0),
+        IR.EBinop (IR.Sub, IR.EInt (Z.zero, sp0), v_e, sp0),
+        v_e, sp0 )
+  in
+  let digit_e =
+    IR.EBinop
+      ( IR.Add,
+        IR.EBinop
+          ( IR.Mod,
+            IR.EBinop (IR.Div, abs_e, place_e, sp0),
+            IR.EInt (Z.of_int 10, sp0), sp0 ),
+        IR.EInt (Z.of_int (Char.code '0'), sp0), sp0 )
+  in
+  let body =
+    IR.EForRange
+      ({ IR.for_lo = IR.EInt (Z.zero, sp0);
+         IR.for_hi = IR.EVar ("cbf_w", sp0);
+         IR.for_bound = IR.max_for_range_bound;
+         IR.for_acc_ty = state_ty;
+         IR.for_acc_init =
+           IR.EMakeRecord
+             ( state_ty,
+               [ IR.EBytes (Bytes.empty, sp0); IR.EInt (Z.one, sp0) ],
+               sp0 );
+         IR.for_acc = accv;
+         IR.for_index = idxv;
+         IR.for_stop = None;
+         IR.for_body =
+           IR.EMakeRecord
+             ( state_ty,
+               [ IR.EBinop (IR.ConsByte, digit_e, bytes_e, sp0);
+                 IR.EBinop (IR.Mul, place_e, IR.EInt (Z.of_int 10, sp0), sp0) ],
+               sp0 ) }, sp0)
+  in
+  { IR.fn_name = "cb_format_digits";
+    IR.fn_params = [ ("cbf_v", IR.TInt); ("cbf_w", IR.TInt) ];
+    IR.fn_return = IR.TBytes;
+    IR.fn_body =
+      IR.ELet
+        ("cbf_state", state_ty, body,
+         IR.EProject (IR.EVar ("cbf_state", sp0), 0, sp0), sp0);
+    IR.fn_span = sp0 }
+
 let rec arith_value (env : env) (ae : arithmetic_expr node) : oval =
   let loc = ae.loc in
   let sp = sp_of loc in
@@ -5676,6 +6611,8 @@ let rec arith_value (env : env) (ae : arithmetic_expr node) : oval =
   | AEOperand op ->
       let v = operand_value env op loc in
       if IR.is_int_like v.oty then v
+      else if v.oty = IR.TBool then
+        { oexpr = convert_value IR.TInt 0 v loc; oty = IR.TInt; oscale = 0 }
       else if v.oty = IR.TBytes then { oexpr = as_int_value v 0 loc; oty = IR.TInt; oscale = 0 }
       else fallback loc "non-integer operand in arithmetic expression"
   | AEBinary (l, op, r) ->
@@ -5700,8 +6637,7 @@ let rec arith_value (env : env) (ae : arithmetic_expr node) : oval =
            { oexpr = IR.EBinop (IR.Div, num, rv.oexpr, sp); oty = IR.TInt;
              oscale = lv.oscale })
   | AELengthOf id ->
-      let v = ident_value env id loc in
-      { oexpr = IR.EListLen (v.oexpr, sp); oty = IR.TInt; oscale = 0 }
+      { oexpr = length_of_expr env id loc; oty = IR.TInt; oscale = 0 }
 
 (* Exact rational intermediate for a COMPUTE expression (legacy
    lane86_exact): [(num, den, den_is_one)] for the real value
@@ -5727,9 +6663,7 @@ let rec arith_exact (env : env) (ae : arithmetic_expr node) :
       else if v.oty = IR.TBytes then
         (as_int_value v 0 loc, one, true)
       else fallback loc "non-integer operand in arithmetic expression"
-  | AELengthOf id ->
-      let v = ident_value env id loc in
-      (IR.EListLen (v.oexpr, sp), one, true)
+  | AELengthOf id -> (length_of_expr env id loc, one, true)
   | AEBinary (l, op, r) ->
       let ln, ld, l1 = arith_exact env l in
       let rn, rd, r1 = arith_exact env r in
@@ -5992,6 +6926,10 @@ and cond_compare (env : env) (l : arithmetic_expr node) (op : comparison_op)
   match bytes_side l, bytes_side r with
   | Some lv, Some rv -> IR.EBinop (cmp_op op, lv.oexpr, rv.oexpr, sp)
   | _, _ -> (
+  match data_side l, data_side r with
+  | Some lv, Some rv when op = Equal || op = NotEqual ->
+      IR.EBinop (cmp_op op, data_of_oval lv sp, data_of_oval rv sp, sp)
+  | _ -> (
   match bytes_side l, data_side r with
   | Some lv, Some rv -> (
       match op with
@@ -6023,7 +6961,7 @@ and cond_compare (env : env) (l : arithmetic_expr node) (op : comparison_op)
       let s = max lv.oscale rv.oscale in
       let le = rescale_int lv.oexpr lv.oscale s sp in
       let re = rescale_int rv.oexpr rv.oscale s sp in
-      IR.EBinop (cmp_op op, le, re, sp))))
+      IR.EBinop (cmp_op op, le, re, sp)))))
 
 and mem_value (env : env) (list_v : oval) (item_v : oval) (loc : Ast.loc) :
     IR.expr =
@@ -6093,7 +7031,7 @@ and cond_name_value (env : env) (field : string) (qual : string option)
               IR.EBinop (IR.Eq, v.oexpr, IR.EBytes (Bytes.of_string value, sp), sp)
             else if IR.is_int_like v.oty then
               match int_of_string_opt value with
-              | Some n -> IR.EBinop (IR.Eq, v.oexpr, IR.EInt (Z.of_int n, sp), sp)
+              | Some n -> IR.EBinop (IR.Eq, v.oexpr, rescale_int (IR.EInt (Z.of_int n, sp)) 0 v.oscale sp, sp)
               | None -> fallback loc "non-integer condition-name value on integer field"
             else fallback loc "condition-name test on non-scalar field")
 
@@ -6239,14 +7177,6 @@ let stop_on_exit sp left env stop =
    transfers into PIC X receivers, pointer/tally updates, and
    would-be out-of-range transfers reject. Delimiter scans reuse
    the INSPECT REPLACING state-machine shape. *)
-let bytes_operand_expr (env : env) (op : operand) (loc : Ast.loc)
-    (what : string) : IR.expr =
-  let sp = sp_of loc in
-  let v = operand_value env op loc in
-  if IR.is_bytes_like v.oty then coerce_bytes_to sp v.oexpr v.oty IR.TBytes
-  else if v.oty = IR.TOpaqueData then IR.EUnop (IR.UnBData, v.oexpr, sp)
-  else fallback loc (Printf.sprintf "%s operand is not a byte value" what)
-
 let scan_state_ty =
   IR.TRecord
     { name = "CBSCAN"; constr_tag = 0; arity = IR.Exact_arity;
@@ -6312,6 +7242,13 @@ let pic_width_of_name (ctx : ctx) (loc : Ast.loc) (what : string)
 let string_ss (env : env) (result_ty : IR.ty) (s : string_stmt)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
+  List.iter
+    (fun (_, delim) ->
+      match delim with
+      | Some (DelimitedBy d_op) ->
+          lane37_delim_refuse_check env "STRING" d_op loc
+      | _ -> ())
+    s.sources;
   (match find_ws env.ctx s.target with
    | Some _ -> ()
    | None ->
@@ -6358,8 +7295,7 @@ let string_ss (env : env) (result_ty : IR.ty) (s : string_stmt)
   in
   let src_bindings =
     List.map2
-      (fun (src_op, _) v ->
-        (v, IR.TBytes, bytes_operand_expr env src_op loc "STRING"))
+      (fun (src_op, _) v -> (v, IR.TBytes, string_source_expr env src_op loc))
       s.sources src_vars
     @ List.filter_map
         (fun (i, dv) ->
@@ -6497,6 +7433,10 @@ let string_ss (env : env) (result_ty : IR.ty) (s : string_stmt)
 let unstring_ss (env : env) (result_ty : IR.ty) (u : unstring_stmt)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
+  unstring_source_check env u.source loc;
+  List.iter
+    (fun d_op -> lane37_delim_refuse_check env "UNSTRING" d_op loc)
+    u.delimiters;
   let srcv = fresh "unsrc" and lenv = fresh "unslen" in
   let startv = fresh "unsstart" in
   let delim_vars = List.map (fun _ -> fresh "undelim") u.delimiters in
@@ -6585,7 +7525,7 @@ let unstring_ss (env : env) (result_ty : IR.ty) (u : unstring_stmt)
       IR.EReject (result_ty, "CBL-CIR: UNSTRING pointer out of range", sp), sp)
   in
   let bindings =
-    [ (srcv, IR.TBytes, bytes_operand_expr env u.source loc "UNSTRING");
+    [ (srcv, IR.TBytes, unstring_source_expr env u.source loc);
       (lenv, IR.TInt, IR.EUnop (IR.ByteLength, src_e, sp));
       (startv, IR.TInt, start_expr) ]
     @ List.map2
@@ -7096,7 +8036,26 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
       inspect_ss env result_ty target tallying for_what loc cont
   | InspectReplacingStmt { target; replacing; search; replacement } ->
       inspect_replacing_ss env result_ty target replacing search replacement loc cont
-  | SetStmt _ -> fallback loc "SET statement"
+  | SetStmt (SetIndex (name, op)) ->
+      assign_ss env (OpIdentifier name) (operand_value env op loc) loc cont
+  | SetStmt (SetCondition (name, flag)) ->
+      (match condition_parents env.ctx.cond_names name with
+       | [field, value] ->
+           let target = ident_value env field loc in
+           let rhs =
+             if IR.is_bytes_like target.oty then
+               { oexpr = IR.EBytes (Bytes.of_string (if flag then value else ""), sp);
+                 oty = IR.TBytes; oscale = 0 }
+             else
+               match int_of_string_opt value with
+               | Some n ->
+                   { oexpr = IR.EInt (Z.of_int (if flag then n else 0), sp);
+                     oty = IR.TInt; oscale = 0 }
+               | None -> fallback loc "non-numeric condition value on numeric parent"
+           in
+           assign_ss env (OpIdentifier field) rhs loc cont
+       | [] -> fallback loc ("unknown condition-name " ^ name)
+       | _ -> fallback loc ("ambiguous condition-name " ^ name))
   | SearchStmt s -> search_ss env result_ty s loc cont
   | ExitPerformStmt ->
       fallback loc
@@ -8410,10 +9369,79 @@ let ref_inputs_read (ctx : ctx) (reads : string list) : ref_input_sel list =
       | None -> List.mem (upper s.ri_name) reads)
     ctx.ref_inputs
 
+(* Resolve COBOL layout before lowering. REDEFINES aliases occupy no
+   wire position, whereas even a typed FILLER consumes one. *)
+let linkage_layout (prog : program) =
+  let module L = Cabol_backend.Cardano_ir_lower in
+  let records = prog.data.node.linkage_records in
+  let skip = List.filter_map (function SelectReferenceInput (n, _, _) -> Some n
+    | _ -> None) prog.environment.node.reference_inputs in
+  let pieces = Linkage_role.of_records ~skip records in
+  let physical children =
+    Linkage_role.groups children
+    |> List.filter (fun (d : data_description) -> d.redefines = None)
+  in
+  let named name entries = match name with
+    | None -> None
+    | Some n -> List.find_opt (fun (d : data_description) -> same_name d.name n) entries
+  in
+  let children = match pieces.context with
+    | None -> []
+    | Some root -> (match List.find_opt (fun (n, _, _) -> same_name n root) records with
+        | None -> []
+        | Some (_, _, children) -> physical children)
+  in
+  let rec shape (d : data_description) =
+    if same_name d.name "FILLER" then None
+    else
+      let item = match d.tag, physical d.subordinates with
+        | Some (TagNumber tag, _), (_ :: _ as fields) ->
+            Some (L.Record (tag, List.map shape fields))
+        | _ -> (match d.declared_type with
+            | Some (DtInteger | DtPosixTime) -> Some (L.Scalar IR.TInt)
+            | Some DtByteString -> Some (L.Scalar IR.TBytes)
+            | Some DtPaymentKeyHash -> Some (L.Scalar IR.THash28)
+            | Some DtPosixTimeRange -> Some L.Time_range
+            | None -> None)
+      in
+      Option.map (fun item ->
+        let item =
+          if d.occurs_dynamic then
+            let element = match fst (ty_of_desc d), item with
+              | IR.TList ty, L.Scalar _ -> L.Scalar ty
+              | _ -> item in
+            L.Items (None, element)
+          else match d.occurs with
+            | Some (n, _) -> L.Items (Some n, item)
+            | None -> item
+        in
+        if d.optional_item then L.Optional item else item) item
+  in
+  let fields ~tx name =
+    match named name children with
+    | Some { tag = Some _; subordinates; _ } ->
+        let fields = physical subordinates in
+        List.mapi (fun i (d : data_description) ->
+          let index = Option.value d.field_index ~default:i in
+          Option.map (fun item ->
+            if tx && (index < 0 || index >= Cabol_common.Purpose_payload.txinfo_arity)
+            then fallback prog.data.loc
+                (Printf.sprintf "%s at TxInfo position %d is outside the ledger record" d.name index);
+            index, item) (shape d)) fields
+        |> List.filter_map Fun.id
+    | _ -> []
+  in
+  { L.tx_fields = fields ~tx:true pieces.txinfo;
+    redeemer_shape = Option.bind (named pieces.redeemer children) shape;
+    info_fields = (match prog.identification.node.script_purpose with
+      | Named _ -> fields ~tx:false pieces.script_info
+      | _ -> []) }
+
 let lower_unlocked ?(source_path = "") (prog : program) :
     (IR.program, D.t list) result =
   try
     fresh_counter := 0;
+    ignore (linkage_layout prog);
     let ctx = build_ctx prog source_path in
     let purpose =
       match prog.identification.node.script_purpose with
@@ -8603,10 +9631,22 @@ let lower_unlocked ?(source_path = "") (prog : program) :
       let main_reads = stmts_reads ctx.cond_names main_stmts in
       let datum_name = fresh "datum" in
       let redeemer_name = fresh "redeemer" in
+      (* The tagged datum boundary checks the payload at entry even
+         when the program never reads it (a malformed never-consumed
+         datum rejects, exactly as a consumed one does). The Maybe
+         decode passes an absent datum, so only an OPTIONAL datum in
+         a tagged ScriptInfo is forced; untagged records keep the
+         legacy unchecked bind. *)
+      let datum_boundary =
+        optional_datum ctx
+        && Linkage_role.si_tagged prog.data.node.linkage_records ctx.pieces
+        && ctx.datum_shape_ty <> IR.TOpaqueData
+      in
       let use_datum =
-        match ctx.datum_desc with
-        | Some dd -> reads_any (desc_leaf_names dd) main_reads
-        | None -> false
+        datum_boundary
+        || (match ctx.datum_desc with
+            | Some dd -> reads_any (desc_leaf_names dd) main_reads
+            | None -> false)
       in
       let use_redeemer =
         match ctx.redeemer_desc with
@@ -8657,6 +9697,10 @@ let lower_unlocked ?(source_path = "") (prog : program) :
       else b
     in
     let prog_name = prog.identification.node.contract_id in
+    let fns =
+      if !(ctx.digit_fmt_used) then fns @ [ cb_format_digits_fn sp0 ]
+      else fns
+    in
     let program =
       { IR.prog_name; IR.purpose; IR.script_params;
         IR.check_policy = IR.Strict_lengths;
@@ -8693,13 +9737,17 @@ let source_diagnostics error =
    concurrent language-server requests. The backend has a separate lock. *)
 let name_lock = Mutex.create ()
 
-let lower_program ?source_path prog =
+let checked_program ?source_path prog =
   Mutex.lock name_lock;
   Fun.protect ~finally:(fun () -> Mutex.unlock name_lock) (fun () ->
-    try
-      Cabol_cps.Source_checks.validate prog;
-      lower_unlocked ?source_path prog
-    with Cabol_cps.Transform_error.Error e -> Error (source_diagnostics e))
+    Cabol_cps.Source_checks.validate prog;
+    lower_unlocked ?source_path prog)
+
+let with_source_diagnostics f =
+  try f () with Cabol_cps.Transform_error.Error e -> Error (source_diagnostics e)
+
+let lower_program ?source_path prog =
+  with_source_diagnostics (fun () -> checked_program ?source_path prog)
 
 let lower_and_validate = lower_program
 
@@ -8707,12 +9755,15 @@ let context_free prog =
   prog.identification.node.script_purpose = No_context
   && prog.data.node.linkage_records = []
 
-let lower_cps ~source_path ~policy prog =
-  match lower_program ~source_path prog with
+let lower_cps_exn ~source_path ~policy prog =
+  match checked_program ~source_path prog with
   | Error ds -> Error ds
   | Ok ir ->
-      Cabol_backend.Cardano_ir_lower.lower_program ~cabol_checks:policy
+      Cabol_backend.Cardano_ir_lower.lower_program ~cabol_checks:policy ~cabol_layout:(linkage_layout prog)
         ~context_free:(context_free prog) ir
+
+let lower_cps ~source_path ~policy prog =
+  with_source_diagnostics (fun () -> lower_cps_exn ~source_path ~policy prog)
 
 let compile ~source_path ~policy (config : Cabol_backend.Backend_config.t) prog =
   let module Phases = Cabol_common.Phase_timings in
@@ -8725,6 +9776,6 @@ let compile ~source_path ~policy (config : Cabol_backend.Backend_config.t) prog 
         config.script_params in
       let policy = Cabol_common.Check_policy.with_d2_for_level config.optimization policy in
       Cabol_backend.Cardano_ir_lower.compile ~requested_optimization:config.optimization
-        ~params ~cabol_checks:policy ~context_free:(context_free prog)
+        ~params ~cabol_checks:policy ~cabol_layout:(linkage_layout prog) ~context_free:(context_free prog)
         ~debug_labels:(Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CIR_LABELS")
         config ir

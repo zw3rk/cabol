@@ -6,14 +6,13 @@ module D = Cabol_backend.Diagnostic
 
 let lower ?(optimization = None) ?(check_cli = Policy.empty_cli)
     (program : Cabol_common.Ast.program) =
-  Cabol_cps.Source_checks.validate program;
   let source_path = program.identification.loc.filename in
   let policy = Policy.merge ~cli:check_cli ~source:program.environment.node.check_directives in
   let policy = match optimization with
     | None -> policy
     | Some level -> Policy.with_d2_for_level level policy
   in
-  match Cabol_cir.lower_cps ~source_path ~policy program with
+  match Cabol_cir.lower_cps_exn ~source_path ~policy program with
   | Ok cps -> cps
   | Error [] -> failwith "CABOL lowering failed without a diagnostic"
   | Error (d :: _) ->

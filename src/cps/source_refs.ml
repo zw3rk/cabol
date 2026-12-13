@@ -12,7 +12,8 @@ let up s = String.uppercase_ascii s
 type env = {
   decls : cbl77_decl list;
   prog : program;
-  shadow : string list; (* uppercase loop/SELECT/USING binder names *)
+  shadow : string list; (* case-folded SELECT/USING/index names *)
+  locals : string list; (* exact lexical binder spellings *)
   linkage_records : (string * loc * data_entry node list) list;
   linkage_params : string list;
   redefines : (string * (string * Redefines_types.redefines_info)) list;
@@ -63,7 +64,7 @@ let make_env decls prog =
   {
     decls;
     prog;
-    shadow;
+    shadow; locals = [];
     linkage_records = prog.data.node.linkage_records;
     linkage_params =
       List.map (fun (n, _, _) -> n) prog.data.node.linkage_records;
@@ -72,7 +73,7 @@ let make_env decls prog =
         prog.data.node.working_storage;
   }
 
-let bind env names = { env with shadow = List.map up names @ env.shadow }
+let bind env names = { env with locals = names @ env.locals }
 
 let rec indexed_table name entries =
   List.exists (fun entry -> match entry.node with
@@ -80,7 +81,7 @@ let rec indexed_table name entries =
     | DataDescription d ->
         (same_ident d.name name && match d.occurs with Some (_, Some _) -> true | _ -> false)
         || indexed_table name d.subordinates) entries
-let is_shadow env name = List.mem (up name) env.shadow
+let is_shadow env name = List.mem name env.locals || List.mem (up name) env.shadow
 
 let op_loc env fallback op =
   let spans = env.prog.read_operand_spans in

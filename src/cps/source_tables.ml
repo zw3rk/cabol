@@ -467,7 +467,9 @@ let find_88_parent_chain entries cond_name =
   scan [] entries
 
 let refuse_88 env loc cond_name var_name =
-  if var_name <> "" then refuse_bare env loc var_name
+  if var_name <> "" && same_ident cond_name "OMITTED"
+     && find_88_parent_chain env.ws cond_name = None then ()
+  else if var_name <> "" then refuse_bare env loc var_name
   else
     let chain =
       match find_88_parent_chain env.ws cond_name with

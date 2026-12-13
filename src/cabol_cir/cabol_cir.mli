@@ -24,6 +24,14 @@ val lower_cps :
   Cabol_common.Ast.program ->
   (Cabol_cps.Cps_ast.program, Cabol_backend.Diagnostic.t list) result
 
+(** As [lower_cps], preserving typed source exceptions for callers
+    that inspect them before diagnostic rendering. IR errors remain
+    diagnostics. *)
+val lower_cps_exn :
+  source_path:string -> policy:Cabol_common.Check_policy.t ->
+  Cabol_common.Ast.program ->
+  (Cabol_cps.Cps_ast.program, Cabol_backend.Diagnostic.t list) result
+
 val compile :
   source_path:string -> policy:Cabol_common.Check_policy.t ->
   Cabol_backend.Backend_config.t -> Cabol_common.Ast.program ->

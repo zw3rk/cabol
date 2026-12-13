@@ -9,7 +9,6 @@
    new spelling. *)
 
 open OUnit2
-open Cabol_cps.Cps_ast
 
 let parse source =
   match Cabol_parser.Parse.parse_string ~filename:"datum_schema_hook.cabol" source with
@@ -57,46 +56,31 @@ let schema_call spelling = Printf.sprintf "        CALL \"%s\" RETURNING WS-TAG.
 
 let transform source = Cir_fixture.lower (parse source)
 
-(* Collect every [TLet] whose bound value is a direct integer constant:
-   (bound variable, constant). This is exactly the shape the hook lowers
-   to ([TLet (returning, TValue (VInt tag), ...)]). *)
-let rec collect_int_constant_lets term =
-  match term with
-  | TLocated (_, t) -> collect_int_constant_lets t
-  | TLet (var, TValue (VInt n), body) ->
-      (var, n) :: collect_int_constant_lets body
-  | TLet (_, _, body) -> collect_int_constant_lets body
-  | TLetCont (_, _, cont_body, in_body) ->
-      collect_int_constant_lets cont_body @ collect_int_constant_lets in_body
-  | TIf (c, t, e) ->
-      collect_int_constant_lets c @ collect_int_constant_lets t
-      @ collect_int_constant_lets e
-  | TPrimApp (_, args, _cont) ->
-      (* the continuation is a name, not a term *)
-      List.fold_left (fun acc a -> acc @ collect_int_constant_lets a) [] args
-  | TApp (f, args) ->
-      List.fold_left (fun acc a -> acc @ collect_int_constant_lets a) [] (f :: args)
-  | TContApp (_, args) ->
-      List.fold_left (fun acc a -> acc @ collect_int_constant_lets a) [] args
-  | TSelect (t, _) -> collect_int_constant_lets t
-  | THalt t -> collect_int_constant_lets t
-  | _ -> []
-
-let is_ws_tag v =
-  let v = String.lowercase_ascii v in
-  String.length v >= 6 && String.sub v 0 6 = "ws-tag"
-
+(* Observe the named receiver after lowering, including propagation of
+   constants that eliminates the intermediate WS-TAG binding. *)
 let assert_tag_bound ~call_line ~expected_tag () =
-  let lets = collect_int_constant_lets (transform (artifact call_line)).body in
-  let binding =
-    List.find_opt (fun (v, n) -> is_ws_tag v && n = expected_tag) lets in
-  assert_bool
-    (Printf.sprintf
-       "the schema CALL binds WS-TAG to the module's declared Constr tag %d (lowered constant-lets: %s)"
-       expected_tag
-       (String.concat "; "
-          (List.map (fun (v, n) -> Printf.sprintf "%s=%d" v n) lets)))
-    (Option.is_some binding)
+  let module Backend = Cabol_backend in
+  let module Eval = Backend.Eval_reference in
+  let source = Str.replace_first (Str.regexp_string "        ACCEPT.")
+      "        GOBACK RETURNING WS-TAG." (artifact call_line) in
+  let program = parse source in
+  let policy = Cabol_common.Check_policy.merge
+      ~cli:Cabol_common.Check_policy.empty_cli
+      ~source:program.environment.node.check_directives in
+  let fail ds =
+    assert_failure (String.concat "\n" (List.map Backend.Diagnostic.to_string ds))
+  in
+  let compiled =
+    match Cabol_cir.compile ~source_path:"datum_schema_hook.cabol" ~policy
+            (Backend.Backend_config.default ()) program with
+    | Ok { artifacts = Some a; _ } -> a
+    | Ok { diagnostics; _ } | Error diagnostics -> fail diagnostics
+  in
+  let ctx = Cabol_kernel.Sc_fixture.a1_multi_output_accept_ctx () in
+  match Eval.evaluate_validator_with_data compiled ctx with
+  | Eval.Success (Eval.VConst (Cabol_uplc.Uplc_ast.Integer tag)) ->
+      assert_equal ~msg:call_line ~printer:Z.to_string (Z.of_int expected_tag) tag
+  | other -> assert_failure (call_line ^ " yielded " ^ Eval.string_of_outcome other)
 
 (* The >= 5 real corpus module names the work order requires, each through
    the full route with its own value-level tag assertion. *)

@@ -11,6 +11,7 @@
   cabol.common
   cabol.cps
   cabol.backend
+  cabol.kernel cabol.uplc zarith
   cabol.family_datums
   ounit2
   str))
