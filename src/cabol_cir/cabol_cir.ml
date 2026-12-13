@@ -665,7 +665,8 @@ type env = {
 }
 
 let leaf_key_in ws (leaf : ws_leaf) : string =
-  if List.exists (fun l -> l.widx <> leaf.widx && same_name l.wname leaf.wname) ws
+  if leaf.wpath <> [] &&
+     List.exists (fun l -> l.widx <> leaf.widx && same_name l.wname leaf.wname) ws
   then String.concat "." (List.map upper (leaf.wpath @ [ leaf.wname ]))
   else upper leaf.wname
 
@@ -679,10 +680,17 @@ let find_ws ctx name =
 (* A qualified write conservatively marks every homonym of its
    field. They still need distinct accumulator slots. *)
 let written_keys ws writes =
+  (* Preserve declaration order. Only homonyms need their qualified key,
+     and only written leaves can contribute to a join. *)
+  let wanted = Hashtbl.create (List.length writes) in
+  List.iter (fun name -> Hashtbl.replace wanted name ()) writes;
+  let qualified = List.exists (fun name -> String.contains name '.') writes in
   List.filter_map (fun l ->
-    let k = leaf_key_in ws l in
-    if List.mem (upper l.wname) writes || List.mem k writes then Some k else None)
-    ws
+    if Hashtbl.mem wanted (upper l.wname) then Some (leaf_key_in ws l)
+    else if qualified && l.wpath <> [] then
+      let key = leaf_key_in ws l in
+      if Hashtbl.mem wanted key then Some key else None
+    else None) ws
 
 let find_ws_qualified (ctx : ctx) (field : string) (quals : string list) :
     ws_leaf option =
