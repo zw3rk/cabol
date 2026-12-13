@@ -12,46 +12,54 @@
 
 ## Open-world integration (2026-12-13)
 
-CABOL still defaults to `legacy-cps`. The opt-in `--backend=cardano-ir`
-route shares the IR used by the four other frontends. Both routes reach
-`compile_from_cps`. A located `CBL-CIR-FALLBACK` ends the experimental
-compile without retrying on legacy. See [USAGE](../USAGE.md#experimental-cardano-ir-backend)
-for the commands and the distinction between coverage and verdicts.
+CABOL defaults to `legacy-cps`. The opt-in `--backend=cardano-ir` route
+shares the IR used by the four sibling frontends. Both routes reach
+`compile_from_cps`. A located `CBL-CIR-FALLBACK` stops compilation without
+retrying on legacy. Unsupported combinations remain outside the sweep,
+including rounded size handlers and SEARCH on non-WORKING-STORAGE tables.
+See [USAGE](../USAGE.md#experimental-cardano-ir-backend) for reproduction.
 
-The experimental route validates all 155 corpus sources and 326 of
-356 contract tests. The remaining 30 contract tests explicitly refuse
-unsupported constructs. CU-085 now uses the V3 redeemers map and a
-deployment-bound staking hash. Its 29 spending cases check the pinned
-library's `delegated_validation` with integer input and identity coercion.
-CU-229 is the only corpus source without a registered CABOL battery.
-CU-229 compiled at O1 and round-tripped through Flat (60,457 bytes).
-Its placeholder root rejected six empty-proof probes. In a separate
-copy with the empty-tree root, non-membership and insertion accepted.
-Membership, deletion, update and an unknown opcode rejected. These
-probes are separate from the registered corpus. O3 remains unverified.
+Both public CLIs emitted O3 UPLC for all 356 contract tests. Cardano IR
+validated those sources and all 155 corpus sources without a fallback.
+The new cases cover selected reference inputs, nested OCCURS, bare
+88-level conditions, SEARCH, PERFORM THRU, size handlers, corresponding
+moves, STRING, UNSTRING and intrinsic calls. The vesting example checks
+the transaction interval explicitly. A local name such as CURRENT-SLOT
+cannot supply a clock. The `PERFORM UNTIL` guard rejects when the loop
+still requires another iteration after 4,096 trips.
 
-At `428e500ba` all 9,258 registered corpus comparisons (154 programs)
-and all 124 V3 benchmark comparisons agreed with legacy and the recorded
-verdicts across O1 and O3. No program fell back or timed out. At O3 the
-experimental scripts were smaller for 95 corpus programs and larger for
-59. CU-162 is the largest increase at 21,737 versus 8,283 Flat bytes.
+At compiler revision `1aaf9ce69`, both routes agreed with all registered
+verdicts across O1 and O3. There were 9,310 corpus comparisons and 124
+V3 benchmark comparisons. Every corpus source had a battery. These are
+verdicts for specific inputs and parameters. The 172 source ledger
+records still classify 113 as faithful, 17 as partial and 42 as recorded
+gaps. The replay does not establish equivalence to the source libraries.
 
-The O3 V3 benchmark auction (distinct from CU-005) now passes both
-budgets. At `428e500ba`, A1-first-bid used 2,210 Flat bytes, 44,982,842
-CPU and 174,218 memory against legacy's 2,798 bytes, 57,041,045 CPU
-and 169,336 memory. `make test-cabol-cir` enforces the 2,798-byte and
-45M CPU limits. Only returning branches determine the join representation.
-A leading missing-datum rejection lets paragraph calls share the checked
-payload. Value lookups compare native keys after checking the Data kind
-and preserve first-match behavior. Legacy remains the default.
+- CU-085 checks the V3 redeemers map and deployment-bound staking hash.
+  Its 29 spending cases cover the pinned library's `delegated_validation`
+  with integer input and identity coercion.
+- CU-229 uses the deployed `FORESTRY-ROOT` parameter. Each level checks
+  26 cases on the empty tree. A separate two-leaf deployment passes 17
+  cases per level, including successful membership, delete and update.
+  The spending verdict does not expose returned state roots.
+- Both CABOL routes can outline closed terms at their evaluation sites
+  to keep the final program within the evaluator's 1,024-level limit.
+  The CU-229 compile now succeeds on both routes.
 
-The new lowering covers fixed arrays, nested maps, typed Data access,
-signature and BLS operations, paragraph exits and bounded loops. A
-`PERFORM UNTIL` that still needs another iteration after 4,096 trips
-rejects. Cardano IR can split a closed term into functions at the
-original evaluation sites. For terms deeper than twice the evaluator
-limit, it tries this before repeating O3. The final program must fit
-the same 1,024-level limit. Legacy depth handling stays unchanged.
+All 155 O3 Cardano IR scripts fit within 16,384 Flat bytes. CU-229 is
+largest at 13,585 bytes, versus 28,327 on legacy. CU-162 fell from
+21,737 to 6,931 bytes, versus 8,283 on legacy. At O3, 103 corpus scripts
+were smaller on Cardano IR and 52 were larger. The median was 2,252
+bytes versus 2,309 on legacy. This check excludes transaction overhead.
+
+The V3 benchmark auction is separate from CU-005. At O3, A1-first-bid
+uses 2,210 Flat bytes, 44,982,842 CPU and 174,218 memory on Cardano IR,
+versus 2,798 bytes, 57,041,045 CPU and 169,336 memory on legacy. Both
+development and release builds met the 2,798-byte and 45M CPU limits.
+The IR backend keeps checked record fields and join values native and
+reuses the current element of indexed traversals. The release audit
+verified that all 34 gated compiler settings leave release artifacts
+and diagnostics unchanged on its fixtures.
 
 ## Earlier snapshot (2026-08-23)
 

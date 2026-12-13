@@ -72,9 +72,10 @@ benchmark verdicts and enforces the auction budget.
 `make test-cabol-cir-parity` compiles every source in
 `test/contracts` through both public CLI routes at O3. It also runs every
 corpus battery at O3 and O1, requiring a battery for each corpus source
-and a maximum of 16,384 Flat bytes per O3 Cardano IR script. The target also tests CU-229 at a separate
-two-leaf root. A compiler fallback fails the target. The size limit covers the script alone.
-The rest of a transaction takes additional space.
+and a maximum of 16,384 Flat bytes per O3 Cardano IR script. A separate check
+exercises CU-229 at a two-leaf root. A compiler fallback fails the target.
+The size limit covers the script alone. The rest of a transaction takes
+additional space.
 
 Run either the compile check or a single battery with
 
