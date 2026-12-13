@@ -119,23 +119,45 @@ green run of the full multi-language test tree.
 
 The [before and after tables](../comparison/v3-bench/results/wave4e/REPORT.md)
 cover all four workloads. Each of the five compilers matched all 62
-verdicts at O1 and O3. Across the 20 O3 builds, Flat size fell 11.3–44.8%,
-CPU fell 18.1–42.4%, memory fell 18.0–38.8% and fee scores fell
-12.2–43.1% against the unified baseline. CPU, memory and fee use the
+verdicts at O1 and O3. Across the 20 O3 builds, Flat size fell 15.3–47.0%,
+CPU fell 18.1–57.6%, memory fell 18.8–50.4% and fee scores fell
+16.3–47.4% against the unified baseline. CPU, memory and fee use the
 first accepting scenario for each workload. At O1, CABOL vesting
 grew from 1,299 to 1,311 bytes and its fee score rose
 from 68,092 to 68,489 lovelace. Its execution costs fell. O1 keeps the
 source-map pipeline and the existing depth rescue.
 
-The seven external compilers matched all 434 verdicts on the same
-vectors. At O3 all five family compilers beat both references on vesting
-and escrow CPU. Four did so on auction CPU. AdaBasic and PasCard also
-beat both on auction memory. No family cell matched the better reference
-on Flat size or fee. Minting still trails on CPU. At O1 no cell beat both
-references on any metric. A1's four CABOL `equalsData` calls consumed
-6,129,539 CPU and its two `unValueData` calls consumed 1,728,956 CPU.
-The exact constructor, byte-width and rejection checks remain in the
-comparison. Flattened mint folds still build intermediate lists.
+The [12-compiler comparison](../comparison/v3-bench/results/wave4e/COMPARISON.md)
+uses the seven external compilers' 434 matching verdicts on the same
+vectors. Across the 20 O3 builds, the family matched or beat the better
+of Pebble and Moist on CPU in 19 cases, memory in three, Flat size in two
+and fees in three. CABOL auction remains the CPU exception. Its four
+`equalsData` calls consumed 6,129,539 CPU and its two `unValueData` calls
+consumed 1,728,956 CPU on A1. At O1 no build matched both references
+on any metric. The comparison keeps exact constructor, byte-width and
+rejection checks.
+
+The [dashboard](../docs/benchmark-dashboard.html) separates the first
+Wave 4e run (`4bd2b96d1`) from the mint optimization (`76016699d`).
+Only minting changed at either level. These are the O3 results for
+`M1-mint-one` before and after this last step.
+
+| Compiler | Flat bytes | CPU | Memory | Fee in lovelace |
+|---|---:|---:|---:|---:|
+| CABOL | 422 → 359 | 9,921,540 → 7,517,587 | 37,585 → 31,328 | 21,716 → 18,410 |
+| PasCard | 430 → 344 | 9,744,866 → 6,636,393 | 43,420 → 33,268 | 22,392 → 17,798 |
+| AdaBasic | 463 → 386 | 9,335,561 → 6,790,826 | 43,099 → 33,779 | 23,796 → 19,687 |
+| CardaLog | 473 → 360 | 10,999,348 → 7,228,849 | 48,864 → 36,412 | 24,689 → 18,726 |
+| Karda | 460 → 331 | 10,483,901 → 6,727,641 | 47,027 → 33,910 | 23,973 → 17,270 |
+
+Map counts and matched byte-key lookups now avoid intermediate lists
+or option constructors. Mint folds capture each policy once and pass
+raw fields to the step while preserving duplicates, reverse traversal,
+indexes and eager inner-map validation. Debug labels and unique searches
+retain the list representation. A single loop saved 2–3 more bytes but
+increased cost on a 20-token map. The selected nested walks reduced
+PasCard CPU on that probe from 70,336,576 to 32,993,116. Four programs
+still visit all foreign entries. See the [larger map probes](../comparison/v3-bench/README.md#validation-outside-the-scored-vectors).
 
 All five O3 auctions group independent builtin bindings in a single
 CIP-85 constructor. O3 uses direct self-application when every use of a
@@ -168,9 +190,10 @@ audit, the family and backend tests and the live corpus checks for
 PasCard, AdaBasic, CardaLog and Karda (155 units each). The CABOL corpus
 recheck compared 310 generated scripts with the preceding run. It reused
 results for byte-identical scripts with unchanged inputs and reran both
-levels for the two changed units and four corrected batteries. The
-combined coverage remains 9,310 corpus outcomes. A passing corpus check
-includes verification of recorded differences and refusals.
+levels for all 15 changed units. The replay matched 1,004 corpus and
+124 benchmark verdicts. Combined coverage remains 9,310 corpus outcomes.
+A passing corpus check includes verification of recorded differences
+and refusals.
 
 ## Earlier snapshot (2026-08-23)
 
