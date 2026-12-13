@@ -573,8 +573,10 @@ type ctx = {
   prog : program;
   source_path : string;
   ws : ws_leaf list;
-  (* REDEFINES aliases: upper-name → (base idx, base ty, alias ty, alias scale) *)
-  ws_aliases : (string * (int * IR.ty * IR.ty * int * Ast.loc)) list;
+  (* REDEFINES aliases: upper-name → (base idx, base ty, alias ty,
+     alias scale, loc, (offset, length, base length) left-anchored
+     window in display positions over the base leaf) *)
+  ws_aliases : (string * (int * IR.ty * IR.ty * int * Ast.loc * (int * int * int))) list;
   callee_mods : (string * string list) list;
   storage_reads : statement node list -> string list;
   callee_live_mods : (string * string list) list;
@@ -1427,9 +1429,49 @@ let build_ctx (prog : program) (source_path : string) : ctx =
   let table_indexes = List.map (fun (t, i, _) -> (t, i)) index_decls in
   (* ---- WORKING-STORAGE flattening ---- *)
   let ws_ref : ws_leaf list ref = ref [] in
-  let alias_ref : (string * (int * IR.ty * IR.ty * int * Ast.loc)) list ref = ref [] in
+  let alias_ref : (string * (int * IR.ty * IR.ty * int * Ast.loc * (int * int * int))) list ref = ref [] in
   let has_fixed_occurs (d : data_description) =
     d.occurs <> None && not d.occurs_dynamic
+  in
+  (* Display width of an elementary item (digits or bytes). *)
+  let pic_len_of_desc (d : data_description) : int =
+    match d.picture with
+    | None -> 1
+    | Some p ->
+        let pi = parse_pic p in
+        (match pi.pic_alpha with
+         | Some w -> w
+         | None -> (match pi.pic_num with Some (i, f) -> i + f | None -> 1))
+  in
+  let rec find_ws_desc (name : string) (entries : data_entry node list) :
+      data_description option =
+    List.find_map
+      (fun e ->
+        match e.node with
+        | ConditionName _ -> None
+        | DataDescription d ->
+            if same_name d.name name then Some d
+            else find_ws_desc name d.subordinates)
+      entries
+  in
+  (* Mirror of Source_strings.ws_desc_binds_integer: a PIC-less item
+     with an integer VALUE is a known-integer slot (lane 31 R2), so
+     its storage is TInt rather than opaque Data. *)
+  let binds_integer_value (d : data_description) : bool =
+    match d.value with
+    | Some (OpLiteral _) -> false
+    | Some (OpIdentifier id) ->
+        not (List.mem (upper id) [ "LOW-VALUE"; "LOW-VALUES" ])
+    | Some _ -> true
+    | None -> (
+        match d.usage with
+        | Some (Binary | Data) -> false
+        | _ -> (
+            match d.picture with
+            | Some p ->
+                let pi = parse_pic p in
+                pi.pic_num <> None && pi.pic_alpha = None
+            | None -> false))
   in
   (* Working storage holds integer arithmetic results. Timestamp is a
      wire type, while arithmetic and literal initialization yield TInt. *)
@@ -1438,6 +1480,9 @@ let build_ctx (prog : program) (source_path : string) : ctx =
        the legacy PIC rule. *)
     match ty_of_desc_l true d with
     | IR.TPosixTime, scale -> IR.TInt, scale
+    | IR.TOpaqueData, _
+      when d.subordinates = [] && binds_integer_value d ->
+        (IR.TInt, 0)
     | other -> other
   in
   let rec walk_ws (path : string list) (entries : data_entry node list) =
@@ -1448,40 +1493,102 @@ let build_ctx (prog : program) (source_path : string) : ctx =
         | DataDescription d ->
             if is_filler d.name then ()
             else if d.redefines <> None then begin
-              let target = Option.get d.redefines in
-              match find_ws_opt target with
-              | Some leaf ->
-                  let aty, asc = storage_ty d in
+              (* Left-anchored overlay (DEF-B-03): the alias window is
+                 (offset, length) in display positions over the
+                 ultimate base leaf. A group REDEFINES also registers
+                 its elementary subordinates at cumulative offsets so
+                 bare reads/writes of YEAR/MONTH/... resolve. *)
+              let resolve_target loc tgt =
+                match find_ws_opt tgt with
+                | Some leaf ->
+                    let len =
+                      match
+                        find_ws_desc tgt prog.data.node.working_storage
+                      with
+                      | Some td -> pic_len_of_desc td
+                      | None -> 1
+                    in
+                    (leaf.widx, leaf.wty, 0, len, len)
+                | None -> (
+                    match
+                      List.find_opt
+                        (fun (n, _) -> String.equal n (upper tgt))
+                        !alias_ref
+                    with
+                    | Some (_, (idx, bty, _, _, _, (off, len, blen))) ->
+                        (idx, bty, off, len, blen)
+                    | None ->
+                        fallback loc
+                          (Printf.sprintf
+                             "WORKING-STORAGE REDEFINES of unknown %s" tgt))
+              in
+              let register_alias name loc desc idx bty window =
+                if
+                  List.exists
+                    (fun (n, _) -> String.equal n (upper name))
+                    !alias_ref
+                then ()
+                else begin
+                  let aty, asc = storage_ty desc in
                   alias_ref :=
-                    (upper d.name, (leaf.widx, leaf.wty, aty, asc, e.loc))
-                    :: !alias_ref;
-                  (* A REDEFINES group: its subordinate leaves are
-                     aliases of the same base storage, read and
-                     written through the base leaf. *)
-                  let rec register_leaves (entries : data_entry node list) =
-                    List.iter
-                      (fun (se : data_entry node) ->
-                        match se.node with
-                        | ConditionName _ -> ()
-                        | DataDescription s ->
-                            if is_filler s.name then ()
-                            else if s.occurs <> None || s.occurs_dynamic then ()
-                            else if
-                              s.subordinates <> [] && s.picture = None
-                              && s.usage <> Some Data
-                            then register_leaves s.subordinates
-                            else
-                              let sty, ssc = storage_ty s in
-                              alias_ref :=
-                                ( upper s.name,
-                                  (leaf.widx, leaf.wty, sty, ssc, se.loc) )
-                                :: !alias_ref)
-                      entries
-                  in
-                  register_leaves d.subordinates
+                    (upper name, (idx, bty, aty, asc, loc, window))
+                    :: !alias_ref
+                end
+              in
+              let rec group_len (entries : data_entry node list) : int =
+                List.fold_left
+                  (fun acc e ->
+                    match e.node with
+                    | ConditionName _ -> acc
+                    | DataDescription s ->
+                        if s.redefines <> None then acc
+                        else if s.picture <> None || s.subordinates = [] then
+                          acc + pic_len_of_desc s
+                        else acc + group_len s.subordinates)
+                  0 entries
+              in
+              let rec walk_group idx bty off blen
+                  (entries : data_entry node list) (rel : int) : int =
+                List.fold_left
+                  (fun rel (e : data_entry node) ->
+                    match e.node with
+                    | ConditionName _ -> rel
+                    | DataDescription s ->
+                        if is_filler s.name then rel + group_len [ e ]
+                        else if s.redefines <> None then begin
+                          let (sidx, sbty, soff, _, sblen) =
+                            resolve_target e.loc (Option.get s.redefines)
+                          in
+                          (match s.picture with
+                          | Some _ ->
+                              register_alias s.name e.loc s sidx sbty
+                                (soff, pic_len_of_desc s, sblen);
+                              rel
+                          | None ->
+                              ignore
+                                (walk_group sidx sbty soff sblen
+                                   s.subordinates 0);
+                              rel)
+                        end
+                        else if s.picture <> None || s.subordinates = [] then begin
+                          register_alias s.name e.loc s idx bty
+                            (off + rel, pic_len_of_desc s, blen);
+                          rel + pic_len_of_desc s
+                        end
+                        else walk_group idx bty off blen s.subordinates rel)
+                  rel entries
+              in
+              let (idx, bty, off, _, blen) =
+                resolve_target e.loc (Option.get d.redefines)
+              in
+              (match d.picture with
+              | Some _ ->
+                  register_alias d.name e.loc d idx bty
+                    (off, pic_len_of_desc d, blen)
               | None ->
-                  fallback e.loc
-                    (Printf.sprintf "WORKING-STORAGE REDEFINES of unknown %s" target)
+                  register_alias d.name e.loc d idx bty
+                    (off, group_len d.subordinates, blen);
+                  ignore (walk_group idx bty off blen d.subordinates 0))
             end
             else if has_fixed_occurs d then begin
               let (n, _) = Option.get d.occurs in
@@ -1754,8 +1861,8 @@ let build_ctx (prog : program) (source_path : string) : ctx =
   (* REDEFINES aliases share the promoted base leaf's type. *)
   alias_ref :=
     List.map
-      (fun (n, (idx, _, aty, asc, loc)) ->
-        (n, (idx, (List.nth promoted_ws idx).wty, aty, asc, loc)))
+      (fun (n, (idx, _, aty, asc, loc, win)) ->
+        (n, (idx, (List.nth promoted_ws idx).wty, aty, asc, loc, win)))
       !alias_ref;
   (* Append the index slots after promotion so REDEFINES offsets are
      unchanged. Flow joins and paragraph calls can then use the same
@@ -1834,7 +1941,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
             match
               List.find_opt (fun (an, _) -> String.equal an (upper nm)) !alias_ref
             with
-            | Some (_, (idx, _, _, _, _)) -> [ upper (List.nth ws idx).wname ]
+            | Some (_, (idx, _, _, _, _, _)) -> [ upper (List.nth ws idx).wname ]
             | None -> [])
           names
     in
@@ -2572,6 +2679,70 @@ let pow10 (k : int) : Z.t = Z.pow (Z.of_int 10) k
    fractions. divideInteger would round them toward minus infinity. *)
 let trunc_div_expr sp num den = IR.EBinop (IR.Quot, num, den, sp)
 
+(* [replicateByte] counts are capped at 8192 by the evaluator, so a
+   fill larger than that is emitted in chunks (lane 31 large-gap). *)
+let replicate_byte_expr (sp : IR.span) (count_e : IR.expr) (byte_e : IR.expr) :
+    IR.expr =
+  let chunk = 8192 in
+  let rep n =
+    IR.EBinop
+      (IR.ReplicateByte, IR.EInt (Z.of_int n, sp), byte_e, sp)
+  in
+  match count_e with
+  | IR.EInt (n, _) ->
+      let rec chunks k acc =
+        if k <= 0 then acc
+        else if k <= chunk then IR.EBinop (IR.AppendBytes, acc, rep k, sp)
+        else chunks (k - chunk) (IR.EBinop (IR.AppendBytes, acc, rep chunk, sp))
+      in
+      chunks (Z.to_int n) (IR.EBytes (Bytes.empty, sp))
+  | _ ->
+      (* Chunk loop indexed by chunk number: iteration [i] appends
+         [min(8192, count - i*8192)] and the loop stops once nothing
+         remains. The iteration cap stays within the for-range
+         static bound without a division (a plain STRING program
+         must not pull in quotient/modulo builtins). *)
+      let acc = fresh "repacc" and idxv = fresh "repidx" in
+      let idx_e = IR.EVar (idxv, sp) in
+      let remaining =
+        IR.EBinop
+          (IR.Sub, count_e,
+           IR.EBinop (IR.Mul, idx_e, IR.EInt (Z.of_int chunk, sp), sp), sp)
+      in
+      let this_chunk =
+        IR.EIf
+          (IR.EBinop (IR.Lt, remaining, IR.EInt (Z.of_int chunk, sp), sp),
+           remaining, IR.EInt (Z.of_int chunk, sp), sp)
+      in
+      let hi =
+        IR.EIf
+          (IR.EBinop (IR.Lt, count_e, IR.EInt (Z.zero, sp), sp),
+           IR.EInt (Z.zero, sp),
+           IR.EIf
+             (IR.EBinop
+                (IR.Lt, count_e, IR.EInt (Z.of_int IR.max_for_range_bound, sp),
+                 sp),
+             count_e, IR.EInt (Z.of_int IR.max_for_range_bound, sp), sp),
+           sp)
+      in
+      IR.EForRange
+        ({ IR.for_lo = IR.EInt (Z.zero, sp);
+           IR.for_hi = hi;
+           IR.for_bound = IR.max_for_range_bound;
+           IR.for_acc_ty = IR.TBytes;
+           IR.for_acc_init = IR.EBytes (Bytes.empty, sp);
+           IR.for_acc = acc;
+           IR.for_index = idxv;
+           IR.for_stop =
+             Some
+               (IR.EBinop
+                  (IR.Lte, remaining, IR.EInt (Z.zero, sp), sp));
+           IR.for_body =
+             IR.EBinop
+               (IR.AppendBytes, IR.EVar (acc, sp),
+                IR.EBinop (IR.ReplicateByte, this_chunk, byte_e, sp), sp) },
+         sp)
+
 let rescale_int (e : IR.expr) (from_scale : int) (to_scale : int) (sp : IR.span) :
     IR.expr =
   if to_scale = from_scale then e
@@ -2753,6 +2924,77 @@ let convert_overlay (sp : IR.span) (e : IR.expr) (from_ty : IR.ty) (to_ty : IR.t
     IR.ETernop (IR.IntegerToByteString, IR.EBool (true, sp), IR.EInt (Z.of_int w, sp), e, sp)
   else
     fallback loc "REDEFINES overlay between incompatible views"
+
+(* Left-anchored REDEFINES window (DEF-B-03): [window] is
+   (offset, length, base length) in display positions from the left
+   of the base storage. Reads extract the window; writes splice the
+   converted alias value back into the base. Whole-width windows
+   keep the byte-level [convert_overlay] behavior. *)
+let overlay_window_read (sp : IR.span) (e : IR.expr) (from_ty : IR.ty)
+    (to_ty : IR.ty) (window : int * int * int) (loc : Ast.loc) : IR.expr =
+  let off, len, blen = window in
+  if off = 0 && len >= blen then convert_overlay sp e from_ty to_ty loc
+  else if IR.is_int_like from_ty && IR.is_int_like to_ty then
+    let low = blen - off - len in
+    IR.EBinop
+      (IR.Mod,
+       IR.EBinop (IR.Div, e, IR.EInt (pow10 low, sp), sp),
+       IR.EInt (pow10 len, sp), sp)
+  else if IR.is_bytes_like from_ty && IR.is_bytes_like to_ty then
+    IR.ETernop
+      (IR.SliceBytes, IR.EInt (Z.of_int off, sp), IR.EInt (Z.of_int len, sp),
+       e, sp)
+  else convert_overlay sp e from_ty to_ty loc
+
+let overlay_window_write (sp : IR.span) (base_e : IR.expr) (base_ty : IR.ty)
+    (window : int * int * int) (v : IR.expr) (alias_ty : IR.ty)
+    (loc : Ast.loc) : IR.expr =
+  let off, len, blen = window in
+  if off = 0 && len >= blen then convert_overlay sp v alias_ty base_ty loc
+  else if IR.is_int_like base_ty && IR.is_int_like alias_ty then
+    let low = blen - off - len and high = blen - off in
+    let hi_part =
+      IR.EBinop
+        (IR.Mul,
+         IR.EBinop (IR.Div, base_e, IR.EInt (pow10 high, sp), sp),
+         IR.EInt (pow10 high, sp), sp)
+    in
+    let mid_part =
+      IR.EBinop
+        (IR.Mul,
+         IR.EBinop (IR.Mod, v, IR.EInt (pow10 len, sp), sp),
+         IR.EInt (pow10 low, sp), sp)
+    in
+    let lo_part =
+      IR.EBinop (IR.Mod, base_e, IR.EInt (pow10 low, sp), sp)
+    in
+    IR.EBinop (IR.Add, IR.EBinop (IR.Add, hi_part, mid_part, sp), lo_part, sp)
+  else if IR.is_bytes_like base_ty && IR.is_bytes_like alias_ty then
+    let vlen = IR.EUnop (IR.ByteLength, v, sp) in
+    let vpad =
+      IR.EIf
+        (IR.EBinop (IR.Gte, vlen, IR.EInt (Z.of_int len, sp), sp),
+         IR.ETernop
+           (IR.SliceBytes, IR.EInt (Z.zero, sp), IR.EInt (Z.of_int len, sp),
+            v, sp),
+         IR.EBinop
+           (IR.AppendBytes, v,
+            replicate_byte_expr sp
+              (IR.EBinop (IR.Sub, IR.EInt (Z.of_int len, sp), vlen, sp))
+              (IR.EInt (Z.of_int (Char.code ' '), sp)),
+           sp),
+         sp)
+    in
+    let slice from n =
+      IR.ETernop
+        (IR.SliceBytes, IR.EInt (Z.of_int from, sp), IR.EInt (Z.of_int n, sp),
+         base_e, sp)
+    in
+    IR.EBinop
+      (IR.AppendBytes,
+       IR.EBinop (IR.AppendBytes, slice 0 off, vpad, sp),
+       slice (off + len) (blen - off - len), sp)
+  else convert_overlay sp v alias_ty base_ty loc
 
 (* [subs] are the pending COBOL subscripts (still 1-based), outermost
    first. A static OCCURS level on the path is a list on the wire, so
@@ -3733,11 +3975,11 @@ let ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
   | Some (e, ty, sc) -> { oexpr = e; oty = ty; oscale = sc }
   | None -> (
       match find_alias ctx name with
-      | Some (_, (idx, base_ty, alias_ty, asc, _)) ->
+      | Some (_, (idx, base_ty, alias_ty, asc, _, window)) ->
           let base_leaf = List.nth ctx.ws idx in
           (match vals_lookup env base_leaf.wname with
            | Some (base, _, _) ->
-               { oexpr = convert_overlay sp base base_ty alias_ty loc;
+               { oexpr = overlay_window_read sp base base_ty alias_ty window loc;
                  oty = alias_ty; oscale = asc }
            | None ->
                fallback loc (Printf.sprintf "REDEFINES base %s has no current value" base_leaf.wname))
@@ -3900,6 +4142,7 @@ let qualified_value (env : env) (field : string) (quals : string list)
     | None -> (
     match find_ws ctx field with
     | Some _ -> ident_value env field loc
+    | None when Option.is_some (find_alias ctx field) -> ident_value env field loc
     | None ->
         let suffix = List.rev quals @ [ field ] in
         let path, desc, _ = resolve_linkage ctx suffix loc in
@@ -6024,7 +6267,7 @@ let mods_of_stmts (ctx : ctx) (ss : statement node list) : string list =
     @ List.concat_map
         (fun nm ->
           match find_alias ctx nm with
-          | Some (_, (idx, _, _, _, _)) -> [ upper (List.nth ctx.ws idx).wname ]
+          | Some (_, (idx, _, _, _, _, _)) -> [ upper (List.nth ctx.ws idx).wname ]
           | None -> [])
         writes
   in
@@ -6424,6 +6667,22 @@ let rec assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
    | OpArrayAccess (n, _) -> arr_cache_invalidate env n
    | OpQualifiedArray (f, _, _) -> arr_cache_invalidate env f
    | _ -> ());
+  let assign_alias (idx, base_ty, alias_ty, asc, _, window) =
+    let base_leaf = List.nth env.ctx.ws idx in
+    let base_e =
+      match vals_lookup env base_leaf.wname with
+      | Some (e, _, _) -> e
+      | None ->
+          fallback loc
+            (Printf.sprintf "REDEFINES base %s has no current value"
+               base_leaf.wname)
+    in
+    let converted = convert_value alias_ty asc v loc in
+    let back =
+      overlay_window_write sp base_e base_ty window converted alias_ty loc
+    in
+    bind_or_inline env base_leaf.wname base_ty base_leaf.wscale back sp cont
+  in
   match dest with
   | OpIdentifier name -> (
       match find_ws env.ctx name with
@@ -6440,12 +6699,7 @@ let rec assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
                 (convert_value leaf.wty leaf.wscale v loc) sp cont)
       | None -> (
           match find_alias env.ctx name with
-          | Some (_, (idx, base_ty, alias_ty, asc, _)) ->
-              let base_leaf = List.nth env.ctx.ws idx in
-              let converted = convert_value alias_ty asc v loc in
-              let back = convert_overlay sp converted alias_ty base_ty loc in
-              bind_or_inline env base_leaf.wname base_ty
-                (List.nth env.ctx.ws idx).wscale back sp cont
+          | Some (_, tup) -> assign_alias tup
           | None -> (
               match vals_lookup env name with
               | Some (_, ty, sc) ->
@@ -7511,6 +7765,23 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
                 loc cont
           | None -> fallback loc (Printf.sprintf "ADD/SUBTRACT target %s has no current value" name))
       | None -> (
+          match find_alias env.ctx name with
+          | Some (_, (_, _, alias_ty, asc, _, _))
+            when IR.is_int_like alias_ty ->
+              let cur_v = ident_value env name loc in
+              let sv = operand_value env src loc in
+              let bop = if op = `Add then IR.Add else IR.Sub in
+              let stmt_name = if op = `Add then "ADD" else "SUBTRACT" in
+              assign_ss env dest
+                { oexpr =
+                    (if rounded then
+                       rounded_result stmt_name name asc cur_v.oexpr asc sv
+                     else
+                       IR.EBinop
+                         (bop, cur_v.oexpr, as_int_value sv asc loc, sp));
+                  oty = IR.TInt; oscale = asc }
+                loc cont
+          | _ -> (
           (* An implicit local introduced by an earlier write carries
              its typed value in the environment; ADD/SUBTRACT updates
              it in place. Anything else keeps the refusal. *)
@@ -7528,7 +7799,7 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
                 loc cont
           | _ ->
               fallback loc
-                (Printf.sprintf "ADD/SUBTRACT target %s is not a WORKING-STORAGE leaf" name)))
+                (Printf.sprintf "ADD/SUBTRACT target %s is not a WORKING-STORAGE leaf" name))))
   | _ -> (
       let cur = operand_value env dest loc in
       if not (IR.is_int_like cur.oty) then
@@ -7672,7 +7943,7 @@ let lane37_byte_backed (ctx : ctx) (op : operand)
     (path : data_description list) : bool =
   let alias_bytes name =
     match find_alias ctx name with
-    | Some (_, (_, base_ty, _, _, _)) -> IR.is_bytes_like base_ty
+    | Some (_, (_, base_ty, _, _, _, _)) -> IR.is_bytes_like base_ty
     | None -> false
   in
   let base_is_alpha name =
@@ -7841,7 +8112,7 @@ let lane37_backed_bytes_expr (env : env) (op : operand) (loc : Ast.loc)
     | _ -> ""
   in
   match find_alias env.ctx leaf_name with
-  | Some (_, (idx, base_ty, _, _, _)) when IR.is_bytes_like base_ty ->
+  | Some (_, (idx, base_ty, _, _, _, _)) when IR.is_bytes_like base_ty ->
       bytes_operand_expr env
         (OpIdentifier (List.nth env.ctx.ws idx).wname)
         loc what
@@ -8054,6 +8325,7 @@ let length_of_expr (env : env) (id : string) (loc : Ast.loc) : IR.expr =
       else if
         d.occurs <> None || d.occurs_dynamic || d.map_of <> None
         || d.redefines <> None
+        || List.exists (fun (a : data_description) -> a.redefines <> None) path
         || lane37_byte_backed env.ctx op path
       then
         let v = ident_value env id loc in
@@ -8817,14 +9089,18 @@ let scan_state_ty =
 
 let find_scan (sp : IR.span) (srcv : string) (lenv : string)
     (delims : (string * string) list) (pos_e : IR.expr) : IR.expr =
+  (* The loop accumulator is a single integer ([-1] running, else
+     [pos * scan_mult + dlen] for a match) decoded into the record
+     state once after the loop. A record accumulator forces a
+     Data encode/decode of the state on every iteration in the
+     backend lowering, which priced the absent-delimiter scan far
+     above the lane-31 O3 budget; the packed integer also lets the
+     loop stop at the first match. *)
+  let scan_mult = 2147483648 in
   let acc = fresh "scanacc" and idxv = fresh "scanidx" in
   let src_e = IR.EVar (srcv, sp) and len_e = IR.EVar (lenv, sp) in
   let idx_e = IR.EVar (idxv, sp) in
-  let mkstate p done_e dlen =
-    IR.EMakeRecord (scan_state_ty, [ p; done_e; dlen ], sp)
-  in
   let acc_e = IR.EVar (acc, sp) in
-  let done_e = IR.EProject (acc_e, 1, sp) in
   let try_delims =
     List.fold_right
       (fun (dv, dl) next ->
@@ -8835,18 +9111,47 @@ let find_scan (sp : IR.span) (srcv : string) (lenv : string)
           (IR.EBinop (IR.Gte, remaining, dlen_e, sp),
            IR.EIf
              (IR.EBinop (IR.Eq, window, IR.EVar (dv, sp), sp),
-              mkstate idx_e (IR.EBool (true, sp)) dlen_e, next, sp),
+              IR.EBinop
+                (IR.Add,
+                 IR.EBinop (IR.Mul, idx_e, IR.EInt (Z.of_int scan_mult, sp), sp),
+                 dlen_e, sp),
+              next, sp),
            next, sp))
-      delims acc_e
+      delims (IR.EInt (Z.neg Z.one, sp))
   in
-  let body = IR.EIf (done_e, acc_e, try_delims, sp) in
-  IR.EForRange
-    ({ IR.for_lo = pos_e; IR.for_hi = len_e;
-       IR.for_bound = IR.max_for_range_bound;
-       IR.for_acc_ty = scan_state_ty;
-       IR.for_acc_init = mkstate pos_e (IR.EBool (false, sp)) (IR.EInt (Z.zero, sp));
-       IR.for_acc = acc; IR.for_index = idxv; IR.for_stop = None;
-       IR.for_body = body }, sp)
+  let body =
+    IR.EIf (IR.EBinop (IR.Gte, acc_e, IR.EInt (Z.zero, sp), sp), acc_e,
+      try_delims, sp)
+  in
+  let loop =
+    IR.EForRange
+      ({ IR.for_lo = pos_e; IR.for_hi = len_e;
+         IR.for_bound = IR.max_for_range_bound;
+         IR.for_acc_ty = IR.TInt;
+         IR.for_acc_init = IR.EInt (Z.neg Z.one, sp);
+         IR.for_acc = acc; IR.for_index = idxv;
+         IR.for_stop =
+           Some (IR.EBinop (IR.Gte, acc_e, IR.EInt (Z.zero, sp), sp));
+         IR.for_body = body }, sp)
+  in
+  let codev = fresh "scancode" in
+  let code_e = IR.EVar (codev, sp) in
+  let matched = IR.EBinop (IR.Gte, code_e, IR.EInt (Z.zero, sp), sp) in
+  let pos_out =
+    IR.EIf
+      (matched,
+       IR.EBinop (IR.Div, code_e, IR.EInt (Z.of_int scan_mult, sp), sp),
+       pos_e, sp)
+  in
+  let dlen_out =
+    IR.EIf
+      (matched,
+       IR.EBinop (IR.Mod, code_e, IR.EInt (Z.of_int scan_mult, sp), sp),
+       IR.EInt (Z.zero, sp), sp)
+  in
+  IR.ELet
+    (codev, IR.TInt, loop,
+     IR.EMakeRecord (scan_state_ty, [ pos_out; matched; dlen_out ], sp), sp)
 
 let bind_all (sp : IR.span) (bindings : (string * IR.ty * IR.expr) list)
     (body : IR.expr) : IR.expr =
@@ -8995,10 +9300,9 @@ let string_ss (env : env) (result_ty : IR.ty) (s : string_stmt)
        IR.ETernop (IR.SliceBytes, IR.EInt (Z.zero, sp), prefix_len, old_e, sp),
        IR.EBinop
          (IR.AppendBytes, old_e,
-          IR.EBinop
-            (IR.ReplicateByte,
-             IR.EBinop (IR.Sub, prefix_len, oldlen_e, sp),
-             IR.EInt (Z.of_int (Char.code ' '), sp), sp),
+          replicate_byte_expr sp
+            (IR.EBinop (IR.Sub, prefix_len, oldlen_e, sp))
+            (IR.EInt (Z.of_int (Char.code ' '), sp)),
           sp),
        sp)
   in
@@ -10039,7 +10343,7 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt) ~varying_loc
          | None -> (
              (* REDEFINES alias of a fixed OCCURS WORKING-STORAGE leaf *)
              match find_alias ctx table_name with
-             | Some (_, (widx, _, _, _, _))
+             | Some (_, (widx, _, _, _, _, _))
                when List.nth ctx.ws widx |> fun l -> l.woccurs <> None ->
                  (Option.get (List.nth ctx.ws widx).woccurs, None)
              | _ ->
@@ -11030,7 +11334,7 @@ and perform_varying_ss (env : env) (varying : identifier)
      name maps to its base leaf, so writes through either name meet. *)
   let canon (id : string) : string =
     match find_alias env.ctx id with
-    | Some (_, (idx, _, _, _, _)) -> upper (List.nth env.ctx.ws idx).wname
+    | Some (_, (idx, _, _, _, _, _)) -> upper (List.nth env.ctx.ws idx).wname
     | None -> upper id
   in
   let varying_canon = canon varying in
@@ -11043,7 +11347,7 @@ and perform_varying_ss (env : env) (varying : identifier)
     | Some l -> Some l
     | None -> (
         match find_alias env.ctx varying with
-        | Some (_, (idx, _, _, _, _)) -> Some (List.nth env.ctx.ws idx)
+        | Some (_, (idx, _, _, _, _, _)) -> Some (List.nth env.ctx.ws idx)
         | None -> None)
   in
   (match leaf_opt with
