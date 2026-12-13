@@ -4634,6 +4634,24 @@ let convert_value (target_ty : IR.ty) (target_scale : int) (v : oval)
          (match target_ty with IR.TInt -> "integer" | t when IR.is_bytes_like t -> "bytes" | IR.TOpaqueData -> "data" | _ -> "other"))
 
 
+(* Data keys retain their constructor. In particular a numeric policy
+   never matches its big-endian representation in a ledger Value. *)
+let raw_asset_qty sp value policy token =
+  let ty = IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData } in
+  let lookup m key name found =
+    let binding = fresh name in
+    let map = IR.EUnop (IR.DecodeData ty, m, sp) in
+    IR.EMatchVariant
+      (IR.EMapLookup (map, key, sp),
+       [ { IR.arm_tag = 0; binders = [ (binding, IR.TOpaqueData) ];
+           arm_body = found (IR.EVar (binding, sp)) };
+         { IR.arm_tag = 1; binders = []; arm_body = IR.EInt (Z.zero, sp) } ],
+       sp)
+  in
+  lookup value policy "vgov" (fun tokens ->
+    lookup tokens token "vgqv" (fun quantity ->
+      IR.EUnop (IR.UnIData, quantity, sp)))
+
 let data_of_oval (v : oval) (sp : IR.span) : IR.expr =
   encode_data v.oexpr v.oty sp
 
@@ -5392,30 +5410,7 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
             let out_val =
               IR.ETxOutProj (IR.OutValueData, IR.EVar (elem, sp), sp)
             in
-            let outer_map =
-              IR.EUnop (IR.DecodeData raw_ty, out_val, sp)
-            in
-            let innerv = fresh "vgov" and qv = fresh "vgqv" in
-            let inner_map =
-              IR.EUnop (IR.DecodeData raw_ty, IR.EVar (innerv, sp), sp)
-            in
-            let amt =
-              IR.EMatchVariant
-                (IR.EMapLookup (outer_map, pol_d, sp),
-                 [ { IR.arm_tag = 0;
-                     IR.binders = [ (innerv, IR.TOpaqueData) ];
-                     IR.arm_body =
-                       IR.EMatchVariant
-                         (IR.EMapLookup (inner_map, nm_d, sp),
-                          [ { IR.arm_tag = 0;
-                              IR.binders = [ (qv, IR.TOpaqueData) ];
-                              IR.arm_body =
-                                IR.EUnop (IR.UnIData, IR.EVar (qv, sp), sp) };
-                            { IR.arm_tag = 1; IR.binders = [];
-                              IR.arm_body = zero } ], sp) };
-                   { IR.arm_tag = 1; IR.binders = []; IR.arm_body = zero } ],
-                 sp)
-            in
+            let amt = raw_asset_qty sp out_val pol_d nm_d in
             IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp))
       in
       let oacc = fresh "vgacc" and opol = fresh "vgpol" and oinn = fresh "vginn" in
@@ -5507,8 +5502,15 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       { oexpr = e; oty = IR.TInt; oscale = 0 })
   | "VALUE-OF-MINT-ASSET" ->
       need 2;
-      { oexpr = IR.EMintQty (as_bytes_expr sp (List.nth vals 0), as_bytes_expr sp (List.nth vals 1), sp);
-        oty = IR.TInt; oscale = 0 }
+      let pol = List.hd vals and token = List.nth vals 1 in
+      let qty =
+        if IR.is_bytes_like pol.oty && IR.is_bytes_like token.oty then
+          IR.EMintQty (pol.oexpr, token.oexpr, sp)
+        else
+          raw_asset_qty sp (encode_data (IR.ETxMintData sp) IR.value_ty sp)
+            (data_of_oval pol sp) (data_of_oval token sp)
+      in
+      { oexpr = qty; oty = IR.TInt; oscale = 0 }
   | "COUNT-MINT-ASSETS" ->
       need 0;
       let acc = fresh "assets" and tokens = fresh "tokens" in
@@ -5886,7 +5888,17 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
       { oexpr = IR.EBinop (IR.ReadBit, as_tbytes sp (List.nth vals 0), as_int_value (List.nth vals 1) 0 loc, sp); oty = IR.TBool; oscale = 0 }
   | "WRITE-BIT-BYTESTRING" ->
       need 3;
-      { oexpr = IR.ETernop (IR.WriteBits, as_tbytes sp (List.nth vals 0), (List.nth vals 1).oexpr, as_bool_value (List.nth vals 2) loc, sp); oty = IR.TBytes; oscale = 0 }
+      (* CABOL accepts a single bit position. The ledger builtin
+         expects a list even when just one bit is being changed. *)
+      let position = List.nth vals 1 in
+      let indices =
+        if IR.is_int_like position.oty then
+          IR.EListCons (as_int_value position 0 loc, IR.EListNil (IR.TInt, sp), sp)
+        else position.oexpr
+      in
+      { oexpr = IR.ETernop (IR.WriteBits, as_tbytes sp (List.hd vals),
+                   indices, as_bool_value (List.nth vals 2) loc, sp);
+        oty = IR.TBytes; oscale = 0 }
   | "CONS-BYTESTRING" ->
       need 2;
       { oexpr = IR.EBinop (IR.ConsByte, as_int_value (List.nth vals 0) 0 loc, as_tbytes sp (List.nth vals 1), sp); oty = IR.TBytes; oscale = 0 }

@@ -210,8 +210,8 @@ let check_reject ~label ~uplc ~arg =
 let check_unwrap_counts ~label ~uplc ~unb ~uni =
   let got_b = count_sub "unBData" uplc
   and got_i = count_sub "unIData" uplc in
-  assert_equal ~msg:(label ^ ": unBData count") unb got_b;
-  assert_equal ~msg:(label ^ ": unIData count") uni got_i
+  assert_equal ~printer:string_of_int ~msg:(label ^ ": unBData count") unb got_b;
+  assert_equal ~printer:string_of_int ~msg:(label ^ ": unIData count") uni got_i
 
 (* CU-145 shape: flat WS PIC X array element at a bytestring
    position. Pre-fix the EQUALS-BYTES builtin received raw Data
@@ -475,7 +475,9 @@ let test_linkage_bytes_array_at_bls_hashtogroup _ =
   let uplc = compile_source ~label:"arr-lkbs" ~source:accept_src Opt.O1 in
   let arg = spending_arg "Constr 0 [List [B #647374, B #647374]]" in
   check_accept ~label:"arr-lkbs" ~uplc ~arg;
-  check_unwrap_counts ~label:"arr-lkbs" ~uplc ~unb:1 ~uni:0;
+  (* unb:2 = 1 CIR preamble/datum-scope unwrap (baseline) + 1 for the
+     array element at the hash position. *)
+  check_unwrap_counts ~label:"arr-lkbs" ~uplc ~unb:2 ~uni:0;
   (* value-real: the second element reads its own bytes *)
   let second_src =
     prog ~id:"REG-ARR-LKBS2" ~ws ~linkage
@@ -601,7 +603,9 @@ let test_data_position_keeps_raw_element _ =
   in
   let uplc = compile_source ~label:"arr-ser" ~source:accept_src Opt.O1 in
   check_accept ~label:"arr-ser" ~uplc ~arg:unused_datum_arg;
-  check_unwrap_counts ~label:"arr-ser" ~uplc ~unb:0 ~uni:0;
+  (* unb:1 is the CIR preamble baseline; the SERIALISE-DATA argument
+     itself adds no unwrap (raw element, as before). *)
+  check_unwrap_counts ~label:"arr-ser" ~uplc ~unb:1 ~uni:0;
   let reject_src =
     prog ~id:"REG-ARR-SERNE" ~ws ~linkage:ws_linkage_unused
       {|           MOVE FUNCTION SERIALISE-DATA(WS-BS-ARR(2)) TO WS-SER.
@@ -743,7 +747,8 @@ let test_count_signatures_qualified_array_flag _ =
     compile_source ~label:"arr-csigq" ~source:accept_src Opt.O1
   in
   check_accept ~label:"arr-csigq" ~uplc ~arg;
-  check_unwrap_counts ~label:"arr-csigq" ~uplc ~unb:0 ~uni:1
+  (* uni:2 = 1 CIR preamble baseline + 1 for the qualified array flag. *)
+  check_unwrap_counts ~label:"arr-csigq" ~uplc ~unb:0 ~uni:2
 
 (* COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST shares the
    integer-position helper: the WS OCCURS minimum must unwrap the
@@ -784,9 +789,9 @@ let test_lovelace_at_least_array_minimum _ =
   in
   let uplc = compile_source ~label:"arr-lmin" ~source:accept_src Opt.O1 in
   check_accept ~label:"arr-lmin" ~uplc ~arg;
-  (* uni:2 is the fix's minimum unwrap (fnarg_arr_data) plus 1
-     lovelace-amount extraction inside the lookup. *)
-  check_unwrap_counts ~label:"arr-lmin" ~uplc ~unb:0 ~uni:2;
+  (* The CIR lookup checks three ledger integers and three byte strings,
+     then unwraps the minimum and the lovelace amount. *)
+  check_unwrap_counts ~label:"arr-lmin" ~uplc ~unb:3 ~uni:5;
   (* value-real: no output carries 3000000 lovelace-worth of minimum,
      so minimum 3000000 counts 0 — the script's own error term. *)
   let reject_ws =
@@ -839,10 +844,11 @@ let test_mint_value_array_policy_name _ =
   in
   let uplc = compile_source ~label:"arr-mint" ~source:accept_src Opt.O1 in
   check_accept ~label:"arr-mint" ~uplc ~arg;
-  (* uni:1 is the quantity extraction inside the lookup
+  (* uni:4 includes three ledger checks and the quantity extraction
      (voa_amount_d); the fix itself adds no unwrap — the elements
-     pass through raw. *)
-  check_unwrap_counts ~label:"arr-mint" ~uplc ~unb:0 ~uni:1;
+     pass through raw. unb:5 is the CIR mint-lookup baseline
+     (policy/token key extraction inside the EMintQty lowering). *)
+  check_unwrap_counts ~label:"arr-mint" ~uplc ~unb:5 ~uni:4;
   (* value-real: 7 is not 8 — the script's own error term. *)
   let reject_src =
     prog ~id:"REG-ARR-MINTNE" ~ws ~linkage:ws_linkage_unused
@@ -1088,9 +1094,10 @@ let test_usage_integer_array_at_lovelace_minimum _ =
   in
   let uplc = compile_source ~label:"arr-uilmin" ~source:accept_src Opt.O1 in
   check_accept ~label:"arr-uilmin" ~uplc ~arg;
-  (* uni:2 is the fix's minimum unwrap plus 1 lovelace-amount
-     extraction inside the lookup. *)
-  check_unwrap_counts ~label:"arr-uilmin" ~uplc ~unb:0 ~uni:2;
+  (* uni:5 includes three ledger checks, the minimum unwrap and one lovelace-amount
+     extraction inside the lookup. unb:3 is the same CIR
+     preamble/lookup baseline as arr-lmin. *)
+  check_unwrap_counts ~label:"arr-uilmin" ~uplc ~unb:3 ~uni:5;
   (* value-real: no output carries 3000000 lovelace-worth of minimum,
      so minimum 3000000 counts 0 — the script's own error term. *)
   let reject_ws =
@@ -1151,9 +1158,10 @@ let test_fused_move_mint_asset_array_policy _ =
     compile_source ~label:"arr-fusepx" ~source:accept_picx_src Opt.O1
   in
   check_accept ~label:"arr-fusepx" ~uplc:uplc_px ~arg;
-  (* uni:1 is the quantity extraction inside the lookup; the fused
-     keys add no unwrap — the elements pass through raw. *)
-  check_unwrap_counts ~label:"arr-fusepx" ~uplc:uplc_px ~unb:0 ~uni:1;
+  (* uni:4 includes three ledger checks and the quantity extraction; the fused
+     keys add no unwrap — the elements pass through raw. unb:5 is
+     the same CIR mint-lookup baseline as arr-mint. *)
+  check_unwrap_counts ~label:"arr-fusepx" ~uplc:uplc_px ~unb:5 ~uni:4;
   let accept_usgint_src =
     prog ~id:"REG-ARR-FUSEUI" ~ws:ws_usgint ~linkage:ws_linkage_unused
       {|           MOVE FUNCTION VALUE-OF-MINT-ASSET(WS-POL(1), WS-NAME) TO WS-QTY.
@@ -1167,7 +1175,16 @@ let test_fused_move_mint_asset_array_policy _ =
     compile_source ~label:"arr-fuseui" ~source:accept_usgint_src Opt.O1
   in
   check_accept ~label:"arr-fuseui" ~uplc:uplc_ui ~arg;
-  check_unwrap_counts ~label:"arr-fuseui" ~uplc:uplc_ui ~unb:0 ~uni:1;
+  (* The integer 80 must also miss a 28-byte policy whose unsigned
+     value is 80. Coercion to bytes would silently match that policy. *)
+  let collision =
+    let i = String.index mint_txinfo '#' + 1 in
+    String.sub mint_txinfo 0 i ^ String.make 54 '0'
+    ^ String.sub mint_txinfo i (String.length mint_txinfo - i)
+  in
+  check_accept ~label:"arr-integer-policy" ~uplc:uplc_ui
+    ~arg:(spending_arg_tx collision "Constr 0 []");
+  check_unwrap_counts ~label:"arr-fuseui" ~uplc:uplc_ui ~unb:0 ~uni:2;
   (* value-real: the USAGE INTEGER policy key misses, so the count
      is 0 and expecting 7 rejects in the script's own error term. *)
   let reject_usgint_src =
@@ -1184,10 +1201,26 @@ let test_fused_move_mint_asset_array_policy _ =
   in
   check_reject ~label:"arr-fuseuine" ~uplc:uplc_ui_r ~arg
 
+let test_single_bit _ =
+  require_pluc ();
+  let source =
+    prog ~id:"REG-BIT" ~ws:"       01 WS-B PIC X(1)."
+      ~linkage:ws_linkage_unused
+      {|           MOVE FUNCTION WRITE-BIT-BYTESTRING("B", 0, TRUE) TO WS-B.
+           GOBACK RETURNING WS-B.
+|}
+  in
+  let uplc = compile_source ~label:"reg-bit" ~source Opt.O1 in
+  let status, out = eval_uplc uplc unused_datum_arg in
+  assert_equal ~msg:out 0 status;
+  assert_equal ~printer:Fun.id "(program 1.1.0 (con bytestring #43))"
+    (List.hd (String.split_on_char '\n' out))
+
 let () =
   run_test_tt_main
     ("reg-CBL-data-array-builtin-args"
     >::: [
+      "WRITE-BIT-BYTESTRING single position" >:: test_single_bit;
            "WS PIC X array at EQUALS-BYTES (CU-145)"
              >:: test_ws_bytes_array_at_equals_bytes;
            "WS PIC 9 array at EQ-INTEGER"
