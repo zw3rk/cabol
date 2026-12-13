@@ -694,7 +694,16 @@ and stmt ctx env st =
       (env, true)
   | SetStmt (SetIndex (id, value)) ->
       let env = operand ctx env (oloc value) value [ id ] in
-      (check_write ctx env (wl 0) id, true)
+      let env = check_write ctx env (wl 0) id in
+      (* An exact SET is an installation like any other write: it
+         re-registers the declared-at location for later references
+         (R11-SET-READ/WRITE), even over a loop binder. *)
+      let env =
+        if is_skip ctx id then env
+        else
+          add_binding env { b_spell = id; b_loc = wl 0; b_kind = Implicit }
+      in
+      (env, true)
   | SetStmt (SetCondition _) -> (env, true)
   | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses }) ->
       let env = check_read ctx env (iloc table_name) table_name [] in

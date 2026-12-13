@@ -17,6 +17,9 @@ type env = {
   linkage_records : (string * loc * data_entry node list) list;
   linkage_params : string list;
   redefines : (string * (string * Redefines_types.redefines_info)) list;
+  stmt_loc : loc;
+  paras : (string * loc) list;
+  indexed : (string * loc) list;
 }
 
 let select_name = function
@@ -61,6 +64,33 @@ let make_env decls prog =
         prog.data.node.linkage_records
   in
   let shadow = List.map up (selects @ script_params @ using @ indexed) in
+  let indexed_decls =
+    let rec walk acc entries =
+      List.fold_left
+        (fun acc (entry : data_entry node) ->
+          match entry.node with
+          | DataDescription d ->
+              let acc =
+                match d.occurs with
+                | Some (_, Some idx) ->
+                    let l =
+                      match
+                        Transform_utils.occ_loc_of prog.occ_identities idx
+                      with
+                      | Some l -> l
+                      | None -> entry.loc
+                    in
+                    (idx, l) :: acc
+                | _ -> acc
+              in
+              walk acc d.subordinates
+          | ConditionName _ -> acc)
+        acc entries
+    in
+    walk []
+      (prog.data.node.working_storage
+      @ List.concat_map (fun (_, _, e) -> e) prog.data.node.linkage_records)
+  in
   {
     decls;
     prog;
@@ -71,6 +101,11 @@ let make_env decls prog =
     redefines =
       Redefines_utils.build_full_redefines_map
         prog.data.node.working_storage;
+    stmt_loc = prog.identification.loc;
+    paras =
+      List.map (fun (p : paragraph node) -> (p.node.name, p.loc))
+        prog.procedure.node.paragraphs;
+    indexed = indexed_decls;
   }
 
 let bind env names = { env with locals = names @ env.locals }
@@ -120,11 +155,61 @@ let write_loc env stmt target =
       match List.nth_opt locs target with Some l -> l | None -> stmt.loc)
   | None -> stmt.loc
 
+let ref_loc env fallback name =
+  match Transform_utils.occ_loc_of env.prog.occ_identities name with
+  | Some l -> l
+  | None ->
+      let cands =
+        List.filter_map
+          (fun (s, _, l) -> if String.equal s name then Some l else None)
+          env.prog.occ_identities
+      in
+      (match
+         List.find_opt
+           (fun l -> l.line_start = fallback.line_start)
+           cands
+       with
+      | Some l -> l
+      | None -> (
+          match cands with [] -> fallback | l :: _ -> l))
+
+let para_check env fallback name =
+  if List.exists (fun (n, _) -> String.equal n name) env.paras then ()
+  else
+    match List.filter (fun (n, _) -> same_ident n name) env.paras with
+    | (n, ploc) :: _ ->
+        let loc = ref_loc env fallback name in
+        Source_cbl77.refuse_case_mismatch loc name n
+          (Source_cbl77.cbl84_decl_at loc.filename ploc)
+    | [] -> ()
+
+let index_check env loc name =
+  if List.exists (fun (n, _) -> String.equal n name) env.indexed then ()
+  else
+    match List.filter (fun (n, _) -> same_ident n name) env.indexed with
+    | [ (n, nloc) ] ->
+        Source_cbl77.refuse_case_mismatch loc name n
+          (Source_cbl77.cbl84_decl_at loc.filename nloc)
+    | _ -> ()
+
 let bare env loc name =
   if is_shadow env name then ()
-  else
-    Source_cbl77.refuse_ambiguous_at loc name
-      (Source_cbl77.cbl77_data_named env.decls name)
+  else (
+    let cands = Source_cbl77.cbl77_data_named env.decls name in
+    (match cands with
+    | [ d ]
+      when d.c77_alias && String.equal d.c77_spelling name ->
+        (match List.assoc_opt name env.redefines with
+        | Some (_, info) ->
+            let bcands =
+              Source_cbl77.cbl77_data_named env.decls info.base_field
+            in
+            if List.length bcands > 1 then
+              Source_cbl77.refuse_ambiguous_at env.stmt_loc info.base_field
+                bcands
+        | None -> ())
+    | _ -> ());
+    Source_cbl77.refuse_ambiguous_at loc name cands)
 
 let varying_intro env loc name =
   match Source_cbl77.cbl77_data_named env.decls name with
@@ -206,9 +291,17 @@ let rec operand env loc op =
       bare env loc arr;
       List.iter (operand env loc) idxs
   | OpQualifiedArray (field, record, idxs) ->
+      let ws_cands =
+        List.filter
+          (fun (d : cbl77_decl) -> d.c77_ws)
+          (Source_cbl77.cbl77_data_named env.decls field)
+      in
+      if List.length ws_cands > 1 && not (is_shadow env field) then
+        Source_cbl77.refuse_ambiguous_at loc field ws_cands;
       qualified env loc field [ record ];
       List.iter (operand env loc) idxs
-  | OpFunctionCall (_, args) -> List.iter (operand env loc) args
+  | OpFunctionCall (_, args) ->
+      List.iter (fun a -> operand env (op_loc env loc a) a) args
   | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ -> ()
 
 let rec arith env loc = function
@@ -305,6 +398,7 @@ let rec assert_walk env loc = function
 let rec stmts env ss = List.iter (stmt env) ss
 
 and stmt env st =
+  let env = { env with stmt_loc = st.loc } in
   let sloc = st.loc in
   let oloc op = op_loc env sloc op in
   let iloc id = id_loc env sloc id in
@@ -378,6 +472,7 @@ and stmt env st =
       let n2 = if u.unstring_pointer = None then n else n + 1 in
       Option.iter (fun t -> bare env (wloc n2) t) u.tallying
   | SetStmt (SetIndex (id, value)) ->
+      index_check env (wloc 0) id;
       bare env (wloc 0) id;
       operand env (oloc value) value
   | SetStmt (SetCondition (id, _)) -> cond_check env (wloc 0) id ""
@@ -398,7 +493,10 @@ and stmt env st =
   | GobackStmt ret -> Option.iter (operand env (oloc (Option.value ~default:(OpLiteral "") ret))) ret
 
 and perform env st = function
-  | PerformParagraph _ | PerformThru _ -> ()
+  | PerformParagraph name -> para_check env st.loc name
+  | PerformThru { from_para; to_para } ->
+      para_check env st.loc from_para;
+      para_check env st.loc to_para
   | PerformVarying { varying; from; by; until; body } ->
       varying_intro env (write_loc env st 0) varying;
       operand env (op_loc env st.loc from.node) from.node;
