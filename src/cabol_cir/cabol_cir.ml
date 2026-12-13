@@ -55,6 +55,8 @@ let parse_pic (s : string) : pic_info =
   let int_digits = ref 0 in
   let frac_digits = ref 0 in
   let in_frac = ref false in
+  let leading_p = ref false in
+  let seen_nine = ref false in
   let read_repeat () =
     if !i < n && s.[!i] = '(' then begin
       i := !i + 1;
@@ -70,11 +72,29 @@ let parse_pic (s : string) : pic_info =
     | 'X' | 'x' | 'A' | 'a' ->
         incr i;
         alpha_count := !alpha_count + read_repeat ()
-    | '9' ->
+    | '9' | 'Z' | 'z' | '*' | '$' ->
         incr i;
+        seen_nine := true;
         let c = read_repeat () in
         if !in_frac then frac_digits := !frac_digits + c
         else int_digits := !int_digits + c
+    | 'P' | 'p' ->
+        incr i;
+        let c = read_repeat () in
+        (* Leading P positions (PP9) are implied fractional zeros;
+           trailing P positions (9PP) scale the integer part and
+           leave the stored scale unchanged. *)
+        if not !seen_nine && !int_digits = 0 && not !in_frac then begin
+          leading_p := true;
+          in_frac := true;
+          frac_digits := !frac_digits + c
+        end else if !leading_p && not !seen_nine then
+          frac_digits := !frac_digits + c
+    | '.' ->
+        (* Edited decimal point (ZZ9.99): digit positions after it
+           are fractional, exactly like a V fraction. *)
+        incr i;
+        in_frac := true
     | 'V' | 'v' ->
         incr i;
         in_frac := true;
@@ -97,6 +117,154 @@ let parse_pic (s : string) : pic_info =
 
 let pic_scale (p : pic_info) : int =
   match p.pic_num with Some (_, f) -> f | None -> 0
+
+(* Picture-editing helpers for the ON SIZE ERROR bounds, ported from
+   the retired legacy lowering (lane 86): repeats expand first, a
+   floating run of [F] identical float chars ([$$$], [---], [+++])
+   counts [F - 1] digit positions, and insertion chars ([,] [B] [0]
+   [/]) inside a floating run do not end it. *)
+let pic_expand_repeats s =
+  let n = String.length s in
+  let buf = Buffer.create n in
+  let rec go i =
+    if i >= n then ()
+    else if s.[i] = '(' && i > 0 then
+      match String.index_from_opt s (i + 1) ')' with
+      | None ->
+          Buffer.add_char buf s.[i];
+          go (i + 1)
+      | Some close ->
+          let reps =
+            match int_of_string_opt (String.sub s (i + 1) (close - i - 1)) with
+            | Some k when k > 0 -> k
+            | _ -> 1
+          in
+          for _ = 2 to reps do
+            Buffer.add_char buf s.[i - 1]
+          done;
+          go (close + 1)
+    else (
+      Buffer.add_char buf s.[i];
+      go (i + 1))
+  in
+  go 0;
+  Buffer.contents buf
+
+let pic_float_digits intpart =
+  let n = String.length intpart in
+  let is_float = function '$' | '-' | '+' -> true | _ -> false in
+  let is_float_insertion = function ',' | 'B' | '0' | '/' -> true | _ -> false in
+  let rec go i acc =
+    if i >= n then acc
+    else if not (is_float intpart.[i]) then go (i + 1) acc
+    else
+      let c = intpart.[i] in
+      let floats = ref 1 in
+      let rec run j =
+        if j < n && (intpart.[j] = c || is_float_insertion intpart.[j]) then begin
+          if intpart.[j] = c then incr floats;
+          run (j + 1)
+        end
+        else j
+      in
+      let j = run (i + 1) in
+      go j (acc + max 0 (!floats - 1))
+  in
+  go 0 0
+
+let pic_has_digit_positions pic =
+  let upper = upper pic in
+  let n = String.length upper in
+  let rec has_digit i =
+    if i >= n then false
+    else
+      (upper.[i] = '9' || upper.[i] = 'Z' || upper.[i] = '*')
+      || has_digit (i + 1)
+  in
+  if has_digit 0 then true else pic_float_digits (pic_expand_repeats upper) > 0
+
+let pic_is_digit_char = function '9' | 'Z' | '*' -> true | _ -> false
+
+let pic_trailing_p intpart =
+  let intpart = pic_expand_repeats intpart in
+  let n = String.length intpart in
+  let last_dig = ref (-1) in
+  for i = 0 to n - 1 do
+    if pic_is_digit_char intpart.[i] then last_dig := i
+  done;
+  if !last_dig < 0 then 0
+  else
+    let rec count_p i pacc =
+      if i >= n then pacc
+      else if i <= !last_dig then count_p (i + 1) pacc
+      else if intpart.[i] = 'P' then count_p (i + 1) (pacc + 1)
+      else count_p (i + 1) pacc
+    in
+    count_p 0 0
+
+(* Integer digit positions of an expanded picture integer part:
+   [9]/[Z]/[*] positions, interior [P] implied zeros, trailing [P]
+   scaling positions ([9PP] holds up to 999), and floating runs.
+   A leading-[P] block with no explicit [V] puts the assumed point
+   before everything, so the width is zero. *)
+let pic_int_digits_of ~has_v intpart =
+  let intpart = pic_expand_repeats intpart in
+  let n = String.length intpart in
+  let first_dig = ref n and last_dig = ref (-1) in
+  for i = 0 to n - 1 do
+    if pic_is_digit_char intpart.[i] then begin
+      if i < !first_dig then first_dig := i;
+      last_dig := i
+    end
+  done;
+  let leading_p =
+    (not has_v) && !first_dig < n
+    && (let rec any i = i < !first_dig && (intpart.[i] = 'P' || any (i + 1)) in
+        any 0)
+  in
+  if leading_p then 0
+  else
+    let rec scan i acc =
+      if i >= n then acc
+      else if pic_is_digit_char intpart.[i] then scan (i + 1) (acc + 1)
+      else if intpart.[i] = 'P' && !first_dig <= i && i <= !last_dig then
+        scan (i + 1) (acc + 1)
+      else scan (i + 1) acc
+    in
+    scan 0 0 + pic_float_digits intpart + pic_trailing_p intpart
+
+let pic_frac_digits_of frac =
+  let frac = pic_expand_repeats frac in
+  let frac =
+    let n = String.length frac in
+    if n >= 2 then
+      let tail = String.sub frac (n - 2) 2 in
+      if tail = "CR" || tail = "DB" then String.sub frac 0 (n - 2) else frac
+    else frac
+  in
+  let n = String.length frac in
+  let rec go i acc =
+    if i >= n then acc
+    else if pic_is_digit_char frac.[i] || frac.[i] = 'P' then go (i + 1) (acc + 1)
+    else go (i + 1) acc
+  in
+  go 0 0 + pic_float_digits frac
+
+let pic_split_point pic =
+  (* ([intpart], [frac option], [has_v]) split at [V], else at [.]. *)
+  let up = upper pic in
+  match String.index_opt up 'V' with
+  | Some i ->
+      ( String.sub up 0 i,
+        Some (String.sub up (i + 1) (String.length up - i - 1)),
+        true )
+  | None -> (
+      match String.index_opt up '.' with
+      | Some i ->
+          ( String.sub up 0 i,
+            Some (String.sub up (i + 1) (String.length up - i - 1)),
+            false )
+      | None -> (up, None, false))
 
 (* ------------------------------------------------------------------ *)
 (* Type mapping: data_description leaf → Cardano_ir.ty.               *)
@@ -2093,6 +2261,10 @@ let sp_of (loc : Ast.loc) = span loc
 
 let pow10 (k : int) : Z.t = Z.pow (Z.of_int 10) k
 
+(* UPLC quotientInteger truncates toward zero, including negative
+   fractions. divideInteger would round them toward minus infinity. *)
+let trunc_div_expr sp num den = IR.EBinop (IR.Quot, num, den, sp)
+
 let rescale_int (e : IR.expr) (from_scale : int) (to_scale : int) (sp : IR.span) :
     IR.expr =
   if to_scale = from_scale then e
@@ -2100,10 +2272,7 @@ let rescale_int (e : IR.expr) (from_scale : int) (to_scale : int) (sp : IR.span)
     IR.EBinop (IR.Mul, e, IR.EInt (pow10 (to_scale - from_scale), sp), sp)
   else
     (* truncate toward zero when dropping fraction digits *)
-    let d = pow10 (from_scale - to_scale) in
-    let qv = fresh "q" in
-    let _ = qv in
-    IR.EBinop (IR.Div, e, IR.EInt (d, sp), sp)
+    trunc_div_expr sp e (IR.EInt (pow10 (from_scale - to_scale), sp))
 
 let encode_data (e : IR.expr) (ty : IR.ty) (sp : IR.span) : IR.expr =
   match ty with
@@ -5667,7 +5836,51 @@ let array_assign_ss (env : env) (name : string) (idxs : operand list)
               | Some (cur, _, _) ->
                   let idxv = operand_value env idx_op loc in
                   let idx_expr = as_int_value idxv 0 loc in
-                  let new_expr = convert_value elem_ty leaf.wscale v loc in
+                  let new_expr =
+                    let base = convert_value elem_ty leaf.wscale v loc in
+                    (* MOVE into a trailing-P element truncates to
+                       the picture width (949 into PIC 9PP stores
+                       900); other pictures keep the raw store. *)
+                    if IR.is_int_like elem_ty then
+                      match
+                        corr_find_desc env.ctx.prog.data.node.working_storage name
+                      with
+                      | Some d -> (
+                          match d.picture with
+                          | Some pic ->
+                              let intpart, _, has_v = pic_split_point pic in
+                              let tp = pic_trailing_p intpart in
+                              if tp <= 0 then base
+                              else
+                                let zero = IR.EInt (Z.zero, sp) in
+                                let p = IR.EInt (pow10 tp, sp) in
+                                let abs_e =
+                                  IR.EIf
+                                    (IR.EBinop (IR.Lt, base, zero, sp),
+                                     IR.EBinop (IR.Sub, zero, base, sp), base, sp)
+                                in
+                                let digits =
+                                  pic_int_digits_of ~has_v intpart
+                                in
+                                let wd = max 0 (digits - tp) in
+                                let u =
+                                  IR.EBinop (IR.Mod,
+                                    IR.EBinop (IR.Div, abs_e, p, sp),
+                                    IR.EInt (pow10 wd, sp), sp)
+                                in
+                                let t = IR.EBinop (IR.Mul, u, p, sp) in
+                                let up = upper pic in
+                                if String.contains up 'S' || String.contains up '-'
+                                   || String.contains up '+'
+                                then
+                                  IR.EIf
+                                    (IR.EBinop (IR.Lt, base, zero, sp),
+                                     IR.EBinop (IR.Sub, zero, t, sp), t, sp)
+                                else t
+                          | None -> base)
+                      | None -> base
+                    else base
+                  in
                   let idx_name = fresh "aidx" and new_name = fresh "aval" in
                   let updated =
                     (* Updating a cell copies the preceding Data cells
@@ -6233,7 +6446,12 @@ let inspect_replacing_ss (env : env) (result_ty : IR.ty) (target : string)
    picture, or [0 .. (10^digits-1)*10^scale] unsigned. Edited/P-scaled
    pictures and receivers without a numeric PIC stay precise
    fallbacks rather than silently dropping the clause. *)
-type size_bound = { sb_digits : int; sb_signed : bool; sb_scale : int }
+type size_bound = {
+  sb_digits : int; (* integer digit positions, incl. trailing P *)
+  sb_signed : bool;
+  sb_scale : int; (* receiver rep scale (leaf wscale) *)
+  sb_tp : int; (* trailing-P count *)
+}
 
 let find_desc_for_name (ctx : ctx) (name : string) : data_description option =
   let ws = corr_find_desc ctx.prog.data.node.working_storage name in
@@ -6244,45 +6462,72 @@ let find_desc_for_name (ctx : ctx) (name : string) : data_description option =
         (fun (_, _, entries) -> corr_find_desc entries name)
         ctx.prog.data.node.linkage_records
 
-let size_bound_of_name (ctx : ctx) (loc : Ast.loc) (stmt_name : string)
-    (name : string) (scale : int) : size_bound =
-  let refuse why =
-    fallback loc
-      (Printf.sprintf "%s ON SIZE ERROR receiver %s %s" stmt_name name why)
+let size_has_sub sub s =
+  let ls = String.length s and ln = String.length sub in
+  let rec go i =
+    if i + ln > ls then false
+    else if String.sub s i ln = sub then true
+    else go (i + 1)
   in
+  ln > 0 && go 0
+
+(* Legacy lane-86 picture bound over the full picture-editing rules:
+   [Some] for pictures without X/A carrying at least one digit
+   position; signed by [S], a [-]/[+] sign symbol, or [CR]/[DB]. *)
+let size_bound_of_pic scale pic : size_bound option =
+  let up = upper pic in
+  if String.contains up 'X' || String.contains up 'A' then None
+  else if not (pic_has_digit_positions up) then None
+  else
+    let intpart, _, has_v = pic_split_point up in
+    Some
+      { sb_digits = pic_int_digits_of ~has_v intpart;
+        sb_signed =
+          String.contains up 'S' || String.contains up '-' || String.contains up '+'
+          || size_has_sub "CR" up || size_has_sub "DB" up;
+        sb_scale = scale;
+        sb_tp = pic_trailing_p intpart }
+
+let size_bound_opt_of_name (ctx : ctx) (name : string) (scale : int) :
+    size_bound option =
   match find_desc_for_name ctx name with
-  | None -> refuse "has no numeric PIC bound"
+  | None -> None
   | Some d -> (
       match d.usage with
-      | Some Data -> refuse "has no numeric PIC bound"
+      | Some Data -> None
       | _ -> (
           match d.picture with
-          | None -> refuse "has no numeric PIC bound"
-          | Some pic ->
-              let up = upper pic in
-              let plain =
-                String.for_all
-                  (fun c ->
-                    (c >= '0' && c <= '9') || c = 'S' || c = '9' || c = 'V'
-                    || c = '(' || c = ')')
-                  up
-              in
-              if not plain then
-                refuse
-                  (Printf.sprintf "PIC %s bound is not a plain numeric PIC" pic)
-              else
-                match (parse_pic pic).pic_num with
-                | None -> refuse "has no numeric PIC bound"
-                | Some (digits, _) ->
-                    { sb_digits = digits;
-                      sb_signed = String.contains up 'S';
-                      sb_scale = scale }))
+          | None -> None
+          | Some pic -> size_bound_of_pic scale pic))
 
+let size_bound_of_name (ctx : ctx) (loc : Ast.loc) (stmt_name : string)
+    (name : string) (scale : int) : size_bound =
+  match size_bound_opt_of_name ctx name scale with
+  | Some b -> b
+  | None ->
+      fallback loc
+        (Printf.sprintf "[CBL-86] %s ON SIZE ERROR receiver %s has no numeric PIC bound"
+           stmt_name name)
+
+(* Rep capacity at [sb_scale]: the integer part fits [sb_digits]
+   digits, so the scaled rep lies within +/-[10^(digits+scale)-1]. *)
 let size_cap (b : size_bound) : Z.t =
-  Z.mul (Z.sub (pow10 b.sb_digits) Z.one) (pow10 b.sb_scale)
+  Z.sub (pow10 (b.sb_digits + b.sb_scale)) Z.one
+
+(* Trailing-P alignment: drop the low [tp] integer digits (truncate
+   toward zero to a multiple of [10^tp]). The fit check and the fit
+   store run on the aligned value, so -7 into PIC 9PP aligns to 0
+   and fits unsigned while 1000 still overflows the 999 cap. *)
+let size_align_expr (sp : IR.span) (result : IR.expr) (b : size_bound) :
+    IR.expr =
+  if b.sb_tp <= 0 then result
+  else
+    let p = IR.EInt (pow10 b.sb_tp, sp) in
+    IR.EBinop (IR.Mul, trunc_div_expr sp result p, p, sp)
 
 let size_fit_expr (sp : IR.span) (result : IR.expr) (b : size_bound) :
     IR.expr =
+  let result = size_align_expr sp result b in
   let cap = IR.EInt (size_cap b, sp) in
   let hi = IR.EBinop (IR.Lte, result, cap, sp) in
   let lo =
@@ -6291,6 +6536,15 @@ let size_fit_expr (sp : IR.span) (result : IR.expr) (b : size_bound) :
     else IR.EBinop (IR.Gte, result, IR.EInt (Z.zero, sp), sp)
   in
   IR.EBinop (IR.And, lo, hi, sp)
+
+(* The value a fitting (or bare P-scaled) store writes: the aligned
+   value for trailing-P pictures, zero for a below-1 picture at
+   integer scale, the raw value otherwise. *)
+let size_fit_store_expr (sp : IR.span) (result : IR.expr) (b : size_bound) :
+    IR.expr =
+  if b.sb_tp > 0 then size_align_expr sp result b
+  else if b.sb_digits = 0 && b.sb_scale = 0 then IR.EInt (Z.zero, sp)
+  else result
 
 (* ROUNDED fit check (legacy bind_rounded_overflow_bool): the
    rounded rep at [scale] fraction digits fits iff it lies within
@@ -6311,10 +6565,29 @@ let size_fit_expr_rounded (sp : IR.span) (result : IR.expr)
 
 let size_trunc_expr (sp : IR.span) (result : IR.expr) (b : size_bound) :
     IR.expr =
-  if b.sb_digits = 0 then IR.EInt (Z.zero, sp)
+  if b.sb_tp > 0 then
+    (* ((|x| / 10^tp) mod 10^(digits-tp)) * 10^tp, sign restored for
+       signed pictures (7 into 9PP stores 0, 700 stores 700). *)
+    let zero = IR.EInt (Z.zero, sp) in
+    let p = IR.EInt (pow10 b.sb_tp, sp) in
+    let abs_e =
+      IR.EIf (IR.EBinop (IR.Lt, result, zero, sp),
+        IR.EBinop (IR.Sub, zero, result, sp), result, sp)
+    in
+    let d = max 0 (b.sb_digits - b.sb_tp) in
+    let u =
+      IR.EBinop (IR.Mod, IR.EBinop (IR.Div, abs_e, p, sp),
+        IR.EInt (pow10 d, sp), sp)
+    in
+    let t = IR.EBinop (IR.Mul, u, p, sp) in
+    if b.sb_signed then
+      IR.EIf (IR.EBinop (IR.Lt, result, zero, sp),
+        IR.EBinop (IR.Sub, zero, t, sp), t, sp)
+    else t
+  else if b.sb_digits = 0 then IR.EInt (Z.zero, sp)
   else
     let modulus =
-      IR.EInt (Z.mul (pow10 b.sb_digits) (pow10 b.sb_scale), sp)
+      IR.EInt (pow10 (b.sb_digits + b.sb_scale), sp)
     in
     if b.sb_signed then IR.EBinop (IR.Rem, result, modulus, sp)
     else
@@ -6324,6 +6597,15 @@ let size_trunc_expr (sp : IR.span) (result : IR.expr) (b : size_bound) :
            IR.EBinop (IR.Sub, IR.EInt (Z.zero, sp), result, sp), result, sp)
       in
       IR.EBinop (IR.Mod, abs_e, modulus, sp)
+
+(* Bare P-scaled stores truncate to the picture width (1234 into
+   PIC 9PP stores 200), like the NOT-only overflow store. *)
+let size_bare_store_expr (sp : IR.span) (env : env) (name : string)
+    (scale : int) (result : IR.expr) : IR.expr =
+  match size_bound_opt_of_name env.ctx name scale with
+  | Some b when b.sb_tp > 0 || (b.sb_digits = 0 && b.sb_scale = 0) ->
+      size_trunc_expr sp result b
+  | _ -> result
 
 let size_join_mods (env : env) (extra : string list)
     (handler_stmts : statement node list) : string list =
@@ -6337,9 +6619,7 @@ let size_join_mods (env : env) (extra : string list)
 (* ROUNDED receiver shape (legacy lane86_receiver_rounding /
    pic_decimal_slots): [(slots, tens, signed)] where [slots] is the
    fraction-digit count after [V] and [tens] the trailing-P count.
-   Leading-P, V-fraction-with-trailing-P and edited pictures have no
-   CIR receiver representation at this scale, so they refuse
-   precisely instead of storing a mis-scaled value. Receivers
+   Leading P positions count toward the fractional scale. Receivers
    without a picture (implicit locals) round at [fallback_scale]. *)
 let receiver_rounding (env : env) (loc : Ast.loc) (stmt_name : string)
     (name : string) (fallback_scale : int) : int * int * bool =
@@ -6350,19 +6630,15 @@ let receiver_rounding (env : env) (loc : Ast.loc) (stmt_name : string)
       | None -> (fallback_scale, 0, true)
       | Some pic ->
           let up = upper pic in
-          let plain =
-            String.for_all
-              (fun c ->
-                (c >= '0' && c <= '9') || c = 'S' || c = '9' || c = 'V'
-                || c = 'P' || c = '(' || c = ')')
-              up
-          in
-          if not plain then
+          if String.contains up 'X' || String.contains up 'A'
+             || not (pic_has_digit_positions up)
+          then
             fallback loc
               (Printf.sprintf
-                 "%s ROUNDED receiver %s PIC %s is not a plain numeric PIC"
+                 "%s ROUNDED receiver %s PIC %s is not a numeric PIC"
                  stmt_name name pic)
           else begin
+            let intpart, frac, _has_v = pic_split_point up in
             let n = String.length up in
             let first_idx ch =
               let rec go i =
@@ -6375,28 +6651,26 @@ let receiver_rounding (env : env) (loc : Ast.loc) (stmt_name : string)
               | Some pi, Some di -> pi < di
               | _ -> false
             in
-            if leading_p then
-              fallback loc
-                (Printf.sprintf
-                   "%s ROUNDED receiver %s PIC %s is a leading-P picture"
-                   stmt_name name pic)
-            else begin
-              let int_end =
-                match first_idx 'V' with Some i -> i | None -> n
+            begin
+              let tens = if leading_p then 0 else pic_trailing_p intpart in
+              let slots =
+                if leading_p then fallback_scale
+                else match frac with
+                | Some f -> pic_frac_digits_of f
+                | None -> 0
               in
-              let rec trailing_p i =
-                if i <= 0 then 0
-                else if up.[i - 1] = 'P' then 1 + trailing_p (i - 1)
-                else 0
-              in
-              let tens = trailing_p int_end in
-              let slots = pic_scale (parse_pic pic) in
               if tens > 0 && slots > 0 then
                 fallback loc
                   (Printf.sprintf
                      "%s ROUNDED receiver %s PIC %s mixes trailing-P with a V fraction"
                      stmt_name name pic)
-              else (slots, tens, String.contains up 'S')
+              else
+                let signed =
+                  match size_bound_of_pic 0 pic with
+                  | Some b -> b.sb_signed
+                  | None -> String.contains up 'S'
+                in
+                (slots, tens, signed)
             end
           end)
 
@@ -6471,15 +6745,104 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
     in
     exact_round_expr sp aligned (IR.EInt (pow10 s, sp)) slots tens true false
   in
+  let bop = if op = `Add then IR.Add else IR.Sub in
+  (* Bare (unrounded) ADD/SUBTRACT: the exact aligned sum truncated
+     once at the receiver unit (fraction scale or trailing-P tens
+     position), with the unsigned-receiver absolute-value rule. *)
+  let trunc_result (stmt_name : string) (name : string)
+      (target_scale : int) (cur_e : IR.expr) (cur_scale : int)
+      (sv : oval) : IR.expr =
+    let slots, tens, signed =
+      receiver_rounding env loc stmt_name name target_scale
+    in
+    let s = max cur_scale sv.oscale in
+    let aligned =
+      IR.EBinop
+        ( (if op = `Add then IR.Add else IR.Sub),
+          rescale_int cur_e cur_scale s sp,
+          as_int_value sv s loc, sp )
+    in
+    exact_round_expr sp aligned (IR.EInt (pow10 s, sp)) slots tens false
+      (not signed)
+  in
   if on_err <> None || not_on_err <> None then begin
     let stmt_name = if op = `Add then "ADD" else "SUBTRACT" in
     match dest with
+    | OpArrayAccess (name, _) -> (
+        match find_ws env.ctx name with
+        | Some leaf when leaf.woccurs <> None -> (
+            let bound =
+              size_bound_of_name env.ctx loc stmt_name name leaf.wscale
+            in
+            let cur = operand_value env dest loc in
+            if not (IR.is_int_like cur.oty) then
+              fallback loc
+                (Printf.sprintf
+                   "[CBL-86] %s ON SIZE ERROR target %s is not an integer element"
+                   stmt_name name)
+            else begin
+              let sv = operand_value env src loc in
+              let se = as_int_value sv leaf.wscale loc in
+              let bop = if op = `Add then IR.Add else IR.Sub in
+              let result_e =
+                if rounded then
+                  rounded_result stmt_name name leaf.wscale cur.oexpr
+                    leaf.wscale sv
+                else IR.EBinop (bop, cur.oexpr, se, sp)
+              in
+              let handler_stmts =
+                (match on_err with Some ss -> ss | None -> [])
+                @ (match not_on_err with Some ss -> ss | None -> [])
+              in
+              let mods = size_join_mods env [ upper name ] handler_stmts in
+              let jty = join_ty_of env.ctx mods in
+              let env_b =
+                { env with at_top = false; tail_ok = false; exit_ok = false }
+              in
+              let fit_arm =
+                with_arr_cache_saved env (fun () ->
+                  assign_ss env dest
+                    { oexpr = size_fit_store_expr sp result_e bound;
+                      oty = IR.TInt; oscale = leaf.wscale }
+                    loc (fun env' ->
+                      match not_on_err with
+                      | Some ss ->
+                          handlers_ss
+                            { env' with
+                              at_top = false; tail_ok = false; exit_ok = false }
+                            jty ss (fun e -> build_join e mods sp)
+                      | None -> build_join env' mods sp))
+              in
+              let ovf_arm =
+                with_arr_cache_saved env (fun () ->
+                  match on_err with
+                  | Some ss ->
+                      handlers_ss env_b jty ss (fun e -> build_join e mods sp)
+                  | None ->
+                      assign_ss env dest
+                        { oexpr = size_trunc_expr sp result_e bound;
+                          oty = IR.TInt; oscale = leaf.wscale }
+                        loc (fun e -> build_join e mods sp))
+              in
+              let joined =
+                IR.EIf
+                  ( (if rounded then size_fit_expr_rounded sp result_e bound
+                     else size_fit_expr sp result_e bound),
+                    fit_arm, ovf_arm, sp )
+              in
+              rebind_ss env mods joined cont sp
+            end)
+        | _ ->
+            fallback loc
+              (Printf.sprintf
+                 "[CBL-86] %s ON SIZE ERROR target %s is not a WORKING-STORAGE leaf"
+                 stmt_name name))
     | OpIdentifier name -> (
         match find_ws env.ctx name with
         | None ->
             fallback loc
               (Printf.sprintf
-                 "%s ON SIZE ERROR target %s is not a WORKING-STORAGE leaf"
+                 "[CBL-86] %s ON SIZE ERROR target %s is not a WORKING-STORAGE leaf"
                  stmt_name name)
         | Some leaf -> (
             let bound =
@@ -6501,7 +6864,8 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
                   else IR.EBinop (bop, cur, se, sp)
                 in
                 let result_oval =
-                  { oexpr = result_e; oty = IR.TInt; oscale = leaf.wscale }
+                  { oexpr = size_fit_store_expr sp result_e bound;
+                    oty = IR.TInt; oscale = leaf.wscale }
                 in
                 let handler_stmts =
                   (match on_err with Some ss -> ss | None -> [])
@@ -6546,7 +6910,7 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
     | _ ->
         fallback loc
           (Printf.sprintf
-             "%s ON SIZE ERROR target is not a WORKING-STORAGE leaf" stmt_name)
+             "[CBL-86] %s ON SIZE ERROR target is not a WORKING-STORAGE leaf" stmt_name)
   end else
   match dest with
   | OpIdentifier name -> (
@@ -6555,15 +6919,19 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
           match vals_lookup env name with
           | Some (cur, _, _) ->
               let sv = operand_value env src loc in
-              let se = as_int_value sv leaf.wscale loc in
-              let bop = if op = `Add then IR.Add else IR.Sub in
               let stmt_name = if op = `Add then "ADD" else "SUBTRACT" in
               assign_ss env dest
                 { oexpr =
                     (if rounded then
                        rounded_result stmt_name name leaf.wscale cur
                          leaf.wscale sv
-                     else IR.EBinop (bop, cur, se, sp));
+                     else
+                       let result =
+                         if sv.oscale = 0 && leaf.wscale = 0 then
+                           IR.EBinop (bop, cur, as_int_value sv leaf.wscale loc, sp)
+                         else trunc_result stmt_name name leaf.wscale cur leaf.wscale sv
+                       in
+                       size_bare_store_expr sp env name leaf.wscale result);
                   oty = IR.TInt; oscale = leaf.wscale }
                 loc cont
           | None -> fallback loc (Printf.sprintf "ADD/SUBTRACT target %s has no current value" name))
@@ -6574,13 +6942,13 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
           match vals_lookup env name with
           | Some (cur, ty, sc) when IR.is_int_like ty ->
               let sv = operand_value env src loc in
-              let bop = if op = `Add then IR.Add else IR.Sub in
               let stmt_name = if op = `Add then "ADD" else "SUBTRACT" in
               assign_ss env dest
                 { oexpr =
                     (if rounded then
                        rounded_result stmt_name name sc cur sc sv
-                     else IR.EBinop (bop, cur, as_int_value sv sc loc, sp));
+                     else if sv.oscale <= sc then IR.EBinop (bop, cur, as_int_value sv sc loc, sp)
+                     else trunc_result stmt_name name sc cur sc sv);
                   oty = IR.TInt; oscale = sc }
                 loc cont
           | _ ->
@@ -6607,7 +6975,13 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
                  exact_round_expr sp aligned
                    (IR.EInt (pow10 s, sp)) cur.oscale 0 true false
                else
-                 IR.EBinop (bop, cur.oexpr, as_int_value sv cur.oscale loc, sp));
+                 let raw =
+                   IR.EBinop (bop, cur.oexpr, as_int_value sv cur.oscale loc, sp)
+                 in
+                 (match dest with
+                  | OpArrayAccess (n, _) | OpQualifiedArray (n, _, _) ->
+                      size_bare_store_expr sp env n cur.oscale raw
+                  | _ -> raw));
             oty = IR.TInt; oscale = cur.oscale }
           loc cont)
 
@@ -7213,12 +7587,13 @@ let rec arith_value (env : env) (ae : arithmetic_expr node) : oval =
            { oexpr = IR.EBinop (IR.Mul, lv.oexpr, rv.oexpr, sp); oty = IR.TInt;
              oscale = lv.oscale + rv.oscale }
        | Divide ->
-           (* quotient at scale lv.oscale: (lv * 10^rv.scale) / rv *)
+           (* quotient at scale lv.oscale: (lv * 10^rv.scale) / rv,
+              truncated toward zero *)
            let num =
              if rv.oscale = 0 then lv.oexpr
              else IR.EBinop (IR.Mul, lv.oexpr, IR.EInt (pow10 rv.oscale, sp), sp)
            in
-           { oexpr = IR.EBinop (IR.Div, num, rv.oexpr, sp); oty = IR.TInt;
+           { oexpr = trunc_div_expr sp num rv.oexpr; oty = IR.TInt;
              oscale = lv.oscale })
   | AELengthOf id ->
       { oexpr = length_of_expr env id loc; oty = IR.TInt; oscale = 0 }
@@ -7244,6 +7619,8 @@ let rec arith_exact (env : env) (ae : arithmetic_expr node) :
         ( v.oexpr,
           (if v.oscale = 0 then one else IR.EInt (pow10 v.oscale, sp)),
           v.oscale = 0 )
+      else if v.oty = IR.TBool then
+        (convert_value IR.TInt 0 v loc, one, true)
       else if v.oty = IR.TBytes then
         (as_int_value v 0 loc, one, true)
       else fallback loc "non-integer operand in arithmetic expression"
@@ -8182,6 +8559,60 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
       arith_assign_ss env `Sub r.source.node r.dest loc r.rounded
         r.on_size_error r.not_on_size_error result_ty stmts_ss cont
   | ComputeStmt r ->
+      (* Bare exact routing (legacy lane 86 r33/r36): a division
+         anywhere, a scaled operand, or a scaled receiver routes the
+         statement through the exact intermediate truncated once at
+         the store; a single top-level integer division over
+         division-free operands into signed integer receivers keeps
+         the classic lowering (value-identical). *)
+      let bare_need_exact =
+        let rec has_divide (ae : arithmetic_expr node) : bool =
+          match ae.node with
+          | AEBinary (_, Divide, _) -> true
+          | AEBinary (l, _, rr) -> has_divide l || has_divide rr
+          | AEOperand _ | AELengthOf _ -> false
+        in
+        let rec expr_scale (ae : arithmetic_expr node) : int =
+          match ae.node with
+          | AEBinary (l, _, rr) -> max (expr_scale l) (expr_scale rr)
+          | AEOperand op ->
+              (try (operand_value env op loc).oscale with Fallback _ -> 0)
+          | AELengthOf _ -> 0
+        in
+        let recv_rt d =
+          match find_ws env.ctx d with
+          | Some leaf when IR.is_int_like leaf.wty ->
+              (try receiver_rounding env loc "COMPUTE" d leaf.wscale
+               with Fallback _ -> (0, 0, true))
+          | _ -> (0, 0, true)
+        in
+        let dests_all = r.dest :: r.extra_dests in
+        let es = expr_scale r.expr in
+        let hd = has_divide r.expr in
+        let single_int_divide =
+          es = 0
+          && (match r.expr.node with
+              | AEBinary (l, Divide, rr) ->
+                  (not (has_divide l)) && not (has_divide rr)
+              | _ -> false)
+          && List.for_all
+               (fun d ->
+                 let s, t, _ = recv_rt d in
+                 s = 0 && t = 0
+                 && (match find_ws env.ctx d with
+                     | Some leaf ->
+                         (match size_bound_opt_of_name env.ctx d leaf.wscale with
+                          | Some b -> b.sb_signed
+                          | None -> true)
+                     | None -> true))
+               dests_all
+        in
+        (hd || es > 0
+         || List.exists
+              (fun d -> let s, t, _ = recv_rt d in s <> 0 || t <> 0)
+              dests_all)
+        && not single_int_divide
+      in
       if r.on_size_error <> None || r.not_on_size_error <> None then begin
         (* ROUNDED receivers are checked (and stored) on their
            rounded value; unrounded co-receivers keep the exact
@@ -8242,7 +8673,7 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
               | None ->
                   fallback loc
                     (Printf.sprintf
-                       "COMPUTE ON SIZE ERROR receiver %s is not a \
+                       "[CBL-86] COMPUTE ON SIZE ERROR receiver %s is not a \
                         WORKING-STORAGE leaf"
                        d)
               | Some leaf ->
@@ -8272,11 +8703,21 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
               else size_fit_expr sp rescaled bound)
             dest_info
         in
-        let guard =
+        (* The fit expressions embed the result (and any division),
+           so they are evaluated only inside the nonzero-divisor
+           branch: a zero divisor routes to the ON body (or faults
+           for NOT-only) without ever evaluating the quotient. *)
+        let fit_guard =
           List.fold_left
             (fun acc e -> IR.EBinop (IR.And, acc, e, sp))
             (IR.EBool (true, sp))
-            (fits @ nonzero)
+            fits
+        in
+        let nonzero_all =
+          List.fold_left
+            (fun acc e -> IR.EBinop (IR.And, acc, e, sp))
+            (IR.EBool (true, sp))
+            nonzero
         in
         let handler_stmts =
           (match r.on_size_error with Some ss -> ss | None -> [])
@@ -8289,20 +8730,32 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
         let env_b =
           { env with at_top = false; tail_ok = false; exit_ok = false }
         in
-        let store_all env0 cont =
-          let rec go env ds cont =
+        (* Per-receiver stores (legacy lane 86): a fitting receiver
+           stores even on the overflow arm, an overflowing receiver
+           keeps its old value (or the truncated value for NOT-only),
+           and the ON body runs when any receiver overflows. The
+           overflow arm binds each receiver to its conditional value
+           so handler reads see the stored/preserved mix. *)
+        let fit_stores =
+          List.map
+            (fun (_, _, bound, rescaled) ->
+              size_fit_store_expr sp rescaled bound)
+            dest_info
+        in
+        let store_each (expr_of : int -> (string * ws_leaf * size_bound * IR.expr) -> IR.expr) env0 cont =
+          let rec go env ds i cont =
             match ds with
             | [] -> cont env
-            | (d, leaf, _, rescaled) :: tl ->
+            | ((d, leaf, _, _) as info) :: tl ->
                 assign_ss env (OpIdentifier d)
-                  { oexpr = rescaled; oty = IR.TInt; oscale = leaf.wscale }
-                  loc (fun e -> go e tl cont)
+                  { oexpr = expr_of i info; oty = IR.TInt; oscale = leaf.wscale }
+                  loc (fun e -> go e tl (i + 1) cont)
           in
-          go env0 dest_info cont
+          go env0 dest_info 0 cont
         in
         let fit_arm =
           with_arr_cache_saved env (fun () ->
-            store_all env (fun env' ->
+            store_each (fun i _ -> List.nth fit_stores i) env (fun env' ->
               match r.not_on_size_error with
               | Some ss ->
                   stmts_ss
@@ -8315,36 +8768,47 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
           with_arr_cache_saved env (fun () ->
             match r.on_size_error with
             | Some ss ->
+                store_each
+                  (fun i (d, leaf, _, _) ->
+                    let cur_e =
+                      match vals_lookup env d with
+                      | Some (e, _, _) -> e
+                      | None ->
+                          fallback loc
+                            (Printf.sprintf
+                               "[CBL-86] COMPUTE ON SIZE ERROR receiver %s has no current value"
+                               d)
+                    in
+                    ignore leaf;
+                    IR.EIf (List.nth fits i, List.nth fit_stores i, cur_e, sp))
+                  env_b (fun e0 ->
+                    stmts_ss
+                      { e0 with at_top = false; tail_ok = false; exit_ok = false }
+                      jty ss (fun e -> build_join e mods sp))
+            | None ->
+                (* NOT-only: per-receiver truncated stores for the
+                   overflowing receivers, NOT body skipped. *)
+                store_each
+                  (fun i (_, _, bound, rescaled) ->
+                    IR.EIf (List.nth fits i, List.nth fit_stores i,
+                      size_trunc_expr sp rescaled bound, sp))
+                  env (fun e -> build_join e mods sp))
+        in
+        let zero_arm =
+          with_arr_cache_saved env (fun () ->
+            match r.on_size_error with
+            | Some ss ->
                 stmts_ss env_b jty ss (fun e -> build_join e mods sp)
             | None ->
-                (* NOT-only: truncated stores, NOT body skipped. A
-                   zero divisor faults instead of storing. *)
-                let trunc_store env0 cont =
-                  let rec go env ds cont =
-                    match ds with
-                    | [] -> cont env
-                    | (d, leaf, bound, rescaled) :: tl ->
-                        assign_ss env (OpIdentifier d)
-                          { oexpr = size_trunc_expr sp rescaled bound;
-                            oty = IR.TInt; oscale = leaf.wscale }
-                          loc (fun e -> go e tl cont)
-                  in
-                  go env0 dest_info cont
-                in
-                let nonzero_all =
-                  List.fold_left
-                    (fun acc e -> IR.EBinop (IR.And, acc, e, sp))
-                    (IR.EBool (true, sp)) nonzero
-                in
-                IR.EIf (nonzero_all,
-                  trunc_store env (fun e -> build_join e mods sp),
-                  IR.EReject
-                    ( jty,
-                      "CBL-CIR: division by zero in COMPUTE ON SIZE ERROR",
-                      sp ),
-                  sp))
+                IR.EReject
+                  ( jty,
+                    "CBL-CIR: division by zero in COMPUTE ON SIZE ERROR",
+                    sp ))
         in
-        let joined0 = IR.EIf (guard, fit_arm, ovf_arm, sp) in
+        let joined0 =
+          IR.EIf (nonzero_all,
+            IR.EIf (fit_guard, fit_arm, ovf_arm, sp), zero_arm, sp)
+        in
         let joined =
           if has_rounded then
             IR.ELet
@@ -8354,7 +8818,10 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
         in
         rebind_ss env mods joined cont sp
       end
-      else if r.dest_rounded || List.exists (fun b -> b) r.extra_rounded then begin
+      else if
+        r.dest_rounded || List.exists (fun b -> b) r.extra_rounded
+        || bare_need_exact
+      then begin
         (* Bare ROUNDED COMPUTE: the exact intermediate, rounded
            once per ROUNDED receiver at its own scale; unrounded
            co-receivers store the exact value truncated once at
@@ -8389,6 +8856,10 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
                        slots tens is_r
                        ((not is_r) && not signed)
                    in
+                   let val_e =
+                     if is_r then val_e
+                     else size_bare_store_expr sp env d leaf.wscale val_e
+                   in
                    store { oexpr = val_e; oty = IR.TInt; oscale = slots }
                | Some _ ->
                    if is_r then
@@ -8397,12 +8868,11 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
                           "COMPUTE ROUNDED receiver %s is not a numeric leaf" d)
                    else store classic_v
                | None ->
-                   if not is_r then store classic_v
-                   else begin
+                   begin
                      let sc =
                        match vals_lookup env d with
                        | Some (_, ty, s) when IR.is_int_like ty -> s
-                       | _ -> 0
+                       | _ -> classic_v.oscale
                      in
                      let val_e =
                        exact_round_expr sp
@@ -8424,7 +8894,19 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
         let rec go env ds cont =
           match ds with
           | [] -> cont env
-          | d :: tl -> assign_ss env (OpIdentifier d) v loc (fun e -> go e tl cont)
+          | d :: tl ->
+              let oval =
+                match find_ws env.ctx d with
+                | Some leaf when IR.is_int_like leaf.wty ->
+                    let rescaled =
+                      rescale_int v.oexpr v.oscale leaf.wscale sp
+                    in
+                    { oexpr =
+                        size_bare_store_expr sp env d leaf.wscale rescaled;
+                      oty = IR.TInt; oscale = leaf.wscale }
+                | _ -> v
+              in
+              assign_ss env (OpIdentifier d) oval loc (fun e -> go e tl cont)
         in
         go env dests cont
       end
@@ -9606,14 +10088,12 @@ and perform_varying_ss (env : env) (varying : identifier)
   (* Transitive body writes: direct assignments, writes in paragraphs
      PERFORMed from the body (the callee_mods fixpoint behind
      [mods_of_stmts]), and REDEFINES alias writes expanded to the base
-     leaf. Step and bound are snapshotted once below, so any such write
-     to them (or to the varying variable) would diverge from COBOL's
-     per-iteration re-test: refuse. *)
+     leaf. The bound is fixed, but an identifier step can change. *)
   let mods0 = mods_of_stmts env.ctx body in
   if List.mem varying_canon mods0 then
     fallback loc
       "PERFORM VARYING body assigns the varying variable (directly, via PERFORM, or through REDEFINES)";
-  (* Step: a positive literal, or an identifier snapshotted once with a
+  (* Step: a positive literal, or an identifier with a
      runtime positivity guard. A nonpositive literal refuses at compile
      time; a nonpositive identifier step rejects at runtime. Neither
      may be accepted as a (diverging or mis-stepped) loop. *)
@@ -9625,17 +10105,13 @@ and perform_varying_ss (env : env) (varying : identifier)
         (IR.EInt (Z.of_int n, sp), [], true)
     | OpIdentifier id ->
         let v = operand_value env by_op.node loc in
-        if v.oscale <> 0 then
-          fallback loc "PERFORM VARYING BY a scaled (fraction) step";
         (as_int_value v 0 loc, [ canon id ], false)
     | _ -> fallback loc "PERFORM VARYING BY a non-literal, non-identifier operand"
   in
-  if
+  let mutable_step =
     List.mem varying_canon step_reads
     || List.exists (fun r -> List.mem r mods0) step_reads
-  then
-    fallback loc
-      "PERFORM VARYING BY step is the varying variable or is assigned in the loop body (directly, via PERFORM, or through REDEFINES)";
+  in
   (* UNTIL direction, normalized to [varying OP bound] before deriving
      the trip count. Only upper-bound tests terminate under a positive
      step: [varying > bound] (strict) and [varying >= bound]
@@ -9747,13 +10223,13 @@ and perform_varying_ss (env : env) (varying : identifier)
       body []
   in
   let stop_reads = match stop with None -> [] | Some c -> List.map canon (cond_reads env.ctx.cond_names c) in
-  let carried = env.live_after @ stop_reads @ reads_before in
+  let carried = env.live_after @ step_reads @ stop_reads @ reads_before in
   let mods =
     List.filter_map
       (fun l ->
         let up = upper l.wname in
         if String.equal up varying_canon then
-          (if List.mem up env.live_after || List.mem up stop_reads then Some up else None)
+          (if mutable_step || List.mem up env.live_after || List.mem up stop_reads then Some up else None)
         else if List.mem up mods0 && List.mem up carried then Some up else None)
       env.ctx.ws
   in
@@ -9772,6 +10248,9 @@ and perform_varying_ss (env : env) (varying : identifier)
      count gains one and the iteration join below keeps the
      pre-step counter whenever UNTIL already holds. *)
   let trips =
+    (* Every completed increment is positive. Unit steps give a finite
+       upper bound even if the body rewrites the BY operand. *)
+    let sv = if mutable_step then one else sv in
     let trips =
       if inclusive then
         IR.EIf (IR.EBinop (IR.Gte, fv, bv, sp), zero,
@@ -9833,10 +10312,28 @@ and perform_varying_ss (env : env) (varying : identifier)
         IR.ELet (fromv, IR.TInt, from_expr,
           IR.ELet (boundv, IR.TInt, bound_expr, guarded, sp), sp)
     | None ->
+      let advance e =
+        let step = as_int_value (operand_value e by_op.node loc) 0 loc in
+        let v = (ident_value e varying loc).oexpr in
+        let x = fresh "step" in
+        let xv = IR.EVar (x, sp) in
+        IR.ELet (x, IR.TInt, step,
+          IR.EIf (IR.EBinop (IR.Gt, xv, zero, sp),
+            IR.EBinop (IR.Add, v, xv, sp),
+            IR.EReject (IR.TInt, "CBL-CIR: PERFORM VARYING BY step must be positive", sp), sp), sp)
+      in
+      let first = IR.EBinop (IR.Eq, IR.EVar (idxv, sp), zero, sp) in
       let env_body =
-        vals_set current varying
-          (IR.EBinop (IR.Add, fv,
-             IR.EBinop (IR.Mul, IR.EVar (idxv, sp), sv, sp), sp), IR.TInt, 0)
+        if mutable_step then
+          (* TEST AFTER checks the previous body's result before the
+             increment, so advance on entry except on the first trip. *)
+          if test_after then
+            vals_set current varying (IR.EIf (first, fv, advance current, sp), IR.TInt, 0)
+          else current
+        else
+          vals_set current varying
+            (IR.EBinop (IR.Add, fv,
+               IR.EBinop (IR.Mul, IR.EVar (idxv, sp), sv, sp), sp), IR.TInt, 0)
       in
       let body_e =
         let cont_join : env -> IR.expr =
@@ -9845,8 +10342,10 @@ and perform_varying_ss (env : env) (varying : identifier)
               IR.EBinop (IR.Mul,
                 IR.EBinop (IR.Add, IR.EVar (idxv, sp), one, sp), sv, sp), sp) in
             let current = (ident_value e varying loc).oexpr in
+            let next = if mutable_step then advance e else next in
             let index =
-              match left with
+              if mutable_step && test_after then current
+              else match left with
               | None ->
                   if test_after then
                     IR.EIf (cond_value e until, current, next, sp)
@@ -9862,24 +10361,30 @@ and perform_varying_ss (env : env) (varying : identifier)
         in
         with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty body cont_join)
       in
+      let stop_test =
+        if mutable_step then
+          let done_ = cond_value current until in
+          Some (if test_after then IR.EIf (first, IR.EBool (false, sp), done_, sp)
+                else done_)
+        else Option.map (cond_value current) stop
+      in
       let loop =
         IR.EForRange ({ IR.for_lo = zero; IR.for_hi = trips;
                         IR.for_bound = IR.max_for_range_bound;
                         IR.for_acc_ty = acc_ty;
                         IR.for_acc_init = build_join init_env mods sp;
                         IR.for_acc = acc; IR.for_index = idxv;
-                        IR.for_stop = stop_on_exit sp left current
-                          (Option.map (cond_value current) stop);
+                        IR.for_stop = stop_on_exit sp left current stop_test;
                         IR.for_body = body_e }, sp)
       in
       let guarded =
-        if step_is_literal then loop
+        if step_is_literal || mutable_step then loop
         else
           IR.EIf (IR.EBinop (IR.Gt, sv, zero, sp), loop,
             IR.EReject (acc_ty,
               "CBL-CIR: PERFORM VARYING BY step must be positive", sp), sp)
       in
-        IR.ELet (stepv, IR.TInt, step_expr_outer,
+        IR.ELet (stepv, IR.TInt, (if mutable_step then one else step_expr_outer),
           IR.ELet (fromv, IR.TInt, from_expr,
             IR.ELet (boundv, IR.TInt, bound_expr, guarded, sp), sp), sp)
   in
