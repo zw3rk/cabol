@@ -158,6 +158,7 @@ module Env = Map.Make (struct type t = name let compare = compare end)
 type fact =
   | Fields of name * name
   | Tag of int option
+  | Width of Z.t
   | Spine
   | Empty_after of int list
   | Unpacked of default_fun * name
@@ -356,6 +357,16 @@ let projections term =
          | Apply (eq, x), Constant (Integer i)
            when view eq = Builtin EqualsInteger && Z.sign i >= 0 && Z.fits_int i ->
              (match view x with
+              | Apply (len, bs) when view len = Builtin LengthOfByteString ->
+                  (* Equality on the true arm proves both the byte type
+                     and its exact length. The other arm establishes
+                     neither width nor a replacement for the guard. *)
+                  (match view bs with
+                   | Var v when unique v ->
+                       (match Env.find_opt v env with
+                        | Some (Width n) -> go env (if Z.equal i n then yes else no)
+                        | _ -> Case (s, [go env no; go (remember v (Width i) env) yes]))
+                   | _ -> default ())
               | Var v when Option.is_some (Env.find_opt v env) ->
                   let n = Z.to_int i in
                   (match Env.find_opt v env with
@@ -390,6 +401,40 @@ let projections term =
          | _ -> default ())
     | _ -> default ()
   in go Env.empty term
+
+(* A single-argument join that receives exactly the result of a decision
+   tree can consume that result once. Only peel strict let bodies and
+   zero-argument branches. In particular, an unknown Case may apply its
+   selected arm to constructor fields, so it must not be crossed. *)
+let return_join ~uses ~boolean ~self node =
+  let exception Escape in
+  match node with
+  | Apply (fn, kfn) ->
+      (match view fn, view kfn with
+       | Lambda (k, calls), Lambda (_,b)
+         when (match view b with
+           | Apply (f,_) -> (match view f with Apply (r,_) -> view r = Var self | _ -> false)
+           | _ -> false) ->
+           let count = ref 0 in
+           let rec peel t =
+             under t (function
+               | Apply (op, x) when view op = Var k -> incr count; x
+               | Case (c, arms) when boolean c -> Case (c, List.map peel arms)
+               | Apply (op, x) ->
+                   (match view op with
+                    | Lambda (v,b) when v <> k -> Apply (lambda op (peel b), x)
+                    | _ -> raise Escape)
+               | Error -> Error
+               | _ -> raise Escape)
+           in
+           (try
+              let arg = peel calls in
+              if !count >= 2 && uses k calls = !count then
+                Apply (kfn, under fn (fun _ -> arg))
+              else node
+            with Escape -> node)
+       | _ -> node)
+  | _ -> node
 
 (* A two-argument fold whose seed is Boolean can use Case on the
    accumulator if every back edge passes a Boolean. Account for CPS join
@@ -433,17 +478,20 @@ let bool_folds ~is_z ~is_bool ~uses ~spine ~is_if term =
     walk (Names.singleton acc) body;
     !count > 0 && !count = uses self body
   in
-  let rec rewrite acc = function
+  let rec rewrite self acc node =
+    let mapped = match node with
     | Force app as t ->
         (match spine app with
          | op, [test; yes; no] when is_if op && view test = Var acc ->
              (match view yes, view no with
               | Delay a, Delay b ->
-                  Case (test, [under no (fun _ -> rewrite acc b);
-                               under yes (fun _ -> rewrite acc a)])
-              | _ -> map_children (rewrite acc) t)
-         | _ -> map_children (rewrite acc) t)
-    | t -> map_children (rewrite acc) t
+                  Case (test, [under no (fun _ -> rewrite self acc b);
+                               under yes (fun _ -> rewrite self acc a)])
+              | _ -> map_children (rewrite self acc) t)
+         | _ -> map_children (rewrite self acc) t)
+    | t -> map_children (rewrite self acc) t
+    in
+    return_join ~uses ~self ~boolean:(fun c -> view c = Var acc || is_bool c) mapped
   in
   let rec go zs t =
     let zs = match t with
@@ -463,7 +511,7 @@ let bool_folds ~is_z ~is_bool ~uses ~spine ~is_if term =
                    | Some (self, _, fn, rebuild) when unique self ->
                        (match view fn with
                         | Lambda (acc, b) when unique acc && closed self acc b ->
-                            let step = rebuild (lambda fn (rewrite acc b)) in
+                            let step = rebuild (lambda fn (rewrite self acc b)) in
                             let fix = under fix (fun _ -> Apply (z, step)) in
                             Apply (under arg1 (fun _ -> Apply (fix, xs)), seed)
                         | _ -> t)

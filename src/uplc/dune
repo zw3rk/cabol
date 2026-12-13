@@ -20,6 +20,7 @@
   compact
   optimize
   share_post_factor
+  size_rescue
   cse
   validator
   structural_validator))

@@ -7083,4 +7083,8 @@ let optimize_at_level ?(data_roundtrips = false) level term =
       |> note_uplc_pass "o2-constfold"
       |> eliminate_dead_bindings_fixpoint
       |> note_uplc_pass "o2-deadbind2"
-  | Cabol_common.Optimization_level.O3 -> optimize_o3_term ~data_roundtrips ~factor:true term
+  | Cabol_common.Optimization_level.O3 ->
+      optimize_o3_term ~data_roundtrips ~factor:true term
+      |> gate "size-rescue" (fun t ->
+          Cabol_common.Phase_timings.with_pass ~round:0 "size-rescue"
+            (fun () -> Size_rescue.shrink ~fits:depth_fits t))

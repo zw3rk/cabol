@@ -234,6 +234,57 @@ let bool_folds _ =
   ignore (both rewrite None (fold (mk_bool false) (mk_integer 1)));
   ignore (both rewrite None (fold (mk_integer 1) (mk_bool true)))
 
+let dominated_width _ =
+  let length n width =
+    op EqualsInteger (Apply (Builtin LengthOfByteString, var n)) (mk_integer width) in
+  let guard n body = Case (length n 3, [Error;body]) in
+  let bs s = Constant (ByteString (Bytes.of_string s)) in
+  let t x = bind 1 x @@ guard 1 (guard 1
+    (Case (length 1 2, [mk_integer 7; Error]))) in
+  let good = bs "abc" in
+  assert_equal (bind 1 good (guard 1 (mk_integer 7)))
+    (both C.projections (Some 7) (t good));
+  ignore (both C.projections None (t (bs "aa")));
+  ignore (both C.projections None (t (mk_integer 3)));
+  ignore (both C.projections None
+    (bind 1 good (guard 1 (bind 1 (bs "aa") (guard 1 (mk_integer 7))))));
+  ignore (both C.projections None
+    (bind 1 (bs "aa") (Case (length 1 3, [guard 1 (mk_integer 7); Error]))))
+
+
+let size_rescue _ =
+  let bytes t =
+    match Cabol_uplc.Flat_encode.encode_program (1,1,0) t with
+    | None -> assert_failure "expected closed named term"
+    | Some b -> Bytes.length b
+  in
+  let shrink = Cabol_uplc.Size_rescue.shrink ~fits:(fun _ -> true) in
+  let blob = Constant (ByteString (Bytes.make 8500 'x')) in
+  let copy a b =
+    bind a blob (op SubtractInteger (var b)
+      (Apply (Builtin LengthOfByteString, var a))) in
+  let choose i =
+    bind 20001 (mk_integer 8504) @@ bind 20002 (mk_integer 8507) @@
+    Case (mk_integer i, [copy 20003 20001; copy 20004 20002]) in
+  List.iter (fun (i,expected) ->
+    let input = choose i in
+    let output = both shrink expected input in
+    assert_bool "large input" (bytes input >= 16384);
+    assert_bool "fits after outlining" (bytes output < 16384);
+    assert_bool "depth veto"
+      (Cabol_uplc.Size_rescue.shrink ~fits:(fun _ -> false) input == input);
+    assert_bool "small input unchanged" (shrink output == output)
+  ) [0,Some 4; 1,Some 7; 2,None];
+  (* Both bad decodes are closed. A strict outer let would reject the
+     unselected good arm. A missing Force would accept the bad arms. *)
+  let bad = Apply (Builtin UnIData, Constant (Data (B (Bytes.make 8500 'x')))) in
+  List.iter (fun (i,result) ->
+    let input = Case (mk_integer i, [mk_integer 99; bad; bad]) in
+    assert_bool "share guarded decode"
+      (bytes (both shrink result input) < 16384)
+  ) [0,Some 99; 1,None; 2,None]
+
+
 let coins _ =
   let ada = B Bytes.empty in
   let token = Bytes.of_string "x" in
@@ -264,6 +315,8 @@ let () = run_test_tt_main ("compact" >::: [
   "boolean decoder" >:: decoder_bool;
   "exact spine" >:: exact_spine;
   "coins" >:: coins;
+  "dominated byte width" >:: dominated_width;
+  "large script sharing" >:: size_rescue;
   "prelude" >:: tuple;
   "mixed tuple" >:: mixed_tuple;
   "recursion" >:: recursion;
