@@ -6616,8 +6616,10 @@ let apply_sunk_binds cx sp arm_nd inner =
 (** Selected indices are strictly increasing. A one-arm cons case both
     requires the selected cell and returns the suffix for the next skip.
     No later field is inspected until the current match has succeeded.
-    Keep the explicit projections on the labelled path. *)
-let bind_txinfo_fields_incremental cx sp idxs body =
+    A single immediately unwrapped list has no suffix consumer, and
+    headList can feed unListData directly without two lambda binders.
+    Keep the explicit projections on the labelled path too. *)
+let bind_txinfo_fields_incremental cx sp ~single_list idxs body =
   let advance cur delta next =
     if delta <= 0 then next cur
     else if delta = 1 then
@@ -6636,7 +6638,7 @@ let bind_txinfo_fields_incremental cx sp idxs body =
     | [] -> body
     | idx :: rest ->
         advance cur (idx - cur_idx) (fun lst ->
-            if cx.debug_labels then
+            if cx.debug_labels || single_list then
               bind_prim cx sp C.PHeadList [ B.var sp lst ]
                 (tx_field_var idx) (fun _ -> go lst idx rest)
             else
@@ -6938,17 +6940,15 @@ let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body
   if nd.n_mintflat then
     wrap (fun inner -> bind_mint_flat cx sp (fun () -> inner));
   (* Unlisted loop collections (need their tx fields). *)
-  let maybe_list flag idx name =
+  let lists =
+    [ nd.n_certs, 5, "cir_certs"; nd.n_props, 13, "cir_proposals";
+      nd.n_signatories, 8, "cir_signatories"; nd.n_refinputs, 1, "cir_refinputs";
+      nd.n_outputs, 2, "cir_outputs"; nd.n_inputs, 0, "cir_inputs" ]
+  in
+  List.iter (fun (flag, idx, name) ->
     if flag then
       wrap (fun inner ->
-          bind_list_of cx sp (tx_field_var idx) name (fun () -> inner))
-  in
-  maybe_list nd.n_certs 5 "cir_certs";
-  maybe_list nd.n_props 13 "cir_proposals";
-  maybe_list nd.n_signatories 8 "cir_signatories";
-  maybe_list nd.n_refinputs 1 "cir_refinputs";
-  maybe_list nd.n_outputs 2 "cir_outputs";
-  maybe_list nd.n_inputs 0 "cir_inputs";
+          bind_list_of cx sp (tx_field_var idx) name (fun () -> inner))) lists;
   (* Normalized validity-range bounds (need cir_tx_7), bound once. *)
   (if nd.n_lo || nd.n_hi then
      wrap (fun inner -> bind_range_sides cx sp nd.n_lo nd.n_hi inner));
@@ -6957,8 +6957,11 @@ let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body
      | None -> fields_of_needs nd_all
      | Some plan -> List.sort_uniq compare
          (List.map fst plan.tx_fields @ fields_of_needs nd_all) in
+   let single_list = match idxs with
+     | [i] -> List.exists (fun (needed, j, _) -> needed && i = j) lists
+     | _ -> false in
    if idxs <> [] then
-     wrap (fun inner -> bind_txinfo_fields_incremental cx sp idxs inner));
+     wrap (fun inner -> bind_txinfo_fields_incremental cx sp ~single_list idxs inner));
   (* TxInfo split (needs txinfo). *)
   if need_tx then
     wrap (fun inner ->
