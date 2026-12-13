@@ -3000,7 +3000,7 @@ let fixed_occurs_check (sp : IR.span) (desc : data_description)
          sp)
   | _ -> e
 
-let rec project_expr (sp : IR.span) (base_ty : IR.ty)
+let rec project_expr ?(check_tables = true) (sp : IR.span) (base_ty : IR.ty)
     (base_desc : data_description option) (rel : string list)
     (result_ty : IR.ty) (loc : Ast.loc) (subs : IR.expr list) (e : IR.expr) :
     IR.expr * IR.expr list =
@@ -3033,7 +3033,7 @@ let rec project_expr (sp : IR.span) (base_ty : IR.ty)
                match find_field seg with
                | Some (idx, ft) ->
                    let proj = IR.EProject (e, idx, sp) in
-                   project_expr sp ft child_desc rest result_ty loc subs proj
+                   project_expr ~check_tables sp ft child_desc rest result_ty loc subs proj
                | None ->
                    fallback loc (Printf.sprintf "field %s not in record type" seg))))
       | IR.TOption { elem; _ } ->
@@ -3042,15 +3042,15 @@ let rec project_expr (sp : IR.span) (base_ty : IR.ty)
             with_option sp result_ty e elem "CBL-CIR: absent optional datum field"
               (fun v ->
                 let x, r =
-                  project_expr sp elem base_desc rel result_ty loc subs v
+                  project_expr ~check_tables sp elem base_desc rel result_ty loc subs v
                 in
                 rem := r; x)
           in
           (e2, !rem)
       | IR.TList et -> (
           let e = match base_desc with
-            | Some d -> fixed_occurs_check sp d base_ty e
-            | None -> e in
+            | Some d when check_tables -> fixed_occurs_check sp d base_ty e
+            | _ -> e in
           match subs with
           | [] -> fallback loc "field projection through a list"
           | k :: tl ->
@@ -3066,7 +3066,7 @@ let rec project_expr (sp : IR.span) (base_ty : IR.ty)
                     (* the element is taken; [seg] itself still has to
                        be projected into it *)
                     let x, r =
-                      project_expr sp et base_desc (seg :: rest) result_ty loc tl v
+                      project_expr ~check_tables sp et base_desc (seg :: rest) result_ty loc tl v
                     in
                     rem := r; x)
               in
@@ -3495,7 +3495,13 @@ let linkage_value ~qualified ~subs (env : env) (path : string list)
         in
         let base = logical_payload sp ctx.datum_shape_ty ctx.datum_ty unwrapped in
         let e0, rem =
-          project_expr sp ctx.datum_ty ctx.datum_desc rel ty loc subs base
+          (* The declared datum schema descends into a tagged group
+             or a static table. A plain linkage group projects only
+             the row addressed by the program. Its index is checked
+             below even when there is no whole-table schema check. *)
+          let check_tables = Option.fold ~none:false ~some:(scope_recurses_d true)
+              ctx.datum_desc in
+          project_expr ~check_tables sp ctx.datum_ty ctx.datum_desc rel ty loc subs base
         in
         ( { oexpr = fixed_occurs_check sp desc ty e0; oty = ty; oscale = sc },
           rem )

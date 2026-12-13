@@ -1847,7 +1847,7 @@ let test_occurs_leaf_bare_refusal ~budget_name ~budget _ =
         Printf.sprintf "REFUSAL: %s.cabol:%d:%d: %s" label line col
           occurs_leaf_bare_message
       in
-      assert_equal ~msg:(label ^ ": refusal") want verdict)
+      assert_equal ~printer:Fun.id ~msg:(label ^ ": refusal") want verdict)
     levels
 
 (** Lane 68 r2: VARYING MAP loops inside shared PERFORM paragraphs.

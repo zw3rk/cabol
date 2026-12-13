@@ -530,12 +530,44 @@ let refuse_88 env loc cond_name var_name =
 
 (* ---------- conditions and arithmetic ---------- *)
 
+(* LENGTH OF the table itself is a count. A subordinate LINKAGE
+   item needs a row before its value has a length. *)
+let check_length env loc id =
+  if not (is_exempt env id || is_bound env id) then
+    match Field_resolver.find_field_hierarchical env.linkage_records
+            env.linkage_params id with
+    | None -> ()
+    | Some result ->
+        match Option.map List.rev (linkage_result_chain env id result) with
+        | Some (leaf :: parents) when mark_of_desc leaf = None ->
+            (match List.find_map mark_of_desc parents with
+             | None -> ()
+             | Some (name, count) ->
+                 let table = match count with
+                   | Some n -> Printf.sprintf "table %s (OCCURS %d TIMES)" name n
+                   | None -> Printf.sprintf "variable-length table %s (OCCURS DYNAMIC)" name in
+                 let rec pic_leaf children =
+                   List.find_map (fun child -> match child.node with
+                     | DataDescription d when d.picture <> None -> Some d.name
+                     | DataDescription d -> pic_leaf d.subordinates
+                     | ConditionName _ -> None) children in
+                 let group, hint =
+                   if List.exists (fun child -> match child.node with
+                     | DataDescription _ -> true | ConditionName _ -> false) leaf.subordinates then
+                     "a group", (match pic_leaf leaf.subordinates with
+                       | Some field -> Printf.sprintf "use a subscripted PIC leaf, e.g. %s(1)" field
+                       | None -> "subscript the table to a PIC leaf")
+                   else "an", Printf.sprintf "use a subscript, e.g. %s(1)" id in
+                 Error.raise (Error.StringRule (loc, "CBL-81",
+                   Printf.sprintf "%s is %s element of the %s; %s" id group table hint)))
+        | _ -> ()
+
 let rec arith env loc = function
   | AEOperand op -> refuse_operand env loc op
   | AEBinary (l, _, r) ->
       arith env l.loc l.node;
       arith env r.loc r.node
-  | AELengthOf _ -> ()
+  | AELengthOf id -> check_length env loc id
 
 and cond env loc ~suppress88 = function
   | CondCompare (l, _, r) ->
