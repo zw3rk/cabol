@@ -116,6 +116,7 @@ type ctx = {
   prog : IR.program;
   mutable counter : int;
   strict_lengths : bool;
+  compact_guards : bool;
   debug_labels : bool;
       (** Emit a [trace "<msg> @file:line"] before each error term (for the
           discriminating-reject battery; never in deployable output). *)
@@ -148,10 +149,11 @@ type ctx = {
           (cycle guard; newest first). *)
 }
 
-let mk_ctx ?(debug_labels = false) prog =
+let mk_ctx ?(debug_labels = false) ~compact_guards prog =
   {
     prog;
     counter = 0;
+    compact_guards = compact_guards && not debug_labels;
     strict_lengths =
       (match prog.IR.check_policy with
       | IR.Strict_lengths -> true
@@ -1870,17 +1872,25 @@ let split_constr cx sp (d : C.term) want err_msg next =
   let tagv = fresh cx "tag" in
   let k_fields = fresh cx "kflds" in
   let fields = fresh cx "fields" in
-  let eq = fresh cx "eq" in
+  let checked fields_body =
+    (* Integer Case on a zero tag fails closed for every other index. *)
+    if cx.compact_guards && want = 0 then B.case_ sp (B.var sp tagv) [fields_body]
+    else bind_prim cx sp C.PEq [ B.var sp tagv; B.int sp want ] (fresh cx "eq")
+      (fun eq -> B.if_ sp (B.var sp eq) fields_body (cerr cx sp err_msg))
+  in
   B.letcont sp k_pair [ pair ]
     (B.letcont sp k_tag [ tagv ]
-       (bind_prim cx sp C.PEq [ B.var sp tagv; B.int sp want ] eq
-          (fun _ ->
-            B.if_ sp (B.var sp eq)
-              (B.letcont sp k_fields [ fields ] (next fields)
-                 (B.prim sp C.PSndPair [ B.var sp pair ] k_fields))
-              (cerr cx sp err_msg)))
+       (checked (B.letcont sp k_fields [ fields ] (next fields)
+                   (B.prim sp C.PSndPair [ B.var sp pair ] k_fields)))
        (B.prim sp C.PFstPair [ B.var sp pair ] k_tag))
     (B.prim sp C.PUnConstrData [ d ] k_pair)
+
+(* A list Case selects branch 0 on cons and branch 1 on nil. The cons
+   branch aborts before either argument can reach the accepting body. *)
+let require_empty cx sp cur msg next =
+  if cx.compact_guards then B.case_ sp (B.var sp cur) [cerr cx sp msg; next]
+  else bind_prim cx sp C.PNullList [ B.var sp cur ] (fresh cx "isnull")
+    (fun z -> B.if_ sp (B.var sp z) next (cerr cx sp msg))
 
 (** Raw (unlocated) CPS lambda scaffolding — see [bind_shared_fns]. *)
 let lam_wrap params body =
@@ -1898,11 +1908,7 @@ let take_fields cx sp lst n exact next =
   let rec go cur i acc =
     if i = n then
       if exact then
-        bind_prim cx sp C.PNullList [ B.var sp cur ] (fresh cx "isnull")
-          (fun is_null ->
-            B.if_ sp (B.var sp is_null)
-              (next (List.rev acc))
-              (cerr cx sp "cir: exact arity mismatch (non-null tail)"))
+        require_empty cx sp cur "cir: exact arity mismatch (non-null tail)" (next (List.rev acc))
       else next (List.rev acc)
     else if not cx.debug_labels then
       (* Pillar 1E: one 1-arm list [Case] per cell (empty fails). *)
@@ -1949,8 +1955,7 @@ let check_arity cx sp lst n exact err_msg next =
   if exact then
     let rec go cur i =
       if i = n then
-        bind_prim cx sp C.PNullList [ B.var sp cur ] (fresh cx "isnull")
-          (fun z -> B.if_ sp (B.var sp z) (next ()) (cerr cx sp err_msg))
+        require_empty cx sp cur err_msg (next ())
       else
         bind_prim cx sp C.PTailList [ B.var sp cur ] (fresh cx "tl")
           (fun tl -> go tl (i + 1))
@@ -7081,7 +7086,9 @@ let lower_with_locs ?debug_labels ?cabol_checks ?(context_free = false) prog =
   | Error ds -> Error ds
   | Ok () -> (
       try
-        let cx = mk_ctx ?debug_labels prog in
+        let compact_guards = Option.fold ~none:false
+          ~some:(fun (p : Checks.t) -> p.d2) cabol_checks in
+        let cx = mk_ctx ?debug_labels ~compact_guards prog in
         let nd = compute_needs prog in
         let sp0 : D.loc =
           {
