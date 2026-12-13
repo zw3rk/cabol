@@ -56,6 +56,7 @@ from __future__ import annotations
 import argparse
 import collections
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -313,7 +314,8 @@ def check_flat_size(gate, pluc, uplc, where, limit, timeout):
 
 def compare_program(gate, cli, pluc, workdir, tag, source, cases, levels,
                     params, compile_timeout, eval_timeout,
-                    fallback_is_error=False, supported_only=False, max_flat_bytes=None):
+                    fallback_is_error=False, supported_only=False, max_flat_bytes=None,
+                    legacy_cli=None):
     """cases: list of (case_id, arg, oracle_verdict).
 
     fallback_is_error (bench): a cardano-ir fallback is a missing
@@ -329,7 +331,8 @@ def compare_program(gate, cli, pluc, workdir, tag, source, cases, levels,
         for route in ("cardano-ir", "legacy-cps"):
             uplc = Path(workdir) / f"{where0}.{route}.uplc"
             uplc.parent.mkdir(parents=True, exist_ok=True)
-            cls, first = compile_route(cli, route, level, source, uplc,
+            compiler = legacy_cli if route == "legacy-cps" and legacy_cli else cli
+            cls, first = compile_route(compiler, route, level, source, uplc,
                                        params, compile_timeout)
             compiled[route] = (cls, uplc, first)
             if cls == "compile_fallback":
@@ -420,7 +423,7 @@ def section_bench(gate, cli, pluc, workdir, args):
         compare_program(local, cli, pluc, unit_dir, f"bench:{wl}", source,
                         cases, args.levels_bench, None,
                         args.compile_timeout, args.eval_timeout,
-                        fallback_is_error=True)
+                        fallback_is_error=True, legacy_cli=args.legacy_cabol)
         return wl, local
 
     _run_units(gate, workloads, process, getattr(args, "jobs", 1), "bench")
@@ -462,7 +465,8 @@ def section_corpus(gate, cli, pluc, workdir, args):
                         args.levels_corpus, R.params_sidecar(uid),
                         args.compile_timeout, args.eval_timeout,
                         supported_only=args.supported_only,
-                        max_flat_bytes=args.max_cir_flat_bytes)
+                        max_flat_bytes=args.max_cir_flat_bytes,
+                        legacy_cli=args.legacy_cabol)
         return uid, local
 
     _run_units(gate, corpus_units(args), process,
@@ -491,7 +495,8 @@ def section_contracts(gate, cli, pluc, workdir, args):
             for route in ("legacy-cps", "cardano-ir"):
                 uplc = (Path(workdir) /
                         f"contracts-{idx}-{level}.{route}.uplc")
-                cls, first = compile_route(cli, route, level, source, uplc,
+                compiler = args.legacy_cabol if route == "legacy-cps" else cli
+                cls, first = compile_route(compiler, route, level, source, uplc,
                                            None, args.compile_timeout)
                 res[route] = cls
                 if cls == "compile_fallback":
@@ -618,6 +623,23 @@ def self_test():
         "#!/usr/bin/env python3\n"
         "print('(program 1.0.0 (con unit ()))')\n")
     fake_pluc.chmod(0o755)
+    # Neither executable can compile the other route. In particular a
+    # future candidate without the legacy backend must still be testable.
+    split = {}
+    for route in ("cardano-ir", "legacy-cps"):
+        exe = tmp / route
+        exe.write_text(fake_cli.read_text().replace(
+            "args = sys.argv[1:]", "args = sys.argv[1:]\n"
+            f"if '--backend={route}' not in args: sys.exit(1)"))
+        exe.chmod(0o755)
+        split[route] = str(exe)
+    split_gate = Gate()
+    compare_program(split_gate, split["cardano-ir"], str(fake_pluc), tmp,
+                    "bench:split", tmp / "example.cabol",
+                    [("ok", "(con integer 1)", "ACCEPT")], ["O3"], None,
+                    10, 10, legacy_cli=split["legacy-cps"])
+    check("separate-compilers", (split_gate.compared, split_gate.failures), (1, []))
+
     fb_src = tmp / "fallback.cabol"
     fb_src.write_text("(source)")
     corpus_g = Gate()
@@ -680,6 +702,7 @@ def self_test():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cabol", default=None, help="CABOL CLI executable")
+    ap.add_argument("--legacy-cabol", help="separate reference executable for legacy-cps")
     ap.add_argument("--pluc", default=None)
     ap.add_argument("--section", action="append",
                     choices=["bench", "corpus", "contracts"],
@@ -721,6 +744,13 @@ def main():
 
     try:
         cli = resolve_cli(args.cabol)
+        if args.legacy_cabol is None:
+            args.legacy_cabol = cli
+        else:
+            if not args.legacy_cabol:
+                raise ValueError("empty --legacy-cabol")
+            args.legacy_cabol = _explicit_candidate(
+                str(Path(args.legacy_cabol).absolute()), "legacy CABOL CLI")
         pluc = resolve_pluc(args.pluc)
     except ValueError as e:
         print(f"[cabol-cir-parity] FAIL {e}")
@@ -735,6 +765,12 @@ def main():
         print("[cabol-cir-parity] FAIL need pinned pluc (--pluc/CABOL_PLUC/"
               "approved PATH)")
         return 2
+
+    compilers = {}
+    for route, exe in (("cardano-ir", cli), ("legacy-cps", args.legacy_cabol)):
+        digest = hashlib.sha256(Path(exe).read_bytes()).hexdigest()
+        compilers[route] = {"path": str(Path(exe).absolute()), "sha256": digest}
+        print(f"[cabol-cir-parity] {route}={exe} sha256={digest}", flush=True)
 
     explicit_workdir = args.workdir is not None
     tmp_ctx = None
@@ -763,7 +799,8 @@ def main():
               f"workdir={run_dir} jobs={args.jobs}")
         if args.json_out:
             Path(args.json_out).write_text(json.dumps(
-                {"compared": gate.compared, "counts": dict(gate.counts),
+                {"compilers": compilers, "compared": gate.compared,
+                 "counts": dict(gate.counts),
                  "absent": gate.absent,
                  "fallback_units": gate.fallback_units,
                  "section_compared": section_compared,

@@ -218,6 +218,8 @@ def self_test():
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cabol", default=None)
+    ap.add_argument("--legacy-cabol", type=Path,
+                    help="separate reference executable for legacy-cps")
     ap.add_argument("--pluc", default=None)
     ap.add_argument("--source", default=str(DEFAULT_SOURCE))
     ap.add_argument("--opt", default="O3")
@@ -232,6 +234,8 @@ def main(argv=None):
     if args.self_test:
         return self_test()
     cabol = resolve_explicit(args.cabol, "cabol") or default_cabol()
+    legacy = (resolve_explicit(args.legacy_cabol, "legacy CABOL CLI").absolute()
+              if args.legacy_cabol is not None else cabol)
     pluc = default_pluc(args.pluc)
     source = Path(args.source)
     if args.check_budget and (source.resolve() != DEFAULT_SOURCE.resolve()
@@ -245,7 +249,8 @@ def main(argv=None):
     arg = first_bid_arg()
     rows = {}
     for backend in BACKENDS:
-        rows[backend] = measure_backend(cabol, pluc, source, backend,
+        compiler = legacy if backend == "legacy-cps" else cabol
+        rows[backend] = measure_backend(compiler, pluc, source, backend,
                                         args.opt, work, arg, args.timeout)
     attrs = {}
     if not args.no_attribute:
@@ -255,7 +260,8 @@ def main(argv=None):
             if uplc.is_file():
                 attrs[backend] = attribute(uplc, mp if mp.is_file() else None,
                                            arg, pluc, args.timeout, work, backend)
-    print(f"# cabol={cabol} pluc={pluc} source={source} opt={args.opt} work={work}")
+    print(f"# cabol={cabol} legacy-cabol={legacy} pluc={pluc} "
+          f"source={source} opt={args.opt} work={work}")
     for backend in BACKENDS:
         r = rows[backend]
         print(f"## {backend} rc={r['compile_rc']} cpu={r.get('cpu')} mem={r.get('mem')} "
@@ -280,7 +286,8 @@ def main(argv=None):
     for backend, a in attrs.items():
         print(f"## attribution {backend} rc={a.get('rc')}")
         print(a.get("table") or a.get("skipped") or a.get("stderr", ""))
-    payload = {"cabol": str(cabol), "pluc": str(pluc), "source": str(source),
+    payload = {"cabol": str(cabol), "legacy_cabol": str(legacy),
+               "pluc": str(pluc), "source": str(source),
                "opt": args.opt, "rows": rows, "attribution": attrs}
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(payload, indent=1, default=str))

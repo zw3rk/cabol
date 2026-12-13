@@ -97,6 +97,18 @@ For instance, the CU-229 sidecar binds `FORESTRY-ROOT` to the empty tree.
 Run `python3 scripts/test/test_cir_forestry.py` to check the two-leaf root
 separately. Use the intended root when compiling a different deployment.
 
+To compare a candidate against a saved compiler, use `--legacy-cabol`
+with either the parity runner or the auction profiler. Only the reference
+executable receives `--backend=legacy-cps`. The candidate receives
+`--backend=cardano-ir`. Without the option both routes use the candidate.
+The parity JSON records both executable paths and SHA-256 digests.
+
+```bash
+python3 scripts/test/test_cabol_cir_parity.py --section bench \
+  --cabol _build/default/src/cabol.exe --legacy-cabol /path/to/saved/cabol \
+  --json-out /tmp/cabol-comparison.json
+```
+
 To measure the V3 benchmark auction's first bid on both routes, run
 
 ```bash
