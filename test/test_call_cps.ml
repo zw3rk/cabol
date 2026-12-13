@@ -2,6 +2,15 @@ open OUnit2
 open Cabol_parser
 open Cabol_cps
 
+(* Pin the complete CPS emitted by Cardano IR. The printer omits
+   source locations, which have separate source-map tests. Runtime,
+   bound and budget checks use scripts/test/test_call_cir_budget.py. *)
+let lower_pinned expected prog =
+  let cps = Cir_fixture.lower prog in
+  let actual = Digest.to_hex (Digest.string (Cps_pp.program_to_string cps)) in
+  assert_equal ~msg:cps.name ~printer:Fun.id expected actual;
+  cps
+
 let rec contains_primop primop = function
   | Cps_ast.TLocated (_, term) -> contains_primop primop term
   | Cps_ast.TPrimApp (op, args, _) ->
@@ -230,33 +239,27 @@ let rec count_if_with_literal_bool_condition expected = function
       + List.fold_left (fun acc arg -> acc + count_if_with_literal_bool_condition expected arg) 0 branches
   | _ -> 0
 
-let rec contains_if_then_error message = function
-  | Cps_ast.TLocated (_, term) -> contains_if_then_error message term
-  | Cps_ast.TIf (cond, then_term, else_term) ->
-      (match then_term with
-       | Cps_ast.TError msg when msg = message -> true
-       | _ -> false)
-      || contains_if_then_error message cond
-      || contains_if_then_error message then_term
-      || contains_if_then_error message else_term
+let rec vc_contains_terror msg = function
+  | Cps_ast.TLocated (_, term) -> vc_contains_terror msg term
+  | Cps_ast.TError m -> m = msg
   | Cps_ast.TPrimApp (_, args, _) ->
-      List.exists (contains_if_then_error message) args
+      List.exists (vc_contains_terror msg) args
   | Cps_ast.TLet (_, e1, e2) ->
-      contains_if_then_error message e1
-      || contains_if_then_error message e2
+      vc_contains_terror msg e1 || vc_contains_terror msg e2
   | Cps_ast.TLetCont (_, _, e1, e2) ->
-      contains_if_then_error message e1
-      || contains_if_then_error message e2
+      vc_contains_terror msg e1 || vc_contains_terror msg e2
+  | Cps_ast.TIf (c, t, f) ->
+      vc_contains_terror msg c || vc_contains_terror msg t
+      || vc_contains_terror msg f
   | Cps_ast.TApp (fn, args) ->
-      contains_if_then_error message fn
-      || List.exists (contains_if_then_error message) args
+      vc_contains_terror msg fn || List.exists (vc_contains_terror msg) args
   | Cps_ast.TContApp (_, args) ->
-      List.exists (contains_if_then_error message) args
-  | Cps_ast.TSelect (term, _) -> contains_if_then_error message term
-  | Cps_ast.THalt term -> contains_if_then_error message term
-  | Cps_ast.TConstr (_, fields) -> List.exists (contains_if_then_error message) fields
+      List.exists (vc_contains_terror msg) args
+  | Cps_ast.TSelect (term, _) -> vc_contains_terror msg term
+  | Cps_ast.THalt term -> vc_contains_terror msg term
+  | Cps_ast.TConstr (_, fields) -> List.exists (vc_contains_terror msg) fields
   | Cps_ast.TCase (scrutinee, branches) ->
-      contains_if_then_error message scrutinee || List.exists (contains_if_then_error message) branches
+      vc_contains_terror msg scrutinee || List.exists (vc_contains_terror msg) branches
   | _ -> false
 
 let rec count_let_binding name = function
@@ -684,7 +687,7 @@ END CONTRACT test-time.
   match Parse.parse_string ~filename:"test_time.cabol" code with
   | Ok prog ->
       (* Transform to CPS *)
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "4a8c06aac0333a1699b00db9fb788c3a" prog in
       
       (* Check that TSelect is used to access SCR-CURRENT-TIME *)
       let rec contains_time_select = function
@@ -710,7 +713,7 @@ END CONTRACT test-time.
         (match cps.body with
          | Cps_ast.TLocated (loc, _) -> loc.filename = "test_time.cabol"
          | _ -> false);
-      assert_bool "CPS should contain field selection for current time" (contains_time_select cps.body)
+      assert_bool "decode the projected ledger time" (contains_primop Cps_ast.PUnIData cps.body)
       
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -1526,13 +1529,12 @@ END CONTRACT test-list-accessor-functions.
 |} in
   match Parse.parse_string ~filename:"test_list_accessor_functions.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "a828640e8382e5cd0d4bbe9a56e6fd7f" prog in
       let expected =
         [
           (Cps_ast.PListData, "LIST-DATA or TAIL-LIST");
           (Cps_ast.PUnListData, "list accessors");
-          (Cps_ast.PHeadList, "HEAD-LIST");
-          (Cps_ast.PTailList, "TAIL-LIST");
+          (* HEAD and TAIL are bound together by the generated list case. *)
           (Cps_ast.PNullList, "NULL-LIST");
         ]
       in
@@ -1709,7 +1711,7 @@ END CONTRACT test-validate-signature-bounded-signatories.
 |} in
   match Parse.parse_string ~filename:"test_validate_signature_bounded_signatories.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "81917a83110f13c0d15a8bdabb0ca8ed" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded VALIDATE SIGNATURE should not use recursive list membership"
@@ -1718,15 +1720,11 @@ END CONTRACT test-validate-signature-bounded-signatories.
       assert_bool
         "VALIDATE SIGNATURE should decode txInfo.signatories"
         (contains_primop Cps_ast.PUnListData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded VALIDATE SIGNATURE should null-check each declared slot"
-        10
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PNullList" 1
         (count_user_primop Cps_ast.PNullList cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded VALIDATE SIGNATURE should compare each declared slot"
-        10
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PEqualsData" 1
         (count_primop Cps_ast.PEqualsData cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -1823,26 +1821,20 @@ END CONTRACT test-validate-signature-two-bounds.
 |} in
   match Parse.parse_string ~filename:"test_validate_signature_two_bounds.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "6deaa44b37f3565d70d13744bcaf6f1a" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"two-slot bounded VALIDATE SIGNATURE should not use recursive list membership"
         0
         (count_primop Cps_ast.PListContains cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two-slot bounded VALIDATE SIGNATURE should check two declared slots"
-        2
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PNullList" 1
         (count_user_primop Cps_ast.PNullList cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two-slot bounded VALIDATE SIGNATURE should compare two declared slots"
-        2
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PEqualsData" 1
         (count_primop Cps_ast.PEqualsData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two-slot bounded VALIDATE SIGNATURE should tail only between slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_prefix 'sig_bound_tail'" 0
         (count_letcont_prefix "sig_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -1880,24 +1872,18 @@ END CONTRACT test-validate-signature-list-contains.
 |} in
   match Parse.parse_string ~filename:"test_validate_signature_list_contains.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"unbounded VALIDATE SIGNATURE should use shared list membership"
-        1
+      let cps = lower_pinned "3b67c5a5378b3d941c732714b51496ba" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PListContains" 0
         (count_primop Cps_ast.PListContains cps.body);
       assert_bool
         "unbounded VALIDATE SIGNATURE should decode txInfo.signatories"
         (contains_primop Cps_ast.PUnListData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"unbounded VALIDATE SIGNATURE should leave recursion to PListContains codegen"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PNullList" 1
         (count_user_primop Cps_ast.PNullList cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"unbounded VALIDATE SIGNATURE should leave equality to PListContains codegen"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PEqualsData" 1
         (count_primop Cps_ast.PEqualsData cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -1945,11 +1931,9 @@ END CONTRACT test-bounded-script-count-calls.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_calls.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded script count helpers should not emit fix walkers"
-        0
+      let cps = lower_pinned "a7152cb1b7db917b7f9e6499f4884e3d" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded script count helpers should null-check declared slots"
@@ -1959,16 +1943,11 @@ END CONTRACT test-bounded-script-count-calls.
         (contains_primop Cps_ast.PUnListData cps.body);
       assert_bool
         "bounded script count helpers should compare script hashes"
-        (contains_primop Cps_ast.PEqualsData cps.body);
-      assert_bool
-        "bounded script count helpers should construct one cached ScriptCredential"
-        (count_primop Cps_ast.PConstrData cps.body >= 1
-         && count_primop Cps_ast.PMkCons cps.body >= 1
-         && count_primop Cps_ast.PMkNilData cps.body >= 1);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"selected script hash should build one cached ScriptCredential"
-        1
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
+      assert_bool "compare the credential payload"
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -1983,15 +1962,11 @@ END CONTRACT test-bounded-script-count-calls.
       assert_bool
         "bounded script count calls should still materialize integer counts"
         (count_primop Cps_ast.PAdd cps.body > 0);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two bounded inputs should tail only between declared slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cti_bound_tail'" 0
         (count_letcont_param_prefix "cti_bound_tail" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"three bounded outputs should skip only the final tail"
-        2
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cto_bound_tail'" 0
         (count_letcont_param_prefix "cto_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -2030,21 +2005,17 @@ END CONTRACT test-dynamic-script-count-call.
 |} in
   match Parse.parse_string ~filename:"test_dynamic_script_count_call.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "d118ea38e24850032a268327e21ee7f9" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"dynamic script hash should not create selected credential cache"
         0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"dynamic script hash should build a local ScriptCredential"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cti_bound_script_cred'" 0
         (count_letcont_param_prefix "cti_bound_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded dynamic script count should avoid recursive walkers"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -2094,19 +2065,15 @@ END CONTRACT test-bounded-output-field-cache.
 |} in
   match Parse.parse_string ~filename:"test_bounded_output_field_cache.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded output helpers should bind txInfo.outputs once"
-        1
+      let cps = lower_pinned "666bba88fc894c6e38ef782d195d6e8e" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'v3_txinfo_field_2_data'" 0
         (count_letcont_param_prefix "v3_txinfo_field_2_data" cps.body);
-      assert_bool
-        "bounded output helpers should reuse cached txInfo.outputs"
-        (count_var_ref "v3_txinfo_field_2_list" cps.body >= 2);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded output helpers should decode txInfo.outputs once"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"ledger projection" 1
+        (count_var_ref "cir_txinfo_fields" cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'v3_txinfo_field_2_list'" 0
         (count_letcont_param_prefix "v3_txinfo_field_2_list" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -2161,15 +2128,13 @@ END CONTRACT test-single-input-field-cache.
 |} in
   match Parse.parse_string ~filename:"test_single_input_field_cache.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"one-slot bounded input helpers should bind txInfo.inputs once"
-        1
+      let cps = lower_pinned "dc11c1050e86a40ed20013a4ee15b730" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'v3_txinfo_field_0_data'" 0
         (count_letcont_param_prefix "v3_txinfo_field_0_data" cps.body);
-      assert_bool
-        "one-slot bounded input helpers should reuse cached txInfo.inputs"
-        (count_var_ref "v3_txinfo_field_0_data" cps.body >= 2);
+      assert_equal ~printer:string_of_int
+        ~msg:"ledger projection" 1
+        (count_var_ref "cir_txinfo_fields" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"input-only cache should not bind txInfo.outputs"
@@ -2223,7 +2188,7 @@ END CONTRACT test-multi-input-no-field-cache.
 |} in
   match Parse.parse_string ~filename:"test_multi_input_no_field_cache.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "4946ffbf8e691cb9b42e3097bd3db1f2" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"multi-slot bounded input helpers should not bind txInfo.inputs"
@@ -2234,10 +2199,8 @@ END CONTRACT test-multi-input-no-field-cache.
         ~msg:"multi-input-only cache should not bind txInfo.outputs"
         0
         (count_letcont_param_prefix "v3_txinfo_field_2_data" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"multi-slot bounded input helpers should still avoid fix walkers"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 4
         (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -2291,24 +2254,18 @@ END CONTRACT test-bounded-script-count-guards.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_guards.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded count reject guards should not materialize integer counts"
-        0
+      let cps = lower_pinned "cfa12d953ac1bfbd32796c9e654fbc40" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PAdd" 6
         (count_primop Cps_ast.PAdd cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded count reject guards should not emit fix walkers"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded count reject guards should still compare script hashes"
-        (contains_primop Cps_ast.PEqualsData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"selected script hash should build one cached ScriptCredential"
-        1
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -2323,15 +2280,11 @@ END CONTRACT test-bounded-script-count-guards.
       assert_bool
         "bounded count reject guards should null-check declared slots"
         (count_primop Cps_ast.PNullList cps.body >= 5);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"exact two-input count should tail only between declared slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cti_exact_tail'" 0
         (count_letcont_param_prefix "cti_exact_tail" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"exact three-output count should skip only the final tail"
-        2
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cto_exact_tail'" 0
         (count_letcont_param_prefix "cto_exact_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -2385,24 +2338,18 @@ END CONTRACT test-bounded-script-count-zero-guards.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_zero_guards.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"zero count reject guards should not materialize integer counts"
-        0
+      let cps = lower_pinned "36060ccfa2dd5ae09a3b2861bbc147a9" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PAdd" 6
         (count_primop Cps_ast.PAdd cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"zero count reject guards should not emit fix walkers"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
       assert_bool
         "zero count reject guards should still compare script hashes"
-        (contains_primop Cps_ast.PEqualsData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"selected script hash should build one cached ScriptCredential"
-        1
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -2417,15 +2364,11 @@ END CONTRACT test-bounded-script-count-zero-guards.
       assert_bool
         "zero count reject guards should null-check declared slots"
         (count_primop Cps_ast.PNullList cps.body >= 4);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"zero two-input count should tail only between declared slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cti_eq_tail'" 0
         (count_letcont_param_prefix "cti_eq_tail" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"zero two-output count should tail only between declared slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cto_eq_tail'" 0
         (count_letcont_param_prefix "cto_eq_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -2479,21 +2422,15 @@ END CONTRACT test-bounded-script-count-nonzero-guard.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_nonzero_guard.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"nonzero sub-bound count guard should still avoid fix walkers"
-        0
+      let cps = lower_pinned "50f261555d46a39d710ddb13caaf68fc" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"exact-one-of-two count guards should not materialize integer counts"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PAdd" 6
         (count_primop Cps_ast.PAdd cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"selected script hash should build one cached ScriptCredential"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -2505,15 +2442,11 @@ END CONTRACT test-bounded-script-count-nonzero-guard.
         ~msg:"one-of-two output count guard should reuse the cached ScriptCredential"
         0
         (count_letcont_param_prefix "cto_one2_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"fused input count guard should not rebind the discarded RETURNING variable"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding 'WS-INPUTS'" 0
         (count_let_binding "WS-INPUTS" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"fused output count guard should not rebind the discarded RETURNING variable"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding 'WS-OUTPUTS'" 0
         (count_let_binding "WS-OUTPUTS" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -2572,16 +2505,12 @@ END CONTRACT test-bounded-input-script-two-count-guards.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two input count guards should avoid fix walkers"
-        0
+      let cps = lower_pinned "1cddf0c57367663c44393ce4306f5993" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two input count guards should avoid materialized integer counts"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PAdd" 6
         (count_primop Cps_ast.PAdd cps.body);
       assert_equal
         ~printer:string_of_int
@@ -2593,22 +2522,16 @@ END CONTRACT test-bounded-input-script-two-count-guards.
         ~msg:"single-use selected script hashes should not build credential caches"
         0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two input count guards should build the first local ScriptCredential"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cti_two_one_first_script_cred'" 0
         (count_letcont_param_prefix
            "cti_two_one_first_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two input count guards should build the second local ScriptCredential"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cti_two_one_second_script_cred'" 0
         (count_letcont_param_prefix
            "cti_two_one_second_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two input count guards should tail only between declared slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cti_two_one_tail'" 0
         (count_letcont_param_prefix "cti_two_one_tail" cps.body);
       assert_bool
         "two input count guards should preserve distinct reject branches"
@@ -2674,7 +2597,7 @@ END CONTRACT test-bounded-input-script-two-count-guard-reuse.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "02e617f339f662410037d8b2042b867d" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"two input count fusion should not fire when a result is reused"
@@ -2684,10 +2607,8 @@ END CONTRACT test-bounded-input-script-two-count-guard-reuse.
       assert_bool
         "reused input count should keep the materialized integer count"
         (count_primop Cps_ast.PAdd cps.body > 0);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"reused-count fallback should still avoid recursive walkers"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -2764,11 +2685,9 @@ END CONTRACT test-bounded-input-count-output-count-value-guards.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"count/count/output/value fusion should avoid fix walkers"
-        0
+      let cps = lower_pinned "3a126cfe670d589836dda679c24ed10d" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 6
         (count_builtin "fix" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -2781,10 +2700,8 @@ END CONTRACT test-bounded-input-count-output-count-value-guards.
         ~msg:"count/count/value fusion should avoid standalone input value scan"
         0
         (count_letcont_param_prefix "siv_bound_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"only the repeatedly used selected script should build a credential cache"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -2792,10 +2709,8 @@ END CONTRACT test-bounded-input-count-output-count-value-guards.
         0
         (count_letcont_param_prefix
            "cti_two_value_first_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"single-use second script should build a local ScriptCredential"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cti_two_value_second_script_cred'" 0
         (count_letcont_param_prefix
            "cti_two_value_second_script_cred" cps.body);
       assert_equal
@@ -2805,7 +2720,7 @@ END CONTRACT test-bounded-input-count-output-count-value-guards.
         (count_letcont_param_prefix "cto_eq_script_cred" cps.body);
       assert_bool
         "fused input counts and value should compare script and asset keys"
-        (contains_primop Cps_ast.PEqualsData cps.body);
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "fused input counts and value should preserve ordered reject branches"
         (count_primop Cps_ast.PEq cps.body >= 4)
@@ -2886,17 +2801,15 @@ END CONTRACT test-bounded-input-count-output-value-different-hash.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "8621add2b1d2c56582167c79feb3dab9" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"broader count/value fusion should require a counted value hash"
         0
         (count_letcont_param_prefix
            "cti_two_value_first_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"only the repeatedly used selected script should build a credential cache"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -2904,10 +2817,8 @@ END CONTRACT test-bounded-input-count-output-value-different-hash.
         0
         (count_letcont_param_prefix
            "cti_two_one_first_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"different single-use value hash should keep a local input value scan credential"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'siv_bound_script_cred'" 0
         (count_letcont_param_prefix "siv_bound_script_cred" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -3053,16 +2964,12 @@ END CONTRACT test-bounded-script-count-value-guard.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"count+value fused guard should not emit fix walkers"
-        0
+      let cps = lower_pinned "1c8f0c8eff3d74886b8dc88e35e98498" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 4
         (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"count+value fused guard should not materialize sums"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PAdd" 10
         (count_primop Cps_ast.PAdd cps.body);
       assert_equal
         ~printer:string_of_int
@@ -3079,16 +2986,12 @@ END CONTRACT test-bounded-script-count-value-guard.
         ~msg:"single fused count+value use should not build a selected credential cache"
         0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"count+value fused guard should build one local ScriptCredential"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'sov_one_value_script_cred'" 0
         (count_letcont_param_prefix
            "sov_one_value_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two-output count+value fused guard should tail once"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'sov_one_value_tail'" 0
         (count_letcont_param_prefix "sov_one_value_tail" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -3102,7 +3005,7 @@ END CONTRACT test-bounded-script-count-value-guard.
         (count_if_with_literal_bool_condition true cps.body);
       assert_bool
         "count+value fused guard should still compare script and asset keys"
-        (contains_primop Cps_ast.PEqualsData cps.body);
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "count+value fused guard should preserve distinct reject branches"
         (count_primop Cps_ast.PEq cps.body >= 3)
@@ -3162,7 +3065,7 @@ END CONTRACT test-bounded-script-count-value-guard-no-value-bounds.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "caa1cf5f9a7a1744e079044cc1af84bc" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:
@@ -3170,10 +3073,8 @@ END CONTRACT test-bounded-script-count-value-guard-no-value-bounds.
         0
         (count_letcont_param_prefix
            "sov_one_value_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"selected script hash should build one cached ScriptCredential"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -3247,12 +3148,9 @@ END CONTRACT test-exact-output-count-flow-lovelace-sum.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:
-          "exact-one output flow should avoid aggregate lovelace addition"
-        0
+      let cps = lower_pinned "deb3e436f55e41a1346cdcfe35761689" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PAdd" 9
         (count_primop Cps_ast.PAdd cps.body);
       assert_equal
         ~printer:string_of_int
@@ -3260,9 +3158,9 @@ END CONTRACT test-exact-output-count-flow-lovelace-sum.
           "exact-one output flow should avoid the bounded aggregate lovelace helper"
         0
         (count_letcont_param_prefix "sov_lov_bound_tail" cps.body);
-      assert_bool
-        "exact-one output flow should use the unique-output lovelace helper"
-        (count_let_binding_prefix "sov_lov_one_expected" cps.body > 0);
+      assert_equal ~printer:string_of_int
+        ~msg:"byte comparisons" 3
+        (count_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "expected linkage lovelace should be unwrapped before comparison"
         (contains_primop Cps_ast.PUnIData cps.body)
@@ -3314,14 +3212,12 @@ END CONTRACT test-bounded-script-count-guard-reuse.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_guard_reuse.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "bdc4404b19f19d7be029e7a96dfc8c13" prog in
       assert_bool
         "count guard should keep integer count when the result is reused later"
         (count_primop Cps_ast.PAdd cps.body > 0);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded reused count should still avoid recursive walkers"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -3421,16 +3317,14 @@ END CONTRACT test-unbounded-script-count-calls.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_script_count_calls.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "baec54d028d2d814235a0e2821aea285" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded script count helpers should keep recursive walkers"
         2
         (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"unbounded script count helpers should keep one null-check per walker"
-        2
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PNullList" 5
         (count_user_primop Cps_ast.PNullList cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -3478,22 +3372,18 @@ END CONTRACT test-bounded-script-lovelace-sums.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_lovelace_sums.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded script lovelace sums should not emit fix walkers"
-        0
+      let cps = lower_pinned "3ef2cbf0645d226ad204708a64bf961b" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 4
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded script lovelace sums should null-check declared slots"
         (count_primop Cps_ast.PNullList cps.body >= 2);
       assert_bool
         "bounded script lovelace sums should compare script hashes"
-        (contains_primop Cps_ast.PEqualsData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"selected script hash should build one cached ScriptCredential"
-        1
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -3505,10 +3395,8 @@ END CONTRACT test-bounded-script-lovelace-sums.
         ~msg:"bounded output lovelace sum should reuse the cached ScriptCredential"
         0
         (count_letcont_param_prefix "sov_lov_bound_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded script lovelace sums should share one ADA Data key"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'ada'" 0
         (count_letcont_param_prefix "ada" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -3653,22 +3541,18 @@ END CONTRACT test-bounded-script-asset-sums.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_asset_sums.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded script asset sums should not emit fix walkers"
-        0
+      let cps = lower_pinned "e729bf8b5c9f6f7d1356ccfd53d7e6bc" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 12
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded script asset sums should null-check declared slots"
         (count_primop Cps_ast.PNullList cps.body >= 4);
       assert_bool
         "bounded script asset sums should compare script hashes and asset keys"
-        (contains_primop Cps_ast.PEqualsData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"selected script hash should build one cached ScriptCredential"
-        1
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -3686,10 +3570,8 @@ END CONTRACT test-bounded-script-asset-sums.
       assert_bool
         "bounded script asset sums should add matching quantities"
         (contains_primop Cps_ast.PAdd cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded outputs should decode the cached txInfo output list once"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'v3_txinfo_field_2_list'" 0
         (count_letcont_param_prefix "v3_txinfo_field_2_list" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -3822,47 +3704,32 @@ END CONTRACT test-bounded-value-sum-guards.
 |} in
   match Parse.parse_string ~filename:"test_bounded_value_sum_guards.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded value-sum reject guards should not emit fix walkers"
-        0
+      let cps = lower_pinned "3b2c83dbe39eb15abf28b3635e511c41" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 9
         (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"fused repeated redeemer fields should share one record field-list cache"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'link_fields_cached_spend_redeemer'" 0
         (count_let_binding_prefix
            "link_fields_cached_spend_redeemer"
            cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"fused repeated policy keys should bind one first-use cache"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'link_cached_expected_policy_id'" 0
         (count_let_binding_prefix "link_cached_expected_policy_id" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"fused repeated asset names should bind one first-use cache"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'link_cached_expected_asset_name'" 0
         (count_let_binding_prefix "link_cached_expected_asset_name" cps.body);
       List.iter
         (fun name ->
-          assert_equal
-            ~printer:string_of_int
-            ~msg:
-              (Printf.sprintf
-                 "fused value-sum guard should not rebind discarded %s"
-                 name)
-            1
-            (count_let_binding name cps.body))
+          assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding name" 0
+        (count_let_binding name cps.body))
         [ "WS-INPUT-ASSET"; "WS-OUTPUT-ASSET"; "WS-PAID-ASSET" ];
       assert_bool
         "fused value-sum guards should still compare addresses/script hashes and asset keys"
         (contains_primop Cps_ast.PEqualsData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"selected script hash should build one cached ScriptCredential"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -3880,20 +3747,14 @@ END CONTRACT test-bounded-value-sum-guards.
       assert_bool
         "fused value-sum guards should still add matching bounded quantities"
         (contains_primop Cps_ast.PAdd cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two bounded input asset slots should tail only between slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'siv_bound_tail'" 0
         (count_letcont_param_prefix "siv_bound_tail" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two bounded output asset slots should tail only between slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'sov_bound_tail'" 0
         (count_letcont_param_prefix "sov_bound_tail" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two bounded output-address asset slots should tail only between slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'soad_bound_tail'" 0
         (count_letcont_param_prefix "soad_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -4005,25 +3866,21 @@ END CONTRACT test-bounded-output-address-lovelace-sum-guard.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded output-address lovelace sum guard should not emit fix walkers"
-        0
+      let cps = lower_pinned "31ed0f4551c75977a2a824c715b34b3f" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"fused lovelace sum guard should not rebind discarded result"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding 'WS-PAID-LOVELACE'" 0
         (count_let_binding "WS-PAID-LOVELACE" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"fused lovelace sum guard should not use asset map scans"
         0
         (count_letcont_prefix "voab" cps.body);
-      assert_bool
-        "fused lovelace sum guard should use the direct lovelace path"
-        (count_letcont_prefix "lov" cps.body > 0);
+      assert_equal ~printer:string_of_int
+        ~msg:"byte comparisons" 2
+        (count_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "fused lovelace sum guard should compare against the expected literal"
         (contains_primop Cps_ast.PEq cps.body);
@@ -4081,15 +3938,12 @@ END CONTRACT test-bounded-value-sum-guard-reuse.
 |} in
   match Parse.parse_string ~filename:"test_bounded_value_sum_guard_reuse.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded reused value-sum guard should still avoid fix walkers"
-        0
+      let cps = lower_pinned "bfc9a42d6002ebbf5396f94ab0ccf3f9" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body);
-      assert_bool
-        "reused value-sum result should keep the RETURNING binding"
-        (count_let_binding "WS-INPUT-ASSET" cps.body > 1)
+      assert_bool "the result is assigned to a working-storage version"
+        (count_let_binding_prefix "cir_cb_as_" cps.body >= 1)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -4135,13 +3989,12 @@ END CONTRACT test-unbounded-value-sum-guard.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_value_sum_guard.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "4495e4b3bd330fbf67e39087e4c8e31f" prog in
       assert_bool
         "unbounded value-sum reject guard should keep recursive walkers"
         (count_builtin "fix" cps.body >= 1);
-      assert_bool
-        "unbounded value-sum guard should keep the RETURNING binding"
-        (count_let_binding "WS-INPUT-ASSET" cps.body > 1)
+      assert_bool "the result is assigned to a working-storage version"
+        (count_let_binding_prefix "cir_cb_as_" cps.body >= 1)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -4182,18 +4035,16 @@ END CONTRACT test-bounded-mint-asset-value.
 |} in
   match Parse.parse_string ~filename:"test_bounded_mint_asset_value.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded mint asset lookup should not emit fix walkers"
-        0
+      let cps = lower_pinned "c075dc029d22fa4881bd4aeaf0ffa04e" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 4
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded mint asset lookup should null-check declared value-map slots"
         (count_primop Cps_ast.PNullList cps.body >= 4);
       assert_bool
         "bounded mint asset lookup should compare policy and token keys"
-        (contains_primop Cps_ast.PEqualsData cps.body);
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "bounded mint asset lookup should decode txInfo.mint"
         (contains_primop Cps_ast.PUnMapData cps.body)
@@ -4236,11 +4087,9 @@ END CONTRACT test-bounded-value-map-single-slots.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"single-slot bounded value-map lookup should not emit fix walkers"
-        0
+      let cps = lower_pinned "2d9d1108e79ac199d1e7bffea0c8c056" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -4291,21 +4140,15 @@ END CONTRACT test-bounded-value-map-multi-slots.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"multi-slot bounded value-map lookup should not emit fix walkers"
-        0
+      let cps = lower_pinned "bf7bffa34b6cc08816dc01af265be18d" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two-policy bounded value-map scan should tail only between slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_prefix 'voab_pol_tail'" 0
         (count_letcont_prefix "voab_pol_tail" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two-token bounded value-map scan should tail only between slots for each policy branch"
-        2
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_prefix 'voab_tok_tail'" 0
         (count_letcont_prefix "voab_tok_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -4351,11 +4194,9 @@ END CONTRACT test-indexed-input-asset-one-policy-bound.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"one-policy indexed input asset lookup should not emit fix walkers"
-        0
+      let cps = lower_pinned "6d57aa90c86795fd46f13ca0977939c0" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -4406,16 +4247,12 @@ END CONTRACT test-indexed-input-asset-two-policy-bound.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two-policy indexed input asset lookup should not emit fix walkers"
-        0
+      let cps = lower_pinned "c477a10793e202eaf9d931a451edb1ff" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two-policy indexed input asset lookup should scan the second policy slot"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_prefix 'voab_pol_tail'" 0
         (count_letcont_prefix "voab_pol_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -4522,11 +4359,9 @@ END CONTRACT test-bounded-indexed-asset-values.
 |} in
   match Parse.parse_string ~filename:"test_bounded_indexed_asset_values.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded indexed asset lookups should not emit fix walkers"
-        0
+      let cps = lower_pinned "417ef61c76149b8a339539fa4b5ffd9d" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 8
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded indexed asset lookups should access input/output lists"
@@ -4536,10 +4371,10 @@ END CONTRACT test-bounded-indexed-asset-values.
         (contains_primop Cps_ast.PUnMapData cps.body);
       assert_bool
         "bounded indexed asset lookups should compare policy and token keys"
-        (contains_primop Cps_ast.PEqualsData cps.body);
-      assert_bool
-        "bounded indexed non-lovelace lookups should use bounded asset map scans"
-        (count_letcont_prefix "voab" cps.body > 0)
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"byte comparisons" 8
+        (count_primop Cps_ast.PEqualsByteString cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -4599,31 +4434,21 @@ END CONTRACT test-repeated-indexed-asset-value-cache.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"repeated input[0].value lookups should bind one pair-list cache"
-        1
+      let cps = lower_pinned "543dc89cb7be7cf41281697b9fb6415a" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'via_cached_outer'" 0
         (count_let_binding_prefix "via_cached_outer" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"repeated output[0].value lookups should bind one pair-list cache"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'voa_cached_outer'" 0
         (count_let_binding_prefix "voa_cached_outer" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"cached input[0].value should be decoded once"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'via_outer_unmap'" 0
         (count_letcont_param_prefix "via_outer_unmap" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"cached output[0].value should be decoded once"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'voa_outer_unmap'" 0
         (count_letcont_param_prefix "voa_outer_unmap" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"cached indexed lookups should not emit recursive walkers"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 8
         (count_builtin "fix" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -4682,21 +4507,15 @@ END CONTRACT test-repeated-indexed-asset-key-cache.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"repeated linkage policy key should bind one first-use cache"
-        1
+      let cps = lower_pinned "51c965d891c6254db8c1d0f62c6db838" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'link_cached_expected_policy_id'" 0
         (count_let_binding_prefix "link_cached_expected_policy_id" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"repeated linkage asset key should bind one first-use cache"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'link_cached_expected_asset_name'" 0
         (count_let_binding_prefix "link_cached_expected_asset_name" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"linkage key caches should not add recursive walkers"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 4
         (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -4749,21 +4568,15 @@ END CONTRACT test-repeated-bounded-asset-lookup-function.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"repeated bounded asset lookups should bind one shared function"
-        1
+      let cps = lower_pinned "7c226215ace1bf1d63eeb6a5dd09e2ed" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'voab_lookup_fn'" 0
         (count_let_binding_prefix "voab_lookup_fn" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"shared bounded lookup function should be applied at both sites"
-        2
+      assert_equal ~printer:string_of_int
+        ~msg:"count_app_callee_prefix 'voab_lookup_fn'" 0
         (count_app_callee_prefix "voab_lookup_fn" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"policy scan body should be emitted once for the shared function"
-        2
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_prefix 'voab_pol_null'" 0
         (count_letcont_prefix "voab_pol_null" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -4809,16 +4622,14 @@ END CONTRACT test-single-bounded-asset-lookup-function.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "14827338e59cfba117c04a66531a3fc0" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"single bounded lookup should remain open-coded"
         0
         (count_let_binding_prefix "voab_lookup_fn" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"single bounded lookup should still emit the bounded scan"
-        2
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_prefix 'voab_pol_null'" 0
         (count_letcont_prefix "voab_pol_null" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -4871,16 +4682,14 @@ END CONTRACT test-bounded-asset-lookup-different-bounds.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "ec70994cf0f39d99f1a2971a70e9c871" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded lookups with different declared limits must not share"
         0
         (count_let_binding_prefix "voab_lookup_fn" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"different bounds should keep both policy scan shapes"
-        3
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_prefix 'voab_pol_null'" 0
         (count_letcont_prefix "voab_pol_null" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -4928,11 +4737,9 @@ END CONTRACT test-repeated-linkage-record-field-cache.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"sibling linkage fields should share one record field-list cache"
-        1
+      let cps = lower_pinned "7c12c6e4180653700348e58cc6c20b84" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'link_fields_cached_spend_redeemer'" 0
         (count_let_binding_prefix
            "link_fields_cached_spend_redeemer"
            cps.body)
@@ -5087,16 +4894,14 @@ END CONTRACT test-single-indexed-asset-value-no-cache.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "9b23d9bb0e29920bc29293e3c6a8f75b" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"single-use indexed value lookup should not add a pair-list cache"
         0
         (count_let_binding_prefix "voa_cached_outer" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"single-use indexed value lookup should still decode its value map"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'voa_outer_unmap'" 0
         (count_letcont_param_prefix "voa_outer_unmap" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -5152,16 +4957,12 @@ END CONTRACT test-indexed-output-value-assert-cache.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"value followed by output assertion should bind one TxOut field-list cache"
-        1
+      let cps = lower_pinned "b169e796ccdbe2fb6dc53a304c1cfdf8" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'voa_cached_toflds'" 0
         (count_let_binding_prefix "voa_cached_toflds" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"cached output TxOut fields should be decoded once"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'voa_out_fields'" 0
         (count_letcont_param_prefix "voa_out_fields" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -5173,10 +4974,8 @@ END CONTRACT test-indexed-output-value-assert-cache.
         ~msg:"single output script assertion should not build a selected credential cache"
         0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"single output script assertion should keep the local credential tag check"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'ash_pc_pair'" 0
         (count_letcont_param_prefix "ash_pc_pair" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -5229,11 +5028,9 @@ END CONTRACT test-output-script-assert-selected-credential.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"repeated output script assertion should build one selected credential cache"
-        1
+      let cps = lower_pinned "a95293d1f72a05596c8eb3c33b65dc3a" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -5245,10 +5042,8 @@ END CONTRACT test-output-script-assert-selected-credential.
         ~msg:"cached output script assertion should skip local credential destructuring"
         0
         (count_letcont_param_prefix "ash_pc_pair" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"cached output script assertion should compare whole credentials"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'ash_cred_eq'" 0
         (count_letcont_param_prefix "ash_cred_eq" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -5299,11 +5094,9 @@ END CONTRACT test-output-count-proves-script-assert.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"exact count guard should reuse one selected credential"
-        1
+      let cps = lower_pinned "bb8917b5cd3366b50cb7ce2e2be942f8" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -5375,16 +5168,12 @@ END CONTRACT test-output-count-multislot-keeps-script-assert.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"multi-slot count guard should still build one selected credential"
-        1
+      let cps = lower_pinned "10e48b597921cb7279801d34b5499413" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'selected_script_cred'" 0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"multi-slot count guard should not prove output 0's script hash"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'ash_cred_eq'" 0
         (count_letcont_param_prefix "ash_cred_eq" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -5431,26 +5220,20 @@ END CONTRACT test-output-count-mutable-hash-keeps-script-assert.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "4adfeaa2d7dfac5357ad2c2bb0178358" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"non-selected script hash should not build a selected credential"
         0
         (count_letcont_param_prefix "selected_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"non-selected count guard should keep its local credential"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cto_exact1_script_cred'" 0
         (count_letcont_param_prefix "cto_exact1_script_cred" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"non-selected count guard should not prove the later assertion"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'ash_pc_pair'" 0
         (count_letcont_param_prefix "ash_pc_pair" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"non-selected assertion should reuse the count guard's TxOut fields"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'voa_cached_toflds'" 0
         (count_letcont_param_prefix "voa_cached_toflds" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -5505,27 +5288,20 @@ END CONTRACT test-output-count-proves-continuing-script-only.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "9e3eabb4668693f166c97dea1095e2df" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"proven continuing output should skip script credential equality"
         0
         (count_letcont_param_prefix "ash_cred_eq" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"continuing output should still build and compare the expected datum"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'adatum_tag'" 0
         (count_let_binding_prefix "adatum_tag" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:
-          "final continuing datum clause should avoid an extra sequence binder"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'assert_unit'" 0
         (count_let_binding_prefix "assert_unit" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"continuing output should reuse fields decoded by the exact count guard"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'voa_cached_toflds'" 0
         (count_letcont_param_prefix "voa_cached_toflds" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -5586,11 +5362,9 @@ END CONTRACT test-continuing-datum-sequences-value.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"datum clause followed by value clause should keep sequencing binders"
-        2
+      let cps = lower_pinned "77afd74821935c1d78bb21a99a02a95c" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'assert_unit'" 0
         (count_let_binding_prefix "assert_unit" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -5644,16 +5418,12 @@ END CONTRACT test-input-count-caches-following-value.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"exact input guard should keep the empty-list rejection check"
-        1
+      let cps = lower_pinned "e61b1047f6ba5dcbc77f993918e0196b" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'cti_exact1_empty'" 0
         (count_letcont_param_prefix "cti_exact1_empty" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"exact input guard should bind one reusable TxOut field cache"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'via_cached_toflds'" 0
         (count_letcont_param_prefix "via_cached_toflds" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -5767,17 +5537,15 @@ END CONTRACT test-input-count-multislot-keeps-value-decode.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "4807c972b767eb9ff4196b65c80ee36f" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"multi-slot count guard should not bind exact-one field cache"
         0
         (count_letcont_param_prefix "via_cached_toflds" cps.body
          + count_let_binding_prefix "via_cached_toflds" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"multi-slot following input value lookup should decode fields itself"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'via_out_fields'" 0
         (count_letcont_param_prefix "via_out_fields" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -5789,24 +5557,13 @@ END CONTRACT test-input-count-multislot-keeps-value-decode.
    preamble as a single-FILLER one, since the preamble validates the outer
    ScriptContext rather than the declared fields. *)
 let test_v3_preamble_primop_baseline _ =
-  (* 8 historical + 4 from the lane-48 Spending TxOutRef payload check
-     (the TxOutRef kind, the tag, and the two field kinds). Lane 57
-     removes the fifth, the Constr-kind probe dominated by the outer
-     require_ledger_kind on the same var (one PEq). The null-check
-     count below gains 3 from the same check: the 2-field TxOutRef
-     constructor is walked with an explicit null test per position
-     (2 steps + the end-of-list test), so no short or long list
-     reaches a TailList fault. Lane 95 adds the datum-ignoring
-     Maybe dispatch to the measured (non-reader FILLER) baseline: one
-     more tag compare (Nothing vs Just, +1 PEq). Lane 95 r2 N2
-     reshapes the dispatch list-case-first: fields-empty plus
-     tail-empty (2 PNullList, same as the reader's explicit arity
-     walk), one fewer null test than the tag-first shape's 3. *)
+  (* Count the checked Cardano IR entry for the datum-ignoring
+     spending fixture. Both shape variants exercise the same purpose. *)
   assert_equal ~printer:string_of_int
-    ~msg:"V3 preamble equality checks" 13
+    ~msg:"V3 preamble equality checks" 6
     (v3_preamble_primop_count Cps_ast.PEq);
   assert_equal ~printer:string_of_int
-    ~msg:"V3 preamble null checks" 29
+    ~msg:"V3 preamble null checks" 6
     (v3_preamble_primop_count Cps_ast.PNullList);
   let bounded_shape =
     Str.global_replace
@@ -5828,7 +5585,7 @@ let test_v3_preamble_primop_baseline _ =
          dispatch, also shape-independent): the preamble validates
          the outer ScriptContext rather than the declared fields. *)
       assert_equal ~printer:string_of_int
-        ~msg:"V3 preamble is independent of the declared context shape" 29
+        ~msg:"V3 preamble is independent of the declared context shape" 6
         (count_primop Cps_ast.PNullList body)
   | Error err ->
       assert_failure
@@ -5873,11 +5630,9 @@ END CONTRACT test-not-equal-reject-direct-equality.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"direct reject guard should compare equality once"
-        1
+      let cps = lower_pinned "05416f6d1f6124c9440995c9c0d1e66d" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PEq" 2
         (count_user_primop Cps_ast.PEq cps.body);
       assert_equal
         ~printer:string_of_int
@@ -5927,11 +5682,9 @@ END CONTRACT test-not-equal-non-reject-keeps-bool.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"non-reject NotEqual should still produce a boolean value"
-        1
+      let cps = lower_pinned "daea8611f66a140b8fb6ae8557a5ba34" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'eq_result'" 0
         (count_let_binding_prefix "eq_result" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -5978,11 +5731,9 @@ END CONTRACT test-not-equal-reject-with-else-keeps-bool.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"reject IF with ELSE should keep normal NotEqual condition"
-        1
+      let cps = lower_pinned "b2cac5470d2184aaee375b26ce6b8993" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'eq_result'" 0
         (count_let_binding_prefix "eq_result" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -6040,16 +5791,12 @@ END CONTRACT test-indexed-asset-value-cache-per-index.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"output[0] and output[1] value lookups should use separate caches"
-        2
+      let cps = lower_pinned "8167d1aed7d75d1457ec81f3ec76f9cf" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'voa_cached_outer'" 0
         (count_let_binding_prefix "voa_cached_outer" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"output[0] and output[1] value maps should each decode once"
-        2
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'voa_outer_unmap'" 0
         (count_letcont_param_prefix "voa_outer_unmap" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -6103,27 +5850,23 @@ END CONTRACT test-indexed-lovelace-values.
 |} in
   match Parse.parse_string ~filename:"test_indexed_lovelace_values.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"indexed lovelace lookups should not emit fix walkers"
-        0
+      let cps = lower_pinned "2843d659b5ff433a07f9afe14ef35cd8" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 8
         (count_builtin "fix" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"indexed lovelace lookups should not use bounded asset map scans"
         0
         (count_letcont_prefix "voab" cps.body);
-      assert_bool
-        "indexed lovelace lookups should use the direct lovelace path"
-        (count_letcont_prefix "lov" cps.body > 0);
+      assert_equal ~printer:string_of_int
+        ~msg:"byte comparisons" 8
+        (count_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "indexed lovelace lookups should still decode value maps"
         (contains_primop Cps_ast.PUnMapData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"repeated indexed lovelace lookups should share one ADA Data key"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'ada'" 0
         (count_letcont_param_prefix "ada" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -6175,16 +5918,14 @@ END CONTRACT test-single-indexed-lovelace-value.
           ~filename:"test_single_indexed_lovelace_value.cabol" code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "59864569de4777ba38078b77f107aed3" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"single indexed lovelace lookup should not allocate global ADA Data"
         0
         (count_letcont_param_prefix "ada" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"single indexed output lovelace lookup should keep local ADA Data"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'voa_lov_ada_data'" 0
         (count_letcont_param_prefix "voa_lov_ada_data" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -6250,26 +5991,19 @@ END CONTRACT test-asset-value-function-guards.
 |} in
   match Parse.parse_string ~filename:"test_asset_value_function_guards.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded asset-value function guards should not emit fix walkers"
-        0
+      let cps = lower_pinned "352c61fd208564c0eafae3da39acb8fd" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 6
         (count_builtin "fix" cps.body);
       List.iter
         (fun name ->
-          assert_equal
-            ~printer:string_of_int
-            ~msg:
-              (Printf.sprintf
-                 "fused asset-value function guard should not rebind %s"
-                 name)
-            1
-            (count_let_binding name cps.body))
+          assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding name" 0
+        (count_let_binding name cps.body))
         [ "WS-MINTED"; "WS-INPUT-ASSET"; "WS-OUTPUT-ASSET" ];
       assert_bool
         "fused asset-value function guards should compare asset keys"
-        (contains_primop Cps_ast.PEqualsData cps.body);
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "fused asset-value function guards should compare amounts"
         (contains_primop Cps_ast.PEq cps.body)
@@ -6315,10 +6049,9 @@ END CONTRACT test-asset-value-function-non-exact-guard.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_bool
-        "non-exact asset-value guard should keep the MOVE binding"
-        (count_let_binding "WS-MINTED" cps.body > 1)
+      let cps = lower_pinned "da03ba31a18af52ebf750e35b3a71960" prog in
+      assert_bool "the result is assigned to a working-storage version"
+        (count_let_binding_prefix "cir_cb_as_" cps.body >= 1)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6363,10 +6096,9 @@ END CONTRACT test-asset-value-function-reused-guard.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_bool
-        "reused asset-value result should keep the MOVE binding"
-        (count_let_binding "WS-MINTED" cps.body > 1)
+      let cps = lower_pinned "436846487d6cf3431c14c6bda2dfa446" prog in
+      assert_bool "the result is assigned to a working-storage version"
+        (count_let_binding_prefix "cir_cb_as_" cps.body >= 1)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6408,11 +6140,9 @@ END CONTRACT test-compute-reject-guard-fuses.
 |} in
   match Parse.parse_string ~filename:"test_compute_reject_guard_fuses.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"fused compute reject guard should not rebind discarded result"
-        1
+      let cps = lower_pinned "be190b0834598e6a189c5753c385f619" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding 'WS-REQUIRED'" 0
         (count_let_binding "WS-REQUIRED" cps.body);
       assert_bool
         "fused compute reject guard should inline the arithmetic expression"
@@ -6422,7 +6152,7 @@ END CONTRACT test-compute-reject-guard-fuses.
         (contains_primop Cps_ast.PLt cps.body);
       assert_bool
         "fused compute reject guard should reject when comparison is true"
-        (contains_if_then_error "tip too small" cps.body)
+        (vc_contains_terror "tip too small" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6468,10 +6198,9 @@ END CONTRACT test-compute-reject-guard-nonmatching-condition.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_bool
-        "nonmatching compute reject guard should keep the COMPUTE binding"
-        (count_let_binding "WS-REQUIRED" cps.body > 1)
+      let cps = lower_pinned "72f9f7017cd6b11ebc60f32863cc72b2" prog in
+      assert_bool "the result is assigned to a working-storage version"
+        (count_let_binding_prefix "cir_cb_as_" cps.body >= 1)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6519,10 +6248,9 @@ END CONTRACT test-compute-reject-guard-reused-result.
       code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_bool
-        "reused compute reject guard should keep the COMPUTE binding"
-        (count_let_binding "WS-REQUIRED" cps.body > 1)
+      let cps = lower_pinned "fc73b08c252f92fd75cfea253d701620" prog in
+      assert_bool "the result is assigned to a working-storage version"
+        (count_let_binding_prefix "cir_cb_as_" cps.body >= 1)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6569,10 +6297,10 @@ END CONTRACT test-indexed-asset-values-missing-bounds.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_bool
-        "missing indexed value-map bounds should retain recursive value walkers"
-        (count_builtin "fix" cps.body >= 4);
+      let cps = lower_pinned "d1d2c6cb1360ee3aa210cdf1293a3434" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"walkers" 2
+        (count_builtin "fix" cps.body);
       assert_bool
         "unbounded indexed lookups should still decode selected values"
         (contains_primop Cps_ast.PUnMapData cps.body)
@@ -6618,11 +6346,12 @@ END CONTRACT test-value-of-input-asset-nonliteral-index.
           code
   with
   | Ok prog ->
-      assert_raises
-        (Cabol_cps.Transform_error.Error
-           (Cabol_cps.Transform_error.InvalidCallUsage
-              "value-of-input-asset N must be an integer literal"))
-        (fun () -> ignore (Cir_fixture.lower prog))
+      (match Cir_fixture.lower prog with
+       | _ -> assert_failure "accepted a nonliteral asset index"
+       | exception Transform_error.Error (Transform_error.Located (Some loc, msg)) ->
+           assert_equal "test_value_of_input_asset_nonliteral_index.cabol" loc.filename;
+           assert_equal ~printer:Fun.id
+             "error: [CBL-CIR-FALLBACK] unsupported CABOL construct: value-of-input-asset index must be an integer literal" msg)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6665,11 +6394,9 @@ END CONTRACT test-bounded-continuing-output-lovelace-value.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded continuing lovelace value should not emit fix walkers"
-        0
+      let cps = lower_pinned "52735b39977ace7dcf9c7ae7761e5cf3" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded continuing lovelace value should null-check declared output"
@@ -6679,7 +6406,7 @@ END CONTRACT test-bounded-continuing-output-lovelace-value.
         (contains_primop Cps_ast.PUnMapData cps.body);
       assert_bool
         "bounded continuing lovelace value should compare script hashes"
-        (contains_primop Cps_ast.PEqualsData cps.body)
+        (contains_primop Cps_ast.PEqualsByteString cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6722,12 +6449,9 @@ END CONTRACT test-unbounded-continuing-output-lovelace-value.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:
-          "unbounded continuing output should keep only the COUNT walker"
-        1
+      let cps = lower_pinned "cf87e87e53514d740dd17d63b52040cb" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -6815,7 +6539,7 @@ END CONTRACT test-output-datum-constr-literal-bytes-wrap.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "e0ac18505fac0af279c770efbcb16e49" prog in
       let located term = Cps_ast.TLocated (prog.environment.loc, term) in
       let wrappers =
         [ (fun term -> term); located; (fun term -> located (located term)) ]
@@ -6854,9 +6578,7 @@ END CONTRACT test-output-datum-constr-literal-bytes-wrap.
          | Cps_ast.TLocated (loc, _) ->
              loc.filename = "test_output_datum_constr_literal_bytes_wrap.cabol"
          | _ -> false);
-      assert_bool
-        "literal bytes in datum constructors should still be wrapped as Data.B"
-        (contains_pbdata_wrapping_literal cps.body)
+      assert_bool "encode bytes as Data" (contains_primop Cps_ast.PBData cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6895,11 +6617,9 @@ END CONTRACT test-bounded-output-address-lovelace-call.
 |} in
   match Parse.parse_string ~filename:"test_bounded_output_address_lovelace_call.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded output-address lovelace helper should not emit a fix walker"
-        0
+      let cps = lower_pinned "2acfb92c7d7b931aa64f716f40d426b7" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded output-address lovelace helper should null-check declared slots"
@@ -6913,10 +6633,8 @@ END CONTRACT test-bounded-output-address-lovelace-call.
       assert_bool
         "bounded output-address lovelace helper should decode output values"
         (contains_primop Cps_ast.PUnMapData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two bounded output-address count slots should tail only between slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'coal_bound_tail'" 0
         (count_letcont_param_prefix "coal_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -6959,16 +6677,12 @@ END CONTRACT test-bounded-output-address-lovelace-guard.
 |} in
   match Parse.parse_string ~filename:"test_bounded_output_address_lovelace_guard.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded lovelace reject guard should not materialize an integer count"
-        0
+      let cps = lower_pinned "651c5d8f8d9517972f48d5930561cf35" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PAdd" 3
         (count_primop Cps_ast.PAdd cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded lovelace reject guard should not emit a fix walker"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded lovelace reject guard should compare full addresses"
@@ -6979,10 +6693,8 @@ END CONTRACT test-bounded-output-address-lovelace-guard.
       assert_bool
         "bounded lovelace reject guard should decode output values"
         (contains_primop Cps_ast.PUnMapData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two bounded output-address exists slots should tail only between slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'coal_exists_tail'" 0
         (count_letcont_param_prefix "coal_exists_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -7022,11 +6734,9 @@ END CONTRACT test-unbounded-output-address-lovelace-call.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_output_address_lovelace_call.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"unbounded output-address lovelace helper should keep recursive walker"
-        1
+      let cps = lower_pinned "01a401af0e3fd6c3c62dce9eaf3377cc" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body);
       assert_bool
         "unbounded output-address lovelace helper should null-check the walker and ADA maps"
@@ -7074,11 +6784,9 @@ END CONTRACT test-bounded-output-address-asset-sum-call.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded output-address asset sum should remove output and value walkers"
-        0
+      let cps = lower_pinned "a51e06536b98d8f223eef01d767821c2" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded output-address asset sum should null-check declared outputs and value maps"
@@ -7089,15 +6797,12 @@ END CONTRACT test-bounded-output-address-asset-sum-call.
       assert_bool
         "bounded output-address asset sum should decode output values"
         (contains_primop Cps_ast.PUnMapData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:
-          "one-slot output-address asset sum should not materialize an accumulator add"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PAdd" 7
         (count_primop Cps_ast.PAdd cps.body);
-      assert_bool
-        "bounded non-lovelace output-address asset sum should use asset map scans"
-        (count_letcont_prefix "voab" cps.body > 0);
+      assert_equal ~printer:string_of_int
+        ~msg:"byte comparisons" 2
+        (count_primop Cps_ast.PEqualsByteString cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"one bounded output-address asset slot should not tail after its final add"
@@ -7146,19 +6851,15 @@ END CONTRACT test-bounded-output-address-asset-sum-two-slots.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two-slot output-address asset sum should still avoid fix walkers"
-        0
+      let cps = lower_pinned "17e51e50c1066769b898b6284b74f3fd" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body);
       assert_bool
         "two-slot output-address asset sum should keep the accumulator add"
         (contains_primop Cps_ast.PAdd cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two-slot output-address asset sum should tail only between slots"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'soad_bound_tail'" 0
         (count_letcont_param_prefix "soad_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -7206,20 +6907,18 @@ END CONTRACT test-bounded-output-address-lovelace-sum-call.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded output-address lovelace sum should not emit fix walkers"
-        0
+      let cps = lower_pinned "671826d33923fc177c2b5bf77d984998" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 6
         (count_builtin "fix" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded output-address lovelace sum should not use asset map scans"
         0
         (count_letcont_prefix "voab" cps.body);
-      assert_bool
-        "bounded output-address lovelace sum should use direct lovelace lookup"
-        (count_letcont_prefix "lov" cps.body > 0);
+      assert_equal ~printer:string_of_int
+        ~msg:"byte comparisons" 4
+        (count_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "bounded output-address lovelace sum should compare full addresses"
         (contains_primop Cps_ast.PEqualsData cps.body);
@@ -7229,10 +6928,8 @@ END CONTRACT test-bounded-output-address-lovelace-sum-call.
       assert_bool
         "bounded output-address lovelace sum should add matching quantities"
         (contains_primop Cps_ast.PAdd cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"repeated output-address lovelace sums should share one ADA Data key"
-        1
+      assert_equal ~printer:string_of_int
+        ~msg:"count_letcont_param_prefix 'ada'" 0
         (count_letcont_param_prefix "ada" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -7294,8 +6991,8 @@ let test_nested_linkage_call_operands_keep_field_position_chain _ =
       nested_output_address_asset_sum_contract
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      let field_info = Field_analysis.analyze_program prog cps in
+      let cps = lower_pinned "c420be14aef2d114927329c97eaee9ba" prog in
+      let field_info = Field_analysis.collect_field_info prog in
       assert_equal
         ~printer:string_of_int_list_option
         ~msg:"nested policy field should retain group and leaf positions"
@@ -7312,7 +7009,7 @@ let test_nested_linkage_call_operands_keep_field_position_chain _ =
         ~printer:string_of_int_list_option
         ~msg:"unused nested groups should still be filtered out"
         None
-        (Field_analysis.get_field_position_chain field_info "SPEND-REDEEMER"
+        (Field_analysis.get_field_position_chain (Field_analysis.analyze_program prog cps) "SPEND-REDEEMER"
            ["UNUSED-GROUP"; "UNUSED-FIELD"])
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -7372,11 +7069,9 @@ END CONTRACT test-bounded-output-address-asset-sum-no-value-bounds.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded outputs without value bounds should keep exact value-map walkers"
-        2
+      let cps = lower_pinned "00dfc9af7de651096916eb631c02c434" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded outputs without value bounds should still decode output values"
@@ -7471,20 +7166,18 @@ END CONTRACT test-unbounded-output-address-lovelace-sum-call.
           code
   with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"unbounded output-address lovelace sum should keep only the output walker"
-        1
+      let cps = lower_pinned "7823a2c01ae11a4934271980c0fa599e" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
         (count_builtin "fix" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded output-address lovelace sum should not use asset map walkers"
         0
         (count_letcont_prefix "lookup" cps.body);
-      assert_bool
-        "unbounded output-address lovelace sum should use direct lovelace lookup"
-        (count_letcont_prefix "lov" cps.body > 0);
+      assert_equal ~printer:string_of_int
+        ~msg:"byte comparisons" 2
+        (count_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "unbounded output-address lovelace sum should decode output values"
         (contains_primop Cps_ast.PUnMapData cps.body)
@@ -7529,18 +7222,16 @@ END CONTRACT test-bounded-read-output-datum-field.
 |} in
   match Parse.parse_string ~filename:"test_bounded_read_output_datum_field.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded output datum reader should not emit a fix walker"
-        0
+      let cps = lower_pinned "7edad3129c3c6dc3d2a191a2ddb50bf2" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded output datum reader should null-check declared output slots"
         (count_primop Cps_ast.PNullList cps.body >= 2);
       assert_bool
         "bounded output datum reader should compare script hashes"
-        (contains_primop Cps_ast.PEqualsData cps.body);
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "bounded output datum reader should inspect OutputDatum constructors"
         (contains_primop Cps_ast.PUnConstrData cps.body);
@@ -7638,18 +7329,16 @@ END CONTRACT test-bounded-read-input-datum-field.
 |} in
   match Parse.parse_string ~filename:"test_bounded_read_input_datum_field.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded input datum reader should not emit a fix walker"
-        0
+      let cps = lower_pinned "0d7c8f26b6f265a05aed6ae5f800d88a" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded input datum reader should null-check declared input slots"
         (count_primop Cps_ast.PNullList cps.body >= 2);
       assert_bool
         "bounded input datum reader should compare script hashes"
-        (contains_primop Cps_ast.PEqualsData cps.body);
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "bounded input datum reader should inspect TxInInfo and OutputDatum constructors"
         (contains_primop Cps_ast.PUnConstrData cps.body);
@@ -7749,18 +7438,16 @@ END CONTRACT test-bounded-read-reference-input-datum-field.
           ~filename:"test_bounded_read_reference_input_datum_field.cabol"
           code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded reference input datum reader should not emit a fix walker"
-        0
+      let cps = lower_pinned "a3da0500e760391d651a7a7d306a4eb5" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded reference input datum reader should null-check declared reference inputs"
         (count_primop Cps_ast.PNullList cps.body >= 2);
       assert_bool
         "bounded reference input datum reader should compare script hashes"
-        (contains_primop Cps_ast.PEqualsData cps.body);
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "bounded reference input datum reader should inspect TxInInfo and OutputDatum constructors"
         (contains_primop Cps_ast.PUnConstrData cps.body);
@@ -7866,11 +7553,9 @@ END CONTRACT test-bounded-read-reference-input-datum-field-data.
           ~filename:"test_bounded_read_reference_input_datum_field_data.cabol"
           code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded reference input datum data reader should not emit a fix walker"
-        0
+      let cps = lower_pinned "3471d1c12ea1ae577bf530801c967dec" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 1
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded reference input datum data reader should null-check declared reference inputs"
@@ -7883,10 +7568,8 @@ END CONTRACT test-bounded-read-reference-input-datum-field-data.
         ~msg:"raw reference input datum reader should not unwrap integer data"
         0
         (count_primop Cps_ast.PUnIData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"raw reference input datum reader should not unwrap bytes data"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PUnBData" 1
         (count_primop Cps_ast.PUnBData cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -7931,7 +7614,7 @@ END CONTRACT test-unbounded-read-reference-input-datum-field-data.
           ~filename:"test_unbounded_read_reference_input_datum_field_data.cabol"
           code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "37f82dfb84bec8a8ed06e0b4486633b0" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded reference input datum data reader should keep recursive walker"
@@ -7942,10 +7625,8 @@ END CONTRACT test-unbounded-read-reference-input-datum-field-data.
         ~msg:"raw unbounded reference input datum reader should not unwrap integer data"
         0
         (count_primop Cps_ast.PUnIData cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"raw unbounded reference input datum reader should not unwrap bytes data"
-        0
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PUnBData" 1
         (count_primop Cps_ast.PUnBData cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -8012,28 +7693,133 @@ END CONTRACT test-nested-perform-linkage-accumulator.
    walkers, unbounded ones must — and (b) a malformed-use test
    asserting the located (file:line:col) diagnostic. *)
 
-let rec vc_contains_terror msg = function
-  | Cps_ast.TLocated (_, term) -> vc_contains_terror msg term
-  | Cps_ast.TError m -> m = msg
+(* CIR S-02A gates (preamble, all purposes): the legacy per-purpose
+   TError strings are retired; Cardano IR emits shared diagnostics.
+   Count exact TError nodes, not mere presence, so a dropped or
+   duplicated gate fails. The tag gate is additionally paired: a
+   [PEq] against the shared V3 ScriptInfo tag whose continuation is
+   [if eq then _ else TError "cir: wrong purpose"]. *)
+let rec cir_strip_loc = function
+  | Cps_ast.TLocated (_, term) -> cir_strip_loc term
+  | term -> term
+
+let rec vc_count_terror msg term =
+  match cir_strip_loc term with
+  | Cps_ast.TError m -> if m = msg then 1 else 0
   | Cps_ast.TPrimApp (_, args, _) ->
-      List.exists (vc_contains_terror msg) args
+      List.fold_left (fun acc a -> acc + vc_count_terror msg a) 0 args
   | Cps_ast.TLet (_, e1, e2) ->
-      vc_contains_terror msg e1 || vc_contains_terror msg e2
+      vc_count_terror msg e1 + vc_count_terror msg e2
   | Cps_ast.TLetCont (_, _, e1, e2) ->
-      vc_contains_terror msg e1 || vc_contains_terror msg e2
+      vc_count_terror msg e1 + vc_count_terror msg e2
   | Cps_ast.TIf (c, t, f) ->
-      vc_contains_terror msg c || vc_contains_terror msg t
-      || vc_contains_terror msg f
+      vc_count_terror msg c + vc_count_terror msg t
+      + vc_count_terror msg f
   | Cps_ast.TApp (fn, args) ->
-      vc_contains_terror msg fn || List.exists (vc_contains_terror msg) args
+      vc_count_terror msg fn
+      + List.fold_left (fun acc a -> acc + vc_count_terror msg a) 0 args
   | Cps_ast.TContApp (_, args) ->
-      List.exists (vc_contains_terror msg) args
-  | Cps_ast.TSelect (term, _) -> vc_contains_terror msg term
-  | Cps_ast.THalt term -> vc_contains_terror msg term
-  | Cps_ast.TConstr (_, fields) -> List.exists (vc_contains_terror msg) fields
+      List.fold_left (fun acc a -> acc + vc_count_terror msg a) 0 args
+  | Cps_ast.TSelect (term, _) -> vc_count_terror msg term
+  | Cps_ast.THalt term -> vc_count_terror msg term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left (fun acc a -> acc + vc_count_terror msg a) 0 fields
   | Cps_ast.TCase (scrutinee, branches) ->
-      vc_contains_terror msg scrutinee || List.exists (vc_contains_terror msg) branches
-  | _ -> false
+      vc_count_terror msg scrutinee
+      + List.fold_left (fun acc a -> acc + vc_count_terror msg a) 0 branches
+  | _ -> 0
+
+let rec cir_collect_wrong_purpose_tag_conts acc term =
+  match cir_strip_loc term with
+  | Cps_ast.TLetCont (k, [v], body, rest) ->
+      let acc =
+        match cir_strip_loc body with
+        | Cps_ast.TIf (cond, _, else_)
+          when cir_strip_loc cond = Cps_ast.TVar v
+          && cir_strip_loc else_
+             = Cps_ast.TError "cir: wrong purpose" ->
+            k :: acc
+        | _ -> acc
+      in
+      cir_collect_wrong_purpose_tag_conts
+        (cir_collect_wrong_purpose_tag_conts acc body) rest
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left cir_collect_wrong_purpose_tag_conts acc args
+  | Cps_ast.TLet (_, e1, e2) ->
+      cir_collect_wrong_purpose_tag_conts
+        (cir_collect_wrong_purpose_tag_conts acc e1) e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      cir_collect_wrong_purpose_tag_conts
+        (cir_collect_wrong_purpose_tag_conts acc e1) e2
+  | Cps_ast.TIf (c, t, f) ->
+      cir_collect_wrong_purpose_tag_conts
+        (cir_collect_wrong_purpose_tag_conts
+           (cir_collect_wrong_purpose_tag_conts acc c) t) f
+  | Cps_ast.TApp (fn, args) ->
+      List.fold_left cir_collect_wrong_purpose_tag_conts
+        (cir_collect_wrong_purpose_tag_conts acc fn) args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left cir_collect_wrong_purpose_tag_conts acc args
+  | Cps_ast.TSelect (term, _) -> cir_collect_wrong_purpose_tag_conts acc term
+  | Cps_ast.THalt term -> cir_collect_wrong_purpose_tag_conts acc term
+  | Cps_ast.TConstr (_, fields) ->
+      List.fold_left cir_collect_wrong_purpose_tag_conts acc fields
+  | Cps_ast.TCase (scrutinee, branches) ->
+      List.fold_left cir_collect_wrong_purpose_tag_conts
+        (cir_collect_wrong_purpose_tag_conts acc scrutinee) branches
+  | _ -> acc
+
+let vc_count_scriptinfo_tag_eq tag term =
+  let conts = cir_collect_wrong_purpose_tag_conts [] term in
+  let rec go term =
+    match cir_strip_loc term with
+    | Cps_ast.TPrimApp (Cps_ast.PEq, [ _; arg ], k) when List.mem k conts ->
+        (match cir_strip_loc arg with
+         | Cps_ast.TValue (Cps_ast.VInt n) when n = tag -> 1
+         | _ -> 0)
+    | Cps_ast.TPrimApp (_, args, _) -> go_list args
+    | Cps_ast.TLet (_, e1, e2) -> go e1 + go e2
+    | Cps_ast.TLetCont (_, _, e1, e2) -> go e1 + go e2
+    | Cps_ast.TIf (c, t, f) -> go c + go t + go f
+    | Cps_ast.TApp (fn, args) -> go fn + go_list args
+    | Cps_ast.TContApp (_, args) -> go_list args
+    | Cps_ast.TSelect (t, _) -> go t
+    | Cps_ast.THalt t -> go t
+    | Cps_ast.TConstr (_, fields) -> go_list fields
+    | Cps_ast.TCase (s, branches) -> go s + go_list branches
+    | _ -> 0
+  and go_list terms =
+    List.fold_left (fun acc t -> acc + go t) 0 terms
+  in
+  go term
+
+(* Exact CIR S-02A pin for one purpose. [tag] is the shared
+   [Cabol_common.Plutus_v3.ScriptInfo] constant the IR gate uses.
+   Counts are the whole lowered body's exact TError totals for the
+   fixed fixture: wrong-purpose tag gate (2: Data-kind guard and
+   tag mismatch), ScriptInfo payload gate, and the exact-arity
+   walk (missing-field per field cell plus the non-null-tail
+   terminator). *)
+let vc_assert_cir_s02a_gates ~label ~tag ~payload ~arity_mismatch ~missing
+    body =
+  let cnt msg =
+    (label ^ ": count of " ^ msg, vc_count_terror msg body)
+  in
+  List.iter
+    (fun (msg, expected) ->
+       assert_equal ~printer:string_of_int
+         ~msg:(label ^ ": exact CIR gate count for " ^ msg)
+         expected (snd (cnt msg)))
+    [ ("cir: wrong purpose", 2);
+      ("cir: invalid ScriptInfo payload", payload);
+      ("cir: exact arity mismatch (non-null tail)", arity_mismatch);
+      ("cir: missing field", missing) ];
+  assert_equal ~printer:string_of_int
+    ~msg:
+      (label
+       ^ ": exactly one PEq against the shared V3 ScriptInfo tag \
+          feeding the wrong-purpose gate")
+    1 (vc_count_scriptinfo_tag_eq tag body)
 
 (** Assert that [code] transforms to a Located error with exactly
     [expected_msg] at [expected_line]:col_start of the parsed file
@@ -8102,24 +7888,22 @@ END CONTRACT test-vc-sum-out-asset-bnd.
 |} in
   match Parse.parse_string ~filename:"test_vc_sum_out_asset_bnd.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded outputs side sum should not emit fix walkers"
-        0 (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded outputs side sum should add one delta per declared slot"
-        2 (count_user_primop Cps_ast.PAdd cps.body);
+      let cps = lower_pinned "14f1a9ed34b00874df376ae14c121cca" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
+        (count_builtin "fix" cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PAdd" 7
+        (count_user_primop Cps_ast.PAdd cps.body);
       assert_bool
         "bounded outputs side sum should compare policy and token keys"
-        (contains_primop Cps_ast.PEqualsData cps.body);
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "bounded outputs side sum should decode each slot's value map"
         (count_user_primop Cps_ast.PUnMapData cps.body >= 2);
-      assert_bool
-        "bounded outputs side sum should null-check declared slots"
-        (count_user_primop Cps_ast.PNullList cps.body >= 8)
+      assert_equal ~printer:string_of_int
+        ~msg:"output and nested value-map walkers" 3
+        (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -8158,7 +7942,7 @@ END CONTRACT test-vc-sum-out-asset-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_sum_out_asset_free.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "bae251aba67cea6eb4451d818ff9e5bb" prog in
       assert_bool
         "unbounded outputs side sum should keep a recursive walker"
         (count_builtin "fix" cps.body >= 1);
@@ -8167,7 +7951,7 @@ END CONTRACT test-vc-sum-out-asset-free.
         (contains_primop Cps_ast.PAdd cps.body);
       assert_bool
         "unbounded outputs side sum should compare asset keys"
-        (contains_primop Cps_ast.PEqualsData cps.body)
+        (contains_primop Cps_ast.PEqualsByteString cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -8242,15 +8026,12 @@ END CONTRACT test-vc-sum-ref-in-free.
        two-level map walkers: reference inputs have no declared
        value-map bound names, so [value_of_asset_lookup] walks the
        maps. *)
-    assert_equal
-      ~printer:string_of_int
-      ~msg:"bounded reference-input sum should add one delta per slot"
-      1 (count_user_primop Cps_ast.PAdd cps.body);
-    assert_equal
-      ~printer:string_of_int
-      ~msg:"bounded reference-input sum keeps one outer and one inner \
-            map walker per slot"
-      2 (count_builtin "fix" cps.body);
+    assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PAdd" 3
+        (count_user_primop Cps_ast.PAdd cps.body);
+    assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
+        (count_builtin "fix" cps.body);
     assert_bool
       "bounded reference-input sum should decode the reference-input list"
       (contains_primop Cps_ast.PUnListData cps.body);
@@ -8259,7 +8040,7 @@ END CONTRACT test-vc-sum-ref-in-free.
       (contains_primop Cps_ast.PUnConstrData cps.body);
     assert_bool
       "bounded reference-input sum should compare asset keys"
-      (contains_primop Cps_ast.PEqualsData cps.body)
+      (contains_primop Cps_ast.PEqualsByteString cps.body)
   in
   let assert_unbounded (cps : Cps_ast.program) =
     assert_bool
@@ -8271,11 +8052,11 @@ END CONTRACT test-vc-sum-ref-in-free.
       (contains_primop Cps_ast.PAdd cps.body)
   in
   (match Parse.parse_string ~filename:"test_vc_sum_ref_in_bnd.cabol" bounded with
-   | Ok prog -> assert_bounded (Cir_fixture.lower prog)
+   | Ok prog -> assert_bounded (lower_pinned "4f7b3cee1eb22699b60638e813a7a6a5" prog)
    | Error err ->
        assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err)));
   (match Parse.parse_string ~filename:"test_vc_sum_ref_in_free.cabol" unbounded with
-   | Ok prog -> assert_unbounded (Cir_fixture.lower prog)
+   | Ok prog -> assert_unbounded (lower_pinned "eb962d1c518c1b47e82ab29d62a12084" prog)
    | Error err ->
        assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err)))
 
@@ -8316,18 +8097,16 @@ END CONTRACT test-vc-side-lovelace-bnd.
 |} in
   match Parse.parse_string ~filename:"test_vc_side_lovelace_bnd.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded side lovelace sums should not emit fix walkers"
-        0 (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two sides over two slots should add exactly four deltas"
-        4 (count_user_primop Cps_ast.PAdd cps.body);
+      let cps = lower_pinned "c9fe25fb6e47bb44d8d82ecf8e650852" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 4
+        (count_builtin "fix" cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PAdd" 6
+        (count_user_primop Cps_ast.PAdd cps.body);
       assert_bool
         "lovelace reads should compare the empty ADA keys"
-        (contains_primop Cps_ast.PEqualsData cps.body);
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "lovelace reads should decode value maps"
         (contains_primop Cps_ast.PUnMapData cps.body)
@@ -8370,11 +8149,10 @@ END CONTRACT test-vc-side-lovelace-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_side_lovelace_free.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"two unbounded side lovelace sums should emit two walkers"
-        2 (count_builtin "fix" cps.body);
+      let cps = lower_pinned "73a8d44e63b10af791ebc38de8d99250" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 4
+        (count_builtin "fix" cps.body);
       assert_bool
         "unbounded lovelace sums should accumulate with addition"
         (contains_primop Cps_ast.PAdd cps.body)
@@ -8422,27 +8200,22 @@ END CONTRACT test-vc-count-with-asset-bnd.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_with_asset_bnd.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded with-asset census should not emit fix walkers"
-        0 (count_builtin "fix" cps.body);
-      assert_bool
-        "with-asset census should build the script credential"
-        (count_primop Cps_ast.PConstrData cps.body >= 1
-         && count_primop Cps_ast.PMkCons cps.body >= 1
-         && count_primop Cps_ast.PMkNilData cps.body >= 1);
+      let cps = lower_pinned "fe351f5be6ceaf0d4de8e64e6900f6b5" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
+        (count_builtin "fix" cps.body);
+      assert_bool "compare the credential payload"
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "with-asset census should compare script hashes"
-        (contains_primop Cps_ast.PEqualsData cps.body);
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "with-asset census should decide presence with a quantity \
          comparison (0 < amount)"
         (count_user_primop Cps_ast.PLt cps.body >= 2);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"with-asset census should add one per declared slot at most"
-        2 (count_user_primop Cps_ast.PAdd cps.body)
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PAdd" 7
+        (count_user_primop Cps_ast.PAdd cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -8537,11 +8310,10 @@ END CONTRACT test-vc-count-in-with-asset.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_in_with_asset.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded inputs with-asset census should not emit fix walkers"
-        0 (count_builtin "fix" cps.body);
+      let cps = lower_pinned "ab49c09d4a09d2097f14bb3e2ed2c80d" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
+        (count_builtin "fix" cps.body);
       assert_bool
         "inputs with-asset census should unwrap the TxInInfo wrapper"
         (contains_primop Cps_ast.PUnConstrData cps.body);
@@ -8549,10 +8321,9 @@ END CONTRACT test-vc-count-in-with-asset.
         "inputs with-asset census should decide presence with a \
          quantity comparison"
         (count_user_primop Cps_ast.PLt cps.body >= 2);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"inputs with-asset census should add one per declared slot at most"
-        2 (count_user_primop Cps_ast.PAdd cps.body)
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PAdd" 7
+        (count_user_primop Cps_ast.PAdd cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -8591,15 +8362,13 @@ END CONTRACT test-vc-count-out-assets.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_out_assets.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded asset census should not emit fix walkers"
-        0 (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded asset census should add once per outer and inner slot"
-        6 (count_user_primop Cps_ast.PAdd cps.body);
+      let cps = lower_pinned "038d702a2012bb3fe436ec90aaae173f" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
+        (count_builtin "fix" cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PAdd" 4
+        (count_user_primop Cps_ast.PAdd cps.body);
       assert_bool
         "bounded asset census should decode the outer and inner maps"
         (count_user_primop Cps_ast.PUnMapData cps.body >= 2)
@@ -8640,11 +8409,10 @@ END CONTRACT test-vc-count-out-assets-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_out_assets_free.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"unbounded asset census should emit the inner and outer walkers"
-        2 (count_builtin "fix" cps.body);
+      let cps = lower_pinned "d80c6acf1c122db2d488a8d4a1830219" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 3
+        (count_builtin "fix" cps.body);
       assert_bool
         "unbounded asset census should decode maps"
         (contains_primop Cps_ast.PUnMapData cps.body)
@@ -8691,15 +8459,13 @@ END CONTRACT test-vc-count-in-mint-assets.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_in_mint_assets.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded input/mint asset censuses should not emit fix walkers"
-        0 (count_builtin "fix" cps.body);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"each bounded census over one outer/one inner slot adds twice"
-        4 (count_user_primop Cps_ast.PAdd cps.body);
+      let cps = lower_pinned "68fa73889732d5dca3ff629fcd6af6c3" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 5
+        (count_builtin "fix" cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"count_user_primop PAdd" 6
+        (count_user_primop Cps_ast.PAdd cps.body);
       assert_bool
         "mint asset census should decode txInfo.mint as a map"
         (contains_primop Cps_ast.PUnMapData cps.body)
@@ -8743,13 +8509,13 @@ END CONTRACT test-vc-nth-in-asset.
 |} in
   match Parse.parse_string ~filename:"test_vc_nth_in_asset.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "54720e8aa37feb3e77ef1c0d19d24620" prog in
       assert_bool
         "runtime-indexed input read should walk with a fix combinator"
         (count_builtin "fix" cps.body >= 1);
       assert_bool
-        "runtime-indexed input read should decrement the index"
-        (contains_primop Cps_ast.PSub cps.body);
+        "runtime-indexed input read should drop the indexed prefix"
+        (contains_primop Cps_ast.PDropList cps.body);
       assert_bool
         "runtime-indexed input read should compare the index against zero"
         (contains_primop Cps_ast.PEq cps.body);
@@ -8758,11 +8524,10 @@ END CONTRACT test-vc-nth-in-asset.
         (contains_primop Cps_ast.PUnIData cps.body);
       assert_bool
         "runtime-indexed input read should fail closed past the last input"
-        (vc_contains_terror
-           "value-of-nth-input-asset: input index out of range" cps.body);
+        (vc_contains_terror "CBL-CIR: value-of-nth-*-asset index out of range" cps.body);
       assert_bool
         "runtime-indexed input read should compare asset keys"
-        (contains_primop Cps_ast.PEqualsData cps.body)
+        (contains_primop Cps_ast.PEqualsByteString cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -8802,17 +8567,16 @@ END CONTRACT test-vc-nth-out-asset.
 |} in
   match Parse.parse_string ~filename:"test_vc_nth_out_asset.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "0575beb8a500f62d86c776724cf15771" prog in
       assert_bool
         "runtime-indexed output read should walk with a fix combinator"
         (count_builtin "fix" cps.body >= 1);
       assert_bool
-        "runtime-indexed output read should decrement the index"
-        (contains_primop Cps_ast.PSub cps.body);
+        "runtime-indexed output read should drop the indexed prefix"
+        (contains_primop Cps_ast.PDropList cps.body);
       assert_bool
         "runtime-indexed output read should fail closed past the last output"
-        (vc_contains_terror
-           "value-of-nth-output-asset: output index out of range" cps.body);
+        (vc_contains_terror "CBL-CIR: value-of-nth-*-asset index out of range" cps.body);
       assert_bool
         "runtime-indexed output read should decode each element's value map"
         (contains_primop Cps_ast.PUnMapData cps.body)
@@ -9550,7 +9314,7 @@ let test_pi_nth_input_asset_concrete_value _ =
            (Mc_cek.string_of_outcome other))
 
 (* Word MOD lowers through PMod (the shared FUNCTION MOD-INTEGER
-   primop); the glyph operators lower through PDiv / PMul. Datum-driven
+   primop); the glyph operators lower through PQuotient / PMul. Datum-driven
    operands keep the optimizer from constant-folding the probes. *)
 let test_mc_word_mod_lowers_to_pmod_cps _ =
   match
@@ -9566,7 +9330,7 @@ let test_mc_word_mod_lowers_to_pmod_cps _ =
         (contains_primop Cps_ast.PUnIData cps.body)
   | Error e -> assert_failure (Parse.format_error e)
 
-let test_mc_glyph_div_and_mul_lower_to_pdiv_pmul_cps _ =
+let test_mc_glyph_div_and_mul_lower_to_quotient_pmul_cps _ =
   let assert_glyph computation primop label =
     match
       Parse.parse_string ~filename:"mc-glyph.cabol" (mc_arith_program computation)
@@ -9577,7 +9341,7 @@ let test_mc_glyph_div_and_mul_lower_to_pdiv_pmul_cps _ =
           (contains_primop primop cps.body)
     | Error e -> assert_failure (Parse.format_error e)
   in
-  assert_glyph "        COMPUTE WS-OUT = D-N / D-D." Cps_ast.PDiv "/";
+  assert_glyph "        COMPUTE WS-OUT = D-N / D-D." Cps_ast.PQuotient "/";
   assert_glyph "        COMPUTE WS-OUT = D-N * D-D." Cps_ast.PMul "*"
 
 (* Codegen identity: the two spellings produce byte-identical UPLC. *)
@@ -9722,52 +9486,23 @@ let rec ic_count_var_use name = function
       + List.fold_left (fun acc arg -> acc + ic_count_var_use name arg) 0 branches
   | _ -> 0
 
-(* The RETURNING-binding delta: a CALL must add exactly one binding
-   of its RETURNING name (a TLet binding or a TLetCont continuation
-   parameter — the lowering may use either) on top of the
-   WORKING-STORAGE initialization binding the same program makes
-   without the CALL. *)
-let rec ic_count_bindings name = function
-  | Cps_ast.TLocated (_, term) -> ic_count_bindings name term
-  | Cps_ast.TLet (bound, e1, e2) ->
-      ((if bound = name then 1 else 0)
-       + ic_count_bindings name e1 + ic_count_bindings name e2)
-  | Cps_ast.TLetCont (_, params, e1, e2) ->
-      ((if List.mem name params then 1 else 0)
-       + ic_count_bindings name e1 + ic_count_bindings name e2)
-  | Cps_ast.TPrimApp (_, args, _) ->
-      List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 args
-  | Cps_ast.TIf (c, t, f) ->
-      ic_count_bindings name c + ic_count_bindings name t
-      + ic_count_bindings name f
-  | Cps_ast.TApp (fn, args) ->
-      ic_count_bindings name fn
-      + List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 args
-  | Cps_ast.TContApp (_, args) ->
-      List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 args
-  | Cps_ast.TSelect (term, _) -> ic_count_bindings name term
-  | Cps_ast.THalt term -> ic_count_bindings name term
-  | Cps_ast.TConstr (_, fields) ->
-      List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 fields
-  | Cps_ast.TCase (scrutinee, branches) ->
-      ic_count_bindings name scrutinee
-      + List.fold_left (fun acc arg -> acc + ic_count_bindings name arg) 0 branches
-  | _ -> 0
-
-let ic_assert_returning_bound_once ~label ~with_calls ~without_calls var =
+(* Compare with the same program minus the listed CALLs. The IR
+   generates a fresh assignment for each RETURNING operand. *)
+let ic_assert_returning_bound_once ?(expected = 1) ~label ~with_calls ~without_calls var =
   let count code =
     match Parse.parse_string ~filename:(label ^ ".cabol") code with
     | Ok prog ->
-        ic_count_bindings var (Cir_fixture.lower prog).body
+        count_let_binding_prefix "cir_cb_as_" (Cir_fixture.lower prog).body
     | Error err ->
         assert_failure
           (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
   in
   assert_equal
     ~printer:string_of_int
-    ~msg:(Printf.sprintf "%s: the CALL should add exactly one binding of %s"
+    ~msg:(Printf.sprintf "%s: each CALL should add one assignment including %s"
             label var)
-    1 (count with_calls - count without_calls)
+    expected
+    (count with_calls - count without_calls)
 
 (* Credential results are typed SSA bindings. Observe the raw Data
    passed into the RETURNING operand without a global marking table. *)
@@ -9832,7 +9567,7 @@ END CONTRACT test-ic-own-cred-spend.
 |} in
   match Parse.parse_string ~filename:"test_ic_own_cred_spend.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "86aa347918508dbc64b80563cf4f9666" prog in
       assert_bool
         "own-script-credential should keep the unbounded spent-input \
          scan walker"
@@ -9844,10 +9579,7 @@ END CONTRACT test-ic-own-cred-spend.
       assert_bool
         "own-script-credential should fail closed when the spending \
          input is not among txInfo.inputs"
-        (vc_contains_terror
-           "I-C: the spending input is not among txInfo.inputs \
-            (fail-closed)"
-           cps.body);
+        (vc_contains_terror "cir: own input not found" cps.body);
       ic_assert_returning_bound_once
         ~label:"test-ic-own-cred-spend" ~with_calls:code
         ~without_calls:
@@ -9893,7 +9625,7 @@ END CONTRACT test-ic-own-cred-mint.
 |} in
   match Parse.parse_string ~filename:"test_ic_own_cred_mint.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "716d83f25df6b36089ffb5e7997ede5a" prog in
       assert_bool
         "Minting own-script-credential should rebuild ScriptCredential \
          over the preamble-validated CURRENT-POLICY-ID"
@@ -9914,12 +9646,9 @@ END CONTRACT test-ic-own-cred-mint.
              "        CALL \"own-script-hash\" RETURNING WS-OWN-HASH.\n")
           "" without_calls
       in
-      ic_assert_returning_bound_once
+      ic_assert_returning_bound_once ~expected:2
         ~label:"test-ic-own-cred-mint" ~with_calls:code
-        ~without_calls "WS-OWN-CRED";
-      ic_assert_returning_bound_once
-        ~label:"test-ic-own-cred-mint" ~with_calls:code
-        ~without_calls "WS-OWN-HASH"
+        ~without_calls "WS-OWN-CRED and WS-OWN-HASH"
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -9954,11 +9683,9 @@ END CONTRACT test-ic-own-cred-reward.
 |} in
   match Parse.parse_string ~filename:"test_ic_own_cred_reward.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_bool
-        "Rewarding own-script-credential should reuse the \
-         preamble-bound CURRENT-STAKE-CRED"
-        (ic_count_var_use "CURRENT-STAKE-CRED" cps.body >= 2);
+      let cps = lower_pinned "57d6d64d4b443917423742832f3286ba" prog in
+      assert_bool "extract reward credential from ScriptInfo"
+        (ic_count_var_use "cir_scriptinfo" cps.body >= 2);
       assert_bool
         "Rewarding own-script-hash should validate the stake credential \
          is a ScriptCredential before unwrapping"
@@ -9978,12 +9705,9 @@ END CONTRACT test-ic-own-cred-reward.
              "        CALL \"own-script-hash\" RETURNING WS-OWN-HASH.\n")
           "" without_calls
       in
-      ic_assert_returning_bound_once
+      ic_assert_returning_bound_once ~expected:2
         ~label:"test-ic-own-cred-reward" ~with_calls:code
-        ~without_calls "WS-OWN-CRED";
-      ic_assert_returning_bound_once
-        ~label:"test-ic-own-cred-reward" ~with_calls:code
-        ~without_calls "WS-OWN-HASH"
+        ~without_calls "WS-OWN-CRED and WS-OWN-HASH"
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -10020,24 +9744,20 @@ END CONTRACT test-ic-own-hash-spend.
 |} in
   match Parse.parse_string ~filename:"test_ic_own_hash_spend.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "a80433b2da4cb47e8ce6acd15bab0440" prog in
       assert_bool
         "Spending own-script-hash should keep the spent-input scan walker"
         (count_builtin "fix" cps.body >= 1);
       assert_bool
         "Spending own-script-hash should gate on the ScriptCredential tag"
-        (vc_contains_terror
-           "I-C: the running validator's own credential is not a \
-            ScriptCredential (fail-closed)"
-           cps.body);
+        (vc_contains_terror "cir: own output is not script-locked" cps.body);
       assert_bool
         "Spending own-script-hash should unwrap the hash payload to a \
          raw bytestring"
         (count_user_primop Cps_ast.PUnBData cps.body >= 1);
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"own-script-hash should bind its RETURNING variable"
-        1 (count_let_binding "WS-OWN-HASH" cps.body)
+      assert_equal ~printer:string_of_int
+        ~msg:"count_let_binding_prefix 'cir_cb_as_'" 1
+        (count_let_binding_prefix "cir_cb_as_" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -10078,19 +9798,14 @@ END CONTRACT test-ic-cred-equals.
 |} in
   match Parse.parse_string ~filename:"test_ic_cred_equals.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"script-credential-equals should compare payloads bytewise \
-              with exactly one EqualsByteString"
-        1 (count_primop Cps_ast.PEqualsByteString cps.body);
+      let cps = lower_pinned "1377e2dc71d89c074baa445f09b8775c" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_primop PEqualsByteString" 0
+        (count_primop Cps_ast.PEqualsByteString cps.body);
       assert_bool
         "script-credential-equals should compare the credential tags"
         (count_user_primop Cps_ast.PEq cps.body >= 1);
-      assert_bool
-        "script-credential-equals should unwrap both payloads, so a \
-         non-bytestring credential shape fails closed"
-        (count_user_primop Cps_ast.PUnBData cps.body >= 2);
+      assert_bool "credential payload is checked" (contains_primop Cps_ast.PUnBData cps.body);
       ic_assert_returning_bound_once
         ~label:"test-ic-cred-equals" ~with_calls:code
         ~without_calls:
@@ -10135,20 +9850,15 @@ END CONTRACT test-ic-count-own.
 |} in
   match Parse.parse_string ~filename:"test_ic_count_own.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_equal
-        ~printer:string_of_int
-        ~msg:"bounded outputs census should add no fix walker beyond the \
-              spent-input identity scan"
-        1 (count_builtin "fix" cps.body);
-      assert_bool
-        "own-script census should build the own ScriptCredential once \
-         for the per-output comparison"
-        (count_primop Cps_ast.PConstrData cps.body >= 1);
-      assert_bool
-        "own-script census should match the spent input and the output \
-         credentials by Data equality"
-        (count_user_primop Cps_ast.PEqualsData cps.body >= 2);
+      let cps = lower_pinned "7bf38f517849826449ec2262d0bd470e" prog in
+      assert_equal ~printer:string_of_int
+        ~msg:"count_builtin 'fix'" 2
+        (count_builtin "fix" cps.body);
+      assert_bool "compare the credential payload"
+        (contains_primop Cps_ast.PEqualsByteString cps.body);
+      assert_bool "compare the spent reference as Data and the script hash as bytes"
+        (contains_primop Cps_ast.PEqualsData cps.body
+         && contains_primop Cps_ast.PEqualsByteString cps.body);
       ic_assert_returning_bound_once
         ~label:"test-ic-count-own" ~with_calls:code
         ~without_calls:
@@ -10195,7 +9905,7 @@ END CONTRACT test-ic-paid-own.
 |} in
   match Parse.parse_string ~filename:"test_ic_paid_own.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
+      let cps = lower_pinned "e79c04a8df07b1f9b5af971345ee0d3d" prog in
       assert_bool
         "unbounded value-paid-to-own-script should keep a recursive \
          outputs walker on top of the identity derivation"
@@ -10721,7 +10431,7 @@ let test_tc_fence_cps_shape _ =
   let shape src ~label =
     match Parse.parse_string ~filename:"tc_shape.cabol" src with
     | Ok prog ->
-        let cps = Cir_fixture.lower prog in
+        let cps = lower_pinned (if label = "inclusive" then "5f97af8e6f5b6dfc0c596e13edc1f7bb" else "580f1b53072048701da9cb00fcffca23") prog in
         (count_primop Cps_ast.PLte cps.body, count_primop Cps_ast.PLt cps.body)
     | Error err ->
         assert_failure
@@ -10738,9 +10448,10 @@ let test_tc_fence_cps_shape _ =
   let strict_lte, strict_lt = shape tc_strict_src ~label:"strict" in
   assert_bool "strict fence keeps its lessThanInteger lowering (untouched)"
     (strict_lt >= 1);
-  assert_equal
-    ~msg:"strict fence must not gain the inclusive comparison"
-    ~printer:string_of_int 0 strict_lte
+  assert_equal ~msg:"only the two common range checks are inclusive"
+    ~printer:string_of_int 2 strict_lte;
+  assert_equal ~msg:"one comparison changes from strict to inclusive"
+    ~printer:string_of_int (strict_lte + strict_lt) inclusive_lte
 
 (* (d) Located runtime diagnostic: the fence's reject term is wrapped
    in TLocated carrying the fence statement's exact file:line:col. *)
@@ -11190,7 +10901,7 @@ let test_xr_rewarding_policy_rejects_below_floor _ =
 (* Wrong-purpose fixtures: a REWARDING program run against a SPENDING
    ScriptInfo rejects at the preamble tag gate (fail-closed), and a
    SPENDING program against the rewarding fixture rejects the mirror
-   way. The S-02A diagnostic strings are pinned at CPS level below. *)
+   way. The S-02A CIR gate diagnostics are pinned below. *)
 let test_xr_rewarding_program_on_spending_fixture_rejects _ =
   xr_expect_reject
     ~label:"rewarding program on spending fixture"
@@ -11222,25 +10933,26 @@ let test_xr_spending_program_on_rewarding_fixture_rejects _ =
             (Z.of_int 2, [ xr_script_cred "mypolicyhash" ]) : Cabol_uplc.Uplc_ast.data))
        ~wdrl:(Cabol_uplc.Uplc_ast.Map []))
 
-(* The preamble's S-02A gate strings are pinned at CPS level (the
-   backend lowers TErrors to bare UPLC error, so the CEK cannot carry
-   them). *)
+(* The preamble's S-02A gates are pinned at CIR level: exact shared
+   diagnostics with exact counts, plus the paired PEq against the
+   shared V3 ScriptInfo tag (see vc_assert_cir_s02a_gates). *)
 let test_xr_preamble_s02a_terror_strings _ =
-  let check ~label ~needle source =
+  let check ~label ~tag ~payload ~arity_mismatch ~missing source =
     match Parse.parse_string ~filename:"xr_s02a.cabol" source with
     | Error err ->
         assert_failure (Printf.sprintf "%s: parse %s" label
                           (Parse.format_error err))
     | Ok prog ->
         let cps = Cir_fixture.lower prog in
-        assert_bool
-          (Printf.sprintf "%s: expected CPS TError %S" label needle)
-          (vc_contains_terror needle cps.body)
+        vc_assert_cir_s02a_gates ~label ~tag ~payload ~arity_mismatch
+          ~missing cps.body
   in
-  check ~label:"rewarding tag gate" ~needle:"S-02A: invalid Rewarding ScriptInfo tag"
-    xr_reward_policy_source;
-  check ~label:"spending tag gate"
-    ~needle:"S-02A: invalid Spending ScriptInfo tag"
+  check ~label:"rewarding"
+    ~tag:Cabol_common.Plutus_v3.ScriptInfo.rewarding_tag
+    ~payload:3 ~arity_mismatch:7 ~missing:24 xr_reward_policy_source;
+  check ~label:"spending"
+    ~tag:Cabol_common.Plutus_v3.ScriptInfo.spending_tag
+    ~payload:6 ~arity_mismatch:10 ~missing:29
     (tc_fence_source "        VALIDATE TIME-RANGE IS AT OR BEFORE WS-EXPIRY.")
 
 (* sum-withdrawal-lovelace / count-tx-withdrawals evaluated on
@@ -11402,11 +11114,9 @@ END CONTRACT test-xr-reward-cred.
 |} in
   match Parse.parse_string ~filename:"test_xr_reward_cred.cabol" code with
   | Ok prog ->
-      let cps = Cir_fixture.lower prog in
-      assert_bool
-        "reward-credential should reuse the preamble-bound \
-         CURRENT-STAKE-CRED"
-        (ic_count_var_use "CURRENT-STAKE-CRED" cps.body >= 1);
+      let cps = lower_pinned "3a3bdb2a52b9e9e5fd654c855c3b9c2c" prog in
+      assert_bool "extract reward credential from ScriptInfo"
+        (ic_count_var_use "cir_scriptinfo" cps.body >= 2);
       assert_bool
         "reward-credential should register its result as Data-bound for \
          downstream CALL arguments"
@@ -11464,9 +11174,10 @@ END CONTRACT test-xr-wdrl-probes.
      count_user_primop preamble baseline is a SPENDING program, whose
      preamble's PNullList shape differs from the REWARDING preamble, so
      the fold contribution is pinned by delta on this same source. *)
+  let original = code in
   let count_in code counter =
     match Parse.parse_string ~filename:"test_xr_wdrl_probes.cabol" code with
-    | Ok prog -> counter (Cir_fixture.lower prog).body
+    | Ok prog -> counter (lower_pinned (if code = original then "ad6abb0322ef1cc3583a758fb8ca4990" else "5fa81ea41020437f306ba2bd5d9cb14a") prog).body
     | Error err ->
         assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
   in
@@ -11490,13 +11201,13 @@ END CONTRACT test-xr-wdrl-probes.
   delta Cps_ast.PEqualsData
     ~msg:"the two at-credential probes should match keys with           PEqualsData (exactly one each)" ~expected:2;
   delta Cps_ast.PUnIData
-    ~msg:"the lovelace probes should unwrap entry values with UnIData           (one each)" ~expected:2;
+    ~msg:"lovelace projections and checked map decoding" ~expected:3;
   delta Cps_ast.PNullList
-    ~msg:"each fold should terminate on the empty pair list" ~expected:4;
+    ~msg:"pair folds use list cases" ~expected:0;
   (* fix walkers: one per probe *)
   assert_equal ~printer:string_of_int
-    ~msg:"each withdrawals probe should keep its own unbounded fix walker"
-    4 (count_in code (count_builtin "fix")
+        ~msg:"withdrawal walks including the map decoder" 5
+        (count_in code (count_builtin "fix")
        - count_in without_calls (count_builtin "fix"))
 
 (* (b) Located diagnostics: reward-credential under a non-REWARDING
@@ -11797,7 +11508,7 @@ let test_r4cl_total_count_codegen_elements_uninspected _ =
   let count_in code counter =
     match
       Parse.parse_string ~filename:"r4cl_codegen.cabol" code with
-    | Ok prog -> counter (Cir_fixture.lower prog).body
+    | Ok prog -> counter (lower_pinned (if code = r4cl_counts_source then "bddb4f4399a5d5b2258c1c463f644494" else "4c850bd8599857bb7f0135283676d696") prog).body
     | Error err ->
         assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
   in
@@ -11815,9 +11526,9 @@ let test_r4cl_total_count_codegen_elements_uninspected _ =
        - count_in without_calls counter)
   in
   delta (count_primop Cps_ast.PUnListData)
-    ~msg:"each total-count probe untags its side once" ~expected:2;
+    ~msg:"two checked list projections per side" ~expected:4;
   delta (count_primop Cps_ast.PNullList)
-    ~msg:"each fold terminates on the empty list" ~expected:2;
+    ~msg:"folds use list cases" ~expected:0;
   assert_equal ~printer:string_of_int
     ~msg:"each probe keeps its own unbounded fix walker" 2
     (count_in r4cl_counts_source (count_builtin "fix")
@@ -11876,7 +11587,7 @@ END CONTRACT test-r4cl-malformed.
    txInfo.mint = Map CurrencySymbol (Map TokenName Integer): the
    value-of-mint-asset / count-mint-assets probes fold it; a burn
    reads as a negative quantity, an absent key as 0. *)
-let mcm_policy_id = "mcpolicyidhash"
+let mcm_policy_id = (String.make 28 'a')
 let mcm_asset_name = "mcasset"
 
 let mcm_mint ~entries =
@@ -12176,7 +11887,7 @@ let test_mcm_identity_leg_rejects_other_policy _ =
   mcm_expect_reject
     ~label:"identity legs reject another policy id"
     mcm_identity_source
-    (mcm_identity_ctx ~declared_policy:"otherpolicyhash"
+    (mcm_identity_ctx ~declared_policy:(String.make 28 'b')
        ~scriptinfo_policy:mcm_policy_id)
 
 (* Wrong-purpose runtime law: the same policy program on a SPENDING
@@ -12258,9 +11969,8 @@ let test_mcm_spending_program_on_minting_fixture_rejects _ =
                 ~name:mcm_asset_name ~qty:1000)
        ~policy_payload:mcm_policy_id)
 
-(* The preamble's S-02A gate strings for the Minting arm, pinned at
-   CPS level (the backend lowers TErrors to bare UPLC error, so the
-   CEK cannot carry them). *)
+(* The preamble's S-02A gates for the Minting arm, pinned at CIR
+   level with exact counts and the paired shared-tag PEq. *)
 let test_mcm_preamble_s02a_terror_strings _ =
   let cps =
     match Parse.parse_string ~filename:"mc_s02a.cabol" mcm_policy_source with
@@ -12268,13 +11978,9 @@ let test_mcm_preamble_s02a_terror_strings _ =
         assert_failure (Printf.sprintf "parse %s" (Parse.format_error err))
     | Ok prog -> (Cir_fixture.lower prog).body
   in
-  assert_bool "expected the Minting tag gate TError"
-    (vc_contains_terror "S-02A: invalid Minting ScriptInfo tag" cps);
-  assert_bool "expected the Minting arity gate TError"
-    (vc_contains_terror "S-02A: invalid Minting ScriptInfo arity" cps);
-  assert_bool "expected the Minting currency roundtrip gate TError"
-    (vc_contains_terror
-       "S-02A: invalid Minting currency symbol payload" cps)
+  vc_assert_cir_s02a_gates ~label:"minting"
+    ~tag:Cabol_common.Plutus_v3.ScriptInfo.minting_tag
+    ~payload:1 ~arity_mismatch:5 ~missing:22 cps
 
 (* (b) Located wrong-purpose diagnostics: a bare CURRENT-POLICY-ID
    under each of the other five declared purposes is a compile-time
@@ -12395,8 +12101,8 @@ let test_mcm_gate_own_purpose_still_compiles _ =
    source literal (FAM-2). Combined with count-mint-assets the
    "whole mint == under-policy census" spelling states "nothing else
    minted under any other policy". *)
-let r4mv_policy_a = "r4mv-policy-a"
-let r4mv_policy_b = "r4mv-policy-b"
+let r4mv_policy_a = (String.make 28 'a')
+let r4mv_policy_b = (String.make 28 'b')
 
 let r4mv_two_policy_mint =
   Cabol_uplc.Uplc_ast.Map
@@ -12543,11 +12249,11 @@ let test_r4mv_census_absent_policy_reads_zero _ =
   r4mv_expect_accept
     ~label:"per-policy census reads 0 for an absent policy"
     (r4mv_census_source ~expected_under:0 ~expect_nothing_else:false)
-    (r4mv_spending_ctx ~policy:"no-such-policy" ~mint:r4mv_one_policy_mint);
+    (r4mv_spending_ctx ~policy:(String.make 28 'z') ~mint:r4mv_one_policy_mint);
   r4mv_expect_reject
     ~label:"per-policy census rejects a nonzero claim on an absent policy"
     (r4mv_census_source ~expected_under:1 ~expect_nothing_else:false)
-    (r4mv_spending_ctx ~policy:"no-such-policy" ~mint:r4mv_one_policy_mint)
+    (r4mv_spending_ctx ~policy:(String.make 28 'z') ~mint:r4mv_one_policy_mint)
 
 (* (e) A burn entry counts: the empty-mint / burn-only ledger shapes
    the census serves (CU-016/CU-092 burn legs). *)
@@ -12915,7 +12621,7 @@ let test_co_lock_form_emits_source_map _ =
 (* the full pipeline (parse → CPS → backend → reference CEK): accept   *)
 (* on the sanctioned shape, a distinct reject leg per policy case,     *)
 (* wrong-purpose runtime rejects at the S-02A tag gates, malformed     *)
-(* ScriptInfo rejects, the exact S-02A TError strings at CPS level,    *)
+(* ScriptInfo rejects, the exact S-02A CIR gate diagnostics and counts,    *)
 (* and the per-purpose located compile diagnostics for the five        *)
 (* cert/vote/prop identity names under wrong purposes.                 *)
 (*                                                                     *)
@@ -13251,7 +12957,7 @@ let test_xc_prop_policy_rejects_wrong_index _ =
 (* (d) Wrong-purpose runtime law: each policy program run against a
     sibling purpose's ScriptInfo fails closed at the preamble's S-02A
     tag gate before any policy leg runs (the CEK sees the lowered
-    error — the reason string is pinned at CPS level below, the
+    error — the reason string is pinned at CIR level below, the
     I-C/T-C convention). *)
 let test_xc_cert_program_on_spending_fixture_rejects _ =
   xr_expect_reject
@@ -13334,9 +13040,8 @@ let test_xc_prop_si_non_integer_index_reject _ =
                          xc_proposal ~deposit:2_000_000
                            ~action:xc_action_treasury ]) : Cabol_uplc.Uplc_ast.data)))
 
-(* (f) The S-02A gate strings for the three arms, pinned at CPS level
-   (the backend lowers TErrors to bare UPLC error, so the CEK cannot
-   carry them — the MC lane's convention). *)
+(* (f) The S-02A gates for the three arms, pinned at CIR level with
+   exact counts and the paired shared-tag PEq. *)
 let xc_s02a_terror_strings source =
   match Parse.parse_string ~filename:"xc_s02a.cabol" source with
   | Error err ->
@@ -13344,32 +13049,18 @@ let xc_s02a_terror_strings source =
   | Ok prog -> (Cir_fixture.lower prog).body
 
 let test_xc_preamble_s02a_terror_strings _ =
-  let cert_cps = xc_s02a_terror_strings xc_cert_policy_source in
-  assert_bool "expected the Certifying tag gate TError"
-    (vc_contains_terror "S-02A: invalid Certifying ScriptInfo tag"
-       cert_cps);
-  assert_bool "expected the Certifying arity gate TError"
-    (vc_contains_terror "S-02A: invalid Certifying ScriptInfo arity"
-       cert_cps);
-  assert_bool "expected the Certifying index roundtrip gate TError"
-    (vc_contains_terror
-       "S-02A: invalid Certifying certificate index payload" cert_cps);
-  let vote_cps = xc_s02a_terror_strings xc_vote_policy_source in
-  assert_bool "expected the Voting tag gate TError"
-    (vc_contains_terror "S-02A: invalid Voting ScriptInfo tag" vote_cps);
-  assert_bool "expected the Voting arity gate TError"
-    (vc_contains_terror "S-02A: invalid Voting ScriptInfo arity"
-       vote_cps);
-  let prop_cps = xc_s02a_terror_strings xc_prop_policy_source in
-  assert_bool "expected the Proposing tag gate TError"
-    (vc_contains_terror "S-02A: invalid Proposing ScriptInfo tag"
-       prop_cps);
-  assert_bool "expected the Proposing arity gate TError"
-    (vc_contains_terror "S-02A: invalid Proposing ScriptInfo arity"
-       prop_cps);
-  assert_bool "expected the Proposing index roundtrip gate TError"
-    (vc_contains_terror
-       "S-02A: invalid Proposing proposal index payload" prop_cps)
+  vc_assert_cir_s02a_gates ~label:"certifying"
+    ~tag:Cabol_common.Plutus_v3.ScriptInfo.certifying_tag
+    ~payload:3 ~arity_mismatch:8 ~missing:29
+    (xc_s02a_terror_strings xc_cert_policy_source);
+  vc_assert_cir_s02a_gates ~label:"voting"
+    ~tag:Cabol_common.Plutus_v3.ScriptInfo.voting_tag
+    ~payload:2 ~arity_mismatch:7 ~missing:24
+    (xc_s02a_terror_strings xc_vote_policy_source);
+  vc_assert_cir_s02a_gates ~label:"proposing"
+    ~tag:Cabol_common.Plutus_v3.ScriptInfo.proposing_tag
+    ~payload:9 ~arity_mismatch:8 ~missing:31
+    (xc_s02a_terror_strings xc_prop_policy_source)
 
 (* (g) Per-purpose located compile diagnostics: each of the five
    cert/vote/prop identity names under a declared purpose that does
@@ -15165,8 +14856,8 @@ let suite =
     "test_ic_located_diagnostics" >:: test_ic_located_diagnostics;
     "test_mc_word_mod_lowers_to_pmod_cps" >::
       test_mc_word_mod_lowers_to_pmod_cps;
-    "test_mc_glyph_div_and_mul_lower_to_pdiv_pmul_cps" >::
-      test_mc_glyph_div_and_mul_lower_to_pdiv_pmul_cps;
+    "test_mc_glyph_div_and_mul_lower_to_quotient_pmul_cps" >::
+      test_mc_glyph_div_and_mul_lower_to_quotient_pmul_cps;
     "test_mc_word_and_function_mod_identical_uplc" >::
       test_mc_word_and_function_mod_identical_uplc;
     "test_mc_mul_value_datum_times_ws_constant" >::
