@@ -19,6 +19,10 @@ let cps_binding_locations term =
         walk location (walk location (add location [name] facts) value) body
     | Cps_ast.TLetCont (name, params, body, rest) ->
         walk location (walk location (add location (name :: params) facts) body) rest
+    | Cps_ast.TApp (Cps_ast.TValue (Cps_ast.VBuiltin "lambda"),
+                    [Cps_ast.TVar param; body]) ->
+        (* Case continuations bind fields as lambda parameters. *)
+        walk location (add location [param] facts) body
     | Cps_ast.TApp (fn, args) ->
         List.fold_left (walk location) (walk location facts fn) args
     | Cps_ast.TContApp (_, args) | Cps_ast.TPrimApp (_, args, _) ->

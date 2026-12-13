@@ -15,6 +15,7 @@ type data_shape =
   | Time_range
 
 type cabol_layout = {
+  entry : Cardano_ir.span;
   tx_fields : (int * data_shape) list;
   redeemer_shape : data_shape option;
   info_fields : (int * data_shape) list;

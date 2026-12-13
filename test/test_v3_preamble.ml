@@ -153,13 +153,18 @@ let starts_with ~prefix value =
   String.length value >= prefix_length
   && String.sub value 0 prefix_length = prefix
 
+let rec is_raw_txinfo raw = function
+  | Cabol_cps.Cps_ast.TLocated (_, t) -> is_raw_txinfo raw t
+  | Cabol_cps.Cps_ast.TVar v -> v = raw
+  | _ -> false
+
 let rec count_raw_txinfo_decodes raw = function
   | Cabol_cps.Cps_ast.TLocated (_, term) ->
       count_raw_txinfo_decodes raw term
   | Cabol_cps.Cps_ast.TPrimApp
       (Cabol_cps.Cps_ast.PUnConstrData,
-       [ Cabol_cps.Cps_ast.TVar variable ], _) ->
-      if variable = raw then 1 else 0
+       [ arg ], _) ->
+      if is_raw_txinfo raw arg then 1 else 0
   | Cabol_cps.Cps_ast.TPrimApp (_, args, _) ->
       count_raw_txinfo_decodes_in_args raw args
   | Cabol_cps.Cps_ast.TLet (_, value, body) ->
@@ -191,47 +196,48 @@ and count_raw_txinfo_decodes_in_args raw args =
   List.fold_left
     (fun count arg -> count + count_raw_txinfo_decodes raw arg) 0 args
 
-let rec count_letcont_param_prefix prefix = function
+let rec count_binding_prefix prefix = function
   | Cabol_cps.Cps_ast.TLocated (_, term) ->
-      count_letcont_param_prefix prefix term
+      count_binding_prefix prefix term
   | Cabol_cps.Cps_ast.TLetCont (_, params, cont_body, body) ->
       (List.fold_left
          (fun count param ->
            if starts_with ~prefix param then count + 1 else count)
          0 params)
-      + count_letcont_param_prefix prefix cont_body
-      + count_letcont_param_prefix prefix body
-  | Cabol_cps.Cps_ast.TLet (_, value, body) ->
-      count_letcont_param_prefix prefix value
-      + count_letcont_param_prefix prefix body
+      + count_binding_prefix prefix cont_body
+      + count_binding_prefix prefix body
+  | Cabol_cps.Cps_ast.TLet (name, value, body) ->
+      (if starts_with ~prefix name then 1 else 0)
+      + count_binding_prefix prefix value
+      + count_binding_prefix prefix body
   | Cabol_cps.Cps_ast.TPrimApp (_, args, _) ->
       List.fold_left
-        (fun count arg -> count + count_letcont_param_prefix prefix arg)
+        (fun count arg -> count + count_binding_prefix prefix arg)
         0 args
   | Cabol_cps.Cps_ast.TIf (condition, then_branch, else_branch) ->
-      count_letcont_param_prefix prefix condition
-      + count_letcont_param_prefix prefix then_branch
-      + count_letcont_param_prefix prefix else_branch
+      count_binding_prefix prefix condition
+      + count_binding_prefix prefix then_branch
+      + count_binding_prefix prefix else_branch
   | Cabol_cps.Cps_ast.TApp (function_term, args) ->
-      count_letcont_param_prefix prefix function_term
+      count_binding_prefix prefix function_term
       + List.fold_left
-          (fun count arg -> count + count_letcont_param_prefix prefix arg)
+          (fun count arg -> count + count_binding_prefix prefix arg)
           0 args
   | Cabol_cps.Cps_ast.TContApp (_, args) ->
       List.fold_left
-        (fun count arg -> count + count_letcont_param_prefix prefix arg)
+        (fun count arg -> count + count_binding_prefix prefix arg)
         0 args
   | Cabol_cps.Cps_ast.TSelect (term, _) ->
-      count_letcont_param_prefix prefix term
-  | Cabol_cps.Cps_ast.THalt term -> count_letcont_param_prefix prefix term
+      count_binding_prefix prefix term
+  | Cabol_cps.Cps_ast.THalt term -> count_binding_prefix prefix term
   | Cabol_cps.Cps_ast.TConstr (_, fields) ->
       List.fold_left
-        (fun count f -> count + count_letcont_param_prefix prefix f)
+        (fun count f -> count + count_binding_prefix prefix f)
         0 fields
   | Cabol_cps.Cps_ast.TCase (s, branches) ->
-      count_letcont_param_prefix prefix s
+      count_binding_prefix prefix s
       + List.fold_left
-          (fun count b -> count + count_letcont_param_prefix prefix b)
+          (fun count b -> count + count_binding_prefix prefix b)
           0 branches
   | Cabol_cps.Cps_ast.TValue _
   | Cabol_cps.Cps_ast.TVar _
@@ -594,23 +600,23 @@ END CONTRACT S02A-decode-once-consuming-wrappers.
         ~printer:string_of_int
         ~msg:"validated raw TxInfo linkage role must be decoded exactly once"
         1
-        (count_raw_txinfo_decodes "SPEND-TRANSACTION" cps.body);
+        (count_raw_txinfo_decodes "cir_txinfo" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"INPUTS cache must remain a live CPS binding"
         1
-        (count_letcont_param_prefix "v3_txinfo_field_0_data" cps.body);
+        (count_binding_prefix "cir_tx_0" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"OUTPUTS cache must remain a live CPS binding"
         1
-        (count_letcont_param_prefix "v3_txinfo_field_2_data" cps.body);
+        (count_binding_prefix "cir_tx_2" cps.body);
       assert_bool
         "OUTPUTS cache must retain its dedicated list binding"
-        (count_letcont_param_prefix "v3_txinfo_field_2_list" cps.body > 0);
+        (count_binding_prefix "cir_outputs" cps.body > 0);
       assert_bool
         "reference-input binding must retain its recursive walker"
-        (count_letcont_param_prefix "ri_empty" cps.body > 0);
+        (count_binding_prefix "cir_loop_" cps.body >= 3);
       assert_bool
         "reference-input and bounded cache paths must retain list decodes"
         (count_primop Cabol_cps.Cps_ast.PUnListData cps.body >= 3)
@@ -775,7 +781,9 @@ let test_v3_preamble_runtime _ =
        | Some map, Some locs ->
            let synthetic_names =
              List.filter
-               (starts_with ~prefix:"v3_shape_")
+               (fun name ->
+                  starts_with ~prefix:"cir_ledger_pair_" name ||
+                  starts_with ~prefix:"cir_hd_" name)
                (List.map fst locs.loc_map)
            in
            assert_bool (c.label ^ ": synthetic shape names are nonempty")

@@ -6614,6 +6614,18 @@ let unstring_source_expr (env : env) (op : operand) (loc : Ast.loc) :
     IR.expr =
   lane37_bytes_expr env op loc "UNSTRING"
 
+(* Base-behavior LENGTH OF for aliases/tables/tainted scalars: the
+   list-count term over the value encoded as Data, so it faults at
+   run time (as the legacy term did) instead of failing CIR
+   validation on a scalar-typed operand. *)
+let length_list_count_expr (v : oval) (loc : Ast.loc) : IR.expr =
+  let sp = sp_of loc in
+  if IR.is_int_like v.oty then
+    IR.EListLen (IR.EUnop (IR.IData, as_int_value v 0 loc, sp), sp)
+  else if IR.is_bytes_like v.oty then
+    IR.EListLen (IR.EUnop (IR.BData, v.oexpr, sp), sp)
+  else IR.EListLen (v.oexpr, sp)
+
 let length_of_expr (env : env) (id : string) (loc : Ast.loc) : IR.expr =
   let sp = sp_of loc in
   let op = OpIdentifier id in
@@ -6658,16 +6670,14 @@ let length_of_expr (env : env) (id : string) (loc : Ast.loc) : IR.expr =
         || lane37_byte_backed env.ctx op path
       then
         let v = ident_value env id loc in
-        IR.EListLen (v.oexpr, sp)
+        length_list_count_expr v loc
       else if lane37_scalar_desc d then (
         match d.picture with
         | Some pic when pic_is_numeric_str pic ->
             let v = ident_value env id loc in
             if lane37_kind_int v && not (lane37_is_tainted env.ctx op) then
               IR.EInt (Z.of_int (pic_display_length pic), sp)
-            else if IR.is_int_like v.oty then
-              IR.EListLen (IR.EUnop (IR.IData, as_int_value v 0 loc, sp), sp)
-            else IR.EListLen (v.oexpr, sp)
+            else length_list_count_expr v loc
         | Some pic when pic_is_alpha_str pic ->
             let v = ident_value env id loc in
             if IR.is_bytes_like v.oty then IR.EUnop (IR.ByteLength, v.oexpr, sp)
@@ -6676,7 +6686,7 @@ let length_of_expr (env : env) (id : string) (loc : Ast.loc) : IR.expr =
                 (IR.ByteLength, bytes_operand_expr env op loc "LENGTH OF", sp)
         | _ ->
             let v = ident_value env id loc in
-            IR.EListLen (v.oexpr, sp))
+            length_list_count_expr v loc)
       else
         let v = ident_value env id loc in
         IR.EListLen (v.oexpr, sp))
@@ -6875,9 +6885,11 @@ let omitted_probe_expr (sp : IR.span) (e : IR.expr) (ty : IR.ty) : IR.expr =
           IR.EInt (Z.one, sp),
           sp )
 
-(* Project [rel] from [e] answering the target's presence: an absent
-   optional ancestor answers omitted instead of rejecting, so the probe
-   never unwraps a Maybe the program is only asking about. *)
+(* Project [rel] from [e] answering the target's presence. An absent
+   optional ancestor rejects, matching the legacy probe: its
+   identifier read observes the preamble-bound field, which a Nothing
+   ancestor never binds (the root datum itself is the exception — its
+   omitted-flag is bound either way, see [omitted_probe]). *)
 let rec omitted_project (sp : IR.span) (loc : Ast.loc) (e : IR.expr)
     (ty : IR.ty) (rel : string list) : IR.expr =
   match rel with
@@ -6885,22 +6897,29 @@ let rec omitted_project (sp : IR.span) (loc : Ast.loc) (e : IR.expr)
   | seg :: rest -> (
       match ty with
       | IR.TOption { some_tag; none_tag; elem } ->
+          (* Unwrapping a Maybe never consumes a path segment: the
+             segment still has to be projected from the payload. *)
           let v = fresh "omit_inner" in
           IR.EMatchVariant
             ( e,
               [ { IR.arm_tag = some_tag;
                   IR.binders = [ (v, elem) ];
                   IR.arm_body =
-                    omitted_project sp loc (IR.EVar (v, sp)) elem rest };
+                    omitted_project sp loc (IR.EVar (v, sp)) elem rel };
                 { IR.arm_tag = none_tag;
                   IR.binders = [];
-                  IR.arm_body = IR.EBool (true, sp) } ],
+                  IR.arm_body =
+                    IR.EReject
+                      (IR.TBool, "CBL-CIR: absent optional datum field", sp) } ],
               sp )
-      | IR.TRecord { fields; _ } ->
+      | IR.TRecord { name; fields; _ } ->
           let rec find i = function
             | [] ->
                 fallback loc
-                  (Printf.sprintf "IS OMITTED field %s not in record type" seg)
+                  (Printf.sprintf
+                     "IS OMITTED field %s not in record type %s (fields: %s)"
+                     seg name
+                     (String.concat ", " (List.map fst fields)))
             | (n, t) :: tl ->
                 if same_name n seg then (i, t) else find (i + 1) tl
           in
@@ -8208,76 +8227,219 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
 and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
+  let is_all = match s with SearchAll _ -> true | SearchBasic _ -> false in
   let table_name, varying, when_clauses, at_end =
     match s with
     | SearchBasic { table_name; varying; at_end; when_clauses } ->
         (table_name, varying, when_clauses, at_end)
     | SearchAll { table_name; at_end; when_clause } ->
-        (* SEARCH ALL scans from position 1 (entry index ignored);
-           a plain linear scan is the CABOL semantics. *)
+        (* SEARCH ALL ignores the entry index (ISO 2002 14.8.33.3
+           format 2): the ALL path always scans from position 1. *)
         (table_name, None, [ when_clause ], at_end)
   in
-  (* The table must be a WORKING-STORAGE leaf with a fixed OCCURS
-     bound: the scan unrolls over the static count, exactly as legacy
-     CSE SEARCH does. INDEXED BY tables step their declared index
-     from its entry value, which this unroll does not model, so they
-     keep the precise refusal. *)
-  let leaf =
-    match find_ws env.ctx table_name with
-    | Some l -> Some l
-    | None -> (
-        match find_alias env.ctx table_name with
-        | Some (_, (idx, _, _, _, _)) -> Some (List.nth env.ctx.ws idx)
-        | None -> None)
+  let ctx = env.ctx in
+  (* Resolve the table descriptor in WORKING-STORAGE first, then in
+     LINKAGE (legacy [first_indexed_by_name_entries] order). The scan
+     unrolls over the static OCCURS count for leaf and group tables
+     alike: WHEN conditions read the elements through the ordinary
+     subscript machinery, so only the count and the INDEXED BY name
+     are needed here. Dynamic or absent OCCURS keeps the precise
+     refusal (the unbounded case). *)
+  let rec find_desc_in entries name =
+    List.find_map
+      (fun (e : data_entry node) ->
+        match e.node with
+        | ConditionName _ -> None
+        | DataDescription d ->
+            if same_name d.name name then Some d
+            else find_desc_in d.subordinates name)
+      entries
   in
-  let leaf =
-    match leaf with
-    | Some l -> l
+  let find_desc_any name =
+    match find_desc_in ctx.prog.data.node.working_storage name with
+    | Some _ as found -> found
     | None ->
-        fallback loc
-          (Printf.sprintf "SEARCH over non-WORKING-STORAGE table %s" table_name)
+        List.find_map (fun (_, _, entries) -> find_desc_in entries name)
+          ctx.prog.data.node.linkage_records
   in
-  let n =
-    match leaf.woccurs with
-    | None ->
-        fallback loc
-          (Printf.sprintf "SEARCH requires a fixed OCCURS bound on %s" table_name)
-    | Some n -> n
+  let find_linkage_desc name =
+    List.find_map (fun (_, _, entries) -> find_desc_in entries name)
+      ctx.prog.data.node.linkage_records
   in
-  if n > 256 then
-    fallback loc "SEARCH table exceeds the static unroll bound";
-  let indexed =
-    let rec find_desc (entries : data_entry node list) : data_description option =
-      List.find_map
+  let is_index_name_any name =
+    let rec scan entries =
+      List.exists
         (fun (e : data_entry node) ->
           match e.node with
-          | ConditionName _ -> None
+          | ConditionName _ -> false
           | DataDescription d ->
-              if same_name d.name table_name then Some d
-              else find_desc d.subordinates)
+              (match d.occurs with
+               | Some (_, Some idx) -> same_name idx name
+               | _ -> false)
+              || scan d.subordinates)
         entries
     in
-    match find_desc env.ctx.prog.data.node.working_storage with
-    | Some d -> (match d.occurs with Some (_, Some _) -> true | _ -> false)
-    | None -> false
+    scan ctx.prog.data.node.working_storage
+    || List.exists (fun (_, _, entries) -> scan entries)
+         ctx.prog.data.node.linkage_records
   in
-  if indexed then
-    fallback loc
-      (Printf.sprintf "SEARCH over INDEXED BY table %s" table_name);
-  (* Stepped names: the implicit [<table>_IDX] plus a distinct
-     VARYING name. Without INDEXED BY every stepped name binds the
-     literal position at each step, as legacy SEARCH does. *)
+  let table_desc = find_desc_any table_name in
+  let n, indexed_by =
+    match table_desc with
+    | Some d when not d.occurs_dynamic ->
+        (match d.occurs with
+         | Some (count, idx) -> (count, idx)
+         | None -> (
+             (* REDEFINES alias of a fixed OCCURS WORKING-STORAGE leaf *)
+             match find_alias ctx table_name with
+             | Some (_, (widx, _, _, _, _))
+               when List.nth ctx.ws widx |> fun l -> l.woccurs <> None ->
+                 (Option.get (List.nth ctx.ws widx).woccurs, None)
+             | _ ->
+                 fallback loc
+                   (Printf.sprintf
+                      "SEARCH requires a fixed OCCURS bound on %s" table_name)))
+    | Some _ ->
+        fallback loc
+          (Printf.sprintf "SEARCH requires a fixed OCCURS bound on %s"
+             table_name)
+    | None -> (
+        match find_ws ctx table_name with
+        | Some l -> (
+            match l.woccurs with
+            | Some count -> (count, None)
+            | None ->
+                fallback loc
+                  (Printf.sprintf
+                     "SEARCH requires a fixed OCCURS bound on %s" table_name))
+        | None ->
+            fallback loc
+              (Printf.sprintf "SEARCH over non-WORKING-STORAGE table %s"
+                 table_name))
+  in
+  if n <= 0 || n > 256 then
+    fallback loc "SEARCH table exceeds the static unroll bound";
+  (* Entry values (pre-SEARCH reads). A declared INDEXED BY name with
+     no current binding reads 1, the legacy outermost index bind. *)
+  let entry_expr_of name =
+    match vals_lookup env name with
+    | Some (e, ty, sc) when sc = 0 && IR.is_int_like ty -> Some e
+    | Some _ -> None
+    | None ->
+        if find_ws ctx name <> None then
+          try
+            let v = ident_value env name loc in
+            if v.oscale = 0 && IR.is_int_like v.oty then Some v.oexpr
+            else None
+          with Fallback _ -> None
+        else None
+  in
+  let primary_entry =
+    match indexed_by with
+    | None -> None
+    | Some idx -> (
+        match entry_expr_of idx with
+        | Some e -> Some e
+        | None -> Some (IR.EInt (Z.one, sp)))
+  in
+  (* VARYING refusals and the parallel-offset rule (legacy lane 65
+     B2/B5/N1): on an INDEXED BY table a VARYING name other than the
+     table index must be declared; a LINKAGE numeric item refuses
+     CBL-57 exactly where the offset rule would read its entry value
+     (a WORKING-STORAGE namesake is a WORKING-STORAGE write). *)
+  (match indexed_by, varying with
+   | Some idx, Some v when not (same_name v idx) ->
+       if
+         find_ws ctx v = None && vals_lookup env v = None
+         && not (is_index_name_any v)
+       then
+         (match find_desc_any v with
+          | None ->
+              lane37_refuse loc "CBL-83"
+                (Printf.sprintf
+                   "%s is not declared (no DATA DIVISION item, INDEXED BY \
+                    index, or flow-local binder spells it); SEARCH \
+                    VARYING needs a declared data item or index name." v)
+          | Some d -> (
+              match find_linkage_desc v with
+              | None -> ()
+              | Some _ -> (
+                  let numeric =
+                    match d.picture with
+                    | Some pic -> (parse_pic pic).pic_num <> None
+                    | None ->
+                        d.declared_type = Some DtInteger
+                        || d.declared_type = Some DtPosixTime
+                  in
+                  if numeric then
+                    lane37_refuse loc "CBL-57"
+                      (Printf.sprintf
+                         "%s is a LINKAGE item (read-only transaction \
+                          input); MOVE it into a WORKING-STORAGE item \
+                          and write that." v))))
+   | _ -> ());
+  (* Parallel VARYING offset [voff = VARYING_entry - INDEX_entry],
+     present exactly when the VARYING name reads as an integer at
+     entry (flow-local/WS binding, any INDEXED BY name, else None
+     keeps the legacy position-literal binding). *)
+  let voff_expr =
+    match indexed_by, varying, primary_entry with
+    | Some idx, Some v, Some entry_e when not (same_name v idx) -> (
+        match entry_expr_of v with
+        | Some ve -> Some (IR.EBinop (IR.Sub, ve, entry_e, sp))
+        | None ->
+            if is_index_name_any v then
+              Some (IR.EBinop (IR.Sub, IR.EInt (Z.one, sp), entry_e, sp))
+            else None)
+    | _ -> None
+  in
+  (* Stepped names (legacy [search_stepped_indices]): on an INDEXED
+     BY table the stepped set is the VARYING name (or the table
+     index), the table index, and the implicit [<table>_IDX] alias;
+     without INDEXED BY it is the implicit alias plus a distinct
+     VARYING name. *)
   let implicit_idx = table_name ^ "_IDX" in
   let stepped =
-    implicit_idx
-    :: (match varying with
-        | Some v when not (same_name v implicit_idx) -> [ v ]
-        | _ -> [])
+    match indexed_by with
+    | None ->
+        implicit_idx
+        :: (match varying with
+            | Some v when not (same_name v implicit_idx) -> [ v ]
+            | _ -> [])
+    | Some idx ->
+        let base =
+          match varying with Some v -> [ v ] | None -> [ idx ]
+        in
+        let base =
+          if List.exists (same_name idx) base then base else base @ [ idx ]
+        in
+        if List.exists (same_name implicit_idx) base then base
+        else base @ [ implicit_idx ]
   in
   let all_stmts =
     List.concat_map snd when_clauses @ at_end
   in
-  let mods = branch_mods env all_stmts in
+  let ws_mods = branch_mods env all_stmts in
+  (* Stepped names written by an arm (e.g. SET GI inside a WHEN body)
+     are flow locals, not WORKING-STORAGE mods: carry them in the
+     same join so the continuation observes the arm's final value. *)
+  let writes_all =
+    List.concat_map
+      (fun (st : statement node) -> stmt_writes ctx.cond_names st.node)
+      all_stmts
+  in
+  let extra_mods =
+    List.filter_map
+      (fun nm ->
+        let up = upper nm in
+        if
+          List.mem up writes_all && List.mem up env.live_after && find_ws ctx nm = None
+          && not (List.mem up ws_mods)
+        then Some up
+        else None)
+      stepped
+  in
+  let join_names = ws_mods @ extra_mods in
   let all_term =
     List.for_all terminating_stmts (List.map snd when_clauses)
     && (at_end = [] || terminating_stmts at_end)
@@ -8293,43 +8455,149 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt)
     (not env.in_fn) && result_ty = IR.TUnit
     && (env.tail_ok || (env.at_top && all_term) || (env.exit_ok && all_exit))
   in
-  let jty = if tail_mode then IR.TUnit else join_ty_of env.ctx mods in
+  let field_ty m =
+    match find_ws ctx m with Some l -> l.wty | None -> IR.TInt
+  in
+  let field_name m =
+    match find_ws ctx m with Some l -> l.wname | None -> m
+  in
+  let field_scale m =
+    match find_ws ctx m with Some l -> l.wscale | None -> 0
+  in
+  let jty =
+    if tail_mode then IR.TUnit
+    else
+      match join_names with
+      | [] -> IR.TUnit
+      | [ m ] -> field_ty m
+      | _ ->
+          IR.TRecord
+            { name = "CBOL_JOIN"; constr_tag = 0;
+              arity = IR.Exact_arity;
+              fields = List.map (fun m -> (field_name m, field_ty m)) join_names }
+  in
   let env_b =
     { env with at_top = false; tail_ok = tail_mode; exit_ok = tail_mode }
   in
+  let join_value (e : env) m =
+    match vals_lookup e m with
+    | Some (v, _, _) -> v
+    | None -> fallback loc ("SEARCH variable is unassigned: " ^ m)
+  in
   let cont_join : env -> IR.expr =
-    if tail_mode then (fun _ -> IR.EUnit sp) else (fun e -> build_join e mods sp)
+    if tail_mode then (fun _ -> IR.EUnit sp)
+    else
+      fun e ->
+        match join_names with
+        | [] -> IR.EUnit sp
+        | [ m ] -> join_value e m
+        | _ ->
+            IR.EMakeRecord (jty, List.map (join_value e) join_names, sp)
+  in
+  let rebind_join (base : env) (joined : IR.expr) (cont : env -> IR.expr) =
+    List.iter (arr_cache_invalidate base) join_names;
+    match join_names with
+    | [] -> IR.ELet (fresh "j", IR.TUnit, joined, cont base, sp)
+    | [ m ] ->
+        let j = fresh "j" in
+        IR.ELet (j, field_ty m, joined,
+          cont (vals_set base m (IR.EVar (j, sp), field_ty m, field_scale m)), sp)
+    | _ ->
+        let j = fresh "join" in
+        let names = List.map (fun _ -> fresh "jp") join_names in
+        let env' =
+          List.fold_left2
+            (fun e m nm ->
+              vals_set e m (IR.EVar (nm, sp), field_ty m, field_scale m))
+            base join_names names
+        in
+        let lets =
+          List.fold_right2
+            (fun m nm acc ->
+              let i = List.find_index (String.equal m) join_names |> Option.get in
+              IR.ELet (nm, field_ty m, IR.EProject (IR.EVar (j, sp), i, sp), acc, sp))
+            join_names names (cont env')
+        in
+        IR.ELet (j, jty, joined, lets, sp)
   in
   let restore_flags (e : env) : env =
     { e with at_top = env.at_top; tail_ok = env.tail_ok; exit_ok = env.exit_ok }
   in
+  (* Value bound to a stepped name at scan position [pos]. *)
+  let stepped_value nm pos =
+    match voff_expr, varying with
+    | Some vo, Some v when same_name nm v ->
+        IR.EBinop (IR.Add, IR.EInt (Z.of_int pos, sp), vo, sp)
+    | _ -> IR.EInt (Z.of_int pos, sp)
+  in
+  let env_at_pos pos =
+    List.fold_left
+      (fun e nm -> vals_set e nm (stepped_value nm pos, IR.TInt, 0))
+      env_b stepped
+  in
   (* A matched arm continues after the SEARCH with the stepped names
-     holding the found position; the AT END path continues with the
-     stepped names at their entry values. *)
+     holding the found position (plus the VARYING offset). *)
   let lower_arm env_pos ss =
     if tail_mode then
       with_arr_cache_saved env (fun () -> stmts_ss env_pos IR.TUnit ss (fun _ -> IR.EUnit sp))
     else
-      rebind_ss (restore_flags env_pos) mods
+      rebind_join (restore_flags env_pos)
         (with_arr_cache_saved env (fun () -> stmts_ss env_pos jty ss cont_join))
-        cont sp
+        cont
   in
-  let lower_at_end =
+  (* Exhaustion env: the pinned env holds every stepped name at
+     [n + 1] (plus offset); the plain env keeps the entry values. *)
+  let env_pinned =
+    List.fold_left
+      (fun e nm -> vals_set e nm (stepped_value nm (n + 1), IR.TInt, 0))
+      env_b stepped
+  in
+  let lower_at_end_with env_e =
     if tail_mode then
-      with_arr_cache_saved env (fun () -> stmts_ss env_b IR.TUnit at_end (fun _ -> IR.EUnit sp))
+      with_arr_cache_saved env (fun () -> stmts_ss env_e IR.TUnit at_end (fun _ -> IR.EUnit sp))
     else
-      rebind_ss env mods
-        (with_arr_cache_saved env (fun () -> stmts_ss env_b jty at_end cont_join))
-        cont sp
+      rebind_join (restore_flags env_e)
+        (with_arr_cache_saved env (fun () -> stmts_ss env_e jty at_end cont_join))
+        cont
+  in
+  let exhausted =
+    match indexed_by with
+    | None -> lower_at_end_with env_b
+    | Some _ when is_all -> lower_at_end_with env_pinned
+    | Some _ -> (
+        match primary_entry with
+        | Some (IR.EInt (k, _)) ->
+            if Z.compare k (Z.of_int n) <= 0 then lower_at_end_with env_pinned
+            else lower_at_end_with env_b
+        | Some entry_e ->
+            IR.EIf
+              ( IR.EBinop (IR.Lte, entry_e, IR.EInt (Z.of_int n, sp), sp),
+                lower_at_end_with env_pinned,
+                lower_at_end_with env_b, sp )
+        | None -> lower_at_end_with env_b)
+  in
+  (* SEARCH (non-ALL) over an INDEXED BY table starts at the entry
+     index: positions below it are guarded out. A literal entry is
+     resolved statically; SEARCH ALL and non-indexed tables scan
+     from 1 unguarded. *)
+  let start_pos =
+    match indexed_by, is_all, primary_entry with
+    | Some _, false, Some (IR.EInt (k, _)) ->
+        if Z.compare k (Z.of_int n) > 0 then n + 1
+        else if Z.compare k Z.one <= 0 then 1
+        else Z.to_int k
+    | _ -> 1
+  in
+  let guard_entry =
+    match indexed_by, is_all, primary_entry with
+    | Some _, false, Some (entry_e : IR.expr) ->
+        (match entry_e with IR.EInt _ -> None | _ -> Some entry_e)
+    | _ -> None
   in
   let rec lower_from pos =
-    if pos > n then lower_at_end
+    if pos > n then exhausted
     else begin
-      let env_pos =
-        List.fold_left
-          (fun e nm -> vals_set e nm (IR.EInt (Z.of_int pos, sp), IR.TInt, 0))
-          env_b stepped
-      in
+      let env_pos = env_at_pos pos in
       let rec clauses = function
         | [] -> lower_from (pos + 1)
         | (cond, ss) :: rest ->
@@ -8337,10 +8605,16 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt)
             let next = clauses rest in
             IR.EIf (cond_value env_pos cond, arm, next, sp)
       in
-      with_arr_cache_saved env (fun () -> clauses when_clauses)
+      let body = with_arr_cache_saved env (fun () -> clauses when_clauses) in
+      match guard_entry with
+      | None -> body
+      | Some entry_e ->
+          IR.EIf
+            ( IR.EBinop (IR.Gte, IR.EInt (Z.of_int pos, sp), entry_e, sp),
+              body, lower_from (pos + 1), sp )
     end
   in
-  lower_from 1
+  lower_from start_pos
 
 and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
     (when_clauses : (value_or_condition node * statement node list) list)
@@ -9569,7 +9843,11 @@ let linkage_layout (prog : program) =
         |> List.filter_map Fun.id
     | _ -> []
   in
-  { L.tx_fields = fields ~tx:true pieces.txinfo;
+  let entry = match prog.procedure.node.paragraphs with
+    | first :: _ -> first.loc
+    | [] -> prog.procedure.loc in
+  { L.entry = sp_of entry;
+    tx_fields = fields ~tx:true pieces.txinfo;
     redeemer_shape = Option.bind (named pieces.redeemer children) shape;
     info_fields = (match prog.identification.node.script_purpose with
       | Named _ -> fields ~tx:false pieces.script_info

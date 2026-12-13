@@ -1871,9 +1871,9 @@ let probe_kind cx sp (d : C.term) op want err_msg next =
   else expect_kind cx sp d want err_msg next
 
 (** Split a [Data] constr: check the tag equals [want], bind [fields]. *)
-let split_constr cx sp (d : C.term) want err_msg next =
+let split_constr ?(ledger = false) cx sp (d : C.term) want err_msg next =
   let k_pair = fresh cx "kpair" in
-  let pair = fresh cx "pair" in
+  let pair = if ledger then user_var cx sp "ledger_pair" else fresh cx "pair" in
   let k_tag = fresh cx "ktag" in
   let tagv = fresh cx "tag" in
   let k_fields = fresh cx "kflds" in
@@ -6512,7 +6512,7 @@ let purpose_spec = function
   | SC.Proposing -> PP.spec PP.Proposing
 
 let split_ledger cx sp check_tag data tag msg next =
-  if check_tag then split_constr cx sp data tag msg next
+  if check_tag then split_constr ~ledger:true cx sp data tag msg next
   else
     bind_prim cx sp C.PUnConstrData [data] (fresh cx "pair") (fun pair ->
       bind_prim cx sp C.PSndPair [B.var sp pair] (fresh cx "fields") next)
@@ -6527,6 +6527,7 @@ type data_shape =
   | Time_range
 
 type cabol_layout = {
+  entry : Cardano_ir.span;
   tx_fields : (int * data_shape) list;
   redeemer_shape : data_shape option;
   info_fields : (int * data_shape) list;
@@ -7304,7 +7305,8 @@ let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = f
         let core =
           bind_rt_prelude cx sp0 (bind_shared_fns lower_expr cx sp0 body_cps)
         in
-        let full = with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp0 nd_global nd core in
+        let entry = match cabol_layout with Some plan -> plan.entry | None -> sp0 in
+        let full = with_preamble ?cabol_checks ?cabol_layout ~context_free cx entry nd_global nd core in
         let params = List.map fst prog.IR.script_params @ [ "cir_ctx" ] in
         Ok (B.program ~name:prog.IR.prog_name ~params ~body:full (), cx.bound)
       with Lower_error d -> Error [ d ])
