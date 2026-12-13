@@ -19,23 +19,23 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PlinthPlutarchComparisonVotingHotCo | uses: [PlutusV3]
-- lane w3a (Wave 3A FAITHFUL, 2026-12-07): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-167.params.json` exit 0 at default and -O1. Live battery r37-batteries/CU-167.json: CLAIM-VERIFIED FAITHFUL, 18 rows through the pinned pluc at both levels (7 accepts matched, e.g. row acc-two-inputs-1-and-5; 11 rejects matched, e.g. row rej-nft-only-in-reference-input; no disclosed difference).
+- PasCard compiled at default and -O1 with `r37-batteries/CU-167.params.json`. The pinned evaluator verified PARTIAL on 18 rows, with 6 matching accepts, 11 matching rejections and one extra rejection for duplicate currency keys.
 - (retired form, superseded w3a) lane l88 r27/r32: the r27 refusal and the r32 PARTIAL form targeted the pre-Wave-2 surface; r27 battery CU-167.prefail.json keeps the retired-form proof.
 
 ## adabasic
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-167, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 22-row original-shaped wire battery PASS with the approved pluc (8 accept/accept, 14 reject/reject, 0 disclosed); every row is cited to Voting.hs lines and carries the original's verdict.
+- Both AdaBasic builds passed the 22-row PARTIAL battery. Seven accepts and 14 rejections match. The original accepts the repeated currency when its first quantity is 1. PV11 rejects this input.
 
 ## karda
 
 - Wave 3d (open-world re-expression): `PlutusV3.voting[Unit; vote]` with the any-input-holds-one-NFT fold over `tx.in.asset` (Voting.hs:64-74, quantity == 1 per Voting.hs:52), for the instance (cs 0xcc*28, tn NFT).
-- Net acceptance relation: the decision is the source's own, input by input. 18-row original-shaped battery, 7 original accepts, 11 original rejects, 18 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
+- Net acceptance relation: a repeated currency key fails the ledger decoder. 18-row original-shaped battery, 7 original accepts, 11 original rejects, 17 MATCH + 1 disclosed DIFF, 0 wrong-accepts at default and -O1. Claim: PARTIAL.
 - `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 - command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- Wave 3d battery: 18-row, 7 original accepts, 11 original rejects, 18 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-167-plinth-plutarch-comparison-voting-hot-co.log).
+- Wave 3d battery: 18-row, 7 original accepts, 11 original rejects, 17 MATCH + 1 disclosed DIFF, default and -O1 agree under the pinned pluc (r36-batteries/CU-167-plinth-plutarch-comparison-voting-hot-co.log).
 
 ## cardalog
 

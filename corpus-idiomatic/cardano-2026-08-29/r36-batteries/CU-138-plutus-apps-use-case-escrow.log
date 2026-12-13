@@ -4,9 +4,9 @@ oracle: {"blob_sha": "4fb5310800492e438d86eae35cfb9622a975498e", "commit": "dbaf
 claim: FAITHFUL
 params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-138-plutus-apps-use-case-escrow.params.json
 compile default exit=0
-  diag: 348 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 80 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 611 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 85 backend warnings [BE-UPLC-STRUCT-W]
 row acc-redeem-all-targets-met-upper-closed-1999  expect=accept artifact=accept
   why: Redeem: upper Finite 1999 closed, 2000 > 1999 true // escrowDeadline `after` txInfoValidRange (Escrow.hs:210-211), upperBound h > t (the external Ledger.Interval); key a1 paid 3000000+2 CUR/TOK, key b2 1000000, script 5c.. has exactly one output with hash d1.. and 2000000+1 (meetsTarget :195-204); no signature is read (:210-212)
   arg-sha: 944f802c7e05c7519ff80e1e9983b9328f85d9e0024453833e4f3a5cc32162e9
@@ -44,12 +44,12 @@ row acc-redeem-key-paid-with-staking-part  expect=accept artifact=accept
   encode: Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)
 row acc-redeem-key-assets-split-across-outputs  expect=accept artifact=accept
   why: Redeem: per-asset sums across outputs (valuePaidTo mconcat then geq, :198): a1 lovelace in one output, tokens in another
-  arg-sha: 4942a8403692a3b21f877c76b9a156264e322fbb1067acaeeead8c0a28ade29d
+  arg-sha: 67bc9c9491bbd3a4290409442aabca82acc642c30879263af3410c2a87f742a5
   default=accept o1=accept OK
   encode: Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)
 row acc-redeem-script-output-overpaid  expect=accept artifact=accept
   why: Redeem: script output value geq vl tolerates excess (Escrow.hs:203 vl' `geq` vl): 3000000+4 CUR/TOK2+1 CUR/TOK extra
-  arg-sha: 7f34a064355f76d2fbf2f23f0f07e1c120718ba905f28d26cf616e55748cdef1
+  arg-sha: e01e1a7258cde52d87f1a3627a07b16c8740bce6ff7da0f8e82808faae26eec4
   default=accept o1=accept OK
   encode: Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)
 row acc-redeem-extra-unrelated-outputs  expect=accept artifact=accept
@@ -176,6 +176,7 @@ row rej-redeem-datum-not-bytes  expect=reject artifact=reject
   why: DatumType Escrow = PaymentPubKeyHash (Escrow.hs:179-180) // the typed validator decodes the datum as PaymentPubKeyHash bytes BEFORE the Redeem branch runs (:219-222 mkUntypedValidator): an integer datum aborts, Redeem included
   arg-sha: 27a16072fc681a310ee08768f930a5c3d1ac70d3a51de4b28fe544d56bf8d3c3
   default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_7))_failed:_expected_B_(bytestring),_got_major_type_0_(integer)
   encode: Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)
 row rej-redeem-datum-absent  expect=reject artifact=reject
   why: DatumType Escrow = PaymentPubKeyHash (Escrow.hs:179-180) // the typed validator is applied to a datum: a spend without a datum has none to decode
@@ -272,6 +273,7 @@ row rej-refund-datum-not-bytes  expect=reject artifact=reject
   why: Refund: an integer datum cannot decode as PaymentPubKeyHash (:180)
   arg-sha: 1f39da8024979233c65f46cebcdf0764a53b277c4175307acab43d7bd092721f
   default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_9))_failed:_expected_B_(bytestring),_got_major_type_0_(integer)
   encode: Datum PaymentPubKeyHash, a bare byte string (Escrow.hs:179-180); redeemer Action Redeem = Constr 0 [] | Refund = Constr 1 [] (Escrow.hs:175, :182); EscrowParams deadline and targets PaymentPubKeyTarget Constr 0 [pkh, Value] | ScriptTarget Constr 1 [vh, dh, Value] bound as deployment parameters (Escrow.hs:126-129, :143-151, :219-222); def: data Action = Redeem | Refund (Escrow.hs:175); def: type instance DatumType Escrow = PaymentPubKeyHash (Escrow.hs:180)
 rows_tested=53 accepts_matched=20 rejects_matched=33
 

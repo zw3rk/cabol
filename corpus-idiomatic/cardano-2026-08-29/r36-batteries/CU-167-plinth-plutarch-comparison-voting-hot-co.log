@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-167-plinth-plutarch-comparison-voting-hot-co.log
 unit: CU-167-plinth-plutarch-comparison-voting-hot-co  corpus-row: CC-0167
 oracle: {"blob_sha": "0a6545162ea8d66ef17e8c33e24ddfd6295b8130", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "src/Voting/Contracts/Voting.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed"}
-claim: FAITHFUL
+claim: PARTIAL
 compile default exit=0
-  diag: 31 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 12 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 51 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 15 backend warnings [BE-UPLC-STRUCT-W]
 row acc-input-holds-nft  expect=accept artifact=accept
   why: source accepts: an input value holds the (cs, tn) entry with quantity 1, pfindTNEntry (Voting.hs:46-56) over panyInputHasNFT (Voting.hs:64-74)
   arg-sha: f82d90383ec409f55ec28010faec282714003e56049e9b02d28ce9c3ebaf75de
@@ -23,7 +23,7 @@ row acc-two-inputs-1-and-5  expect=accept artifact=accept
   encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
 row acc-nft-with-other-assets  expect=accept artifact=accept
   why: source accepts: other assets in the same value do not matter to pfindCSEntry and pfindTNEntry (Voting.hs:34-56)
-  arg-sha: d328d8cc00eb989771e8002b8ad5b9e69e7c714d6e5731d2734584241ef52e0b
+  arg-sha: efe30ca73831c0be27ef15c566d90ea31494fcb6829f7223f26355cbd78c925e
   default=accept o1=accept OK
   encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
 row acc-voter-drep-kind  expect=accept artifact=accept
@@ -86,10 +86,10 @@ row rej-mint-purpose-twin  expect=reject artifact=reject
   arg-sha: 350946fdf9b56c1b56b1f766a179aa027b3143a79bd245a66f0e7cd8940f5e22
   default=reject o1=reject OK
   encode: minting ScriptInfo (unit redeemer) against the voting-only artifact; the source runs the check only under PVotingScript, Voting.hs:92-95; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
-row acc-duplicate-currency-first-entry-holds-1  expect=accept artifact=accept
-  why: source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted
+row acc-duplicate-currency-first-entry-holds-1  expect=accept artifact=reject
+  why: source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted Disclosed DIFF: this non-canonical duplicate-currency input is kept unmodified; the artifact rejects it with the PV11 unValueData error (non-canonical currency keys not strictly ascending) at default and -O1, while the source accepts the first entry holding quantity 1.
   arg-sha: ae5bcd7be034d1df4cb70c6a163ea86a36e17fbb36c735da66fe94ba03c218da
-  default=accept o1=accept OK
+  default=reject o1=reject OK
   encode: voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)
 row rej-duplicate-currency-first-entry-holds-2  expect=reject artifact=reject
   why: source rejects: pfindCSEntry takes the first (cs) entry, whose token quantity is 2 (Voting.hs:34-44); the later entry with 1 is not consulted

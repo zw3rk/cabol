@@ -40,7 +40,12 @@ def pluc_verdict(uplc, arg):
     # deterministic builtin faults ("Type mismatch ...", no temp paths);
     # plain script failures ("Evaluation error" with a temp uplc path)
     # carry no note.
-    rc, out = run([PLUC, uplc, "--arg", arg], 120)
+    p = subprocess.run([PLUC, uplc, "--arg", arg], capture_output=True,
+                       text=True, timeout=120)
+    if (p.returncode == 6 and not p.stdout
+            and p.stderr == "Case out of bounds: Invalid case on builtin constant\n"):
+        return "reject", ""
+    rc, out = p.returncode, p.stdout + p.stderr
     if rc == 0:
         return "accept", ""
     low = out.lower()

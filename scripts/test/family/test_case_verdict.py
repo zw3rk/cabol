@@ -11,6 +11,7 @@ import battery_lib_cardalog
 import check_karda_corpus_records as karda
 import check_adabasic_corpus_records as records
 import contexts
+import regen_karda_battery_logs as logs
 
 
 class CaseVerdict(unittest.TestCase):
@@ -27,6 +28,8 @@ class CaseVerdict(unittest.TestCase):
             with self.subTest(code=code, stdout=out, stderr=err):
                 result = subprocess.CompletedProcess([], code, out, err)
                 with patch("subprocess.run", return_value=result):
+                    self.assertEqual(logs.pluc_verdict("x", "1")[0],
+                                     "reject" if expected == "reject" else "ERROR")
                     self.assertEqual(karda.pluc_reject(err, code, out),
                                      expected == "reject")
                     for v in (battery_lib_cardalog.run("x", contexts.i(1)),

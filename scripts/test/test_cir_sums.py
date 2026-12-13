@@ -232,8 +232,8 @@ class CirSumsTest(unittest.TestCase):
 
     def test_sum_output_at_script(self):
         good = ctx(outputs=[
-            tx_out(ADDR_SCRIPT, value([(*TOK, 7), (b"", b"", 2000000)])),
-            tx_out(ADDR_A, value([(*TOK, 100), (b"", b"", 1)])),
+            tx_out(ADDR_SCRIPT, value([(b"", b"", 2000000), (*TOK, 7)])),
+            tx_out(ADDR_A, value([(b"", b"", 1), (*TOK, 100)])),
         ])
         self.assert_parity("at-script", AT_SCRIPT, good, "ACCEPT")
         wrong_cred = ctx(outputs=[

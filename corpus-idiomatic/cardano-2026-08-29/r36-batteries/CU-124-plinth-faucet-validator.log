@@ -4,9 +4,9 @@ oracle: {"blob_sha": "9d069a119bfafbcc3220e3dac7cb269e83872afa", "commit": "3ee4
 claim: FAITHFUL
 params: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-124-plinth-faucet-validator.params.json
 compile default exit=0
-  diag: 223 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 57 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 373 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 65 backend warnings [BE-UPLC-STRUCT-W]
 row acc-withdraw-honest  expect=accept artifact=accept
   why: source accepts: the sender input carries the access token, the sender is paid the access token and 100 faucet tokens, the faucet keeps 900 at the same address with the same inline datum; traceIfFalse (FaucetValidator.hs:171-175)
   arg-sha: 919d38d747c467d210f2f9b3024e0b694195040bad779526cbe0977337cd05ee
@@ -44,7 +44,7 @@ row acc-withdraw-sender-gets-more  expect=accept artifact=accept
   encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
 row acc-withdraw-access-token-in-faucet-input  expect=accept artifact=accept
   why: source accepts: inputHasAccessToken looks at the summed value of every input: the faucet input itself carries the access token; inputHasAccessToken symbols valueSpent (FaucetValidator.hs:122-126), and it is paid on to the sender
-  arg-sha: 14bee08976330ab55fff1314fe18b729de2179088227a75dc77a31be6bf4b2c9
+  arg-sha: 4453e1968e94b23a10c6dac10b140129e6dabdf79d65344ca02782656a31cbfd
   default=accept o1=accept OK
   encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
 row acc-withdraw-everything  expect=accept artifact=accept
@@ -64,7 +64,7 @@ row acc-withdraw-negative-amount  expect=accept artifact=accept
   encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
 row acc-withdraw-other-assets-ignored  expect=accept artifact=accept
   why: source accepts: unrelated tokens in the continuing output and the sender output do not matter: only the named assets are read; valuePaidTo senderPkh redeemer; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135); faucetContractGetsRemainingTokens valueOf withdrawalAmount; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157)
-  arg-sha: 3e9b2217ae5090c0502460d98fb1571d0ba81c2c8183e37c4b5f51be7343239e
+  arg-sha: 9ba0880eeb750f3b58e7c26c25806e04f04c4b2c55749896a82c9f6a913ade9d
   default=accept o1=accept OK
   encode: FaucetValidator.hs:92-95 FaucetDatum (withdrawalAmount, faucetTokenName) + FaucetValidator.hs:105-108 FaucetRedeemer (senderPkh, accessTokenName) + FaucetValidator.hs:82-85 FaucetParams, makeIsDataSchemaIndexed Constr 0 (FaucetValidator.hs:103,112); def: data FaucetDatum = FaucetDatum
 row rej-no-access-token-in-inputs  expect=reject artifact=reject

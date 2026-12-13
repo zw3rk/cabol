@@ -3,9 +3,9 @@ unit: CU-152-plutus-apps-use-case-token-account  corpus-row: CC-0152
 oracle: {"blob_sha": "d4e4fcca2d0a100591d29337be1cf3cc4d1f3768", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2"}
 claim: FAITHFUL
 compile default exit=0
-  diag: 33 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 12 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 52 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 16 backend warnings [BE-UPLC-STRUCT-W]
 row acc-token-in-own-input  expect=accept artifact=accept
   why: source accepts: valueSpent holds the account token, geq accountToken (TokenAccount.hs:129,125)
   arg-sha: 85d35c9882a0b658b4efc9488a8b4ead171e5b97fae76ceddb9150c5b6b7b40c
@@ -28,7 +28,7 @@ row acc-token-split-over-inputs  expect=accept artifact=accept
   encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
 row acc-token-with-other-assets  expect=accept artifact=accept
   why: source accepts: other assets in valueSpent do not matter to geq (TokenAccount.hs:129)
-  arg-sha: 5d70dfbd989be0d224c2f5530ded837b3893457980035f280959d8cdf192f2bb
+  arg-sha: 35fe7747a3e7126190d799d972a30001cbea917934664032923a34c9e895b4aa
   default=accept o1=accept OK
   encode: () datum Constr 0 [] and () redeemer Constr 0 [], TokenAccount.hs:76-78; def: associated type DatumType TokenAccount = () datum, RedeemerType TokenAccount = () redeemer (TokenAccount.hs:76-78)
 row rej-no-token  expect=reject artifact=reject

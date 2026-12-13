@@ -1,6 +1,6 @@
 {
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.karda",
-  "claim": "FAITHFUL",
+  "claim": "PARTIAL",
   "corpus_row": "CC-0167",
   "expect_compiles": true,
   "oracle": {
@@ -12,7 +12,7 @@
     "sha256": "ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed"
   },
   "purpose": "voting",
-  "reason": "Wave 3d open-world re-expression: hot-credential NFT voting check (Voting.hs:80-95) with the any-input-holds-one-NFT fold over tx.in.asset (Voting.hs:64-74, quantity == 1 per Voting.hs:52) for the instance (cs 0xcc*28, tn NFT); exact on all 18 original-shaped rows (7 original accepts, 11 original rejects, 18 MATCH + 0 disclosed DIFFs), default and -O1 agree.",
+  "reason": "Wave 3d open-world re-expression: hot-credential NFT voting check (Voting.hs:80-95) with the any-input-holds-one-NFT fold over tx.in.asset (Voting.hs:64-74, quantity == 1 per Voting.hs:52) for the instance (cs 0xcc*28, tn NFT); PARTIAL on canonical resolved inputs in every mode: exact on all 18 original-shaped rows (7 original accepts, 11 original rejects, 17 MATCH + 1 disclosed DIFF) except acc-duplicate-currency-first-entry-holds-1, kept unmodified with its original accept verdict, where the artifact rejects with the PV11 unValueData error (non-canonical currency keys not strictly ascending) at default and -O1 while the source accepts; default and -O1 agree.",
   "rows": [
     {
       "name": "acc-input-holds-nft",
@@ -45,7 +45,7 @@
       "name": "acc-nft-with-other-assets",
       "expect": "accept",
       "artifact": "accept",
-      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #4e4654), (I 3))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #7a7a), (I 9)) ((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
+      "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1)) ((B #7a7a), (I 9))])) ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #4e4654), (I 3))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
       "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
       "purpose": "voting",
       "why": "source accepts: other assets in the same value do not matter to pfindCSEntry and pfindTNEntry (Voting.hs:34-56)"
@@ -161,11 +161,11 @@
     {
       "name": "acc-duplicate-currency-first-entry-holds-1",
       "expect": "accept",
-      "artifact": "accept",
+      "artifact": "reject",
       "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 2))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))",
       "encoder": "voting ScriptInfo (any voter kind, the voter payload is unread) with the unit redeemer; any-input-holds-one-NFT check panyInputHasNFT Voting.hs:64-74 with the per-entry quantity == 1 demand pfindTNEntry Voting.hs:46-56; def: mkVotingValidator is the PVotingScript validator with csData tnData parameters (Voting.hs:80-95)",
       "purpose": "voting",
-      "why": "source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted"
+      "why": "source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted Disclosed DIFF: this non-canonical duplicate-currency input is kept unmodified; the artifact rejects it with the PV11 unValueData error (non-canonical currency keys not strictly ascending) at default and -O1, while the source accepts the first entry holding quantity 1."
     },
     {
       "name": "rej-duplicate-currency-first-entry-holds-2",
