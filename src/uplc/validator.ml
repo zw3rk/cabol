@@ -149,6 +149,10 @@ let builtin_arity = function
   | UnConstrData | UnMapData | UnListData | UnIData | UnBData -> 1
   | EqualsData -> 2
   | SerialiseData -> 1
+  (* PV11: lookupCoin is ByteString -> ByteString -> Value -> Integer;
+     unValueData is Data -> Value. *)
+  | LookupCoin -> 3
+  | UnValueData -> 1
   | MkPairData -> 2
   | MkNilData | MkNilPairData -> 1
   

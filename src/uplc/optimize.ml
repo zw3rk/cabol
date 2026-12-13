@@ -1408,6 +1408,7 @@ let static_arity = function
   | FstPair | SndPair | HeadList | TailList | NullList | MapData
   | ListData | IData | BData | UnConstrData | UnMapData | UnListData
   | UnIData | UnBData | MkNilData | MkNilPairData | SerialiseData
+  | UnValueData
   | CountSetBits | FindFirstSetBit | Ripemd_160
   | Bls12_381_G1_neg | Bls12_381_G1_compress | Bls12_381_G1_uncompress
   | Bls12_381_G2_neg | Bls12_381_G2_compress | Bls12_381_G2_uncompress ->
@@ -1431,7 +1432,7 @@ let static_arity = function
   | SliceByteString | VerifyEd25519Signature
   | VerifyEcdsaSecp256k1Signature | VerifySchnorrSecp256k1Signature
   | AndByteString | OrByteString | XorByteString | WriteBitByteString
-  | IntegerToByteString | ExpModInteger ->
+  | IntegerToByteString | ExpModInteger | LookupCoin ->
       Some 3
   | _ -> None
 
@@ -6759,7 +6760,10 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
          (Compact.joins ~spine:apply_spine ~is_if:is_ifthenelse_head
             ~is_bool:(is_known_bool_condition [])
             ~free:(fun t -> NameSet.elements (free_name_set t)))))
-    |> timed ~round:0 "projections" (gate "projections" (guarded Compact.projections))
+    (* Projections substitutes aliases exposed by branch reuse. The beta2
+       bisection control must preserve the variable-argument redexes. *)
+    |> timed ~round:0 "projections"
+         (gate "beta2" (gate "projections" (guarded Compact.projections)))
     |> timed ~round:0 "cse" (gate "cse" (guarded Cse.apply_cse)) (* CSE on the fully reduced term *)
     |> note_uplc_pass "o3-cse"
     |> timed ~round:0 "deadbind-cse" (guarded eliminate_dead_bindings_fixpoint)  (* Clean up after CSE *)

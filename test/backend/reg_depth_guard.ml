@@ -81,9 +81,10 @@ let test_over_limit_unrescuable _ =
   | Some _ -> assert_failure "unrescuable term stays refused")
 
 let test_closed_rescue _ =
-  (* The same deep spine can be outlined once all names are bound. *)
+  (* Binding d now enables projection reuse. Keep a spine that still
+     exceeds the budget even after all repeated pair splits disappear. *)
   let pre = List.fold_right (fun n body -> U.Lambda (nm n 0, body))
-      ["use"; "d"; "r"] (nest 300) in
+      ["use"; "d"; "r"] (nest 600) in
   let level = Opt.optimize_at_level O.O3 pre in
   assert_bool "closed input needs rescue"
     (Opt.program_nesting_depth level > Opt.max_encodable_program_depth);

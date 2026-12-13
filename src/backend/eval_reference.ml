@@ -6,6 +6,7 @@
     - Constants, lam/apply, Error
     - Saturated [equalsInteger] / [lessThanInteger] / [lessThanEqualsInteger]
     - Saturated [ifThenElse]
+    - Saturated [lookupCoin] / [unValueData] (Wave 4e; distinct native Value)
     - Delay (its body evaluates under [Force]); [Force] matches pluc
       0.2.0 on forcing values (CORRECTNESS-5/COMMENT-5): Delay bodies
       evaluate, polymorphic builtins instantiate within their force
@@ -30,6 +31,7 @@ type env = {
 
 and value =
   | VConst of Uplc_ast.constant
+  | VValue of (bytes * (bytes * Z.t) list) list
   | VClosure of env * Uplc_ast.name * Uplc_ast.term
   | VBuiltin of Uplc_ast.default_fun * value list * int
       (** Partially applied builtin (args collected left-to-right) plus
@@ -232,6 +234,10 @@ let builtin_arity = function
       1
   | Uplc_ast.EqualsData | Uplc_ast.MkPairData -> 2
   | Uplc_ast.SerialiseData -> 1
+  (* Wave 4e Value builtins: lookupCoin :: ByteString -> ByteString ->
+     Value -> Integer; unValueData :: Data -> Value. *)
+  | Uplc_ast.LookupCoin -> 3
+  | Uplc_ast.UnValueData -> 1
 
 (** Builtins whose {e evaluation} is genuinely unavailable in-tree, with
     the reason. Reported as [Unsupported] naming the builtin the moment a
@@ -739,6 +745,52 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
                 Uplc_ast.List (Uplc_ast.TyData, field_consts) )))
   | Uplc_ast.UnConstrData, _ ->
       Error (Step_fail "unConstrData: expected Constr Data")
+  (* The PV11 Value type is distinct from Data. As in PlutusCore.Value,
+     reject noncanonical encodings rather than sorting, coalescing,
+     dropping zeroes, or treating a malformed entry as a miss. *)
+  | Uplc_ast.UnValueData, [ VConst (Uplc_ast.Data d) ] ->
+      let exception Invalid of string in
+      let fail msg = raise (Invalid msg) in
+      let limit = Z.shift_left Z.one 127 in
+      let ordered label decode entries =
+        let rec loop prev acc = function
+          | [] -> List.rev acc
+          | (key, value) :: rest ->
+              let k = match key with
+                | Uplc_ast.B b when Bytes.length b <= 32 -> b
+                | Uplc_ast.B _ -> fail (label ^ " exceeds 32 bytes")
+                | _ -> fail (label ^ " must be a byte string")
+              in
+              if Option.fold ~none:false ~some:(fun p -> Bytes.compare p k >= 0) prev
+              then fail ("non-canonical (" ^ label ^ "s not strictly ascending)");
+              loop (Some k) ((k, decode value) :: acc) rest
+        in loop None [] entries
+      in
+      let quantity = function
+        | Uplc_ast.I n ->
+            if Z.lt n (Z.neg limit) || Z.geq n limit then
+              fail "quantity out of range [-2^127, 2^127-1]";
+            if Z.equal n Z.zero then fail "non-canonical (zero quantity)";
+            n
+        | _ -> fail "quantity must be an integer"
+      in
+      let tokens = function
+        | Uplc_ast.Map [] -> fail "non-canonical (empty inner map)"
+        | Uplc_ast.Map xs -> ordered "token name" quantity xs
+        | _ -> fail "inner value must be a Map"
+      in
+      (try match d with
+       | Uplc_ast.Map xs -> Ok (VValue (ordered "currency symbol" tokens xs))
+       | _ -> fail "expected a Map"
+       with Invalid msg -> Error (Step_fail ("unValueData: " ^ msg)))
+  | Uplc_ast.UnValueData, _ ->
+      Error (Step_fail "unValueData: expected Data argument")
+  | Uplc_ast.LookupCoin, [ VConst (Uplc_ast.ByteString currency);
+                           VConst (Uplc_ast.ByteString token); VValue xs ] ->
+      let found = Option.bind (List.assoc_opt currency xs) (List.assoc_opt token) in
+      Ok (VConst (Uplc_ast.Integer (Option.value ~default:Z.zero found)))
+  | Uplc_ast.LookupCoin, _ ->
+      Error (Step_fail "lookupCoin: expected two bytestrings and a Value")
   | Uplc_ast.FstPair, [ VConst (Uplc_ast.Pair (_, _, a, _)) ] ->
       Ok (VConst a)
   | Uplc_ast.FstPair, _ -> Error (Step_fail "fstPair: expected pair")
@@ -1096,7 +1148,7 @@ let rec eval (obs : observer option) (steps : int) (env : env)
                         | _ -> Error (Step_fail "ifThenElse: bad arity")))
                 | _ -> reduce_builtin b acc'))
           else Error (Step_fail "builtin: over-applied"))
-      | VConst _ -> Error (Step_fail "applied non-function (constant)")
+      | VConst _ | VValue _ -> Error (Step_fail "applied non-function (constant)")
       | VDelay _ -> Error (Step_fail "applied non-function (delay)")
       | VConstr _ -> Error (Step_fail "applied non-function (constr)")
     in
@@ -1141,7 +1193,7 @@ let rec eval (obs : observer option) (steps : int) (env : env)
             with
             | Error e -> Error e
             | Ok xv -> apply_value fv xv)
-        | Ok (VConst _) ->
+        | Ok (VConst _ | VValue _) ->
             Error (Step_fail "applied non-function (constant)")
         | Ok (VConstr _) ->
             Error (Step_fail "applied non-function (constr)")
@@ -1177,7 +1229,7 @@ let rec eval (obs : observer option) (steps : int) (env : env)
                 (Step_fail
                    (Printf.sprintf
                       "Too many forces on polymorphic builtin (max %d)" max)))
-        | Ok (VConst _) ->
+        | Ok (VConst _ | VValue _) ->
             Error (Step_fail "Cannot force constant value")
         | Ok (VConstr _) ->
             Error (Step_fail "Cannot force constr value")
@@ -1380,6 +1432,7 @@ let pp_value ppf = function
   | VConst (Uplc_ast.Integer z) -> Format.fprintf ppf "%s" (Z.to_string z)
   | VConst (Uplc_ast.String s) -> Format.fprintf ppf "%S" s
   | VConst (Uplc_ast.ByteString _) -> Format.fprintf ppf "<bytes>"
+  | VValue _ -> Format.fprintf ppf "<value>"
   | VConst _ -> Format.fprintf ppf "<const>"
   | VClosure _ -> Format.fprintf ppf "<closure>"
   | VBuiltin (b, args, _) ->

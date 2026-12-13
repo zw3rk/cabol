@@ -116,6 +116,7 @@ type ctx = {
   prog : IR.program;
   mutable counter : int;
   strict_lengths : bool;
+  canonical_txout_values : bool;
   compact_guards : bool;
   guard_unwraps : bool;
   checked_spending_datum : bool;
@@ -151,10 +152,11 @@ type ctx = {
           (cycle guard; newest first). *)
 }
 
-let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spending_datum prog =
+let mk_ctx ?(debug_labels = false) ~canonical_txout_values ~compact_guards ~guard_unwraps ~checked_spending_datum prog =
   {
     prog;
     counter = 0;
+    canonical_txout_values;
     compact_guards = compact_guards && not debug_labels;
     checked_spending_datum;
     guard_unwraps;
@@ -1596,7 +1598,7 @@ let analyze_fns cx prog penv =
     bound once when its use sites number >= 2, or >= 1 inside a loop
     body (weight 2). Sites are counted in the main body and each
     helper body once (shared bodies are emitted once). *)
-let compute_rt_needs prog =
+let compute_rt_needs ~canonical_txout_values prog =
   let asset = ref 0 and lookup = ref 0 and pays = ref 0 in
   let bump r in_loop = r := !r + (if in_loop then 2 else 1) in
   let rec go in_loop e =
@@ -1626,13 +1628,13 @@ let compute_rt_needs prog =
     | IR.EFence (_, d, _) -> w [ d ]
     | IR.ETxOutProj (p, x, _) -> (
         (match p with
-        | IR.OutLovelace | IR.OutAsset _ -> bump asset in_loop
+        | IR.OutLovelace | IR.OutAsset _ -> if not canonical_txout_values then bump asset in_loop
         | IR.OutPaysPkh _ | IR.OutPaysScript _ -> bump pays in_loop
         | _ -> ());
         w (x :: IR.txout_payloads p))
     | IR.ETxInProj (p, x, _) -> (
         (match p with
-        | IR.InTxOut (IR.OutLovelace | IR.OutAsset _) -> bump asset in_loop
+        | IR.InTxOut (IR.OutLovelace | IR.OutAsset _) -> if not canonical_txout_values then bump asset in_loop
         | IR.InTxOut (IR.OutPaysPkh _ | IR.OutPaysScript _) -> bump pays in_loop
         | _ -> ());
         let extra =
@@ -1970,11 +1972,11 @@ let lam_wrap params body =
     branch. The compact form fails closed on an unmatched empty list.
     Exact arity also requires the final tail to be empty. *)
 
-let take_fields cx sp lst n exact next =
+let take_fields ?(arity_error = "cir: exact arity mismatch (non-null tail)") cx sp lst n exact next =
   let rec go cur i acc =
     if i = n then
       if exact then
-        require_empty cx sp cur "cir: exact arity mismatch (non-null tail)" (next (List.rev acc))
+        require_empty cx sp cur arity_error (next (List.rev acc))
       else next (List.rev acc)
     else if not cx.debug_labels || cx.guard_unwraps then
       let hd = fresh cx "hd" in
@@ -4251,7 +4253,10 @@ let rt_ops cx sp =
     Canonical implementation: [V3_cps_rt_core.lookup_map] via the
     [V3_cps_rt] facade (shared with the legacy CABOL transformer). *)
 let lookup_map ?equal cx sp pairs_var key_term found_k absent =
-  V3_cps_rt.lookup_map ?equal (rt_ops cx sp)
+  let split_pair pair key value body =
+    B.case_ sp (B.var sp pair) [lam_wrap [key; value] body]
+  in
+  V3_cps_rt.lookup_map ?equal ~split_pair (rt_ops cx sp)
     ~names:(V3_cps_rt.lookup_names ~fresh:(fresh cx))
     ~found_var:(fun () -> fresh cx "vl")
     ~pairs:pairs_var ~key:key_term found_k absent
@@ -4314,6 +4319,15 @@ let asset_qty cx sp value policy token k =
          [ B.var sp value; policy; token ])
       (B.cont_app sp k [ B.var sp res ])
   else join cx sp k (fun jk -> with_asset_qty cx sp value policy token jk)
+
+(* unValueData inspects every entry, including unrelated currencies.
+   Only an explicit canonical TxOut contract permits that stricter
+   decoding. Arbitrary Data, mint and general map reads retain their
+   first-match semantics even when this contract is selected. *)
+let output_qty cx sp value policy token k =
+  if cx.canonical_txout_values then
+    B.prim sp C.PLookupCoin [policy; token; B.var sp value] k
+  else asset_qty cx sp value policy token k
 
 let lovelace cx sp value k =
   let ada = B.value sp (C.VByteString Bytes.empty) in
@@ -4455,11 +4469,13 @@ let lower_txout_proj_fields (lower : lower_fn) (ltv : ltv_fn) cx env sp proj
               (B.cont_app sp k [ B.var sp res ])
           else lower_pays cx sp addr (B.int sp 1) wv k)
   | IR.OutAddressData -> B.cont_app sp k [ B.var sp addr ]
-  | IR.OutLovelace -> lovelace cx sp value k
+  | IR.OutLovelace ->
+      let ada = B.value sp (C.VByteString Bytes.empty) in
+      output_qty cx sp value ada ada k
   | IR.OutAsset { policy; token } ->
       ltv cx env policy (fun pv ->
           ltv cx env token (fun tv ->
-              asset_qty cx sp value (B.var sp pv) (B.var sp tv) k))
+              output_qty cx sp value (B.var sp pv) (B.var sp tv) k))
   | IR.OutInlineDatum ->
       split_constr cx sp (B.var sp datum) 2 "cir: no inline datum"
         (fun dfields ->
@@ -6157,13 +6173,17 @@ let fence_extended cx sp ~lower jn ext closure =
                           ~on_value))
             | _ -> fail_l sp "CIR-E-LOWER" "finite drift")
       in
+      let infinite () =
+        require_empty cx sp efields "cir: infinite bound has fields"
+          (B.cont_app sp jn [B.bool sp false; B.int sp 0])
+      in
       if not (cx.guard_unwraps || cx.debug_labels) then
         (* Pillar 1E: [Case] over the extended tag (0/1/2). *)
         B.case_ sp (B.var sp etag)
           [
-            B.cont_app sp jn [ B.bool sp false; B.int sp 0 ];
+            infinite ();
             fin_branch;
-            B.cont_app sp jn [ B.bool sp false; B.int sp 0 ];
+            infinite ();
           ]
       else
         bind_prim cx sp C.PEq [ B.var sp etag; B.int sp 1 ] (fresh cx "isfin")
@@ -6172,11 +6192,11 @@ let fence_extended cx sp ~lower jn ext closure =
               (bind_prim cx sp C.PEq [ B.var sp etag; B.int sp 0 ]
                  (fresh cx "isneg") (fun is_neg ->
                    B.if_ sp (B.var sp is_neg)
-                     (B.cont_app sp jn [ B.bool sp false; B.int sp 0 ])
+                     (infinite ())
                      (bind_prim cx sp C.PEq [ B.var sp etag; B.int sp 2 ]
                         (fresh cx "ispos") (fun is_pos ->
                           B.if_ sp (B.var sp is_pos)
-                            (B.cont_app sp jn [ B.bool sp false; B.int sp 0 ])
+                            (infinite ())
                             (cerr cx sp "cir: bad extended")))))))
 
 
@@ -6246,10 +6266,12 @@ let lower_fence (lower : lower_fn) (ltv : ltv_fn) cx env sp fence deadline k
             ("cir_hi_fin", "cir_hi", C.PLte, fun b -> [ b; d ])
       in
       join cx sp k (fun jk ->
-          B.if_ sp (B.var sp fin_var)
-            (bind_prim cx sp prim (args (B.var sp val_var)) (fresh cx "fc")
-               (fun r -> B.cont_app sp jk [ B.var sp r ]))
-            (B.cont_app sp jk [ B.bool sp false ])))
+          (* bind_fence_side constructs this flag exclusively from Bool
+             constants. No caller-supplied value can reach this Case. *)
+          B.case_ sp (B.var sp fin_var)
+            [ B.cont_app sp jk [B.bool sp false];
+              bind_prim cx sp prim (args (B.var sp val_var)) (fresh cx "fc")
+                (fun r -> B.cont_app sp jk [B.var sp r]) ]))
 
 (* ------------------------------------------------------------------ *)
 (* Decode-once preamble: each needed ScriptContext/TxInfo/ScriptInfo   *)
@@ -6507,14 +6529,15 @@ let bind_rt_prelude cx sp rest =
 
 (** Bind [cir_datum_raw] from ScriptInfo field 1 ([Just datum]);
     shared by the global preamble and sunk per-arm binds. *)
+let bind_datum_cell cx sp cell inner =
+  split_constr cx sp (B.var sp cell) 0 "cir: missing datum" (fun dmfields ->
+    take_fields cx sp dmfields 1 true (function
+      | [d] -> B.let_ sp "cir_datum_raw" (B.var sp d) inner
+      | _ -> fail_l sp "CIR-E-LOWER" "datum field drift"))
+
 let bind_datum_raw cx sp inner =
   nth_of cx sp "cir_si_fields" 1 "cir_datum_maybe" (fun () ->
-      split_constr cx sp (B.var sp "cir_datum_maybe") 0
-        "cir: missing datum" (fun dmfields ->
-          take_fields cx sp dmfields 1 true (fun taken ->
-              match taken with
-              | [ d ] -> B.let_ sp "cir_datum_raw" (B.var sp d) inner
-              | _ -> fail_l sp "CIR-E-LOWER" "datum field drift")))
+    bind_datum_cell cx sp "cir_datum_maybe" inner)
 
 (** Bind the requested normalized fence sides from [cir_tx_7]. *)
 let bind_range_sides cx sp need_lo need_hi inner =
@@ -6838,7 +6861,11 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose layout body =
             else match List.nth_opt vs idx with
               | Some v -> check_shape cx sp shape v inner
               | None -> cerr cx sp msg) declared body in
-        let body = if nd.n_datum then bind_datum_raw cx sp body else body in
+        let body = if nd.n_datum then
+            match List.nth_opt vs 1 with
+            | Some cell -> bind_datum_cell cx sp cell body
+            | None -> cerr cx sp msg
+          else body in
         let body = if nd.n_ownref then B.let_ sp "cir_ownref" first body else body in
         List.fold_right2 field spec.fields vs
           (B.let_ sp "cir_si_fields" (B.var sp fs)
@@ -6867,37 +6894,30 @@ let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body
         wrap (fun inner -> probe_kind cx sp (B.var sp "cir_scriptinfo")
           C.PUnConstrData 0 "cir: bad ScriptInfo" (fun () -> inner))
   | None, _ ->
-  (* Innermost: purpose-subject / own-ref / datum (need si fields). *)
-  (if nd.n_scriptinfo then
-     match cx.prog.IR.purpose with
-     | None ->
-         wrap (fun inner ->
-             B.let_ sp "cir_subject" (B.var sp "cir_scriptinfo") inner)
-     | Some _ ->
-         if nd.n_datum then
-           wrap (fun inner -> bind_datum_raw cx sp inner);
-         if nd.n_ownref then
-           wrap (fun inner ->
-               nth_of cx sp "cir_si_fields" 0 "cir_ownref" (fun () -> inner));
-         wrap (fun inner ->
-             nth_of cx sp "cir_si_fields" 0 "cir_subject" (fun () -> inner));
-         ());
-  (* ScriptInfo tag dispatch + payload arity (needs scriptinfo). *)
-  (if nd.n_scriptinfo then
-     match cx.prog.IR.purpose with
-     | None -> ()
-     | Some p ->
-         let arity =
-           match p with
-           | SC.Minting | SC.Rewarding | SC.Voting -> 1
-           | SC.Spending | SC.Certifying | SC.Proposing -> 2
-         in
-         wrap (fun inner ->
-             split_constr cx sp (B.var sp "cir_scriptinfo")
-               (SC.script_info_tag p) "cir: wrong purpose" (fun sifields ->
-                 check_arity cx sp sifields arity true
-                   "cir: bad purpose payload" (fun () ->
-                     B.let_ sp "cir_si_fields" (B.var sp sifields) inner)))));
+      (* Bind the subject, own reference and datum from the same exact
+         ScriptInfo match. Sunk readers can still use cir_si_fields. *)
+      if nd.n_scriptinfo then
+        match cx.prog.IR.purpose with
+        | None ->
+            wrap (fun inner ->
+                B.let_ sp "cir_subject" (B.var sp "cir_scriptinfo") inner)
+        | Some p ->
+            let arity = List.length (purpose_spec p).fields in
+            wrap (fun inner ->
+              split_constr cx sp (B.var sp "cir_scriptinfo")
+                (SC.script_info_tag p) "cir: wrong purpose" (fun fs ->
+                  take_fields ~arity_error:"cir: bad purpose payload" cx sp fs arity true (fun cells ->
+                    let first = B.var sp (List.hd cells) in
+                    let inner =
+                      if not nd.n_datum then inner else
+                        match List.nth_opt cells 1 with
+                        | Some cell -> bind_datum_cell cx sp cell inner
+                        | None -> cerr cx sp "cir: missing datum"
+                    in
+                    let inner = if nd.n_ownref then
+                      B.let_ sp "cir_ownref" first inner else inner in
+                    B.let_ sp "cir_si_fields" (B.var sp fs)
+                      (B.let_ sp "cir_subject" first inner)))));
   (* Mint flattening (needs cir_tx_4). *)
   if nd.n_mintflat then
     wrap (fun inner -> bind_mint_flat cx sp (fun () -> inner));
@@ -7368,7 +7388,7 @@ let source_map_locs_of prog renamed : BI.source_map_locs =
     output_file = prog.IR.prog_name ^ ".uplc";
   }
 
-let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = false) prog =
+let lower_with_locs ?(canonical_txout_values = false) ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = false) prog =
   match IR.validate ~allow_self_recursion:(Option.is_some cabol_layout) prog with
   | Error ds -> Error ds
   | Ok () -> (
@@ -7382,7 +7402,7 @@ let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = f
           Option.fold ~none:false ~some:(fun (p : Checks.t) ->
             p.ledger_context && p.scriptinfo_payload && p.purpose && p.purpose_tag)
             cabol_checks in
-        let cx = mk_ctx ?debug_labels ~compact_guards ~guard_unwraps
+        let cx = mk_ctx ?debug_labels ~canonical_txout_values ~compact_guards ~guard_unwraps
             ~checked_spending_datum prog in
         let nd = compute_needs prog in
         let sp0 : D.loc =
@@ -7403,7 +7423,7 @@ let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = f
         in
         cx.penv <- env0;
         cx.fns <- analyze_fns cx prog env0;
-        let rt_asset, rt_lookup, rt_pays = compute_rt_needs prog in
+        let rt_asset, rt_lookup, rt_pays = compute_rt_needs ~canonical_txout_values prog in
         cx.rt_asset_qty <- rt_asset;
         cx.rt_lookup <- rt_lookup;
         cx.rt_pays <- rt_pays;
@@ -7436,12 +7456,12 @@ let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = f
         Ok (B.program ~name:prog.IR.prog_name ~params ~body:full (), cx.bound)
       with Lower_error d -> Error [ d ])
 
-let lower_program ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog =
-  match lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog with
+let lower_program ?canonical_txout_values ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog =
+  match lower_with_locs ?canonical_txout_values ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog with
   | Error ds -> Error ds
   | Ok (cps, _) -> Ok cps
 
-let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_layout ?context_free config prog =
+let compile ?canonical_txout_values ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_layout ?context_free config prog =
   match IR.validate ~allow_self_recursion:(Option.is_some cabol_layout) prog with
   | Error ds -> Error ds
   | Ok () ->
@@ -7478,7 +7498,7 @@ let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_l
               language_version = "1";
             }
           in
-          (match lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog with
+          (match lower_with_locs ?canonical_txout_values ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog with
           | Error ds -> Error ds
           | Ok (cps, renamed) ->
               let input : BI.t =

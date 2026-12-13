@@ -151,6 +151,8 @@ let pp_default_fun ppf = function
   | UnBData -> fprintf ppf "unBData"
   | EqualsData -> fprintf ppf "equalsData"
   | SerialiseData -> fprintf ppf "serialiseData"
+  | LookupCoin -> fprintf ppf "lookupCoin"
+  | UnValueData -> fprintf ppf "unValueData"
   | MkPairData -> fprintf ppf "mkPairData"
   | MkNilData -> fprintf ppf "mkNilData"
   | MkNilPairData -> fprintf ppf "mkNilPairData"

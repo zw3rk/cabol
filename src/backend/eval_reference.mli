@@ -9,6 +9,7 @@ open Cabol_uplc
 
 type value =
   | VConst of Uplc_ast.constant
+  | VValue of (bytes * (bytes * Z.t) list) list
   | VClosure of env * Uplc_ast.name * Uplc_ast.term
   | VBuiltin of Uplc_ast.default_fun * value list * int
   | VDelay of env * Uplc_ast.term

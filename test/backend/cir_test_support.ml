@@ -172,10 +172,10 @@ let spent_input =
 let diag_text ds = String.concat "; " (List.map D.to_string ds)
 
 (** Compile [prog]; returns the outcome and the artifacts. *)
-let compile_outcome ?params ?debug_labels level prog =
+let compile_outcome ?canonical_txout_values ?params ?debug_labels level prog =
   let cfg = BC.default () in
   match
-    Lower.compile ~requested_optimization:level ?params ?debug_labels cfg
+    Lower.compile ?canonical_txout_values ~requested_optimization:level ?params ?debug_labels cfg
       prog
   with
   | Error ds -> assert_failure ("compile failed: " ^ diag_text ds)

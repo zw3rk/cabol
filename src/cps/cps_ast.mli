@@ -132,6 +132,8 @@ type primop =
   | PMkPairData      (* Data -> Data -> Pair Data Data *)
   | PEqualsData      (* Data -> Data -> Bool *)
   | PSerialiseData   (* Data -> ByteString *)
+  | PLookupCoin      (* ByteString -> ByteString -> Data -> Integer
+                        (PV11: lookupCoin currency token (unValueData data)) *)
   (* List construction *)
   | PMkNilData       (* Unit -> List Data *)
   | PMkCons          (* a -> List a -> List a *)

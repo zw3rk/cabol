@@ -186,11 +186,26 @@ let rec data_size : Uplc_ast.data -> int = function
   | Uplc_ast.Constr (_, fields) ->
       4 + List.fold_left (fun acc x -> acc + data_size x) 0 fields
 
-let measure_of_value : Eval_reference.value -> measure = function
+(* PV11 unValueData uses node count, independent of the atom sizes.
+   lookupCoin uses the sum of the two maximum search tree depths. *)
+let rec data_nodes = function
+  | Uplc_ast.I _ | Uplc_ast.B _ -> 1
+  | Uplc_ast.DataList ds | Uplc_ast.Constr (_, ds) ->
+      List.fold_left (fun n d -> n + data_nodes d) 1 ds
+  | Uplc_ast.Map pairs ->
+      List.fold_left (fun n (k, v) -> n + data_nodes k + data_nodes v) 1 pairs
+
+let measure_of_value builtin : Eval_reference.value -> measure = function
+  | Eval_reference.VConst (Uplc_ast.Data d) when builtin = Uplc_ast.UnValueData ->
+      MSize (data_nodes d)
   | Eval_reference.VConst (Uplc_ast.Integer z) -> MInt (Z.to_string z)
   | Eval_reference.VConst (Uplc_ast.ByteString bs) -> MLen (Bytes.length bs)
   | Eval_reference.VConst (Uplc_ast.String s) -> MLen (String.length s)
   | Eval_reference.VConst (Uplc_ast.Data d) -> MSize (data_size d)
+  | Eval_reference.VValue xs ->
+      let inner = List.fold_left (fun n (_, vs) -> max n (List.length vs)) 0 xs in
+      let depth n = Z.numbits (Z.of_int n) in
+      MSize (depth (List.length xs) + depth inner)
   | Eval_reference.VConst _ -> MNull
   | Eval_reference.VClosure _ | Eval_reference.VDelay _ | Eval_reference.VBuiltin _
   | Eval_reference.VConstr _ ->
@@ -302,7 +317,7 @@ let make_collector () : collector * Eval_reference.observer =
           col.calls <-
             {
               name = Uplc_ast.string_of_builtin b;
-              sizes = List.map measure_of_value args;
+              sizes = List.map (measure_of_value b) args;
               scope =
                 (match col.stack with [] -> [ "<top>" ] | s -> s);
               ident = List.map (ident_of_value col) args;

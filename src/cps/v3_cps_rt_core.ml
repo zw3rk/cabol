@@ -34,7 +34,7 @@ type lookup_names = {
 type lookup_fn =
   var -> term -> (unit -> var) -> (var -> term) -> (unit -> term) -> term
 
-let lookup_map ?equal ops (names : lookup_names) ~found_var ~pairs:pairs_var
+let lookup_map ?equal ?split_pair ops (names : lookup_names) ~found_var ~pairs:pairs_var
     ~key:key_term on_found on_absent =
   let equal = match equal with
     | Some f -> f
@@ -46,13 +46,20 @@ let lookup_map ?equal ops (names : lookup_names) ~found_var ~pairs:pairs_var
   let walk =
     ops.dispatch ~lst:lstv ~empty:on_absent
       ~step:(fun hd tl recurse ->
-        ops.prim_bind PFstPair [ ops.var hd ] (names.head_key ()) (fun hk ->
-          equal hk
-            (fun eq ->
-              ops.if_ (ops.var eq)
-                (ops.prim_bind PSndPair [ ops.var hd ] (found_var ())
-                   (fun fv -> on_found fv))
-                (recurse (ops.app (ops.var_raw selfv) [ ops.var tl ])))))
+        let key = names.head_key () in
+        let test hk hit =
+          equal hk (fun eq ->
+            ops.if_ (ops.var eq) (hit ())
+              (recurse (ops.app (ops.var_raw selfv) [ops.var tl])))
+        in
+        match split_pair with
+        | Some split ->
+            let v = found_var () in
+            split hd key v (test key (fun () -> on_found v))
+        | None ->
+            ops.prim_bind PFstPair [ops.var hd] key (fun hk ->
+              test hk (fun () -> ops.prim_bind PSndPair [ops.var hd]
+                (found_var ()) on_found)))
   in
   let fnv = names.fn () in
   ops.fix_let ~self:selfv ~params:[ lstv ] ~body:walk ~fn:fnv

@@ -84,9 +84,12 @@ type lookup_fn =
   var -> term -> (unit -> var) -> (var -> term) -> (unit -> term) -> term
 
 (* [equal] compares an entry key to the captured search key and passes a
-   Boolean variable to its continuation. The default uses equalsData. *)
+   Boolean variable to its continuation. The default uses equalsData.
+   [split_pair entry key value body] may destructure a proven builtin
+   pair once. It must bind both variables only within [body]. *)
 val lookup_map :
   ?equal:(var -> (var -> term) -> term) ->
+  ?split_pair:(var -> var -> var -> term -> term) ->
   ops ->
   lookup_names ->
   found_var:(unit -> var) ->

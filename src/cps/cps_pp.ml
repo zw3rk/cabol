@@ -124,6 +124,7 @@ let pp_primop fmt = function
   | PMkPairData -> fprintf fmt "mkPairData"
   | PEqualsData -> fprintf fmt "equalsData"
   | PSerialiseData -> fprintf fmt "serialiseData"
+  | PLookupCoin -> fprintf fmt "lookupCoin"
   | PMkNilData -> fprintf fmt "mkNilData"
   | PMkCons -> fprintf fmt "mkCons"
   | PError -> fprintf fmt "error"

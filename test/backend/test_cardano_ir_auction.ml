@@ -791,6 +791,41 @@ let flat_size artifacts =
   | None -> assert_failure "flat encoding failed"
   | Some bytes -> Bytes.length bytes
 
+let test_canonical_txout_values _ =
+  let with_value v =
+    let datum = datum_d (top_some bidder_a 150) in
+    let out = uC 0 [addr_script script_h; v; uC 2 [datum]; uC 1 []] in
+    a1_with ~outputs:[out] ()
+  in
+  let unrelated_zero = value 150 [nft; (Bytes.make 28 'Z', token_b, 0)] in
+  List.iter (fun level ->
+    let _, a = compile_outcome ~canonical_txout_values:true level auction_program in
+    let text = a.Cabol_backend.Backend_artifacts.uplc_text in
+    let reference = compile_prog level in
+    let normal = reference.Cabol_backend.Backend_artifacts.uplc_text in
+    assert_bool "canonical output emits both PV11 builtins"
+      (includes text "lookupCoin" && includes text "unValueData");
+    assert_bool "normal ABI permits arbitrary pair order"
+      (not (includes normal "unValueData"));
+    assert_bool "canonical auction retains its map"
+      (Option.is_some a.Cabol_backend.Backend_artifacts.source_map_v3);
+    assert_pluc_accept ~label:"canonical output" text (a1_with ());
+    assert_pluc_reject ~label:"missing asset" text (with_value (value 150 []));
+    let noncanonical reason v =
+      let r = pluc_run_args ~label:reason text [with_value v] in
+      assert_equal (Pluc.Exited 6) r.Pluc.status;
+      assert_equal ~printer:Fun.id
+        ("Evaluation error: unValueData: non-canonical (" ^ reason ^ ")")
+        (String.trim (pluc_blob r))
+    in
+    noncanonical "zero quantity" unrelated_zero;
+    assert_pluc_accept ~label:"first match ignores unrelated zero" normal
+      (with_value unrelated_zero);
+    noncanonical "currency keys not strictly ascending" (value 150 [nft; nft]);
+    Printf.printf "CU005 %s output ABI flat=%d canonical=%d\n%!"
+      (O.to_string level) (flat_size reference) (flat_size a))
+    [O.O1; O.O3]
+
 (** Deployability + codegen-blow-up gate. The Flat gate is the 16,384 B
     mainnet [maxTxSize] (the review measured 37,693 B before the join
     fix). [-O0] performs no UPLC optimisation, so its term is the
@@ -853,6 +888,7 @@ let suite =
         "battery-o1" >:: test_battery_o1;
         "battery-labels-o1" >:: test_battery_labels_o1;
         "fam2-lengths" >:: test_fam2_lengths;
+        "canonical-txout-values" >:: test_canonical_txout_values;
         "sizes" >:: record_sizes;
         "sourcemap" >:: test_sourcemap;
       ]

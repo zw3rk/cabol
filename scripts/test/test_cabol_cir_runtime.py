@@ -277,6 +277,29 @@ def sources(template):
     yield "dead-result", prefix, body, [(inputs[0][0], False)]
 
 
+def check_infinity(cli, directory):
+    """A1 uses the upper bound. Its declared lower bound must still decode."""
+    src = ROOT / "comparison/v3-bench/contracts/cabol/auction.cabol"
+    tx, redeemer, info = V.auction_vectors()[0].ctx.fields
+    count = 0
+    for level in ("-O1", "-O3"):
+        out = directory / f"infinity{level}.uplc"
+        subprocess.run([cli, "compile", level, src, "-o", out], check=True, timeout=30)
+        for tag in (0, 2):
+            for fields in ((), (C.i(23),)):
+                lower = C.bound(C.Constr(tag, fields), True)
+                interval = V.interval(lower, tx.fields[7].fields[1])
+                changed = C.Constr(tx.tag, (*tx.fields[:7], interval, *tx.fields[8:]))
+                arg = C.render_arg(C.Constr(0, (changed, redeemer, info)))
+                run = subprocess.run(["pluc", "--timeout", "20", out, "--arg", arg],
+                                     text=True, capture_output=True, timeout=30)
+                if (run.returncode != (6 if fields else 0) or
+                        (not fields and "(con unit ())" not in run.stdout)):
+                    raise RuntimeError(f"{level} infinity {tag} fields={fields}: {run}")
+                count += 1
+    return count
+
+
 def check(cli, legacy, directory):
     template = (ROOT / "test/contracts/perform_post_loop_test.cabol").read_text()
     count = 0
@@ -299,6 +322,7 @@ def check(cli, legacy, directory):
                                            f"accept={accept}, got {run.returncode} "
                                            f"{run.stdout} {run.stderr}")
                     count += 1
+    count += check_infinity(cli, directory)
     print(f"PASS {count} runtime checks")
 
 

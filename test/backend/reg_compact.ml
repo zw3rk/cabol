@@ -74,7 +74,48 @@ let projections _ =
   let generic = lam 1 (Case (var 1, [lam 2 (lam 3 (head (var 1))); Error])) in
   assert_equal generic (C.projections generic)
 
+let dominated _ =
+  let tail v = Apply (Force (Builtin TailList), v) in
+  let drop v = Apply (Apply (Force (Builtin DropList), mk_integer 1), v) in
+  let guard xs body = Case (xs, [Error; body]) in
+  let arity d first second = bind 1 d @@ fields (var 1) 2 3
+    (guard (first (var 3)) (guard (second (var 3)) (mk_integer 8))) in
+  let once = bind 1 (constr 0) @@ fields (var 1) 2 3
+    (guard (tail (var 3)) (mk_integer 8)) in
+  assert_equal once (both C.projections (Some 8) (arity (constr 0) tail tail));
+  ignore (both C.projections None
+    (arity (Constant (Data (Constr (Z.zero, [])))) drop tail));
+  let decode () = Apply (Builtin UnIData, var 1) in
+  let t = bind 1 (Constant (Data (I (Z.of_int 8)))) @@ bind 2 (decode ()) (decode ()) in
+  assert_equal (bind 1 (Constant (Data (I (Z.of_int 8)))) (bind 2 (decode ()) (var 2)))
+    (both C.projections (Some 8) t)
+
+let coins _ =
+  let ada = B Bytes.empty in
+  let token = Bytes.of_string "x" in
+  let n i = I (Z.of_int i) in
+  let amounts entries = Map [ada, Map entries] in
+  let data d = Constant (Data d) in
+  let native d = Apply (Builtin UnValueData, data d) in
+  let lookup tok value =
+    Apply (op LookupCoin (Constant (ByteString Bytes.empty))
+             (Constant (ByteString tok)), value) in
+  let d = amounts [ada, n 42; B token, n (-7)] in
+  check (Some 42) (lookup Bytes.empty (native d));
+  check (Some (-7)) (lookup token (native d));
+  check (Some 0) (lookup (Bytes.of_string "missing") (native d));
+  check None (lookup Bytes.empty (data d));
+  check None (Apply (Builtin UnMapData, native d));
+  List.iter (fun malformed ->
+    let term = bind 9 (lookup Bytes.empty (native malformed)) (mk_integer 1) in
+    ignore (both (O.optimize_at_level Cabol_common.Optimization_level.O3) None term))
+    [n 0; Map [ada, Map []]; amounts [ada, n 0]; amounts [ada, n 1; ada, n 2];
+     amounts [B token, n 3; ada, n 4]; amounts [n 3, n 1];
+     amounts [B (Bytes.make 33 'x'), n 1]; amounts [ada, I (Z.shift_left Z.one 127)]]
+
 let () = run_test_tt_main ("compact" >::: [
+  "dominated" >:: dominated;
+  "coins" >:: coins;
   "prelude" >:: tuple;
   "recursion" >:: recursion;
   "projections" >:: projections;

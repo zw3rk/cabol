@@ -443,6 +443,8 @@ let builtin_tag = function
   | UnBData -> 46
   | EqualsData -> 47
   | SerialiseData -> 51
+  | LookupCoin -> 95
+  | UnValueData -> 99
   | MkPairData -> 48
   | MkNilData -> 49
   | MkNilPairData -> 50

@@ -215,6 +215,8 @@ let builtin_of_string = function
   | "unBData" -> Uplc_ast.UnBData
   | "equalsData" -> Uplc_ast.EqualsData
   | "serialiseData" -> Uplc_ast.SerialiseData
+  | "lookupCoin" -> Uplc_ast.LookupCoin
+  | "unValueData" -> Uplc_ast.UnValueData
   | "mkPairData" -> Uplc_ast.MkPairData
   | "mkNilData" -> Uplc_ast.MkNilData
   | "mkNilPairData" -> Uplc_ast.MkNilPairData

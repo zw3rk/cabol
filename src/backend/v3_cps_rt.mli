@@ -44,9 +44,12 @@ val lookup_names : fresh:(string -> Cps_ast.var) -> lookup_names
     [V3_cps_rt_core.lookup_map].  [pairs] is an already-unmapped pair
     list variable; [key] is a [Data] term. *)
 (* [equal] compares an entry key to the captured search key and passes a
-   Boolean variable to its continuation. The default uses equalsData. *)
+   Boolean variable to its continuation. The default uses equalsData.
+   [split_pair entry key value body] may destructure a proven builtin
+   pair once. It must bind both variables only within [body]. *)
 val lookup_map :
   ?equal:(Cps_ast.var -> (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term) ->
+  ?split_pair:(Cps_ast.var -> Cps_ast.var -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term) ->
   ops ->
   names:lookup_names ->
   found_var:(unit -> Cps_ast.var) ->

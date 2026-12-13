@@ -97,6 +97,8 @@ type fact =
   | Fields of name * name
   | Tag of int option
   | Spine
+  | Empty_after of int list
+  | Unpacked of default_fun * name
   | Cons of name * name
   | Nil
   | Alias of name
@@ -125,6 +127,25 @@ let binary fn =
        | _ -> None)
   | _ -> None
 
+(* Recognize the exact sequence of list operations in an arity check.
+   A strict tail (represented by -1) and dropList 1 differ on [], so
+   neither may discharge the other's failure. *)
+let tail_path s =
+  let rec loop acc t = match view t with
+    | Var x when acc <> [] -> Some (x, acc)
+    | Apply (op, xs) ->
+        (match view op with
+         | Force f when view f = Builtin TailList -> loop (-1 :: acc) xs
+         | Apply (f, n) ->
+             (match view f, view n with
+              | Force drop, Constant (Integer i) when view drop = Builtin DropList
+                    && Z.sign i >= 0 && Z.fits_int i ->
+                  loop (Z.to_int i :: acc) xs
+              | _ -> None)
+         | _ -> None)
+    | _ -> None
+  in loop [] s
+
 let projections term =
   let unique = unique_binders term in
   let remember x fact env = if unique x then Env.add x fact env else env in
@@ -140,6 +161,16 @@ let projections term =
         (match view f, view a with
          | Lambda (x, b), Var y when unique x && unique y && x <> y ->
              under f (fun _ -> go (remember x (Alias y) env) b)
+         | Lambda (x, b), Apply (op, d) when unique x ->
+             (match view op, view d with
+              | Builtin ((UnBData | UnIData | UnListData | UnMapData) as fn), Var y ->
+                  let body = go (remember y (Unpacked (fn, x)) env) b in
+                  Apply (lambda f body, a)
+              | _ -> Apply (go env f, a))
+         | Builtin op, Var y ->
+             (match Env.find_opt y env with
+              | Some (Unpacked (fn, x)) when op = fn -> under f (fun _ -> Var x)
+              | _ -> Apply (f, a))
          | Force op, Var xs ->
              (match view op, Env.find_opt xs env with
               | Builtin HeadList, Some (Cons (h, _)) -> Var h
@@ -164,6 +195,15 @@ let projections term =
                     | None -> inner in
                   Case (s, [rebuild (go inner b)]))
          | _ -> default ())
+    | Apply _, [err; ok] when view err = Error && Option.is_some (tail_path s) ->
+        (match tail_path s with
+         | Some (v, path) ->
+             (match Env.find_opt v env with
+              | Some (Empty_after prior) when path = prior -> go env ok
+              | Some Spine ->
+                  Case (s, [err; go (remember v (Empty_after path) env) ok])
+              | _ -> default ())
+         | None -> default ())
     | Apply (cmp, c), [no; yes] ->
         (* A dense equality dispatch on an unConstrData tag. Only switch
            to integer Case when all missing indices would already trap. *)
@@ -196,7 +236,7 @@ let projections term =
              Case (s, List.mapi (fun i b -> go (remember v (Tag (Some i)) env) b) bs)
          | Some Nil, [_; nil] -> go env nil
          | Some Nil, [_] -> Error
-         | Some ((Spine | Cons _) as fact), (fn :: ([] | [_] as rest)) ->
+         | Some ((Spine | Empty_after _ | Cons _) as fact), (fn :: ([] | [_] as rest)) ->
              (match binary fn with
               | Some (h, t, b, rebuild) when unique h && unique t ->
                   (match fact with

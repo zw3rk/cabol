@@ -691,6 +691,10 @@ type outcome_class = Success of string | Failure | Unsupported
 
 let show_value = function
   | E.VConst c -> Format.asprintf "%a" Cabol_uplc.Uplc_pp.pp_constant c
+  | E.VValue policies ->
+      let tokens xs = U.Map (List.map (fun (k, q) -> U.B k, U.I q) xs) in
+      let data = U.Map (List.map (fun (p, xs) -> U.B p, tokens xs) policies) in
+      Format.asprintf "Value %a" Cabol_uplc.Uplc_pp.pp_constant (U.Data data)
   | E.VClosure _ -> "<closure>"
   | E.VBuiltin _ -> "<builtin>"
   | E.VDelay _ -> "<delay>"
@@ -712,7 +716,7 @@ let probe_ints = [ 5; 9 ]
 
 let rec observe depth term =
   match E.run (mk_program term) with
-  | E.Success (E.VConst _ as v) -> show_value v
+  | E.Success ((E.VConst _ | E.VValue _) as v) -> show_value v
   | E.Success ((E.VClosure _ | E.VBuiltin _) as v) ->
       if depth = 0 then show_value v
       else

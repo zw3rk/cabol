@@ -283,6 +283,7 @@ let convert_primop = function
   | PMkPairData -> MkPairData
   | PEqualsData -> EqualsData
   | PSerialiseData -> SerialiseData
+  | PLookupCoin -> LookupCoin
   | PMkNilData -> MkNilData
   | PMkCons -> MkCons
   | PError -> failwith "PError is handled specially"
@@ -548,6 +549,22 @@ let rec generate_term_with_origin origin env = function
             | _ ->
                 failwith
                   "PChooseData expects exactly 7 arguments (data + 6 branches)")
+        | PLookupCoin -> (
+            (* PV11: [(builtin lookupCoin) currency token
+               [(builtin unValueData) data]] — both builtins are
+               monomorphic (0 forces). The Data argument is converted
+               to a Value by unValueData at this site, so callers pass
+               the raw Data value; a malformed Value Data fails in
+               unValueData exactly as on-chain. *)
+            match List.map (generate_term_with_origin origin env) args with
+            | [ currency; token; value ] ->
+                Apply
+                  ( Apply
+                      (Apply (force_builtin LookupCoin, currency), token),
+                    Apply (force_builtin UnValueData, value) )
+            | _ ->
+                failwith
+                  "PLookupCoin expects exactly 3 arguments (currency, token, data)")
         | _ -> (
             let builtin = convert_primop op in
             (* Operands may have different origins from their consuming operation. *)

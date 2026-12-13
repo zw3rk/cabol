@@ -148,6 +148,9 @@ type default_fun =
   | UnBData (* Data -> ByteString *)
   | EqualsData (* Data -> Data -> Bool *)
   | SerialiseData (* Data -> ByteString *)
+  (* PV11 Value builtins *)
+  | LookupCoin (* ByteString -> ByteString -> Value -> Integer *)
+  | UnValueData (* Data -> Value *)
   (* Misc *)
   | MkPairData (* Data -> Data -> Pair Data Data *)
   | MkNilData (* Unit -> List Data *)
@@ -314,6 +317,8 @@ let string_of_builtin = function
   | UnBData -> "unBData"
   | EqualsData -> "equalsData"
   | SerialiseData -> "serialiseData"
+  | LookupCoin -> "lookupCoin"
+  | UnValueData -> "unValueData"
   | MkPairData -> "mkPairData"
   | MkNilData -> "mkNilData"
   | MkNilPairData -> "mkNilPairData"

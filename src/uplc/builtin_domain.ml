@@ -26,6 +26,12 @@ let may_fail = function
   | Uplc_ast.UnConstrData | Uplc_ast.UnMapData | Uplc_ast.UnListData
   | Uplc_ast.UnIData | Uplc_ast.UnBData
   | Uplc_ast.ExpModInteger -> true
+  (* PV11: unValueData fails on malformed Value Data (non-Map, non-B
+     currency/token keys, non-I quantities); conservative may-fail. *)
+  | Uplc_ast.UnValueData -> true
   (* PV11: dropList never fails — a short list yields [], so it is total. *)
   | Uplc_ast.DropList -> false
+  (* PV11: lookupCoin never fails on a well-typed Value (absent coin
+     yields 0), so it is total like dropList. *)
+  | Uplc_ast.LookupCoin -> false
   | _ -> false
