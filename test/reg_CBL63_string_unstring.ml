@@ -1173,21 +1173,36 @@ let test_cbl68_string_large_gap_bytes _ =
    calls, cpu 73,504,658 / mem 328,607; O1 is 3 in all three. *)
 let test_string_scanner_cost _ =
   require_pluc ();
-  let source =
+  let source_for bytes =
     prog ~id:"LANE31"
-      ~ws:
-        ("       01 SRC PIC X(64) VALUE \
-          \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\".\n"
-       ^ "       01 OUT PIC X(64) VALUE \
-          \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\".\n"
-        )
+      ~ws:(Printf.sprintf
+        "       01 SRC PIC X(64) VALUE \"%s\".\n       01 OUT PIC X(64) VALUE \"%s\".\n"
+        bytes (String.make 64 'A'))
       ~linkage:no_linkage
-      {|       MAIN-LOGIC.
-           STRING SRC DELIMITED BY "|" INTO OUT
+      {|           STRING SRC DELIMITED BY "|" INTO OUT
            END-STRING.
            GOBACK RETURNING OUT.
 |}
   in
+  let source = source_for (String.make 64 'A') in
+  (* Keep source and receiver widths fixed. Vary only the first match
+     to separate fixed execution costs from the per-byte scan cost. *)
+  if Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_STRING_COST" then
+    List.iter (fun n ->
+        let bytes = String.init 64 (fun i -> if i = n then '|' else 'A') in
+        let start = Unix.gettimeofday () in
+        let code = compile_source ~label:"scan-profile" ~source:(source_for bytes)
+            Cabol_common.Optimization_level.O3 in
+        let compiled = Unix.gettimeofday () in
+        let status, report = eval_uplc code unused_datum_arg in
+        let evaluated = Unix.gettimeofday () in
+        assert_equal ~msg:"scanner profile evaluation" 0 status;
+        let costs = String.split_on_char '\n' report
+          |> List.filter (fun l -> count_sub "{cpu: " l > 0)
+          |> String.concat " " in
+        Printf.eprintf "scan first=%d compile_ms=%.2f pluc_ms=%.2f %s\n%!"
+          n ((compiled -. start) *. 1000.) ((evaluated -. compiled) *. 1000.) costs)
+      [0; 15; 31; 63; 64];
   let uplc =
     compile_source ~label:"string-scanner-cost" ~source
       Cabol_common.Optimization_level.O3
