@@ -66,6 +66,31 @@ the five prebuilt scripts per workload (Moist, Plinth, Plutarch, Scalus
 and OpShin) matched the SHA-256 hashes in the original snapshot. The
 family JSON includes the compiler revision and binary hashes.
 
+### Validation outside the scored vectors
+
+The following probes mutate one field at a time in V1 and E1. Each
+original passed. The table counts **rejections** of malformed variants.
+These inputs do not contribute to the 62 scenarios or to the rankings.
+
+| Scripts | V1 wrong context or datum tag or field count | E1 duplicate ADA or unrelated zero balance |
+|---|---:|---:|
+| Each family compiler at O1 and O3 | 4/4 | 2/2 |
+| Pebble | 0/4 | 2/2 |
+| Moist | 0/4 | 0/2 |
+
+This establishes a difference in validation behavior. It does not
+isolate how much of the measured size or execution cost comes from
+these checks. To rerun the probes, use the family output directories
+above, the benchmark output containing `pebble-*.uplc` and the prebuilt
+Moist directory. The script checks the evaluator and UPLC hashes
+against the saved Wave 4e rows before comparing verdicts.
+
+```bash
+timeout 180 python3 comparison/v3-bench/check_wave4e_guards.py \
+  --o1 "$work/out-o1" --o3 "$work/out-o3" \
+  --pebble "$ecosystem_out" --moist "$MOIST_OUT"
+```
+
 ## Rules of the benchmark
 
 - On-chain metrics (CPU units, memory units, Flat bytes, double-CBOR
