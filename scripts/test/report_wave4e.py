@@ -33,13 +33,21 @@ class ReportError(Exception):
     pass
 
 
-def load_cells(path: Path, label: str) -> list:
+def load_cells(path: Path, label: str, evaluator: set[str]) -> list:
     if not path.is_file():
         raise ReportError(f"{label}: file not found: {path}")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ReportError(f"{label}: cannot read JSON from {path.name}: {exc}") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("env"), dict):
+        raise ReportError(f"{label}: missing benchmark environment")
+    sha = data["env"].get("pluc_sha256")
+    if not isinstance(sha, str) or len(sha) != 64 or not data["env"].get("pluc_pinned_store"):
+        raise ReportError(f"{label}: missing pinned pluc identity")
+    evaluator.add(sha)
+    if len(evaluator) != 1:
+        raise ReportError(f"{label}: pluc differs across runs")
     if label != "reference":
         level = data.get("env", {}).get("opt_level")
         if level not in (1, 3) or not label.endswith(f"O{level}"):
@@ -120,8 +128,8 @@ def validate_cells(cells: list, label: str, langs) -> None:
             raise ReportError(f"{label}: {lang}: denominator is {total} and expected {EXPECTED_DENOMINATOR}")
 
 
-def summarize(path: Path, label: str, langs):
-    cells = load_cells(path, label)
+def summarize(path: Path, label: str, langs, evaluator: set[str]):
+    cells = load_cells(path, label, evaluator)
     validate_cells(cells, label, langs)
     selected = [c for c in cells if (c.get("workload"), c.get("lang")) in {(wl, lang) for wl in WORKLOADS for lang in langs}]
     try:
@@ -177,7 +185,7 @@ def render(before, after, reference, sources) -> str:
     lines.append("")
     lines.append(
         "CPU and memory are the first accepted scenario for each workload and language. "
-        "Fee follows the dashboard formula in gen_benchmark_dashboard.py. "
+        "The fee score in lovelace is `round(44 × witness bytes + 0.0000721 × CPU + 0.0577 × memory)`. "
         "Pebble and Moist rows are recorded values from the tracked reference results and were not remeasured here."
     )
     lines.append("")
@@ -254,15 +262,16 @@ def main(argv=None) -> int:
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(argv)
     try:
+        evaluator = set()
         before = {
-            "O1": summarize(args.before_o1, "before O1", LANGS),
-            "O3": summarize(args.before_o3, "before O3", LANGS),
+            "O1": summarize(args.before_o1, "before O1", LANGS, evaluator),
+            "O3": summarize(args.before_o3, "before O3", LANGS, evaluator),
         }
         after = {
-            "O1": summarize(args.after_o1, "after O1", LANGS),
-            "O3": summarize(args.after_o3, "after O3", LANGS),
+            "O1": summarize(args.after_o1, "after O1", LANGS, evaluator),
+            "O3": summarize(args.after_o3, "after O3", LANGS, evaluator),
         }
-        reference = summarize(args.reference, "reference", REFERENCE_LANGS)
+        reference = summarize(args.reference, "reference", REFERENCE_LANGS, evaluator)
         sources = [
             f"before O1 {args.before_o1.name}",
             f"before O3 {args.before_o3.name}",

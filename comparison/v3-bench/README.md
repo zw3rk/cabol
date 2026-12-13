@@ -29,7 +29,39 @@ accept/reject `ScriptContext` battery (4 workloads, 62 vectors). Every
 compiler is run on the same vectors; a contract that disagrees with a
 vector is reported as such and its costs are not compared.
 
-Results: [`RESULTS.md`](RESULTS.md) (generated; do not edit by hand).
+See the [recorded 12-compiler results](RESULTS.md) and the
+[Wave 4e before and after tables](results/wave4e/REPORT.md).
+
+## Wave 4e
+
+From the repository root, point `bindir` at a release build containing
+`cabol`, `pascard`, `adabasic`, `cardalog` and `karda`. To rerun both
+levels without overwriting the ecosystem snapshot, use
+
+```bash
+bindir=./result/bin
+work=$(mktemp -d)
+for level in 1 3; do
+  timeout 1290 python3 comparison/v3-bench/run_bench.py \
+    --runs 1 --workers 3 --opt-level "$level" --bin-dir "$bindir" \
+    --lang cabol --lang pascard --lang adabasic --lang cardalog --lang karda \
+    --out "$work/out-o$level" --results-json "$work/after-o$level.json"
+done
+d=comparison/v3-bench/results
+python3 scripts/test/report_wave4e.py --reference "$d/results.json" \
+  --before-o1 "$d/wave4e/before-o1.json" --before-o3 "$d/wave4e/before-o3.json" \
+  --after-o1 "$work/after-o1.json" --after-o3 "$work/after-o3.json" \
+  --out "$work/REPORT.md"
+```
+
+The report checks the pinned evaluator identity, vector names, expected
+verdicts and actual outcomes. Timings are host observations. Rankings use
+Flat bytes, execution units and the fee score for the first accepting
+scenario. The seven external rows in the dashboard come from `29f3fccce`.
+The saved family JSON includes the compiler revision and binary hashes.
+The unchanged vector suite exercises the default map semantics. In
+particular, the auction includes zero-quantity entries that a canonical
+PV11 Value decoder would reject.
 
 ## Rules of the benchmark
 

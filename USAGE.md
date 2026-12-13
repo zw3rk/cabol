@@ -153,6 +153,13 @@ which cost model produced the result.
 
 ### Benchmark and corpus dashboard
 
+The [Wave 4e tables](comparison/v3-bench/results/wave4e/REPORT.md) compare
+the five Cardano IR compilers before and after optimization. Select O1 or
+O3 in the dashboard to compare the same level across both builds. The
+other seven compilers retain their recorded ecosystem results. See the
+[V3 runner instructions](comparison/v3-bench/README.md#wave-4e) to repeat
+the 62-vector run for each compiler.
+
 Open [the dashboard](docs/benchmark-dashboard.html) locally. To regenerate it
 from the saved results and corpus ledgers at the named Git revisions, run
 
@@ -163,7 +170,8 @@ python3 scripts/gen_benchmark_dashboard.py
 
 This requires the project history. To preview measurements from a different
 run, use `--overlay path/to/results.json --out /tmp/cabol-preview.html`.
-The dashboard lists the overlay and the cells it replaced. The auction
+The overlay applies to the latest O3 snapshot. The dashboard lists the
+overlay and the cells it replaced. The auction
 workload is the benchmark contract under `comparison/v3-bench`. CU-005 in
 the corpus is a separate program.
 

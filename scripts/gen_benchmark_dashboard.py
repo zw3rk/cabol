@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate self-contained interactive Benchmark & Corpus Progress Dashboard.
 
-Benchmark panels show the *saved* `comparison/v3-bench/results/results.json`
-blob at each named git revision (no new compiler run is claimed). Corpus
+Benchmark panels read the saved ecosystem and Wave 4e family results
+from the named git revisions. Only the five family rows vary by level. Corpus
 panels show *recorded ledger labels* (FAITHFUL / PARTIAL / RECORDED GAP) read
 from the ledger files at each named git revision; the union counts only IDs
 present in every language's ledger at that revision. Counts are derived from
@@ -34,11 +34,21 @@ BENCH_RESULTS = "comparison/v3-bench/results/results.json"
 # Canonical benchmark snapshots in chronological order:
 # (label, short_label, git_ref). Data is git-show'n from that ref, not read
 # from any working tree.
+ECOSYSTEM_REF = "29f3fccce"
 BENCH_SNAPSHOTS = [
     ("Wave 3b · Pre-SOP Baseline", "Wave 3b", "6e81854b1"),
     ("Wave 4a · CIP-85 / SOP / DropList", "Wave 4a", "b160669e4"),
-    ("Ecosystem · All 12 Plutus V3 Compilers", "12/12 Eco", "29f3fccce"),
+    ("Ecosystem · All 12 Plutus V3 Compilers", "12/12 Eco", ECOSYSTEM_REF),
 ]
+
+# Wave 4e remeasured the five Cardano IR compilers only. Keep the
+# other seven labelled as recorded at the ecosystem revision.
+WAVE_RUNS = [
+    ("Unified IR", "a04e1db0a", "before"),
+    ("Wave 4e", "5e93ef3f8", "after"),
+]
+FAMILY = {"cabol", "adabasic", "pascard", "karda", "cardalog"}
+
 
 # Corpus milestones are (wave, git_ref) only; every count is derived from the
 # ledger blobs at that revision.
@@ -249,20 +259,15 @@ def collect_data(overlay_path: Path | None = None) -> dict:
         )
 
     snapshots = []
+    references = []
     for label, short, rev_ref in BENCH_SNAPSHOTS:
         rev = git_resolve(rev_ref)
         text = git_show_text(rev, BENCH_RESULTS)
         cells = list(json.loads(text).get("cells") or [])
-        snap_overlay = None
-        if overlay_info is not None and rev_ref == BENCH_SNAPSHOTS[-1][2]:
-            cells, replaced, added = apply_overlay(cells, overlay_cells)
-            snap_overlay = {**overlay_info, "replaced": replaced, "added": added}
-            print(
-                f"OVERLAY applied to {label}: replaced={replaced} added={added}",
-                file=sys.stderr,
-            )
         # Drop Damp from Plutus V3 view (re-homed to Midnight)
         cells = [c for c in cells if c.get("lang") != "damp"]
+        if rev_ref == ECOSYSTEM_REF:
+            references = [c for c in cells if c["lang"] not in FAMILY]
         snapshots.append({
             "label": label,
             "short": short,
@@ -270,9 +275,36 @@ def collect_data(overlay_path: Path | None = None) -> dict:
             "rev": rev,
             "source": BENCH_RESULTS,
             "source_sha256": _sha(text),
-            "overlay": snap_overlay,
+            "overlay": None,
             "workloads": summarize_cells(cells),
         })
+
+    if len(references) != 7 * 4:
+        raise ValueError("incomplete recorded ecosystem")
+    for level in (1, 3):
+        for label, ref, phase in WAVE_RUNS:
+            rev = git_resolve(ref)
+            path = f"comparison/v3-bench/results/wave4e/{phase}-o{level}.json"
+            text = git_show_text(rev, path)
+            result = json.loads(text)
+            family = result["cells"]
+            keys = {(c["workload"], c["lang"]) for c in family}
+            expected = {(w, l) for w in ("auction", "vesting", "escrow", "minting") for l in FAMILY}
+            if (keys != expected or len(family) != len(keys)
+                    or result["env"]["opt_level"] != level):
+                raise ValueError(f"incorrect family coverage or level in {path}")
+            combined = references + family
+            snap_overlay = None
+            if overlay_info is not None and phase == "after" and level == 3:
+                combined, replaced, added = apply_overlay(combined, overlay_cells)
+                snap_overlay = {**overlay_info, "replaced": replaced, "added": added}
+                print(f"OVERLAY applied to {label} O3: replaced={replaced} added={added}", file=sys.stderr)
+            snapshots.append({
+                "label": f"{label} O{level} · family plus recorded ecosystem",
+                "level": level, "short": label, "rev_ref": ref, "rev": rev,
+                "source": path, "source_sha256": _sha(text), "overlay": snap_overlay,
+                "workloads": summarize_cells([c for c in combined if c["lang"] != "damp"]),
+            })
 
     return {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -379,7 +411,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .badge-ok { background: rgba(63,185,80,0.15); color: var(--green); padding: 2px 7px; border-radius: 999px; font-family: var(--mono); font-size: 0.74rem; }
   .badge-na { background: rgba(139,148,158,0.16); color: var(--muted); padding: 2px 7px; border-radius: 999px; font-family: var(--mono); font-size: 0.74rem; }
-  .delta-good { color: var(--green); font-family: var(--mono); font-size: 0.8rem; }
+  .delta-good { color: var(--green); }
+  .delta-bad { color: #ff8484; }
+  .delta-good, .delta-bad { font-family: var(--mono); font-size: 0.8rem; }
 
   footer {
     margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border);
@@ -404,11 +438,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="card-head">
       <h2>1. On-Chain Benchmark Over Time &amp; Ecosystem Leaderboard</h2>
       <div class="controls">
+        <div class="controls" id="level-controls"></div>
         <div class="controls" id="wl-controls"></div>
         <div class="controls" id="metric-controls"></div>
       </div>
     </div>
 
+    <p class="sub">The optimization level applies to the five CABOL family compilers. The other seven retain their results from 29f3fccce.</p>
     <div class="grid-2">
       <div>
         <div class="chart-box" id="bench-line-chart"></div>
@@ -425,7 +461,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <div class="card">
     <div class="card-head">
       <h2>2. Detailed Latest Metrics (All Compilers · Selected Workload)</h2>
-      <span style="font-size:0.82rem;color:var(--muted);">Changes since Wave 3b for compilers with both measurements</span>
+      <span style="font-size:0.82rem;color:var(--muted);">Changes since the unified IR baseline</span>
     </div>
     <div class="table-wrap">
       <table>
@@ -435,7 +471,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <th>Family</th>
             <th class="num">Verdicts</th>
             <th class="num">Flat Bytes</th>
-            <th class="num">Wave 3b → Ecosystem</th>
+            <th class="num">Unified IR → Wave 4e</th>
             <th class="num">1st Accept CPU</th>
             <th class="num">1st Accept Mem</th>
             <th class="num">Est. Fee (lovelace)</th>
@@ -481,7 +517,7 @@ const COMPILER_META = {
   adabasic: { name: "AdaBasic",        group: "CABOL Family (BASIC)",  color: "#58a6ff", ours: true },
   pascard:  { name: "PasCard",         group: "CABOL Family (Pascal)", color: "#79c0ff", ours: true },
   karda:    { name: "Karda",           group: "CABOL Family (K3/K4)",  color: "#56d364", ours: true },
-  cabol:    { name: "CABOL",           group: "CABOL Anchor (COBOL)",  color: "#bc8cff", ours: true },
+  cabol:    { name: "CABOL",           group: "CABOL Family (COBOL)",  color: "#bc8cff", ours: true },
 };
 
 const WORKLOADS = [
@@ -498,14 +534,20 @@ const METRICS = [
   { id: "fee_lovelace", label: "Fee Score",  fmt: v => v.toLocaleString() + " lov" },
 ];
 
+let activeLevel = 3;
+function selectedSnapshots() {
+  return DATA.snapshots.filter(s => s.level === activeLevel || (!s.level && activeLevel === 3));
+}
+function setLevel(level) { activeLevel = level; renderAll(); }
+
 let activeWorkload = "auction";
 let activeMetric = "flat_bytes";
 
 document.getElementById("gen-stamp").textContent = "Updated " + DATA.generated_at;
 
 function renderKPIs() {
-  const latest = DATA.snapshots[DATA.snapshots.length - 1];
-  const base = DATA.snapshots[0];
+  const latest = selectedSnapshots().at(-1);
+  const base = selectedSnapshots().at(-2);
   const aucNow = latest.workloads.auction || {};
   const aucBase = base.workloads.auction || {};
   const compilers = Object.keys(COMPILER_META);
@@ -514,9 +556,9 @@ function renderKPIs() {
   const builtCount = compilers.filter(lang => WORKLOADS.every(w => passed(latest.workloads[w.id]?.[lang]))).length;
   const vectors = cells.reduce((n,c) => n + (c?.total || 0), 0);
   const matches = cells.reduce((n,c) => n + (c?.matched || 0), 0);
-  const bestOurFlat = Math.min(...["cardalog","adabasic","pascard","karda"].map(k => aucNow[k]?.flat_bytes || 1e9));
-  const baseOurFlat = Math.min(...["cardalog","adabasic","pascard","karda"].map(k => aucBase[k]?.flat_bytes || 1e9));
-  const bestOurCpu = Math.min(...["cardalog","adabasic","pascard","karda"].map(k => aucNow[k]?.first_cpu || 1e15));
+  const bestOurFlat = Math.min(...["cabol","cardalog","adabasic","pascard","karda"].map(k => aucNow[k]?.flat_bytes || 1e9));
+  const baseOurFlat = Math.min(...["cabol","cardalog","adabasic","pascard","karda"].map(k => aucBase[k]?.flat_bytes || 1e9));
+  const bestOurCpu = Math.min(...["cabol","cardalog","adabasic","pascard","karda"].map(k => aucNow[k]?.first_cpu || 1e15));
   const aikenCpu = aucNow.aiken?.first_cpu || 1;
   const latestCorpus = DATA.corpus[DATA.corpus.length - 1];
   const firstCorpus = DATA.corpus[0];
@@ -525,13 +567,13 @@ function renderKPIs() {
     {
       lbl: "Best Cardano IR auction size",
       val: bestOurFlat.toLocaleString() + " B",
-      sub: `Down from ${baseOurFlat.toLocaleString()} B in Wave 3b (−${Math.round((1 - bestOurFlat/baseOurFlat)*100)}%)`,
+      sub: `Unified IR baseline ${baseOurFlat.toLocaleString()} B at -O${activeLevel}`,
       cls: "color:var(--green)"
     },
     {
       lbl: "Best Cardano IR auction CPU",
       val: (bestOurCpu / 1e6).toFixed(2) + "M",
-      sub: `${Math.round((1 - bestOurCpu/aikenCpu)*100)}% lower CPU than Aiken 1.1.17 (${(aikenCpu/1e6).toFixed(1)}M)`,
+      sub: `Recorded Aiken CPU ${(aikenCpu/1e6).toFixed(1)}M`,
       cls: "color:var(--accent)"
     },
     {
@@ -557,6 +599,9 @@ function renderKPIs() {
 }
 
 function renderControls() {
+  document.getElementById("level-controls").innerHTML = [3,1].map(n =>
+    `<button class="btn ${n === activeLevel ? "active" : ""}" onclick="setLevel(${n})">-O${n}</button>`
+  ).join("");
   document.getElementById("wl-controls").innerHTML = WORKLOADS.map(w => `
     <button class="btn ${w.id === activeWorkload ? "active" : ""}" onclick="setWorkload('${w.id}')">${w.label}</button>
   `).join("");
@@ -569,7 +614,7 @@ function setWorkload(id) { activeWorkload = id; renderAll(); }
 function setMetric(id) { activeMetric = id; renderAll(); }
 
 function renderBenchLineChart() {
-  const snaps = DATA.snapshots;
+  const snaps = selectedSnapshots();
   const metricObj = METRICS.find(m => m.id === activeMetric);
   const trackLangs = ["aiken", "cabol", "cardalog", "adabasic", "pascard", "karda", "pebble", "moist", "scalus", "opshin"];
 
@@ -627,8 +672,8 @@ function renderBenchLineChart() {
 }
 
 function renderLeaderboardAndTable() {
-  const latest = DATA.snapshots[DATA.snapshots.length - 1];
-  const base = DATA.snapshots[0];
+  const latest = selectedSnapshots().at(-1);
+  const base = selectedSnapshots().at(-2);
   const wlNow = latest.workloads[activeWorkload] || {};
   const wlBase = base.workloads[activeWorkload] || {};
   const metricObj = METRICS.find(m => m.id === activeMetric);
@@ -668,11 +713,11 @@ function renderLeaderboardAndTable() {
     const c = r.cell;
     const ok = c && c.status === "ok" && c.total > 0 && c.matched === c.total;
     let deltaHtml = "—";
-    if (ok && r.base?.flat_bytes && c.flat_bytes) {
+    if (ok && r.meta.ours && r.base?.flat_bytes && c.flat_bytes) {
       const diff = c.flat_bytes - r.base.flat_bytes;
       if (diff !== 0) {
         const pct = Math.round((diff / r.base.flat_bytes) * 100);
-        deltaHtml = `<span class="delta-good">${diff > 0 ? "+" : ""}${diff.toLocaleString()} B (${pct}%)</span>`;
+        deltaHtml = `<span class="${diff > 0 ? 'delta-bad' : 'delta-good'}">${diff > 0 ? "+" : ""}${diff.toLocaleString()} B (${pct}%)</span>`;
       } else {
         deltaHtml = `<span style="color:var(--muted);">0 B</span>`;
       }
@@ -797,6 +842,20 @@ def self_test() -> None:
         assert 0 <= point["union_faithful"] <= point["common_ids"]
         for lang, triple in point["langs"].items():
             assert sum(triple) == point["sources"][lang]["total"], (point["wave"], lang)
+    for level in (1, 3):
+        pair = [s for s in data["snapshots"] if s.get("level") == level]
+        assert len(pair) == 2, level
+        for snap in pair:
+            for lang in FAMILY:
+                rows = [workload[lang] for workload in snap["workloads"].values()]
+                assert all(r["matched"] == r["total"] for r in rows)
+                assert sum(r["total"] for r in rows) == 62
+            for workload, rows in snap["workloads"].items():
+                ecosystem = next(s for s in data["snapshots"] if s["rev_ref"] == ECOSYSTEM_REF)
+                original = ecosystem["workloads"][workload]
+                assert {k: v for k, v in rows.items() if k not in FAMILY} == {
+                    k: v for k, v in original.items() if k not in FAMILY
+                }
     latest = data["corpus"][-1]
     assert latest["rev"].startswith("fbf3d0cb0"), latest["rev"]
     print(

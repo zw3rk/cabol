@@ -101,17 +101,48 @@ All 155 O3 corpus scripts passed the 16,384-byte Flat size check.
 Transaction overhead is additional. O1 scripts have separate runtime
 comparisons and no such size limit.
 
-The V3 benchmark auction is separate from CU-005. At O3 the
-A1-first-bid case used 2,190 Flat bytes, 42,693,276 CPU and 171,746
-memory. The archived build used 2,798 bytes, 57,041,045 CPU and
-169,336 memory. The candidate meets the 2,798-byte and 45M CPU limits.
-The evaluator and profiler agreed on the verdict and execution units.
+The V3 benchmark auction is separate from CU-005. On A1-first-bid at
+O3, the archived build used 2,798 Flat bytes, 57,041,045 CPU and
+169,336 memory. Unified Cardano IR initially used 2,190 bytes,
+42,693,276 CPU and 171,746 memory. Wave 4e uses 1,955 bytes,
+37,024,659 CPU and 148,196 memory, within the 2,798-byte and 45M CPU
+limits. The profiler and pinned evaluator agreed exactly. The profiler
+resolved 262 of 263 scopes through the map.
 
 All 86 source-map checks and 97 UPLC goldens passed. The golden runner
 skipped 18 entries without matching source files. The targeted
 `test_constant_provenance` and `test_cps_producer_seams` suites pass.
 These checks cover the CABOL retirement scope. They do not establish a
 green run of the full multi-language test tree.
+
+### Wave 4e benchmark
+
+The [before and after tables](../comparison/v3-bench/results/wave4e/REPORT.md)
+cover all four workloads. Each of the five compilers matched all 62
+verdicts at O1 and O3. Every O3 cell improved on all four measures. At
+O1, CABOL vesting grew from 1,299 to 1,311 bytes and its fee score rose
+from 68,092 to 68,489 lovelace. Its execution costs fell. O1 keeps the
+source-map pipeline and the existing depth rescue.
+
+At O3 all five compilers beat both recorded references on vesting and
+escrow CPU. Four did so on auction CPU. No cell matched the better of
+Pebble and Moist on Flat size, memory or fee score. Minting still trails
+on CPU. Remaining costs include strict key and constructor checks and,
+for flattened mint folds, building and reading intermediate lists.
+
+All five O3 auctions group independent builtin bindings in a single
+CIP-85 constructor. O3 uses direct self-application when every use of a
+shared fixpoint is a guarded step. CABOL, AdaBasic, PasCard and Karda
+escrow still pass a fixpoint to a factored helper and keep the original
+combinator. A repeated tag check can reuse a successful check, but an
+explicit rejection must still reach its error term.
+
+The Cardano IR API accepts `~canonical_txout_values:true` to use PV11
+`unValueData` and `lookupCoin` on outputs and resolved inputs. This
+requires canonical values. The default keeps first-match map semantics.
+Auction A3–A5 include zero-quantity entries and the corpus also exercises
+unordered keys and empty inner maps. The native decoder rejects those
+encodings. The measurements above use the default and unchanged vectors.
 
 ## Earlier snapshot (2026-08-23)
 
