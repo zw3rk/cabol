@@ -3267,11 +3267,64 @@ let linkage_value ~qualified ~subs (env : env) (path : string list)
           match seg_index path ctx.pieces.txinfo with
           | Some i -> (
               let rel = drop_n (i + 1) path in
+              (* True linkage shape: a FIELD-INDEX group read through
+                 its own piece name (e.g. SCR-INPUTS) denotes that
+                 TxInfo field itself, not the whole TxInfo. *)
+              let rel =
+                match rel with
+                | [] -> (
+                    match List.rev path with
+                    | terminal :: _ -> (
+                        match
+                          List.find_opt
+                            (fun (p, d, _) ->
+                              suffix_match [ terminal ] p
+                              && d.field_index <> None)
+                            (linkage_paths ctx)
+                        with
+                        | Some (_, d, _) -> [ d.name ]
+                        | None -> [])
+                    | [] -> [])
+                | r -> r
+              in
               match rel with
               | [ field ] -> (
-                  match List.find_opt (fun (d : data_description) -> same_name d.name field) ctx.txinfo_children with
+                  match
+                    (match
+                       List.find_opt
+                         (fun (d : data_description) -> same_name d.name field)
+                         ctx.txinfo_children
+                     with
+                     | Some _ as found -> found
+                     | None ->
+                         List.find_map
+                           (fun (p, d, _) ->
+                             if suffix_match [ field ] p then Some d else None)
+                           (linkage_paths ctx))
+                  with
                   | Some child ->
-                      let idx = txinfo_field_index ctx child in
+                      (* A subscripted leaf under a FIELD-INDEX group
+                         (SIG under SIGNATORIES) indexes the group's
+                         TxInfo list; the subscript is consumed by the
+                         caller over that list. *)
+                      let idx, force_list =
+                        match subs, child.field_index with
+                        | _ :: _, None -> (
+                            match List.rev path with
+                            | _ :: parent_name :: _ -> (
+                                match
+                                  List.find_map
+                                    (fun (p, d, _) ->
+                                      if suffix_match [ parent_name ] p
+                                      then d.field_index
+                                      else None)
+                                    (linkage_paths ctx)
+                                with
+                                | Some pidx -> (pidx, true)
+                                | None -> (txinfo_field_index ctx child, false))
+                            | _ -> (txinfo_field_index ctx child, false))
+                        | _ -> (txinfo_field_index ctx child, false)
+                      in
                       let e, ty = txinfo_accessor sp idx loc in
                       let cty, csc = ty_of_desc child in
                       let compatible =
@@ -3285,7 +3338,11 @@ let linkage_value ~qualified ~subs (env : env) (path : string list)
                         | _ -> false
                       in
                       let value =
-                      if compatible || collection then
+                      if force_list then
+                        (match ty with
+                         | IR.TList _ -> { oexpr = e; oty = ty; oscale = 0 }
+                         | _ -> { oexpr = e; oty = ty; oscale = csc })
+                      else if compatible || collection then
                         { oexpr = e; oty = ty; oscale = csc }
                       else if IR.is_int_like cty then
                         (* Declared integer child over a Data-valued
@@ -3328,7 +3385,19 @@ let linkage_value ~qualified ~subs (env : env) (path : string list)
                       in
                       (value, subs)
                   | None -> fallback loc (Printf.sprintf "unknown TxInfo field %s" field))
-              | [] -> fallback loc "whole TX-INFO read has no Cardano_ir accessor"
+              | [] ->
+                  (* Bare TxInfo piece (no FIELD-INDEX): the whole
+                     TxInfo Data, ScriptContext field 0. *)
+                  let fields =
+                    IR.EUnop (IR.UnConstrFields, IR.EScriptContext sp, sp)
+                  in
+                  let value =
+                    with_option sp IR.TOpaqueData
+                      (IR.EListAt (fields, IR.EInt (Z.zero, sp), sp))
+                      IR.TOpaqueData "CBL-CIR: TxInfo missing"
+                      (fun x -> x)
+                  in
+                  ({ oexpr = value; oty = IR.TOpaqueData; oscale = 0 }, subs)
               | _ -> (
                   match txinfo_deep_value ctx sp loc rel subs with
                   | Some v -> v
@@ -6157,6 +6226,49 @@ let array_assign_ss (env : env) (name : string) (idxs : operand list)
                   bind_or_inline env name leaf.wty leaf.wscale body sp cont)))
   | _ -> fallback loc "multi-dimensional array-element assignment"
 
+(* A WORKING-STORAGE group (non-leaf) destination: legacy MOVE to a
+   group is the alphanumeric group move -- members keep their current
+   values -- except that a USAGE DATA value into a group is the
+   located CBL-85 compile error. *)
+let ws_group_desc (ctx : ctx) (name : string) : data_description option =
+  let rec find entries =
+    List.find_map
+      (fun (e : data_entry node) ->
+        match e.node with
+        | ConditionName _ -> None
+        | DataDescription d ->
+            if same_name d.name name && d.subordinates <> [] then Some d
+            else find d.subordinates)
+      entries
+  in
+  find ctx.prog.data.node.working_storage
+
+let dest_group_name (ctx : ctx) (dest : operand) : string option =
+  let from name =
+    if find_ws ctx name <> None then None
+    else Option.map (fun (d : data_description) -> d.name) (ws_group_desc ctx name)
+  in
+  match dest with
+  | OpIdentifier n -> from n
+  | OpQualified (f, _) -> from f
+  | OpQualifiedMulti (f, _) -> from f
+  | _ -> None
+
+let move_source_is_data (env : env) (src : operand) (v : oval) : bool =
+  v.oty = IR.TOpaqueData
+  || (let nm =
+        match src with
+        | OpIdentifier n -> Some n
+        | OpArrayAccess (n, _) -> Some n
+        | OpQualified (f, _) -> Some f
+        | OpQualifiedMulti (f, _) -> Some f
+        | OpQualifiedArray (f, _, _) -> Some f
+        | _ -> None
+      in
+      match nm with
+      | Some n -> select_literal env.ctx n <> None
+      | None -> false)
+
 let assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
@@ -6565,6 +6677,53 @@ let inspect_ss (env : env) (result_ty : IR.ty) (target : string)
       tally_assign_ss env tallying e loc cont
   | InspectIdentifier id | InspectAll id as fw ->
       let is_all = match fw with InspectAll _ -> true | _ -> false in
+      (* Legacy scalar gate: the FOR item must be a scalar-known name
+         (WORKING-STORAGE item, SELECT UTXO-REFERENCE name, script
+         parameter, binder, or a LINKAGE leaf with no OCCURS above
+         it); anything else is not a scalar value. *)
+      let linkage_scalar =
+        match
+          List.find_opt
+            (fun (p, _, _) ->
+              match List.rev p with
+              | h :: _ -> same_name h id
+              | [] -> false)
+            (linkage_paths env.ctx)
+        with
+        | None -> false
+        | Some (p, _, _) ->
+            let proper_prefix q =
+              let rec take n = function
+                | [] -> []
+                | _ :: _ when n <= 0 -> []
+                | h :: tl -> h :: take (n - 1) tl
+              in
+              List.length q < List.length p
+              && List.for_all2 same_name q (take (List.length q) p)
+            in
+            not
+              (List.exists
+                 (fun (q, d, _) ->
+                   proper_prefix q && (d.occurs <> None || d.occurs_dynamic))
+                 (linkage_paths env.ctx))
+      in
+      let scalar_known =
+        find_ws env.ctx id <> None
+        || vals_lookup env id <> None
+        || (match select_literal env.ctx id with
+            | Some (SelectUtxo _) -> true
+            | _ -> false)
+        || List.exists
+             (fun (n, _) -> same_name n id)
+             env.ctx.prog.script_parameters
+        || linkage_scalar
+      in
+      if not scalar_known then
+        fallback loc
+          (Printf.sprintf
+             "INSPECT ... FOR %s is not a scalar value; tally a scalar \
+              item or a SELECT ... UTXO-REFERENCE name"
+             id);
       let needle = ident_value env id loc in
       let tv = ident_value env target loc in
       if IR.is_bytes_like tv.oty then begin
@@ -8928,12 +9087,23 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
   let loc = s.loc in
   let sp = sp_of loc in
   match s.node with
-  | MoveStmt (src, dest) ->
-      let v = operand_value env src.node loc in
-      assign_ss env dest v loc cont
+  | MoveStmt (src, dest)
   | MoveDisclosureStmt (src, dest) ->
       let v = operand_value env src.node loc in
-      assign_ss env dest v loc cont
+      (match dest_group_name env.ctx dest with
+       | Some gname ->
+           if move_source_is_data env src.node v then
+             raise
+               (Cabol_cps.Transform_error.Error
+                  (Cabol_cps.Transform_error.StringRule
+                     ( loc,
+                       "CBL-85",
+                       Printf.sprintf
+                         "cannot MOVE a USAGE DATA value into the group %s; \
+                          MOVE it into a USAGE DATA item or a PIC field."
+                         gname )))
+           else cont env
+       | None -> assign_ss env dest v loc cont)
   | MoveCorresponding (srcg, dstg, disclosure) ->
       if disclosure then
         fallback loc "MOVE CORRESPONDING WITH DISCLOSURE"
@@ -11727,12 +11897,36 @@ let check_datum_views (prog : program) =
                 check_alias_layout stmt.loc alias base)) para.node.sentences)
             prog.procedure.node.paragraphs) fields
 
+(* SELECT UTXO-REFERENCE literals bind eagerly in the legacy
+   lowering: a malformed "<hex>#<index>" is the binder format error
+   even when the name is never read (odd-length hex stays silent in
+   the CBL-88 width check, which is not the binder's business). *)
+let check_select_utxo_literals prog =
+  let loc = prog.identification.loc in
+  List.iter
+    (fun st ->
+      match st with
+      | SelectUtxo (_, lit) -> (
+          match String.split_on_char '#' lit with
+          | [ hx; idx ] ->
+              ignore (hex_bytes_of_string loc hx);
+              (match int_of_string_opt idx with
+               | Some _ -> ()
+               | None ->
+                   fallback loc "malformed UTXO-REFERENCE index in SELECT")
+          | _ -> fallback loc "malformed UTXO-REFERENCE in SELECT")
+      | _ -> ())
+    prog.environment.node.reference_inputs
+
 let checked_program ?source_path prog =
   Mutex.lock name_lock;
   Fun.protect ~finally:(fun () -> Mutex.unlock name_lock) (fun () ->
     check_datum_views prog;
     Cabol_cps.Source_checks.validate prog;
-    lower_unlocked ?source_path prog)
+    (try
+       check_select_utxo_literals prog;
+       lower_unlocked ?source_path prog
+     with Fallback f -> Error [ to_diag f ]))
 
 let with_source_diagnostics f =
   try f () with Cabol_cps.Transform_error.Error e -> Error (source_diagnostics e)

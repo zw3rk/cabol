@@ -631,10 +631,23 @@ let operand_info g env op : info =
                           | Some p -> same_ident p name
                           | None -> false
                         in
+                        let indexed_leaf =
+                          (not d.ws)
+                          && List.exists
+                               (fun (x : data_description) ->
+                                 x.field_index
+                                 = Some Cabol_common.Plutus_v3.TxInfo.tx_id
+                                 || x.field_index
+                                    = Some
+                                        Cabol_common.Plutus_v3.TxInfo.signatories)
+                               d.chain
+                        in
                         if
-                          (not d.ws) && payload
-                          && g.purpose = Named Minting
-                          && base.kind = KBytes
+                          ((not d.ws)
+                           && payload
+                           && g.purpose = Named Minting
+                           && base.kind = KBytes)
+                          || (indexed_leaf && base.kind = KBytes)
                         then { base with pic = None }
                         else base
                     | None -> (
