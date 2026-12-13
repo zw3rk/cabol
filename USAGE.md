@@ -84,10 +84,17 @@ datum contains a field named TX-INFO.
 `make test-cabol-cir-parity` compiles every source in
 `test/contracts` against an archived CLI at O3. It also runs every
 corpus battery at O3 and O1, requiring a battery for each corpus source
-and a maximum of 16,384 Flat bytes per O3 Cardano IR script. A separate check
+and fewer than 16,384 Flat bytes per O3 Cardano IR script. A separate check
 exercises CU-229 at a two-leaf root. A compiler fallback fails the target.
 The size limit covers the script alone. The rest of a transaction takes
 additional space.
+
+`make test-sibling-corpus-flat` measures the raw Flat bytes of each
+PasCard, AdaBasic, CardaLog and Karda O3 corpus deployment using its
+battery parameters. Set `FAMILY_BIN_DIR` to a directory of built CLIs
+to skip the build. The check requires fewer than 16,384 bytes per
+script. It counts recorded gaps separately. Run each language’s live
+corpus checks to verify the recorded refusals and runtime outcomes.
 
 The Make targets build an independent reference from Git revision
 `9865d8420` under `_build/reference` on first use. Set

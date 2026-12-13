@@ -1011,6 +1011,13 @@ examples-cardalog: cardalog ## Compile every examples/cardalog/*.clog via cardal
 	done
 	@echo OK
 
+.PHONY: test-sibling-corpus-flat
+test-sibling-corpus-flat: ## Check O3 sibling deployments against the strict 16 KiB Flat limit
+ifndef FAMILY_BIN_DIR
+	@timeout 1500 dune build -j 1 src/pascard/pascard_main.exe src/karda/karda_main.exe src/adabasic/adabasic_main.exe src/cardalog/cardalog_main.exe
+endif
+	@timeout 5400 python3 -B scripts/test/family/check_corpus_flat.py $(if $(FAMILY_BIN_DIR),--bin-dir "$(FAMILY_BIN_DIR)")
+
 test-frontends: ## Run all FE smokes (pascard + adabasic + karda + cardalog)
 	@echo "Running all frontend smoke suites..."
 	@$(MAKE) --no-print-directory test-pascard
@@ -1692,7 +1699,7 @@ test-cabol-cir: test-cabol-cir-features ## Check CABOL lowering, interval endpoi
 
 test-cabol-cir-parity: test-cabol-cir ## Compare all CABOL contracts against the archived compiler and compare all registered batteries
 	@timeout 2400 python3 -Bu scripts/test/test_cabol_cir_parity.py --section contracts --require-lowered
-	@timeout 7200 python3 -Bu scripts/test/test_cabol_cir_parity.py --section corpus --require-lowered --require-batteries --max-cir-flat-bytes 16384 --jobs 3
+	@timeout 7200 python3 -Bu scripts/test/test_cabol_cir_parity.py --section corpus --require-lowered --require-batteries --max-cir-flat-bytes 16383 --jobs 3
 	@timeout 6600 python3 -Bu scripts/test/test_cir_forestry.py
 
 test-equivalence: ## Run property-based equivalence tests (CABOL vs Aiken)
