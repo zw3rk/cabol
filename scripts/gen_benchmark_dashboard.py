@@ -42,7 +42,7 @@ BENCH_SNAPSHOTS = [
 ]
 
 # Both builds and all seven references use the same canonical TxOut vectors.
-WAVE_REF = "b694c3980"
+WAVE_REF = "4bd2b96d1"
 EXTERNAL = "comparison/v3-bench/results/wave4e/external.json"
 WAVE_RUNS = [
     ("Unified IR", WAVE_REF, "before"),
@@ -62,6 +62,7 @@ CORPUS_MILESTONES = [
     ("Wave 3f", "bbb747035"),
     ("Wave 4c", "9125f8a3f"),
     ("Dec 12", "fbf3d0cb0"),
+    ("Wave 4e", "f2ac9976e"),
 ]
 
 # Ledger locations at a revision (see review evidence ledgers.py): the three
@@ -865,7 +866,7 @@ def self_test() -> None:
                     k: v for k, v in original.items() if k not in FAMILY
                 }
     latest = data["corpus"][-1]
-    assert latest["rev"].startswith("fbf3d0cb0"), latest["rev"]
+    assert latest["rev"].startswith("f2ac9976e"), latest["rev"]
     print(
         "self-test ok: latest corpus",
         {k: latest["langs"][k] for k in latest["langs"]},

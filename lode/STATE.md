@@ -136,17 +136,23 @@ comparison. Flattened mint folds still build intermediate lists.
 
 All five O3 auctions group independent builtin bindings in a single
 CIP-85 constructor. O3 uses direct self-application when every use of a
-shared fixpoint is a guarded step. CABOL, AdaBasic, PasCard and Karda
-escrow still pass a fixpoint to a factored helper and keep the original
-combinator. A repeated tag check can reuse a successful check, but an
-explicit rejection must still reach its error term.
+shared fixpoint is a guarded step. This includes a fixpoint passed as
+the first argument of a helper when every call and use can be checked.
+That extension saved 8–10 more bytes on CABOL, AdaBasic, PasCard and
+Karda escrow. CardaLog already used direct recursion. A repeated tag
+check can reuse a successful check, but an explicit rejection must still
+reach its error term.
 
 Output and resolved-input quantity reads use PV11 `unValueData` and
 `lookupCoin`. Noncanonical maps fail closed on these reads. User maps
 and mint retain first-match semantics. For the benchmark, the context
 builder omits zero balances in TxOut values. The before and after
 rows and the seven reference rows use this same encoding. The archived
-ecosystem snapshot retains its original inputs.
+ecosystem snapshot retains its original inputs. In CU-167 the source
+oracle accepts duplicate currency keys on a resolved input by taking
+the first entry. AdaBasic, PasCard and Karda record the difference
+when PV11 rejects that value. Separate user-map probes check both
+orders of duplicate keys.
 
 ## Earlier snapshot (2026-08-23)
 
