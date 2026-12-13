@@ -6756,6 +6756,10 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
     |> note_uplc_pass "o3-pv11list"
     |> timed ~round:0 "beta2" (gate "beta2" (guarded beta2_reduce))
     |> note_uplc_pass "o3-beta2"
+    |> timed ~round:0 "bool-folds" (gate "bool-folds" (guarded
+         (Compact.bool_folds ~is_z:is_z_combinator ~uses:count_name_uses
+            ~is_bool:(is_known_bool_condition []) ~spine:apply_spine
+            ~is_if:is_ifthenelse_head)))
     |> timed ~round:0 "joins" (gate "joins" (guarded
          (Compact.joins ~spine:apply_spine ~is_if:is_ifthenelse_head
             ~is_bool:(is_known_bool_condition [])

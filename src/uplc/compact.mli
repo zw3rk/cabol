@@ -10,6 +10,14 @@ val direct :
 val prelude : term -> term
 val projections : term -> term
 
+val bool_folds :
+  is_z:(term -> bool) ->
+  is_bool:(term -> bool) ->
+  uses:(name -> term -> int) ->
+  spine:(term -> term * term list) ->
+  is_if:(term -> bool) ->
+  term -> term
+
 val joins :
   spine:(term -> term * term list) ->
   is_if:(term -> bool) ->

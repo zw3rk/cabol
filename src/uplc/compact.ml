@@ -146,6 +146,20 @@ let tail_path s =
     | _ -> None
   in loop [] s
 
+(* An exact record guard can immediately precede the very same
+   destructuring. On a known list, n single-arm cons matches followed
+   by a nil check reject both shorter and longer spines. Only look
+   through the matches themselves, never through other computations.
+   A dropList is not a strict tail and cannot justify this rewrite. *)
+let rec matches_arity xs path body =
+  match path, view body with
+  | [], Case (s, [err; _]) -> view s = Var xs && view err = Error
+  | -1 :: rest, Case (s, [fn]) when view s = Var xs ->
+      (match binary fn with
+       | Some (_, tl, b, _) -> matches_arity tl rest b
+       | None -> false)
+  | _ -> false
+
 let projections term =
   let unique = unique_binders term in
   let remember x fact env = if unique x then Env.add x fact env else env in
@@ -201,7 +215,9 @@ let projections term =
              (match Env.find_opt v env with
               | Some (Empty_after prior) when path = prior -> go env ok
               | Some Spine ->
-                  Case (s, [err; go (remember v (Empty_after path) env) ok])
+                  let body = go (remember v (Empty_after path) env) ok in
+                  if matches_arity v path body then body
+                  else Case (s, [err; body])
               | _ -> default ())
          | None -> default ())
     | Apply (cmp, c), [no; yes] ->
@@ -252,6 +268,88 @@ let projections term =
          | _ -> default ())
     | _ -> default ()
   in go Env.empty term
+
+(* A two-argument fold whose seed is Boolean can use Case on the
+   accumulator if every back edge passes a Boolean. Account for CPS join
+   parameters too, but only when ALL their uses are direct applications.
+   A partial application or an escaping self invalidates the proof. *)
+let bool_folds ~is_z ~is_bool ~uses ~spine ~is_if term =
+  let unique = unique_binders term in
+  let each f = function
+    | Lambda (_, b) | TLocated (_, b) | Force b | Delay b -> f b
+    | Apply (a, b) -> f a; f b
+    | Case (s, bs) -> f s; List.iter f bs
+    | Constr (_, xs) -> List.iter f xs
+    | Error | Var _ | Builtin _ | Constant _ -> ()
+  in
+  let closed self acc body =
+    let known facts t = match view t with
+      | Var v -> Names.mem v facts
+      | _ -> is_bool t
+    in
+    let all_bool facts k calls =
+      let count = ref 0 in
+      let rec walk t =
+        (match t with
+         | Apply (f, a) when view f = Var k && known facts a -> incr count
+         | _ -> ());
+        each walk t
+      in walk calls; !count > 0 && !count = uses k calls
+    in
+    let count = ref 0 in
+    let rec walk facts t = match t with
+      | Apply (f, a) ->
+          (match view f, view a with
+           | Apply (op, _), _ when view op = Var self && known facts a ->
+               incr count; each (walk facts) t
+           | Lambda (k, calls), Lambda (v, _) when unique k && unique v
+               && all_bool facts k calls ->
+               walk facts f; walk (Names.add v facts) a
+           | _ -> each (walk facts) t)
+      | _ -> each (walk facts) t
+    in
+    walk (Names.singleton acc) body;
+    !count > 0 && !count = uses self body
+  in
+  let rec rewrite acc = function
+    | Force app as t ->
+        (match spine app with
+         | op, [test; yes; no] when is_if op && view test = Var acc ->
+             (match view yes, view no with
+              | Delay a, Delay b ->
+                  Case (test, [under no (fun _ -> rewrite acc b);
+                               under yes (fun _ -> rewrite acc a)])
+              | _ -> map_children (rewrite acc) t)
+         | _ -> map_children (rewrite acc) t)
+    | t -> map_children (rewrite acc) t
+  in
+  let rec go zs t =
+    let zs = match t with
+      | Apply (f, z) when is_z z ->
+          (match view f with Lambda (v, _) when unique v -> Names.add v zs | _ -> zs)
+      | _ -> zs
+    in
+    let t = map_children (go zs) t in
+    match t with
+    | Apply (arg1, seed) when (match view seed with Constant (Bool _) -> true | _ -> false) ->
+        (match view arg1 with
+         | Apply (fix, xs) ->
+             (match view fix with
+              | Apply (z, step) when is_z z ||
+                  (match view z with Var v -> Names.mem v zs | _ -> false) ->
+                  (match binary step with
+                   | Some (self, _, fn, rebuild) when unique self ->
+                       (match view fn with
+                        | Lambda (acc, b) when unique acc && closed self acc b ->
+                            let step = rebuild (lambda fn (rewrite acc b)) in
+                            let fix = under fix (fun _ -> Apply (z, step)) in
+                            Apply (under arg1 (fun _ -> Apply (fix, xs)), seed)
+                        | _ -> t)
+                   | _ -> t)
+              | _ -> t)
+         | _ -> t)
+    | _ -> t
+  in go Names.empty term
 
 (* A continuation often exists just to immediately branch on a search
    result. Push that branch to its calls when every argument is proven

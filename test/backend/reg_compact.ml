@@ -90,6 +90,52 @@ let dominated _ =
   assert_equal (bind 1 (Constant (Data (I (Z.of_int 8)))) (bind 2 (decode ()) (var 2)))
     (both C.projections (Some 8) t)
 
+let exact_spine _ =
+  let tail v = Apply (Force (Builtin TailList), v) in
+  let nil xs yes = Case (xs, [Error; yes]) in
+  let pair = Case (var 3, [lam 4 (lam 5
+    (Case (var 5, [lam 6 (lam 7 (nil (var 7) (Apply (Builtin UnIData, var 6))))])))]) in
+  let term fields_data body =
+    bind 1 (Constant (Data (Constr (Z.zero, fields_data)))) (fields (var 1) 2 3 body)
+  in
+  let two = [I Z.zero; I Z.one] in
+  let twice = nil (tail (tail (var 3))) pair in
+  assert_equal (term two pair) (both C.projections (Some 1) (term two twice));
+  List.iter (fun xs -> ignore (both C.projections None (term xs twice)))
+    [[]; [I Z.one]; I Z.one :: two];
+  (* Checking one tail instead of two is a materially different guard. *)
+  ignore (both C.projections None (term two (nil (tail (var 3)) pair)));
+  (* A second arm on the initial cons match can accept the short list. *)
+  let optional = Case (var 3, [lam 4 (lam 5 (nil (var 5) (mk_integer 8))); mk_integer 9]) in
+  ignore (both C.projections None (term [] (nil (tail (var 3)) optional)))
+
+let bool_folds _ =
+  let cond b t f = Force (Apply (Apply (Apply (Force (Builtin IfThenElse), b),
+                                            Delay t), Delay f)) in
+  let fold seed next =
+    let again = Apply (var 4, sub (var 5) (mk_integer 1)) in
+    let update = bind 7 (lam 8 (Apply (again, var 8)))
+      (cond (var 6) (Apply (var 7, mk_bool true)) (Apply (var 7, next))) in
+    let last = cond (var 6) (mk_integer 42) Error in
+    let step = lam 4 (lam 5 (lam 6 (Case (op EqualsInteger (var 5) (mk_integer 0),
+      [update; last])))) in
+    Apply (Apply (Apply (z, step), mk_integer 1), seed)
+  in
+  let good = fold (mk_bool false) (mk_bool true) in
+  let rewrite = O.optimize_o3_without_factor in
+  let result = both rewrite (Some 42) good in
+  let rec has_if = function
+    | Builtin IfThenElse -> true
+    | TLocated (_, b) | Force b | Delay b | Lambda (_, b) -> has_if b
+    | Apply (f, x) -> has_if f || has_if x
+    | Case (s, bs) -> has_if s || List.exists has_if bs
+    | Constr (_, xs) -> List.exists has_if xs
+    | _ -> false in
+  assert_bool "Boolean loop must use Case" (not (has_if result));
+  (* Integer 1 selects the true Case arm, but ifThenElse must reject. *)
+  ignore (both rewrite None (fold (mk_bool false) (mk_integer 1)));
+  ignore (both rewrite None (fold (mk_integer 1) (mk_bool true)))
+
 let coins _ =
   let ada = B Bytes.empty in
   let token = Bytes.of_string "x" in
@@ -115,6 +161,8 @@ let coins _ =
 
 let () = run_test_tt_main ("compact" >::: [
   "dominated" >:: dominated;
+  "boolean folds" >:: bool_folds;
+  "exact spine" >:: exact_spine;
   "coins" >:: coins;
   "prelude" >:: tuple;
   "recursion" >:: recursion;
