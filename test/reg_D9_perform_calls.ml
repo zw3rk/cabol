@@ -1299,11 +1299,16 @@ let test_f9_call_sites _ =
     perform_lines;
   assert_bool "two distinct PERFORM call sites mapped"
     (List.length perform_lines = 2);
+  (* The ADD in the shared body has its own operator span. Its
+     binder names the function and both calls, not the ADD. *)
+  assert_equal ~msg:"the shared body has one ADD" 1 (List.length callee_lines);
   List.iter
     (fun l ->
       assert_bool
         (Printf.sprintf "shared body keeps callee line %d" l)
-        (List.mem l perf_lines))
+        (List.for_all (fun expected ->
+            List.exists (fun (n, line) ->
+              line = l && List.nth names n = expected) !found) ["+"; "3"]))
     callee_lines
 
 (* F10: the shipping-budget function form stays within the fixed
