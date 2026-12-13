@@ -61,11 +61,32 @@ nix develop path:comparison/v3-bench -c \
 python3 comparison/v3-bench/run_bench.py --lang aiken --workload vesting --runs 1
 python3 comparison/v3-bench/run_bench.py --bin-dir ./result/bin --report
 
+# Explicit CABOL-family optimization level (-O1 or -O3; see below)
+python3 comparison/v3-bench/run_bench.py --opt-level 1 --lang cabol --workload auction --runs 1
+python3 comparison/v3-bench/run_bench.py --opt-level 1 --bin-dir ./result/bin --report
+
 # Plutarch (clean checkout): cabal fetches the pinned upstream rev itself
 # (source-repository-package, see contracts/plutarch/VENDOR.md); no vendored
 # sources are needed or committed.
 (cd comparison/v3-bench/contracts/plutarch && nix develop path:$PWD -c ./build.sh)
 ```
+
+`--opt-level {1,3}` explicitly selects the optimization level for the five
+CABOL-family compilers only (`cabol`, `pascard`, `adabasic`, `karda`,
+`cardalog`): their compile command becomes
+`<exe> compile SRC -O<LEVEL> -o OUT.uplc`. All other languages (Aiken,
+Pebble, Plinth, and the prebuilt-UPLC languages) are unaffected, and values
+other than `1` or `3` are rejected by the CLI. The option is unset by
+default, in which case no `-O` flag is passed and the command, the
+`results.json` environment, and the report are exactly as before (the
+compilers' own default, currently O3). When the option is selected, the run
+records it accurately: `results.json` gains `env.opt_level`,
+`env.opt_level_applies_to` (the five family keys), and
+`env.cabol_family_compile_command`, each family cell gains its exact
+`compile_command` argv, and the generated report's Environment and §5
+sections show the `-O<LEVEL>` command instead of the default. `--opt-level 3`
+is therefore distinguishable from the unset default in the outputs even
+though both compile at O3.
 
 Exit status is strict by default: `run_bench.py` exits 1 if any *selected*
 cell is missing/unbuilt (missing compiler or source, compile error, missing

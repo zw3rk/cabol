@@ -7,6 +7,7 @@ two CLI cases use a fake pluc with an empty Plutarch prebuilt dir.
 Run: python3 -m unittest test_run_bench -v   (from this directory)
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -88,6 +89,135 @@ class MissingCompilerTest(unittest.TestCase):
         self.assertIn(b"tool not found", proc.stderr)
 
 
+class OptLevelTest(unittest.TestCase):
+    FAMILY = ("cabol", "pascard", "adabasic", "karda", "cardalog")
+
+    def test_family_keys_are_exactly_the_five_sibling_languages(self):
+        self.assertEqual(run_bench.CABOL_FAMILY_KEYS, self.FAMILY)
+        for key in self.FAMILY:
+            self.assertIn(key, run_bench.LANG_BY_KEY)
+
+    def test_default_argv_unchanged_no_opt_flag(self):
+        for key in self.FAMILY:
+            with self.subTest(lang=key):
+                argv = run_bench.sibling_compile_argv(
+                    "/bin/x", "src.in", "out.uplc")
+                self.assertEqual(argv, ["/bin/x", "compile", "src.in", "-o", "out.uplc"])
+                self.assertNotIn("-O", argv)
+        self.assertEqual(run_bench.cabol_family_compile_command(None),
+                         "<exe> compile SRC -o OUT.uplc")
+
+    def test_explicit_levels_insert_opt_flag_for_all_family(self):
+        for level in (1, 3):
+            for key in self.FAMILY:
+                with self.subTest(level=level, lang=key):
+                    argv = run_bench.sibling_compile_argv(
+                        "/bin/x", "src.in", "out.uplc", level)
+                    self.assertEqual(
+                        argv, ["/bin/x", "compile", "src.in",
+                               "-O", str(level), "-o", "out.uplc"])
+            self.assertEqual(run_bench.cabol_family_compile_command(level),
+                             f"<exe> compile SRC -O{level} -o OUT.uplc")
+
+    def test_other_levels_rejected(self):
+        for bad in (0, 2, 4, -1):
+            with self.subTest(level=bad):
+                with self.assertRaises(ValueError):
+                    run_bench.sibling_compile_argv("/bin/x", "s", "o", bad)
+                with self.assertRaises(ValueError):
+                    run_bench.validate_opt_level(bad)
+
+    def _compile_with_fake_timed(self, opt_level):
+        lang = run_bench.LANG_BY_KEY["cabol"]
+        captured = []
+
+        def fake_timed(argv, cwd, timeout=300):
+            captured.append(list(argv))
+            Path(argv[-1]).write_text("(program 1.0.0 (con unit (con unit)))\n")
+            return run_bench._Proc(0, b"", b""), 0.01
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            exe = out / "cabol"
+            exe.write_text("")
+            with mock.patch.object(run_bench, "sibling_exe", return_value=exe), \
+                    mock.patch.object(run_bench, "timed", fake_timed):
+                c = run_bench.compile_sibling(lang, "auction", out, 1, None,
+                                              opt_level=opt_level)
+            return c, captured, out
+
+    def test_compile_sibling_passes_flag_and_records_command(self):
+        for level in (1, 3):
+            with self.subTest(level=level):
+                c, captured, out = self._compile_with_fake_timed(level)
+                self.assertEqual(c.status, "ok")
+                self.assertEqual(len(captured), 1)
+                argv = captured[0]
+                self.assertEqual(argv[1], "compile")
+                self.assertIn("-O", argv)
+                self.assertEqual(argv[argv.index("-O") + 1], str(level))
+                self.assertEqual(argv[-2:], ["-o", str(out / "cabol-auction.uplc")])
+                self.assertEqual(c.compile_command, argv)
+
+    def test_compile_sibling_default_records_nothing(self):
+        c, captured, _out = self._compile_with_fake_timed(None)
+        self.assertEqual(c.status, "ok")
+        self.assertNotIn("-O", captured[0])
+        self.assertFalse(hasattr(c, "compile_command"))
+
+    def _fake_pluc(self, td):
+        fake = Path(td) / "pluc"
+        fake.write_text("#!/bin/sh\necho 'pluc-fake 0'\n")
+        fake.chmod(0o755)
+        return fake
+
+    def test_env_info_metadata_only_when_selected(self):
+        with tempfile.TemporaryDirectory() as td:
+            fake = self._fake_pluc(td)
+            default = run_bench.env_info(str(fake))
+            self.assertNotIn("opt_level", default)
+            self.assertNotIn("cabol_family_compile_command", default)
+            for level in (1, 3):
+                env = run_bench.env_info(str(fake), opt_level=level)
+                self.assertEqual(env["opt_level"], level)
+                self.assertEqual(env["opt_level_applies_to"], list(self.FAMILY))
+                self.assertIn(f"-O{level}", env["cabol_family_compile_command"])
+            with self.assertRaises(ValueError):
+                run_bench.env_info(str(fake), opt_level=2)
+
+    def _report_env(self, **extra):
+        env = {
+            "git_head": "deadbeef", "host": "test host",
+            "pluc_version": "pluc-fake 0", "pluc_path": "/fake/pluc",
+            "pluc_sha256": "0" * 64, "pluc_pinned_store": False,
+            "aiken": "aiken-fake", "cpus": 1, "loadavg_start": [0.0, 0.0, 0.0],
+            "loadavg_end": [0.0, 0.0, 0.0],
+            "params": {"path": "/fake/protocol-parameters.json",
+                       "sha256": "1" * 64, "txFeePerByte": "44",
+                       "priceMemory": "0.0577", "priceSteps": "0.0000721"},
+        }
+        env.update(extra)
+        return env
+
+    def test_build_report_reflects_selection_and_default(self):
+        c = run_bench.Cell("cabol", "auction", status="ok")
+        c.flat_bytes, c.witness_bytes = 10, 12
+        c.uplc_sha256 = "ab" * 32
+        c.results = [{"name": "A1", "expected": "accept", "verdict": "accept",
+                      "reject_kind": None, "cpu": 100, "memory": 50,
+                      "diagnostic": "", "ok": True}]
+        default = run_bench.build_report([c], self._report_env(), 1)
+        self.assertIn("default `-O3` (`<exe> compile SRC -o OUT.uplc`)", default)
+        self.assertNotIn("--opt-level", default)
+        selected = run_bench.build_report(
+            [c], self._report_env(opt_level=1), 1, opt_level=1)
+        self.assertIn("explicitly selected `-O1`", selected)
+        self.assertIn("`<exe> compile SRC -O1 -o OUT.uplc`", selected)
+        self.assertIn("--opt-level 1", selected)
+        via_env_only = run_bench.build_report([c], self._report_env(opt_level=3), 1)
+        self.assertIn("explicitly selected `-O3`", via_env_only)
+
+
 class PlutarchPinTest(unittest.TestCase):
     # haskell.nix fixed-output hash of the fetched tree at PIN (see
     # contracts/plutarch/VENDOR.md): without a `--sha256:` line per stanza
@@ -153,6 +283,34 @@ class CliTest(unittest.TestCase):
             proc = self._run_cli(td, ["--allow-partial"])
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertIn("not-built", proc.stdout + proc.stderr)
+
+    def test_cli_opt_level_recorded_in_env_when_selected(self):
+        with tempfile.TemporaryDirectory() as td:
+            proc = self._run_cli(td, ["--opt-level", "1", "--allow-partial"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            env = json.loads((Path(td) / "results.json").read_text())["env"]
+            self.assertEqual(env["opt_level"], 1)
+            self.assertEqual(env["opt_level_applies_to"],
+                             ["cabol", "pascard", "adabasic", "karda", "cardalog"])
+            self.assertIn("-O1", env["cabol_family_compile_command"])
+
+    def test_cli_default_env_has_no_opt_level(self):
+        with tempfile.TemporaryDirectory() as td:
+            proc = self._run_cli(td, ["--allow-partial"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            env = json.loads((Path(td) / "results.json").read_text())["env"]
+            self.assertNotIn("opt_level", env)
+            self.assertNotIn("cabol_family_compile_command", env)
+
+    def test_cli_opt_level_rejects_other_values(self):
+        for bad in ("0", "2"):
+            with self.subTest(level=bad):
+                proc = subprocess.run(
+                    [sys.executable, str(HERE / "run_bench.py"),
+                     "--opt-level", bad],
+                    capture_output=True, text=True, timeout=60)
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("invalid choice", proc.stderr)
 
     def test_cli_missing_pluc_is_setup_failure_2(self):
         with tempfile.TemporaryDirectory() as td:

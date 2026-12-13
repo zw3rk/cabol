@@ -17,6 +17,7 @@ is estimated or copied from another tool.
 Usage (from the repo root, inside `nix develop`):
   python3 comparison/v3-bench/run_bench.py --report
   python3 comparison/v3-bench/run_bench.py --lang aiken --workload vesting
+  python3 comparison/v3-bench/run_bench.py --opt-level 1 --lang cabol --workload auction
 
 Exit status: by default (strict) the runner exits 1 if any *selected*
 cell is not built/measured (missing compiler, missing source, compile
@@ -102,6 +103,40 @@ LANGS = [
 PREBUILT_LANGS = ("moist", "scalus", "plutarch", "opshin")
 LANG_BY_KEY = {lang.key: lang for lang in LANGS}
 
+# CABOL-family languages compiled directly by compile_sibling. --opt-level
+# applies only to these; every other language is unaffected.
+CABOL_FAMILY_KEYS = ("cabol", "pascard", "adabasic", "karda", "cardalog")
+OPT_LEVELS = (1, 3)
+
+
+def validate_opt_level(opt_level):
+    """None (unset: pass no -O flag, compiler default) or an allowed level."""
+    if opt_level is None:
+        return None
+    if opt_level not in OPT_LEVELS:
+        raise ValueError(f"opt_level must be one of {OPT_LEVELS} or None, got {opt_level!r}")
+    return int(opt_level)
+
+
+def sibling_compile_argv(exe, src, out, opt_level=None):
+    """Compile argv for a CABOL-family compiler. Unset opt_level leaves the
+    historical command untouched (no -O flag); an explicit level inserts
+    `-O LEVEL` before `-o OUT` (accepted in that position by all five)."""
+    level = validate_opt_level(opt_level)
+    argv = [str(exe), "compile", str(src)]
+    if level is not None:
+        argv += ["-O", str(level)]
+    argv += ["-o", str(out)]
+    return argv
+
+
+def cabol_family_compile_command(opt_level) -> str:
+    """Template of the family compile command for env/report metadata."""
+    level = validate_opt_level(opt_level)
+    if level is None:
+        return "<exe> compile SRC -o OUT.uplc"
+    return f"<exe> compile SRC -O{level} -o OUT.uplc"
+
 
 @dataclass
 class Cell:
@@ -162,7 +197,8 @@ def missing_source(cell: Cell, src: Path) -> Cell:
     return cell
 
 
-def compile_sibling(lang: Lang, workload: str, out: Path, runs: int, bin_dir) -> Cell:
+def compile_sibling(lang: Lang, workload: str, out: Path, runs: int, bin_dir, opt_level=None) -> Cell:
+    level = validate_opt_level(opt_level)
     cell = Cell(lang.key, workload)
     src = HERE / "contracts" / lang.key / f"{workload}{lang.ext}"
     if not src.is_file():
@@ -179,9 +215,14 @@ def compile_sibling(lang: Lang, workload: str, out: Path, runs: int, bin_dir) ->
                      "(run `dune build` at the repo root or pass --bin-dir)")
         return cell
     uplc = out / f"{lang.key}-{workload}.uplc"
+    argv = sibling_compile_argv(exe, src, uplc, level)
+    if level is not None:
+        # Recorded only when explicitly selected, so default cells carry
+        # exactly the historical fields.
+        cell.compile_command = argv
     for _ in range(runs):
         uplc.unlink(missing_ok=True)
-        proc, secs = timed([str(exe), "compile", str(src), "-o", str(uplc)], REPO)
+        proc, secs = timed(argv, REPO)
         if proc.returncode != 0 or not uplc.is_file():
             cell.status = "compile-error"
             cell.note = (proc.stderr or proc.stdout).decode("utf-8", "replace")[-600:]
@@ -364,7 +405,8 @@ def _probe_version(argv) -> str:
     return proc.stdout.strip()
 
 
-def env_info(pluc: str) -> dict:
+def env_info(pluc: str, opt_level=None) -> dict:
+    level = validate_opt_level(opt_level)
     path = shutil.which(pluc) or pluc
     real = str(Path(path).resolve())
     version = _probe_version([pluc, "--version"])
@@ -372,7 +414,7 @@ def env_info(pluc: str) -> dict:
     params = fee.load_parameters(HERE / "protocol-parameters.json")
     pluc_exists = Path(real).is_file()
     git_head = _probe_version(["git", "-C", str(REPO), "rev-parse", "HEAD"])
-    return {
+    env = {
         "pluc_path": real,
         "pluc_exists": pluc_exists,
         "pluc_version": version.splitlines()[0] if version else "",
@@ -386,6 +428,12 @@ def env_info(pluc: str) -> dict:
         "git_head": git_head.splitlines()[0] if git_head else "",
         "params": {k: (str(v) if not isinstance(v, str) else v) for k, v in params.items()},
     }
+    if level is not None:
+        # Only when explicitly selected: default env is unchanged.
+        env["opt_level"] = level
+        env["opt_level_applies_to"] = list(CABOL_FAMILY_KEYS)
+        env["cabol_family_compile_command"] = cabol_family_compile_command(level)
+    return env
 
 
 def fmt(n) -> str:
@@ -433,7 +481,10 @@ def exit_code(cells: list, allow_partial: bool = False) -> int:
     return 1 if cell_failures(cells, allow_partial=allow_partial) else 0
 
 
-def build_report(cells: list, env: dict, runs: int, bin_dir=None) -> str:
+def build_report(cells: list, env: dict, runs: int, bin_dir=None, opt_level=None) -> str:
+    level = validate_opt_level(opt_level)
+    if level is None and env:
+        level = validate_opt_level(env.get("opt_level"))
     by = {(c.lang, c.workload): c for c in cells}
     langs = [l for l in LANGS if any(c.lang == l.key for c in cells)]
     out = []
@@ -456,9 +507,16 @@ def build_report(cells: list, env: dict, runs: int, bin_dir=None) -> str:
     p = env["params"]
     w(f"- Fee score parameters: `{Path(p['path']).name}` sha256 `{p['sha256'][:16]}…` — "
       f"txFeePerByte {p['txFeePerByte']}, priceMemory {p['priceMemory']}, priceSteps {p['priceSteps']}")
-    w("- Sibling compilers: default `-O3` (`<exe> compile SRC -o OUT.uplc`), "
-      + (f"static release binaries from `{bin_dir}` (`nix build .#cabol-static`)."
-         if bin_dir else "executables from the repo's `dune build`."))
+    if level is not None:
+        w(f"- Sibling compilers: explicitly selected `-O{level}` for the CABOL family "
+          f"({', '.join(CABOL_FAMILY_KEYS)}; `--opt-level {level}`, "
+          f"`<exe> compile SRC -O{level} -o OUT.uplc`), other languages unaffected, "
+          + (f"static release binaries from `{bin_dir}` (`nix build .#cabol-static`)."
+             if bin_dir else "executables from the repo's `dune build`."))
+    else:
+        w("- Sibling compilers: default `-O3` (`<exe> compile SRC -o OUT.uplc`), "
+          + (f"static release binaries from `{bin_dir}` (`nix build .#cabol-static`)."
+             if bin_dir else "executables from the repo's `dune build`."))
     w(f"- Compiler wall time: {runs} runs per cell, cold process each run.")
     w(f"- Host load (1/5/15 min) at start: {env['loadavg_start']}, at end: {env.get('loadavg_end')}, "
       f"{env['cpus']} CPUs. Other jobs share this host; §5 timings are indicative only "
@@ -561,7 +619,7 @@ def build_report(cells: list, env: dict, runs: int, bin_dir=None) -> str:
     w("## 5. Compiler wall-time latency (separate metric — not on-chain)\n")
     w(f"Median / min seconds over {runs} cold runs of the compile command. "
       "Aiken = `aiken build -t silent` of a one-validator project (stdlib type-check "
-      "included, dependencies pre-fetched). CABOL-family = `<exe> compile SRC -o OUT`. "
+      f"included, dependencies pre-fetched). CABOL-family = `{cabol_family_compile_command(level)}`. "
       "Pebble = `pebble export` + canonical pretty. Prebuilt-UPLC languages "
       "(Plinth/Moist/Scalus/Plutarch), when built, are their build-script compile times.\n")
     w("| Workload | " + " | ".join(l.label for l in langs) + " |")
@@ -646,6 +704,13 @@ def main() -> int:
     ap.add_argument("--workload", action="append", choices=WORKLOADS)
     ap.add_argument("--runs", type=int, default=5, help="compile runs per cell (wall time)")
     ap.add_argument("--bin-dir", type=Path, help="directory of release binaries (cabol pascard …)")
+    ap.add_argument("--opt-level", type=int, choices=[1, 3], default=None, metavar="{1,3}",
+                    help="CABOL-family optimization level (cabol, pascard, adabasic, karda, "
+                         "cardalog): passed as `-O LEVEL` to their compile commands only; "
+                         "all other languages are unaffected. Default: unset, no `-O` flag "
+                         "is passed (compiler default, currently O3). When set, the level, "
+                         "the languages it applies to, and the family compile command are "
+                         "recorded in results.json env and per-cell compile_command.")
     ap.add_argument("--pluc", default="pluc")
     ap.add_argument("--allow-unpinned-pluc", action="store_true")
     ap.add_argument("--workers", type=int, default=4)
@@ -661,7 +726,7 @@ def main() -> int:
                     help="where to write the report with --report (default: RESULTS.md)")
     args = ap.parse_args()
 
-    env = env_info(args.pluc)
+    env = env_info(args.pluc, opt_level=args.opt_level)
     if not env.get("pluc_exists"):
         print(f"refusing: pluc {args.pluc} not found (resolved: {env['pluc_path']}); "
               "run inside `nix develop` so the pinned pluc is on PATH",
@@ -688,7 +753,9 @@ def main() -> int:
             elif lang.key in PREBUILT_LANGS:
                 cell = load_prebuilt(lang.key, wk)
             else:
-                cell = compile_sibling(lang, wk, args.out, args.runs, args.bin_dir)
+                cell = compile_sibling(lang, wk, args.out, args.runs, args.bin_dir,
+                                       opt_level=args.opt_level
+                                       if lang.key in CABOL_FAMILY_KEYS else None)
             if cell.status == "ok":
                 try:
                     measure(cell, args.pluc, args.workers)
@@ -707,7 +774,8 @@ def main() -> int:
     args.results_json.write_text(json.dumps(
         {"env": env, "cells": [c.__dict__ for c in cells]}, indent=1, default=str))
     if args.report:
-        args.report_out.write_text(build_report(cells, env, args.runs, args.bin_dir))
+        args.report_out.write_text(build_report(cells, env, args.runs, args.bin_dir,
+                                                opt_level=args.opt_level))
         print(f"wrote {args.report_out}")
     reasons = cell_failures(cells, allow_partial=args.allow_partial)
     for r in reasons:
