@@ -558,12 +558,19 @@ let compile_both ~label source =
   register ~label source;
   let exe = require_cli () in
   let st1, out1 = cli_compile exe (Some "1") source in
-  assert_equal ~msg:(label ^ " -O1 status") 0 st1;
+  assert_equal
+    ~msg:
+      (Printf.sprintf "%s -O1 status (expected 0, got %d): %s" label st1 out1)
+    0 st1;
   if st1 <> 0 then
     assert_failure (label ^ " -O1 failed: " ^ out1)
   else
     let std, outd = cli_compile exe None source in
-    assert_equal ~msg:(label ^ " default status") 0 std;
+    assert_equal
+      ~msg:
+        (Printf.sprintf "%s default status (expected 0, got %d): %s" label std
+           outd)
+      0 std;
     if std <> 0 then assert_failure (label ^ " default failed: " ^ outd)
     else out1
 
@@ -1260,7 +1267,9 @@ let test_base_vector _ =
                         0 status
                   | BRefuses sub ->
                       assert_bool
-                        (label ^ " BASE refuses, got status 0")
+                        (Printf.sprintf
+                           "%s BASE refuses %s, got status %d: %s" label sub
+                           status out)
                         (status <> 0);
                       assert_bool
                         (label ^ " BASE reports " ^ sub ^ ", got: " ^ out)
@@ -1579,7 +1588,8 @@ let test_r3_subscript_gap _ =
   let exe = require_cli () in
   let status, out = cli_compile exe (Some "1") source in
   assert_bool
-    ("c77-r3-subscript-gap: expected failure, got status 0" ^ out)
+    (Printf.sprintf "c77-r3-subscript-gap: expected refusal, got status %d: %s"
+       status out)
     (status <> 0);
   assert_bool
     ("c77-r3-subscript-gap: expected CBL-77, got: " ^ out)
@@ -1725,7 +1735,7 @@ let test_r3_88toplevel _ =
    Lane 95 r3 B1: the dispatch is the TLet-unit shape (was the
    join-continuation shape); the program is unchanged and still
    ACCEPTs (checked below). *)
-let r4_singleparent_golden = "c6aa6208dd3dd676ace69f2565a02e22"
+let r4_singleparent_golden = "b78506a9aed7f0981c34d5518b84f9a1"
 
 let test_r4_singleparent_term _ =
   let source, _ =
@@ -1745,7 +1755,12 @@ let test_r4_singleparent_term _ =
   let st_hist, hist_uplc =
     cli_compile ~cont_move_disable:true exe (Some "1") source
   in
-  assert_equal ~msg:"c77-r4-singleparent historical replay status" 0 st_hist;
+  assert_equal
+    ~msg:
+      (Printf.sprintf
+         "c77-r4-singleparent historical replay status (expected 0, got %d): %s"
+         st_hist hist_uplc)
+    0 st_hist;
   Ref_exe.check_replay_flat uplc hist_uplc;
   assert_equal ~msg:"c77-r4-singleparent -O1 term pin"
     ~printer:(fun x -> x)

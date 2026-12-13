@@ -358,7 +358,7 @@ let wrap_ty (group : data_description -> IR.ty) (d : data_description)
     (base : IR.ty * int) : IR.ty * int =
   let base =
     match base with
-    | IR.TOpaqueData, sc when d.subordinates <> [] -> (group d, sc)
+    | IR.TOpaqueData, sc when Linkage_role.groups d.subordinates <> [] -> (group d, sc)
     | _ -> base
   in
   let base =
@@ -658,31 +658,39 @@ type env = {
   si_match : bool;
 }
 
-let find_ws ctx name =
-  List.find_opt (fun l -> same_name l.wname name) ctx.ws
+let leaf_key_in ws (leaf : ws_leaf) : string =
+  if List.exists (fun l -> l.widx <> leaf.widx && same_name l.wname leaf.wname) ws
+  then String.concat "." (List.map upper (leaf.wpath @ [ leaf.wname ]))
+  else upper leaf.wname
 
-let leaf_key ctx (leaf : ws_leaf) : string =
-  if not (List.exists (fun l -> l.widx <> leaf.widx && same_name l.wname leaf.wname) ctx.ws)
-  then upper leaf.wname
-  else
-  String.concat "." (List.map upper (leaf.wpath @ [ leaf.wname ]))
+let leaf_key ctx = leaf_key_in ctx.ws
+
+let find_ws ctx name =
+  if String.contains name '.' then
+    List.find_opt (fun l -> same_name (leaf_key ctx l) name) ctx.ws
+  else List.find_opt (fun l -> same_name l.wname name) ctx.ws
+
+(* A qualified write conservatively marks every homonym of its
+   field. They still need distinct accumulator slots. *)
+let written_keys ws writes =
+  List.filter_map (fun l ->
+    let k = leaf_key_in ws l in
+    if List.mem (upper l.wname) writes || List.mem k writes then Some k else None)
+    ws
 
 let find_ws_qualified (ctx : ctx) (field : string) (quals : string list) :
     ws_leaf option =
-  let want = List.map upper (List.rev quals) in
-  let suffix_match path =
-    let rev_want = List.rev want in
-    let rev_path = List.rev (List.map upper path) in
-    let rec prefix_match a b =
-      match (a, b) with
-      | [], _ -> true
-      | _ :: _, [] -> false
-      | x :: xs, y :: ys -> x = y && prefix_match xs ys
-    in
-    prefix_match rev_want rev_path
+  (* COBOL qualifiers can omit intermediate groups. Source_refs
+     has already checked the reference for ambiguity. *)
+  let rec contains groups qualifiers =
+    match groups, qualifiers with
+    | _, [] -> true
+    | [], _ -> false
+    | g :: rest, q :: qs ->
+        contains rest (if same_name g q then qs else qualifiers)
   in
   List.find_opt
-    (fun l -> same_name l.wname field && suffix_match l.wpath)
+    (fun l -> same_name l.wname field && contains (List.rev l.wpath) quals)
     ctx.ws
 
 let find_alias ctx name =
@@ -744,8 +752,8 @@ let thru_range_opt (para_order : string list) (from_para : string)
       Some (List.filteri (fun i _ -> i >= a && i <= b) para_order)
   | _ -> None
 
-let collect_cond_names entries acc =
-  let rec go entries last acc =
+let collect_cond_names ?(ws=[]) entries acc =
+  let rec go path entries last acc =
     match entries with
     | [] -> acc
     | e :: rest -> (
@@ -755,14 +763,20 @@ let collect_cond_names entries acc =
             | Some fname ->
                 let k = upper fname in
                 let cur = try List.assoc k acc with Not_found -> [] in
-                go rest last
+                go path rest last
                   ((k, cur @ [ (cn.cn_name, cn.cn_value) ])
                    :: List.remove_assoc k acc)
-            | None -> go rest last acc)
+            | None -> go path rest last acc)
         | DataDescription d ->
-            go rest (Some d.name) (go d.subordinates (Some d.name) acc))
+            let key =
+              match List.find_opt (fun l -> l.wpath = path && same_name l.wname d.name) ws with
+              | Some l -> leaf_key_in ws l
+              | None -> d.name
+            in
+            go path rest (Some key)
+              (go (path @ [ d.name ]) d.subordinates (Some key) acc))
   in
-  go entries None acc
+  go [] entries None acc
 
 (* MOVE CORRESPONDING group/leaf resolution (mirrors the legacy
    [corr_find_group]/[corr_leaf_paths]/[corr_match_pairs] rules):
@@ -807,7 +821,7 @@ let corr_leaf_paths (subs : data_entry node list) : (string * string list) list 
   go [] subs
 
 let corr_pairs (prog : program) (loc : Ast.loc) (src : string) (dst : string) :
-    (string * string) list =
+    (string * string * string list) list =
   let src_subs =
     match corr_group_subs prog src with
     | Some s -> s
@@ -828,7 +842,7 @@ let corr_pairs (prog : program) (loc : Ast.loc) (src : string) (dst : string) :
             && List.for_all2 same_name dp src_path)
           dst_leaves
       with
-      | Some (dst_name, _) -> Some (src_name, dst_name)
+      | Some (dst_name, _) -> Some (src_name, dst_name, List.rev src_path)
       | None -> None)
     (corr_leaf_paths src_subs)
 
@@ -1406,12 +1420,6 @@ let build_ctx (prog : program) (source_path : string) : ctx =
           refuse_nodes ~nested:false si.subordinates
   in
   refuse_unsupported_occurs ();
-  let cond_names =
-    let acc = collect_cond_names prog.data.node.working_storage [] in
-    List.fold_left
-      (fun acc (_, _, entries) -> collect_cond_names entries acc)
-      acc prog.data.node.linkage_records
-  in
   let rec indexes entries =
     List.concat_map (fun (e : data_entry node) ->
       match e.node with
@@ -1481,7 +1489,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     match ty_of_desc_l true d with
     | IR.TPosixTime, scale -> IR.TInt, scale
     | IR.TOpaqueData, _
-      when d.subordinates = [] && binds_integer_value d ->
+      when binds_integer_value d ->
         (IR.TInt, 0)
     | other -> other
   in
@@ -1655,7 +1663,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                 ws_ref := !ws_ref @ [ { wname = d.name; widx = idx; wty = ty; wscale = sc; woccurs = Some n; wloc = e.loc; wpath = path } ]
               end
             end
-            else if d.subordinates <> [] && not d.occurs_dynamic
+            else if List.exists (fun e -> match e.node with DataDescription _ -> true | ConditionName _ -> false) d.subordinates && not d.occurs_dynamic
                     && d.picture = None && d.usage <> Some Data then
               walk_ws (path @ [ d.name ]) d.subordinates
             else begin
@@ -1668,6 +1676,12 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     List.find_opt (fun l -> same_name l.wname name) !ws_ref
   in
   walk_ws [] prog.data.node.working_storage;
+  let cond_names =
+    let acc = collect_cond_names ~ws:!ws_ref prog.data.node.working_storage [] in
+    List.fold_left
+      (fun acc (_, _, entries) -> collect_cond_names entries acc)
+      acc prog.data.node.linkage_records
+  in
   (* ---- BLS-typed WORKING-STORAGE promotion ----
      Legacy CPS storage is untyped: a PIC byte-string carrier can hold
      a BLS12-381 builtin result (G1/G2 point or Miller-loop result)
@@ -1950,9 +1964,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
             | None -> [])
           names
     in
-    List.filter_map
-      (fun l -> if List.mem (upper l.wname) expanded then Some (upper l.wname) else None)
-      ws
+    written_keys ws expanded
   in
   (* ---- LINKAGE roles ---- *)
   let records = prog.data.node.linkage_records in
@@ -6253,9 +6265,7 @@ let mods_of_stmts (ctx : ctx) (ss : statement node list) : string list =
           | None -> [])
         writes
   in
-  List.filter_map
-    (fun l -> if List.mem (upper l.wname) writes then Some (upper l.wname) else None)
-    ctx.ws
+  written_keys ctx.ws writes
 
 (* At a branch join retain only storage observed by the continuation.
    [live_after] includes transitive paragraph reads, alias bases, the
@@ -6265,7 +6275,7 @@ let branch_mods env ss =
 
 let join_ty_of (ctx : ctx) (mods : string list) : IR.ty =
   let leaf_of up =
-    match List.find_opt (fun l -> String.equal (upper l.wname) up) ctx.ws with
+    match find_ws ctx up with
     | Some l -> l
     | None -> failwith "internal: join mod is not a WORKING-STORAGE leaf"
   in
@@ -6275,7 +6285,7 @@ let join_ty_of (ctx : ctx) (mods : string list) : IR.ty =
   | _ ->
       IR.TRecord
         { name = "CBOL_JOIN"; constr_tag = 0; arity = IR.Exact_arity;
-          fields = List.map (fun m -> let l = leaf_of m in (l.wname, l.wty)) mods }
+          fields = List.map (fun m -> let l = leaf_of m in (m, l.wty)) mods }
 
 let build_join (env : env) (mods : string list) (sp : IR.span) : IR.expr =
   match mods with
@@ -8891,7 +8901,8 @@ and cond_name_value (env : env) (field : string) (qual : string option)
        ambiguous or unknown bare condition stays a fallback. *)
     let resolved_field =
       match qual with
-      | Some _ -> field
+      | Some q -> (match find_ws_qualified env.ctx field [q] with
+          | Some leaf -> leaf_key env.ctx leaf | None -> field)
       | None when field <> "" -> field
       | None -> (
           match
@@ -8924,7 +8935,7 @@ and cond_name_value (env : env) (field : string) (qual : string option)
             else if IR.is_int_like v.oty then
               match int_of_string_opt value with
               | Some n -> IR.EBinop (IR.Eq, v.oexpr, rescale_int (IR.EInt (Z.of_int n, sp)) 0 v.oscale sp, sp)
-              | None -> fallback loc "non-integer condition-name value on integer field"
+              | None -> IR.EBool (false, sp)
             else fallback loc "condition-name test on non-scalar field")
 
 (* ------------------------------------------------------------------ *)
@@ -9664,15 +9675,16 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
         let pairs = corr_pairs env.ctx.prog loc srcg dstg in
         let assigns =
           List.map
-            (fun (src_leaf, dst_leaf) ->
-              (dst_leaf, qualified_value env src_leaf [ srcg ] loc))
+            (fun (src_leaf, dst_leaf, rel) ->
+              (OpQualifiedMulti (dst_leaf, rel @ [ dstg ]),
+               qualified_value env src_leaf (rel @ [ srcg ]) loc))
             pairs
         in
         let rec go env assigns cont =
           match assigns with
           | [] -> cont env
           | (dst_leaf, v) :: tl ->
-              assign_ss env (OpQualified (dst_leaf, dstg)) v loc
+              assign_ss env dst_leaf v loc
                 (fun e -> go e tl cont)
         in
         go env assigns cont
@@ -12004,9 +12016,16 @@ let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
           match op with
           | OpIdentifier id when upper id = "LOW-VALUES" ->
               default_for_ty sp leaf.wty leaf.wloc
+          | OpInteger n when IR.is_bytes_like leaf.wty ->
+              IR.EBytes (Bytes.of_string (string_of_int n), sp)
           | _ ->
               let v = operand_value dummy_env op leaf.wloc in
               convert_value leaf.wty leaf.wscale v leaf.wloc)
+      | None when leaf.wty = IR.TOpaqueData &&
+          (match find_desc (fun l d -> l = leaf.wloc && same_name d.name leaf.wname)
+                   ctx.prog.data.node.working_storage with
+           | Some { usage = Some Data; _ } -> true | _ -> false) ->
+          IR.EUnop (IR.BData, IR.EBytes (Bytes.empty, sp), sp)
       | None -> default_for_ty sp leaf.wty leaf.wloc)))
 
 (* Resolve COBOL layout before lowering. REDEFINES aliases occupy no
