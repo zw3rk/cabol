@@ -294,9 +294,26 @@ def eval_script(pluc, uplc, arg, timeout):
     return classify_eval(rc, out), (err.strip().splitlines() or [""])[:1]
 
 
+def check_flat_size(gate, pluc, uplc, where, limit, timeout):
+    """Serialize the same optimized program passed to the evaluator."""
+    try:
+        p = subprocess.run([pluc, "--echo", "--output-format", "flat", uplc],
+                           capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        gate.fail("timeout", where, "Flat serialization timed out")
+        return
+    if p.returncode or not p.stdout:
+        gate.fail("flat_error", where, p.stderr.decode(errors="replace")[-500:]
+                  or "no Flat output")
+        return
+    gate.counts["cir_flat_checked"] += 1
+    if len(p.stdout) > limit:
+        gate.fail("flat_size", where, f"{len(p.stdout)} Flat bytes exceeds {limit}")
+
+
 def compare_program(gate, cli, pluc, workdir, tag, source, cases, levels,
                     params, compile_timeout, eval_timeout,
-                    fallback_is_error=False, supported_only=False):
+                    fallback_is_error=False, supported_only=False, max_flat_bytes=None):
     """cases: list of (case_id, arg, oracle_verdict).
 
     fallback_is_error (bench): a cardano-ir fallback is a missing
@@ -345,6 +362,9 @@ def compare_program(gate, cli, pluc, workdir, tag, source, cases, levels,
                 gate.fail("compile_error", where0,
                           "legacy-cps produced CBL-CIR-FALLBACK")
             continue
+        if max_flat_bytes is not None and level in ("default", "O3"):
+            check_flat_size(gate, pluc, cir_uplc, where0, max_flat_bytes,
+                            eval_timeout)
         for case_id, arg, oracle in cases:
             where = f"{where0}/{case_id}"
             leg_v, _ = eval_script(pluc, leg_uplc, arg, eval_timeout)
@@ -441,7 +461,8 @@ def section_corpus(gate, cli, pluc, workdir, args):
         compare_program(local, cli, pluc, unit_dir, where, source, cases,
                         args.levels_corpus, R.params_sidecar(uid),
                         args.compile_timeout, args.eval_timeout,
-                        supported_only=args.supported_only)
+                        supported_only=args.supported_only,
+                        max_flat_bytes=args.max_cir_flat_bytes)
         return uid, local
 
     _run_units(gate, corpus_units(args), process,
@@ -670,6 +691,8 @@ def main():
     ap.add_argument("--eval-timeout", type=int, default=120)
     ap.add_argument("--supported-only", action="store_true",
                     help="skip legacy compilation only on explicit corpus CIR fallback")
+    ap.add_argument("--max-cir-flat-bytes", type=int,
+                    help="check corpus Cardano IR Flat sizes at default/O3")
     ap.add_argument("--require-batteries", action="store_true",
                     help="fail on corpus units without a battery")
     ap.add_argument("--require-lowered", action="store_true",

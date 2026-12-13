@@ -67,8 +67,10 @@ A `CIR-E-*` diagnostic indicates an IR error and needs investigation.
 Run `nix develop -c make test-cabol-cir-features` for focused language
 tests. `make test-cabol-cir` adds the source sweep, validity endpoints,
 batch checks, V3 benchmark comparisons and the auction budget check. `make test-cabol-cir-parity`
-also runs all registered corpus batteries at O3 and O1, failing if the
-experimental route refuses any registered program. To isolate a unit,
+also runs every corpus battery at O3 and O1. It requires every source to
+have a battery, every program to lower, and every optimized Cardano IR
+script to fit in 16,384 Flat bytes. The size check covers the script alone.
+The rest of a transaction takes additional space. To isolate a unit,
 
 ```bash
 python3 scripts/test/test_cabol_cir_parity.py --section corpus \
