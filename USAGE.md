@@ -70,9 +70,16 @@ Check the new script hash, execution budget and source map when
 recompiling an existing deployment.
 
 Run `nix develop -c make test-cabol-cir-features` for focused language
-tests. `make test-cabol-cir` also validates IR for all contract tests and
-corpus sources, checks validity endpoints and batch mode, compares V3
-benchmark verdicts and enforces the auction budget.
+tests, including CALL results and CPU, memory and Flat size limits.
+`make test-cabol-cir` also exercises runtime equivalence, validity
+endpoints, batch mode and options, compares V3 benchmark verdicts and
+enforces the auction budget.
+
+When recompiling, check the declared bounds on signatures and asset
+lookups. A matching entry beyond the declared prefix cannot satisfy
+these checks. The evaluator can still incur traversal costs beyond
+that prefix. VALIDATE TIME-RANGE uses the ledger interval even if the
+datum contains a field named TX-INFO.
 
 `make test-cabol-cir-parity` compiles every source in
 `test/contracts` against an archived CLI at O3. It also runs every

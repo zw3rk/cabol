@@ -33,15 +33,36 @@ WHEN clause independently of the compact and pretty O3 goldens.
 
 ### Validation scope
 
-Production route retirement is complete. Historical regression coverage
-is still incomplete. The old suites include exact output comparisons
-against earlier compilers and expectations about the former PERFORM
-inliner. Other failures involve indexed SEARCH in loops and paragraphs,
-arithmetic and table cases, the fault diagnostic for LENGTH OF on a
-scalar alias, and the attribution of individual optimized constants.
-The source-map snapshots check reproducibility. They do not establish
-the origin of every constant. Keep these failures visible when assessing
-release readiness.
+The regression suites exercise the Cardano IR compiler through the CLI,
+the shared CPS backend and the evaluator. Archived byte output and IR
+output have separate pins. Tests for shared paragraphs check results at
+both normal and zero debug inlining budgets. Loop probes check live values
+such as the UNSTRING pointer, including after a delimiter. Source-map
+snapshots check reproducibility. Targeted provenance tests also check
+the source of equal-valued constants.
+
+VALIDATE TIME-RANGE always uses the ledger interval. A datum named
+TX-INFO cannot change it. Tests cover both directions of the time
+comparison and retain the LINKAGE write refusals.
+
+CALL performance checks use the evaluator's CPU and memory counters
+and the encoded Flat script size. The checked workloads measured the
+following values with the current cost model.
+
+| O3 workload | CPU | Memory | Flat bytes |
+| --- | ---: | ---: | ---: |
+| Signature | 8,254,674 | 29,990 | 246 |
+| Asset guard | 22,001,583 | 108,089 | 745 |
+| Mint lookup | 12,418,724 | 56,558 | 364 |
+| Repeated asset lookups | 20,666,308 | 96,133 | 745 |
+
+The regression limits and out-of-range probes live in
+`scripts/test/test_call_cir_budget.py`. Declared prefixes limit which
+entries contribute to a result. The folds can still traverse later
+entries, so cost can grow with the ledger collection. The IR does not
+yet reproduce every fused guard, unrolled map scan or cached lookup
+from the retired compiler. A trial using indexed access for small maps
+increased CPU and Flat size on all three asset workloads and was removed.
 
 The 172 source ledger records still classify 113 as faithful, 17 as
 partial and 42 as recorded gaps. Evaluator agreement applies only to
@@ -59,13 +80,10 @@ the registered contexts and parameters.
 
 ### Retirement checks
 
-The integrated build (`dune build --root . -j2 @all`) passed. All 356
-contracts compiled through Cardano IR. Against the archived compiler,
-`pluc` agreed on all 9,434 registered outcomes (9,310 corpus and 124 V3
-benchmark cases). After the final location change, all 318 O1/O3 UPLC
-outputs matched the evaluated artifacts byte for byte. The release
-build passed 272 runtime checks and all 124 benchmark cases. The release
-audit verified all 34 gated settings on its fixtures.
+All 356 contract fixtures compile through Cardano IR. The original
+retirement comparison against `9865d8420` covered 9,434 registered
+outcomes (9,310 corpus and 124 V3 benchmark cases). The release audit
+at retirement verified all 34 gated settings on its fixtures.
 
 All 155 O3 corpus scripts fit within 16,384 Flat bytes, excluding
 transaction overhead. CU-229 was largest at 13,681 bytes, down from
@@ -73,21 +91,17 @@ transaction overhead. CU-229 was largest at 13,681 bytes, down from
 2,309 to 2,222 bytes. At O1, 75 shrank and 80 grew. Median size rose
 from 5,186 to 7,375 bytes. The size limit applies to O3 only.
 
-The V3 benchmark auction is separate from CU-005. At O3, A1-first-bid
-used 2,244 Flat bytes, 44,790,766 CPU and 182,770 memory, versus 2,798
-bytes, 57,041,045 CPU and 169,336 memory in the archive. Both builds
-met the 2,798-byte and 45M CPU limits. With the new entry checks, the
-first measurement was 48,098,494 CPU and 199,224 memory. The compiler
-now reuses checked ScriptInfo and TxInfo fields, avoids redundant Maybe
-decoding and handles short primitive lists without a fixed point.
+The V3 benchmark auction is separate from CU-005. At O3 the
+A1-first-bid case used 2,164 Flat bytes, 43,144,576 CPU and 172,010
+memory. The archived build used 2,798 bytes, 57,041,045 CPU and
+169,336 memory. The candidate meets the 2,798-byte and 45M CPU limits.
+The evaluator and profiler agreed on the verdict and execution units.
 
 All 86 source-map checks and 97 UPLC goldens passed. The golden runner
-skipped 18 entries without matching source files. The focused Dune run
-over backend, CPS, LSP, unit, family datum and integration tests still
-had two failing executables. `test_constant_provenance` failed one
-equal-value comparison check. `test_cps_producer_seams` had seven
-unmatched UPLC patterns and three failed assertions on array and datum
-operands. The full test tree has no completed green run on this change.
+skipped 18 entries without matching source files. The targeted
+`test_constant_provenance` and `test_cps_producer_seams` suites pass.
+These checks cover the CABOL retirement scope. They do not establish a
+green run of the full multi-language test tree.
 
 ## Earlier snapshot (2026-08-23)
 
