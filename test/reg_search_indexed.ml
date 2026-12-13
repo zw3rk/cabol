@@ -190,6 +190,12 @@ let count_sub needle haystack =
   in
   go 0 0
 
+(* Count only the paragraph functions declared by these programs.
+   Generic helper functions and loop combinators are not PERFORMs. *)
+let shared_paragraphs uplc =
+  List.fold_left (fun n name -> n + count_sub ("cir_fn_" ^ name ^ "_") uplc)
+    0 [ "M"; "MEASURE" ]
+
 let linkage_table_prog ~id ~returns ~setup ~search =
   Printf.sprintf
     "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n%s%s           GOBACK RETURNING %s.\n       END CONTRACT %s.\n"
@@ -329,7 +335,7 @@ let test_value ~label ~source ~datum ~want ?(shares = false) _ =
       (if shares && budget = Some 0 then
          assert_bool
            (label ^ ": budget 0 must take the shared path")
-           (count_sub "__cabol_perf_fn_" uplc > 0));
+           (shared_paragraphs uplc > 0));
       check_value
         ~label:(label ^ " " ^ budget_name)
         ~uplc ~arg:(spending_arg datum) ~want)

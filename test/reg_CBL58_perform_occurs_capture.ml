@@ -269,6 +269,12 @@ let count_sub needle haystack =
    gate or the policy REJECT), not from a builtin fault: a fault means
    the shared capture still disagrees with the pasted reader on the
    wire shape. *)
+(* Count only the paragraph functions declared by these programs.
+   Generic helper functions and loop combinators are not PERFORMs. *)
+let shared_paragraphs uplc =
+  List.fold_left (fun n name -> n + count_sub ("cir_fn_" ^ name ^ "_") uplc)
+    0 [ "M"; "MEASURE"; "HELPER"; "N"; "Q" ]
+
 let check_reject ~label ~uplc ~arg =
   let status, out = eval_uplc uplc arg in
   let head = String.sub out 0 (min 300 (String.length out)) in
@@ -478,7 +484,7 @@ let occurs_leaf_value_shapes =
 let assert_shared_path ~label uplc =
   assert_bool
     (label ^ ": expected the shared PERFORM function in the output")
-    (count_sub "__cabol_perf_fn_" uplc > 0)
+    (shared_paragraphs uplc > 0)
 
 let check_stdout_first ~label ~uplc ~arg ~want =
   let status, out = eval_uplc uplc arg in
@@ -541,7 +547,7 @@ let test_occurs_leaf_value shape _ =
         assert_bool
           (shape.vname ^ " " ^ level_name
          ^ " ambient: expected the pasted path")
-          (count_sub "__cabol_perf_fn_" ambient = 0);
+          (shared_paragraphs ambient = 0);
       let well = spending_arg occurs_leaf_datum_well in
       let short = spending_arg occurs_leaf_datum_short in
       check_stdout_first
@@ -1620,7 +1626,7 @@ let test_loop_tail_value shape _ =
             assert_bool
               (shape.lname ^ tag ^ " " ^ level_name
              ^ " ambient: expected the pasted path")
-              (count_sub "__cabol_perf_fn_" ambient = 0);
+              (shared_paragraphs ambient = 0);
           let well = spending_arg occurs_leaf_datum_well in
           check_stdout_first
             ~label:(shape.lname ^ tag ^ " " ^ level_name ^ " forced well")
@@ -1952,7 +1958,7 @@ let test_loop_tail_map_value shape _ =
             assert_bool
               (shape.mname ^ tag ^ " " ^ level_name
              ^ " ambient: expected the pasted path")
-              (count_sub "__cabol_perf_fn_" ambient = 0);
+              (shared_paragraphs ambient = 0);
           let well = spending_arg loop_tail_map_datum in
           check_stdout_first
             ~label:(shape.mname ^ tag ^ " " ^ level_name ^ " forced well")
