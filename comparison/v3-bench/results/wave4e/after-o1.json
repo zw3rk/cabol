@@ -10,11 +10,11 @@
   "host": "Darwin arm64 25.5.0",
   "cpus": 10,
   "loadavg_start": [
-   22.8,
-   19.4,
-   18.8
+   22.7,
+   17.6,
+   16.8
   ],
-  "git_head": "51e35094eb36a0e6e5381ccbf1a91184edce2366",
+  "git_head": "7e2b829e07cc81b3aec009a4e2927f8c8333dd37",
   "params": {
    "path": "comparison/v3-bench/protocol-parameters.json",
    "sha256": "66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7",
@@ -33,17 +33,17 @@
   ],
   "cabol_family_compile_command": "<exe> compile SRC -O1 -o OUT.uplc",
   "loadavg_end": [
-   22.3,
-   19.3,
-   18.8
+   23.7,
+   17.9,
+   16.9
   ],
-  "compiler_revision": "7ea5556c433f4d463a8bfdb1968c2ce6a5ede11b",
+  "compiler_revision": "7e2b829e07cc81b3aec009a4e2927f8c8333dd37",
   "compiler_sha256": {
-   "adabasic": "7bb1535fa038503797d1f2ca3315d57135215300cab1d1914d331e25f9fc7a39",
-   "cabol": "48729f91781324a77b15ea29e5a5e771ac88a70957b3ba770f3a6480ca3652c0",
-   "cardalog": "7695a005c3f2455cc141cc30607cb3535d763dd5417796346a2639ffe4c5cba8",
-   "karda": "ee18a08d458624d74b8da0e61e7fc124bb08bfd1e0b8c4e67e15e8d13f238893",
-   "pascard": "91350e204c4b13fa4d71b9f515fde8bdbdd3346ec1d0c8d27be71ba08eb5bb72"
+   "adabasic": "49b174bb428ef3095f012b8486f0571cbac6e41834fe3d7075a6d78a0c6e1225",
+   "cabol": "55c84f56454ca689bfc1372510b6b12646d21f93a75927e2ca520bd154a50b1f",
+   "cardalog": "cbc0e902d1e39e1757254ea82b15cf7f5e89992ee6f140dd3cc1c7a354e4ac33",
+   "karda": "8f042a967f4a3efacfc2ea7cafadf69c81df68ec30c1fb17ec2370a2f10f9544",
+   "pascard": "271f2db62fcf26e16ee46258d26b85a75e07167e718dd3fdc42aa29aea1dc0ba"
   }
  },
  "cells": [
@@ -53,7 +53,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.3672026670537889
+    0.981001750100404
    ],
    "flat_bytes": 7487,
    "witness_bytes": 7493,
@@ -378,7 +378,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04457320785149932
+    0.10926091694273055
    ],
    "flat_bytes": 1309,
    "witness_bytes": 1315,
@@ -493,7 +493,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.17569970805197954
+    0.4240050408989191
    ],
    "flat_bytes": 1699,
    "witness_bytes": 1705,
@@ -648,7 +648,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.060356250032782555
+    0.04265670804306865
    ],
    "flat_bytes": 1352,
    "witness_bytes": 1358,
@@ -773,7 +773,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.18745045899413526
+    0.3784735829103738
    ],
    "flat_bytes": 3221,
    "witness_bytes": 3227,
@@ -1098,7 +1098,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.10693754209205508
+    0.059180415933951735
    ],
    "flat_bytes": 462,
    "witness_bytes": 468,
@@ -1213,7 +1213,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.07513758284039795
+    0.06039679213427007
    ],
    "flat_bytes": 797,
    "witness_bytes": 803,
@@ -1368,7 +1368,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.08192695886828005
+    0.04163800016976893
    ],
    "flat_bytes": 591,
    "witness_bytes": 597,
@@ -1493,7 +1493,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.1555533749051392
+    0.22038100007921457
    ],
    "flat_bytes": 3074,
    "witness_bytes": 3080,
@@ -1818,7 +1818,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04203450004570186
+    0.04800491710193455
    ],
    "flat_bytes": 462,
    "witness_bytes": 468,
@@ -1933,7 +1933,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.08113929093815386
+    0.03805724997073412
    ],
    "flat_bytes": 803,
    "witness_bytes": 809,
@@ -2088,7 +2088,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03935020905919373
+    0.06133012496866286
    ],
    "flat_bytes": 632,
    "witness_bytes": 638,
@@ -2213,7 +2213,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.17656095908023417
+    0.5095774999354035
    ],
    "flat_bytes": 2873,
    "witness_bytes": 2879,
@@ -2538,7 +2538,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.06631812499836087
+    0.11414554202929139
    ],
    "flat_bytes": 462,
    "witness_bytes": 468,
@@ -2653,7 +2653,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.05207158299162984
+    0.05437362496741116
    ],
    "flat_bytes": 797,
    "witness_bytes": 803,
@@ -2808,7 +2808,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.05960416607558727
+    0.06358645809814334
    ],
    "flat_bytes": 654,
    "witness_bytes": 660,
@@ -2933,7 +2933,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.3003640410024673
+    0.33764812513254583
    ],
    "flat_bytes": 3386,
    "witness_bytes": 3392,
@@ -3258,7 +3258,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.07248091697692871
+    0.045791208976879716
    ],
    "flat_bytes": 470,
    "witness_bytes": 476,
@@ -3373,7 +3373,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.05651900009252131
+    0.11365212500095367
    ],
    "flat_bytes": 904,
    "witness_bytes": 910,
@@ -3528,7 +3528,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.08765741600655019
+    0.1015232908539474
    ],
    "flat_bytes": 606,
    "witness_bytes": 612,
