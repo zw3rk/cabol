@@ -516,9 +516,18 @@ let rec stmt_writes (s : statement) : string list =
   match s with
   | MoveStmt (_, dest) -> dest_name dest
   | MoveDisclosureStmt (_, dest) -> dest_name dest
-  | AddStmt r -> dest_name r.dest
-  | SubtractStmt r -> dest_name r.dest
-  | ComputeStmt r -> upper r.dest :: List.map upper r.extra_dests
+  | AddStmt r ->
+      dest_name r.dest
+      @ List.concat_map many (Option.to_list r.on_size_error)
+      @ List.concat_map many (Option.to_list r.not_on_size_error)
+  | SubtractStmt r ->
+      dest_name r.dest
+      @ List.concat_map many (Option.to_list r.on_size_error)
+      @ List.concat_map many (Option.to_list r.not_on_size_error)
+  | ComputeStmt r ->
+      upper r.dest :: List.map upper r.extra_dests
+      @ List.concat_map many (Option.to_list r.on_size_error)
+      @ List.concat_map many (Option.to_list r.not_on_size_error)
   | CallStmt c -> (
       match c.returning with Some n -> [ upper n ] | None -> [])
   | IfStmt r -> many r.then_stmts @ (match r.else_stmts with Some e -> many e | None -> [])
@@ -5056,6 +5065,23 @@ let size_fit_expr (sp : IR.span) (result : IR.expr) (b : size_bound) :
   in
   IR.EBinop (IR.And, lo, hi, sp)
 
+(* ROUNDED fit check (legacy bind_rounded_overflow_bool): the
+   rounded rep at [scale] fraction digits fits iff it lies within
+   +/-[10^(digits+scale)-1] (unsigned: [0 .. 10^(digits+scale)-1]),
+   i.e. the integer part fits the picture. For integer receivers
+   this is exactly [size_fit_expr]. *)
+let size_fit_expr_rounded (sp : IR.span) (result : IR.expr)
+    (b : size_bound) : IR.expr =
+  let cap_z = Z.sub (pow10 (b.sb_digits + b.sb_scale)) Z.one in
+  let cap = IR.EInt (cap_z, sp) in
+  let hi = IR.EBinop (IR.Lte, result, cap, sp) in
+  let lo =
+    if b.sb_signed then
+      IR.EBinop (IR.Gte, result, IR.EInt (Z.neg cap_z, sp), sp)
+    else IR.EBinop (IR.Gte, result, IR.EInt (Z.zero, sp), sp)
+  in
+  IR.EBinop (IR.And, lo, hi, sp)
+
 let size_trunc_expr (sp : IR.span) (result : IR.expr) (b : size_bound) :
     IR.expr =
   if b.sb_digits = 0 then IR.EInt (Z.zero, sp)
@@ -5081,6 +5107,117 @@ let size_join_mods (env : env) (extra : string list)
       if List.mem up extra || List.mem up handler_mods then Some up else None)
     env.ctx.ws
 
+(* ROUNDED receiver shape (legacy lane86_receiver_rounding /
+   pic_decimal_slots): [(slots, tens, signed)] where [slots] is the
+   fraction-digit count after [V] and [tens] the trailing-P count.
+   Leading-P, V-fraction-with-trailing-P and edited pictures have no
+   CIR receiver representation at this scale, so they refuse
+   precisely instead of storing a mis-scaled value. Receivers
+   without a picture (implicit locals) round at [fallback_scale]. *)
+let receiver_rounding (env : env) (loc : Ast.loc) (stmt_name : string)
+    (name : string) (fallback_scale : int) : int * int * bool =
+  match find_desc_for_name env.ctx name with
+  | None -> (fallback_scale, 0, true)
+  | Some d -> (
+      match d.picture with
+      | None -> (fallback_scale, 0, true)
+      | Some pic ->
+          let up = upper pic in
+          let plain =
+            String.for_all
+              (fun c ->
+                (c >= '0' && c <= '9') || c = 'S' || c = '9' || c = 'V'
+                || c = 'P' || c = '(' || c = ')')
+              up
+          in
+          if not plain then
+            fallback loc
+              (Printf.sprintf
+                 "%s ROUNDED receiver %s PIC %s is not a plain numeric PIC"
+                 stmt_name name pic)
+          else begin
+            let n = String.length up in
+            let first_idx ch =
+              let rec go i =
+                if i >= n then None else if up.[i] = ch then Some i else go (i + 1)
+              in
+              go 0
+            in
+            let leading_p =
+              match first_idx 'P', first_idx '9' with
+              | Some pi, Some di -> pi < di
+              | _ -> false
+            in
+            if leading_p then
+              fallback loc
+                (Printf.sprintf
+                   "%s ROUNDED receiver %s PIC %s is a leading-P picture"
+                   stmt_name name pic)
+            else begin
+              let int_end =
+                match first_idx 'V' with Some i -> i | None -> n
+              in
+              let rec trailing_p i =
+                if i <= 0 then 0
+                else if up.[i - 1] = 'P' then 1 + trailing_p (i - 1)
+                else 0
+              in
+              let tens = trailing_p int_end in
+              let slots = pic_scale (parse_pic pic) in
+              if tens > 0 && slots > 0 then
+                fallback loc
+                  (Printf.sprintf
+                     "%s ROUNDED receiver %s PIC %s mixes trailing-P with a V fraction"
+                     stmt_name name pic)
+              else (slots, tens, String.contains up 'S')
+            end
+          end)
+
+(* Exact-value rounding at a receiver unit (legacy lane86_bind_round /
+   lane86_bind_trunc): for [value = num / den] with [den > 0], the
+   stored rep is [sign * ((2*|num|*10^slots + den*10^tens) quot
+   (2*den*10^tens)) * 10^tens] in round mode — half away from zero,
+   computed on non-negative integers so the quotient is exact — and
+   [sign * ((|num|*10^slots) quot (den*10^tens)) * 10^tens] in trunc
+   mode (truncation toward zero; [abs_unsigned] drops the sign for
+   unsigned MOVE receivers). A zero [den] faults in the division,
+   like a classic division by zero. *)
+let exact_round_expr (sp : IR.span) (num : IR.expr) (den : IR.expr)
+    (slots : int) (tens : int) (round_mode : bool) (abs_unsigned : bool) :
+    IR.expr =
+  let nv = fresh "rndn" and dv = fresh "rndd" in
+  let zero = IR.EInt (Z.zero, sp) in
+  let nev = IR.EVar (nv, sp) and dev = IR.EVar (dv, sp) in
+  let neg = IR.EBinop (IR.Lt, nev, zero, sp) in
+  let absn =
+    IR.EIf (neg, IR.EBinop (IR.Sub, zero, nev, sp), nev, sp)
+  in
+  let scaled =
+    if slots = 0 then absn
+    else IR.EBinop (IR.Mul, absn, IR.EInt (pow10 slots, sp), sp)
+  in
+  let d_tens =
+    if tens = 0 then dev
+    else IR.EBinop (IR.Mul, dev, IR.EInt (pow10 tens, sp), sp)
+  in
+  let numer, denom =
+    if round_mode then
+      ( IR.EBinop (IR.Add,
+           IR.EBinop (IR.Add, scaled, scaled, sp), d_tens, sp),
+        IR.EBinop (IR.Add, d_tens, d_tens, sp) )
+    else (scaled, d_tens)
+  in
+  let q = IR.EBinop (IR.Div, numer, denom, sp) in
+  let signed_q =
+    if abs_unsigned then q
+    else IR.EIf (neg, IR.EBinop (IR.Sub, zero, q, sp), q, sp)
+  in
+  let body =
+    if tens = 0 then signed_q
+    else IR.EBinop (IR.Mul, signed_q, IR.EInt (pow10 tens, sp), sp)
+  in
+  IR.ELet (nv, IR.TInt, num, IR.ELet (dv, IR.TInt, den, body, sp), sp)
+
 let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
     (dest : operand) (loc : Ast.loc) (rounded : bool)
     (on_err : statement node list option)
@@ -5088,7 +5225,25 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
     (handlers_ss : env -> IR.ty -> statement node list -> (env -> IR.expr) -> IR.expr)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  if rounded then fallback loc "ADD/SUBTRACT ROUNDED";
+  (* ROUNDED ADD/SUBTRACT: the exact aligned sum (no division can
+     occur in a single-operand statement), rounded once at the
+     receiver unit — half away from zero — before any size check or
+     store, mirroring legacy lane86_addsub_round_chain `Round. *)
+  let rounded_result (stmt_name : string) (name : string)
+      (target_scale : int) (cur_e : IR.expr) (cur_scale : int)
+      (sv : oval) : IR.expr =
+    let slots, tens, _signed =
+      receiver_rounding env loc stmt_name name target_scale
+    in
+    let s = max cur_scale sv.oscale in
+    let aligned =
+      IR.EBinop
+        ( (if op = `Add then IR.Add else IR.Sub),
+          rescale_int cur_e cur_scale s sp,
+          as_int_value sv s loc, sp )
+    in
+    exact_round_expr sp aligned (IR.EInt (pow10 s, sp)) slots tens true false
+  in
   if on_err <> None || not_on_err <> None then begin
     let stmt_name = if op = `Add then "ADD" else "SUBTRACT" in
     match dest with
@@ -5112,7 +5267,12 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
                 let sv = operand_value env src loc in
                 let se = as_int_value sv leaf.wscale loc in
                 let bop = if op = `Add then IR.Add else IR.Sub in
-                let result_e = IR.EBinop (bop, cur, se, sp) in
+                let result_e =
+                  if rounded then
+                    rounded_result stmt_name name leaf.wscale cur
+                      leaf.wscale sv
+                  else IR.EBinop (bop, cur, se, sp)
+                in
                 let result_oval =
                   { oexpr = result_e; oty = IR.TInt; oscale = leaf.wscale }
                 in
@@ -5150,7 +5310,10 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
                           loc (fun e -> build_join e mods sp))
                 in
                 let joined =
-                  IR.EIf (size_fit_expr sp result_e bound, fit_arm, ovf_arm, sp)
+                  IR.EIf
+                    ( (if rounded then size_fit_expr_rounded sp result_e bound
+                       else size_fit_expr sp result_e bound),
+                      fit_arm, ovf_arm, sp )
                 in
                 rebind_ss env mods joined cont sp))
     | _ ->
@@ -5167,8 +5330,14 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
               let sv = operand_value env src loc in
               let se = as_int_value sv leaf.wscale loc in
               let bop = if op = `Add then IR.Add else IR.Sub in
+              let stmt_name = if op = `Add then "ADD" else "SUBTRACT" in
               assign_ss env dest
-                { oexpr = IR.EBinop (bop, cur, se, sp); oty = IR.TInt; oscale = leaf.wscale }
+                { oexpr =
+                    (if rounded then
+                       rounded_result stmt_name name leaf.wscale cur
+                         leaf.wscale sv
+                     else IR.EBinop (bop, cur, se, sp));
+                  oty = IR.TInt; oscale = leaf.wscale }
                 loc cont
           | None -> fallback loc (Printf.sprintf "ADD/SUBTRACT target %s has no current value" name))
       | None -> (
@@ -5179,8 +5348,12 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
           | Some (cur, ty, sc) when IR.is_int_like ty ->
               let sv = operand_value env src loc in
               let bop = if op = `Add then IR.Add else IR.Sub in
+              let stmt_name = if op = `Add then "ADD" else "SUBTRACT" in
               assign_ss env dest
-                { oexpr = IR.EBinop (bop, cur, as_int_value sv sc loc, sp);
+                { oexpr =
+                    (if rounded then
+                       rounded_result stmt_name name sc cur sc sv
+                     else IR.EBinop (bop, cur, as_int_value sv sc loc, sp));
                   oty = IR.TInt; oscale = sc }
                 loc cont
           | _ ->
@@ -5194,7 +5367,20 @@ let arith_assign_ss (env : env) (op : [ `Add | `Sub ]) (src : operand)
         let sv = operand_value env src loc in
         let bop = if op = `Add then IR.Add else IR.Sub in
         assign_ss env dest
-          { oexpr = IR.EBinop (bop, cur.oexpr, as_int_value sv cur.oscale loc, sp);
+          { oexpr =
+              (if rounded then
+                 (* Non-identifier element receivers carry no PIC
+                    name here; round at the element's own scale. *)
+                 let s = max cur.oscale sv.oscale in
+                 let aligned =
+                   IR.EBinop
+                     ( bop, rescale_int cur.oexpr cur.oscale s sp,
+                       as_int_value sv s loc, sp )
+                 in
+                 exact_round_expr sp aligned
+                   (IR.EInt (pow10 s, sp)) cur.oscale 0 true false
+               else
+                 IR.EBinop (bop, cur.oexpr, as_int_value sv cur.oscale loc, sp));
             oty = IR.TInt; oscale = cur.oscale }
           loc cont)
 
@@ -5232,6 +5418,72 @@ let rec arith_value (env : env) (ae : arithmetic_expr node) : oval =
   | AELengthOf id ->
       let v = ident_value env id loc in
       { oexpr = IR.EListLen (v.oexpr, sp); oty = IR.TInt; oscale = 0 }
+
+(* Exact rational intermediate for a COMPUTE expression (legacy
+   lane86_exact): [(num, den, den_is_one)] for the real value
+   [num / den] with [den > 0] by construction (division normalises
+   the divisor sign; a zero divisor leaves [den = 0], which the
+   rounding division faults on bare statements and the ON SIZE
+   ERROR guard routes to the handler). Computed once and rounded
+   once at each receiver — no per-operation truncation. The
+   [den_is_one] flag keeps all-integer chains free of constant
+   denominator multiplies (and of exponential den duplication). *)
+let rec arith_exact (env : env) (ae : arithmetic_expr node) :
+    IR.expr * IR.expr * bool =
+  let loc = ae.loc in
+  let sp = sp_of loc in
+  let one = IR.EInt (Z.one, sp) in
+  match ae.node with
+  | AEOperand op ->
+      let v = operand_value env op loc in
+      if IR.is_int_like v.oty then
+        ( v.oexpr,
+          (if v.oscale = 0 then one else IR.EInt (pow10 v.oscale, sp)),
+          v.oscale = 0 )
+      else if v.oty = IR.TBytes then
+        (as_int_value v 0 loc, one, true)
+      else fallback loc "non-integer operand in arithmetic expression"
+  | AELengthOf id ->
+      let v = ident_value env id loc in
+      (IR.EListLen (v.oexpr, sp), one, true)
+  | AEBinary (l, op, r) ->
+      let ln, ld, l1 = arith_exact env l in
+      let rn, rd, r1 = arith_exact env r in
+      let den_mul () =
+        if l1 && r1 then (one, true)
+        else if l1 then (rd, false)
+        else if r1 then (ld, false)
+        else (IR.EBinop (IR.Mul, ld, rd, sp), false)
+      in
+      (match op with
+       | Add | Subtract ->
+           let bop = if op = Add then IR.Add else IR.Sub in
+           let lt = if r1 then ln else IR.EBinop (IR.Mul, ln, rd, sp) in
+           let rt = if l1 then rn else IR.EBinop (IR.Mul, rn, ld, sp) in
+           let den, d1 = den_mul () in
+           (IR.EBinop (bop, lt, rt, sp), den, d1)
+       | Multiply ->
+           let den, d1 = den_mul () in
+           (IR.EBinop (IR.Mul, ln, rn, sp), den, d1)
+       | Divide ->
+           let num = if r1 then ln else IR.EBinop (IR.Mul, ln, rd, sp) in
+           let den_raw =
+             if l1 then rn else IR.EBinop (IR.Mul, ld, rn, sp)
+           in
+           let neg_den = IR.EBinop (IR.Lt, den_raw, IR.EInt (Z.zero, sp), sp) in
+           let den =
+             IR.EIf
+               ( neg_den,
+                 IR.EBinop (IR.Sub, IR.EInt (Z.zero, sp), den_raw, sp),
+                 den_raw, sp )
+           in
+           let num' =
+             IR.EIf
+               ( neg_den,
+                 IR.EBinop (IR.Sub, IR.EInt (Z.zero, sp), num, sp),
+                 num, sp )
+           in
+           (num', den, false))
 
 let cmp_op (op : comparison_op) : IR.binop =
   match op with
@@ -5398,65 +5650,131 @@ and cond_name_value (env : env) (field : string) (qual : string option)
 (* GOBACK terminate the enclosing sequence.                            *)
 (* ------------------------------------------------------------------ *)
 
-(* EXIT PERFORM transfers to the innermost loop. Give that loop a
-   private boolean-valued integer, and guard only the suffix following
-   a branch that can leave. Never descend through another PERFORM.
-   The flag joins through the same SSA path as user storage. *)
-let scoped_exit env body loc cont =
-  let flag = upper (fresh "loop_exit") in
-  let test loc =
+(* EXIT PERFORM / EXIT PERFORM CYCLE transfer to the innermost
+   enclosing inline loop (lane 44, reg_CBL44_perform_control). Give
+   that loop two private integer flags (exit / cycle) carried through
+   the loop accumulator like user storage, rewrite each transfer to
+   a MOVE 1 TO <flag> that truncates its sequence, and guard only
+   the suffix following a branch that can transfer with
+   [IF exit-flag = 0 AND cycle-flag = 0]. Never descend through
+   another PERFORM: a nested inline loop's own [scoped_control]
+   owns its transfers, and an EXIT in a PERFORMed paragraph stays
+   a located refusal in the paragraph fn copy. The cycle flag is
+   reset by a MOVE 0 at the head of the rewritten body, so it
+   reads 0 at every iteration entry; CYCLE then needs no loop-level
+   plumbing beyond the guard (the next iteration's step / re-test /
+   next trip is the ordinary loop continuation), while EXIT is
+   additionally folded into the loop's [for_stop] by the caller.
+   Both flags are appended whenever either transfer is present. *)
+let scoped_control env body loc cont =
+  let exit_flag = upper (fresh "loop_exit") in
+  let cycle_flag = upper (fresh "loop_cycle") in
+  let zero_test flag loc =
     let operand op = make_node (AEOperand op) loc in
     make_node (CondCompare (operand (OpIdentifier flag), Equal, operand (OpInteger 0))) loc
   in
+  let guard_test loc =
+    make_node (CondAnd (zero_test exit_flag loc, zero_test cycle_flag loc)) loc
+  in
+  let set_flag flag loc =
+    make_node (MoveStmt (make_node (OpInteger 1) loc, OpIdentifier flag)) loc
+  in
   let rec rewrite ss =
-    let leaves = ref false in
+    let ex = ref false and cy = ref false in
     let branch ss =
-      let changed, ss = rewrite ss in
-      if changed then leaves := true;
+      let e, c, ss = rewrite ss in
+      if e then ex := true;
+      if c then cy := true;
       ss
     in
+    let opt_branch = Option.map branch in
     match ss with
-    | [] -> false, []
+    | [] -> false, false, []
     | ({node = ExitPerformStmt; loc} : statement node) :: _ ->
-        true, [make_node (MoveStmt (make_node (OpInteger 1) loc, OpIdentifier flag)) loc]
+        true, false, [set_flag exit_flag loc]
+    | ({node = ExitPerformCycleStmt; loc} : statement node) :: _ ->
+        false, true, [set_flag cycle_flag loc]
     | s :: rest ->
         let stmt = match s.node with
           | IfStmt r ->
               IfStmt { r with then_stmts = branch r.then_stmts;
-                              else_stmts = Option.map branch r.else_stmts }
+                              else_stmts = opt_branch r.else_stmts }
           | EvaluateStmt r ->
               EvaluateStmt { r with
                 when_clauses = List.map (fun (v, b) -> v, branch b) r.when_clauses;
-                when_other = Option.map branch r.when_other }
+                when_other = opt_branch r.when_other }
           | EvaluateMatchingStmt r ->
               EvaluateMatchingStmt { r with
                 arms = List.map (fun a -> { a with arm_stmts = branch a.arm_stmts }) r.arms;
-                when_other = Option.map branch r.when_other }
+                when_other = opt_branch r.when_other }
+          | SearchStmt (SearchBasic r) ->
+              SearchStmt (SearchBasic { r with
+                at_end = branch r.at_end;
+                when_clauses = List.map (fun (c, b) -> c, branch b) r.when_clauses })
+          | SearchStmt (SearchAll r) ->
+              SearchStmt (SearchAll { r with
+                at_end = branch r.at_end;
+                when_clause = (fst r.when_clause, branch (snd r.when_clause)) })
+          | AddStmt r ->
+              AddStmt { r with on_size_error = opt_branch r.on_size_error;
+                               not_on_size_error = opt_branch r.not_on_size_error }
+          | SubtractStmt r ->
+              SubtractStmt { r with on_size_error = opt_branch r.on_size_error;
+                                    not_on_size_error = opt_branch r.not_on_size_error }
+          | ComputeStmt r ->
+              ComputeStmt { r with on_size_error = opt_branch r.on_size_error;
+                                   not_on_size_error = opt_branch r.not_on_size_error }
           | other -> other
         in
-        let later, rest = rewrite rest in
+        let later_e, later_c, rest = rewrite rest in
         let suffix =
-          if !leaves && rest <> [] then
-            [make_node (IfStmt {condition = test s.loc; then_stmts = rest;
+          if (!ex || !cy) && rest <> [] then
+            [make_node (IfStmt {condition = guard_test s.loc; then_stmts = rest;
                                 else_stmts = None}) s.loc]
           else rest
         in
-        (!leaves || later), { s with node = stmt } :: suffix
+        (!ex || later_e, !cy || later_c, { s with node = stmt } :: suffix)
   in
   match rewrite body with
-  | false, _ -> env, body, None, cont
-  | true, body ->
-      let leaf = { wname = flag; widx = List.length env.ctx.ws; wty = IR.TInt;
-                   wscale = 0; woccurs = None; wloc = loc } in
-      let ctx = { env.ctx with ws = env.ctx.ws @ [leaf] } in
-      let inner = vals_set {env with ctx; live_after = flag :: env.live_after}
-        flag (IR.EInt (Z.zero, sp_of loc), IR.TInt, 0) in
-      let left e = IR.EUnop (IR.Not, cond_value e (test loc), sp_of loc) in
-      let resume e =
-        cont {e with ctx = env.ctx; live_after = env.live_after;
-                     vals = List.filter (fun (nm, _, _, _) -> nm <> flag) e.vals}
+  | false, false, _ -> env, body, None, None, cont
+  | has_exit, has_cycle, body ->
+      let sp = sp_of loc in
+      let leaves =
+        List.mapi
+          (fun i flag ->
+            { wname = flag; widx = List.length env.ctx.ws + i; wty = IR.TInt;
+              wscale = 0; woccurs = None; wloc = loc })
+          [exit_flag; cycle_flag]
       in
-      inner, body, Some left, resume
+      let ctx = { env.ctx with ws = env.ctx.ws @ leaves } in
+      let inner =
+        List.fold_left
+          (fun e flag -> vals_set e flag (IR.EInt (Z.zero, sp), IR.TInt, 0))
+          { env with ctx;
+                     live_after =
+                       exit_flag :: cycle_flag :: env.live_after }
+          [exit_flag; cycle_flag]
+      in
+      let left_of flag e =
+        IR.EUnop (IR.Not, cond_value e (zero_test flag loc), sp)
+      in
+      let body =
+        if has_cycle then
+          make_node (MoveStmt (make_node (OpInteger 0) loc, OpIdentifier cycle_flag)) loc
+          :: body
+        else body
+      in
+      let resume e =
+        cont { e with ctx = env.ctx; live_after = env.live_after;
+                      vals = List.filter
+                               (fun (nm, _, _, _) ->
+                                 nm <> exit_flag && nm <> cycle_flag)
+                               e.vals }
+      in
+      inner, body,
+      (if has_exit then Some (left_of exit_flag) else None),
+      (if has_cycle then Some (left_of cycle_flag) else None),
+      resume
 
 let stop_on_exit sp left env stop =
   match left, stop with
@@ -5878,21 +6196,61 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
         r.on_size_error r.not_on_size_error result_ty stmts_ss cont
   | ComputeStmt r ->
       if r.on_size_error <> None || r.not_on_size_error <> None then begin
-        if r.dest_rounded || List.exists (fun b -> b) r.extra_rounded then
-          fallback loc "COMPUTE ROUNDED";
+        (* ROUNDED receivers are checked (and stored) on their
+           rounded value; unrounded co-receivers keep the exact
+           value truncated once at their own scale (legacy
+           recv_rvals `Trunc, with the unsigned-receiver abs rule).
+           The exact intermediate is bound once around the joined
+           arms (see [joined] below). *)
+        let has_rounded =
+          r.dest_rounded || List.exists (fun b -> b) r.extra_rounded
+        in
+        let recv_flags = r.dest_rounded :: r.extra_rounded in
+        let flag_of i =
+          try List.nth recv_flags i with _ -> false
+        in
+        let exn_v = fresh "exnum" and exd_v = fresh "exden" in
+        let ex_num, ex_den =
+          if has_rounded then
+            let n, d, _ = arith_exact env r.expr in
+            (n, d)
+          else (IR.EInt (Z.zero, sp), IR.EInt (Z.one, sp))
+        in
         let dests = r.dest :: r.extra_dests in
         let v = arith_value env r.expr in
-        let rec divisors (ae : arithmetic_expr node) : oval list =
-          match ae.node with
-          | AEBinary (l, Divide, rr) ->
-              arith_value env rr :: (divisors l @ divisors rr)
-          | AEBinary (l, _, rr) -> divisors l @ divisors rr
-          | AEOperand _ | AELengthOf _ -> []
+        let nonzero =
+          if has_rounded then begin
+            let rec exact_divisors (ae : arithmetic_expr node) :
+                IR.expr list =
+              match ae.node with
+              | AEBinary (l, Divide, rr) ->
+                  let n, _, _ = arith_exact env rr in
+                  n :: (exact_divisors l @ exact_divisors rr)
+              | AEBinary (l, _, rr) ->
+                  exact_divisors l @ exact_divisors rr
+              | AEOperand _ | AELengthOf _ -> []
+            in
+            List.map
+              (fun n ->
+                IR.EBinop (IR.Neq, n, IR.EInt (Z.zero, sp), sp))
+              (exact_divisors r.expr)
+          end else begin
+            let rec divisors (ae : arithmetic_expr node) : oval list =
+              match ae.node with
+              | AEBinary (l, Divide, rr) ->
+                  arith_value env rr :: (divisors l @ divisors rr)
+              | AEBinary (l, _, rr) -> divisors l @ divisors rr
+              | AEOperand _ | AELengthOf _ -> []
+            in
+            List.map
+              (fun dv ->
+                IR.EBinop (IR.Neq, dv.oexpr, IR.EInt (Z.zero, sp), sp))
+              (divisors r.expr)
+          end
         in
-        let divs = divisors r.expr in
         let dest_info =
-          List.map
-            (fun d ->
+          List.mapi
+            (fun i d ->
               match find_ws env.ctx d with
               | None ->
                   fallback loc
@@ -5905,21 +6263,27 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
                     size_bound_of_name env.ctx loc "COMPUTE" d leaf.wscale
                   in
                   let rescaled =
-                    rescale_int v.oexpr v.oscale leaf.wscale sp
+                    if has_rounded then begin
+                      let slots, tens, signed =
+                        receiver_rounding env loc "COMPUTE" d leaf.wscale
+                      in
+                      let is_r = flag_of i in
+                      exact_round_expr sp
+                        (IR.EVar (exn_v, sp)) (IR.EVar (exd_v, sp))
+                        slots tens is_r
+                        ((not is_r) && not signed)
+                    end else
+                      rescale_int v.oexpr v.oscale leaf.wscale sp
                   in
                   (d, leaf, bound, rescaled))
             dests
         in
         let fits =
           List.map
-            (fun (_, _, bound, rescaled) -> size_fit_expr sp rescaled bound)
+            (fun (_, _, bound, rescaled) ->
+              if has_rounded then size_fit_expr_rounded sp rescaled bound
+              else size_fit_expr sp rescaled bound)
             dest_info
-        in
-        let nonzero =
-          List.map
-            (fun dv ->
-              IR.EBinop (IR.Neq, dv.oexpr, IR.EInt (Z.zero, sp), sp))
-            divs
         in
         let guard =
           List.fold_left
@@ -5993,10 +6357,80 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
                       sp ),
                   sp))
         in
-        let joined = IR.EIf (guard, fit_arm, ovf_arm, sp) in
+        let joined0 = IR.EIf (guard, fit_arm, ovf_arm, sp) in
+        let joined =
+          if has_rounded then
+            IR.ELet
+              ( exn_v, IR.TInt, ex_num,
+                IR.ELet (exd_v, IR.TInt, ex_den, joined0, sp), sp )
+          else joined0
+        in
         rebind_ss env mods joined cont sp
       end
-      else if r.dest_rounded then fallback loc "COMPUTE ROUNDED"
+      else if r.dest_rounded || List.exists (fun b -> b) r.extra_rounded then begin
+        (* Bare ROUNDED COMPUTE: the exact intermediate, rounded
+           once per ROUNDED receiver at its own scale; unrounded
+           co-receivers store the exact value truncated once at
+           their scale (legacy bare rounded_bare / recv_rvals).
+           Non-integer receivers keep the classic value unless
+           flagged ROUNDED, which refuses precisely. *)
+        let recv_flags = r.dest_rounded :: r.extra_rounded in
+        let flag_of i =
+          try List.nth recv_flags i with _ -> false
+        in
+        let dests = r.dest :: r.extra_dests in
+        let ex_num, ex_den, _ = arith_exact env r.expr in
+        let exn_v = fresh "exnum" and exd_v = fresh "exden" in
+        let classic_v = arith_value env r.expr in
+        let rec go env ds i cont =
+          match ds with
+          | [] -> cont env
+          | d :: tl ->
+              let is_r = flag_of i in
+              let store oval =
+                assign_ss env (OpIdentifier d) oval loc
+                  (fun e -> go e tl (i + 1) cont)
+              in
+              (match find_ws env.ctx d with
+               | Some leaf when IR.is_int_like leaf.wty ->
+                   let slots, tens, signed =
+                     receiver_rounding env loc "COMPUTE" d leaf.wscale
+                   in
+                   let val_e =
+                     exact_round_expr sp
+                       (IR.EVar (exn_v, sp)) (IR.EVar (exd_v, sp))
+                       slots tens is_r
+                       ((not is_r) && not signed)
+                   in
+                   store { oexpr = val_e; oty = IR.TInt; oscale = slots }
+               | Some _ ->
+                   if is_r then
+                     fallback loc
+                       (Printf.sprintf
+                          "COMPUTE ROUNDED receiver %s is not a numeric leaf" d)
+                   else store classic_v
+               | None ->
+                   if not is_r then store classic_v
+                   else begin
+                     let sc =
+                       match vals_lookup env d with
+                       | Some (_, ty, s) when IR.is_int_like ty -> s
+                       | _ -> 0
+                     in
+                     let val_e =
+                       exact_round_expr sp
+                         (IR.EVar (exn_v, sp)) (IR.EVar (exd_v, sp))
+                         sc 0 is_r false
+                     in
+                     store { oexpr = val_e; oty = IR.TInt; oscale = sc }
+                   end)
+        in
+        IR.ELet
+          ( exn_v, IR.TInt, ex_num,
+            IR.ELet
+              ( exd_v, IR.TInt, ex_den, go env dests 0 cont, sp ),
+            sp )
+      end
       else begin
         let v = arith_value env r.expr in
         let dests = r.dest :: r.extra_dests in
@@ -6209,8 +6643,14 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
       inspect_replacing_ss env result_ty target replacing search replacement loc cont
   | SetStmt _ -> fallback loc "SET statement"
   | SearchStmt s -> search_ss env result_ty s loc cont
-  | ExitPerformStmt -> fallback loc "EXIT PERFORM"
-  | ExitPerformCycleStmt -> fallback loc "EXIT PERFORM CYCLE"
+  | ExitPerformStmt ->
+      fallback loc
+        "EXIT PERFORM is only supported directly inside an inline \
+         PERFORM loop body"
+  | ExitPerformCycleStmt ->
+      fallback loc
+        "EXIT PERFORM CYCLE is only supported directly inside an \
+         inline PERFORM loop body"
   | ExitCircuitStmt -> fallback loc "EXIT CIRCUIT"
 
 and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt)
@@ -6724,7 +7164,7 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
       let hi = as_int_value count_v 0 loc in
       perform_loop_ss env sp (IR.EInt (Z.zero, sp)) hi r.body [] cont loc
   | PerformVarying r ->
-      perform_varying_ss env r.varying r.from r.by r.until r.body loc cont
+      perform_varying_ss env r.varying r.from r.by r.until r.body false loc cont
   | PerformUntil r ->
       perform_until_ss env result_ty r.until r.body false loc cont
   | PerformTestAfter inner -> (
@@ -6732,14 +7172,22 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
       | PerformTimes _ -> perform_ss env result_ty inner loc cont
       | PerformUntil r ->
           perform_until_ss env result_ty r.until r.body true loc cont
-      | PerformVarying _ ->
-          fallback loc "PERFORM WITH TEST AFTER (VARYING)"
-      | _ -> fallback loc "PERFORM WITH TEST AFTER (non-TIMES/UNTIL)")
+      | PerformVarying r ->
+          perform_varying_ss env r.varying r.from r.by r.until r.body true loc cont
+      | _ -> fallback loc "PERFORM WITH TEST AFTER (non-TIMES/UNTIL/VARYING)")
   | PerformVaryingMap r ->
       let mv = iteration_map env r.map_name (ident_value env r.map_name loc) loc in
       (match mv.oty with
        | IR.TMap { key; value } ->
-           let mods0 = mods_of_stmts env.ctx r.body in
+           let env, body, left, cycle, cont =
+             scoped_control env r.body loc cont
+           in
+           if Option.is_some cycle then
+             fallback loc
+               "EXIT PERFORM CYCLE is not supported in PERFORM \
+                VARYING ... IN ... (MAP) loops: restructure with IF \
+                or an UNTIL/VARYING loop";
+           let mods0 = mods_of_stmts env.ctx body in
            let mods =
              List.filter_map
                (fun l ->
@@ -6771,7 +7219,15 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
            let env_body = { env_body with at_top = false; tail_ok = false; exit_ok = false } in
            let body =
              let cont_join : env -> IR.expr = fun e -> build_join e mods sp in
-             with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty r.body cont_join)
+             let body_e =
+               with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty body cont_join)
+             in
+             (* EXIT PERFORM completes the fold at once: once the
+                exit flag is set, later entries are no-op trips. *)
+             match left with
+             | None -> body_e
+             | Some left ->
+                 IR.EIf (left env_body, build_join env_body mods sp, body_e, sp)
            in
            let loop =
              IR.EMapFold ({ IR.map_fold_map = mv.oexpr;
@@ -6786,7 +7242,7 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
 and perform_loop_ss (env : env) (sp : IR.span) (lo : IR.expr) (hi : IR.expr)
     (body : statement node list) (extra_mods : string list)
     (cont : env -> IR.expr) (loc : Ast.loc) : IR.expr =
-  ignore loc;
+  let env, body, left, _cycle, cont = scoped_control env body loc cont in
   let mods0 = mods_of_stmts env.ctx body in
   let body_reads = stmts_reads env.ctx.cond_names body in
   (* Carry every leaf the body may modify: a leaf written in one
@@ -6816,16 +7272,18 @@ and perform_loop_ss (env : env) (sp : IR.span) (lo : IR.expr) (hi : IR.expr)
                     IR.for_acc_ty = acc_ty;
                     IR.for_acc_init = build_join env mods sp;
                     IR.for_acc = acc; IR.for_index = idxv;
-                    IR.for_stop = None; IR.for_body = body_e }, sp)
+                    IR.for_stop = stop_on_exit sp left env_body None;
+                    IR.for_body = body_e }, sp)
   in
   rebind_ss env mods loop cont sp
 
 and perform_varying_ss (env : env) (varying : identifier)
     (from_op : operand node) (by_op : operand node)
     (until : condition node) (body : statement node list)
+    (test_after : bool)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  let env, body, left, cont = scoped_exit env body loc cont in
+  let env, body, left, _cycle, cont = scoped_control env body loc cont in
   (* Canonical WORKING-STORAGE leaf for an identifier: a REDEFINES alias
      name maps to its base leaf, so writes through either name meet. *)
   let canon (id : string) : string =
@@ -6906,6 +7364,9 @@ and perform_varying_ss (env : env) (varying : identifier)
     | CondOr (limit, stop) -> limit, Some stop
     | _ -> until, None
   in
+  if test_after && Option.is_some stop then
+    fallback loc
+      "PERFORM WITH TEST AFTER VARYING UNTIL with an OR disjunct";
   let bound_ae, inclusive =
     match limit.node with
     | CondCompare (lhs, op, rhs) ->
@@ -6954,7 +7415,8 @@ and perform_varying_ss (env : env) (varying : identifier)
      The [max_for_range_bound] trip guard of [EForRange] is preserved
      as an explicit length check on the fold path. *)
   let fold_path : (IR.collection * IR.ty * string) option =
-    if Option.is_some left || Option.is_some stop || inclusive || not step_is_literal then None
+    if Option.is_some left || Option.is_some stop || inclusive || not step_is_literal
+       || test_after then None
     else
       let bound_list =
         match bound_expr with
@@ -7013,17 +7475,24 @@ and perform_varying_ss (env : env) (varying : identifier)
      [varying >= bound] runs while [varying < bound]. Zero trips when
      FROM already satisfies UNTIL. The division is only evaluated
      under the step-positivity guard for identifier steps. *)
+  (* WITH TEST AFTER (body, test, step-if-false) runs the body one
+     extra time at the first value satisfying UNTIL, so the trip
+     count gains one and the iteration join below keeps the
+     pre-step counter whenever UNTIL already holds. *)
   let trips =
-    if inclusive then
-      IR.EIf (IR.EBinop (IR.Gte, fv, bv, sp), zero,
-        IR.EBinop (IR.Div,
-          IR.EBinop (IR.Sub,
-            IR.EBinop (IR.Add, IR.EBinop (IR.Sub, bv, fv, sp), sv, sp), one, sp),
-          sv, sp), sp)
-    else
-      IR.EIf (IR.EBinop (IR.Gt, fv, bv, sp), zero,
-        IR.EBinop (IR.Add,
-          IR.EBinop (IR.Div, IR.EBinop (IR.Sub, bv, fv, sp), sv, sp), one, sp), sp)
+    let trips =
+      if inclusive then
+        IR.EIf (IR.EBinop (IR.Gte, fv, bv, sp), zero,
+          IR.EBinop (IR.Div,
+            IR.EBinop (IR.Sub,
+              IR.EBinop (IR.Add, IR.EBinop (IR.Sub, bv, fv, sp), sv, sp), one, sp),
+            sv, sp), sp)
+      else
+        IR.EIf (IR.EBinop (IR.Gt, fv, bv, sp), zero,
+          IR.EBinop (IR.Add,
+            IR.EBinop (IR.Div, IR.EBinop (IR.Sub, bv, fv, sp), sv, sp), one, sp), sp)
+    in
+    if test_after then IR.EBinop (IR.Add, trips, one, sp) else trips
   in
   let init_env = vals_set env varying (fv, IR.TInt, 0) in
   let current = loop_env
@@ -7083,9 +7552,18 @@ and perform_varying_ss (env : env) (varying : identifier)
             let next = IR.EBinop (IR.Add, fv,
               IR.EBinop (IR.Mul,
                 IR.EBinop (IR.Add, IR.EVar (idxv, sp), one, sp), sv, sp), sp) in
-            let index = match left with
-              | None -> next
-              | Some left -> IR.EIf (left e, (ident_value e varying loc).oexpr, next, sp)
+            let current = (ident_value e varying loc).oexpr in
+            let index =
+              match left with
+              | None ->
+                  if test_after then
+                    IR.EIf (cond_value e until, current, next, sp)
+                  else next
+              | Some left ->
+                  if test_after then
+                    IR.EIf (left e, current,
+                      IR.EIf (cond_value e until, current, next, sp), sp)
+                  else IR.EIf (left e, current, next, sp)
             in
             let e2 = vals_set e varying (index, IR.TInt, 0) in
             build_join e2 mods sp
@@ -7119,7 +7597,7 @@ and perform_until_ss (env : env) (result_ty : IR.ty)
     (until : condition node) (body : statement node list)
     (test_after : bool) (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  let env, body, left, cont = scoped_exit env body loc cont in
+  let env, body, left, _cycle, cont = scoped_control env body loc cont in
   (* Test in the current state and return immediately on success.
      The post-check below distinguishes exhaustion from normal exit. *)
   let mods = mods_of_stmts env.ctx body in
