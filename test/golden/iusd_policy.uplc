@@ -15,13 +15,8 @@
                             (case pv11_pair_a_100 (case pv11_pair_b_101 (lam cir_hd_101_34
                               (lam cir_tl_102_35
                                 (case cir_tl_102_35 (error) [(lam cir_probe_103_36
-                                  [(lam f_37
-                                    [(lam x_38
-                                      [f_37 (lam v_39
-                                          [x_38 x_38 v_39])])
-                                      (lam x_40
-                                        [f_37 (lam v_41
-                                            [x_40 x_40 v_41])])])
+                                  [(lam rec_106
+                                    [rec_106 rec_106])
                                     (lam cir_self_7_42
                                       (lam cir_lxs_8_43
                                         (lam cir_lacc_9_44
@@ -47,7 +42,7 @@
                                                                                 [(lam k_cirjoin_k_47_88
                                                                                   (force [(force (builtin ifThenElse)) cir_rtpay_46_86 (delay [k_cirjoin_k_47_88 [(builtin addInteger) cir_lacc_9_44 (con integer 1)]]) (delay [k_cirjoin_k_47_88 cir_lacc_9_44])]))
                                                                                   (lam cir_jx_48_87
-                                                                                    [cir_self_7_42 cir_tl_13_46 cir_jx_48_87])])
+                                                                                    [cir_self_7_42 cir_self_7_42 cir_tl_13_46 cir_jx_48_87])])
                                                                                 (case [(builtin unConstrData) cir_hd_36_57] (lam pv11_pair_a_94
                                                                                   (lam pv11_pair_b_95
                                                                                     (case pv11_pair_a_94 (case pv11_pair_b_95 (lam cir_hd_75_72
