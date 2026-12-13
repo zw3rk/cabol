@@ -19,7 +19,7 @@
                                     [(lam cir_rt_asset_qty_153
                                       (case [(builtin unConstrData) cir_hd_220_6] (lam pv11_pair_a_185
                                         (lam pv11_pair_b_186
-                                          (case pv11_pair_a_185 (case [(force (builtin tailList)) pv11_pair_b_186] (error) (case pv11_pair_b_186 (lam cir_hd_20_161
+                                          (case pv11_pair_a_185 (case pv11_pair_b_186 (lam cir_hd_20_161
                                             (lam cir_tl_21_162
                                               (case cir_tl_21_162 (error) [(lam cir_bs_46_163
                                                 [(lam cir_rtqty_72_168
@@ -27,7 +27,7 @@
                                                     (case [(builtin equalsInteger) cir_rtqty_103_171 (con integer 1)] (error) (con unit ())))
                                                     [cir_rt_asset_qty_153 cir_tx_4_30 cir_probe_169_36 [(builtin appendByteString) (con bytestring #000de140) cir_bs_46_163]]]))
                                                   [cir_rt_asset_qty_153 cir_tx_4_30 cir_probe_169_36 [(builtin appendByteString) (con bytestring #000643b0) cir_bs_46_163]]])
-                                                [(builtin unBData) cir_hd_20_161]]))))))))))
+                                                [(builtin unBData) cir_hd_20_161]])))))))))
                                       (lam cir_rtval_124_37
                                         (lam cir_rtpol_125_38
                                           (lam cir_rttok_126_39

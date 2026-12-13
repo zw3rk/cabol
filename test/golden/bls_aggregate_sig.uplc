@@ -28,7 +28,7 @@
                                                       [(lam cir_valid_maybe_128_49
                                                         (case [(builtin unConstrData) cir_hd_189_6] (lam pv11_pair_a_79
                                                           (lam pv11_pair_b_80
-                                                            (case pv11_pair_a_79 (case [(force (builtin tailList)) [(force (builtin tailList)) pv11_pair_b_80]] (error) (case pv11_pair_b_80 (lam cir_hd_22_58
+                                                            (case pv11_pair_a_79 (case pv11_pair_b_80 (lam cir_hd_22_58
                                                               (lam cir_tl_23_59
                                                                 (case cir_tl_23_59 (lam cir_hd_24_60
                                                                   (lam cir_tl_25_61
@@ -44,7 +44,7 @@
                                                                             [(builtin bls12_381_G1_uncompress) (con bytestring #957467ef01661798515186269581fd323fc8fd8fb05215d6944b2f2e742400c92778fe84fd1347b97f4159be4451966b)]])
                                                                           [(builtin bls12_381_G1_uncompress) (con bytestring #9560b19e72ba4cfbfbd70f9f0520266e56b66867cc121e717f9bb7c948d70f4b5ff2f887723c8cfeaad848484ff6a630)]])
                                                                         [(builtin bls12_381_G2_uncompress) [(builtin unBData) cir_hd_24_60]]])
-                                                                      [(builtin bls12_381_G1_uncompress) (con bytestring #97f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb)]])))))))))))))
+                                                                      [(builtin bls12_381_G1_uncompress) (con bytestring #97f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb)]]))))))))))))
                                                         (case pv11_pair_a_81 (case [(force (builtin tailList)) pv11_pair_b_82] (error) (con unit ())) (case pv11_pair_b_82 (error) (con unit ())))]))))
                                                   [(builtin unIData) cir_hd_137_41]])
                                                 [(builtin unBData) cir_hd_135_39]])))))))))))))))))))))))))))))))))))))))))))

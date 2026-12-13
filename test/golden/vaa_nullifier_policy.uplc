@@ -18,7 +18,7 @@
                                   (case cir_tl_102_35 (error) [(lam cir_probe_103_36
                                     (case [(builtin unConstrData) cir_hd_154_6] (lam pv11_pair_a_162
                                       (lam pv11_pair_b_163
-                                        (case pv11_pair_a_162 (case [(force (builtin tailList)) pv11_pair_b_163] (error) (case pv11_pair_b_163 (lam cir_hd_20_44
+                                        (case pv11_pair_a_162 (case pv11_pair_b_163 (lam cir_hd_20_44
                                           (lam cir_tl_21_45
                                             (case cir_tl_21_45 (error) [(lam cir_bs_39_47
                                               [(lam k_cirjoin_k_41_52
@@ -37,7 +37,7 @@
                                                                             (case [(force (builtin chooseData)) cir_ky_63_101 (con bool False) (con bool False) (con bool False) (con bool False) (con bool True)] [cir_self_59_97 cir_self_59_97 cir_tl_62_100] (case [(builtin equalsByteString) [(builtin unBData) cir_ky_63_101] cir_bs_39_47] [cir_self_59_97 cir_self_59_97 cir_tl_62_100] [k_cirjoin_k_41_52 [(builtin unIData) cir_vl_64_102]]))))))) [k_cirjoin_k_41_52 (con integer 0)]))) [(builtin unMapData) cir_vl_50_64]]))))))) [k_cirjoin_k_41_52 (con integer 0)]))) [(builtin unMapData) cir_tx_4_30]])
                                                 (lam cir_jx_42_48
                                                   (case [(builtin equalsInteger) cir_jx_42_48 (con integer 1)] (error) (con unit ())))])
-                                              [(builtin unBData) cir_hd_20_44]]))))))))))
+                                              [(builtin unBData) cir_hd_20_44]])))))))))
                                     [(builtin unBData) cir_hd_101_34]])))))))))
                           [(force (builtin headList)) [(force (builtin dropList)) (con integer 4) pv11_pair_b_167]]])))))))))))))))))))))
   (lam rec_170

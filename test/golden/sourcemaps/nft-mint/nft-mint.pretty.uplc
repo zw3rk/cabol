@@ -45,7 +45,7 @@
                                                       [(lam k_cirjoin_k_149_137
                                                         (case [(builtin unConstrData) cir_jx_127_73] (lam pv11_pair_a_206
                                                           (lam pv11_pair_b_207
-                                                            (case pv11_pair_a_206 (case pv11_pair_b_207 (lam cir_hd_161_142
+                                                            (case [(builtin equalsInteger) pv11_pair_a_206 (con integer 0)] (case [(builtin equalsInteger) pv11_pair_a_206 (con integer 1)] (error) (case pv11_pair_b_207 (error) [k_cirjoin_k_149_137 (con integer 0)])) (case pv11_pair_b_207 (lam cir_hd_161_142
                                                               (lam cir_tl_162_143
                                                                 [(lam cir_probe_166_144
                                                                   [Z_198 (lam cir_self_172_152
@@ -59,7 +59,7 @@
                                                                                   (case cir_lxs_191_168 (lam cir_hd_193_170
                                                                                     (lam cir_tl_194_171
                                                                                       [cir_self_190_167 cir_self_190_167 cir_tl_194_171 [(builtin addInteger) cir_n_192_169 (con integer 1)]])) [k_cirjoin_k_149_137 cir_n_192_169])))) [(builtin unListData) [(builtin listData) cir_acc_174_154]] (con integer 0)])))) cir_probe_166_144 [(builtin mkNilData) (con unit ())]])
-                                                                  [(builtin unMapData) cir_hd_161_142]]))) (case pv11_pair_b_207 (error) [k_cirjoin_k_149_137 (con integer 0)]))))))
+                                                                  [(builtin unMapData) cir_hd_161_142]]))))))))
                                                         (lam cir_jx_150_74
                                                           (case [(builtin equalsInteger) cir_jx_150_74 (con integer 1)] (error) [Z_198 (lam cir_self_240_82
                                                               (lam cir_lxs_241_83

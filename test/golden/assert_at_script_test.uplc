@@ -48,7 +48,7 @@
                                                                                               (lam cir_tl_49_76
                                                                                                 (case cir_tl_49_76 (error) (case [(builtin unConstrData) cir_hd_46_73] (lam pv11_pair_a_85
                                                                                                   (lam pv11_pair_b_86
-                                                                                                    (case pv11_pair_a_85 (error) (case pv11_pair_b_86 (lam cir_hd_58_81
+                                                                                                    (case [(builtin equalsInteger) pv11_pair_a_85 (con integer 1)] (error) (case pv11_pair_b_86 (lam cir_hd_58_81
                                                                                                       (lam cir_tl_59_82
                                                                                                         (case cir_tl_59_82 (error) (case [(builtin equalsByteString) [(builtin unBData) cir_hd_58_81] (con bytestring #abababababababababababababababababababababababababababab)] (error) (con unit ())))))))))))))))))))))))))))))))))))))))) (error)))
                                                             (case pv11_pair_a_91 (case [(force (builtin tailList)) pv11_pair_b_92] (error) (con unit ())) (case pv11_pair_b_92 (error) (con unit ())))]))))

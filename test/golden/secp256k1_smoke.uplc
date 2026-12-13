@@ -28,13 +28,13 @@
                                                       [(lam cir_valid_maybe_76_49
                                                         (case [(builtin unConstrData) cir_hd_137_6] (lam pv11_pair_a_69
                                                           (lam pv11_pair_b_70
-                                                            (case pv11_pair_a_69 (case [(force (builtin tailList)) [(force (builtin tailList)) pv11_pair_b_70]] (error) (case pv11_pair_b_70 (lam cir_hd_22_58
+                                                            (case pv11_pair_a_69 (case pv11_pair_b_70 (lam cir_hd_22_58
                                                               (lam cir_tl_23_59
                                                                 (case cir_tl_23_59 (lam cir_hd_24_60
                                                                   (lam cir_tl_25_61
                                                                     (case cir_tl_25_61 (error) [(lam cir_ok_49_64
                                                                       (case cir_ok_49_64 (error) (con unit ())))
-                                                                      [(builtin verifyEcdsaSecp256k1Signature) (con bytestring #031b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f) [(builtin unBData) cir_hd_22_58] [(builtin unBData) cir_hd_24_60]]])))))))))))))
+                                                                      [(builtin verifyEcdsaSecp256k1Signature) (con bytestring #031b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f) [(builtin unBData) cir_hd_22_58] [(builtin unBData) cir_hd_24_60]]]))))))))))))
                                                         (case pv11_pair_a_71 (case [(force (builtin tailList)) pv11_pair_b_72] (error) (con unit ())) (case pv11_pair_b_72 (error) (con unit ())))]))))
                                                   [(builtin unIData) cir_hd_85_41]])
                                                 [(builtin unBData) cir_hd_83_39]])))))))))))))))))))))))))))))))))))))))))))

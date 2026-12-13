@@ -29,7 +29,7 @@
                                                         (lam cir_tl_343_49
                                                           (case cir_tl_343_49 (error) (case [(builtin unConstrData) cir_hd_342_48] (lam pv11_pair_a_128
                                                             (lam pv11_pair_b_129
-                                                              (case pv11_pair_a_128 (case [(force (builtin tailList)) [(force (builtin tailList)) pv11_pair_b_129]] (error) (case pv11_pair_b_129 (lam cir_hd_22_58
+                                                              (case pv11_pair_a_128 (case pv11_pair_b_129 (lam cir_hd_22_58
                                                                 (lam cir_tl_23_59
                                                                   (case cir_tl_23_59 (lam cir_hd_24_60
                                                                     (lam cir_tl_25_61
@@ -69,6 +69,6 @@
                                                                                                       [(builtin multiplyInteger) cir_n_112_85 (con integer 997)]] (error)))
                                                                                                     [(builtin unIData) cir_hd_53_75]])
                                                                                                   [(builtin unIData) cir_hd_24_60]])
-                                                                                                [(builtin unIData) cir_hd_22_58]]))))))))))))))))))))))))))))))))))))))))))
+                                                                                                [(builtin unIData) cir_hd_22_58]])))))))))))))))))))))))))))))))))))))))))
                                                   [(builtin unIData) cir_hd_352_41]])
                                                 [(builtin unBData) cir_hd_350_39]])))))))))))))))))))))))))))))))))))))))))))

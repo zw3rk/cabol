@@ -31,11 +31,11 @@
                                                             (lam cir_tl_108_52
                                                               (case cir_tl_108_52 (error) (case [(builtin unConstrData) cir_hd_107_51] (lam pv11_pair_a_97
                                                                 (lam pv11_pair_b_98
-                                                                  (case pv11_pair_a_97 (case [(force (builtin tailList)) pv11_pair_b_98] (error) (case pv11_pair_b_98 (lam cir_hd_20_60
+                                                                  (case pv11_pair_a_97 (case pv11_pair_b_98 (lam cir_hd_20_60
                                                                     (lam cir_tl_21_61
                                                                       (case cir_tl_21_61 (error) (case [(builtin unConstrData) cir_hd_174_6] (lam pv11_pair_a_93
                                                                         (lam pv11_pair_b_94
-                                                                          (case pv11_pair_a_93 (case [(force (builtin tailList)) pv11_pair_b_94] (error) (case pv11_pair_b_94 (lam cir_hd_39_69
+                                                                          (case pv11_pair_a_93 (case pv11_pair_b_94 (lam cir_hd_39_69
                                                                             (lam cir_tl_40_70
                                                                               (case cir_tl_40_70 (error) [(lam cir_bs_53_71
                                                                                 (case [(builtin equalsByteString) cir_bs_53_71 (con bytestring #48656c6c6f2c20576f726c6421)] (error) [(lam cir_bs_72_76
@@ -48,7 +48,7 @@
                                                                                             (case [(builtin equalsData) cir_hd_84_86 [(builtin bData) cir_bs_72_76]] [cir_self_82_84 cir_self_82_84 cir_tl_85_87] (con unit ())))) (error))))
                                                                                     cir_lst_123_31])
                                                                                   [(builtin unBData) cir_hd_20_60]]))
-                                                                                [(builtin unBData) cir_hd_39_69]])))))))))))))))))))))))))))
+                                                                                [(builtin unBData) cir_hd_39_69]])))))))))))))))))))))))))
                                                       [(builtin unIData) cir_hd_117_44]])
                                                     [(builtin unBData) cir_hd_115_42]])))))))))))))))))))))))
                           [(builtin unListData) cir_tx_8_30]])

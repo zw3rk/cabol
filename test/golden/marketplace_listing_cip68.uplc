@@ -42,7 +42,7 @@
                                                                                   [(lam cir_fn_cb_paid_pubkey_1_226
                                                                                     (case [(builtin unConstrData) cir_hd_827_6] (lam pv11_pair_a_548
                                                                                       (lam pv11_pair_b_549
-                                                                                        (case pv11_pair_a_548 (case [f_tailList_562 pv11_pair_b_549] (error) (case pv11_pair_b_549 (lam cir_hd_22_234
+                                                                                        (case pv11_pair_a_548 (case pv11_pair_b_549 (lam cir_hd_22_234
                                                                                           (lam cir_tl_23_235
                                                                                             (case cir_tl_23_235 (error) [Z_500 (lam cir_self_56_241
                                                                                                 (lam cir_lxs_57_242
@@ -162,7 +162,7 @@
                                                                                                                                                                               [(builtin quotientInteger) [(builtin multiplyInteger) cir_n_481_429 cir_n_488_430] (con integer 10000)]])
                                                                                                                                                                             [(builtin unIData) cir_hd_330_342]])
                                                                                                                                                                           [(builtin unIData) cir_hd_473_425]])
-                                                                                                                                                                        [(builtin unIData) cir_hd_324_336]]))))))))))))))))))) (error)))))) cir_lst_769_36 (constr 1)]))))))))))))))))))))))))]))))))) (error)))))) cir_lst_769_36 (constr 1)]))))))))))
+                                                                                                                                                                        [(builtin unIData) cir_hd_324_336]]))))))))))))))))))) (error)))))) cir_lst_769_36 (constr 1)]))))))))))))))))))))))))]))))))) (error)))))) cir_lst_769_36 (constr 1)])))))))))
                                                                                     (lam cir_cbh_pkh_624_81
                                                                                       (lam cir_cbh_pol_625_82
                                                                                         (lam cir_cbh_nm_626_83
