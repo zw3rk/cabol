@@ -1553,7 +1553,21 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       in
       leaves, writes @ seen
     in
-    fst (List.fold_left add (ws, []) (entry_stmts prog.procedure.node.paragraphs))
+    let paragraphs = prog.procedure.node.paragraphs in
+    let locals, _ = List.fold_left add (ws, []) (entry_stmts paragraphs) in
+    (* A VARYING counter has a well-defined exit value even on a
+       zero-trip loop. A later paragraph in the range can consume it. *)
+    let counter leaves (s : statement node) =
+      match s.node with
+      | PerformStmt (PerformVarying {varying; _}
+                    | PerformTestAfter (PerformVarying {varying; _}))
+        when not (declared varying)
+             && not (List.exists (fun l -> same_name l.wname varying) leaves) ->
+          leaves @ [{ wname = varying; widx = List.length leaves;
+                      wty = IR.TInt; wscale = 0; woccurs = None; wloc = s.loc }]
+      | _ -> leaves
+    in
+    List.fold_left counter locals (List.concat_map paragraph_stmts paragraphs)
   in
   let mods_of_writes (names : string list) : string list =
     (* A REDEFINES alias shares its base leaf's storage: reading or

@@ -166,6 +166,11 @@ let env_key env =
   in
   String.concat ";" (List.sort String.compare parts)
 
+(* A numeric PERFORM VARYING initializes its counter even on zero
+   trips. Its final value travels across the paragraph boundary.
+   MAP entries and MATCHING binders are scoped to the body. *)
+let exported b = b.b_kind = Implicit || b.b_kind = Varying_b
+
 (** Implicit bindings a callee adds beyond the caller's environment. *)
 let implicit_delta caller_env exit_env =
   List.filter_map
@@ -173,7 +178,7 @@ let implicit_delta caller_env exit_env =
       let fresh =
         List.filter
           (fun b ->
-            b.b_kind = Implicit
+            exported b
             && not (List.exists (fun c -> String.equal c.b_spell b.b_spell) (lookup caller_env u)))
           bs
       in
@@ -183,7 +188,7 @@ let implicit_delta caller_env exit_env =
 let implicit_only env =
   List.filter_map
     (fun (u, bs) ->
-      match List.filter (fun b -> b.b_kind = Implicit) bs with
+      match List.filter exported bs with
       | [] -> None
       | l -> Some (u, l))
     env
