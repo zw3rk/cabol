@@ -177,3 +177,43 @@ let resolve pin =
               (override $%s is unset and %s is missing). Run `make \
               reference-exes` to build it."
              commit env cached)
+
+(* Lane 86 moved single-use continuations instead of copying them.
+   The old text pins include the fresh names allocated by those copies.
+   Keep the replay local to a child, including the compiler's name
+   supplies and the environment OUnit checks on return. *)
+let replay_continuation_names compile =
+  let path = Filename.temp_file "cabol-replay-" ".uplc" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    match Unix.fork () with
+    | 0 ->
+        (try
+           Unix.putenv "CABOL_DEBUG_CONT_MOVE_DISABLE" "1";
+           let text = compile () in
+           Out_channel.with_open_bin path (fun oc -> output_string oc text);
+           Unix._exit 0
+         with exn ->
+           Printf.eprintf "Continuation replay failed: %s\n%!" (Printexc.to_string exn);
+           Unix._exit 1)
+    | pid ->
+        match Unix.waitpid [] pid with
+        | _, Unix.WEXITED 0 -> In_channel.with_open_bin path In_channel.input_all
+        | _ -> failwith "Continuation replay failed")
+
+(* Also pin what actually ships: after removing binder names the
+   production and replayed programs must have identical Flat bytes. *)
+let check_replay_flat production replay =
+  let flat text =
+    let src = Filename.temp_file "cabol-replay-" ".uplc" in
+    let out = Filename.temp_file "cabol-replay-" ".flat" in
+    Fun.protect ~finally:(fun () -> Sys.remove src; Sys.remove out) (fun () ->
+      Out_channel.with_open_bin src (fun oc -> output_string oc text);
+      let cmd = Printf.sprintf "timeout 30 pluc --echo --output-format flat %s > %s"
+          (Filename.quote src) (Filename.quote out) in
+      if Sys.command cmd <> 0 then failwith "Cannot encode replay as Flat";
+      let bytes = In_channel.with_open_bin out In_channel.input_all in
+      if bytes = "" then failwith "Empty Flat encoding";
+      bytes)
+  in
+  if flat production <> flat replay then
+    failwith "Single-use continuation move changed the Flat program"

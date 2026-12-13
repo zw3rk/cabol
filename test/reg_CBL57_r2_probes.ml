@@ -419,10 +419,12 @@ let compile_uplc ~optimization source_name source =
    walks the base artifact contains. *)
 let assert_compiles_as_base source_name =
   let source = read_fixture (source_name ^ ".cabal") in
-  let o1 =
-    compile_uplc ~optimization:Cabol_common.Optimization_level.O1 source_name
-      source
+  let compile () =
+    compile_uplc ~optimization:Cabol_common.Optimization_level.O1 source_name source
   in
+  let normal = compile () in
+  let o1 = Ref_exe.replay_continuation_names compile in
+  Ref_exe.check_replay_flat normal o1;
   assert_equal (read_fixture ("base-" ^ source_name ^ ".uplc")) o1
     ~msg:(source_name ^ ": -O1 UPLC byte-identical to base");
   let default_uplc =

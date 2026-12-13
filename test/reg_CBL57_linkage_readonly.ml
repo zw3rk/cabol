@@ -755,7 +755,10 @@ let compile_uplc source =
                          outcome.diagnostics)))))
 
 let t_read_only_byte_identical _ =
-  let uplc = compile_uplc read_only_source in
+  let compile () = compile_uplc read_only_source in
+  let normal = compile () in
+  let uplc = Ref_exe.replay_continuation_names compile in
+  Ref_exe.check_replay_flat normal uplc;
   assert_equal read_only_uplc_md5 (Digest.to_hex (Digest.string uplc))
     ~msg:"read-only UPLC must be byte-identical across the refusal change"
 

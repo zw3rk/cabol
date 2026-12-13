@@ -842,7 +842,7 @@
 ; byte-identity pin and an exact CLI diagnostic check.
 (test
  (name reg_CBL57_linkage_readonly)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries ref_exe cabol.parser cabol.common cabol.validation cabol.cps
    cabol.backend cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL57_linkage_readonly)
  (deps ../src/cabol.exe fixtures/linkage_ro_copy.cpy
@@ -861,7 +861,7 @@
 ; contents are byte-identical, restored from their git blobs.)
 (test
  (name reg_CBL57_r2_probes)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries ref_exe cabol.parser cabol.common cabol.validation cabol.cps
    cabol.backend cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL57_r2_probes)
  (deps fixtures/cbl57_span/location.cabal fixtures/cbl57_span/missing_match.cabal
@@ -957,6 +957,7 @@
 ; cache; a missing reference exe FAILS the suite (never silently passes).
 (library
  (name ref_exe)
+ (libraries unix)
  (modules ref_exe))
 
 ; Lane 37 round 8 D1 (controller decision 1): binder-scope

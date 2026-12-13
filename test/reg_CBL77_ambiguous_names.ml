@@ -485,20 +485,21 @@ let write_temp_cabol ~label source =
     (fun () -> output_string oc source);
   path
 
-let run_cli exe args =
+let run_cli ?(cont_move_disable = false) exe args =
   let out_path = Filename.temp_file "cbl77_" ".out" in
   Fun.protect
     ~finally:(fun () -> try Sys.remove out_path with Sys_error _ -> ())
     (fun () ->
       let cmd =
-        String.concat " "
-          (Filename.quote exe :: List.map Filename.quote args
-         @ [ ">"; Filename.quote out_path; "2>&1" ])
+        (if cont_move_disable then "CABOL_DEBUG_CONT_MOVE_DISABLE=1 " else "")
+        ^ String.concat " "
+            (Filename.quote exe :: List.map Filename.quote args
+           @ [ ">"; Filename.quote out_path; "2>&1" ])
       in
       let status = Sys.command cmd in
       (status, read_file out_path))
 
-let cli_compile exe opt source =
+let cli_compile ?cont_move_disable exe opt source =
   let path = write_temp_cabol ~label:"cbl77" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -513,7 +514,7 @@ let cli_compile exe opt source =
             | None -> [ "compile"; path; "-o"; uplc_path ]
             | Some o -> [ "compile"; path; "-O"; o; "-o"; uplc_path ]
           in
-          let status, out = run_cli exe args in
+          let status, out = run_cli ?cont_move_disable exe args in
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
 
@@ -1735,10 +1736,21 @@ let test_r4_singleparent_term _ =
         [ "SET IS-Y TO TRUE."; "IF IS-Y ACCEPT ELSE REJECT END-IF." ]
   in
   let uplc = compile_both ~label:"c77-r4-singleparent" source in
+  (* Historical byte-pin replay only: the single-use continuation
+     move (lane 86) changed -O1 bytes after the golden above was
+     recorded, so the digest comparison replays through the CLI with
+     that move disabled (scoped to this child process). The normal
+     unswitched compile above/below stays the production check. *)
+  let exe = require_cli () in
+  let st_hist, hist_uplc =
+    cli_compile ~cont_move_disable:true exe (Some "1") source
+  in
+  assert_equal ~msg:"c77-r4-singleparent historical replay status" 0 st_hist;
+  Ref_exe.check_replay_flat uplc hist_uplc;
   assert_equal ~msg:"c77-r4-singleparent -O1 term pin"
     ~printer:(fun x -> x)
     r4_singleparent_golden
-    (Digest.to_hex (Digest.string uplc));
+    (Digest.to_hex (Digest.string hist_uplc));
   check_accept_cli ~label:"c77-r4-singleparent" uplc
 
 (* C2 SET: with G.N = 0, SET FIRST-READY writes the FIRST parent
