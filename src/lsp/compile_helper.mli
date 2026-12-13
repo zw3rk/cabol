@@ -41,6 +41,9 @@ type midnight_ok = {
 type error =
   | Parse_error of Cabol_parser.Parse.parse_error
   | Target_error of string
+  (** Lowering-stage failure ([Cabol_cir.lower_program] diagnostics).
+      The constructor name and its ["cps"] machine stage are retained
+      for LSP clients; the payload is the Cardano-IR lowering text. *)
   | Cps_error of string
   | Codegen_error of string
 

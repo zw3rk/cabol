@@ -99,7 +99,7 @@ let validate_semantics (prog : Ast.program) : Diagnostic.t list =
   
   (* Check that the procedure division has at least one paragraph.
      We do NOT require the entry paragraph to be named "MAIN" — the
-     CPS transform treats the FIRST paragraph as the entry point
+     lowering treats the FIRST paragraph as the entry point
      regardless of name, and contracts in this repo use MAIN-LOGIC,
      VALIDATE-MINING, etc. The earlier "MAIN literal required"
      check produced a false-positive on every well-formed
@@ -137,8 +137,7 @@ let diagnostic_of_type_warning (w : Cabol_validation.Type_checker.warning) =
     ~message:w.w_message
 
 (* Whole-document fallback range when a downstream stage produces an
-   error without a precise loc (CPS transform exceptions, CPS
-   free-variable bugs, UPLC structural issues). Lands the diagnostic
+   error without a precise loc. Lands the diagnostic
    on line 1 col 0 — visible in the gutter without competing with
    line-precise diagnostics. *)
 let document_range () =
@@ -152,6 +151,33 @@ let document_diagnostic ~severity ~source message =
     ~severity
     ~source
     ~message
+
+(* Translate a backend [Diagnostic.t] (Cardano-IR lowering/validation)
+   into an LSP diagnostic at its primary location, keeping the code. *)
+let diagnostic_of_backend_diag (d : Cabol_backend.Diagnostic.t) =
+  let severity =
+    match d.Cabol_backend.Diagnostic.severity with
+    | Cabol_backend.Diagnostic.Error -> DiagnosticSeverity.Error
+    | Cabol_backend.Diagnostic.Warning -> DiagnosticSeverity.Warning
+    | Cabol_backend.Diagnostic.Info -> DiagnosticSeverity.Information
+    | Cabol_backend.Diagnostic.Hint -> DiagnosticSeverity.Hint
+  in
+  let range =
+    match d.Cabol_backend.Diagnostic.primary with
+    | Some (loc : Cabol_backend.Diagnostic.loc) ->
+        Lsp_protocol.ast_loc_to_range
+          {
+            Ast.filename = loc.filename;
+            line_start = loc.line_start;
+            line_end = loc.line_end;
+            col_start = loc.col_start;
+            col_end = loc.col_end;
+          }
+    | None -> document_range ()
+  in
+  Diagnostic.create () ~range ~severity ~source:"cabol"
+    ~code:(`String d.Cabol_backend.Diagnostic.code)
+    ~message:d.Cabol_backend.Diagnostic.message
 
 (* Run the same validator chain that cabol.ml runs at compile time.
    Single parse — the result is reused for every downstream stage.
@@ -208,132 +234,29 @@ let analyze_document ~filename content =
              with e ->
                stage_failed := true;
                diags := !diags @ [ internal "type-check" e ]);
-            (* The documented fail-fast contract: the CPS stage is skipped
-               whenever the type stage produced any diagnostic (restored —
-               the H8 rewrite accidentally dropped it and the CPS stage
-               duplicated the type stage's report). *)
+            (* The documented fail-fast contract: the lowering stage is
+               skipped whenever an earlier stage produced any error. *)
             if not !stage_failed
                && not (List.exists
                          (fun (d : Lsp.Types.Diagnostic.t) ->
                            d.severity = Some DiagnosticSeverity.Error)
                          !diags)
             then
-              (* CPS transform: parity for "Unsupported pattern" errors
-                 we raise from transform_validate (INSPECT TALLYING
-                 guard etc.). No loc available, so attach to document
-                 head. *)
+              (* Cardano-IR lowering: [Cabol_cir.lower_program] validates
+                 the IR internally and returns located backend
+                 diagnostics (e.g. [CBL-CIR-FALLBACK] for constructs the
+                 new route refuses), ranged at their primary spans. *)
               try
-                let cps_prog = Cabol_cps.Transform.transform_program prog in
-                (* CPS well-formedness. *)
-                let check = Cabol_cps.Cps_validator.validate_program cps_prog in
-                diags :=
-                  !diags
-                  @ List.map
-                      (fun err ->
-                        document_diagnostic
-                          ~severity:DiagnosticSeverity.Error
-                          ~source:"cabol-cps"
-                          (Cabol_cps.Cps_validator.string_of_issue err))
-                      check.errors
-              with
-              (* Merged CBL-57/CBL-61/CBL-62/CBL-63/64/65: one mechanism
-                 ranges every located transform error at its own
-                 location (no double wrap — each constructor carries
-                 exactly one span). CBL-57, CBL-61 and CBL-63/64/65
-                 keep their registered code and bare message; CBL-62
-                 (and any other located error) keeps the CLI text shape
-                 with the operand span as its range; unlocated errors
-                 keep the whole-document fallback. *)
-              | Cabol_cps.Transform_error.Error err -> (
-                  match err with
-                  | Cabol_cps.Transform_error.LinkageWrite (loc, message) ->
-                      (* CBL-57: the transform carries the written
-                         operand's location — surface it as a ranged
-                         diagnostic with the registered code, the same
-                         shape the validator used to produce. *)
-                      diags :=
-                        !diags
-                        @ [
-                              Diagnostic.create ()
-                                ~range:(Lsp_protocol.ast_loc_to_range loc)
-                                ~severity:DiagnosticSeverity.Error
-                                ~source:"cabol"
-                                ~code:(`String "CBL-57")
-                                ~message;
-                            ]
-                  | Cabol_cps.Transform_error.DuplicateWsLinkage pairs ->
-                      (* CBL-61: the transform carries one (later
-                         declaration location, message) pair per
-                         clashing name — surface one ranged diagnostic
-                         per name with the registered code. *)
-                      diags :=
-                        !diags
-                        @ List.map
-                              (fun (loc, message) ->
-                                Diagnostic.create ()
-                                  ~range:(Lsp_protocol.ast_loc_to_range loc)
-                                  ~severity:DiagnosticSeverity.Error
-                                  ~source:"cabol"
-                                  ~code:(`String "CBL-61")
-                                  ~message)
-                              pairs
-                  | Cabol_cps.Transform_error.AmbiguousName (loc, message) ->
-                      (* CBL-77: the transform carries the ambiguous
-                         reference's location and the bare diagnostic
-                         body — surface it as a ranged diagnostic with
-                         the registered code, like CBL-57/CBL-61. *)
-                      diags :=
-                        !diags
-                        @ [
-                              Diagnostic.create ()
-                                ~range:(Lsp_protocol.ast_loc_to_range loc)
-                                ~severity:DiagnosticSeverity.Error
-                                ~source:"cabol"
-                                ~code:(`String "CBL-77")
-                                ~message;
-                            ]
-                  | Cabol_cps.Transform_error.Located (Some loc, _) ->
-                      (* CBL-62: the unsubscripted-table-field refusal
-                         carries the offending operand's span (falling
-                         back to the referencing statement's span) —
-                         range the diagnostic there. *)
-                      diags :=
-                        !diags
-                        @ [ Diagnostic.create ()
-                              ~range:(Lsp_protocol.ast_loc_to_range loc)
-                              ~severity:DiagnosticSeverity.Error
-                              ~source:"cabol-cps"
-                              ~message:
-                                ("CPS transformation error: "
-                                ^ Cabol_cps.Transform_error.to_string err)
-                          ]
-                  | Cabol_cps.Transform_error.StringRule (loc, code, message) ->
-                      (* Lane 31 (CBL-63/64/65): the transform carries
-                         the written operand's location and the rule
-                         code — surface it as a ranged diagnostic with
-                         the registered code, the same shape as
-                         CBL-57/CBL-61. *)
-                      diags :=
-                        !diags
-                        @ [
-                              Diagnostic.create ()
-                                ~range:(Lsp_protocol.ast_loc_to_range loc)
-                                ~severity:DiagnosticSeverity.Error
-                                ~source:"cabol"
-                                ~code:(`String code)
-                                ~message;
-                            ]
-                  | _ ->
-                      diags :=
-                        !diags
-                        @ [ document_diagnostic
-                              ~severity:DiagnosticSeverity.Error
-                              ~source:"cabol-cps"
-                              ("CPS transformation error: "
-                              ^ Cabol_cps.Transform_error.to_string err) ]
-                  )
-              | e ->
-                  diags := !diags @ [ internal "CPS" e ]);
+                (match
+                   Cabol_cir.lower_program ~source_path:filename prog
+                 with
+                | Ok _ -> ()
+                | Error diags' ->
+                    diags :=
+                      !diags
+                      @ List.map diagnostic_of_backend_diag diags')
+              with e ->
+                diags := !diags @ [ internal "CIR lowering" e ]);
           (Some prog, !diags)
         with e ->
           (* Nothing may erase what earlier stages produced — not even a

@@ -102,10 +102,10 @@ let fortuna_compiles _ =
 
 let inspect_all_occurs_leaf_cps_error _ =
   (* This fixture deliberately uses INSPECT TALLYING ... FOR ALL on
-     a non-FIELD-INDEX'd OCCURS-leaf (INPUT-REF), which the CPS
-     transform guards against. Assert the machine surface: the Cps_error
-     variant and the errors[] JSON stage/null machine fields — never
-     prose scraping. *)
+     a non-FIELD-INDEX'd OCCURS-leaf (INPUT-REF), which the Cardano-IR
+     lowering refuses. Assert the machine surface: the retained
+     Cps_error variant (lowering stage) and the errors[] JSON
+     stage/null machine fields — never prose scraping. *)
   match compile "test/lsp/fixtures/inspect_all_occurs_leaf.cabol" with
   | Ok _ -> assert_failure "occurs-leaf INSPECT should fail with CPS error"
   | Error (Cabol_lsp.Compile_helper.Cps_error msg) ->

@@ -285,12 +285,12 @@ let field_index_hints (prog : Ast.program) range =
 
 (* ── Encoding hints at level-01 binders ─────────────────────────── *)
 
-(** The CPS pipeline classifies every top-level identifier as
+(** The lowering classifies every top-level identifier as
     either [PlutusData] (the ScriptContext 01 and its Constr-field
     groups — the V3 preamble destructures them out of [ctx]) or
     [ChurchEncoded] (WS level-01 names — initialised inline as
     nested pairs). The rule is fully determined by the data
-    division, so we don't need to run the CPS transform to surface
+    division, so we don't need to run the lowering to surface
     it. *)
 
 (** Hint emitted at the IDENTIFIER's loc. The level-01 IDENTIFIER

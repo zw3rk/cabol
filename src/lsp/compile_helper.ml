@@ -822,75 +822,75 @@ let compile_to_uplc ~filename content : (ok, error) result =
     if program.environment.node.compiler_target <> Cabol_common.Ast.CardanoUplcV3
     then Error (Target_error cardano_required_error)
     else begin
-      (* The shared compiler-state lock serializes AST-to-CPS reset/location
-         capture against the backend's UPLC/span/name reset and compilation. *)
+      (* Source-directive check policy (no CLI flags in the LSP). This is
+         the policy handed to the backend at the [~cabol_checks] site
+         below. *)
+      let policy =
+        Cabol_common.Check_policy.merge
+          ~cli:Cabol_common.Check_policy.empty_cli
+          ~source:program.environment.node.check_directives
+      in
       (try
-         let cps_prog, _ =
-           Cabol_cps.Transform.transform_program_with_locations program
-         in
-         let field_info =
-           Cabol_cps.Field_analysis.analyze_program program cps_prog
-         in
-         (* Match CLI declaration fallback; optimized node origins carry uses. *)
-         let decl_locs, _ =
-           Cabol_cps.Add_locations_enhanced.build_split_loc_map program
-         in
-         let source_map_locs : Cabol_backend.Backend_input.source_map_locs =
-           {
-             loc_map = decl_locs;
-             use_locs = [];
-             use_site_names = [];
-             output_file = filename ^ ".uplc";
-           }
-         in
-         let input : Cabol_backend.Backend_input.t =
-           {
-             program = cps_prog;
-             source_files = [ { path = filename; content = Some content } ];
-             field_strategy =
-               Cabol_backend.Backend_input.Cabol_fields field_info;
-             language_id = "cabol";
-             language_version = "0.0.0";
-             purpose = None;
-             source_map_locs = Some source_map_locs;
-           }
-         in
-         (* O1 + pretty map: LSP preview readability (legacy behaviour). *)
-         let base = Cabol_backend.Backend_config.default () in
-         let config : Cabol_backend.Backend_config.t =
-           {
-             base with
-             optimization = Cabol_common.Optimization_level.O1;
-             pretty = true;
-             validate_semantics = false;
-             emit_source_map = true;
-             language_id = "cabol";
-           }
-         in
-         let outcome =
-           Cabol_backend.Compile.compile_from_cps config input
-         in
-         match outcome.artifacts with
-         | None ->
-             let msg =
-               outcome.diagnostics
-               |> List.map Cabol_backend.Diagnostic.to_string
-               |> String.concat "; "
-             in
+         match Cabol_cir.lower_program ~source_path:filename program with
+         | Error diags ->
+             (* [Cps_error] is the retained machine-surface variant for
+                lowering-stage failures (stage string "cps" in
+                [error_to_machine_json]); the payload now carries the
+                Cardano-IR lowering diagnostics. *)
              Error
-               (Codegen_error
-                  (if msg = "" then "backend compile failed" else msg))
-         | Some artifacts -> (
-             match artifacts.source_map_v3 with
-             | Some sourcemap ->
-                 Ok { uplc = artifacts.uplc_text; sourcemap }
-             | None ->
-                 Error
-                   (Codegen_error
-                      "backend compile succeeded without source map"))
+               (Cps_error
+                  (diags
+                   |> List.map Cabol_backend.Diagnostic.to_string
+                   |> String.concat "\n"))
+         | Ok cir_program ->
+             (* O1 + pretty map: LSP preview readability. *)
+             let base = Cabol_backend.Backend_config.default () in
+             let config : Cabol_backend.Backend_config.t =
+               {
+                 base with
+                 optimization = Cabol_common.Optimization_level.O1;
+                 pretty = true;
+                 validate_semantics = false;
+                 emit_source_map = true;
+                 language_id = "cabol";
+               }
+             in
+             (* POLICY HANDOFF POINT: [~cabol_checks:policy] threads the
+                merged source-directive policy into
+                [Cardano_ir_lower.compile] (coordinator-added optional
+                argument; no valued script params in the LSP preview). *)
+             let outcome =
+               Cabol_backend.Cardano_ir_lower.compile
+                 ~requested_optimization:Cabol_common.Optimization_level.O1
+                 ~cabol_checks:policy config cir_program
+             in
+             (match outcome with
+              | Error diags ->
+                  Error
+                    (Codegen_error
+                       (diags
+                        |> List.map Cabol_backend.Diagnostic.to_string
+                        |> String.concat "\n"))
+              | Ok outcome -> (
+                  match outcome.artifacts with
+                  | None ->
+                      let msg =
+                        outcome.diagnostics
+                        |> List.map Cabol_backend.Diagnostic.to_string
+                        |> String.concat "; "
+                      in
+                      Error
+                        (Codegen_error
+                           (if msg = "" then "backend compile failed" else msg))
+                  | Some artifacts -> (
+                      match artifacts.source_map_v3 with
+                      | Some sourcemap ->
+                          Ok { uplc = artifacts.uplc_text; sourcemap }
+                      | None ->
+                          Error
+                            (Codegen_error
+                               "backend compile succeeded without source map"))))
        with
-       | Cabol_cps.Transform_error.Error err ->
-           Error (Cps_error (Cabol_cps.Transform_error.to_string err))
        | Failure msg -> Error (Codegen_error msg)
        | exn -> Error (Codegen_error (Printexc.to_string exn)))
     end

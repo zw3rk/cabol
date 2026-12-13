@@ -23,7 +23,7 @@
  (libraries
   cabol.parser
   cabol.common
-  cabol.cps
+  cabol.cir
   cabol.uplc
   cabol.backend
   cabol.validation
