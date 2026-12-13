@@ -101,13 +101,23 @@ lead on M1 does not extend to these larger maps.
 
 | Compiler | One foreign policy with 20 tokens, CPU / memory | 20 foreign policies with one token each, CPU / memory |
 |---|---:|---:|
-| CABOL O3 | 7,517,587 / 31,328 | 7,517,587 / 31,328 |
-| PasCard O3 | 32,993,116 / 172,340 | 43,492,953 / 235,648 |
-| AdaBasic O3 | 29,016,049 / 157,991 | 39,515,886 / 221,299 |
-| CardaLog O3 | 56,916,352 / 293,044 | 67,416,189 / 356,352 |
-| Karda O3 | 41,345,464 / 221,002 | 51,845,301 / 284,310 |
+| CABOL O3 | 7,237,330 / 30,564 | 7,237,330 / 30,564 |
+| PasCard O3 | 32,760,859 / 171,876 | 43,260,696 / 235,184 |
+| AdaBasic O3 | 28,783,792 / 157,527 | 39,283,629 / 220,835 |
+| CardaLog O3 | 56,684,095 / 292,580 | 67,183,932 / 355,888 |
+| Karda O3 | 41,113,207 / 220,538 | 51,613,044 / 283,846 |
 | Pebble | 16,138,018 / 36,623 | 19,788,488 / 37,041 |
 | Moist | 8,886,386 / 32,425 | 8,886,386 / 32,425 |
+
+Seven further cases per family build check which mint entries the source
+program reads. All use explicit wire order. A malformed inner map before
+or after the own policy fails in each full fold. CABOL only reads the
+first matching policy. With a wrong own quantity and malformed later map,
+CABOL reaches its explicit rejection while all four folds fail on the map.
+CardaLog projects the token name and quantity even on foreign rows. The
+other programs leave both unread. Every build rejects a duplicate own
+token. Only CABOL accepts a repeated policy with a valid first entry.
+The checker distinguishes explicit rejections from evaluator faults.
 
 To rerun the probes, use the family output directories
 above, the benchmark output containing `pebble-*.uplc` and the prebuilt

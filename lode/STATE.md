@@ -91,11 +91,12 @@ through Cardano IR without fallback. The integrated comparison against
 benchmark cases). The separate two-leaf CU-229 comparison agreed on 34
 outcomes. The release debug-environment audit passed.
 
-The timed compilation sweep in `make test-cabol-cir` starts larger
-archived inputs first. It uses four archive workers by default and
-reports results in source order. Running it alongside the corpus
-comparison took 596.95 seconds of the 600-second allowance on the
-development host. Run the two checks sequentially on busy machines.
+The strict decoder build passed the checks in `make test-cabol-cir`
+in stages. The archive differential sweep hit its 600-second limit
+with four workers and again with three. With
+`CABOL_CIR_ARCHIVE_JOBS=5 CABOL_PHASE_TIMINGS=1` the same sweep
+passed in 364.41 seconds. Host load varied across runs. The default
+remains four workers.
 
 All 155 O3 corpus scripts passed the 16,384-byte Flat size check.
 Transaction overhead is additional. O1 scripts have separate runtime
@@ -104,10 +105,11 @@ comparisons and no such size limit.
 The V3 benchmark auction is separate from CU-005. On A1-first-bid at
 O3, the archived build used 2,798 Flat bytes, 57,041,045 CPU and
 169,336 memory. Unified Cardano IR initially used 2,190 bytes,
-42,693,276 CPU and 171,746 memory. Wave 4e uses 1,855 bytes,
-34,967,448 CPU and 126,481 memory, within the 2,798-byte and 45M CPU
+42,693,276 CPU and 171,746 memory. Wave 4e uses 1,838 bytes,
+34,212,818 CPU and 123,893 memory, within the 2,798-byte and 45M CPU
 limits. The profiler and pinned evaluator agreed exactly. The profiler
-resolved 246 of 247 scopes through the map.
+resolved 247 of 248 scopes through the map. Only the unnamed
+`<top>` scope had no source span.
 
 All 86 source-map checks and 97 UPLC goldens passed. The golden runner
 skipped 18 entries without matching source files. The targeted
@@ -119,36 +121,71 @@ green run of the full multi-language test tree.
 
 The [before and after tables](../comparison/v3-bench/results/wave4e/REPORT.md)
 cover all four workloads. Each of the five compilers matched all 62
-verdicts at O1 and O3. Across the 20 O3 builds, Flat size fell 15.3–47.0%,
-CPU fell 18.1–57.6%, memory fell 18.8–50.4% and fee scores fell
-16.3–47.4% against the unified baseline. CPU, memory and fee use the
+verdicts at O1 and O3. Across the 20 O3 builds, Flat size fell 16.1–49.9%,
+CPU fell 19.9–59.0%, memory fell 19.5–51.1% and fee scores fell
+17.2–48.4% against the unified baseline. CPU, memory and fee use the
 first accepting scenario for each workload. At O1, CABOL vesting
-grew from 1,299 to 1,311 bytes and its fee score rose
-from 68,092 to 68,489 lovelace. Its execution costs fell. O1 keeps the
+grew from 1,299 to 1,309 bytes and its fee score rose
+from 68,092 to 68,379 lovelace. Its execution costs fell. O1 keeps the
 source-map pipeline and the existing depth rescue.
 
 The [12-compiler comparison](../comparison/v3-bench/results/wave4e/COMPARISON.md)
 uses the seven external compilers' 434 matching verdicts on the same
-vectors. Across the 20 O3 builds, the family matched or beat the better
-of Pebble and Moist on CPU in 19 cases, memory in three, Flat size in two
-and fees in three. CABOL auction remains the CPU exception. Its four
+vectors. Counts below show how many of the 20 O3 builds matched or beat
+both Pebble and Moist on each metric.
+
+| Round | Flat | CPU | Memory | Fee |
+|---|---:|---:|---:|---:|
+| Mint folds | 2 | 19 | 3 | 3 |
+| Strict decoders | 6 | 19 | 9 | 8 |
+
+CABOL auction remains the CPU exception. A1 used
+34,212,818 CPU versus Pebble’s 35,236,434 and Moist’s 30,614,725. Its four
 `equalsData` calls consumed 6,129,539 CPU and its two `unValueData` calls
 consumed 1,728,956 CPU on A1. At O1 no build matched both references
 on any metric. The comparison keeps exact constructor, byte-width and
 rejection checks.
 
-The [dashboard](../docs/benchmark-dashboard.html) separates the first
-Wave 4e run (`4bd2b96d1`) from the mint optimization (`76016699d`).
-Only minting changed at either level. These are the O3 results for
-`M1-mint-one` before and after this last step.
+The [dashboard](../docs/benchmark-dashboard.html) keeps both the mint
+fold run (`76016699d`) and the strict decoder run (`8efdf9a25`).
+All 40 builds got smaller at lower execution cost. None of the 140
+accepting cases increased CPU or memory. The ranges below compare the
+two rounds directly over 20 builds per level. The largest percentage
+savings at O3 were in PasCard escrow on all four metrics. Its escrow
+fee was the lowest among all 12 compilers.
+
+| Level | Flat reduction | CPU reduction | Memory reduction | Fee reduction |
+|---|---:|---:|---:|---:|
+| O3 | 0.37–10.61% | 1.85–17.20% | 0.87–12.29% | 0.46–10.87% |
+| O1 | 0.13–4.04% | 0.34–4.84% | 0.16–4.20% | 0.15–4.03% |
+
+#### Escrow at O3
 
 | Compiler | Flat bytes | CPU | Memory | Fee in lovelace |
 |---|---:|---:|---:|---:|
-| CABOL | 422 → 359 | 9,921,540 → 7,517,587 | 37,585 → 31,328 | 21,716 → 18,410 |
-| PasCard | 430 → 344 | 9,744,866 → 6,636,393 | 43,420 → 33,268 | 22,392 → 17,798 |
-| AdaBasic | 463 → 386 | 9,335,561 → 6,790,826 | 43,099 → 33,779 | 23,796 → 19,687 |
-| CardaLog | 473 → 360 | 10,999,348 → 7,228,849 | 48,864 → 36,412 | 24,689 → 18,726 |
-| Karda | 460 → 331 | 10,483,901 → 6,727,641 | 47,027 → 33,910 | 23,973 → 17,270 |
+| CABOL | 390 → 368 | 9,853,841 → 8,966,659 | 39,641 → 36,908 | 20,422 → 19,232 |
+| PasCard | 396 → 354 | 8,903,834 → 7,372,275 | 40,663 → 35,665 | 20,676 → 18,429 |
+| AdaBasic | 400 → 362 | 9,095,834 → 7,752,324 | 41,863 → 37,566 | 20,935 → 18,919 |
+| CardaLog | 443 → 406 | 9,353,091 → 8,009,581 | 42,366 → 38,069 | 22,875 → 20,902 |
+| Karda | 406 → 369 | 9,095,834 → 7,752,324 | 41,863 → 37,566 | 21,199 → 19,227 |
+
+The O3 cost traces reconciled with the evaluator in all 20 cases
+in both rounds. For PasCard E1, context decoding fell from 2,224,297 to
+1,944,040 CPU and from 10,424 to 9,660 memory. The profiler attributed
+the remaining reduction to value handling (6,535,437 to 5,284,135 CPU
+and 29,239 to 25,005 memory). The profiler classifies scopes by name,
+so the region split is an estimate.
+
+#### Shared lowering and validation
+
+Transaction field selection uses a single cons match to obtain each
+field and suffix. A single immediately unwrapped list keeps its direct
+head projection, saving one byte and 68 memory units on the signature
+and output guard probes. An adjacent variant dispatch can reuse the
+tag and exact spine from a strict guard. Its payload decoder runs only
+after validation. Proven Boolean decoder results can branch directly.
+The prelude groups independent closed definitions, including partial
+builtin applications, in evaluation order. Empty Data lists are literals.
 
 Map counts and matched byte-key lookups now avoid intermediate lists
 or option constructors. Mint folds capture each policy once and pass
@@ -156,7 +193,7 @@ raw fields to the step while preserving duplicates, reverse traversal,
 indexes and eager inner-map validation. Debug labels and unique searches
 retain the list representation. A single loop saved 2–3 more bytes but
 increased cost on a 20-token map. The selected nested walks reduced
-PasCard CPU on that probe from 70,336,576 to 32,993,116. Four programs
+PasCard CPU on that probe from 70,336,576 to 32,760,859. Four programs
 still visit all foreign entries. See the [larger map probes](../comparison/v3-bench/README.md#validation-outside-the-scored-vectors).
 
 All five O3 auctions group independent builtin bindings in a single
@@ -170,7 +207,7 @@ reach its error term.
 
 Output and resolved-input quantity reads use PV11 `unValueData` and
 `lookupCoin`. Noncanonical maps fail closed on these reads. User maps
-and mint retain first-match semantics. For the benchmark, the context
+and scoped mint lookups retain first-match semantics. For the benchmark, the context
 builder omits zero balances in TxOut values. The before and after
 rows and the seven reference rows use this same encoding. The archived
 ecosystem snapshot retains its original inputs. In CU-167 the source
@@ -179,21 +216,47 @@ the first entry. AdaBasic, PasCard and Karda record the difference
 when PV11 rejects that value. Separate user-map probes check both
 orders of duplicate keys.
 
+#### Regression and corpus checks
+
 The [unscored probes](../comparison/v3-bench/README.md#validation-outside-the-scored-vectors)
 show why the rankings need context. All five compilers at both levels
 rejected wrong tags and extra fields in the vesting context and datum.
 Both references accepted all four mutations. These probes do not
-quantify the cost of the extra checks.
+quantify the cost of the extra checks. All 214 probe expectations
+matched, including the different behavior on malformed mint entries.
 
-The final build passed `make test-cabol-cir`, the release debug-environment
-audit, the family and backend tests and the live corpus checks for
-PasCard, AdaBasic, CardaLog and Karda (155 units each). The CABOL corpus
-recheck compared 310 generated scripts with the preceding run. It reused
-results for byte-identical scripts with unchanged inputs and reran both
-levels for all 15 changed units. The replay matched 1,004 corpus and
-124 benchmark verdicts. Combined coverage remains 9,310 corpus outcomes.
-A passing corpus check includes verification of recorded differences
-and refusals.
+The family and backend suites passed, as did 286 CALL, 3,245 operand
+matrix and 544 group MOVE tests. The live corpus checks passed for
+PasCard, AdaBasic, CardaLog and Karda (155 units each). A passing
+check includes verification of recorded differences and refusals.
+
+The full CABOL replay
+matched 9,310 corpus and 124 benchmark outcomes. After retaining the
+direct projection for single lists, 302 of 310 corpus scripts were
+byte-identical. Both levels of the four changed units (CU-087, CU-152,
+CU-167 and CU-232) matched all 114 outcomes on replay. All 124 benchmark
+outcomes matched again. The 155 final default builds were below
+16,384 bytes, with CU-062 largest at 14,821 bytes.
+
+#### Corpus size limits
+
+The CABOL gate checks default/O3 Flat size. A separate O3 scan of
+the sibling compilers measured 565 compiled units under their corpus
+parameters, including all eight CardaLog CU-111 deployments. Another
+55 units had recorded refusals. Of the compiled units, 558 were below
+16,384 bytes. Seven exceeded the limit in both rounds. The table uses
+the same deployment parameters on each side and counts the raw Flat
+bytes emitted by `pluc --echo --output-format flat`.
+
+| Compiler | Unit | Mint folds | Strict decoders |
+|---|---|---:|---:|
+| PasCard | CU-059 Charli3 pull oracle | 16,518 | 16,426 |
+| Karda | CU-128 MuesliSwap pools | 21,815 | 21,477 |
+| Karda | CU-165 SundaeSwap | 17,532 | 17,215 |
+| CardaLog | CU-171 Contract for difference | 55,316 | 42,073 |
+| CardaLog | CU-174 Escrow with collateral | 19,023 | 17,258 |
+| CardaLog | CU-175 Guaranteed coupon bond | 20,154 | 17,354 |
+| CardaLog | CU-176 Contract for difference with oracle | 72,761 | 53,975 |
 
 ## Earlier snapshot (2026-08-23)
 
