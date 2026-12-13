@@ -119,8 +119,11 @@ green run of the full multi-language test tree.
 
 The [before and after tables](../comparison/v3-bench/results/wave4e/REPORT.md)
 cover all four workloads. Each of the five compilers matched all 62
-verdicts at O1 and O3. Every O3 cell improved on all four measures. At
-O1, CABOL vesting grew from 1,299 to 1,311 bytes and its fee score rose
+verdicts at O1 and O3. Across the 20 O3 builds, Flat size fell 11.3–44.8%,
+CPU fell 18.1–42.4%, memory fell 18.0–38.8% and fee scores fell
+12.2–43.1% against the unified baseline. CPU, memory and fee use the
+first accepting scenario for each workload. At O1, CABOL vesting
+grew from 1,299 to 1,311 bytes and its fee score rose
 from 68,092 to 68,489 lovelace. Its execution costs fell. O1 keeps the
 source-map pipeline and the existing depth rescue.
 
@@ -153,6 +156,21 @@ oracle accepts duplicate currency keys on a resolved input by taking
 the first entry. AdaBasic, PasCard and Karda record the difference
 when PV11 rejects that value. Separate user-map probes check both
 orders of duplicate keys.
+
+The [unscored probes](../comparison/v3-bench/README.md#validation-outside-the-scored-vectors)
+show why the rankings need context. All five compilers at both levels
+rejected wrong tags and extra fields in the vesting context and datum.
+Both references accepted all four mutations. These probes do not
+quantify the cost of the extra checks.
+
+The final build passed `make test-cabol-cir`, the release debug-environment
+audit, the family and backend tests and the live corpus checks for
+PasCard, AdaBasic, CardaLog and Karda (155 units each). The CABOL corpus
+recheck compared 310 generated scripts with the preceding run. It reused
+results for byte-identical scripts with unchanged inputs and reran both
+levels for the two changed units and four corrected batteries. The
+combined coverage remains 9,310 corpus outcomes. A passing corpus check
+includes verification of recorded differences and refusals.
 
 ## Earlier snapshot (2026-08-23)
 
