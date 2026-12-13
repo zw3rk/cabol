@@ -10,13 +10,8 @@
     optimize → structural post-opt → optional semantic validate →
     print → optional source maps → artifacts → release mutex.
 
-    Concurrent safety (interim): name/span counters are still
-    process-global. [compile_from_cps] and
-    [Transform.transform_program_with_locations] use the same process-wide
-    lock, so a backend reset cannot interleave with a source transform or
-    another backend compile. True per-call supplies are not yet implemented;
-    see
-    [lode/language-family/m2/glm-wave3/NAME-SUPPLY-IMPL.md]. *)
+    The backend serializes access to shared name and span counters
+    during [compile_from_cps]. CABOL's IR name supply has its own lock. *)
 
 type compile_outcome = {
   artifacts : Backend_artifacts.t option;

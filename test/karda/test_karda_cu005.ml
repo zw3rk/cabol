@@ -424,7 +424,7 @@ let count_nodes pred (e : IR.expr) : int =
     if pred e then incr n;
     match e with
     | IR.EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
-    | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptInfo _ | EScriptSubject _
+    | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptContext _ | EScriptInfo _ | EScriptSubject _
     | EScriptInfoArg _ | ETxFee _ | ETxId _ | ETxCerts _ | ETxVotes _
     | ETxProposals _ | ETxMintData _ | ETxInputs _ | ETxRefInputs _
     | ETxOutputs _ | ETxWithdrawals _ | ETxSignatories _ | ETxRedeemers _

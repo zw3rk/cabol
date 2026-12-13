@@ -282,7 +282,7 @@ let expr_projects_on x e =
       match e with
       | IR.EVar _ | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _
       | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
-      | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+      | IR.EScriptContext _ | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
       | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
       | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
       | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
@@ -383,7 +383,7 @@ let expr_mentions_var x e =
       | IR.EVar (y, _) -> y = x
       | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _
       | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
-      | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+      | IR.EScriptContext _ | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
       | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
       | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
       | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
@@ -678,7 +678,7 @@ let rec rep_of_expr cx env e =
     | IR.EOwnTxOutRef _ -> Rep_data
     | IR.EOwnScriptHash _ -> Rep_native
     | IR.EDatum (t, _) | IR.ERedeemer (t, _) -> rep_of_decoded_ty t
-    | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ -> Rep_data
+    | IR.EScriptContext _ | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ -> Rep_data
     | IR.ETxFee _ | IR.ETxId _ -> Rep_native
     | IR.ETxDatumLookup _ | IR.ETxRedeemerLookup _ -> Rep_data
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _ ->
@@ -875,6 +875,7 @@ let rec mark_expr nd e =
       nd.n_scriptinfo <- true;
       nd.n_datum <- true
   | IR.ERedeemer _ -> nd.n_redeemer <- true
+  | IR.EScriptContext _ -> ()
   | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ -> nd.n_scriptinfo <- true
   | IR.ETxFee _ -> nd.n_fee <- true
   | IR.ETxId _ -> nd.n_txid <- true
@@ -1074,6 +1075,7 @@ let scan_expr ?purpose penv e =
     | IR.EScriptSubject _ -> one (sub []) [ "cir_subject" ]
     | IR.EScriptInfoArg (IR.SISpendingDatum, _) when purpose = Some SC.Spending ->
         one (sub []) [ "cir_si_fields" ]
+    | IR.EScriptContext _ -> one (sub []) [ "cir_ctx" ]
     | IR.EScriptInfo _ | IR.EScriptInfoArg _ -> one (sub []) [ "cir_scriptinfo" ]
     | IR.ETxFee _ -> one (sub []) [ "cir_tx_3" ]
     | IR.ETxId _ -> one (sub []) [ "cir_tx_11" ]
@@ -1186,7 +1188,7 @@ let rec walk_reps cx env e visit =
   match e with
   | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
   | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
-  | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+  | IR.EScriptContext _ | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
   | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
   | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
   | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
@@ -1548,7 +1550,7 @@ let compute_rt_needs prog =
     match e with
     | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
     | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
-    | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+    | IR.EScriptContext _ | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
     | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
     | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
@@ -5652,7 +5654,7 @@ let arm_needs prog body =
     | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ -> ownref := true
     | IR.EDatum _ -> datum := true
     | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
-    | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+    | IR.EScriptContext _ | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
     | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
     | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _
@@ -6999,6 +7001,7 @@ let rec lower_expr cx env e k =
   | IR.EOwnScriptHash _ -> lower_own_script_hash cx sp k
   | IR.EDatum (ty, _) -> decode_as cx sp ty "cir_datum_raw" k
   | IR.ERedeemer (ty, _) -> decode_as cx sp ty "cir_redeemer_raw" k
+  | IR.EScriptContext _ -> B.cont_app sp k [ B.var sp "cir_ctx" ]
   | IR.EScriptInfo _ -> B.cont_app sp k [ B.var sp "cir_scriptinfo" ]
   | IR.EScriptSubject _ -> B.cont_app sp k [ B.var sp "cir_subject" ]
   | IR.EScriptInfoArg (a, _) -> lower_scriptinfo_arg cx sp a k
@@ -7117,7 +7120,7 @@ let collect_binders prog =
     match e with
     | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
     | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
-    | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+    | IR.EScriptContext _ | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
     | IR.ETxCerts _ | IR.ETxVotes _ | IR.ETxProposals _ | IR.ETxMintData _
     | IR.ETxInputs _ | IR.ETxRefInputs _ | IR.ETxOutputs _
     | IR.ETxWithdrawals _ | IR.ETxSignatories _ | IR.ETxRedeemers _

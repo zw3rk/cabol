@@ -3962,8 +3962,8 @@ let factor_recursive_set_from_facts facts core =
     (lam x [f (lam v [x x v])])])], alpha-equivalence identified by
     [is_z_combinator] and never by a binder name. Every recursion in
     all five frontends routes through CPS [VBuiltin "fix"], lowered
-    at [codegen_textual.ml:224] (CABOL via [cps/transform_v3_helpers.ml]
-    and [cps/transform_expr.ml], Karda via [karda/locked_emit.ml],
+    by [codegen_textual.ml] (CABOL via [backend/cardano_ir_lower.ml],
+    Karda via [karda/locked_emit.ml],
     [karda/value_view.ml] and [karda/array_core.ml], AdaBasic via
     [adabasic/residual.ml], CardaLog via [cardalog/fc03_fixture_cps.ml]
     and siblings, PasCard via [pascard/value_predicates.ml],

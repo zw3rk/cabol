@@ -607,12 +607,8 @@ type builtin_spec = {
   result : result_kind;
   params : string option;
 }
-(** Parameter description carried over from the lowering's own arity
-    message (Cabol_cps.Transform_expr): the early TYPE007 arity check
-    fires first through [Transform.transform_program]'s
-    [check_program] guard, so the description lives here too and the
-    early diagnostic loses no information. [None] renders no
-    parenthetical. *)
+(** Preserve the builtin parameter description in early TYPE007 arity
+    diagnostics. [None] omits the parenthetical. *)
 
 let b1 k r : builtin_spec =
   { arity = Fixed 1; kinds = [ k ]; result = r; params = None }

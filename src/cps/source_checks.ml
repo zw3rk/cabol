@@ -1350,9 +1350,7 @@ let refuse_script_param_writes params proc_div =
              Fix round, R4-P1 review finding 2. *)
           if is_param tallying then refuse loc tallying
       | InspectReplacingStmt { target; _ } ->
-          (* INSPECT … REPLACING rebinds the target through the
-             fix-combinator result (TLet target_var,
-             transform_validate.ml). Fix round, R4-P1 review finding 2. *)
+          (* INSPECT … REPLACING writes the target. *)
           if is_param target then refuse loc target
       | CallStmt { returning; _ } ->
           (* CALL … RETURNING rebinds the receiving identifier

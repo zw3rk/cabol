@@ -2620,6 +2620,47 @@ let txinfo_deep_value (ctx : ctx) (sp : IR.span) (loc : Ast.loc)
   | Some (grp :: _), _ :: tail -> record_field grp tail
   | _ -> None
 
+(* Datum views preserve the on-chain position of every field. Compare
+   physical layouts independently of source names, then translate each
+   requested child by its position, including intervening FILLERs. *)
+let rec same_layout ~root (a : data_description) (b : data_description) =
+  let fields = Linkage_role.groups in
+  let xs = fields a.subordinates and ys = fields b.subordinates in
+  a.picture = b.picture && a.usage = b.usage &&
+  Option.map fst a.occurs = Option.map fst b.occurs &&
+  a.occurs_dynamic = b.occurs_dynamic && a.optional_item = b.optional_item &&
+  a.map_of = b.map_of && Option.map fst a.tag = Option.map fst b.tag &&
+  a.declared_type = b.declared_type && a.field_index = b.field_index &&
+  (root || Option.map upper a.redefines = Option.map upper b.redefines) &&
+  List.length xs = List.length ys && List.for_all2 (same_layout ~root:false) xs ys
+
+let check_alias_layout loc alias base =
+  if not (same_layout ~root:true alias base) then
+    Cabol_cps.Transform_error.raise_located (Some loc) (Printf.sprintf
+      "error: REDEFINES alias %s of datum group %s has a different layout. Declare the same fields in the same order."
+      alias.name base.name)
+
+let datum_storage_path ctx loc path =
+  let rec translate (a : data_description) (b : data_description) = function
+    | [] -> []
+    | seg :: rest ->
+        let children = Linkage_role.groups in
+        let pairs = List.combine (children a.subordinates) (children b.subordinates) in
+        match List.find_opt (fun ((d : data_description), _) -> same_name d.name seg) pairs with
+        | None -> fallback loc ("unknown REDEFINES field " ^ seg)
+        | Some (x,y) -> y.name :: translate x y rest
+  in
+  match path, ctx.pieces.script_info, ctx.datum_desc with
+  | si :: name :: rest, Some root, Some base when same_name si root ->
+      let children = Linkage_role.si_child_descs ctx.prog.data.node.linkage_records ctx.pieces in
+      (match List.find_opt (fun (d : data_description) -> same_name d.name name &&
+          Option.fold ~none:false ~some:(same_name base.name) d.redefines) children with
+       | Some alias ->
+           check_alias_layout loc alias base;
+           si :: base.name :: translate alias base rest
+       | None -> path)
+  | _ -> path
+
 let linkage_value ~qualified ~subs (env : env) (path : string list)
     (desc : data_description) (loc : Ast.loc) : oval * IR.expr list =
   let ctx = env.ctx in
@@ -2671,6 +2712,7 @@ let linkage_value ~qualified ~subs (env : env) (path : string list)
   match selected with
   | Some oval -> oval
   | None -> (
+  let path = datum_storage_path ctx loc path in
   match seg_index path ctx.pieces.datum with
   | Some i ->
       let rel = drop_n (i + 1) path in
@@ -3098,6 +3140,8 @@ let ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
             { oexpr = IR.EScriptInfoArg (IR.SICertIndex, sp); oty = IR.TInt; oscale = 0 }
           else if up = "CURRENT-PROPOSAL-INDEX" then
             { oexpr = IR.EScriptInfoArg (IR.SIProposalIndex, sp); oty = IR.TInt; oscale = 0 }
+          else if Option.fold ~none:false ~some:(same_name name) ctx.pieces.context then
+            { oexpr = IR.EScriptContext sp; oty = IR.TOpaqueData; oscale = 0 }
           else if up = "CURRENT-SPENDING-UTXO" then
             (* Spending ScriptInfo field 0: the genuine TxOutRef
                [Constr 0 [TxId bytes, index int]] of the input being
@@ -9324,8 +9368,7 @@ let desc_leaf_names (d : data_description) : string list =
 let reads_any (names : string list) (reads : string list) : bool =
   List.exists (fun n -> List.mem n reads) names
 
-(* Legacy selected-reference-input walk (transform.ml
-   [bind_reference_input_lookup]): scan [txInfo.reference_inputs] in
+(* For selected reference inputs, scan [txInfo.reference_inputs] in
    ledger order; the first script-hash match with an inline datum
    whose filters all pass binds the datum. A hash match without an
    inline datum rejects immediately; a filter miss continues the
@@ -9834,9 +9877,32 @@ let source_diagnostics error =
    concurrent language-server requests. The backend has a separate lock. *)
 let name_lock = Mutex.create ()
 
+(* Report incompatible datum views at the use site before the picture
+   checker interprets the same read as a mixed-type comparison. *)
+let check_datum_views (prog : program) =
+  let records = prog.data.node.linkage_records in
+  let pieces = Linkage_role.of_records ~skip:(List.filter_map (function
+    | SelectReferenceInput (n, _, _) -> Some n | _ -> None)
+    prog.environment.node.reference_inputs) records in
+  let fields = Linkage_role.si_child_descs records pieces in
+  match List.find_opt (fun (d : data_description) ->
+    Option.fold ~none:false ~some:(same_name d.name) pieces.datum) fields with
+  | None -> ()
+  | Some base ->
+      List.iter (fun (alias : data_description) ->
+        if Option.fold ~none:false ~some:(same_name base.name) alias.redefines &&
+            not (same_layout ~root:true alias base) then
+          let names = desc_leaf_names alias in
+          List.iter (fun (para : paragraph node) ->
+            List.iter (List.iter (fun (stmt : statement node) ->
+              if reads_any names (stmt_reads [] stmt.node) then
+                check_alias_layout stmt.loc alias base)) para.node.sentences)
+            prog.procedure.node.paragraphs) fields
+
 let checked_program ?source_path prog =
   Mutex.lock name_lock;
   Fun.protect ~finally:(fun () -> Mutex.unlock name_lock) (fun () ->
+    check_datum_views prog;
     Cabol_cps.Source_checks.validate prog;
     lower_unlocked ?source_path prog)
 

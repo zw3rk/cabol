@@ -145,25 +145,8 @@ let validate_program (prog : program) =
   let cont_errors = List.map (fun k -> FreeCont k) (S.elements fcs) in
   { errors = var_errors @ cont_errors }
 
-(** ─── Free-continuation invariant (task #75 / followup) ─────────────
-
-    Earlier the CPS IR contained intentional free continuations from
-    several condition / loop generators, relying on a codegen fallback
-    in [TPrimApp] that returned the primop result when the cont name
-    wasn't in scope. Five generators emitted unbound conts:
-
-      transform_expr.ml CondCompare     [cmp_k_*]
-      transform_expr.ml CondContains    [null_check_k_*]
-      transform_expr.ml CondContainsOp  [null_check_k_*]
-      transform_expr.ml CondIn          [in_k_*]
-      transform_expr.ml CondIdentifier  [cond_check_k_*]
-      transform_perform.ml VARYING      [inc_k_*]
-
-    All six now wrap their primops in identity-cont [TLetCont k [r]
-    (TVar r) (TPrimApp _ _ k)] idiom, matching the long-standing
-    convention used by [transform_arith_expr]. The codegen fallback
-    is gone (tightened to [failwith]); any future free-cont report
-    is a real compiler bug. *)
+(* A primitive result needs a bound continuation, even for the identity
+   continuation. Code generation treats any free continuation as a bug. *)
 
 (** Render an [issue] for diagnostic output. A located free variable
     is a user program error under the lane-69 exact-spelling rule

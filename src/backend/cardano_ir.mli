@@ -281,6 +281,8 @@ and expr =
   | EOwnScriptHash of span  (** Spending only ([THash28]). *)
   | EDatum of ty * span  (** Spending only: decoded Spending datum. *)
   | ERedeemer of ty * span  (** Decoded redeemer. *)
+  | EScriptContext of span
+      (** The original V3 ScriptContext Data, including all three fields. *)
   | EScriptInfo of span
       (** Entire V3 ScriptInfo constructor, including its tag and all fields. *)
   | EScriptSubject of span
