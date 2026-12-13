@@ -1,35 +1,8 @@
-(** TxInfo indirect-rebinding disables preamble sharing
-    (cabol-context-once round 2).
-
-    The round-1 whole-program write scan recorded surface destinations
-    and missed actual lowered writes: implicit SEARCH / SEARCH ALL
-    indices ([<table>_IDX]), MOVE CORRESPONDING qualified targets
-    ([<record>_q_<field>]), REDEFINES bases, and a preamble datum
-    binding shadowing the TxInfo name. Each cell below is a reviewer
-    round-2 probe: entry TxInfo range [1000,2000), EXPIRY 3000, then
-    [VALIDATE TIME-RANGE IS BEFORE EXPIRY. ACCEPT.] after the
-    rebinding. Each pins the baseline verdict and rejection kind, so
-    a resurrected sharing bug fails here (pre-fix: 16 spurious
-    accepts, 4 spurious accepts on late datums, 4 spurious check
-    rejections on valid datums).
-
-    Every scenario runs at checked/unchecked x O0/O3 through the
-    reference CEK: 7 reviewer scenarios x 4 configurations = 28
-    cells, plus 4 branch-precision scenarios (taken-arm writes stay
-    legacy under discriminating redeemers) x 4 configurations = 16
-    cells, plus 4 round-3 name-capture scenarios (case-distinct and
-    exact-spelling collisions, promotion on and off) x 4
-    configurations = 16 cells.
-
-    CBL-57 (user decision 2026-10-24) made 20 of these cells illegal
-    programs: redefines-window-root writes CORRUPT-DIGIT, which
-    REDEFINES the LINKAGE item TX-INFO, and the four branch/evaluate
-    taken-arm scenarios MOVE REDEEMER TO TX-INFO, a direct write to a
-    LINKAGE item. Those 20 cells now pin the located CBL-57 compile
-    refusal (rule code, written item, exact line:col) instead of an
-    evaluator fault or a check rejection. The remaining
-    rejection/fault cells are legal programs with no LINKAGE write
-    and still reach the sharing check. *)
+(** VALIDATE TIME-RANGE reads the ledger TxInfo even when a datum or
+    a generated working-storage binding has the same name. Exercise
+    both sides of the expiry through the reference CEK at O0 and O3,
+    checked and unchecked. LINKAGE writes still fail at their exact
+    CBL-57 location. *)
 
 open OUnit2
 
@@ -460,25 +433,6 @@ let expect_check_reject config ~scenario source context =
   | Compile_failed msg | Unsupported msg ->
       assert_failure (Printf.sprintf "%s: expected check rejection, got %s" label msg)
 
-(* Decoding a rebound native integer as Data faults in UnConstrData;
-   projecting a short datum list faults in TailList. Either way the
-   fault must stay a fault and not masquerade as the program's
-   explicit expiry check. *)
-let expect_evaluator_fault config ~scenario ~builtin source context =
-  let label = scenario ^ " " ^ config.label in
-  match eval_source config source context with
-  | Reject msg when contains msg builtin -> ()
-  | Reject msg ->
-      assert_failure (Printf.sprintf "%s: expected evaluator fault, got %S" label msg)
-  | Accept ->
-      assert_failure (Printf.sprintf "%s: expected evaluator fault, got accept" label)
-  | Compile_failed msg | Unsupported msg ->
-      assert_failure (Printf.sprintf "%s: expected evaluator fault, got %s" label msg)
-
-(* CBL-57 (user decision 2026-10-24): a procedure write to a LINKAGE
-   item is a located compile error, so these scenarios never reach
-   evaluation. Pin the rule code, the written item phrase, and the
-   exact line:col of the refusal. *)
 let expect_cbl57_refusal config ~scenario ~item ~loc source context =
   let label = scenario ^ " " ^ config.label in
   match eval_source config source context with
@@ -495,13 +449,6 @@ let expect_cbl57_refusal config ~scenario ~item ~loc source context =
       assert_failure
         (Printf.sprintf "%s: expected [CBL-57] refusal, got accept" label)
 
-(* Entry range [1000,2000), redeemer Integer 0: the rebound root is a
-   native integer, so the read faults instead of accepting on the
-   entry range. *)
-let fault_context = script_context_datum 2000 (i 0)
-
-(* Entry range [1000,2000), expiry 3000: the predicate holds, so the
-   round-3 capture cells accept. *)
 let accept_context = script_context_datum 2000 (i 0)
 
 let test_scenario ~scenario source context expect =
@@ -510,41 +457,26 @@ let test_scenario ~scenario source context expect =
       (scenario ^ " " ^ config.label) >:: fun _ -> expect config ~scenario source context)
     configs
 
+let check_ledger_range scenario source datum =
+  test_scenario ~scenario source (script_context_datum 2000 datum) expect_accept
+  @ test_scenario ~scenario:(scenario ^ "-expired") source
+      (script_context_datum 4000 datum) expect_check_reject
+
 let suite =
   "txinfo-indirect-sharing"
   >::: List.concat
          [
-           test_scenario ~scenario:"search-root" search_source
-             fault_context (fun c -> expect_evaluator_fault c ~builtin:"unConstrData");
-           test_scenario ~scenario:"search-all-root" search_all_source
-             fault_context (fun c -> expect_evaluator_fault c ~builtin:"unConstrData");
-           test_scenario ~scenario:"move-corresponding-root"
-             move_corresponding_source fault_context (fun c ->
-               expect_evaluator_fault c ~builtin:"unConstrData");
+           check_ledger_range "search-root" search_source (i 0);
+           check_ledger_range "search-all-root" search_all_source (i 0);
+           check_ledger_range "move-corresponding-root" move_corresponding_source (i 0);
+           check_ledger_range "payload-root" payload_source probe_datum;
+           check_ledger_range "payload-late-datum" payload_source (txinfo 4000);
+           check_ledger_range "payload-valid-datum" payload_source (txinfo 2000);
            test_scenario ~scenario:"redefines-window-root"
-             redefines_window_source fault_context (fun c ->
+             redefines_window_source accept_context (fun c ->
                expect_cbl57_refusal c
                  ~item:"CORRUPT-DIGIT redefines LINKAGE item TX-INFO"
                  ~loc:"indirect_txinfo.cabol:21:22");
-           (* The preamble datum shadows the root: the entry range is
-              never read. The inline datum is too short for field 7. *)
-           test_scenario ~scenario:"payload-root" payload_source
-             (script_context_datum 2000 probe_datum)
-             (fun c -> expect_evaluator_fault c ~builtin:"tailList");
-           (* Entry [1000,2000), datum range [1000,4000): the predicate
-              applies to the datum value and rejects. *)
-           test_scenario ~scenario:"payload-late-datum" payload_source
-             (script_context_datum 2000 (txinfo 4000))
-             (fun c -> expect_check_reject c);
-           (* Entry [1000,4000), datum range [1000,2000): the datum
-              value satisfies the predicate. *)
-           test_scenario ~scenario:"payload-valid-datum" payload_source
-             (script_context_datum 4000 (txinfo 2000))
-             (fun c -> expect_accept c);
-           (* Branch precision: the taken arm writes the root, so its
-              copy of the read stays legacy, while the clean arm
-              promotes. IF duplicates the join into each arm, so a
-              per-path binder walk is exact. *)
            test_scenario ~scenario:"branch-taken-int" branch_then_source
              (script_context_redeemer 2000 (i 0))
              (fun c ->
