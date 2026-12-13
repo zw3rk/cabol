@@ -55,7 +55,7 @@ let compile_and_eval ?(level = Cabol_common.Optimization_level.O0) ?sc source =
               with
               | Cabol_backend.Eval_reference.Success _ -> `Accepted
               | Cabol_backend.Eval_reference.Failure msg -> `Rejected msg
-              | Cabol_backend.Eval_reference.Unsupported msg -> `Rejected msg)
+              | Cabol_backend.Eval_reference.Unsupported msg -> `Unsupported msg)
       with e -> `Exn (Printexc.to_string e))
 
 let show = function
@@ -63,6 +63,7 @@ let show = function
   | `Cps e -> e
   | `Compile_failed -> "compile failed"
   | `Rejected msg -> "rejected: " ^ msg
+  | `Unsupported msg -> "unsupported: " ^ msg
   | `Accepted -> "accepted"
   | `Exn e -> "exn: " ^ e
 
@@ -232,19 +233,20 @@ let test_b09_user_self_not_captured _ =
 (* ------------------------------------------------------------------ *)
 
 (* WS variables bind by declared spelling in the program preamble (they
-   are not in ctx.vars), so the cited fix is the ctx.vars lookup itself:
-   entries populated by the transform (SELECT bindings etc.) must match
-   case-insensitively, exactly as transform_expr's field resolution
-   already does. *)
-let test_b10_lookup_var_case_insensitive _ =
+   are not in ctx.vars), so the cited fix is the ctx.vars lookup itself.
+   Lane 69 r3 (user decision 2026-11-11, "names are case-sensitive")
+   superseded the legacy case-insensitive match: [lookup_var] is exact,
+   a case-variant reference never resolves through this fallback (the
+   CBL-84 pre-pass refuses it first), and the exact spelling resolves
+   to the bound name. *)
+let test_b10_lookup_var_exact_case _ =
   let ctx =
-    { Cabol_cps.Transform_context.empty_context with
-      Cabol_cps.Transform_context.vars = [ ("WS-TOTAL", "bound_name") ] }
+    { Cabol_cps.Transform_context.vars = [ ("WS-TOTAL", "bound_name") ] }
   in
   assert_equal ~printer:(fun s -> "resolved: " ^ s)
-    "bound_name" (Cabol_cps.Transform_context.lookup_var ctx "ws-total");
+    "bound_name" (Cabol_cps.Transform_context.lookup_var ctx "WS-TOTAL");
   assert_equal ~printer:(fun s -> "resolved: " ^ s)
-    "bound_name" (Cabol_cps.Transform_context.lookup_var ctx "WS-TOTAL")
+    "ws-total" (Cabol_cps.Transform_context.lookup_var ctx "ws-total")
 
 let suite =
   "reg-wob-semantics" >::: [
@@ -258,8 +260,8 @@ let suite =
       >:: test_b08_tallying_counts_matches;
     "B-09: user variable named self is not captured"
       >:: test_b09_user_self_not_captured;
-    "B-10: case-insensitive variable lookup"
-      >:: test_b10_lookup_var_case_insensitive;
+    "B-10: case-sensitive variable lookup"
+      >:: test_b10_lookup_var_exact_case;
   ]
 
 let () = run_test_tt_main suite
