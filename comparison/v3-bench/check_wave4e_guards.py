@@ -46,6 +46,30 @@ def escrow():
     return {"valid": base, "duplicate ADA": extra(ada), "zero quantity": extra(zero)}
 
 
+def minting():
+    """Exercise the inner and outer walks separately, with the own policy first."""
+    base = v.minting_vectors()[0].ctx
+    tx, redeemer, info = base.fields
+    cases = {}
+    for policies, tokens in ((1, 20), (20, 1)):
+        foreign = [(bytes([87 + i]) * 28, bytes([j + 1]), j + 1)
+                   for i in range(policies) for j in range(tokens)]
+        for qty in (1, 2):
+            mint = v.mint_value((v.POLICY, v.MINT_TOKEN, qty), *foreign)
+            new_tx = replace(tx, fields=(*tx.fields[:4], mint, *tx.fields[5:]))
+            label = f"{policies}x{tokens} foreign, own quantity {qty}"
+            cases[label] = (replace(base, fields=(new_tx, redeemer, info)), qty == 1)
+    return cases
+
+
+def probes(lang):
+    # The two references have distinct observed behavior outside the ABI.
+    for task, cases in (("vesting", vesting()), ("escrow", escrow())):
+        permissive = lang == "moist" or (lang == "pebble" and task == "vesting")
+        yield task, {k: (ctx, k == "valid" or permissive) for k, ctx in cases.items()}
+    yield "minting", minting()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("o1", "o3", "pebble", "moist"):
@@ -63,21 +87,20 @@ def main():
         if data["env"]["pluc_sha256"] != env["pluc_sha256"]:
             raise SystemExit(f"{run} evaluator hash mismatch")
         for lang in langs:
-            for task, cases in (("vesting", vesting()), ("escrow", escrow())):
+            for task, cases in probes(lang):
                 name = task if lang == "moist" else f"{lang}-{task}"
                 path = directory / (name + ".uplc")
                 cell, = (c for c in data["cells"] if (c["lang"], c["workload"]) == (lang, task))
                 if bench.ev.sha256_file(path) != cell["uplc_sha256"]:
                     raise SystemExit(f"{path} script hash mismatch")
-                for label, ctx in cases.items():
-                    # The two references have distinct observed behavior outside the ABI.
-                    accepts = label == "valid" or lang == "moist" or (
-                        lang == "pebble" and task == "vesting")
+                for label, (ctx, accepts) in cases.items():
                     expected = "accept" if accepts else "reject"
                     result = bench.ev.evaluate_arg(
                         path, v.C.render_arg(ctx), pluc=env["pluc_path"], timeout=30)
                     if result["verdict"] != expected:
                         raise SystemExit(f"{path} {label} expected {expected}, got {result}")
+                    if task == "minting" and accepts:
+                        print(f"{run} {lang} {label} CPU={result['cpu']} memory={result['memory']}")
                 print(f"{run} {lang} {task} passed {len(cases)} checks")
 
 

@@ -88,9 +88,28 @@ These inputs do not contribute to the 62 scenarios or to the rankings.
 | Pebble | 0/4 | 2/2 |
 | Moist | 0/4 | 0/2 |
 
-This establishes a difference in validation behavior. It does not
+These probes show a difference in validation behavior. They do not
 isolate how much of the measured size or execution cost comes from
-these checks. To rerun the probes, use the family output directories
+these checks.
+
+Two further probes add 20 foreign assets to M1. The contract's own
+policy sorts first. Each family build and both references accepted one
+own token and rejected two in both layouts. The table gives CPU and
+memory for the accepting cases. CABOL looks up its own policy directly.
+The other four family programs fold over all entries, so their CPU
+lead on M1 does not extend to these larger maps.
+
+| Compiler | One foreign policy with 20 tokens, CPU / memory | 20 foreign policies with one token each, CPU / memory |
+|---|---:|---:|
+| CABOL O3 | 7,517,587 / 31,328 | 7,517,587 / 31,328 |
+| PasCard O3 | 32,993,116 / 172,340 | 43,492,953 / 235,648 |
+| AdaBasic O3 | 29,016,049 / 157,991 | 39,515,886 / 221,299 |
+| CardaLog O3 | 56,916,352 / 293,044 | 67,416,189 / 356,352 |
+| Karda O3 | 41,345,464 / 221,002 | 51,845,301 / 284,310 |
+| Pebble | 16,138,018 / 36,623 | 19,788,488 / 37,041 |
+| Moist | 8,886,386 / 32,425 | 8,886,386 / 32,425 |
+
+To rerun the probes, use the family output directories
 above, the benchmark output containing `pebble-*.uplc` and the prebuilt
 Moist directory. The script checks the evaluator and UPLC hashes
 against the saved Wave 4e rows before comparing verdicts.
