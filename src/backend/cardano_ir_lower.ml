@@ -128,6 +128,7 @@ type ctx = {
   mutable fns : fn_plan list;  (** Pillar 1A helper plan. *)
   mutable rt_asset_qty : bool;  (** [cir_rt_asset_qty] prelude bound *)
   mutable rt_lookup : bool;  (** [cir_rt_lookup_map] prelude bound *)
+  mutable mint_fold : bool;  (** All mint consumers can use a fold. *)
   mutable rt_pays : bool;  (** [cir_rt_pays] prelude bound *)
   mutable sink_match_arms : IR.match_arm list option;
       (** Pillar 1C: top-level [EMatchVariant] arms receiving sunk binds. *)
@@ -168,6 +169,7 @@ let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spend
     fns = [];
     rt_asset_qty = false;
     rt_lookup = false;
+    mint_fold = false;
     rt_pays = false;
     sink_match_arms = None;
     sink_dispatch_arms = None;
@@ -1592,11 +1594,16 @@ let analyze_fns cx prog penv =
       })
     skeleton
 
+let fold_uses_index s =
+  expr_mentions_var s.IR.fold_index s.IR.fold_body
+  || Option.fold ~none:false ~some:(expr_mentions_var s.IR.fold_index) s.IR.fold_pred
+
 (** Demand counts for the shared runtime prelude: a combinator is
     bound once when its use sites number >= 2, or >= 1 inside a loop
     body (weight 2). Sites are counted in the main body and each
     helper body once (shared bodies are emitted once). *)
 let compute_rt_needs prog =
+  let mint_fold = ref true in
   let asset = ref 0 and lookup = ref 0 and pays = ref 0 in
   let bump r in_loop = r := !r + (if in_loop then 2 else 1) in
   let rec go in_loop e =
@@ -1646,12 +1653,17 @@ let compute_rt_needs prog =
     | IR.EDataKind (x, _) -> w [ x ]
     | IR.EListMem (a, b, _) -> w [ a; b ]
     | IR.EFold (s, _) ->
-        (match s.IR.fold_coll with IR.UserList x -> go in_loop x | _ -> ());
+        (match s.IR.fold_coll with
+         | IR.UserList x -> go in_loop x
+         | _ -> ());
         go in_loop s.IR.fold_acc_init;
         (match s.IR.fold_pred with Some p -> go true p | None -> ());
         go true s.IR.fold_body
     | IR.EFindUnique (s, _) ->
-        (match s.IR.find_coll with IR.UserList x -> go in_loop x | _ -> ());
+        (match s.IR.find_coll with
+         | IR.TxMintFlattened -> mint_fold := false
+         | IR.UserList x -> go in_loop x
+         | _ -> ());
         go true s.IR.find_pred;
         go true s.IR.find_body
     | IR.EMapLookup (m, key, _) -> bump lookup in_loop; w [ m; key ]
@@ -1676,7 +1688,7 @@ let compute_rt_needs prog =
   in
   go false prog.IR.body;
   List.iter (fun f -> go false f.IR.fn_body) prog.IR.fns;
-  (!asset >= 2, !lookup >= 2, !pays >= 2)
+  (!asset >= 2, !lookup >= 2, !pays >= 2, !mint_fold)
 
 (* ------------------------------------------------------------------ *)
 (* Pillar 1C: per-arm ledger needs, branch sinking, TxInfo fields.    *)
@@ -3420,6 +3432,17 @@ let lower_make_record (lower : lower_fn) (ltv : ltv_fn) cx env sp ty fields
           (fun cells -> constr_data cx sp ctag cells k)
   | _ -> fail_l sp "CIR-E-LOWER" "EMakeRecord needs a record type"
 
+(* Only a mint step gives an opaque binder three known raw fields.
+   Its Data constructor has tag zero and exactly three fields. The
+   selected field still passes through its ordinary decoder. *)
+let known_record env = function
+  | IR.EUnop (IR.DecodeData (IR.TRecord { constr_tag = 0;
+      fields = [_; _; _]; _ }), IR.EVar (x, _), _) ->
+      (match List.assoc_opt x env with
+       | Some (IR.TOpaqueData, _, v, ([_; _; _] as cells)) -> Some (v, cells)
+       | _ -> None)
+  | _ -> None
+
 let lower_project (lower : lower_fn) (ltv : ltv_fn) cx env sp r i k =
   ignore lower;
   let rt = tyof cx env r in
@@ -3455,7 +3478,7 @@ let lower_project (lower : lower_fn) (ltv : ltv_fn) cx env sp r i k =
   let cached =
     match r with
     | IR.EVar (x, _) -> split_field env x i
-    | _ -> None
+    | _ -> Option.bind (known_record env r) (fun (_, cells) -> List.nth_opt cells i)
   in
   match sop_case, cached with
   | Some _, Some fv -> B.cont_app sp k [ B.var sp fv ]
@@ -3529,6 +3552,44 @@ let lower_make_variant (lower : lower_fn) (ltv : ltv_fn) cx env sp ty tag
               (fun cells -> constr_data cx sp tag cells k))
   | _ -> fail_l sp "CIR-E-LOWER" "EMakeVariant needs a variant type"
 
+(** Shared-runtime ops for this lowering context (Wave 4d-1): the
+    kernel in [V3_cps_rt_core] instantiated with the located builder. *)
+let rt_ops cx sp =
+  V3_cps_rt.make_ops ~fresh:(fresh cx) ~span:sp
+    ~debug_labels:cx.debug_labels ~lam_wrap ~fix_app
+
+(** Single-pass association lookup over an unMapData pair list.
+    [found_k] receives the value Data variable; [absent] runs on miss.
+    Canonical implementation: [V3_cps_rt_core.lookup_map] via the
+    [V3_cps_rt] facade. *)
+let lookup_map ?equal cx sp pairs_var key_term found_k absent =
+  let split_pair pair key value body =
+    B.case_ sp (B.var sp pair) [lam_wrap [key; value] body]
+  in
+  V3_cps_rt.lookup_map ?equal ~split_pair (rt_ops cx sp)
+    ~names:(V3_cps_rt.lookup_names ~fresh:(fresh cx))
+    ~found_var:(fun () -> fresh cx "vl")
+    ~pairs:pairs_var ~key:key_term found_k absent
+
+(* The search key is encoded as BData. A
+   malformed entry of another Data kind must still compare unequal,
+   allowing the search to continue to a later matching key. *)
+let lookup_bytes_key cx sp pairs key found absent =
+  let equal hk next =
+    let no = B.bool sp false in
+    bind_prim cx sp C.PChooseData
+      [B.var sp hk; no; no; no; no; B.bool sp true; no]
+      (fresh cx "bytes") (fun bytes ->
+        let eq = fresh cx "eq" and k = fresh cx "keq" in
+        B.letcont sp k [eq] (next eq)
+          (B.if_ sp (B.var sp bytes)
+             (bind_prim cx sp C.PUnBData [B.var sp hk] (fresh cx "key")
+                (fun v -> B.prim sp C.PEqualsByteString
+                   [B.var sp v; key] k))
+             (B.cont_app sp k [no])))
+  in
+  lookup_map ~equal cx sp pairs key found absent
+
 let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
   let st = tyof cx env s in
   let scrut_rep = rep_of_expr cx env s in
@@ -3570,6 +3631,33 @@ let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
      dropped: [decode_as] still validates the element. *)
   let fused =
     match (s, st) with
+    (* The lookup constructs its own Some/None tags. Pass the first
+       matching raw value straight to the ordinary arm decoder. Preserve
+       strict map/key evaluation and any checks sunk into either arm. *)
+    | IR.EMapLookup (m, key, at),
+      IR.TOption { some_tag = 0; none_tag = 1; elem; _ }
+      when not cx.debug_labels && List.length arms = 2
+           && tyof cx env key = IR.TBytes ->
+        let find tag = List.find_opt (fun (a : IR.match_arm) -> a.arm_tag = tag) arms in
+        (match find 0, find 1 with
+         | Some ({binders = [(_, bt)]; _} as hit), Some ({binders = []; _} as miss)
+           when bt = elem ->
+             Some (ltv cx env m (fun mv ->
+               ltv cx env key (fun kv ->
+                 expect_kind cx at (B.var at mv) 1 "cir: expected map Data" (fun () ->
+                   bind_prim cx at C.PUnMapData [B.var at mv] (fresh cx "pairs")
+                     (fun pairs ->
+                       join cx sp k0 (fun jk ->
+                         let arm env' (a : IR.match_arm) =
+                           sunk_wrap_term cx sp (sink_match_nd cx arms a.arm_body)
+                             (arm_term env' a jk)
+                         in
+                         lookup_bytes_key cx at pairs (B.var at kv)
+                           (fun raw ->
+                             bind_decoded_fields cx sp [raw] ["value", elem]
+                               hit.binders env (fun env' -> arm env' hit))
+                           (fun () -> arm env miss)))))))
+         | _ -> None)
     | IR.EListAt (xs, idx, at_sp),
       IR.TOption { some_tag = 0; none_tag = 1; elem = ety; _ }
       when List.length arms = 2 -> (
@@ -3969,13 +4057,61 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
         :: (s.IR.fold_index, (IR.TInt, Rep_native, iv, []))
         :: env
       in
-      (* Pillar 1E: elide the loop index when pred/body never read it. *)
-      let use_index =
-        expr_mentions_var s.IR.fold_index s.IR.fold_body
-        || (match s.IR.fold_pred with
-            | Some p -> expr_mentions_var s.IR.fold_index p
-            | None -> false)
-      in
+      if cx.mint_fold && s.IR.fold_coll = IR.TxMintFlattened then begin
+        let cells = List.map (fresh cx) [ "policy"; "token"; "quantity" ] in
+        let envp =
+          (s.IR.fold_acc, (s.IR.fold_acc_ty, acc_rep, accv, []))
+          :: (s.IR.fold_elem, (elem_ty, elem_rep0, evv, cells))
+          :: (s.IR.fold_index, (IR.TInt, Rep_native, iv, []))
+          :: env
+        in
+        let indexed = fold_uses_index s in
+        let ret = fresh cx "stepret" in
+        let result = fresh cx "stepped" in
+        let step_body =
+          (* A filtered-out entry still advances the index. *)
+          let advance =
+            if not indexed then B.var sp result else
+            bind_prim cx sp C.PAdd [B.var sp iv; B.int sp 1] (fresh cx "i2")
+              (fun i -> B.constr sp 0 [B.var sp result; B.var sp i])
+          in
+          B.letcont sp ret [result] advance
+            (match s.IR.fold_pred with
+             | None -> coerce_body envp ret
+             | Some p ->
+                 ltv cx envp p (fun passes ->
+                   B.if_ sp (B.var sp passes) (coerce_body envp ret)
+                     (B.cont_app sp ret [ B.var sp accv ])))
+        in
+        (* An opaque use (including a nonstandard schema) still sees
+           the original Data triple. A projection-only use needs none. *)
+        let step_body =
+          let module Opt = Cabol_cps.Optimize in
+          if Opt.SSet.mem evv (Opt.free_vars_cps step_body) then
+            let kr = fresh cx "entry" in
+            B.letcont sp kr [evv] step_body
+              (constr_data cx sp 0 (List.map (B.var sp) cells) kr)
+          else step_body
+        in
+        let step =
+          if not indexed then lam_wrap (cells @ [accv]) step_body else
+          let state = fresh cx "state" in
+          lam_wrap (cells @ [state])
+            (B.case_ sp (B.var sp state) [lam_wrap [accv; iv] step_body])
+        in
+        ltv cx env s.IR.fold_acc_init (fun a0 ->
+          coerce_init a0 (fun init ->
+            let v = fresh cx "folded" in
+            let seed = if indexed then B.constr sp 0 [B.var sp init; B.int sp 0]
+              else B.var sp init in
+            B.let_ sp v (C.TApp (C.TVar xs_list, [step; seed]))
+              (if not indexed then B.cont_app sp k [B.var sp v] else
+               let a = fresh cx "result" in
+               B.case_ sp (B.var sp v)
+                 [lam_wrap [a; fresh cx "end_index"] (B.cont_app sp k [B.var sp a])])))
+      end else
+      (* Elide the loop index when pred/body never read it. *)
+      let use_index = fold_uses_index s in
       let rec_step tl_term acc_term =
         if use_index then
           bind_prim cx sp C.PAdd [ B.var sp iv; B.int sp 1 ] (fresh cx "i2")
@@ -4238,44 +4374,6 @@ let lower_find_unique (lower : lower_fn) (ltv : ltv_fn) cx env sp
 (* Expression lowering: time fences and ledger projections.            *)
 (* ------------------------------------------------------------------ *)
 
-(** Shared-runtime ops for this lowering context (Wave 4d-1): the
-    kernel in [V3_cps_rt_core] instantiated with the located builder. *)
-let rt_ops cx sp =
-  V3_cps_rt.make_ops ~fresh:(fresh cx) ~span:sp
-    ~debug_labels:cx.debug_labels ~lam_wrap ~fix_app
-
-(** Single-pass association lookup over an unMapData pair list.
-    [found_k] receives the value Data variable; [absent] runs on miss.
-    Canonical implementation: [V3_cps_rt_core.lookup_map] via the
-    [V3_cps_rt] facade (shared with the legacy CABOL transformer). *)
-let lookup_map ?equal cx sp pairs_var key_term found_k absent =
-  let split_pair pair key value body =
-    B.case_ sp (B.var sp pair) [lam_wrap [key; value] body]
-  in
-  V3_cps_rt.lookup_map ?equal ~split_pair (rt_ops cx sp)
-    ~names:(V3_cps_rt.lookup_names ~fresh:(fresh cx))
-    ~found_var:(fun () -> fresh cx "vl")
-    ~pairs:pairs_var ~key:key_term found_k absent
-
-(* Value policy and token keys are always constructed from bytes. A
-   malformed entry of another Data kind must still compare unequal,
-   allowing the search to continue to a later matching key. *)
-let lookup_asset_key cx sp pairs key found absent =
-  let equal hk next =
-    let no = B.bool sp false in
-    bind_prim cx sp C.PChooseData
-      [B.var sp hk; no; no; no; no; B.bool sp true; no]
-      (fresh cx "bytes") (fun bytes ->
-        let eq = fresh cx "eq" and k = fresh cx "keq" in
-        B.letcont sp k [eq] (next eq)
-          (B.if_ sp (B.var sp bytes)
-             (bind_prim cx sp C.PUnBData [B.var sp hk] (fresh cx "key")
-                (fun v -> B.prim sp C.PEqualsByteString
-                   [B.var sp v; key] k))
-             (B.cont_app sp k [no])))
-  in
-  lookup_map ~equal cx sp pairs key found absent
-
 (** Quantity of [(policy, token)] in a Value Map Data; missing = 0.
     [pol_d]/[tok_d] are native byte strings; the quantity (an integer var or
     the constant 0) goes to join [jk], used on all three paths. *)
@@ -4287,7 +4385,7 @@ let with_asset_qty cx sp value_var pol_d tok_d jk =
           let ops = rt_ops cx sp in
           V3_cps_rt.asset_qty ops
             ~lookup:(fun pairs key _found_var on_found on_absent ->
-              lookup_asset_key cx sp pairs key on_found on_absent)
+              lookup_bytes_key cx sp pairs key on_found on_absent)
             ~outer_pairs:ps ~policy:pol_d ~name:tok_d
             ~bind_inner:(fun inner k ->
               expect_kind cx sp (B.var sp inner) 1 "cir: bad Value inner"
@@ -4297,7 +4395,7 @@ let with_asset_qty cx sp value_var pol_d tok_d jk =
             ~inner_lookup:(fun pairs ->
               V3_cps_rt.asset_qty_inner ops
                 ~lookup:(fun p key _fv on_found on_absent ->
-                  lookup_asset_key cx sp p key on_found on_absent)
+                  lookup_bytes_key cx sp p key on_found on_absent)
                 ~pairs ~name:tok_d
                 ~found_var:(fun () -> fresh cx "vl")
                 ~amount:(fun () -> fresh cx "q")
@@ -5032,9 +5130,19 @@ let lower_value_lovelace (_ : lower_fn) (ltv : ltv_fn) cx env sp v k =
 (** [EListLen]: length of a [TList]/[Data] list value (single tail walk). *)
 let lower_list_len (lower : lower_fn) (ltv : ltv_fn) cx env sp e k =
   ignore lower;
-  ltv cx env e (fun ev ->
-      expect_kind cx sp (B.var sp ev) 2 "cir: expected list Data" (fun () ->
-          bind_prim cx sp C.PUnListData [ B.var sp ev ] (fresh cx "xs")
+  (* Counting projected keys or entries never inspects their Data.
+     Count the underlying pairs, including duplicates, in one pass. *)
+  let source, at, kind, unwrap, message =
+    match e with
+    | IR.EMapKeys (m, at) when not cx.debug_labels ->
+        m, at, 1, C.PUnMapData, "cir: EMapKeys needs a map"
+    | IR.EMapEntries (m, at) when not cx.debug_labels ->
+        m, at, 1, C.PUnMapData, "cir: expected map Data"
+    | _ -> e, sp, 2, C.PUnListData, "cir: expected list Data"
+  in
+  ltv cx env source (fun ev ->
+      expect_kind cx at (B.var at ev) kind message (fun () ->
+          bind_prim cx at unwrap [ B.var at ev ] (fresh cx "xs")
             (fun xs ->
               let self = fresh cx "self" in
               let xsv = fresh cx "lxs" in
@@ -6294,177 +6402,89 @@ let bind_list_of cx sp field_var list_var next =
         (B.let_ sp list_var (B.var sp lv) (next ()))
         (B.prim sp C.PUnListData [ B.var sp field_var ] kd))
 
-(** Flatten the mint Map into [cir_mint_flat : List Data] of
-    [Constr 0 [policy; token; qty]] triples (nested single-pass loops). *)
+(** Traverse every policy and every token, including duplicates. [unMapData]
+    returns entries in wire order, so prepending reverses both levels. When
+    every consumer is a fold, represent that traversal as
+    a function of a step and an initial accumulator. Capturing raw cells
+    avoids a Data list and three-field Data constructor per entry. The
+    preamble still forces every inner map before any consumer runs. *)
 let bind_mint_flat cx sp next =
-  expect_kind cx sp (B.var sp "cir_tx_4") 1 "cir: bad mint" (fun () ->
-      bind_prim cx sp C.PUnMapData [ B.var sp "cir_tx_4" ] (fresh cx "mps")
-        (fun mps ->
-          let outer = fresh cx "self" in
-          let oxs = fresh cx "oxs" in
-          let oacc = fresh cx "oacc" in
-          let inner = fresh cx "self" in
-          let ixs = fresh cx "ixs" in
-          let iacc = fresh cx "iacc" in
-          let poli = fresh cx "pol" in
-          let polv = fresh cx "pol" in
-          let inner_walk =
-            (if not cx.debug_labels then
-      let ihd = fresh cx "hd" in
-      let itl = fresh cx "tl" in
-      B.case_ sp (B.var sp ixs)
-        [ lam_wrap [ ihd; itl ] (bind_prim cx sp C.PFstPair [ B.var sp ihd ]
-                             (fresh cx "tok") (fun tokv ->
-                               bind_prim cx sp C.PSndPair [ B.var sp ihd ]
-                                 (fresh cx "qty") (fun qtyv ->
-                                   let k3 = fresh cx "k3" in
-                                   let tr = fresh cx "tr" in
-                                   let acc3 = fresh cx "acc3" in
-                                   B.letcont sp k3 [ tr ]
-                                     (bind_prim cx sp C.PMkCons
-                                        [ B.var sp tr; B.var sp iacc ]
-                                        acc3 (fun _ ->
-                                          C.TApp
-                                            ( C.TVar inner,
-                                              [
-                                                B.var sp itl;
-                                                B.var sp acc3;
-                                                B.var sp poli;
-                                              ] )))
-                                     (constr_data cx sp 0
-                                        [
-                                          B.var sp poli;
-                                          B.var sp tokv;
-                                          B.var sp qtyv;
-                                        ]
-                                        k3)))); (C.TVar iacc) ]
+  let var = B.var sp in
+  let app fn args = C.TApp (C.TVar fn, args) in
+  let pairs map err body =
+    expect_kind cx sp (var map) 1 err (fun () ->
+        bind_prim cx sp C.PUnMapData [var map] (fresh cx "pairs") body)
+  in
+  let walk xs acc cons =
+    let hd = fresh cx "hd" in
+    let tl = fresh cx "tl" in
+    let key = fresh cx "key" in
+    let value = fresh cx "value" in
+    let body = cons key value tl in
+    if not cx.debug_labels then
+      B.case_ sp (var xs)
+        [ lam_wrap [hd; tl]
+            (B.case_ sp (var hd) [lam_wrap [key; value] body]);
+          var acc ]
     else
-    bind_prim cx sp C.PNullList [ B.var sp ixs ] (fresh cx "isnil")
-              (fun isnil ->
-                B.if_ sp (B.var sp isnil) (C.TVar iacc)
-                  (bind_prim cx sp C.PHeadList [ B.var sp ixs ]
-                     (fresh cx "hd") (fun ihd ->
-                       bind_prim cx sp C.PTailList [ B.var sp ixs ]
-                         (fresh cx "tl") (fun itl ->
-                           bind_prim cx sp C.PFstPair [ B.var sp ihd ]
-                             (fresh cx "tok") (fun tokv ->
-                               bind_prim cx sp C.PSndPair [ B.var sp ihd ]
-                                 (fresh cx "qty") (fun qtyv ->
-                                   let k3 = fresh cx "k3" in
-                                   let tr = fresh cx "tr" in
-                                   let acc3 = fresh cx "acc3" in
-                                   B.letcont sp k3 [ tr ]
-                                     (bind_prim cx sp C.PMkCons
-                                        [ B.var sp tr; B.var sp iacc ]
-                                        acc3 (fun _ ->
-                                          C.TApp
-                                            ( C.TVar inner,
-                                              [
-                                                B.var sp itl;
-                                                B.var sp acc3;
-                                                B.var sp poli;
-                                              ] )))
-                                     (constr_data cx sp 0
-                                        [
-                                          B.var sp poli;
-                                          B.var sp tokv;
-                                          B.var sp qtyv;
-                                        ]
-                                        k3))))))))
-          in
-          let inner_loopv = fresh cx "inner" in
-          let outer_walk =
-            (if not cx.debug_labels then
-      let ohd = fresh cx "hd" in
-      let otl = fresh cx "tl" in
-      B.case_ sp (B.var sp oxs)
-        [ lam_wrap [ ohd; otl ] (bind_prim cx sp C.PFstPair [ B.var sp ohd ] polv
-                             (fun _ ->
-                               bind_prim cx sp C.PSndPair [ B.var sp ohd ]
-                                 (fresh cx "innermap") (fun innermap ->
-                                   expect_kind cx sp (B.var sp innermap) 1
-                                     "cir: bad mint inner" (fun () ->
-                                       bind_prim cx sp C.PUnMapData
-                                         [ B.var sp innermap ]
-                                         (fresh cx "ips") (fun ips ->
-                                           (* The inner walk RETURNS its
-                                              accumulator (a value call, like
-                                              [cir_mint_flat] below); bind it
-                                              and continue the outer walk. A
-                                              [letcont] here is never entered
-                                              and silently drops every policy
-                                              after the first. *)
-                                           let acc_mid =
-                                             fresh cx "accmid"
-                                           in
-                                           B.let_ sp acc_mid
-                                             (C.TApp
-                                                ( C.TVar inner_loopv,
-                                                  [
-                                                    B.var sp ips;
-                                                    B.var sp oacc;
-                                                    B.var sp polv;
-                                                  ] ))
-                                             (C.TApp
-                                                ( C.TVar outer,
-                                                  [
-                                                    B.var sp otl;
-                                                    B.var sp acc_mid;
-                                                  ] ))))))); (C.TVar oacc) ]
+      bind_prim cx sp C.PNullList [var xs] (fresh cx "isnil") (fun isnil ->
+          B.if_ sp (var isnil) (var acc)
+            (bind_prim cx sp C.PHeadList [var xs] hd (fun _ ->
+                 bind_prim cx sp C.PTailList [var xs] tl (fun _ ->
+                     bind_prim cx sp C.PFstPair [var hd] key (fun _ ->
+                         bind_prim cx sp C.PSndPair [var hd] value (fun _ -> body))))))
+  in
+  let prepend cells acc continue =
+    if cx.mint_fold then
+      let step = fresh cx "step" in
+      let a = fresh cx "acc" in
+      let updated = app step (cells @ [var a]) in
+      continue (lam_wrap [step; a] (app acc [var step; updated]))
     else
-    bind_prim cx sp C.PNullList [ B.var sp oxs ] (fresh cx "isnil")
-              (fun isnil ->
-                B.if_ sp (B.var sp isnil) (C.TVar oacc)
-                  (bind_prim cx sp C.PHeadList [ B.var sp oxs ]
-                     (fresh cx "hd") (fun ohd ->
-                       bind_prim cx sp C.PTailList [ B.var sp oxs ]
-                         (fresh cx "tl") (fun otl ->
-                           bind_prim cx sp C.PFstPair [ B.var sp ohd ] polv
-                             (fun _ ->
-                               bind_prim cx sp C.PSndPair [ B.var sp ohd ]
-                                 (fresh cx "innermap") (fun innermap ->
-                                   expect_kind cx sp (B.var sp innermap) 1
-                                     "cir: bad mint inner" (fun () ->
-                                       bind_prim cx sp C.PUnMapData
-                                         [ B.var sp innermap ]
-                                         (fresh cx "ips") (fun ips ->
-                                           (* The inner walk RETURNS its
-                                              accumulator (a value call, like
-                                              [cir_mint_flat] below); bind it
-                                              and continue the outer walk. A
-                                              [letcont] here is never entered
-                                              and silently drops every policy
-                                              after the first. *)
-                                           let acc_mid =
-                                             fresh cx "accmid"
-                                           in
-                                           B.let_ sp acc_mid
-                                             (C.TApp
-                                                ( C.TVar inner_loopv,
-                                                  [
-                                                    B.var sp ips;
-                                                    B.var sp oacc;
-                                                    B.var sp polv;
-                                                  ] ))
-                                             (C.TApp
-                                                ( C.TVar outer,
-                                                  [
-                                                    B.var sp otl;
-                                                    B.var sp acc_mid;
-                                                  ] )))))))))))
-          in
-          let outer_loopv = fresh cx "outer" in
-          let nilv = fresh cx "nil" in
-          bind_prim cx sp C.PMkNilData [ B.unit sp ] nilv (fun _ ->
-              B.let_ sp inner_loopv
-                (fix_app inner [ ixs; iacc; poli ] inner_walk)
-                (B.let_ sp outer_loopv
-                   (fix_app outer [ oxs; oacc ] outer_walk)
-                   (B.let_ sp "cir_mint_flat"
-                      (C.TApp
-                         ( C.TVar outer_loopv,
-                           [ B.var sp mps; B.var sp nilv ] ))
-                      (next ()))))))
+      let k = fresh cx "k3" in
+      let tr = fresh cx "tr" in
+      B.letcont sp k [tr]
+        (bind_prim cx sp C.PMkCons [var tr; var acc] (fresh cx "acc3")
+           (fun v -> continue (var v)))
+        (constr_data cx sp 0 cells k)
+  in
+  let seed continue =
+    if cx.mint_fold then
+      let step = fresh cx "step" in
+      let a = fresh cx "acc" in
+      continue (lam_wrap [step; a] (var a))
+    else
+      bind_prim cx sp C.PMkNilData [B.unit sp] (fresh cx "nil")
+        (fun nil -> continue (var nil))
+  in
+  pairs "cir_tx_4" "cir: bad mint" (fun policies ->
+    let inner = fresh cx "self" in
+    let ixs = fresh cx "ixs" in
+    let iacc = fresh cx "iacc" in
+    let outer = fresh cx "self" in
+    let oxs = fresh cx "oxs" in
+    let oacc = fresh cx "oacc" in
+    let outer_walk =
+      walk oxs oacc (fun policy tokens tl ->
+          pairs tokens "cir: bad mint inner" (fun entries ->
+              (* Capture the policy once per inner map. Each inner call
+                 returns the accumulated fold for the next policy. *)
+              let inner_walk =
+                walk ixs iacc (fun token qty rest ->
+                    prepend [var policy; var token; var qty] iacc (fun acc ->
+                        app inner [var rest; acc]))
+              in
+              let loop = fresh cx "inner" in
+              let v = fresh cx "accmid" in
+              B.let_ sp loop (fix_app inner [ixs; iacc] inner_walk)
+                (B.let_ sp v (app loop [var entries; var oacc])
+                   (app outer [var tl; var v]))))
+    in
+    let outer_loop = fresh cx "outer" in
+    seed (fun empty ->
+        B.let_ sp outer_loop (fix_app outer [oxs; oacc] outer_walk)
+          (B.let_ sp "cir_mint_flat" (app outer_loop [var policies; empty])
+             (next ()))))
 
 (** Pillar 1A demand-driven runtime prelude: bind each demanded
     combinator once around [rest] as a shared CPS lambda returning
@@ -7066,6 +7086,16 @@ let rec lower_expr cx env e k =
       in
       B.case_ sp (B.var sp rv) [ lam_wrap vars (bind env e) ]
   | IR.ELet (x, ty, bound, body, _) ->
+      (match known_record env bound with
+       | Some (raw, fields) ->
+           let cv = user_var cx sp x in
+           let env' = (x, (ty, Rep_data, cv, fields)) :: env in
+           let term = lower_expr cx env' body k in
+           let module Opt = Cabol_cps.Optimize in
+           if Opt.SSet.mem cv (Opt.free_vars_cps term) then
+             B.let_ sp cv (B.var sp raw) term
+           else term
+       | None ->
       lower_to_var cx env bound (fun bv ->
           let cv = user_var cx sp x in
           let brep = rep_of_expr cx env bound in
@@ -7094,7 +7124,7 @@ let rec lower_expr cx env e k =
                          lower_expr cx (add_fields env1 fvs ts) body k))
              | _ ->
                  with_native_fields cx sp x ty brep cv projects env1
-                   (fun env -> lower_expr cx env body k)))
+                   (fun env -> lower_expr cx env body k))))
   | IR.ECall (f, args, _) ->
       lower_call lower_expr lower_to_var cx env sp f args k
   | IR.EHalt (value, _) ->
@@ -7416,7 +7446,8 @@ let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = f
         in
         cx.penv <- env0;
         cx.fns <- analyze_fns cx prog env0;
-        let rt_asset, rt_lookup, rt_pays = compute_rt_needs prog in
+        let rt_asset, rt_lookup, rt_pays, mint_fold = compute_rt_needs prog in
+        cx.mint_fold <- mint_fold && not cx.debug_labels;
         cx.rt_asset_qty <- rt_asset;
         cx.rt_lookup <- rt_lookup;
         cx.rt_pays <- rt_pays;

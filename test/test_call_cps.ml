@@ -8406,9 +8406,9 @@ END CONTRACT test-vc-count-out-assets-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_out_assets_free.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "d80c6acf1c122db2d488a8d4a1830219" prog in
+      let cps = lower_pinned "1dca4d2670ddad70372f435b517a7e14" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 3
+        ~msg:"count pairs directly without collecting their keys" 2
         (count_builtin "fix" cps.body);
       assert_bool
         "unbounded asset census should decode maps"
@@ -8456,9 +8456,9 @@ END CONTRACT test-vc-count-in-mint-assets.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_in_mint_assets.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "68fa73889732d5dca3ff629fcd6af6c3" prog in
+      let cps = lower_pinned "2fc5f6e7a75f5defbd71923db57e7873" prog in
       assert_equal ~printer:string_of_int
-        ~msg:"count_builtin 'fix'" 5
+        ~msg:"input and mint each walk policies and token pairs" 4
         (count_builtin "fix" cps.body);
       assert_equal ~printer:string_of_int
         ~msg:"count_user_primop PAdd" 6
@@ -11174,7 +11174,7 @@ END CONTRACT test-xr-wdrl-probes.
   let original = code in
   let count_in code counter =
     match Parse.parse_string ~filename:"test_xr_wdrl_probes.cabol" code with
-    | Ok prog -> counter (lower_pinned (if code = original then "ad6abb0322ef1cc3583a758fb8ca4990" else "5fa81ea41020437f306ba2bd5d9cb14a") prog).body
+    | Ok prog -> counter (lower_pinned (if code = original then "123847bbc5e71e43980e292aca4bc9d0" else "5fa81ea41020437f306ba2bd5d9cb14a") prog).body
     | Error err ->
         assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
   in
@@ -11203,7 +11203,7 @@ END CONTRACT test-xr-wdrl-probes.
     ~msg:"pair folds use list cases" ~expected:0;
   (* fix walkers: one per probe *)
   assert_equal ~printer:string_of_int
-        ~msg:"withdrawal walks including the map decoder" 5
+        ~msg:"one withdrawal walk per probe" 4
         (count_in code (count_builtin "fix")
        - count_in without_calls (count_builtin "fix"))
 

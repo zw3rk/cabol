@@ -462,6 +462,42 @@ let lookup_prog name key ~hit_ok =
             };
           ]))
 
+(* Looking up a byte key can bypass the intermediate option. The first
+   hit still wins, even if decoding that hit fails. Counting projections
+   includes all pairs without decoding keys or values. *)
+let test_map_match_bytes _ =
+  let t = IR.TMap {key = IR.TBytes; value = IR.TInt} in
+  let key = Bytes.of_string "x" in
+  let found = IR.EMapLookup (evar "m", ebytes key, fresh_sp ()) in
+  let first =
+    ematch found
+      [ {arm_tag = 1; binders = []; arm_body = eint 0};
+        {arm_tag = 0; binders = ["n", IR.TInt]; arm_body = evar "n"} ]
+  in
+  let check n out =
+    let length e = IR.EListLen (e, fresh_sp ()) in
+    let count label e = reqn label (ebinop IR.Eq (length e) (eint n)) in
+    mini "byte-keys"
+      (elet "m" t (IR.ERedeemer (t, fresh_sp ()))
+         (count "keys" (IR.EMapKeys (evar "m", fresh_sp ()))
+            (count "entries" (IR.EMapEntries (evar "m", fresh_sp ()))
+               (reqn "first" (ebinop IR.Eq first (eint out)) eunit))))
+  in
+  let data xs = bare ~redeemer:(uM xs) () in
+  let hit n = uB key, uI n in
+  let other = uI 1, uB key in
+  List.iter (fun level ->
+    let p = compile_text level (check 3 7) in
+    assert_pluc_accept ~label:"nonbytes key then duplicate" p (data [other; hit 7; hit 9]);
+    assert_pluc_reject ~label:"different duplicate wins" p (data [other; hit 9; hit 7]);
+    assert_pluc_reject ~label:"bad first value cannot fall through" p
+      (data [other; (uB key, uB key); hit 7]);
+    assert_pluc_accept ~label:"absent byte key"
+      (compile_text level (check 1 0)) (data [other]);
+    assert_pluc_accept ~label:"empty map"
+      (compile_text level (check 0 0)) (data []))
+    [O.O1; O.O3]
+
 let test_map_lookup _ =
   let hit = o3 (lookup_prog "lookup-hit" 2 ~hit_ok:true) in
   let miss_key = o3 (lookup_prog "lookup-miss-hit" 3 ~hit_ok:true) in
@@ -572,6 +608,85 @@ let mint_fold ~own_only f =
   fold_int IR.TxMintFlattened (eint 0)
     (if own_only then eif is_own step (evar "s") else step)
 
+let mint_context mint =
+  ctx_of ~mint ~inputs:[] ~outputs:[]
+    ~range:(interval (bound neginf true) (bound posinf true))
+    ~sigs:[] ~redeemer:(uC 1 [])
+    ~scriptinfo:(uC (SC.script_info_tag SC.Minting) [ uB policy_b ]) ()
+
+(* The old flattening prepended every entry. An additive test cannot
+   distinguish that order from forward traversal, or detect a swapped
+   policy and token loop. Include a duplicate key and an empty policy. *)
+let test_mint_fold_order _ =
+  let a = Bytes.of_string "A" and b = Bytes.of_string "B" in
+  let raw = mint_of [policy_b, [a, 1; a, 2]; other_policy_b, [];
+                     policy_b, [b, 3; a, 4]] in
+  let entry = eunop (IR.DecodeData mint_entry_ty) (evar "x") in
+  let digit = eproject entry 2 in
+  let append value = ebinop IR.Add (ebinop IR.Mul (evar "s") (eint 10)) value in
+  let fold body = fold_int IR.TxMintFlattened (eint 0) body in
+  let require name expr n = reqn name (ebinop IR.Eq expr (eint n)) in
+  let ordered = fold (append digit) in
+  let program body = mini ~purpose:SC.Minting "mint-order" body in
+  let mixed = program (require "order" ordered 4321
+      (require "index" (fold (append (evar "i"))) 123 eunit)) in
+  let whole = fold (append (ebinop IR.Add digit (eunop IR.UnConstrTag (evar "x")))) in
+  let filtered =
+    match ordered with
+    | IR.EFold (spec, sp) ->
+        IR.EFold ({spec with fold_pred = Some (ebinop IR.Gte digit (eint 3))}, sp)
+    | _ -> assert false
+  in
+  let only = program (require "order" ordered 4321
+      (require "filtered" filtered 43 eunit)) in
+  let guarded = program (eif (ebinop IR.Eq (IR.ETxFee (fresh_sp ())) (eint 1))
+      eunit (require "not taken" ordered 0 eunit)) in
+  let indexed =
+    match ordered with
+    | IR.EFold (spec, sp) ->
+        IR.EFold ({spec with fold_body = append (evar "i");
+          fold_pred = Some (ebinop IR.Lt digit (eint 3))}, sp)
+    | _ -> assert false
+  in
+  let alias = fold (elet "e" mint_entry_ty entry (append (eproject (evar "e") 2))) in
+  let find =
+    IR.EFindUnique
+      ({find_coll = IR.TxMintFlattened; find_elem = "x"; find_index = "i";
+        find_pred = ebinop IR.Eq digit (eint 2); find_ty = IR.TInt;
+        find_body = evar "i"}, fresh_sp ())
+  in
+  let with_find = program (require "order" ordered 4321
+      (require "unique" find 2 eunit)) in
+  let ctx = mint_context raw in
+  List.iter (fun level ->
+    let _, artifacts = compile_outcome level only in
+    let text = artifacts.Cabol_backend.Backend_artifacts.uplc_text in
+    assert_bool "projection-only mint fold does not build Data lists"
+      (not (includes text "mkCons"));
+    assert_bool "mint fold source map"
+      (Option.is_some artifacts.Cabol_backend.Backend_artifacts.source_map_v3);
+    assert_pluc_accept ~label:"reversed duplicate mint and filtered reuse" text ctx;
+    assert_pluc_reject ~label:"different order" text (mint_context (List.rev raw));
+    assert_pluc_reject ~label:"malformed inner map" text
+      (mint_context (raw @ [uB other_policy_b, uI 0]));
+    let branch = compile_text level guarded in
+    assert_pluc_accept ~label:"unselected fold" branch ctx;
+    assert_pluc_reject ~label:"strict map traversal before conditional fold"
+      branch (mint_context (raw @ [uB other_policy_b, uI 1]));
+    assert_pluc_accept ~label:"index advances past rejected predicates"
+      (compile_text level (program (require "positions" indexed 23 eunit))) ctx;
+    let local = compile_text level (program (require "local" alias 4321 eunit)) in
+    assert_bool "record alias reuses fields" (not (includes local "mkCons"));
+    assert_pluc_accept ~label:"local mint binding" local ctx;
+    assert_pluc_accept ~label:"finding an entry and folding the same mint"
+      (compile_text level with_find) ctx;
+    assert_pluc_accept ~label:"indexed and ordinary consumers"
+      (compile_text level mixed) ctx;
+    assert_pluc_accept ~label:"unprojected opaque triple"
+      (compile_text level (program (require "raw" whole 4321 eunit))) ctx)
+    [O.O1; O.O3];
+  check_accept ~label:"debug and release traversal agree" (o3 only) ctx
+
 (** One-shot shape (FC04's mint half): exactly one own-policy entry, of
     quantity one; other policies are ignored. A second fold counts every
     flattened triple, so the outer walk must visit every policy and the
@@ -591,13 +706,7 @@ let test_mint_flattened _ =
                            (ebinop IR.Gte (evar "all") (evar "n"))
                            eunit)))))))
   in
-  let ctx mint =
-    ctx_of ~mint:(mint_of mint) ~inputs:[] ~outputs:[]
-      ~range:(interval (bound neginf true) (bound posinf true))
-      ~sigs:[] ~redeemer:(uC 1 [])
-      ~scriptinfo:(uC (SC.script_info_tag SC.Minting) [ uB policy_b ])
-      ()
-  in
+  let ctx mint = mint_context (mint_of mint) in
   check_accept ~label:"mint: only own policy, one token"
     program (ctx [ (policy_b, [ (token_b, 1) ]) ]);
   check_accept ~label:"mint: foreign policy after own"
@@ -798,6 +907,8 @@ let suite =
         "map-fold" >:: test_map_fold;
         "map-lookup" >:: test_map_lookup;
         "mint-flattened" >:: test_mint_flattened;
+        "mint-fold-order" >:: test_mint_fold_order;
+        "map-match-bytes" >:: test_map_match_bytes;
         "bool-equality" >:: test_bool_equality;
         "withdrawals-votes" >:: test_withdrawals_votes;
         "arity-probes" >:: test_arity_probes;
