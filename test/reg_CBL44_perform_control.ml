@@ -2194,12 +2194,12 @@ let suite =
         "implicit_counter_in_map_outer"
         >:: check_refusal "implicit_counter_in_map_outer"
                ~source:implicit_counter_in_map_outer ~datum:dmap_hit
-               ~sub:"SRC:33:13: Undefined condition name 'INPUT-M'"
+               ~sub:"SRC:33:13: error: [CBL-SOURCE] Undefined condition name 'INPUT-M'"
                ~mainsub:exit_outside_sub;
         "evaluate_undeclared_when_item"
         >:: check_refusal "evaluate_undeclared_when_item"
                ~source:evaluate_undeclared_when_item ~datum:d00
-               ~sub:"SRC:20:24: Undefined condition name 'NOPE'"
+               ~sub:"SRC:20:24: error: [CBL-SOURCE] Undefined condition name 'NOPE'"
                ~mainsub:"Undefined condition name 'NOPE' for variable '<unknown>'";
         "exit_unthreadable_located"
         >:: check_value "exit_unthreadable_located"
@@ -2244,16 +2244,16 @@ let suite =
            refusal (MAIN crashes with a free-variable compiler bug). *)
         "undeclared_if"
         >:: check_refusal_full "undeclared_if" ~source:undeclared_if
-               ~sub:"SRC:23:11: Undefined condition name 'NOPE'"
+               ~sub:"SRC:23:11: error: [CBL-SOURCE] Undefined condition name 'NOPE'"
                ~mainsub:"Free variable in CPS (compiler bug): NOPE";
         "undeclared_rhs"
         >:: check_refusal_full "undeclared_rhs" ~source:undeclared_rhs
-               ~sub:"SRC:23:11: Undefined condition name 'NOPE'"
+               ~sub:"SRC:23:11: error: [CBL-SOURCE] Undefined condition name 'NOPE'"
                ~mainsub:"Free variable in CPS (compiler bug): NOPE";
         "undeclared_until"
         >:: check_refusal_full "undeclared_until"
                ~source:undeclared_until
-               ~sub:"SRC:23:22: Undefined condition name 'NOPE'"
+               ~sub:"SRC:23:22: error: [CBL-SOURCE] Undefined condition name 'NOPE'"
                ~mainsub:"Free variable in CPS (compiler bug): NOPE";
         (* Lane 44 r7 (G1): PERFORM n TIMES value cells. *)
         "times_literal"
@@ -2331,12 +2331,12 @@ let suite =
         (* Lane 44 r9 (review R5 B3): TIMES count refusals. *)
         "times_alnum"
         >:: check_refusal "times_alnum" ~source:times_alnum ~datum:d00
-               ~sub:"SRC:24:16: PERFORM TIMES count TXT is not numeric"
+               ~sub:"SRC:24:16: error: [CBL-SOURCE] PERFORM TIMES count TXT is not numeric"
                ~mainsub:mainsub_syntax;
         "times_missing"
         >:: check_refusal "times_missing" ~source:times_missing
                ~datum:d00
-               ~sub:"SRC:23:16: Undefined condition name 'NOPE'"
+               ~sub:"SRC:23:16: error: [CBL-SOURCE] Undefined condition name 'NOPE'"
                ~mainsub:mainsub_syntax;
         "cycle_last"
         >:: check_value "cycle_last" ~source:cycle_last ~datum:d00
@@ -2351,14 +2351,14 @@ let suite =
         "cycle_outside"
         >:: check_refusal "cycle_outside" ~source:cycle_outside ~datum:d00
                ~sub:
-                 "SRC:23:23: EXIT PERFORM CYCLE is only supported \
+                 "SRC:23:23: error: [CBL-SOURCE] EXIT PERFORM CYCLE is only supported \
                   directly inside"
                ~mainsub:mainsub_syntax;
         "cycle_para_bare"
         >:: check_refusal "cycle_para_bare" ~source:cycle_para_bare
                ~datum:d00
                ~sub:
-                 "SRC:26:8: EXIT PERFORM CYCLE is only supported directly \
+                 "SRC:26:8: error: [CBL-SOURCE] EXIT PERFORM CYCLE is only supported directly \
                   inside"
                ~mainsub:mainsub_syntax;
         (* Lane 44 r7 (G3 N2): jump-hint fires-or-not cells. *)

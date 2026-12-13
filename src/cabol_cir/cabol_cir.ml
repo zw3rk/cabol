@@ -8700,6 +8700,12 @@ let omitted_probe (env : env) (field : string) (loc : Ast.loc) : IR.expr =
               let v = ident_value env field loc in
               omitted_probe_expr sp v.oexpr v.oty)
 
+let locate_undefined loc f =
+  let module E = Cabol_cps.Transform_error in
+  try f () with
+  | E.Error (E.UndefinedCondition _ as error) ->
+      E.raise_located (Some loc) (E.to_string error)
+
 let rec cond_value (env : env) (c : condition node) : IR.expr =
   let loc = c.loc in
   let sp = sp_of loc in
@@ -8709,7 +8715,8 @@ let rec cond_value (env : env) (c : condition node) : IR.expr =
   | CondNot c1 -> IR.EUnop (IR.Not, cond_value env c1, sp)
   | CondAnd (a, b) -> IR.EBinop (IR.And, cond_value env a, cond_value env b, sp)
   | CondOr (a, b) -> IR.EBinop (IR.Or, cond_value env a, cond_value env b, sp)
-  | CondCompare (l, op, r) -> cond_compare env l op r loc
+  | CondCompare (l, op, r) ->
+      locate_undefined loc (fun () -> cond_compare env l op r loc)
   | CondIdentifier (cn, field) -> cond_name_value env field None cn loc
   | CondQualified (cn, field, record) -> cond_name_value env field (Some record) cn loc
   | CondContains (list_id, item_id) ->
@@ -10285,7 +10292,7 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
         "EXIT PERFORM is only supported directly inside an inline \
          PERFORM loop body"
   | ExitPerformCycleStmt ->
-      fallback loc
+      Cabol_cps.Transform_error.raise_located (Some loc)
         "EXIT PERFORM CYCLE is only supported directly inside an \
          inline PERFORM loop body"
   | ExitCircuitStmt -> fallback loc "EXIT CIRCUIT"
@@ -10698,6 +10705,9 @@ and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
     (when_other : statement node list option) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
+  if same_name expr_id "FALSE" then
+    Cabol_cps.Transform_error.raise_located (Some loc)
+      "EVALUATE FALSE is not supported; use EVALUATE TRUE";
   let scrut = qualified_ident_value env expr_id loc in
   (* Each WHEN owns its literals, including both ends of a range. *)
   let clause_condition (vc : value_or_condition node) =
@@ -10709,10 +10719,23 @@ and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
         let lov = operand_value env lo loc in
         let hiv = operand_value env hi loc in
         let s = max scrut.oscale (max lov.oscale hiv.oscale) in
-        let se = rescale_int scrut.oexpr scrut.oscale s sp in
+        let comparable v =
+          if IR.is_bytes_like scrut.oty then as_tbytes sp v
+          else as_int_value v s loc
+        in
+        let se = comparable scrut in
         IR.EBinop (IR.And,
-          IR.EBinop (IR.Gte, se, rescale_int lov.oexpr lov.oscale s sp, sp),
-          IR.EBinop (IR.Lte, se, rescale_int hiv.oexpr hiv.oscale s sp, sp), sp)
+          IR.EBinop (IR.Gte, se, comparable lov, sp),
+          IR.EBinop (IR.Lte, se, comparable hiv, sp), sp)
+    | Condition { node = CondIdentifier (name, ""); _ }
+      when not (same_name expr_id "TRUE") ->
+        (* The grammar cannot distinguish a data item from a bare
+           level-88 predicate until the subject is resolved. *)
+        if condition_parents env.ctx.cond_names name <> [] then
+          Cabol_cps.Transform_error.raise_located (Some loc)
+            "condition-names are tested only under EVALUATE TRUE";
+        let item = locate_undefined loc (fun () -> qualified_ident_value env name loc) in
+        eq_oval scrut item loc
     | Condition c -> cond_value env c
   in
   let all_stmts =
@@ -11217,8 +11240,14 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
             make_node (PerformStmt (PerformParagraph name)) loc) range in
           stmts_ss env result_ty calls cont)
   | PerformTimes r ->
-      let count_v = operand_value env r.count.node loc in
-      let hi = as_int_value count_v 0 loc in
+      let at = r.count.loc in
+      let count_v = locate_undefined at (fun () -> operand_value env r.count.node at) in
+      (match r.count.node with
+       | OpIdentifier name when IR.is_bytes_like count_v.oty ->
+           Cabol_cps.Transform_error.raise_located (Some at)
+             ("PERFORM TIMES count " ^ name ^ " is not numeric")
+       | _ -> ());
+      let hi = as_int_value count_v 0 at in
       perform_loop_ss env sp (IR.EInt (Z.zero, sp)) hi r.body [] cont loc
   | PerformVarying r ->
       perform_varying_ss env result_ty r.varying r.from r.by r.until r.body false loc cont
@@ -11878,6 +11907,12 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
        | _ -> ());
       if up = "VALIDATE-TIME-AT-OR-BEFORE" || up = "VALIDATE-TIME-AT-OR-AFTER" then begin
         match c.using_params with
+        | [ OpLiteral _ ] ->
+            let relation =
+              if up = "VALIDATE-TIME-AT-OR-BEFORE" then "BEFORE" else "AFTER"
+            in
+            Cabol_cps.Transform_error.raise_located (Some loc)
+              ("VALIDATE TIME-RANGE IS AT OR " ^ relation ^ " requires a numeric time bound")
         | [ bound_op ] ->
             let v = operand_value env bound_op loc in
             let kind =
