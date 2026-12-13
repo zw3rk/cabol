@@ -1222,7 +1222,7 @@ Types.hs:112-118
 Types.hs:136-143
 Types.hs:50-52
 Types.hs:68-143
-USAGE.md:695-699
+USAGE.md:813-824
 UpgradeableProxyValidator.scala:26-31
 UpgradeableProxyValidator.scala:29
 UpgradeableProxyValidator.scala:31
