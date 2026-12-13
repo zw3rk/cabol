@@ -1874,7 +1874,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                       wty = IR.TInt; wscale = 0; woccurs = None}])
       promoted_ws index_decls
   in
-  (* A straight-line initializer in the entry paragraph can introduce
+  (* A straight-line initializer in any paragraph can introduce
      storage without a DATA DIVISION item. Such storage is visible to
      PERFORMed paragraphs. Include it before solving the call graph,
      otherwise a later write is lost at the first loop or call join.
@@ -1916,7 +1916,12 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       leaves, writes @ seen
     in
     let paragraphs = prog.procedure.node.paragraphs in
-    let locals, _ = List.fold_left add (ws, []) (entry_stmts paragraphs) in
+    (* Each paragraph has its own first-write frontier. A local
+       initialized in a callee may be its loop accumulator, even
+       when the caller never reads it. *)
+    let locals = List.fold_left (fun leaves p ->
+        fst (List.fold_left add (leaves, []) (paragraph_stmts p)))
+        ws paragraphs in
     (* A VARYING counter has a well-defined exit value even on a
        zero-trip loop. A later paragraph in the range can consume it. *)
     let counter leaves (s : statement node) =
@@ -11176,15 +11181,18 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
             fallback loc (Printf.sprintf "PERFORM THRU: paragraph '%s' not found" to_para)
           else fallback loc "PERFORM THRU range is reversed"
       | Some range ->
-          List.fold_right
-            (fun nm k e -> perform_ss e result_ty (PerformParagraph nm) loc k)
-            range cont env)
+          (* A later paragraph can read a loop result that is dead
+             after the range itself. Include each remaining call in
+             the same liveness calculation as a written-out sequence. *)
+          let calls = List.map (fun name ->
+            make_node (PerformStmt (PerformParagraph name)) loc) range in
+          stmts_ss env result_ty calls cont)
   | PerformTimes r ->
       let count_v = operand_value env r.count.node loc in
       let hi = as_int_value count_v 0 loc in
       perform_loop_ss env sp (IR.EInt (Z.zero, sp)) hi r.body [] cont loc
   | PerformVarying r ->
-      perform_varying_ss env r.varying r.from r.by r.until r.body false loc cont
+      perform_varying_ss env result_ty r.varying r.from r.by r.until r.body false loc cont
   | PerformUntil r ->
       perform_until_ss env result_ty r.until r.body false loc cont
   | PerformTestAfter inner -> (
@@ -11193,7 +11201,7 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
       | PerformUntil r ->
           perform_until_ss env result_ty r.until r.body true loc cont
       | PerformVarying r ->
-          perform_varying_ss env r.varying r.from r.by r.until r.body true loc cont
+          perform_varying_ss env result_ty r.varying r.from r.by r.until r.body true loc cont
       | _ -> fallback loc "PERFORM WITH TEST AFTER (non-TIMES/UNTIL/VARYING)")
   | PerformVaryingMap r ->
       let mv = iteration_map env r.map_name (ident_value env r.map_name loc) loc in
@@ -11304,7 +11312,7 @@ and perform_loop_ss (env : env) (sp : IR.span) (lo : IR.expr) (hi : IR.expr)
   in
   rebind_ss env mods loop cont sp
 
-and perform_varying_ss (env : env) (varying : identifier)
+and perform_varying_ss (env : env) result_ty (varying : identifier)
     (from_op : operand node) (by_op : operand node)
     (until : condition node) (body : statement node list)
     (test_after : bool)
@@ -11343,9 +11351,13 @@ and perform_varying_ss (env : env) (varying : identifier)
      [mods_of_stmts]), and REDEFINES alias writes expanded to the base
      leaf. The bound is fixed, but an identifier step can change. *)
   let mods0 = mods_of_stmts env.ctx body in
-  if List.mem varying_canon mods0 then
+  let counter_written = List.mem varying_canon mods0 in
+  let direct_writes = List.concat_map (fun (n : statement node) ->
+      stmt_writes env.ctx.table_indexes env.ctx.cond_names n.node) body in
+  if counter_written &&
+     (find_alias env.ctx varying <> None || not (List.mem varying_canon direct_writes)) then
     fallback loc
-      "PERFORM VARYING body assigns the varying variable (directly, via PERFORM, or through REDEFINES)";
+      "PERFORM VARYING body assigns the varying variable indirectly";
   (* Step: a positive literal, or an identifier with a
      runtime positivity guard. A nonpositive literal refuses at compile
      time; a nonpositive identifier step rejects at runtime. Neither
@@ -11369,11 +11381,9 @@ and perform_varying_ss (env : env) (varying : identifier)
      in the body SSA environment. Aliases and callee side effects
      cannot stand in for a proven local update. *)
   if mutable_step then begin
-    let writes = List.concat_map (fun (n : statement node) ->
-        stmt_writes env.ctx.table_indexes env.ctx.cond_names n.node) body in
     match by_op.node with
     | OpIdentifier id when find_alias env.ctx id = None
-                           && List.mem (upper id) writes -> ()
+                           && List.mem (upper id) direct_writes -> ()
     | _ -> fallback loc "PERFORM VARYING BY step changes indirectly"
   end;
   (* UNTIL direction, normalized to [varying OP bound] before deriving
@@ -11399,14 +11409,31 @@ and perform_varying_ss (env : env) (varying : identifier)
   if test_after && Option.is_some stop then
     fallback loc
       "PERFORM WITH TEST AFTER VARYING UNTIL with an OR disjunct";
+  let reachable bound =
+    match from_op.node, by_op.node, bound.node with
+    | OpInteger lo, OpInteger step, AEOperand (OpInteger hi) ->
+        hi >= lo && Z.equal (Z.rem (Z.sub (Z.of_int hi) (Z.of_int lo)) (Z.of_int step)) Z.zero
+    | _ -> false
+  in
+  (* A body write invalidates the closed-form trip count. Use the
+     loop-carried counter and test the actual condition on every trip.
+     Constant conditions also need this path (including TEST AFTER). *)
+  let constant_limit = match limit.node with
+    | CondCompare ({node=AEOperand (OpInteger _); _}, _, {node=AEOperand (OpInteger _); _}) -> true
+    | _ -> false
+  in
+  let checked_range = counter_written || constant_limit in
+  let dynamic = mutable_step || checked_range in
   let bound_ae, inclusive =
     match limit.node with
+    | _ when constant_limit -> make_node (AEOperand (OpInteger 0)) loc, false
     | CondCompare (lhs, op, rhs) ->
         if is_varying_ae lhs && not (is_varying_ae rhs) then
           (rhs,
            match op with
            | GreaterThan -> false
            | NotLessThan -> true
+           | Equal when reachable rhs -> true
            | Equal ->
                fallback loc
                  "PERFORM VARYING UNTIL equality (the step may skip the bound; unreachable)"
@@ -11418,6 +11445,7 @@ and perform_varying_ss (env : env) (varying : identifier)
            match op with
            | LessThan -> false (* bound < varying <=> varying > bound *)
            | NotGreaterThan -> true (* bound <= varying <=> varying >= bound *)
+           | Equal when reachable lhs -> true
            | Equal ->
                fallback loc
                  "PERFORM VARYING UNTIL equality (the step may skip the bound; unreachable)"
@@ -11447,7 +11475,7 @@ and perform_varying_ss (env : env) (varying : identifier)
      The [max_for_range_bound] trip guard of [EForRange] is preserved
      as an explicit length check on the fold path. *)
   let fold_path : (IR.collection * IR.ty * string) option =
-    if Option.is_some left || Option.is_some stop || inclusive || not step_is_literal
+    if dynamic || Option.is_some left || Option.is_some stop || inclusive || not step_is_literal
        || test_after then None
     else
       let bound_list =
@@ -11493,7 +11521,7 @@ and perform_varying_ss (env : env) (varying : identifier)
       (fun l ->
         let up = upper l.wname in
         if String.equal up varying_canon then
-          (if mutable_step || List.mem up env.live_after || List.mem up stop_reads then Some up else None)
+          (if dynamic || List.mem up env.live_after || List.mem up stop_reads then Some up else None)
         else if List.mem up mods0 && List.mem up carried then Some up else None)
       env.ctx.ws
   in
@@ -11514,7 +11542,7 @@ and perform_varying_ss (env : env) (varying : identifier)
   let trips =
     (* Every completed increment is positive. Unit steps give a finite
        upper bound even if the body rewrites the BY operand. *)
-    let sv = if mutable_step then one else sv in
+    let sv = if dynamic then one else sv in
     let trips =
       if inclusive then
         IR.EIf (IR.EBinop (IR.Gte, fv, bv, sp), zero,
@@ -11527,7 +11555,8 @@ and perform_varying_ss (env : env) (varying : identifier)
           IR.EBinop (IR.Add,
             IR.EBinop (IR.Div, IR.EBinop (IR.Sub, bv, fv, sp), sv, sp), one, sp), sp)
     in
-    if test_after then IR.EBinop (IR.Add, trips, one, sp) else trips
+    if checked_range then IR.EInt (Z.of_int IR.max_for_range_bound, sp)
+    else if test_after then IR.EBinop (IR.Add, trips, one, sp) else trips
   in
   let init_env = vals_set env varying (fv, IR.TInt, 0) in
   let current = loop_env
@@ -11588,7 +11617,7 @@ and perform_varying_ss (env : env) (varying : identifier)
       in
       let first = IR.EBinop (IR.Eq, IR.EVar (idxv, sp), zero, sp) in
       let env_body =
-        if mutable_step then
+        if dynamic then
           (* TEST AFTER checks the previous body's result before the
              increment, so advance on entry except on the first trip. *)
           if test_after then
@@ -11606,9 +11635,9 @@ and perform_varying_ss (env : env) (varying : identifier)
               IR.EBinop (IR.Mul,
                 IR.EBinop (IR.Add, IR.EVar (idxv, sp), one, sp), sv, sp), sp) in
             let current = (ident_value e varying loc).oexpr in
-            let next = if mutable_step then advance e else next in
+            let next = if dynamic then advance e else next in
             let index =
-              if mutable_step && test_after then current
+              if dynamic && test_after then current
               else match left with
               | None ->
                   if test_after then
@@ -11626,7 +11655,7 @@ and perform_varying_ss (env : env) (varying : identifier)
         with_arr_cache_saved env (fun () -> stmts_ss env_body acc_ty body cont_join)
       in
       let stop_test =
-        if mutable_step then
+        if dynamic then
           let done_ = cond_value current until in
           Some (if test_after then IR.EIf (first, IR.EBool (false, sp), done_, sp)
                 else done_)
@@ -11642,17 +11671,25 @@ and perform_varying_ss (env : env) (varying : identifier)
                         IR.for_body = body_e }, sp)
       in
       let guarded =
-        if step_is_literal || mutable_step then loop
+        if step_is_literal || dynamic then loop
         else
           IR.EIf (IR.EBinop (IR.Gt, sv, zero, sp), loop,
             IR.EReject (acc_ty,
               "CBL-CIR: PERFORM VARYING BY step must be positive", sp), sp)
       in
-        IR.ELet (stepv, IR.TInt, (if mutable_step then one else step_expr_outer),
+        IR.ELet (stepv, IR.TInt, (if dynamic then one else step_expr_outer),
           IR.ELet (fromv, IR.TInt, from_expr,
             IR.ELet (boundv, IR.TInt, bound_expr, guarded, sp), sp), sp)
   in
-  rebind_ss env mods wrapped cont sp
+  let resume e =
+    if not checked_range then cont e
+    else
+      let done_ = stop_on_exit sp left e (Some (cond_value e until)) in
+      IR.EIf (Option.get done_, cont e,
+        IR.EReject (result_ty,
+          "CBL-CIR: PERFORM VARYING bound exhausted before condition held", sp), sp)
+  in
+  rebind_ss env mods wrapped resume sp
 
 and perform_until_ss (env : env) (result_ty : IR.ty)
     (until : condition node) (body : statement node list)

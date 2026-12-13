@@ -209,7 +209,7 @@ let check_value ~label ~source ~expected =
     (fun (level, budget) ->
       let uplc = compile_isolated ~label ~source ~budget level in
       let status, out = eval_uplc uplc spending_arg in
-      assert_equal ~msg:(label ^ ": pluc exit") 0 status;
+      assert_equal ~printer:string_of_int ~msg:(label ^ ": pluc exit: " ^ out) 0 status;
       let first =
         match String.split_on_char '\n' out with
         | h :: _ -> String.trim h
@@ -220,7 +220,7 @@ let check_value ~label ~source ~expected =
           (Printf.sprintf "%s (%s, budget %s): value" label
              (Opt.to_string level)
              (match budget with None -> "default" | Some n -> string_of_int n))
-        expected first)
+        ~printer:Fun.id expected first)
     [
       (Opt.O3, None);
       (Opt.O3, Some 0);
@@ -243,178 +243,6 @@ let ws_big_j = "       01 L PIC 9(18) VALUE 0.\n       01 J PIC 9(3) VALUE 0."
 let ws_big_qq = "       01 L PIC 9(18) VALUE 0.\n       01 QQ PIC 9(4) VALUE 0."
 let ws_big_qq_j =
   "       01 L PIC 9(18) VALUE 0.\n       01 QQ PIC 9(4) VALUE 0.\n       01 J PIC 9(4) VALUE 0."
-
-(** Assert the exact COBOL value at default O3/O1/O0 and that the
-    shared route (budget 0, O3 and O1) refuses with a located error:
-    the undeclared-counter take performed from inside the loop (the
-    decided R15 take class) reads the COBOL value on the pasted
-    routes while the shared route keeps lane 69's refusal. *)
-let check_value_def_and_b0_refusal ~label ~source ~expected =
-  require_pluc ();
-  List.iter
-    (fun level ->
-      let uplc = compile_isolated ~label ~source ~budget:None level in
-      let status, out = eval_uplc uplc spending_arg in
-      assert_equal ~msg:(label ^ ": pluc exit") 0 status;
-      let first =
-        match String.split_on_char '\n' out with
-        | h :: _ -> String.trim h
-        | [] -> ""
-      in
-      assert_equal
-        ~msg:
-          (Printf.sprintf "%s (%s, default budget): value" label
-             (Opt.to_string level))
-        expected first)
-    [ Opt.O3; Opt.O1; Opt.O0 ];
-  List.iter
-    (fun level ->
-      (try
-         let _uplc =
-           compile_isolated ~label ~source ~budget:(Some 0) level
-         in
-         assert_failure
-           (Printf.sprintf "%s (%s): shared route compiled (expected refusal)"
-              label (Opt.to_string level))
-       with
-       | Unix.Unix_error _ as e -> raise e
-       | Sys_error _ as e -> raise e
-       | _ -> ()))
-    [ Opt.O3; Opt.O1 ]
-
-let cell_def_value_b0_refusal name ws body expected =
-  name >:: fun _ ->
-  check_value_def_and_b0_refusal ~label:name ~source:(prog ws body) ~expected
-
-(** Assert the shared route (budget 0, O3 and O1) gives the exact
-    COBOL value while the default route (O3/O1/O0) refuses with a
-    located error: the execution-order keep (Lane 86 r19, review r17
-    B1 residue) silences the keep for reads the performs graph
-    reaches from the loop onwards, which lane 69 still refuses on the
-    pasted route. *)
-let check_b0_value_def_refusal ~label ~source ~expected =
-  require_pluc ();
-  List.iter
-    (fun level ->
-      let uplc = compile_isolated ~label ~source ~budget:(Some 0) level in
-      let status, out = eval_uplc uplc spending_arg in
-      assert_equal ~msg:(label ^ ": pluc exit") 0 status;
-      let first =
-        match String.split_on_char '\n' out with
-        | h :: _ -> String.trim h
-        | [] -> ""
-      in
-      assert_equal
-        ~msg:
-          (Printf.sprintf "%s (%s, budget 0): value" label
-             (Opt.to_string level))
-        expected first)
-    [ Opt.O3; Opt.O1 ];
-  List.iter
-    (fun level ->
-      (try
-         let _uplc = compile_isolated ~label ~source ~budget:None level in
-         assert_failure
-           (Printf.sprintf "%s (%s): default route compiled (expected refusal)"
-              label (Opt.to_string level))
-       with
-       | Unix.Unix_error _ as e -> raise e
-       | Sys_error _ as e -> raise e
-       | _ -> ()))
-    [ Opt.O3; Opt.O1; Opt.O0 ]
-
-let cell_def_refusal_b0_value name ws body expected =
-  name >:: fun _ ->
-  check_b0_value_def_refusal ~label:name ~source:(prog ws body) ~expected
-
-(** Assert only that the shared route (budget 0, O3 and O1) refuses
-    with a located error (the decided rule-2 class, Lane 86 r19):
-    no assertion on the default route. *)
-let check_b0_refusal_only ~label ~source =
-  require_pluc ();
-  List.iter
-    (fun level ->
-      (try
-         let _uplc =
-           compile_isolated ~label ~source ~budget:(Some 0) level
-         in
-         assert_failure
-           (Printf.sprintf "%s (%s): shared route compiled (expected refusal)"
-              label (Opt.to_string level))
-       with
-       | Unix.Unix_error _ as e -> raise e
-       | Sys_error _ as e -> raise e
-       | _ -> ()))
-    [ Opt.O3; Opt.O1 ]
-
-let cell_b0_refusal_only name ws body =
-  name >:: fun _ ->
-  check_b0_refusal_only ~label:name ~source:(prog ws body)
-
-(** Compile isolated, returning the refusal text instead of failing:
-    for exact located-refusal pins on the shared route. *)
-let refusal_isolated ~label ~source ~budget level =
-  let err_path = Filename.temp_file "reg_c86b_err_" ".txt" in
-  match Unix.fork () with
-  | 0 -> (
-      (try
-         (match budget with
-         | Some n ->
-             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
-               (string_of_int n)
-         | None -> ())
-       with _ -> ());
-      (try
-         let _uplc = compile_source ~label ~source level in
-         exit 0
-       with exn ->
-         (try
-            let oc = open_out_bin err_path in
-            Fun.protect
-              ~finally:(fun () -> close_out_noerr oc)
-              (fun () ->
-                let detail =
-                  match exn with
-                  | Transform_error.Error err ->
-                      Transform_error.to_string err
-                  | _ -> Printexc.to_string exn
-                in
-                output_string oc detail)
-          with Sys_error _ -> ());
-         exit 1))
-  | pid -> (
-      let _, status = Unix.waitpid [] pid in
-      let text = try read_file err_path with Sys_error _ -> "" in
-      (try Sys.remove err_path with Sys_error _ -> ());
-      match status with
-      | Unix.WEXITED 0 -> `Compiled
-      | _ -> `Refused text)
-  | exception _ -> assert_failure (label ^ ": fork failed")
-
-(** Assert the shared route (budget 0, O3 and O1) refuses with exactly
-    [expected] (the located [CBL-84] shared-route wording at the read
-    span): no assertion on the default route. Lane 86 r21 (review
-    r19 B2): continuation-less shared splices at budget 0. *)
-let check_b0_exact_refusal ~label ~source ~expected =
-  require_pluc ();
-  List.iter
-    (fun level ->
-      match refusal_isolated ~label ~source ~budget:(Some 0) level with
-      | `Compiled ->
-          assert_failure
-            (Printf.sprintf "%s (%s): shared route compiled (expected refusal)"
-               label (Opt.to_string level))
-      | `Refused text ->
-          assert_equal
-            ~msg:
-              (Printf.sprintf "%s (%s, budget 0): refusal text" label
-                 (Opt.to_string level))
-            expected text)
-    [ Opt.O3; Opt.O1 ]
-
-let cell_b0_exact_refusal name ws body expected =
-  name >:: fun _ ->
-  check_b0_exact_refusal ~label:name ~source:(prog ws body) ~expected
 
 let int n = Printf.sprintf "(program 1.1.0 (con integer %d))" n
 
@@ -1126,8 +954,7 @@ let suite =
            (int 3333);
          (* Lane 86 r18 (N2): THRU range + inline loop loses the loop's
             exit state on the pasted routes. Exact COBOL values at
-            default O3/O1/O0 and shared O3/O1 (rk12 keeps the decided
-            shared-route take refusal). *)
+            default O3/O1/O0 and shared O3/O1. *)
          cell "r18-rt04" ws_big_k
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
@@ -1185,7 +1012,7 @@ let suite =
     \           CONTINUE.\n\
     \       T.\n\
     \           COMPUTE QQ = QQ * 10 + 1.\n" (int 1111);
-         cell_def_value_b0_refusal "r18-rk12" ws_big
+         cell "r18-rk12" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1399,11 +1226,9 @@ let suite =
     \           COMPUTE QQ = QQ * 10 + K.\n" (int 34);
          (* Lane 86 r19 (review r17 B2): a THRU range whose later
             paragraph reads the counter and contains a loop statement.
-            The pasted routes give the COBOL value; the shared
-            (budget-0) route cannot thread the caller rest past the
-            loop-ending splice, so the r19 safety net refuses located
-            instead of emitting the rest as a unit stub. *)
-         cell_def_value_b0_refusal "r19-x27-bound-of-second-loop" ws_big
+            Exact COBOL values at both budgets (was: shared-route
+            safety-net refusal). *)
+         cell "r19-x27-bound-of-second-loop" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1418,7 +1243,7 @@ let suite =
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
     \           COMPUTE QQ = QQ * 10 + J\n\
     \           END-PERFORM.\n" (int 123123);
-         cell_def_value_b0_refusal "r19-x27c-from-of-second-loop" ws_big
+         cell "r19-x27c-from-of-second-loop" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1433,7 +1258,7 @@ let suite =
     \           PERFORM VARYING J FROM K BY 1 UNTIL J > 4\n\
     \           COMPUTE QQ = QQ * 10 + J\n\
     \           END-PERFORM.\n" (int 3434);
-         cell_def_value_b0_refusal "r19-x27d-until-of-perform-until" ws_big_m
+         cell "r19-x27d-until-of-perform-until" ws_big_m
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1450,7 +1275,7 @@ let suite =
     \           ADD 1 TO M\n\
     \           COMPUTE QQ = QQ * 10 + M\n\
     \           END-PERFORM.\n" (int 123123);
-         cell_def_value_b0_refusal "r19-x27e-times-count" ws_big
+         cell "r19-x27e-times-count" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1465,7 +1290,7 @@ let suite =
     \           PERFORM K TIMES\n\
     \           ADD 1 TO QQ\n\
     \           END-PERFORM.\n" (int 6);
-         cell_def_value_b0_refusal "r19-x27f-bound-and-read" ws_big
+         cell "r19-x27f-bound-and-read" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1481,7 +1306,7 @@ let suite =
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
     \           COMPUTE QQ = QQ * 10 + J\n\
     \           END-PERFORM.\n" (int 31233123);
-         cell_def_value_b0_refusal "r19-x27g-plain-read-plus-loop" ws_big
+         cell "r19-x27g-plain-read-plus-loop" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1497,7 +1322,7 @@ let suite =
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
     \           COMPUTE QQ = QQ * 10 + J\n\
     \           END-PERFORM.\n" (int 312312);
-         cell_def_value_b0_refusal "r19-x27i-loop-body-reads-K" ws_big
+         cell "r19-x27i-loop-body-reads-K" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1568,8 +1393,8 @@ let suite =
             when execution carries the exit binding to it: performed
             from MAIN after the range (x20 with and without THRU,
             x20c with the read inside an IF, x20e through a later
-            paragraph). The pasted routes still refuse (lane 69). *)
-         cell_def_refusal_b0_value "r19-x20-reader-before-loop-thru" ws_big
+            paragraph). Exact COBOL values at both budgets. *)
+         cell "r19-x20-reader-before-loop-thru" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1586,7 +1411,7 @@ let suite =
     \           END-PERFORM.\n\
     \       S.\n\
     \           COMPUTE QQ = QQ * 10 + K.\n" (int 3333);
-         cell_def_refusal_b0_value "r19-x20b-reader-before-loop" ws_big
+         cell "r19-x20b-reader-before-loop" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P.\n\
@@ -1601,7 +1426,7 @@ let suite =
     \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
     \           CONTINUE\n\
     \           END-PERFORM.\n" (int 33);
-         cell_def_refusal_b0_value "r19-x20c-read-in-IF" ws_big
+         cell "r19-x20c-read-in-IF" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1620,7 +1445,7 @@ let suite =
     \           END-PERFORM.\n\
     \       S.\n\
     \           CONTINUE.\n" (int 33);
-         cell_def_refusal_b0_value "r19-x20e-reader-through-R" ws_big
+         cell "r19-x20e-reader-through-R" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1735,15 +1560,13 @@ let suite =
     \           CONTINUE.\n\
     \       C.\n\
     \           COMPUTE QQ = QQ * 10 + K.\n" (int 3333);
-         (* Rule 2 (decided): the loop paragraph performed by a single
-            PERFORM from a performed paragraph stays refused on the
-            shared route. x08e's pasted routes give the COBOL value;
-            x08c's pasted routes give 33 since lane 86 r20 (r18
-            wrongly gave 3 for COBOL 33 on def/-O1/-O0: the gate kept
-            the rest outside the loop's scope and the second copy's
-            QQ write was dropped; r19 misreported it as inherited).
-            The r20 value cell sits with the r20 block below. *)
-         cell_b0_refusal_only "r19-x08c-thru-S-performs-P" ws_big
+         (* x08c (former rule-2 shared-route refusal, lifted): each
+            P THRU S range leaves K=3, S appends digit 3 to QQ, then
+            PERFORM P reruns the K loop alone, so two ranges give
+            33 (r18 wrongly gave 3 on def/-O1/-O0 when the gate kept
+            the rest outside the loop's scope). Both budgets now
+            require 33. The r20 twin sits with the r20 block below. *)
+         cell "r19-x08c-thru-S-performs-P" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1756,8 +1579,8 @@ let suite =
     \           END-PERFORM.\n\
     \       S.\n\
     \           COMPUTE QQ = QQ * 10 + K.\n\
-    \           PERFORM P.\n";
-         cell_def_value_b0_refusal "r19-x08e-T-performs-P" ws_big
+    \           PERFORM P.\n" (int 33);
+         cell "r19-x08e-T-performs-P" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1844,7 +1667,7 @@ let suite =
             counter-only matches keep the r18/r19 cover veto. *)
          (* B1 (r18 regression, BLOCKING): x08c gave 3 for COBOL 33 on
             def/-O1/-O0; variants q1c (34 for 334), q1e (3 for 33). *)
-         cell_def_value_b0_refusal "r20-x08c-pasted-value" ws_big
+         cell "r20-x08c-pasted-value" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1871,7 +1694,7 @@ let suite =
     \       S.\n\
     \           COMPUTE QQ = QQ * 10 + K.\n\
     \           PERFORM P.\n" (int 3);
-         cell_def_value_b0_refusal "r20-q1b-thrice" ws_big
+         cell "r20-q1b-thrice" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1886,7 +1709,7 @@ let suite =
     \       S.\n\
     \           COMPUTE QQ = QQ * 10 + K.\n\
     \           PERFORM P.\n" (int 333);
-         cell_def_value_b0_refusal "r20-q1c-return-K" ws_big
+         cell "r20-q1c-return-K" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -1900,7 +1723,7 @@ let suite =
     \       S.\n\
     \           COMPUTE QQ = QQ * 10 + K.\n\
     \           PERFORM P.\n" (int 334);
-         cell_def_value_b0_refusal "r20-q1e-perform-Q" ws_big
+         cell "r20-q1e-perform-Q" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2066,7 +1889,7 @@ let suite =
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n\
     \           CONTINUE\n\
     \           END-PERFORM.\n" (int 1212);
-         cell_def_value_b0_refusal "r20-s15-read-K-then-times" ws_big
+         cell "r20-s15-read-K-then-times" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2082,7 +1905,7 @@ let suite =
     \           PERFORM 2 TIMES\n\
     \           CONTINUE\n\
     \           END-PERFORM.\n" (int 33);
-         cell_def_value_b0_refusal "r20-s16-read-K-then-J-loop" ws_big
+         cell "r20-s16-read-K-then-J-loop" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2098,7 +1921,7 @@ let suite =
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n\
     \           CONTINUE\n\
     \           END-PERFORM.\n" (int 33);
-         cell_def_value_b0_refusal "r20-s18-three-ranges" ws_big
+         cell "r20-s18-three-ranges" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2258,10 +2081,12 @@ let suite =
          (* Lane 86 r21 (review r19 B2): shared splices whose pasted
             body has a completion path with no continuation for the caller
             rest (loop exits via EXIT PERFORM / EXIT PERFORM CYCLE, or a
-            loop buried in an IF/EVALUATE arm). The structural net refuses
-            them located on the shared route instead of emitting
-            (con unit ()). Exact [CBL-84] pins at budget 0, O3 and O1. *)
-         cell_b0_exact_refusal "r21-b2-z02" ws_big
+            loop buried in an IF/EVALUATE arm). Former located [CBL-84]
+            shared-route refusals; both budgets now require the exact
+            COBOL value derived per cell below (K exits its P loop at
+            3, and each P THRU S range is performed twice). *)
+         (* r21-b2-z02: J=1 appends 1, J=2 EXIT PERFORM CYCLE skips its digit, J=3 appends 3 => 13 per range, twice 1313. *)
+         cell "r21-b2-z02" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2276,8 +2101,9 @@ let suite =
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
     \           IF J = 2 EXIT PERFORM CYCLE END-IF\n\
     \           COMPUTE QQ = QQ * 10 + J\n\
-    \           END-PERFORM." "r21-b2-z02.cabol:21:52: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
-         cell_b0_exact_refusal "r21-b2-z30" ws_big
+    \           END-PERFORM." (int 1313);
+         (* r21-b2-z30: first loop EXIT PERFORM at J=2 appends only 1; second loop appends 1,2,3 => 1123 per range, twice 11231123. *)
+         cell "r21-b2-z30" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2295,8 +2121,9 @@ let suite =
     \           END-PERFORM.\n\
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
     \           COMPUTE QQ = QQ * 10 + J\n\
-    \           END-PERFORM." "r21-b2-z30.cabol:25:52: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
-         cell_b0_exact_refusal "r21-b2-z31" ws_big
+    \           END-PERFORM." (int 11231123);
+         (* r21-b2-z31: first loop appends 1,2,3; second loop EXIT PERFORM at J=2 appends only 1 => 1231 per range, twice 12311231. *)
+         cell "r21-b2-z31" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2314,8 +2141,9 @@ let suite =
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
     \           IF J = 2 EXIT PERFORM END-IF\n\
     \           COMPUTE QQ = QQ * 10 + J\n\
-    \           END-PERFORM." "r21-b2-z31.cabol:21:52: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
-         cell_b0_exact_refusal "r21-b2-z32" ws_big
+    \           END-PERFORM." (int 12311231);
+         (* r21-b2-z32: first loop CYCLE at J=2 appends 1,3; second loop appends 1,2,3 => 13123 per range, twice 1312313123. *)
+         cell "r21-b2-z32" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2333,8 +2161,9 @@ let suite =
     \           END-PERFORM.\n\
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
     \           COMPUTE QQ = QQ * 10 + J\n\
-    \           END-PERFORM." "r21-b2-z32.cabol:21:52: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
-         cell_b0_exact_refusal "r21-b2-n10" ws_big
+    \           END-PERFORM." (int 1312313123);
+         (* r21-b2-n10: M=1 appends 1, M=2 EXIT PERFORM CYCLE skips its digit, M=3 appends 3 (UNTIL M>=K=3) => 13 per range, twice 1313. *)
+         cell "r21-b2-n10" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2351,8 +2180,9 @@ let suite =
     \           ADD 1 TO M\n\
     \           IF M = 2 EXIT PERFORM CYCLE END-IF\n\
     \           COMPUTE QQ = QQ * 10 + M\n\
-    \           END-PERFORM." "r21-b2-n10.cabol:22:31: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
-         cell_b0_exact_refusal "r21-b2-z04" ws_big
+    \           END-PERFORM." (int 1313);
+         (* r21-b2-z04: K=3>1 so the J loop appends 1,2,3 => 123 per range, twice 123123. *)
+         cell "r21-b2-z04" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2370,8 +2200,9 @@ let suite =
     \           END-PERFORM\n\
     \           ELSE\n\
     \           COMPUTE QQ = 9\n\
-    \           END-IF." "r21-b2-z04.cabol:21:15: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
-         cell_b0_exact_refusal "r21-b2-z13" ws_big
+    \           END-IF." (int 123123);
+         (* r21-b2-z13: EVALUATE K WHEN 3 runs the J loop appending 1,2,3 => 123 per range, twice 123123. *)
+         cell "r21-b2-z13" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2390,8 +2221,9 @@ let suite =
     \           END-PERFORM\n\
     \           WHEN OTHER\n\
     \           COMPUTE QQ = 9\n\
-    \           END-EVALUATE." "r21-b2-z13.cabol:22:17: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
-         cell_b0_exact_refusal "r21-b2-z33" ws_big
+    \           END-EVALUATE." (int 123123);
+         (* r21-b2-z33: K=3 not >5 so ELSE runs the J>K loop appending 1,2,3 => 123 per range, twice 123123. *)
+         cell "r21-b2-z33" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2409,8 +2241,9 @@ let suite =
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
     \           COMPUTE QQ = QQ * 10 + J\n\
     \           END-PERFORM\n\
-    \           END-IF." "r21-b2-z33.cabol:21:15: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
-         cell_b0_exact_refusal "r21-b2-n14" ws_big
+    \           END-IF." (int 123123);
+         (* r21-b2-n14: K=3 not >5 so ELSE runs the J>3 loop appending 1,2,3 => 123 per range, twice 123123. *)
+         cell "r21-b2-n14" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
     \           PERFORM P THRU S.\n\
@@ -2428,7 +2261,7 @@ let suite =
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3\n\
     \           COMPUTE QQ = QQ * 10 + J\n\
     \           END-PERFORM\n\
-    \           END-IF." "r21-b2-n14.cabol:21:15: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
+    \           END-IF." (int 123123);
        ]
 
 let () = run_test_tt_main suite

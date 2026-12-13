@@ -345,6 +345,18 @@ let test_loop_step_inclusive _ctx =
     (loop_check_src ~from:"1" ~by:"3" ~until:"WS-IDX IS NOT LESS THAN 10"
        ~sum:"12" ~idx:"10")
 
+let test_loop_reachable_equality _ctx =
+  expect_runtime_accept "loop_eq_reachable"
+    (loop_check_src ~from:"1" ~by:"2" ~until:"WS-IDX IS EQUAL TO 7"
+       ~sum:"9" ~idx:"7")
+
+let test_loop_counter_write _ctx =
+  (* Visit 1 and 3. Each body increments the counter before BY 1. *)
+  let src = loop_check_src ~from:"1" ~by:"1" ~until:"WS-IDX IS GREATER THAN 4"
+      ~sum:"4" ~idx:"5" in
+  expect_runtime_accept "loop_counter_write"
+    (replace_once src sum_body (sum_body ^ "              ADD 1 TO WS-IDX\n"))
+
 let test_loop_zero_trip _ctx =
   (* FROM already satisfies UNTIL: zero trips, sum 0, exit = FROM. *)
   expect_runtime_accept "loop_zero"
@@ -435,6 +447,8 @@ let suite =
          "variable BY WS-STEP=2 (pluc O1/O3)" >:: test_loop_variable_step;
          "literal BY 2 (pluc O1/O3)" >:: test_loop_literal_step;
          "BY 3 inclusive bound (pluc O1/O3)" >:: test_loop_step_inclusive;
+         "reachable equality (pluc O1/O3)" >:: test_loop_reachable_equality;
+         "body and step both update counter (pluc O1/O3)" >:: test_loop_counter_write;
          "zero-trip exit value (pluc O1/O3)" >:: test_loop_zero_trip;
          "reversed bound IS NOT LESS THAN varying refused"
          >:: test_loop_reversed_not_less_refused;

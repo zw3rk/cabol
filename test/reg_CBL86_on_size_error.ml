@@ -3202,9 +3202,8 @@ let expect_transform_error_at ~label ~source ~level ~budget ~needle =
         (str_contains msg needle)
 
 (** Lane 86 r11 (review r9 B2): double-PERFORM paragraph whose loop
-    body is ADD-then-EXIT-PERFORM-CYCLE. The default routes give the
-    COBOL value; the shared route refuses located [CBL-84] (BASE
-    crashed unlocated there). *)
+    body is ADD-then-EXIT-PERFORM-CYCLE. Exact COBOL value 123123 at
+    both budgets (was: located [CBL-84] shared-route refusal). *)
 let f6_r11_b2_loop_take_shared _ =
   let source =
     prog
@@ -3233,26 +3232,23 @@ let f6_r11_b2_loop_take_shared _ =
   in
   check_value ~label:"f6-r11-b2-loop-take-shared" ~source
     ~expected:(int_result "123123");
-  expect_transform_error_at ~label:"f6-r11-b2-loop-take-shared" ~source
-    ~level:Opt.O3 ~budget:(Some 0) ~needle:"[CBL-84]"
+  check_value_budgets ~label:"f6-r11-b2-loop-take-shared" ~source
+    ~expected:(int_result "123123")
 
-(** Lane 86 r11 (review r9 B2): shared-route use of a paragraph-local
-    name with no reaching binder refuses located instead of compiling
-    to a wrong value (BASE crashed unlocated). Lane 86 r14b
-    (controller ruling 2026-11-21, option A, lane 69 wins): re-pinned
-    to the exact lane-69 text, code and span the merged tree emits. *)
+(* The single-site callee defines ZZ before use. A shared caller
+   must see the same local binding. Keep a real use-before-write
+   control at the same source position. *)
 let f6_r11_b2_undeclared_shared _ =
-  expect_transform_error_at
-    ~label:"f6-r11-b2-undeclared-shared"
-    ~source:
-      (prog
-         "       01 L PIC 9(3) VALUE 0."
+  let label = "f6-r11-b2-undeclared-shared" in
+  let source ~define_first ~guard =
+    prog "       01 L PIC 9(3) VALUE 0."
+      (Printf.sprintf
          "       MAIN-LOGIC.\n\
           \           COMPUTE QQ = 0.\n\
           \           PERFORM P.\n\
           \           PERFORM P.\n\
-          \           IF QQ NOT = 99\n\
-          \              REJECT BECAUSE \"QQ must be 99\"\n\
+          \           IF QQ NOT = %d\n\
+          \              REJECT BECAUSE \"QQ mismatch\"\n\
           \           END-IF.\n\
           \           COMPUTE L = QQ.\n\
           \           GOBACK RETURNING L.\n\
@@ -3260,46 +3256,55 @@ let f6_r11_b2_undeclared_shared _ =
           \           COMPUTE QQ = 1.\n\
           \           PERFORM R.\n\
           \       R.\n\
-          \           COMPUTE ZZ = 2.\n\
-          \           COMPUTE QQ = QQ + ZZ.\n")
-    ~level:Opt.O3 ~budget:(Some 0)
-      ~needle:
-        "f6-r11-b2-undeclared-shared.cabol:24:30: error: [BE-CPS-WF] ZZ \
-         is read where no declaration or loop counter reaches it"
+          \           %s\n\
+          \           COMPUTE QQ = QQ + ZZ.\n\
+          %s"
+         guard (if define_first then "COMPUTE ZZ = 2." else "CONTINUE.")
+         (if define_first then "" else "           COMPUTE ZZ = 2.\n"))
+  in
+  check_value_budgets ~label ~source:(source ~define_first:true ~guard:3)
+    ~expected:(int_result "3");
+  List.iter (fun budget ->
+    let uplc = compile_isolated ~label ~budget
+        ~source:(source ~define_first:true ~guard:99) Opt.O3 in
+    let status, out = eval_uplc uplc spending_arg in
+    assert_equal ~msg:out 6 status;
+    assert_bool out (str_contains out "Evaluation error: Encountered error term");
+    expect_transform_error_at ~label ~budget ~level:Opt.O3
+      ~source:(source ~define_first:false ~guard:3)
+      ~needle:"f6-r11-b2-undeclared-shared.cabol:24:30: error: [BE-CPS-WF] ZZ \
+               is read where no declaration or loop counter reaches it")
+    [None; Some 0]
 
-(** Lane 86 r11 (review r9 B2, lane-69 R15-B2-PLAIN-NOMAIN): a
-    case-only reference must always refuse with [CBL-84] (user
-    decision 2026-11-11); the shared-route fallback must not compile
-    it. Lane 86 r14b (controller ruling 2026-11-21, option A, lane 69
-    wins): re-pinned to the exact lane-69 text, code and span the
-    merged tree emits — the narrowed keep refuses with lane 69's
-    no-declaration wording at the read span. *)
+(* A VARYING counter reaches an invoked paragraph, but a differently
+   spelled reference must still be refused. *)
 let f6_r11_b2_caseonly_nomain _ =
-  expect_transform_error_at
-    ~label:"f6-r11-b2-caseonly-nomain"
-    ~source:
-      (prog
-         "       01 L PIC 9(3) VALUE 0.\n\
-          \       01 T PIC 9 OCCURS 2 TIMES VALUE 7."
-         "       MAIN-LOGIC.\n\
-          \           PERFORM P.\n\
-          \           PERFORM P.\n\
-          \           GOBACK RETURNING L.\n\
-          \       P.\n\
-          \           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n\
-          \           PERFORM S\n\
-          \           END-PERFORM.\n\
-          \       S.\n\
-          \           COMPUTE L = QQ.\n")
-    ~level:Opt.O3 ~budget:(Some 0)
-      ~needle:
-        "f6-r11-b2-caseonly-nomain.cabol:16:49: error: [BE-CPS-WF] QQ \
-         is read where no declaration or loop counter reaches it"
+  let label = "f6-r11-b2-caseonly-nomain" in
+  let source name =
+    prog
+      "       01 L PIC 9(3) VALUE 0.\n\
+       \       01 T PIC 9 OCCURS 2 TIMES VALUE 7."
+      ("       MAIN-LOGIC.\n\
+        \           PERFORM P.\n\
+        \           PERFORM P.\n\
+        \           GOBACK RETURNING L.\n\
+        \       P.\n\
+        \           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 1\n\
+        \           PERFORM S\n\
+        \           END-PERFORM.\n\
+        \       S.\n\
+        \           COMPUTE L = " ^ name ^ ".\n")
+  in
+  check_value_budgets ~label ~source:(source "QQ") ~expected:(int_result "1");
+  List.iter (fun budget ->
+    expect_transform_error_at ~label ~budget ~level:Opt.O3 ~source:(source "Qq")
+      ~needle:"f6-r11-b2-caseonly-nomain.cabol:20:24: error: [CBL-84] Qq is not declared; did you mean QQ")
+    [None; Some 0]
 
 (** Lane 86 r11 (review r9 B3): take with a trailing statement nested
-    two loops deep under a PERFORM 1 TIMES middle loop. The arm flag
-    does not reach the outer TEST AFTER exit, so every route refuses
-    located [CBL-86] (BASE lowers the fit case to 200010000). *)
+    two loops deep under a PERFORM 1 TIMES middle loop. Former
+    all-route located [CBL-86] refusal; both budgets now require
+    the COBOL fit value in the cell below. *)
 let f6_r11_b3_triple_times_middle _ =
   let source =
     prog
@@ -3323,15 +3328,14 @@ let f6_r11_b3_triple_times_middle _ =
        \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
        \           GOBACK RETURNING R.\n"
   in
-  List.iter
-    (fun (level, budget) ->
-      expect_transform_error_at ~label:"f6-r11-b3-triple-times-middle"
-        ~source ~level ~budget ~needle:"[CBL-86]")
-    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
-      (Opt.O0, None) ]
+  (* COBOL: A=10*2=20 fits 9(3) (F stays 0), S=1, so R=20*10^7+1*10^4+0=200010000 at both budgets (was all-route [CBL-86] refusal). *)
+  check_value ~label:"f6-r11-b3-triple-times-middle" ~source
+    ~expected:(int_result "200010000");
+  check_value_budgets ~label:"f6-r11-b3-triple-times-middle" ~source
+    ~expected:(int_result "200010000")
 
 (** Lane 86 r11 (review r9 B3): same boundary with a PERFORM UNTIL
-    middle loop (the re-export guard's own nesting count fires). *)
+    middle loop. Former all-route [CBL-86] refusal. *)
 let f6_r11_b3_triple_until_middle _ =
   let source =
     prog
@@ -3356,20 +3360,16 @@ let f6_r11_b3_triple_until_middle _ =
        \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
        \           GOBACK RETURNING R.\n"
   in
-  List.iter
-    (fun (level, budget) ->
-      expect_transform_error_at ~label:"f6-r11-b3-triple-until-middle"
-        ~source ~level ~budget ~needle:"[CBL-86]")
-    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
-      (Opt.O0, None) ]
+  (* COBOL: same single inner pass, A=20, S=1, F=0, so R=200010000 at both budgets (was all-route [CBL-86] refusal). *)
+  check_value ~label:"f6-r11-b3-triple-until-middle" ~source
+    ~expected:(int_result "200010000");
+  check_value_budgets ~label:"f6-r11-b3-triple-until-middle" ~source
+    ~expected:(int_result "200010000")
 
 (** Lane 86 r11 (review r9 B3, t2_u1): the take sits last in a
     two-statement TEST AFTER body two loops deep under a custom
-    single-nested-loop middle splice. The middle threads only its
-    accumulators through the nested exit and drops the take's split
-    tuple, so the post-loop rest would read stale accumulators (a
-    silent wrong value where BASE faults). Every route refuses
-    located [CBL-86]. *)
+    single-nested-loop middle splice. Former all-route located
+    [CBL-86] refusal. *)
 let f6_r11_b3_triple_splice_middle _ =
   let source =
     prog
@@ -3393,12 +3393,11 @@ let f6_r11_b3_triple_splice_middle _ =
        \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
        \           GOBACK RETURNING R.\n"
   in
-  List.iter
-    (fun (level, budget) ->
-      expect_transform_error_at ~label:"f6-r11-b3-triple-splice-middle"
-        ~source ~level ~budget ~needle:"[CBL-86]")
-    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
-      (Opt.O0, None) ]
+  (* COBOL: same single inner pass, A=20, S=1, F=0, so R=200010000 at both budgets (was all-route [CBL-86] refusal). *)
+  check_value ~label:"f6-r11-b3-triple-splice-middle" ~source
+    ~expected:(int_result "200010000");
+  check_value_budgets ~label:"f6-r11-b3-triple-splice-middle" ~source
+    ~expected:(int_result "200010000")
 
 (** Lane 86 r12 (review r11 B1): double nest TEST AFTER over
     PERFORM 2 TIMES with a checked take plus a trailing statement.
@@ -3538,11 +3537,8 @@ let f6_r12_b1_double_times_once_fit _ =
     ~expected:(int_result "200010000")
 
 (** Lane 86 r12 (review r11 B2): PERFORM 1 TIMES over two TEST
-    AFTER loops, take-only shape. The custom splice computes the
-    nested exit's take-split tuple and drops it (empty uncaptured
-    rest), so the post-loop rest would read stale accumulators: a
-    silent wrong value (30000000, BASE identical) becomes a located
-    refusal instead. *)
+    AFTER loops, take-only shape. Former all-route empty-uncaptured-
+    rest refusal (stale A=3 silently gave 30000000). *)
 let f6_r12_b2_times_tata_none _ =
   let source =
     prog
@@ -3564,16 +3560,14 @@ let f6_r12_b2_times_tata_none _ =
        \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
        \           GOBACK RETURNING R."
   in
-  List.iter
-    (fun (level, budget) ->
-      expect_transform_error_at ~label:"f6-r12-b2-times-tata-none"
-        ~source ~level ~budget ~needle:"empty uncaptured rest")
-    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
-      (Opt.O0, None) ]
+  (* COBOL: A=10*2=20 fits, S=0 untouched, F=0, so R=20*10^7=200000000 at both budgets (was all-route empty-rest refusal; stale A=3 gave 30000000). *)
+  check_value ~label:"f6-r12-b2-times-tata-none" ~source
+    ~expected:(int_result "200000000");
+  check_value_budgets ~label:"f6-r12-b2-times-tata-none" ~source
+    ~expected:(int_result "200000000")
 
 (** Lane 86 r12 (review r11 B2): the take-plus-trailing twin (take
-    then ADD 1 TO S); same empty-rest uncaptured splice, same
-    refusal. *)
+    then ADD 1 TO S); same former empty-rest refusal. *)
 let f6_r12_b2_times_tata_adds _ =
   let source =
     prog
@@ -3596,12 +3590,11 @@ let f6_r12_b2_times_tata_adds _ =
        \           COMPUTE R = A * 10000000 + S * 10000 + F * 100.\n\
        \           GOBACK RETURNING R."
   in
-  List.iter
-    (fun (level, budget) ->
-      expect_transform_error_at ~label:"f6-r12-b2-times-tata-adds"
-        ~source ~level ~budget ~needle:"empty uncaptured rest")
-    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0);
-      (Opt.O0, None) ]
+  (* COBOL: A=10*2=20 fits, S=1, F=0, so R=20*10^7+1*10^4=200010000 at both budgets (was all-route empty-rest refusal). *)
+  check_value ~label:"f6-r12-b2-times-tata-adds" ~source
+    ~expected:(int_result "200010000");
+  check_value_budgets ~label:"f6-r12-b2-times-tata-adds" ~source
+    ~expected:(int_result "200010000")
 
 (** Lane 86 r11 (review r9 N1): checked arithmetic into a P-scaled
     array element scales like the scalar case. *)
