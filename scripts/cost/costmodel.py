@@ -29,7 +29,11 @@ Machine sizes (all verified against ``pluc --costs-stdout`` probes):
 - string: utf-8 bytes // 4;
 - data: 4 + content, where content is int/byte words for atoms
   (same units as above) and the sum of children for List/Map/Constr
-  (a Constr tag adds 0, a Map pair adds its two children).
+  (a Constr tag adds 0, a Map pair adds its two children);
+- PV11 Value builtins override the per-argument ``size`` meaning:
+  ``unValueData`` charges the Data *node count* (one per node,
+  atom sizes ignored) and ``lookupCoin`` charges
+  ``value_lookup_coin_size`` of its Value argument (see below).
 """
 
 from __future__ import annotations
@@ -440,14 +444,14 @@ def _need_len(measures: list, arg: int, name: str) -> int:
     return int(measure["len"])
 
 
-def _need_size(measures: list, arg: int, name: str) -> int:
+def _need_size(measures: list, arg: int, name: str, kind: str = "Data") -> int:
     try:
         measure = measures[arg]
     except IndexError:
         measure = None
     if not isinstance(measure, dict) or "size" not in measure:
         raise CostModelError(
-            f"builtin {name} needs a Data argument {arg}")
+            f"builtin {name} needs a {kind} argument {arg}")
     return int(measure["size"])
 
 
@@ -513,6 +517,21 @@ def builtin_sizes(name: str, measures: list) -> tuple[int, int, int]:
     if name == "equalsData":
         return (_need_size(measures, 0, name),
                 _need_size(measures, 1, name), 0)
+    if name == "unValueData":
+        # PV11: quadratic in the Data NODE COUNT (ExMemoryUsage
+        # DataNodeCount: 1 per Constr/Map/List/I/B node, atom payload
+        # sizes ignored), not data_size. The OCaml trace must report
+        # {"size": data_node_count(...)} for this argument; probed on
+        # pluc (32-byte keys / huge quantity at the same node count
+        # cost exactly like empty keys / small quantity).
+        return (_need_size(measures, 0, name), 0, 0)
+    if name == "lookupCoin":
+        # PV11: linear in the ValueMaxDepth size of the Value
+        # argument (argument 2), i.e. {"size":
+        # value_lookup_coin_size(outer_size, max_inner_size)} from
+        # the trace; the policy/token bytestrings do not enter the
+        # formula. Present and absent lookups cost identically.
+        return (_need_size(measures, 2, name, kind="Value"), 0, 0)
     raise CostModelError(f"no cost model for builtin: {name}")
 
 
@@ -545,3 +564,43 @@ def data_size(datum) -> int:
     if isinstance(datum, Constr):
         return 4 + sum(data_size(field) for field in datum.fields)
     raise CostModelError(f"not a Data node: {datum!r}")
+
+
+def data_node_count(datum) -> int:
+    """Node count of Data (PV11 ``DataNodeCount``): 1 per node.
+
+    Every Constr/Map/List/I/B node counts 1 plus its children (a Map
+    pair adds its key and value subtrees); atom payload sizes are
+    ignored. This is the ``unValueData`` argument size, distinct
+    from ``data_size`` above.
+    """
+    from cost.contexts import Bytes, Constr, Integer, List, Map
+
+    if isinstance(datum, Integer):
+        return 1
+    if isinstance(datum, Bytes):
+        return 1
+    if isinstance(datum, List):
+        return 1 + sum(data_node_count(item) for item in datum.items)
+    if isinstance(datum, Map):
+        return 1 + sum(
+            data_node_count(k) + data_node_count(v) for k, v in datum.pairs)
+    if isinstance(datum, Constr):
+        return 1 + sum(data_node_count(field) for field in datum.fields)
+    raise CostModelError(f"not a Data node: {datum!r}")
+
+
+def value_lookup_coin_size(outer_size: int, max_inner_size: int) -> int:
+    """``ValueMaxDepth`` size charged by ``lookupCoin``.
+
+    ``(floor(log2(outer_size)) + 1 if outer_size > 0 else 0) +
+    (floor(log2(max_inner_size)) + 1 if max_inner_size > 0 else 0)``
+    (plutus-core ``ExMemoryUsage``); for positive ``n``,
+    ``floor(log2(n)) + 1 == n.bit_length()``. ``outer_size`` is the
+    number of policies and ``max_inner_size`` the largest number of
+    tokens under any single policy (0 for the empty Value). This
+    combined value is the ``{"size": ...}`` the OCaml trace reports
+    for a native Value argument of ``lookupCoin``.
+    """
+    return ((outer_size.bit_length() if outer_size > 0 else 0)
+            + (max_inner_size.bit_length() if max_inner_size > 0 else 0))

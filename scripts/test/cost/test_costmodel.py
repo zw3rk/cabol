@@ -22,10 +22,12 @@ from cost.costmodel import (  # noqa: E402
     apply_formula,
     builtin_sizes,
     bytestring_words,
+    data_node_count,
     data_size,
     int_words,
     step_cost,
     string_units,
+    value_lookup_coin_size,
 )
 from cost.contexts import Bytes, Constr, Integer, List, Map  # noqa: E402
 
@@ -303,6 +305,98 @@ class PV11VectorTest(unittest.TestCase):
             builtin_sizes("dropList", [{"int": "1000000000000"}, None]),
             (1000000000000, 0, 0),
         )
+
+    def test_un_value_data_sizes_use_node_count(self) -> None:
+        # [(builtin unValueData) (con data Map [(B #, Map [(B #, I 123)])])]
+        # Node count 5 (outer Map, policy B, inner Map, token B, I),
+        # while data_size of the same Data is 23; atom payload sizes
+        # (32-byte keys, a huge quantity) do not change the count.
+        datum = Map([(Bytes(b""), Map([(Bytes(b""), Integer(123))]))])
+        self.assertEqual(data_node_count(datum), 5)
+        self.assertEqual(data_size(datum), 23)
+        big = Map([(Bytes(b"a" * 32),
+                    Map([(Bytes(b"b" * 32), Integer(2**100))]))])
+        self.assertEqual(data_node_count(big), 5)
+        self.assertEqual(
+            builtin_sizes("unValueData", [{"size": 5}]), (5, 0, 0))
+        with self.assertRaisesRegex(CostModelError, "unValueData"):
+            builtin_sizes("unValueData", [None])
+
+    def test_un_value_data_vectors(self) -> None:
+        steps = {"cekApply": 1, "cekBuiltin": 1, "cekConst": 1}
+        # 1 policy x 1 token (also the 32-byte-key / huge-quantity
+        # fixture above: identical total on pluc).
+        self.check(steps, [("unValueData", 5, 0, 0)], 528790, 456)
+        # 1 policy x 3 tokens: 9 nodes.
+        self.check(steps, [("unValueData", 9, 0, 0)], 912578, 500)
+        # Empty outer Map: 1 node.
+        self.check(steps, [("unValueData", 1, 0, 0)], 145034, 412)
+
+    def test_lookup_coin_size_is_value_max_depth(self) -> None:
+        # ValueMaxDepth: bit_length(outer) + bit_length(max inner),
+        # each term 0 when the corresponding size is 0.
+        self.assertEqual(value_lookup_coin_size(0, 0), 0)
+        self.assertEqual(value_lookup_coin_size(1, 1), 2)
+        self.assertEqual(value_lookup_coin_size(1, 5), 4)
+        self.assertEqual(value_lookup_coin_size(5, 1), 4)
+        self.assertEqual(value_lookup_coin_size(2, 2), 4)
+        self.assertEqual(value_lookup_coin_size(8, 1), 5)
+        self.assertEqual(value_lookup_coin_size(1, 8), 5)
+        self.assertEqual(value_lookup_coin_size(100, 1), 8)
+        # The trace reports that combined size for argument 2; the
+        # bytestring arguments do not enter the formula.
+        self.assertEqual(
+            builtin_sizes(
+                "lookupCoin",
+                [{"len": 28}, {"len": 4}, {"size": 4}]),
+            (4, 0, 0))
+        with self.assertRaisesRegex(CostModelError, "lookupCoin"):
+            builtin_sizes("lookupCoin", [{"len": 0}, {"len": 0}, None])
+
+    def test_lookup_coin_direct_vectors(self) -> None:
+        steps = {
+            "cekApply": 3,
+            "cekBuiltin": 1,
+            "cekConst": 3,
+        }
+        # (con value [(#, [(#, 5)])]): present, and absent token
+        # under the same policy cost identically.
+        self.check(steps, [("lookupCoin", 2, 0, 0)], 350939, 801)
+        # 1 policy x 5 tokens (present last token; absent policy
+        # identical) and 5 policies x 1 token share size 4.
+        self.check(steps, [("lookupCoin", 4, 0, 0)], 369827, 801)
+        # Empty Value: size 0.
+        self.check(steps, [("lookupCoin", 0, 0, 0)], 332051, 801)
+
+    def test_lookup_coin_un_value_data_vectors(self) -> None:
+        # lookupCoin pol tok (unValueData data): present and absent
+        # lookups cost identically at each map size.
+        steps = {
+            "cekApply": 4,
+            "cekBuiltin": 2,
+            "cekConst": 3,
+        }
+        # 1x1 present (the c.uplc fixture): 5 nodes, Value size 2.
+        self.check(
+            steps,
+            [("unValueData", 5, 0, 0), ("lookupCoin", 2, 0, 0)],
+            863629, 1057)
+        # 1 policy x 5 tokens, absent policy: 13 nodes, Value size 4.
+        self.check(
+            steps,
+            [("unValueData", 13, 0, 0), ("lookupCoin", 4, 0, 0)],
+            1650125, 1145)
+        # 5 policies x 1 token, present last policy: 21 nodes,
+        # Value size 4.
+        self.check(
+            steps,
+            [("unValueData", 21, 0, 0), ("lookupCoin", 4, 0, 0)],
+            2417861, 1233)
+        # 2 policies x 1 token, absent token: 9 nodes, Value size 3.
+        self.check(
+            steps,
+            [("unValueData", 9, 0, 0), ("lookupCoin", 3, 0, 0)],
+            1256861, 1101)
 
 
 if __name__ == "__main__":
