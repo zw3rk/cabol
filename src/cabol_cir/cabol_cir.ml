@@ -1512,8 +1512,48 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                       wty = IR.TInt; wscale = 0; woccurs = None}])
       promoted_ws index_decls
   in
-  let ws_upper_set =
-    List.map (fun l -> upper l.wname) ws
+  (* A straight-line initializer in the entry paragraph can introduce
+     storage without a DATA DIVISION item. Such storage is visible to
+     PERFORMed paragraphs. Include it before solving the call graph,
+     otherwise a later write is lost at the first loop or call join.
+     Only allocate a slot when the first write fixes its native type.
+     Scope and reads before introduction are checked by Source_flow. *)
+  let ws =
+    let declared name =
+      corr_find_desc prog.data.node.working_storage name <> None
+      || List.exists (fun (_, _, es) -> corr_find_desc es name <> None)
+           prog.data.node.linkage_records
+      || List.exists (fun (n, _) -> same_name n name) prog.script_parameters
+    in
+    let add (leaves, seen) (s : statement node) =
+      let writes = stmt_writes table_indexes cond_names s.node in
+      let init = match s.node with
+        | ComputeStmt {expr = {node = AEOperand op; _}; dest; extra_dests;
+                       on_size_error = None; not_on_size_error = None; _} ->
+            Some (op, dest :: extra_dests)
+        | MoveStmt (op, OpIdentifier dest) -> Some (op.node, [dest])
+        | _ -> None
+      in
+      let leaves = match init with
+        | Some ((OpInteger _ | OpDecimal _ | OpLiteral _ | OpBool _) as op, names) ->
+            let wty, wscale = match op with
+              | OpDecimal (_, scale) -> IR.TInt, scale
+              | OpLiteral _ -> IR.TBytes, 0
+              | OpBool _ -> IR.TBool, 0
+              | _ -> IR.TInt, 0
+            in
+            List.fold_left (fun acc wname ->
+              if List.mem (upper wname) seen || declared wname
+                 || List.exists (fun l -> same_name l.wname wname) acc
+              then acc
+              else acc @ [{ wname; widx = List.length acc; wty; wscale;
+                            woccurs = None; wloc = s.loc }])
+              leaves names
+        | _ -> leaves
+      in
+      leaves, writes @ seen
+    in
+    fst (List.fold_left add (ws, []) (entry_stmts prog.procedure.node.paragraphs))
   in
   let mods_of_writes (names : string list) : string list =
     (* A REDEFINES alias shares its base leaf's storage: reading or
@@ -1533,7 +1573,6 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       (fun l -> if List.mem (upper l.wname) expanded then Some (upper l.wname) else None)
       ws
   in
-  ignore ws_upper_set;
   (* ---- LINKAGE roles ---- *)
   let records = prog.data.node.linkage_records in
   let find_desc_in_records name =
