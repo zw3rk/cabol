@@ -1931,7 +1931,7 @@ END CONTRACT test-bounded-script-count-calls.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_calls.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "a7152cb1b7db917b7f9e6499f4884e3d" prog in
+      let cps = lower_pinned "b212c32fef9b523b39a8b2939f0020b3" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
@@ -2254,7 +2254,7 @@ END CONTRACT test-bounded-script-count-guards.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_guards.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "cfa12d953ac1bfbd32796c9e654fbc40" prog in
+      let cps = lower_pinned "c9614b79ca55f20df5f3ed56c74dd7b0" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_primop PAdd" 6
         (count_primop Cps_ast.PAdd cps.body);
@@ -2338,7 +2338,7 @@ END CONTRACT test-bounded-script-count-zero-guards.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_zero_guards.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "36060ccfa2dd5ae09a3b2861bbc147a9" prog in
+      let cps = lower_pinned "9a9820248150b44b6762b3d87265f1dd" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_primop PAdd" 6
         (count_primop Cps_ast.PAdd cps.body);
@@ -2422,7 +2422,7 @@ END CONTRACT test-bounded-script-count-nonzero-guard.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_nonzero_guard.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "50f261555d46a39d710ddb13caaf68fc" prog in
+      let cps = lower_pinned "a3f3f0c3f454ae15c74a00235b0a9a3c" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
@@ -2685,7 +2685,7 @@ END CONTRACT test-bounded-input-count-output-count-value-guards.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "3a126cfe670d589836dda679c24ed10d" prog in
+      let cps = lower_pinned "9726a80e2818d96dcb777bba7bd97a68" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 6
         (count_builtin "fix" cps.body);
@@ -2801,7 +2801,7 @@ END CONTRACT test-bounded-input-count-output-value-different-hash.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "8621add2b1d2c56582167c79feb3dab9" prog in
+      let cps = lower_pinned "942929febe18e78bc217f1687423bdae" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"broader count/value fusion should require a counted value hash"
@@ -3317,7 +3317,7 @@ END CONTRACT test-unbounded-script-count-calls.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_script_count_calls.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "baec54d028d2d814235a0e2821aea285" prog in
+      let cps = lower_pinned "c023f37a30e8c7bf448995596e278bb7" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded script count helpers should keep recursive walkers"
@@ -3372,7 +3372,7 @@ END CONTRACT test-bounded-script-lovelace-sums.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_lovelace_sums.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "45cc0316abb7374dd1e9cadef5f2b7a1" prog in
+      let cps = lower_pinned "9054fea6306003c78e5fda2c564e0647" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
@@ -3541,7 +3541,7 @@ END CONTRACT test-bounded-script-asset-sums.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_asset_sums.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "e729bf8b5c9f6f7d1356ccfd53d7e6bc" prog in
+      let cps = lower_pinned "c7badae1c2a8c30ab219a68a7a22393d" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 12
         (count_builtin "fix" cps.body);
@@ -3704,7 +3704,7 @@ END CONTRACT test-bounded-value-sum-guards.
 |} in
   match Parse.parse_string ~filename:"test_bounded_value_sum_guards.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "42cf76752ecba063b3bfb37e7d8cc7a8" prog in
+      let cps = lower_pinned "922b3b45be204230219fa49691cd52e7" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 9
         (count_builtin "fix" cps.body);
@@ -4035,7 +4035,7 @@ END CONTRACT test-bounded-mint-asset-value.
 |} in
   match Parse.parse_string ~filename:"test_bounded_mint_asset_value.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "c075dc029d22fa4881bd4aeaf0ffa04e" prog in
+      let cps = lower_pinned "ca6e13eff60e89174d9facf8411dd9cd" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 4
         (count_builtin "fix" cps.body);
@@ -4087,7 +4087,7 @@ END CONTRACT test-bounded-value-map-single-slots.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "2d9d1108e79ac199d1e7bffea0c8c056" prog in
+      let cps = lower_pinned "9911f2dee0bef5b87a72588ce66a701e" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
@@ -4140,7 +4140,7 @@ END CONTRACT test-bounded-value-map-multi-slots.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "bf7bffa34b6cc08816dc01af265be18d" prog in
+      let cps = lower_pinned "c18eaf0498274edc9c1acf5066ac2d8d" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
@@ -4359,7 +4359,7 @@ END CONTRACT test-bounded-indexed-asset-values.
 |} in
   match Parse.parse_string ~filename:"test_bounded_indexed_asset_values.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "417ef61c76149b8a339539fa4b5ffd9d" prog in
+      let cps = lower_pinned "6e13517e3e10ec9beb253da25d8e6376" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 8
         (count_builtin "fix" cps.body);
@@ -4434,7 +4434,7 @@ END CONTRACT test-repeated-indexed-asset-value-cache.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "543dc89cb7be7cf41281697b9fb6415a" prog in
+      let cps = lower_pinned "aa09ffed81cd3048fb131089feaa0997" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_let_binding_prefix 'via_cached_outer'" 0
         (count_let_binding_prefix "via_cached_outer" cps.body);
@@ -4507,7 +4507,7 @@ END CONTRACT test-repeated-indexed-asset-key-cache.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "51c965d891c6254db8c1d0f62c6db838" prog in
+      let cps = lower_pinned "c432f9f8535b61409e7e63ae5b3b0476" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_let_binding_prefix 'link_cached_expected_policy_id'" 0
         (count_let_binding_prefix "link_cached_expected_policy_id" cps.body);
@@ -4568,7 +4568,7 @@ END CONTRACT test-repeated-bounded-asset-lookup-function.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "7c226215ace1bf1d63eeb6a5dd09e2ed" prog in
+      let cps = lower_pinned "e4beb10ae79a3518659d56166b0380cb" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_let_binding_prefix 'voab_lookup_fn'" 0
         (count_let_binding_prefix "voab_lookup_fn" cps.body);
@@ -4682,7 +4682,7 @@ END CONTRACT test-bounded-asset-lookup-different-bounds.
       code
   with
   | Ok prog ->
-      let cps = lower_pinned "ec70994cf0f39d99f1a2971a70e9c871" prog in
+      let cps = lower_pinned "7c2336f0457ed8f2d3ea807c354955df" prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded lookups with different declared limits must not share"
@@ -5850,7 +5850,7 @@ END CONTRACT test-indexed-lovelace-values.
 |} in
   match Parse.parse_string ~filename:"test_indexed_lovelace_values.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "2843d659b5ff433a07f9afe14ef35cd8" prog in
+      let cps = lower_pinned "030fbeea9465bb8231612f6183dd308d" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 8
         (count_builtin "fix" cps.body);
@@ -5991,7 +5991,7 @@ END CONTRACT test-asset-value-function-guards.
 |} in
   match Parse.parse_string ~filename:"test_asset_value_function_guards.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "352c61fd208564c0eafae3da39acb8fd" prog in
+      let cps = lower_pinned "025f5a8e4417caeed397555b0e39d854" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 6
         (count_builtin "fix" cps.body);
@@ -6049,7 +6049,7 @@ END CONTRACT test-asset-value-function-non-exact-guard.
           code
   with
   | Ok prog ->
-      let cps = lower_pinned "da03ba31a18af52ebf750e35b3a71960" prog in
+      let cps = lower_pinned "bbe58d6c799fdb6ea15bf29b12824fa4" prog in
       assert_bool "the result is assigned to a working-storage version"
         (count_let_binding_prefix "cir_cb_as_" cps.body >= 1)
   | Error err ->
@@ -6096,7 +6096,7 @@ END CONTRACT test-asset-value-function-reused-guard.
           code
   with
   | Ok prog ->
-      let cps = lower_pinned "436846487d6cf3431c14c6bda2dfa446" prog in
+      let cps = lower_pinned "5924ce6b3021717ea0a464f4f80bdbf7" prog in
       assert_bool "the result is assigned to a working-storage version"
         (count_let_binding_prefix "cir_cb_as_" cps.body >= 1)
   | Error err ->
@@ -6297,7 +6297,7 @@ END CONTRACT test-indexed-asset-values-missing-bounds.
           code
   with
   | Ok prog ->
-      let cps = lower_pinned "f9af48a22e5859e4b1fa8ff93055c804" prog in
+      let cps = lower_pinned "f94313cebf04f06178f39bda3877d9c6" prog in
       assert_equal ~printer:string_of_int
         ~msg:"walkers" 0
         (count_builtin "fix" cps.body);
@@ -8094,7 +8094,7 @@ END CONTRACT test-vc-side-lovelace-bnd.
 |} in
   match Parse.parse_string ~filename:"test_vc_side_lovelace_bnd.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "610495d953ed7fa441272c18e116b2ce" prog in
+      let cps = lower_pinned "4eb39d3b1c091454ff046931063b9e9c" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
@@ -8146,7 +8146,7 @@ END CONTRACT test-vc-side-lovelace-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_side_lovelace_free.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "f74f0382b0b3f2729111d1e851f91704" prog in
+      let cps = lower_pinned "1f22d0467cd01dbce372df61fe257c28" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
@@ -8456,7 +8456,7 @@ END CONTRACT test-vc-count-in-mint-assets.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_in_mint_assets.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "2fc5f6e7a75f5defbd71923db57e7873" prog in
+      let cps = lower_pinned "4e104f9ba216ae5bba614ec5e8d17ba6" prog in
       assert_equal ~printer:string_of_int
         ~msg:"input and mint each walk policies and token pairs" 4
         (count_builtin "fix" cps.body);
@@ -9847,7 +9847,7 @@ END CONTRACT test-ic-count-own.
 |} in
   match Parse.parse_string ~filename:"test_ic_count_own.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "7bf38f517849826449ec2262d0bd470e" prog in
+      let cps = lower_pinned "d39e5108f968d6ae8ecc802b40389dc3" prog in
       assert_equal ~printer:string_of_int
         ~msg:"count_builtin 'fix'" 2
         (count_builtin "fix" cps.body);
@@ -9902,7 +9902,7 @@ END CONTRACT test-ic-paid-own.
 |} in
   match Parse.parse_string ~filename:"test_ic_paid_own.cabol" code with
   | Ok prog ->
-      let cps = lower_pinned "9d89c958ba4cf77d116836ca3849c6a2" prog in
+      let cps = lower_pinned "d77b30cb90e3b0fd3e4825ad976a0abd" prog in
       assert_bool
         "unbounded value-paid-to-own-script should keep a recursive \
          outputs walker on top of the identity derivation"
@@ -10428,7 +10428,7 @@ let test_tc_fence_cps_shape _ =
   let shape src ~label =
     match Parse.parse_string ~filename:"tc_shape.cabol" src with
     | Ok prog ->
-        let cps = lower_pinned (if label = "inclusive" then "b1e007652b3d9ea6e0d1a1d996dc1a01" else "7df9a405a9b1df407a247a4ca32234bf") prog in
+        let cps = lower_pinned (if label = "inclusive" then "2f6f175ca16ceea72600691007948df8" else "1718788ddba4dc4f331192de5336f57a") prog in
         (count_primop Cps_ast.PLte cps.body, count_primop Cps_ast.PLt cps.body)
     | Error err ->
         assert_failure
@@ -11174,7 +11174,7 @@ END CONTRACT test-xr-wdrl-probes.
   let original = code in
   let count_in code counter =
     match Parse.parse_string ~filename:"test_xr_wdrl_probes.cabol" code with
-    | Ok prog -> counter (lower_pinned (if code = original then "123847bbc5e71e43980e292aca4bc9d0" else "5fa81ea41020437f306ba2bd5d9cb14a") prog).body
+    | Ok prog -> counter (lower_pinned (if code = original then "a7f17e38c0864632e2248193239da86e" else "5fa81ea41020437f306ba2bd5d9cb14a") prog).body
     | Error err ->
         assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
   in
@@ -11505,7 +11505,7 @@ let test_r4cl_total_count_codegen_elements_uninspected _ =
   let count_in code counter =
     match
       Parse.parse_string ~filename:"r4cl_codegen.cabol" code with
-    | Ok prog -> counter (lower_pinned (if code = r4cl_counts_source then "bddb4f4399a5d5b2258c1c463f644494" else "4c850bd8599857bb7f0135283676d696") prog).body
+    | Ok prog -> counter (lower_pinned (if code = r4cl_counts_source then "cf8cac755ef555c97f1b639ae9438929" else "4c850bd8599857bb7f0135283676d696") prog).body
     | Error err ->
         assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
   in
