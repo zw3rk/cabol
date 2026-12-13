@@ -272,6 +272,44 @@ let perform_r = "           PERFORM R.\n"
 let suite =
   "reg_CBL86b_pasted_loop_writes"
   >::: [
+         (* An early halt must leave the entire program, including
+            enclosing loops and the caller of a performed paragraph. *)
+         cell "nested-goback" ws_plain
+           {|       MAIN-LOGIC.
+           PERFORM 3 TIMES
+             ADD 1 TO L
+             PERFORM 2 TIMES
+               IF L = 2 GOBACK RETURNING L END-IF
+             END-PERFORM
+           END-PERFORM.
+           GOBACK RETURNING 9.|} (int 2);
+         cell "untaken-goback" ws_plain
+           {|       MAIN-LOGIC.
+           PERFORM 3 TIMES
+             ADD 1 TO L
+             IF L = 5 GOBACK RETURNING L END-IF
+           END-PERFORM.
+           GOBACK RETURNING 9.|} (int 9);
+         cell "paragraph-goback" ws_plain
+           {|       MAIN-LOGIC.
+           PERFORM 3 TIMES PERFORM STOP-EARLY END-PERFORM.
+           GOBACK RETURNING 9.
+       STOP-EARLY.
+           GOBACK RETURNING 7.|} (int 7);
+         cell "accept-before-reject" ws_plain
+           {|       MAIN-LOGIC.
+           PERFORM 2 TIMES
+             IF L = 0 ACCEPT END-IF
+             REJECT
+           END-PERFORM.
+           GOBACK RETURNING 9.|} "(program 1.1.0 (con unit ()))";
+         cell "return-before-reject" ws_plain
+           {|       MAIN-LOGIC.
+           PERFORM 2 TIMES
+             IF L = 0 GOBACK RETURNING 42 END-IF
+             REJECT
+           END-PERFORM.
+           GOBACK RETURNING 9.|} (int 42);
          (* The four review-r15 shapes. *)
          cell "m1-postuntil-dead" ws_plain (main_twice (perform_r ^ ta_dead) "") (int 2);
          cell "m1-postvary-dead" ws_plain (main_twice (perform_r ^ tav_dead) "") (int 2);

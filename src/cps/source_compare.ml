@@ -353,6 +353,7 @@ let raw_operand_kind g op : kind =
           | Some (_, k) -> k
           | None -> (
               match resolve_decl g op with
+              | Some d when not d.ws && d.desc.usage = Some Data -> KUnknown
               | Some d -> desc_candidate_simple d.desc
               | None -> (
                   match op with

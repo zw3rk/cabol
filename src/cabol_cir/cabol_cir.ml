@@ -656,6 +656,12 @@ type env = {
      SCRIPT-PURPOSE. ANY: the arm's WHEN CONSTR tag guards the
      purpose-specific CURRENT-* reads (legacy [in_scriptinfo_match]). *)
   si_match : bool;
+  (* Innermost enclosing loop carrying a GOBACK RETURNING: the
+     (flag, value) synthetic leaves in the loop accumulator. *)
+  goback_ctx : (string * string) option;
+  (* A live-out implicit MAP entry retains its value. Its lexical
+     MAP-OF kind proof ends with the loop or a subsequent write. *)
+  expired_entries : string list;
 }
 
 let leaf_key_in ws (leaf : ws_leaf) : string =
@@ -1938,17 +1944,58 @@ let build_ctx (prog : program) (source_path : string) : ctx =
         ws paragraphs in
     (* A VARYING counter has a well-defined exit value even on a
        zero-trip loop. A later paragraph in the range can consume it. *)
-    let counter leaves (s : statement node) =
+    let add_local leaves loc name ty =
+      if declared name || List.exists (fun l -> same_name l.wname name) leaves
+      then leaves
+      else leaves @ [{ wname = name; widx = List.length leaves;
+                       wty = ty; wscale = 0; woccurs = None; wloc = loc; wpath = [] }]
+    in
+    let rec block leaves statements = List.fold_left visit leaves statements
+    and visit leaves (s : statement node) =
+      let both a b = block (block leaves a) (Option.value b ~default:[]) in
       match s.node with
-      | PerformStmt (PerformVarying {varying; _}
-                    | PerformTestAfter (PerformVarying {varying; _}))
-        when not (declared varying)
-             && not (List.exists (fun l -> same_name l.wname varying) leaves) ->
-          leaves @ [{ wname = varying; widx = List.length leaves;
-                      wty = IR.TInt; wscale = 0; woccurs = None; wloc = s.loc; wpath = [] }]
+      | PerformStmt (PerformTestAfter inner) -> visit leaves {s with node = PerformStmt inner}
+      | PerformStmt (PerformVarying r) ->
+          block (add_local leaves s.loc r.varying IR.TInt) r.body
+      | PerformStmt (PerformUntil r) -> block leaves r.body
+      | PerformStmt (PerformTimes r) -> block leaves r.body
+      | PerformStmt (PerformVaryingMap r) -> block leaves r.body
+      | IfStmt r -> both r.then_stmts r.else_stmts
+      | EvaluateStmt r -> both (List.concat_map snd r.when_clauses) r.when_other
+      | EvaluateMatchingStmt r ->
+          let leaves = match r.when_other with
+            | Some other when terminating_stmts other ->
+                List.fold_left (fun acc arm ->
+                  List.fold_left (fun acc n -> if n = "_" then acc
+                    else add_local acc s.loc n IR.TOpaqueData) acc arm.arm_binds)
+                  leaves r.arms
+            | _ -> leaves
+          in
+          block leaves (List.concat_map (fun arm -> arm.arm_stmts) r.arms
+                        @ Option.value r.when_other ~default:[])
+      | SearchStmt (SearchBasic r) -> block leaves (r.at_end @ List.concat_map snd r.when_clauses)
+      | SearchStmt (SearchAll r) -> block leaves (r.at_end @ snd r.when_clause)
+      | MoveStmt ({node = (OpInteger _ | OpDecimal _ | OpFunctionCall _); _},
+                  (OpArrayAccess (dst, _) | OpQualifiedArray (dst, _, _))) ->
+          List.map (fun l ->
+            if same_name l.wname dst && l.wty = IR.TList IR.TBytes then
+              { l with wty = IR.TList IR.TOpaqueData }
+            else l) leaves
+      | CallStmt {call_target = CallLiteral name; returning = Some dst; _}
+        when upper name = "MAP-VALUE-OF-KEY" ->
+          (* A map value can be arbitrary Data, even when RETURNING
+             names a PIC item. Preserve its kind across control joins. *)
+          List.map (fun l ->
+            if same_name l.wname dst && l.woccurs = None
+            then {l with wty = IR.TOpaqueData; wscale = 0} else l) leaves
       | _ -> leaves
     in
-    List.fold_left counter locals (List.concat_map paragraph_stmts paragraphs)
+    let locals = List.map (fun l ->
+      match l.wty, corr_find_desc prog.data.node.working_storage l.wname with
+      | IR.TList IR.TBytes, Some {value = Some (OpInteger _ | OpDecimal _); _} ->
+          { l with wty = IR.TList IR.TOpaqueData }
+      | _ -> l) locals in
+    block locals (List.concat_map paragraph_stmts paragraphs)
   in
   let mods_of_writes (names : string list) : string list =
     (* A REDEFINES alias shares its base leaf's storage: reading or
@@ -2282,7 +2329,11 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     in
     fixed needs [], reads inputs
   in
-  let helpers =
+  let helpers, scoped_calls =
+    let scoped_calls = ref [] in
+    let scoped body =
+      scoped_calls := perform_targets_in para_names_orig body @ !scoped_calls
+    in
     let counts = Hashtbl.create 8 in
     let bump nm =
       let u = upper nm in
@@ -2303,12 +2354,20 @@ let build_ctx (prog : program) (source_path : string) : ctx =
               List.iter (fun (_, ss) -> scan_stmts ss) r.when_clauses;
               (match r.when_other with Some o -> scan_stmts o | None -> ())
           | EvaluateMatchingStmt r ->
-              List.iter (fun a -> scan_stmts a.arm_stmts) r.arms;
+              List.iter (fun a -> scoped a.arm_stmts; scan_stmts a.arm_stmts) r.arms;
               (match r.when_other with Some o -> scan_stmts o | None -> ())
+          | SearchStmt (SearchBasic r) ->
+              scoped (r.at_end @ List.concat_map snd r.when_clauses);
+              scan_stmts r.at_end;
+              List.iter (fun (_, ss) -> scan_stmts ss) r.when_clauses
+          | SearchStmt (SearchAll r) ->
+              scoped (r.at_end @ snd r.when_clause);
+              scan_stmts r.at_end;
+              scan_stmts (snd r.when_clause)
           | PerformStmt (PerformVarying r) -> scan_stmts r.body
           | PerformStmt (PerformUntil r) -> scan_stmts r.body
           | PerformStmt (PerformTimes r) -> scan_stmts r.body
-          | PerformStmt (PerformVaryingMap r) -> scan_stmts r.body
+          | PerformStmt (PerformVaryingMap r) -> scoped r.body; scan_stmts r.body
           | PerformStmt (PerformTestAfter inner) -> scan_perform inner
           | PerformStmt _ -> ()
           | _ -> ())
@@ -2318,7 +2377,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       | PerformVarying r -> scan_stmts r.body
       | PerformUntil r -> scan_stmts r.body
       | PerformTimes r -> scan_stmts r.body
-      | PerformVaryingMap r -> scan_stmts r.body
+      | PerformVaryingMap r -> scoped r.body; scan_stmts r.body
       | PerformTestAfter inner -> scan_perform inner
       | _ -> ()
     in
@@ -2338,7 +2397,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                              ("DATA-CONSTR-FIELD-BYTES", "cb_data_field");
                              ("DATA-CONSTR-FIELD-INT", "cb_data_field") ] else [])
     @ want "VALUE-PAID-TO-PUBKEY" "cb_paid_pubkey"
-    @ want "VALUE-OF-NTH-OUTPUT-ASSET" "cb_nth_out_asset"
+    @ want "VALUE-OF-NTH-OUTPUT-ASSET" "cb_nth_out_asset", !scoped_calls
   in
   let para_stmts =
     List.map
@@ -2583,8 +2642,17 @@ let build_ctx (prog : program) (source_path : string) : ctx =
         | _ -> default_budget)
     | None -> default_budget
   in
+  (* Map entries and pattern fields are lexical bindings. A shared
+     helper has only storage parameters, so retain the lexical
+     environment across calls within those scopes, including THRU. *)
+  let rec scoped_closure seen = function
+    | [] -> seen
+    | n :: rest when List.mem n seen -> scoped_closure seen rest
+    | n :: rest -> scoped_closure (n :: seen) (edges_of n @ rest)
+  in
+  let scoped_paras = scoped_closure [] scoped_calls in
   let would_share nm =
-    not (in_scc nm) &&
+    not (in_scc nm || List.mem nm scoped_paras) &&
     (sites_of nm = 1 || (sites_of nm >= 2 && expanded_size [] nm > perform_budget))
   in
   let shared_paras =
@@ -3745,7 +3813,8 @@ let vals_lookup (env : env) (name : string) : (IR.expr * IR.ty * int) option =
 
 let rec vals_set (env : env) (name : string) (v : IR.expr * IR.ty * int) : env =
   let up = upper name in
-  { env with vals = (up, fst3 v, snd3 v, thd3 v) :: List.filter (fun (n, _, _, _) -> n <> up) env.vals }
+  { env with expired_entries = List.filter ((<>) up) env.expired_entries;
+             vals = (up, fst3 v, snd3 v, thd3 v) :: List.filter (fun (n, _, _, _) -> n <> up) env.vals }
 and fst3 (a, _, _) = a
 and snd3 (_, b, _) = b
 and thd3 (_, _, c) = c
@@ -6634,20 +6703,20 @@ let dest_group_name (ctx : ctx) (dest : operand) : string option =
   | OpQualifiedMulti (f, _) -> from f
   | _ -> None
 
+(* A raw CALL result can temporarily occupy a PIC item. The group's
+   source rule concerns the COBOL declaration and the current binder,
+   not the representation chosen to carry that item across a join. *)
 let move_source_is_data (env : env) (src : operand) (v : oval) : bool =
-  v.oty = IR.TOpaqueData
-  || (let nm =
-        match src with
-        | OpIdentifier n -> Some n
-        | OpArrayAccess (n, _) -> Some n
-        | OpQualified (f, _) -> Some f
-        | OpQualifiedMulti (f, _) -> Some f
-        | OpQualifiedArray (f, _, _) -> Some f
-        | _ -> None
-      in
-      match nm with
-      | Some n -> select_literal env.ctx n <> None
-      | None -> false)
+  let opaque = v.oty = IR.TOpaqueData in
+  match src with
+  | OpIdentifier n | OpArrayAccess (n, _) | OpQualified (n, _)
+  | OpQualifiedMulti (n, _) | OpQualifiedArray (n, _, _) ->
+      if List.mem (upper n) env.expired_entries then false
+      else (match corr_find_desc env.ctx.prog.data.node.working_storage n with
+       | Some { usage = Some Data; declared_type = None; _ } -> true
+       | Some { picture = Some _; _ } -> false
+       | _ -> opaque || (vals_lookup env n = None && select_literal env.ctx n <> None))
+  | _ -> opaque || v.oty = IR.TList IR.TOpaqueData
 
 let rec assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
@@ -8823,7 +8892,10 @@ and cond_compare (env : env) (l : arithmetic_expr node) (op : comparison_op)
             | None -> false)
         | _ -> false
       in
-      if is_bs l || is_bs r then begin
+      (* A map key or loop counter can hide a PIC X declaration.
+         Use the live pair's numeric kind before consulting pictures. *)
+      if not (IR.is_int_like lv.oty && IR.is_int_like rv.oty)
+         && (is_bs l || is_bs r) then begin
         let as_bytes (v : oval) =
           if IR.is_bytes_like v.oty then
             bytes_coerce sp v.oexpr v.oty IR.TBytes
@@ -8967,6 +9039,43 @@ and cond_name_value (env : env) (field : string) (qual : string option)
    next trip is the ordinary loop continuation), while EXIT is
    additionally folded into the loop's [for_stop] by the caller.
    Both flags are appended whenever either transfer is present. *)
+let rec default_for_ty (sp : IR.span) (ty : IR.ty) (loc : Ast.loc) : IR.expr =
+  match ty with
+  | IR.TInt | IR.TPosixTime -> IR.EInt (Z.zero, sp)
+  | IR.TBool -> IR.EBool (false, sp)
+  | IR.TUnit -> IR.EUnit sp
+  | IR.TList et -> IR.EListNil (et, sp)
+  | IR.TOption { none_tag; _ } -> IR.EMakeVariant (ty, none_tag, [], sp)
+  | IR.TBytes -> IR.EBytes (Bytes.empty, sp)
+  | IR.THash28 ->
+      IR.EUnop (IR.DecodeData IR.THash28,
+                IR.EUnop (IR.BData, IR.EBytes (Bytes.make 28 '\000', sp), sp), sp)
+  | IR.THash32 ->
+      IR.EUnop (IR.DecodeData IR.THash32,
+                IR.EUnop (IR.BData, IR.EBytes (Bytes.make 32 '\000', sp), sp), sp)
+  | IR.TAssetName ->
+      IR.EUnop (IR.DecodeData IR.TAssetName,
+                IR.EUnop (IR.BData, IR.EBytes (Bytes.empty, sp), sp), sp)
+  | IR.TOpaqueData ->
+      IR.EUnop (IR.ListData, IR.EListNil (IR.TOpaqueData, sp), sp)
+  | IR.TBlsG1 ->
+      (* Compressed BLS12-381 identity point (0xC0 flag byte). *)
+      let id = Bytes.make 48 '\000' in
+      Bytes.set id 0 '\192';
+      IR.EUnop (IR.BlsG1Uncompress, IR.EBytes (id, sp), sp)
+  | IR.TBlsG2 ->
+      let id = Bytes.make 96 '\000' in
+      Bytes.set id 0 '\192';
+      IR.EUnop (IR.BlsG2Uncompress, IR.EBytes (id, sp), sp)
+  | IR.TBlsMlResult ->
+      (* Identity Miller-loop result: pairing of the identities. *)
+      IR.EBinop
+        ( IR.BlsMillerLoop,
+          default_for_ty sp IR.TBlsG1 loc,
+          default_for_ty sp IR.TBlsG2 loc,
+          sp )
+  | _ -> fallback loc "WORKING-STORAGE leaf of composite type without VALUE"
+
 let scoped_control env body loc cont =
   let exit_flag = upper (fresh "loop_exit") in
   let cycle_flag = upper (fresh "loop_cycle") in
@@ -8974,28 +9083,118 @@ let scoped_control env body loc cont =
     let operand op = make_node (AEOperand op) loc in
     make_node (CondCompare (operand (OpIdentifier flag), Equal, operand (OpInteger 0))) loc
   in
+  (* GOBACK RETURNING inside a loop: EHalt inside the recursive loop
+     helper returns in place of the accumulator ([THalt] lowers to
+     its operand), losing early exit and the return value. Carry
+     (flag, value) in the accumulator like the EXIT flags; only the
+     outermost carrying loop emits EHalt after the loop, nested
+     loops reuse the enclosing carrier. *)
+  (* A success without a value uses flag 2, a returned value flag 1.
+     Discover both forms before choosing the accumulator type. *)
+  let visited = ref [] in
+  let has_unit = ref false in
+  let rec goback_op_perform (p : perform_stmt) =
+    match p with
+    | PerformTimes r -> goback_op_stmts r.body
+    | PerformVarying r -> goback_op_stmts r.body
+    | PerformUntil r -> goback_op_stmts r.body
+    | PerformTestAfter q -> goback_op_perform q
+    | PerformVaryingMap r -> goback_op_stmts r.body
+    | PerformParagraph name -> paragraph name
+    | PerformThru {from_para; to_para} ->
+        let order = List.map fst env.ctx.para_stmts in
+        List.find_map paragraph
+          (Option.value (thru_range_opt order (upper from_para) (upper to_para)) ~default:[])
+  and paragraph name =
+    let name = upper name in
+    if List.mem name !visited || not (List.mem name env.ctx.may_halt) then None
+    else begin
+      visited := name :: !visited;
+      Option.bind (List.assoc_opt name env.ctx.para_stmts) goback_op_stmts
+    end
+  and goback_op_stmts ss =
+    let first = List.find_map goback_op_stmts in
+    let goback_op_stmts1 (s : statement node) =
+      match s.node with
+      | GobackStmt (Some op) -> Some op
+      | GobackStmt None | AcceptStmt -> has_unit := true; None
+      | IfStmt r ->
+          (match goback_op_stmts r.then_stmts with
+           | Some _ as o -> o
+           | None -> (match r.else_stmts with Some es -> goback_op_stmts es | None -> None))
+      | EvaluateStmt r ->
+          first (List.map snd r.when_clauses @ Option.to_list r.when_other)
+      | EvaluateMatchingStmt r ->
+          first (List.map (fun (a : when_constr_arm) -> a.arm_stmts) r.arms
+                 @ Option.to_list r.when_other)
+      | SearchStmt (SearchBasic r) -> first (r.at_end :: List.map snd r.when_clauses)
+      | SearchStmt (SearchAll r) -> first [ r.at_end; snd r.when_clause ]
+      | AddStmt r -> first (Option.to_list r.on_size_error @ Option.to_list r.not_on_size_error)
+      | SubtractStmt r -> first (Option.to_list r.on_size_error @ Option.to_list r.not_on_size_error)
+      | ComputeStmt r -> first (Option.to_list r.on_size_error @ Option.to_list r.not_on_size_error)
+      | PerformStmt p -> goback_op_perform p
+      | _ -> None
+    in
+    List.find_map goback_op_stmts1 ss
+  in
+  let goback_ty_scale op =
+    let v = operand_value env op loc in
+    v.oty, v.oscale
+  in
+  let own_carrier, carrier, carrier_ty_scale =
+    match env.goback_ctx with
+    | Some c -> (false, Some c, None)
+    | None ->
+        if env.in_fn then (false, None, None)
+        else
+          (match goback_op_stmts body with
+           | None when not !has_unit -> (false, None, None)
+           | result ->
+               let flag = upper (fresh "goback_flag") in
+               let valu = upper (fresh "goback_val") in
+               (true, Some (flag, valu), Some (match result with Some op -> goback_ty_scale op | None -> IR.TInt, 0)))
+  in
   let guard_test loc =
-    make_node (CondAnd (zero_test exit_flag loc, zero_test cycle_flag loc)) loc
+    let base =
+      make_node (CondAnd (zero_test exit_flag loc, zero_test cycle_flag loc)) loc
+    in
+    match carrier with
+    | Some (gf, _) -> make_node (CondAnd (base, zero_test gf loc)) loc
+    | None -> base
   in
   let set_flag flag loc =
     make_node (MoveStmt (make_node (OpInteger 1) loc, OpIdentifier flag)) loc
   in
   let rec rewrite ss =
-    let ex = ref false and cy = ref false in
+    let ex = ref false and cy = ref false and gb = ref false in
     let branch ss =
-      let e, c, ss = rewrite ss in
+      let e, c, g, ss = rewrite ss in
       if e then ex := true;
       if c then cy := true;
+      if g then gb := true;
       ss
     in
     let opt_branch = Option.map branch in
     match ss with
-    | [] -> false, false, []
+    | [] -> false, false, false, []
     | ({node = ExitPerformStmt; loc} : statement node) :: _ ->
-        true, false, [set_flag exit_flag loc]
+        true, false, false, [set_flag exit_flag loc]
     | ({node = ExitPerformCycleStmt; loc} : statement node) :: _ ->
-        false, true, [set_flag cycle_flag loc]
+        false, true, false, [set_flag cycle_flag loc]
     | s :: rest ->
+        let goback_moves =
+          match s.node, carrier with
+          | (AcceptStmt | GobackStmt None), Some (gf, _) ->
+              Some [make_node (MoveStmt (make_node (OpInteger 2) s.loc, OpIdentifier gf)) s.loc]
+          | GobackStmt (Some op), Some (gf, gv) ->
+              Some
+                [ set_flag gf s.loc;
+                  make_node (MoveStmt (make_node op s.loc, OpIdentifier gv)) s.loc ]
+          | _ -> None
+        in
+        (match goback_moves with
+         | Some ms -> (false, false, true, ms)
+         | None ->
         let stmt = match s.node with
           | IfStmt r ->
               IfStmt { r with then_stmts = branch r.then_stmts;
@@ -9025,21 +9224,37 @@ let scoped_control env body loc cont =
           | ComputeStmt r ->
               ComputeStmt { r with on_size_error = opt_branch r.on_size_error;
                                    not_on_size_error = opt_branch r.not_on_size_error }
+          | PerformStmt p ->
+              if Option.is_some carrier then begin
+                visited := [];
+                has_unit := false;
+                if Option.is_some (goback_op_perform p) || !has_unit then gb := true
+              end;
+              PerformStmt p
           | other -> other
         in
-        let later_e, later_c, rest = rewrite rest in
+        let later_e, later_c, later_g, rest = rewrite rest in
         let suffix =
-          if (!ex || !cy) && rest <> [] then
+          if (!ex || !cy || !gb) && rest <> [] then
             [make_node (IfStmt {condition = guard_test s.loc; then_stmts = rest;
                                 else_stmts = None}) s.loc]
           else rest
         in
-        (!ex || later_e, !cy || later_c, { s with node = stmt } :: suffix)
+        (!ex || later_e, !cy || later_c, !gb || later_g, { s with node = stmt } :: suffix))
   in
   match rewrite body with
-  | false, false, _ -> env, body, None, None, cont
-  | has_exit, has_cycle, body ->
+  | false, false, false, _ -> env, body, None, None, cont, []
+  | has_exit, has_cycle, has_gb, body ->
       let sp = sp_of loc in
+      let goback_leaves =
+        match carrier, carrier_ty_scale with
+        | Some (gf, gv), Some (gty, gscale) when own_carrier ->
+            [ { wname = gf; widx = List.length env.ctx.ws + 2; wty = IR.TInt;
+                wscale = 0; woccurs = None; wloc = loc; wpath = [] };
+              { wname = gv; widx = List.length env.ctx.ws + 3; wty = gty;
+                wscale = gscale; woccurs = None; wloc = loc; wpath = [] } ]
+        | _ -> []
+      in
       let leaves =
         List.mapi
           (fun i flag ->
@@ -9047,14 +9262,24 @@ let scoped_control env body loc cont =
               wscale = 0; woccurs = None; wloc = loc; wpath = [] })
           [exit_flag; cycle_flag]
       in
-      let ctx = { env.ctx with ws = env.ctx.ws @ leaves } in
-      let inner =
+      let ctx = { env.ctx with ws = env.ctx.ws @ leaves @ goback_leaves } in
+      let goback_live =
+        match carrier with Some (gf, gv) -> gf :: gv :: env.live_after | None -> env.live_after
+      in
+      let inner0 =
         List.fold_left
           (fun e flag -> vals_set e flag (IR.EInt (Z.zero, sp), IR.TInt, 0))
-          { env with ctx;
+          { env with ctx; goback_ctx = carrier;
                      live_after =
-                       exit_flag :: cycle_flag :: env.live_after }
+                       exit_flag :: cycle_flag :: goback_live }
           [exit_flag; cycle_flag]
+      in
+      let inner =
+        match carrier, carrier_ty_scale with
+        | Some (gf, gv), Some (gty, gscale) when own_carrier ->
+            let e = vals_set inner0 gf (IR.EInt (Z.zero, sp), IR.TInt, 0) in
+            vals_set e gv (default_for_ty sp gty loc, gty, gscale)
+        | _ -> inner0
       in
       let left_of flag e =
         IR.EUnop (IR.Not, cond_value e (zero_test flag loc), sp)
@@ -9065,17 +9290,50 @@ let scoped_control env body loc cont =
           :: body
         else body
       in
-      let resume e =
-        cont { e with ctx = env.ctx; live_after = env.live_after;
-                      vals = List.filter
-                               (fun (nm, _, _, _) ->
-                                 nm <> exit_flag && nm <> cycle_flag)
-                               e.vals }
+      let own_names =
+        exit_flag :: cycle_flag
+        :: (match carrier with
+            | Some (gf, gv) when own_carrier -> [gf; gv]
+            | _ -> [])
       in
-      inner, body,
-      (if has_exit then Some (left_of exit_flag) else None),
+      let resume e =
+        let stripped =
+          { e with ctx = env.ctx; live_after = env.live_after;
+                   goback_ctx = env.goback_ctx;
+                   vals = List.filter
+                            (fun (nm, _, _, _) -> not (List.mem nm own_names))
+                            e.vals }
+        in
+        if own_carrier && has_gb then
+          (match carrier with
+           | Some (gf, gv) -> (
+               match vals_lookup e gf, vals_lookup e gv with
+               | Some (fe, _, _), Some (ve, _, _) ->
+                   IR.EIf
+                     ( IR.EUnop (IR.Not, IR.EBinop (IR.Eq, fe, IR.EInt (Z.zero, sp), sp), sp),
+                       IR.EIf (IR.EBinop (IR.Eq, fe, IR.EInt (Z.one, sp), sp),
+                               IR.EHalt (ve, sp), IR.EUnit sp, sp),
+                       cont stripped, sp )
+               | _ -> cont stripped)
+           | None -> cont stripped)
+        else cont stripped
+      in
+      let exit_left = if has_exit then Some (left_of exit_flag) else None in
+      let goback_left =
+        if has_gb then (match carrier with Some (gf, _) -> Some (left_of gf) | None -> None)
+        else None
+      in
+      let left =
+        match exit_left, goback_left with
+        | Some l, Some g -> Some (fun e -> IR.EBinop (IR.Or, l e, g e, sp))
+        | (Some _ as l), None -> l
+        | None, (Some _ as g) -> g
+        | None, None -> None
+      in
+      inner, body, left,
       (if has_cycle then Some (left_of cycle_flag) else None),
-      resume
+      resume,
+      (match carrier with Some (gf, gv) when has_gb -> [gf; gv] | _ -> [])
 
 let stop_on_exit sp left env stop =
   match left, stop with
@@ -10223,6 +10481,20 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
       IR.EReject (result_ty, (match msg with Some m -> m | None -> "REJECT"), sp)
   | RejectTransactionStmt r ->
       IR.EReject (result_ty, r.reject_code, sp)
+  | (AcceptStmt | GobackStmt None) when not env.in_fn && Option.is_some env.goback_ctx ->
+      let gf, _ = Option.get env.goback_ctx in
+      assign_ss env (OpIdentifier gf)
+        { oexpr = IR.EInt (Z.of_int 2, sp); oty = IR.TInt; oscale = 0 } loc cont
+  | GobackStmt (Some op) when not env.in_fn && Option.is_some env.goback_ctx ->
+      (* Inlined paragraph body inside a carrying loop: record the
+         halt in the loop carrier instead of emitting EHalt in the
+         recursive helper. The enclosing loop stops on the flag and
+         its outermost resume emits the halt with the value. *)
+      let gf, gv = Option.get env.goback_ctx in
+      let v = operand_value env op loc in
+      assign_ss env (OpIdentifier gf)
+        { oexpr = IR.EInt (Z.one, sp); oty = IR.TInt; oscale = 0 } loc
+        (fun e1 -> assign_ss e1 (OpIdentifier gv) v loc cont)
   | GobackStmt (Some op) when not env.in_fn && result_ty = IR.TUnit ->
       IR.EHalt ((operand_value env op loc).oexpr, sp)
   | GobackStmt _ ->
@@ -10642,7 +10914,7 @@ and search_ss (env : env) (result_ty : IR.ty) (s : search_stmt) ~varying_loc
   in
   let exhausted =
     match indexed_by with
-    | None -> lower_at_end_with env_b
+    | None -> lower_at_end_with (env_at_pos n)
     | Some _ when is_all -> lower_at_end_with env_pinned
     | Some _ -> (
         match primary_entry with
@@ -10848,7 +11120,8 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
         List.filter_map
           (fun b ->
             match find_ws env.ctx b with
-            | Some l when l.woccurs = None -> Some (upper b)
+            | Some l when l.woccurs = None && List.mem (upper b) env.live_after ->
+                Some (upper b)
             | _ -> None)
           a.arm_binds)
       arms
@@ -10901,7 +11174,19 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
     | None -> OFall
   in
   let cont_join : env -> IR.expr =
-    if tail_mode_m then (fun _ -> IR.EUnit sp) else (fun e -> build_join e mods sp)
+    if tail_mode_m then (fun _ -> IR.EUnit sp)
+    else fun e ->
+      (* A BINARY homonym is a raw pattern field in its arm. Only
+         convert it to the declared storage kind on the way out. *)
+      let restore e name =
+        match find_ws e.ctx name, vals_lookup e name with
+        | Some leaf, Some (raw, IR.TOpaqueData, _)
+          when List.mem name bind_mods && IR.is_int_like leaf.wty ->
+            let v = {oexpr = raw; oty = IR.TOpaqueData; oscale = 0} in
+            vals_set e name (convert_value leaf.wty leaf.wscale v loc, leaf.wty, leaf.wscale)
+        | _ -> e
+      in
+      build_join (List.fold_left restore e mods) mods sp
   in
   (match scrut.oty with
    | IR.TVariant { arms = varms; _ } ->
@@ -10967,7 +11252,10 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
                  IR.TOpaqueData "CBL-CIR: constr field out of range"
              in
              match find_ws env.ctx bind with
-             | Some leaf when leaf.woccurs = None ->
+             | Some leaf when leaf.woccurs = None &&
+                 (match corr_find_desc env.ctx.prog.data.node.working_storage bind with
+                  | Some d -> d.picture <> None
+                  | None -> true) ->
                  let cv = convert_value leaf.wty leaf.wscale { oexpr = fdata; oty = IR.TOpaqueData; oscale = 0 } loc in
                  vals_set e bind (cv, leaf.wty, leaf.wscale)
              | _ -> vals_set e bind (fdata, IR.TOpaqueData, 0))
@@ -11265,7 +11553,7 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
       let mv = iteration_map env r.map_name (ident_value env r.map_name loc) loc in
       (match mv.oty with
        | IR.TMap { key; value } ->
-           let env, body, left, cycle, cont =
+           let env, body, left, cycle, cont, goback_mods =
              scoped_control env r.body loc cont
            in
            if Option.is_some cycle then
@@ -11273,16 +11561,39 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
                "EXIT PERFORM CYCLE is not supported in PERFORM \
                 VARYING ... IN ... (MAP) loops: restructure with IF \
                 or an UNTIL/VARYING loop";
+           (* Declared items are shadowed for one iteration. For a
+              fresh implicit item that is read after the loop, keep
+              the last entry and the type's initial value on zero trips. *)
+           let outer = env.ctx in
+           let carry (env, names) (name, ty) =
+             if not (List.mem (upper name) env.live_after)
+                || Option.is_some (find_ws env.ctx name)
+                || Option.is_some (vals_lookup env name)
+                || declared_non_storage_name env.ctx name
+             then env, names
+             else
+               let initial = match vals_lookup env name with
+                 | Some (e, t, _) when IR.equal_ty t ty -> e
+                 | _ -> default_for_ty sp ty loc
+               in
+               let leaf = { wname = name; widx = List.length env.ctx.ws;
+                 wty = ty; wscale = 0; woccurs = None; wloc = loc; wpath = [] } in
+               let ctx = { env.ctx with ws = env.ctx.ws @ [leaf] } in
+               vals_set { env with ctx } name (initial, ty, 0), upper name :: names
+           in
+           let env, entries = List.fold_left carry (env, [])
+             [r.key_var, key; r.value_var, value] in
            let mods0 = mods_of_stmts env.ctx body in
            let mods =
              List.filter_map
                (fun l ->
                  let up = upper l.wname in
-                 (* Entry binders shadow outer storage for one iteration. *)
-                 if List.mem up mods0 && not (same_name l.wname r.key_var
-                    || same_name l.wname r.value_var) then Some up else None)
+                 if List.mem up entries ||
+                    (List.mem up mods0 && not (same_name l.wname r.key_var
+                    || same_name l.wname r.value_var)) then Some up else None)
                env.ctx.ws
            in
+           let mods = mods @ List.filter (fun m -> not (List.mem m mods)) goback_mods in
            let acc_ty = join_ty_of env.ctx mods in
            (* An always-halting body (ACCEPT/GOBACK on every path)
               lowers in exit position when the fold accumulator is
@@ -11296,18 +11607,9 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
            let env_body =
              let e0 = vals_set iter_env r.key_var (IR.EVar (kv, sp), key, 0) in
              let e1 = vals_set e0 r.value_var (IR.EVar (vv, sp), value, 0) in
-             let e2 =
-               match find_ws env.ctx r.key_var with
-               | Some leaf ->
-                   vals_set e1 r.key_var
-                     (convert_value leaf.wty leaf.wscale { oexpr = IR.EVar (kv, sp); oty = key; oscale = 0 } loc, leaf.wty, leaf.wscale)
-               | None -> e1
-             in
-             (match find_ws env.ctx r.value_var with
-              | Some leaf ->
-                  vals_set e2 r.value_var
-                    (convert_value leaf.wty leaf.wscale { oexpr = IR.EVar (vv, sp); oty = value; oscale = 0 } loc, leaf.wty, leaf.wscale)
-              | None -> e2)
+             (* The binder has the map's declared kind, including
+                when it shadows a PIC item of a different kind. *)
+             e1
            in
            let env_body = { env_body with at_top = false; tail_ok = tail_mode; exit_ok = tail_mode } in
            let body =
@@ -11329,13 +11631,15 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
                             IR.map_fold_acc = acc; IR.map_fold_key = kv;
                             IR.map_fold_value = vv; IR.map_fold_body = body }, sp)
            in
-           rebind_ss env mods loop cont sp
+           rebind_ss env mods loop
+             (fun e -> cont { e with ctx = outer;
+                expired_entries = entries @ e.expired_entries }) sp
        | _ -> fallback loc "PERFORM VARYING over a non-map value")
 
 and perform_loop_ss (env : env) (sp : IR.span) (lo : IR.expr) (hi : IR.expr)
     (body : statement node list) (extra_mods : string list)
     (cont : env -> IR.expr) (loc : Ast.loc) : IR.expr =
-  let env, body, left, _cycle, cont = scoped_control env body loc cont in
+  let env, body, left, _cycle, cont, goback_mods = scoped_control env body loc cont in
   let mods0 = mods_of_stmts env.ctx body in
   let body_reads = stmts_reads env.ctx.cond_names body in
   (* Carry every leaf the body may modify: a leaf written in one
@@ -11346,7 +11650,7 @@ and perform_loop_ss (env : env) (sp : IR.span) (lo : IR.expr) (hi : IR.expr)
     List.filter_map
       (fun l ->
         let up = upper l.wname in
-        if List.mem up extra_mods || List.mem up mods0 then Some up else None)
+        if List.mem up extra_mods || List.mem up goback_mods || List.mem up mods0 then Some up else None)
       env.ctx.ws
   in
   let acc_ty = join_ty_of env.ctx mods in
@@ -11376,7 +11680,7 @@ and perform_varying_ss (env : env) result_ty (varying : identifier)
     (test_after : bool)
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  let env, body, left, _cycle, cont = scoped_control env body loc cont in
+  let env, body, left, _cycle, cont, goback_mods = scoped_control env body loc cont in
   (* Canonical WORKING-STORAGE leaf for an identifier: a REDEFINES alias
      name maps to its base leaf, so writes through either name meet. *)
   let canon (id : string) : string =
@@ -11389,6 +11693,16 @@ and perform_varying_ss (env : env) result_ty (varying : identifier)
      alias), a live local binder, or an implicit local introduced by
      this loop (legacy CPS binds undeclared loop counters). Declared
      LINKAGE / group / script-parameter names stay refused. *)
+  (* A SELECT may share its spelling with an OCCURS item. The
+     VARYING variable is a scalar, not the homonymous column. *)
+  let env =
+    match find_ws env.ctx varying, select_literal env.ctx varying with
+    | Some ({wty = IR.TList _; _} as l), Some _ ->
+        let ws = List.map (fun x -> if x.widx = l.widx then
+          {x with wty = IR.TInt; wscale = 0; woccurs = None} else x) env.ctx.ws in
+        vals_set {env with ctx = {env.ctx with ws}} varying (IR.EInt (Z.zero, sp), IR.TInt, 0)
+    | _ -> env
+  in
   let leaf_opt =
     match find_ws env.ctx varying with
     | Some l -> Some l
@@ -11412,10 +11726,8 @@ and perform_varying_ss (env : env) result_ty (varying : identifier)
   let counter_written = List.mem varying_canon mods0 in
   let direct_writes = List.concat_map (fun (n : statement node) ->
       stmt_writes env.ctx.table_indexes env.ctx.cond_names n.node) body in
-  if counter_written &&
-     (find_alias env.ctx varying <> None || not (List.mem varying_canon direct_writes)) then
-    fallback loc
-      "PERFORM VARYING body assigns the varying variable indirectly";
+  if counter_written && Option.is_some (find_alias env.ctx varying) then
+    fallback loc "PERFORM VARYING body assigns a REDEFINES counter";
   (* Step: a positive literal, or an identifier with a
      runtime positivity guard. A nonpositive literal refuses at compile
      time; a nonpositive identifier step rejects at runtime. Neither
@@ -11426,10 +11738,9 @@ and perform_varying_ss (env : env) result_ty (varying : identifier)
         if n <= 0 then
           fallback loc "PERFORM VARYING BY nonpositive literal step";
         (IR.EInt (Z.of_int n, sp), [], true)
-    | OpIdentifier id ->
-        let v = operand_value env by_op.node loc in
-        (as_int_value v 0 loc, [ canon id ], false)
-    | _ -> fallback loc "PERFORM VARYING BY a non-literal, non-identifier operand"
+    | op ->
+        let v = operand_value env op loc in
+        (as_int_value v 0 loc, List.map canon (operand_reads op), false)
   in
   let mutable_step =
     List.mem varying_canon step_reads
@@ -11475,16 +11786,16 @@ and perform_varying_ss (env : env) result_ty (varying : identifier)
   in
   (* A body write invalidates the closed-form trip count. Use the
      loop-carried counter and test the actual condition on every trip.
-     Constant conditions also need this path (including TEST AFTER). *)
-  let constant_limit = match limit.node with
-    | CondCompare ({node=AEOperand (OpInteger _); _}, _, {node=AEOperand (OpInteger _); _}) -> true
+     Independent stop conditions also need this path (including TEST AFTER). *)
+  let independent_limit = match limit.node with
+    | CondCompare (lhs, _, rhs) -> not (is_varying_ae lhs || is_varying_ae rhs)
     | _ -> false
   in
-  let checked_range = counter_written || constant_limit in
+  let checked_range = counter_written || independent_limit in
   let dynamic = mutable_step || checked_range in
   let bound_ae, inclusive =
     match limit.node with
-    | _ when constant_limit -> make_node (AEOperand (OpInteger 0)) loc, false
+    | _ when independent_limit -> make_node (AEOperand (OpInteger 0)) loc, false
     | CondCompare (lhs, op, rhs) ->
         if is_varying_ae lhs && not (is_varying_ae rhs) then
           (rhs,
@@ -11573,7 +11884,8 @@ and perform_varying_ss (env : env) result_ty (varying : identifier)
       body []
   in
   let stop_reads = match stop with None -> [] | Some c -> List.map canon (cond_reads env.ctx.cond_names c) in
-  let carried = env.live_after @ step_reads @ stop_reads @ reads_before in
+  let carried = env.live_after @ step_reads @ stop_reads @ reads_before
+    @ (if independent_limit then List.map canon (cond_reads env.ctx.cond_names until) else []) in
   let mods =
     List.filter_map
       (fun l ->
@@ -11583,6 +11895,7 @@ and perform_varying_ss (env : env) result_ty (varying : identifier)
         else if List.mem up mods0 && List.mem up carried then Some up else None)
       env.ctx.ws
   in
+  let mods = mods @ List.filter (fun m -> not (List.mem m mods)) goback_mods in
   let acc_ty = join_ty_of env.ctx mods in
   let acc = fresh "vacc" and idxv = fresh "vidx" in
   let stepv = fresh "vstep" and fromv = fresh "vfrom" and boundv = fresh "vbound" in
@@ -11739,6 +12052,14 @@ and perform_varying_ss (env : env) result_ty (varying : identifier)
           IR.ELet (fromv, IR.TInt, from_expr,
             IR.ELet (boundv, IR.TInt, bound_expr, guarded, sp), sp), sp)
   in
+  let cont =
+    match leaf_opt, vals_lookup env varying with
+    | Some l, Some previous when l.wname <> varying
+        && corr_find_desc env.ctx.prog.data.node.working_storage varying = None ->
+        (* The inner, case-distinct counter shadows the caller's slot. *)
+        (fun e -> cont (vals_set e varying previous))
+    | _ -> cont
+  in
   let resume e =
     if not checked_range then cont e
     else
@@ -11753,10 +12074,11 @@ and perform_until_ss (env : env) (result_ty : IR.ty)
     (until : condition node) (body : statement node list)
     (test_after : bool) (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
-  let env, body, left, _cycle, cont = scoped_control env body loc cont in
+  let env, body, left, _cycle, cont, goback_mods = scoped_control env body loc cont in
   (* Test in the current state and return immediately on success.
      The post-check below distinguishes exhaustion from normal exit. *)
   let mods = mods_of_stmts env.ctx body in
+  let mods = mods @ List.filter (fun m -> not (List.mem m mods)) goback_mods in
   let hi = IR.EInt (Z.of_int IR.max_for_range_bound, sp) in
   let acc_ty = join_ty_of env.ctx mods in
   let acc = fresh "uacc" and idxv = fresh "uidx" in
@@ -11865,7 +12187,7 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
                      IR.EBytes (Bytes.of_string name, sp), sp), body, next, sp)
       in
       let unknown = IR.EReject (result_ty, "Unknown or invalid CALL target: " ^ id, sp) in
-      IR.ELet (name_v, IR.TBytes, as_bytes_expr sp target,
+      IR.ELet (name_v, IR.TBytes, as_tbytes sp target,
                List.fold_right candidate dispatch_names unknown, sp))
   | CallLiteral name -> (
       let up = upper name in
@@ -11936,6 +12258,15 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
                withdrawal-at-credential, datum-field reads) without a
                bytes re-wrap that would fault on a Constr payload. *)
             bind_or_inline env dest IR.TOpaqueData 0 v.oexpr sp cont
+        | Some dest when v.oty = IR.TBool &&
+            (match find_ws env.ctx dest with
+             | Some l -> IR.is_bytes_like l.wty || l.wty = IR.TOpaqueData
+             | _ -> false) ->
+            let n = convert_value IR.TInt 0 v loc in
+            (match find_ws env.ctx dest with
+             | Some l when IR.is_bytes_like l.wty -> bind_or_inline env dest IR.TInt 0 n sp cont
+             | _ -> assign_ss env (OpIdentifier dest)
+                      {oexpr = n; oty = IR.TInt; oscale = 0} loc cont)
         | Some dest -> assign_ss env (OpIdentifier dest) v loc cont
         | None ->
             let dv = fresh "callret" in
@@ -11943,46 +12274,9 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
       end)
 
 
-let rec default_for_ty (sp : IR.span) (ty : IR.ty) (loc : Ast.loc) : IR.expr =
-  match ty with
-  | IR.TInt | IR.TPosixTime -> IR.EInt (Z.zero, sp)
-  | IR.TBool -> IR.EBool (false, sp)
-  | IR.TUnit -> IR.EUnit sp
-  | IR.TList et -> IR.EListNil (et, sp)
-  | IR.TOption { none_tag; _ } -> IR.EMakeVariant (ty, none_tag, [], sp)
-  | IR.TBytes -> IR.EBytes (Bytes.empty, sp)
-  | IR.THash28 ->
-      IR.EUnop (IR.DecodeData IR.THash28,
-                IR.EUnop (IR.BData, IR.EBytes (Bytes.make 28 '\000', sp), sp), sp)
-  | IR.THash32 ->
-      IR.EUnop (IR.DecodeData IR.THash32,
-                IR.EUnop (IR.BData, IR.EBytes (Bytes.make 32 '\000', sp), sp), sp)
-  | IR.TAssetName ->
-      IR.EUnop (IR.DecodeData IR.TAssetName,
-                IR.EUnop (IR.BData, IR.EBytes (Bytes.empty, sp), sp), sp)
-  | IR.TOpaqueData ->
-      IR.EUnop (IR.ListData, IR.EListNil (IR.TOpaqueData, sp), sp)
-  | IR.TBlsG1 ->
-      (* Compressed BLS12-381 identity point (0xC0 flag byte). *)
-      let id = Bytes.make 48 '\000' in
-      Bytes.set id 0 '\192';
-      IR.EUnop (IR.BlsG1Uncompress, IR.EBytes (id, sp), sp)
-  | IR.TBlsG2 ->
-      let id = Bytes.make 96 '\000' in
-      Bytes.set id 0 '\192';
-      IR.EUnop (IR.BlsG2Uncompress, IR.EBytes (id, sp), sp)
-  | IR.TBlsMlResult ->
-      (* Identity Miller-loop result: pairing of the identities. *)
-      IR.EBinop
-        ( IR.BlsMillerLoop,
-          default_for_ty sp IR.TBlsG1 loc,
-          default_for_ty sp IR.TBlsG2 loc,
-          sp )
-  | _ -> fallback loc "WORKING-STORAGE leaf of composite type without VALUE"
-
 let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
   let dummy_env =
-    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; ref_vars = []; datum_var = None; datum_rec = None; entry_datum = None; redeemer_var = None; length_sources = []; arr_cache = ref []; ret_build = None; si_match = false }
+    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; ref_vars = []; datum_var = None; datum_rec = None; entry_datum = None; redeemer_var = None; length_sources = []; arr_cache = ref []; ret_build = None; si_match = false; goback_ctx = None; expired_entries = [] }
   in
   let rec find_desc matches (entries : data_entry node list) =
     List.find_map (fun e -> match e.node with
@@ -12227,7 +12521,7 @@ let lower_unlocked ?(source_path = "") (prog : program) :
               datum_rec; entry_datum;
               redeemer_var = (if use_redeemer then Some redeemer_name else None);
               length_sources = []; arr_cache = ref [];
-              ret_build = Some (fun e -> build_join e mods sp0); si_match = false }
+              ret_build = Some (fun e -> build_join e mods sp0); si_match = false; goback_ctx = None; expired_entries = [] }
           in
           let body0 =
             wrap_ref_inputs env0 (ref_inputs_read ctx para_reads) dummy_loc
@@ -12327,7 +12621,7 @@ let lower_unlocked ?(source_path = "") (prog : program) :
                   (if use_redeemer then Some redeemer_name else None);
                 length_sources = []; arr_cache = ref [];
                 ret_build = Some (fun e -> build_join e scc.scc_mods sp0);
-                si_match = false }
+                si_match = false; goback_ctx = None; expired_entries = [] }
             in
             let body0 =
               wrap_ref_inputs env0 (ref_inputs_read ctx reads) dummy_loc
@@ -12482,7 +12776,7 @@ let lower_unlocked ?(source_path = "") (prog : program) :
           datum_rec = None; entry_datum = None;
           redeemer_var = (if use_redeemer then Some redeemer_name else None);
           length_sources = []; arr_cache = ref [];
-          ret_build = None; si_match = false }
+          ret_build = None; si_match = false; goback_ctx = None; expired_entries = [] }
       in
       let run env ss = stmts_ss env IR.TUnit ss (fun _ -> IR.EUnit sp0) in
       let main_e =
