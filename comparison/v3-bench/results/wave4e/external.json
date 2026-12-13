@@ -1,0 +1,4862 @@
+{
+ "env": {
+  "pluc_path": "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc",
+  "pluc_exists": true,
+  "pluc_version": "pluc version 0.2.0",
+  "pluc_sha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
+  "pluc_pinned_store": true,
+  "pluc_rev": "d35af1cca52894ca70a53b5a095fe9a1ded8cabd",
+  "aiken": "aiken v1.1.17+unknown",
+  "host": "Darwin arm64 25.5.0",
+  "cpus": 10,
+  "loadavg_start": [
+   19.0,
+   19.0,
+   16.1
+  ],
+  "git_head": "d35f5c035fd9fea8f5812c9b9d010956e8a5d7e9",
+  "params": {
+   "path": "comparison/v3-bench/protocol-parameters.json",
+   "sha256": "66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7",
+   "priceMemory": "0.0577",
+   "priceSteps": "0.0000721",
+   "txFeePerByte": "44",
+   "minFeeRefScriptCostPerByte": "15"
+  },
+  "loadavg_end": [
+   20.1,
+   19.3,
+   16.3
+  ]
+ },
+ "cells": [
+  {
+   "lang": "aiken",
+   "workload": "auction",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    2.765253582969308
+   ],
+   "flat_bytes": 1886,
+   "witness_bytes": 1892,
+   "native_witness_bytes": 1889,
+   "uplc": "out/aiken-auction.uplc",
+   "uplc_sha256": "222adfc637425eb39088699e2b020c078013cd72d20eccfaf6792484936c3e0f",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 56608385,
+     "memory": 157927,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 89137914,
+     "memory": 243719,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 50679410,
+     "memory": 145724,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 30441911,
+     "memory": 91289,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 53826296,
+     "memory": 155098,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "aiken",
+   "workload": "vesting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    2.5646272918675095
+   ],
+   "flat_bytes": 276,
+   "witness_bytes": 282,
+   "native_witness_bytes": 279,
+   "uplc": "out/aiken-vesting.uplc",
+   "uplc_sha256": "ef0a04cc1a2f00be8073628fd34935930bf05511d8d9bd2c2dc1cba65cc3fc46",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 10097383,
+     "memory": 28991,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 11000436,
+     "memory": 32121,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 10097383,
+     "memory": 28991,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "aiken",
+   "workload": "escrow",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    2.561335374834016
+   ],
+   "flat_bytes": 732,
+   "witness_bytes": 738,
+   "native_witness_bytes": 735,
+   "uplc": "out/aiken-escrow.uplc",
+   "uplc_sha256": "9b02d3447086c1004087474bfd0cda8a86344a745ae633cf5bccefece672877d",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 21541071,
+     "memory": 64781,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 31484903,
+     "memory": 92101,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 21541071,
+     "memory": 64781,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 21813453,
+     "memory": 65683,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "aiken",
+   "workload": "minting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    2.4184769578278065
+   ],
+   "flat_bytes": 333,
+   "witness_bytes": 339,
+   "native_witness_bytes": 336,
+   "uplc": "out/aiken-minting.uplc",
+   "uplc_sha256": "322a7c34df5bfe9dfc4c9d97a87ab198d1058c2de0eee2c96095cb3ad7e95d63",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 10086305,
+     "memory": 27813,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 10086305,
+     "memory": 27813,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "pebble",
+   "workload": "auction",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    3.2906065420247614
+   ],
+   "flat_bytes": 1206,
+   "witness_bytes": 1212,
+   "native_witness_bytes": null,
+   "uplc": "out/pebble-auction.uplc",
+   "uplc_sha256": "b6682fbdcf0d724b1ad99adf983042908164fa76f0d674f19ddb86606a87f639",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 35236434,
+     "memory": 99384,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 52137062,
+     "memory": 134369,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 27615923,
+     "memory": 92292,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 19831783,
+     "memory": 67053,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 30186449,
+     "memory": 102241,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "pebble",
+   "workload": "vesting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    2.6895571670029312
+   ],
+   "flat_bytes": 240,
+   "witness_bytes": 244,
+   "native_witness_bytes": null,
+   "uplc": "out/pebble-vesting.uplc",
+   "uplc_sha256": "bb28746e2be20ff31eb4dc32a8677821d7d43f956b932f4e43f6fddafeff20fc",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 8994663,
+     "memory": 28129,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 9628222,
+     "memory": 31394,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 8994663,
+     "memory": 28129,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "pebble",
+   "workload": "escrow",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    2.8870660001412034
+   ],
+   "flat_bytes": 372,
+   "witness_bytes": 378,
+   "native_witness_bytes": null,
+   "uplc": "out/pebble-escrow.uplc",
+   "uplc_sha256": "dd92ec3aae52309f744de7641d0680adc7444e5fc7a9f9bd73d238ef402c34bf",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 11426858,
+     "memory": 37617,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 14156803,
+     "memory": 44829,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 11426858,
+     "memory": 37617,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 11805674,
+     "memory": 38682,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "pebble",
+   "workload": "minting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    3.334744832944125
+   ],
+   "flat_bytes": 351,
+   "witness_bytes": 357,
+   "native_witness_bytes": null,
+   "uplc": "out/pebble-minting.uplc",
+   "uplc_sha256": "99e3c1b5bd96e8ad0eb22f69a092bd52c4dd41916e4b9dec5a704fd8f0c9179d",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 11343468,
+     "memory": 35721,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 12113919,
+     "memory": 37451,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "moist",
+   "workload": "auction",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    28.177,
+    2.621,
+    1.922
+   ],
+   "flat_bytes": 2312,
+   "witness_bytes": 2318,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/moist/out/auction.uplc",
+   "uplc_sha256": "c24e9ef8ee6d61c7171eacaf50ad1f72fd906f5d789eea8479ced3742411159f",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 30614725,
+     "memory": 100254,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 49298988,
+     "memory": 144424,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 28081422,
+     "memory": 102019,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 15284365,
+     "memory": 60043,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 28081422,
+     "memory": 102019,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "moist",
+   "workload": "vesting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    2.011,
+    2.707,
+    2.765
+   ],
+   "flat_bytes": 199,
+   "witness_bytes": 203,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/moist/out/vesting.uplc",
+   "uplc_sha256": "d9ab8a7a024663122de322cba0846f671bcb62ef6f524654c9824a4a02de2680",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 6738343,
+     "memory": 23474,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 7957581,
+     "memory": 28567,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 6738343,
+     "memory": 23474,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "moist",
+   "workload": "escrow",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    2.052,
+    2.308,
+    2.213
+   ],
+   "flat_bytes": 614,
+   "witness_bytes": 620,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/moist/out/escrow.uplc",
+   "uplc_sha256": "ce5851fdc710e0424068fd8d0420869c5727768afaea7f70da88909d589dbab1",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 13203144,
+     "memory": 41589,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 19256486,
+     "memory": 56467,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 13203144,
+     "memory": 41589,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 13203144,
+     "memory": 41589,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "moist",
+   "workload": "minting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    2.545,
+    2.43,
+    2.007
+   ],
+   "flat_bytes": 379,
+   "witness_bytes": 385,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/moist/out/minting.uplc",
+   "uplc_sha256": "78c67d19ca2a2421d28ed7627da45d0c9a014fb67a5f54e9863e2812d344f68a",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 8886386,
+     "memory": 32425,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 10121624,
+     "memory": 37618,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "scalus",
+   "workload": "auction",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    61.984,
+    51.851,
+    56.641
+   ],
+   "flat_bytes": 1937,
+   "witness_bytes": 1943,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/scalus/out/auction.uplc",
+   "uplc_sha256": "71de5d4c7bb3a160e687f16b854d3cf5a52c0471657429acce2381cafb4984a7",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 33055330,
+     "memory": 100798,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 82833909,
+     "memory": 277629,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 59181031,
+     "memory": 214792,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 31516682,
+     "memory": 115526,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 61286044,
+     "memory": 219493,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "scalus",
+   "workload": "vesting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    50.427,
+    43.919,
+    54.078
+   ],
+   "flat_bytes": 181,
+   "witness_bytes": 185,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/scalus/out/vesting.uplc",
+   "uplc_sha256": "9409185aa36cb5ae055abcd70d32b3cbc426eef8d6f9d24cae9482676520fd26",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 7232219,
+     "memory": 18498,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 8604599,
+     "memory": 20099,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 7232219,
+     "memory": 18498,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "scalus",
+   "workload": "escrow",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    48.374,
+    36.39,
+    58.986
+   ],
+   "flat_bytes": 1276,
+   "witness_bytes": 1282,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/scalus/out/escrow.uplc",
+   "uplc_sha256": "b5b82831560073a620f1d1f570f3840d7a1bdbed582adf3eb7f840d74ac77eae",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 28287049,
+     "memory": 105869,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 47557309,
+     "memory": 180509,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 28287049,
+     "memory": 105869,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 28287049,
+     "memory": 105869,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "scalus",
+   "workload": "minting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    59.517,
+    56.888,
+    77.903
+   ],
+   "flat_bytes": 235,
+   "witness_bytes": 239,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/scalus/out/minting.uplc",
+   "uplc_sha256": "6a90f80db4de1e57995811acdc571d630d53fa93879e05a280709102f7a0f07f",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 7419451,
+     "memory": 18715,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 7419451,
+     "memory": 18715,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "opshin",
+   "workload": "auction",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    15.132,
+    18.643,
+    9.509
+   ],
+   "flat_bytes": 3219,
+   "witness_bytes": 3225,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/opshin/out/auction.uplc",
+   "uplc_sha256": "c3fe3f80e9ffca59de4bd11642449ba8e0f36f1d0e3d8f452abbea38cda24302",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 107435706,
+     "memory": 423831,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 150349562,
+     "memory": 574151,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 93110681,
+     "memory": 388578,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 64014448,
+     "memory": 275051,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 99864730,
+     "memory": 417512,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "opshin",
+   "workload": "vesting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    5.705,
+    5.607,
+    6.724
+   ],
+   "flat_bytes": 816,
+   "witness_bytes": 822,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/opshin/out/vesting.uplc",
+   "uplc_sha256": "dd40ef423729c1f4c3a0398b9a2cd07f8debafc1e873a9d7f9425f07765480d5",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 23603098,
+     "memory": 106245,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 25868320,
+     "memory": 115703,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 23603098,
+     "memory": 106245,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "opshin",
+   "workload": "escrow",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    7.903,
+    8.55,
+    7.2
+   ],
+   "flat_bytes": 1298,
+   "witness_bytes": 1304,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/opshin/out/escrow.uplc",
+   "uplc_sha256": "e1ea40e2ca94a6759ec90f6ec3af4231736a5cf9b7d4fc412eedd540015be0b3",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 38991213,
+     "memory": 167371,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 51640143,
+     "memory": 211229,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 38991213,
+     "memory": 167371,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 40324453,
+     "memory": 173369,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "opshin",
+   "workload": "minting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    7.789,
+    11.36,
+    8.157
+   ],
+   "flat_bytes": 769,
+   "witness_bytes": 775,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/opshin/out/minting.uplc",
+   "uplc_sha256": "1bb2b6b2bef896d6b8ccb4416a46380ce55cc8bd2ddc206d9dfe6f2f4bf13023",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 23306743,
+     "memory": 96399,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 25571965,
+     "memory": 105857,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "plinth",
+   "workload": "auction",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    41.442,
+    67.794,
+    62.558
+   ],
+   "flat_bytes": 3237,
+   "witness_bytes": 3243,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/plinth/out/auction.uplc",
+   "uplc_sha256": "73ec52e10f6d630fa0344c0064d8af06020b5800bbb1d27986e75f0a49d43565",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 49580255,
+     "memory": 260779,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 64887917,
+     "memory": 345812,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 46206120,
+     "memory": 258340,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 37416161,
+     "memory": 209759,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 46571175,
+     "memory": 260441,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "plinth",
+   "workload": "vesting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    30.861,
+    29.204,
+    37.389
+   ],
+   "flat_bytes": 2129,
+   "witness_bytes": 2135,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/plinth/out/vesting.uplc",
+   "uplc_sha256": "0dda7a8ba887e1f86f5ac556330e29553f5afd94db33d4b3e0bf6e8471840d00",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 23925653,
+     "memory": 134612,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 25223311,
+     "memory": 141374,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 24825554,
+     "memory": 138779,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "plinth",
+   "workload": "escrow",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    29.914,
+    39.923,
+    53.796
+   ],
+   "flat_bytes": 1893,
+   "witness_bytes": 1899,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/plinth/out/escrow.uplc",
+   "uplc_sha256": "efe3abeae4f840956a94b30cad9a8831b7d48e0677a5085cc654094fe1ea628f",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 27153237,
+     "memory": 149952,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 32508554,
+     "memory": 179437,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 27153237,
+     "memory": 149952,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 27365570,
+     "memory": 150953,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "plinth",
+   "workload": "minting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    76.542,
+    30.365,
+    80.308
+   ],
+   "flat_bytes": 1572,
+   "witness_bytes": 1578,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/plinth/out/minting.uplc",
+   "uplc_sha256": "bc6051773aac54f8099fbfa9c9347b7bf5d0f7d40ac82e26a70674f21003a260",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 19290513,
+     "memory": 108424,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 20580306,
+     "memory": 115984,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "plutarch",
+   "workload": "auction",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    6.596,
+    6.364,
+    6.597
+   ],
+   "flat_bytes": 3510,
+   "witness_bytes": 3516,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/plutarch/out/auction.uplc",
+   "uplc_sha256": "52ec4e4951ae3159a5b691345851d5590073737f4c895c42cc1efde6ca8c95e0",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 67338668,
+     "memory": 219075,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 97136980,
+     "memory": 349083,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 81469247,
+     "memory": 309461,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 58230373,
+     "memory": 213122,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 88847083,
+     "memory": 328298,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "plutarch",
+   "workload": "vesting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    4.912,
+    4.9,
+    5.435
+   ],
+   "flat_bytes": 822,
+   "witness_bytes": 828,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/plutarch/out/vesting.uplc",
+   "uplc_sha256": "ad6356b7ca7135543988b55a6cafeb27a07a7cc66633b406301d92e7842c566a",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 26997786,
+     "memory": 99157,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 28370166,
+     "memory": 100758,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 27887863,
+     "memory": 102289,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "plutarch",
+   "workload": "escrow",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    6.085,
+    7.538,
+    6.114
+   ],
+   "flat_bytes": 1518,
+   "witness_bytes": 1524,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/plutarch/out/escrow.uplc",
+   "uplc_sha256": "b3bead988b80badc3b9cc810ad08b12582ffcf953649b45a44d0b74d5c640c7d",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 31212739,
+     "memory": 114433,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 37673096,
+     "memory": 147503,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 31212739,
+     "memory": 114433,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 31212739,
+     "memory": 114433,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "lang": "plutarch",
+   "workload": "minting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    3.459,
+    3.493,
+    2.966
+   ],
+   "flat_bytes": 492,
+   "witness_bytes": 498,
+   "native_witness_bytes": null,
+   "uplc": "comparison/v3-bench/contracts/plutarch/out/minting.uplc",
+   "uplc_sha256": "59bfcf53e921586b1185d1443d81c510da3c1ef92fa3b42a5d278f1ecc18ef4b",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 16299757,
+     "memory": 50156,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 16692989,
+     "memory": 50200,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ]
+  }
+ ]
+}

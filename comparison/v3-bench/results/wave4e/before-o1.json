@@ -10,11 +10,11 @@
   "host": "Darwin arm64 25.5.0",
   "cpus": 10,
   "loadavg_start": [
-   20.5,
-   21.3,
-   17.5
+   22.7,
+   19.2,
+   15.8
   ],
-  "git_head": "47a683aa8c158e21704e1eb48610041d4e743f88",
+  "git_head": "d35f5c035fd9fea8f5812c9b9d010956e8a5d7e9",
   "params": {
    "path": "comparison/v3-bench/protocol-parameters.json",
    "sha256": "66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7",
@@ -33,9 +33,9 @@
   ],
   "cabol_family_compile_command": "<exe> compile SRC -O1 -o OUT.uplc",
   "loadavg_end": [
-   20.6,
-   21.3,
-   17.5
+   22.7,
+   19.2,
+   15.8
   ],
   "compiler_revision": "d4301330a38e711844fffbfff6a149e8e1c5b775",
   "compiler_sha256": {
@@ -53,7 +53,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.9445043341256678
+    0.4120292910374701
    ],
    "flat_bytes": 8218,
    "witness_bytes": 8224,
@@ -86,8 +86,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 138123013,
-     "memory": 623444,
+     "cpu": 136531880,
+     "memory": 616145,
      "diagnostic": "",
      "ok": true
     },
@@ -96,8 +96,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 95959032,
-     "memory": 425609,
+     "cpu": 94367899,
+     "memory": 418310,
      "diagnostic": "",
      "ok": true
     },
@@ -106,8 +106,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 138123013,
-     "memory": 623444,
+     "cpu": 136531880,
+     "memory": 616145,
      "diagnostic": "",
      "ok": true
     },
@@ -378,7 +378,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.19622558285482228
+    0.03858091705478728
    ],
    "flat_bytes": 1299,
    "witness_bytes": 1305,
@@ -493,7 +493,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.07980104186572134
+    0.10591008421033621
    ],
    "flat_bytes": 2141,
    "witness_bytes": 2147,
@@ -648,7 +648,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.08623537491075695
+    0.04410083289258182
    ],
    "flat_bytes": 1479,
    "witness_bytes": 1485,
@@ -773,7 +773,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.2233650831039995
+    0.10797220910899341
    ],
    "flat_bytes": 4519,
    "witness_bytes": 4525,
@@ -806,8 +806,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 78987269,
-     "memory": 331813,
+     "cpu": 77396136,
+     "memory": 324514,
      "diagnostic": "",
      "ok": true
     },
@@ -816,8 +816,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 49857491,
-     "memory": 206273,
+     "cpu": 48266358,
+     "memory": 198974,
      "diagnostic": "",
      "ok": true
     },
@@ -826,8 +826,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 82123146,
-     "memory": 346521,
+     "cpu": 80532013,
+     "memory": 339222,
      "diagnostic": "",
      "ok": true
     },
@@ -1098,7 +1098,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.10367437498643994
+    0.02799383387900889
    ],
    "flat_bytes": 731,
    "witness_bytes": 737,
@@ -1213,7 +1213,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.08030675002373755
+    0.036340874852612615
    ],
    "flat_bytes": 1349,
    "witness_bytes": 1355,
@@ -1368,7 +1368,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.08882245793938637
+    0.03688508295454085
    ],
    "flat_bytes": 1031,
    "witness_bytes": 1037,
@@ -1493,7 +1493,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.15210899990051985
+    0.1621412499807775
    ],
    "flat_bytes": 4269,
    "witness_bytes": 4275,
@@ -1526,8 +1526,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 79659269,
-     "memory": 336013,
+     "cpu": 78068136,
+     "memory": 328714,
      "diagnostic": "",
      "ok": true
     },
@@ -1536,8 +1536,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 50001491,
-     "memory": 207173,
+     "cpu": 48410358,
+     "memory": 199874,
      "diagnostic": "",
      "ok": true
     },
@@ -1546,8 +1546,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 82795146,
-     "memory": 350721,
+     "cpu": 81204013,
+     "memory": 343422,
      "diagnostic": "",
      "ok": true
     },
@@ -1818,7 +1818,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.09473066683858633
+    0.028675958048552275
    ],
    "flat_bytes": 731,
    "witness_bytes": 737,
@@ -1933,7 +1933,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.05887854192405939
+    0.041004792088642716
    ],
    "flat_bytes": 1354,
    "witness_bytes": 1360,
@@ -2088,7 +2088,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.07033433392643929
+    0.028901957906782627
    ],
    "flat_bytes": 891,
    "witness_bytes": 897,
@@ -2213,7 +2213,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.2745250421576202
+    0.09590237494558096
    ],
    "flat_bytes": 4147,
    "witness_bytes": 4153,
@@ -2246,8 +2246,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 87591719,
-     "memory": 368328,
+     "cpu": 86000586,
+     "memory": 361029,
      "diagnostic": "",
      "ok": true
     },
@@ -2256,8 +2256,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 54950929,
-     "memory": 226750,
+     "cpu": 53359796,
+     "memory": 219451,
      "diagnostic": "",
      "ok": true
     },
@@ -2266,8 +2266,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 89377014,
-     "memory": 378263,
+     "cpu": 87785881,
+     "memory": 370964,
      "diagnostic": "",
      "ok": true
     },
@@ -2538,7 +2538,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.15750529197975993
+    0.024696582928299904
    ],
    "flat_bytes": 731,
    "witness_bytes": 737,
@@ -2653,7 +2653,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.10492270905524492
+    0.03722704108804464
    ],
    "flat_bytes": 1369,
    "witness_bytes": 1375,
@@ -2808,7 +2808,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.1277137091383338
+    0.03010087483562529
    ],
    "flat_bytes": 1201,
    "witness_bytes": 1207,
@@ -2933,7 +2933,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.39010058296844363
+    0.12968908296898007
    ],
    "flat_bytes": 4673,
    "witness_bytes": 4679,
@@ -2966,8 +2966,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 81819989,
-     "memory": 343084,
+     "cpu": 80228856,
+     "memory": 335785,
      "diagnostic": "",
      "ok": true
     },
@@ -2976,8 +2976,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 53004262,
-     "memory": 217829,
+     "cpu": 51413129,
+     "memory": 210530,
      "diagnostic": "",
      "ok": true
     },
@@ -2986,8 +2986,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 83097235,
-     "memory": 350318,
+     "cpu": 81506102,
+     "memory": 343019,
      "diagnostic": "",
      "ok": true
     },
@@ -3258,7 +3258,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.27196670905686915
+    0.03910545911639929
    ],
    "flat_bytes": 739,
    "witness_bytes": 745,
@@ -3373,7 +3373,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.12438445794396102
+    0.045183290960267186
    ],
    "flat_bytes": 1479,
    "witness_bytes": 1485,
@@ -3528,7 +3528,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.055699040880426764
+    0.03657529200427234
    ],
    "flat_bytes": 1169,
    "witness_bytes": 1175,
