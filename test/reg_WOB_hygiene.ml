@@ -67,19 +67,18 @@ let test_b12_unknown_qualified_field_is_located _ =
   match Cabol_parser.Parse.parse_string
           ~filename:"reg-wob-hygiene-b12.cabol" b12_source with
   | Error err -> assert_failure ("parse: " ^ Cabol_parser.Parse.format_error err)
-  | Ok ast -> (
-      try
-        ignore (Cir_fixture.lower ast);
-        assert_failure
-          "B-12: unknown qualified field must raise FieldNotFound"
-      with
-      | Cabol_cps.Transform_error.Error (Cabol_cps.Transform_error.FieldNotFound msg)
-        when String.length msg >= 4
-             && String.sub msg 0 4 = "NOPE" -> ()
-      | e ->
-          assert_failure
-            ("B-12: expected FieldNotFound for NOPE, got "
-             ^ Printexc.to_string e))
+  | Ok ast ->
+      let policy = Cabol_common.Check_policy.merge
+          ~cli:Cabol_common.Check_policy.empty_cli
+          ~source:ast.environment.node.check_directives in
+      match Cabol_cir.lower_cps ~source_path:ast.identification.loc.filename ~policy ast with
+      | Error [{primary = Some loc; message; _}] ->
+          assert_equal "reg-wob-hygiene-b12.cabol" loc.filename;
+          assert_equal (13, 11) (loc.line_start, loc.col_start);
+          assert_equal
+            "unsupported CABOL construct: Field not found in linkage records: NOPE"
+            message
+      | _ -> assert_failure "B-12: expected a located missing-field diagnostic"
 
 (* DEF-B-09 part 2: the STRING/UNSTRING walkers and the valid-from /
    valid-to projections used literal internal binders ("unsrc_len",

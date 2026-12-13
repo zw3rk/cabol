@@ -183,7 +183,10 @@ let rec strip = function TLocated (_, t) -> strip t | t -> t
 let contains_vint n term =
   let hit = ref false in
   let walk () t =
-    match strip t with TValue (VInt v) when v = n -> hit := true | _ -> ()
+    match strip t with
+    | TValue (VInt v) when v = n -> hit := true
+    | TValue (VInteger v) when Z.equal v (Z.of_int n) -> hit := true
+    | _ -> ()
   in
   let rec fold f acc term =
     let acc = f acc term in
