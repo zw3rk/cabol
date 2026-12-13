@@ -19,27 +19,33 @@ The old backend selection now stops with `CABOL-BACKEND-RETIRED`.
 For comparison tests, use an independent archived executable from
 `9865d8420`. See [USAGE](../USAGE.md#cabol-compilation-through-cardano-ir).
 
-The compiler built without the old modules lowered and validated all
-356 contract tests and 155 corpus sources. The migration also covers
-ROUNDED arithmetic, EXIT PERFORM, EXIT PERFORM CYCLE, TEST AFTER VARYING
-and the ledger check policy. The remaining restrictions include SEARCH
-on non-WORKING-STORAGE tables.
+The compiler now handles ROUNDED arithmetic, EXIT PERFORM, EXIT PERFORM
+CYCLE, TEST AFTER VARYING, fixed SEARCH over indexed and LINKAGE tables,
+selected reference inputs and nested OCCURS through the same IR. The
+PERFORM UNTIL guard rejects after 4,096 trips if another iteration is
+required. A local name such as CURRENT-SLOT cannot supply a clock.
 
-### Pre-retirement measurements
+The V3 entry checks validate the declared LINKAGE layout, including
+ignored fields and all elements of declared payment-key-hash lists. The
+compiler reuses validated ledger fields and preserves source locations
+on the generated guards. The O1 range fixture tracks the bounds of each
+WHEN clause independently of the compact and pretty O3 goldens.
 
-The new cases cover selected reference inputs, nested OCCURS, bare
-88-level conditions, SEARCH, PERFORM THRU, size handlers, corresponding
-moves, STRING, UNSTRING and intrinsic calls. The vesting example checks
-the transaction interval explicitly. A local name such as CURRENT-SLOT
-cannot supply a clock. The `PERFORM UNTIL` guard rejects when the loop
-still requires another iteration after 4,096 trips.
+### Validation scope
 
-At compiler revision `1aaf9ce69`, both routes agreed with all registered
-verdicts across O1 and O3. There were 9,310 corpus comparisons and 124
-V3 benchmark comparisons. Every corpus source had a battery. These are
-verdicts for specific inputs and parameters. The 172 source ledger
-records still classify 113 as faithful, 17 as partial and 42 as recorded
-gaps. The replay does not establish equivalence to the source libraries.
+Production route retirement is complete. Historical regression coverage
+is still incomplete. The old suites include exact output comparisons
+against earlier compilers and expectations about the former PERFORM
+inliner. Other failures involve indexed SEARCH in loops and paragraphs,
+arithmetic and table cases, the fault diagnostic for LENGTH OF on a
+scalar alias, and the attribution of individual optimized constants.
+The source-map snapshots check reproducibility. They do not establish
+the origin of every constant. Keep these failures visible when assessing
+release readiness.
+
+The 172 source ledger records still classify 113 as faithful, 17 as
+partial and 42 as recorded gaps. Evaluator agreement applies only to
+the registered contexts and parameters.
 
 - CU-085 checks the V3 redeemers map and deployment-bound staking hash.
   Its 29 spending cases cover the pinned library's `delegated_validation`
@@ -48,24 +54,40 @@ gaps. The replay does not establish equivalence to the source libraries.
   26 cases on the empty tree. A separate two-leaf deployment passes 17
   cases per level, including successful membership, delete and update.
   The spending verdict does not expose returned state roots.
-- Both CABOL routes can outline closed terms at their evaluation sites
-  to keep the final program within the evaluator's 1,024-level limit.
-  The CU-229 compile now succeeds on both routes.
+- The compiler can outline closed terms at their evaluation sites to
+  keep CU-229 within the evaluator's 1,024-level limit.
 
-All 155 O3 Cardano IR scripts fit within 16,384 Flat bytes. CU-229 is
-largest at 13,585 bytes, versus 28,327 on legacy. CU-162 fell from
-21,737 to 6,931 bytes, versus 8,283 on legacy. At O3, 103 corpus scripts
-were smaller on Cardano IR and 52 were larger. The median was 2,252
-bytes versus 2,309 on legacy. This check excludes transaction overhead.
+### Retirement checks
+
+The integrated build (`dune build --root . -j2 @all`) passed. All 356
+contracts compiled through Cardano IR. Against the archived compiler,
+`pluc` agreed on all 9,434 registered outcomes (9,310 corpus and 124 V3
+benchmark cases). After the final location change, all 318 O1/O3 UPLC
+outputs matched the evaluated artifacts byte for byte. The release
+build passed 272 runtime checks and all 124 benchmark cases. The release
+audit verified all 34 gated settings on its fixtures.
+
+All 155 O3 corpus scripts fit within 16,384 Flat bytes, excluding
+transaction overhead. CU-229 was largest at 13,681 bytes, down from
+28,327. At O3, 106 scripts shrank and 49 grew. Median size fell from
+2,309 to 2,222 bytes. At O1, 75 shrank and 80 grew. Median size rose
+from 5,186 to 7,375 bytes. The size limit applies to O3 only.
 
 The V3 benchmark auction is separate from CU-005. At O3, A1-first-bid
-uses 2,210 Flat bytes, 44,982,842 CPU and 174,218 memory on Cardano IR,
-versus 2,798 bytes, 57,041,045 CPU and 169,336 memory on legacy. Both
-development and release builds met the 2,798-byte and 45M CPU limits.
-The IR backend keeps checked record fields and join values native and
-reuses the current element of indexed traversals. The release audit
-verified that all 34 gated compiler settings leave release artifacts
-and diagnostics unchanged on its fixtures.
+used 2,244 Flat bytes, 44,790,766 CPU and 182,770 memory, versus 2,798
+bytes, 57,041,045 CPU and 169,336 memory in the archive. Both builds
+met the 2,798-byte and 45M CPU limits. With the new entry checks, the
+first measurement was 48,098,494 CPU and 199,224 memory. The compiler
+now reuses checked ScriptInfo and TxInfo fields, avoids redundant Maybe
+decoding and handles short primitive lists without a fixed point.
+
+All 86 source-map checks and 97 UPLC goldens passed. The golden runner
+skipped 18 entries without matching source files. The focused Dune run
+over backend, CPS, LSP, unit, family datum and integration tests still
+had two failing executables. `test_constant_provenance` failed one
+equal-value comparison check. `test_cps_producer_seams` had seven
+unmatched UPLC patterns and three failed assertions on array and datum
+operands. The full test tree has no completed green run on this change.
 
 ## Earlier snapshot (2026-08-23)
 
