@@ -6199,15 +6199,20 @@ let beta2_reduce term =
 
 (** Default-off continuation statistics (lane 42 W1): with
     [CABOL_DEBUG_CONT_STATS=1], each pipeline stage below reports one
-    [cont-stats uplc-pass ...] line with the UPLC node count.
+    [cont-stats uplc-pass ...] line with the UPLC node count and,
+    on encodable programs, the exact byte size including the header.
     Normal builds (flag unset) only pay one environment lookup per
     stage. *)
 let cont_stats_enabled () =
   Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
 
 let note_uplc_pass name term =
-  if cont_stats_enabled () then
+  if cont_stats_enabled () then (
     Printf.eprintf "cont-stats uplc-pass %s nodes=%d\n%!" name (node_count term);
+    match Flat_encode.encode_program (1, 1, 0) term with
+    | None -> ()
+    | Some bytes ->
+        Printf.eprintf "cont-stats uplc-flat %s bytes=%d\n%!" name (Bytes.length bytes));
   term
 
 (** O3 pipeline body shared by [optimize_at_level] and
@@ -6828,6 +6833,7 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
        (Compact.direct ~is_z:is_z_combinator ~uses:count_name_uses ~subst:uplc_subst_name)))
   |> timed ~round:0 "tuple" (gate "tuple" (guarded
        (Compact.prelude ~closed_lambda:(fun t -> NameSet.is_empty (free_name_set t)))))
+  |> note_uplc_pass "o3-tuple"
 
 (** O3 with the factoring pass disabled (paired factoring control). *)
 let optimize_o3_without_factor term = optimize_o3_term ~factor:false term
