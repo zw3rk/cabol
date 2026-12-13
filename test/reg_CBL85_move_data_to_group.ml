@@ -980,7 +980,7 @@ let test_call_data_to_group _ =
     | `Child_failed msg ->
         assert_failure ("d76-callp: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"d76-callp" ~uplc ~md5:"bce4754948eb60015d2829dba6d30687";
+  check_accept_hash ~label:"d76-callp" ~uplc ~md5:"0ddf55041110941750383a5ca3a0ea11";
   check_accept_value ~label:"d76-callp" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 0))"
 
@@ -1030,7 +1030,7 @@ let test_call_data_to_group_shared_b0 _ =
     | `Child_failed msg ->
         assert_failure ("d76-calls-b0: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"d76-calls-b0" ~uplc ~md5:"951cffb97ee7997abcb2e3373be1c754";
+  check_accept_hash ~label:"d76-calls-b0" ~uplc ~md5:"0acb6ed5135cbe2375c0e7a39fd2438d";
   check_accept_value ~label:"d76-calls-b0" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 0))"
 
@@ -1524,7 +1524,7 @@ let test_r1_call_pasted _ =
     | `Child_failed msg ->
         assert_failure ("r1-call-pasted: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r1-call-pasted" ~uplc ~md5:"0ef3d8be30536d7260532b6e5934cfe5";
+  check_accept_hash ~label:"r1-call-pasted" ~uplc ~md5:"5eb1eab59b2379e0701be2f8e6af33ce";
   check_accept_value ~label:"r1-call-pasted" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -1575,7 +1575,7 @@ let test_r1_call_shared _ =
     | `Child_failed msg ->
         assert_failure ("r1-call-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r1-call-shared" ~uplc ~md5:"4d3f0f2084ec323fff61ca079cff0bd5";
+  check_accept_hash ~label:"r1-call-shared" ~uplc ~md5:"738200384394b0fb9ed83609f6db3655";
   check_accept_value ~label:"r1-call-shared" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -3740,7 +3740,7 @@ let test_r2_q2_call _ =
     | `Child_failed msg ->
         assert_failure ("r2-q2-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r2-q2-call" ~uplc ~md5:"0ef3d8be30536d7260532b6e5934cfe5";
+  check_accept_hash ~label:"r2-q2-call" ~uplc ~md5:"5eb1eab59b2379e0701be2f8e6af33ce";
   check_accept_value ~label:"r2-q2-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -3834,7 +3834,7 @@ let test_r2_q2_call_shared_r2 _ =
     | `Child_failed msg ->
         assert_failure ("r2-q2-call-shared-r2: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r2-q2-call-shared-r2" ~uplc ~md5:"f343a16b2c0b16e0c88c0573465d8f52";
+  check_accept_hash ~label:"r2-q2-call-shared-r2" ~uplc ~md5:"40a6e7be0178c20498fff0baeec688d5";
   check_accept_value ~label:"r2-q2-call-shared-r2" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -6716,7 +6716,7 @@ let test_r4_new_before_call _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-before-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-before-call" ~uplc ~md5:"c3678ad4e7242cd0dc3887d26aa9728b";
+  check_accept_hash ~label:"r4-new-before-call" ~uplc ~md5:"7116a2dbaae49ef4629b46f6aeca09e0";
   check_accept_value ~label:"r4-new-before-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -6763,7 +6763,7 @@ let test_r4_new_before_call_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-before-call-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-before-call-element" ~uplc ~md5:"b86ef6c93a6924ca37d27d175c61f9e1";
+  check_accept_hash ~label:"r4-new-before-call-element" ~uplc ~md5:"3c530aff44657c5603fa43e9cd146b62";
   check_accept_value ~label:"r4-new-before-call-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -6809,7 +6809,7 @@ let test_r4_new_call_no_competing _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-no-competing: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-no-competing" ~uplc ~md5:"16ef1154baf3d424a3d40d4309360d54";
+  check_accept_hash ~label:"r4-new-call-no-competing" ~uplc ~md5:"6ce48ceb71c4665bc09f2bd3fd3bb413";
   check_accept_value ~label:"r4-new-call-no-competing" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -6857,7 +6857,7 @@ let test_r4_new_call_shadow_map _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-map: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-map" ~uplc ~md5:"df086a152989c370d9ec9f594163ffd9";
+  check_accept_hash ~label:"r4-new-call-shadow-map" ~uplc ~md5:"588888cc8d0a871d390e0a24443672b6";
   check_accept_value ~label:"r4-new-call-shadow-map" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -6906,7 +6906,7 @@ let test_r4_new_call_shadow_map_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-map-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-map-element" ~uplc ~md5:"fc12fcc4526031166c71fc261008d429";
+  check_accept_hash ~label:"r4-new-call-shadow-map-element" ~uplc ~md5:"ffa3f2f14bc029a291eb598d4cd99687";
   check_accept_value ~label:"r4-new-call-shadow-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -6957,7 +6957,7 @@ let test_r4_new_call_shadow_map_shared _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-map-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-map-shared" ~uplc ~md5:"a3580ae0bde82605e76080eee560b1dc";
+  check_accept_hash ~label:"r4-new-call-shadow-map-shared" ~uplc ~md5:"4b2b73a9f56cf6da15c489f3f0cb96d4";
   check_accept_value ~label:"r4-new-call-shadow-map-shared" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7007,7 +7007,7 @@ let test_r4_new_call_shadow_match _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-match: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-match" ~uplc ~md5:"2642699e34b7564b60a9919ff9c6ba7b";
+  check_accept_hash ~label:"r4-new-call-shadow-match" ~uplc ~md5:"b327e490eb33a5643ce6bb76f2070c8c";
   check_accept_value ~label:"r4-new-call-shadow-match" ~uplc ~arg:(spending_arg d_mapd_mm)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7098,7 +7098,7 @@ let test_r4_new_callee_map_bytes _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-map-bytes: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-map-bytes" ~uplc ~md5:"be7f4e4f40a10c4696290d9b1f411652";
+  check_accept_hash ~label:"r4-new-callee-map-bytes" ~uplc ~md5:"969350e722eb3df87ee97e08231cb800";
   check_accept_value ~label:"r4-new-callee-map-bytes" ~uplc ~arg:(spending_arg d_map_bytes)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7143,7 +7143,7 @@ let test_r4_new_callee_map_int _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-map-int: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-map-int" ~uplc ~md5:"2af5b1398ff9486852689d7140a99668";
+  check_accept_hash ~label:"r4-new-callee-map-int" ~uplc ~md5:"df27561377c28d8a131d33ec80f338ba";
   check_accept_value ~label:"r4-new-callee-map-int" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7188,7 +7188,7 @@ let test_r4_new_callee_map_undeclared _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-map-undeclared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-map-undeclared" ~uplc ~md5:"0ef3d8be30536d7260532b6e5934cfe5";
+  check_accept_hash ~label:"r4-new-callee-map-undeclared" ~uplc ~md5:"5eb1eab59b2379e0701be2f8e6af33ce";
   check_accept_value ~label:"r4-new-callee-map-undeclared" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -7285,7 +7285,7 @@ let test_r4_new_conditional_perform_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-conditional-perform-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-conditional-perform-element" ~uplc ~md5:"0d040d84915578e61f61bc86723aa154";
+  check_accept_hash ~label:"r4-new-conditional-perform-element" ~uplc ~md5:"6982fc514ac83364b5d381a4a05cb1f1";
   check_accept_value ~label:"r4-new-conditional-perform-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7332,7 +7332,7 @@ let test_r4_new_corresponding_self _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-corresponding-self: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-corresponding-self" ~uplc ~md5:"d0792e9afc0ba0d3897c4013081d6196";
+  check_accept_hash ~label:"r4-new-corresponding-self" ~uplc ~md5:"2549576b1df6ef4bd4cb825ac6174fc6";
   check_accept_value ~label:"r4-new-corresponding-self" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7433,7 +7433,7 @@ let test_r4_new_loop_skipped_call _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-loop-skipped-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-loop-skipped-call" ~uplc ~md5:"f2b1dd489993f44ced86705ec9bb1ddf";
+  check_accept_hash ~label:"r4-new-loop-skipped-call" ~uplc ~md5:"099fd1eafd81bc3fc7bc7c5299c0b695";
   check_accept_value ~label:"r4-new-loop-skipped-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7627,7 +7627,7 @@ let test_r4_new_never_called_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-never-called-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-never-called-element" ~uplc ~md5:"2d28d72c0a7517f99a62eaa4fc480134";
+  check_accept_hash ~label:"r4-new-never-called-element" ~uplc ~md5:"133556e916517ca6075ca346edc161bf";
   check_accept_value ~label:"r4-new-never-called-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7870,7 +7870,7 @@ let test_r4_new_set88 _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-set88: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-set88" ~uplc ~md5:"f4b164e169172f6460a8537fb03c732f";
+  check_accept_hash ~label:"r4-new-set88" ~uplc ~md5:"8cfce0b6fabc64d241994b1684ef11cf";
   check_accept_value ~label:"r4-new-set88" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7919,7 +7919,7 @@ let test_r4_new_shared_before_call _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-shared-before-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-shared-before-call" ~uplc ~md5:"efafbc1e0ac55e90cfff06e55432c178";
+  check_accept_hash ~label:"r4-new-shared-before-call" ~uplc ~md5:"ab9ffa9aa6e8df8f0ec723b8c9259770";
   check_accept_value ~label:"r4-new-shared-before-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7969,7 +7969,7 @@ let test_r4_new_shared_before_call_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-shared-before-call-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-shared-before-call-element" ~uplc ~md5:"1e736dac99964583f90cc18d6076d398";
+  check_accept_hash ~label:"r4-new-shared-before-call-element" ~uplc ~md5:"09b03bf59d22027ff33f5f43d969fb1b";
   check_accept_value ~label:"r4-new-shared-before-call-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8186,7 +8186,7 @@ let test_r5_minimal_call_int_picx _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-call-int-picx: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-call-int-picx" ~uplc ~md5:"011a5550cb9e46b39c0665d95b7f2284";
+  check_accept_hash ~label:"r5-minimal-call-int-picx" ~uplc ~md5:"35e3966b2d5667c066747d523acf9435";
   check_accept_value ~label:"r5-minimal-call-int-picx" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8232,7 +8232,7 @@ let test_r5_minimal_call_int_picx_shared _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-call-int-picx-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-call-int-picx-shared" ~uplc ~md5:"2a16ccf27bfde80d65a35debb199f906";
+  check_accept_hash ~label:"r5-minimal-call-int-picx-shared" ~uplc ~md5:"dc1f4751c534c707b81a0ccb33b8f46a";
   check_accept_value ~label:"r5-minimal-call-int-picx-shared" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8275,7 +8275,7 @@ let test_r5_minimal_call_int_picx_pic9 _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-call-int-picx-pic9: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~md5:"011a5550cb9e46b39c0665d95b7f2284";
+  check_accept_hash ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~md5:"35e3966b2d5667c066747d523acf9435";
   check_accept_value ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8324,7 +8324,7 @@ let test_r5_picx_int_call_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-picx-int-call-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-picx-int-call-element" ~uplc ~md5:"53a2081023ae742f48b178f643100720";
+  check_accept_hash ~label:"r5-picx-int-call-element" ~uplc ~md5:"4be1134e2b333551e642b7bb8b6ee087";
   check_accept_value ~label:"r5-picx-int-call-element" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8372,7 +8372,7 @@ let test_r5_picx_int_call_only_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-picx-int-call-only-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-picx-int-call-only-element" ~uplc ~md5:"4cfa241e310fe24266df6da9472fac90";
+  check_accept_hash ~label:"r5-picx-int-call-only-element" ~uplc ~md5:"4af0e69666551d95df7d3e2e856f4138";
   check_accept_value ~label:"r5-picx-int-call-only-element" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8422,7 +8422,7 @@ let test_r5_picx_int_map_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-picx-int-map-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-picx-int-map-element" ~uplc ~md5:"5edd4f9314b03b651cb867afaf683d90";
+  check_accept_hash ~label:"r5-picx-int-map-element" ~uplc ~md5:"6327a6aeed386312b1bd30b6daab4188";
   check_accept_value ~label:"r5-picx-int-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8471,7 +8471,7 @@ let test_r5_wsdata_int_map_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-wsdata-int-map-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-wsdata-int-map-element" ~uplc ~md5:"f6513e836beacbeaf4402b9a6c7d975d";
+  check_accept_hash ~label:"r5-wsdata-int-map-element" ~uplc ~md5:"4a64a218ccc90c628b76ee67f590843c";
   check_accept_value ~label:"r5-wsdata-int-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8515,7 +8515,7 @@ let test_r5_minimal_map_int_data _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-map-int-data: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-map-int-data" ~uplc ~md5:"b2769556d0cefd6f7ed71f2a8d335bd9";
+  check_accept_hash ~label:"r5-minimal-map-int-data" ~uplc ~md5:"0c40eaa7aa7cfd51e4716e375e3696d1";
   check_accept_value ~label:"r5-minimal-map-int-data" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8562,7 +8562,7 @@ let test_r5_minimal_map_int_data_shared _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-map-int-data-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-map-int-data-shared" ~uplc ~md5:"913a3d7dd3977ae614ef81b684c86c6e";
+  check_accept_hash ~label:"r5-minimal-map-int-data-shared" ~uplc ~md5:"3234975a8f90e8d93db889de521fb418";
   check_accept_value ~label:"r5-minimal-map-int-data-shared" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8606,7 +8606,7 @@ let test_r5_minimal_map_int_data_pic9 _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-map-int-data-pic9: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-map-int-data-pic9" ~uplc ~md5:"b2769556d0cefd6f7ed71f2a8d335bd9";
+  check_accept_hash ~label:"r5-minimal-map-int-data-pic9" ~uplc ~md5:"0c40eaa7aa7cfd51e4716e375e3696d1";
   check_accept_value ~label:"r5-minimal-map-int-data-pic9" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8681,7 +8681,7 @@ let test_r6_counter_data _ =
     | `Child_failed msg ->
         assert_failure ("r6-counter-data: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-counter-data" ~uplc ~md5:"ed16a3a61453247ba69f515b53d4e611";
+  check_accept_hash ~label:"r6-counter-data" ~uplc ~md5:"b9251b67a883c4a9eeb941ef21392d51";
   check_accept_value ~label:"r6-counter-data" ~uplc ~arg:(spending_arg d_empty)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9390,7 +9390,7 @@ let test_r6_qualified_fallback _ =
     | `Child_failed msg ->
         assert_failure ("r6-qualified-fallback: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-qualified-fallback" ~uplc ~md5:"2340f76f05c77693e946f9c40ac2f85e";
+  check_accept_hash ~label:"r6-qualified-fallback" ~uplc ~md5:"3c4f0fb17408031edb3ac8bb033bcb96";
   check_accept_value ~label:"r6-qualified-fallback" ~uplc ~arg:(spending_arg d_map_int_i0)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9436,7 +9436,7 @@ let test_r6_occurs_element_bytes _ =
     | `Child_failed msg ->
         assert_failure ("r6-occurs-element-bytes: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-occurs-element-bytes" ~uplc ~md5:"756a843c4488fa25c72d6e880335fb85";
+  check_accept_hash ~label:"r6-occurs-element-bytes" ~uplc ~md5:"a1a258fbf6900a0b85f711d819453309";
   check_accept_value ~label:"r6-occurs-element-bytes" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9481,7 +9481,7 @@ let test_r6_occurs_picx_numeric_init _ =
     | `Child_failed msg ->
         assert_failure ("r6-occurs-picx-numeric-init: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-occurs-picx-numeric-init" ~uplc ~md5:"334d4ea1c2fefbb5eac9d7c5a49cd193";
+  check_accept_hash ~label:"r6-occurs-picx-numeric-init" ~uplc ~md5:"db29dfe840db6a6674b8b0f1beef4da0";
   check_accept_value ~label:"r6-occurs-picx-numeric-init" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
