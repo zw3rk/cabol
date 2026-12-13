@@ -48,7 +48,7 @@ for level in 1 3; do
     --out "$work/out-o$level" --results-json "$work/after-o$level.json"
 done
 d=comparison/v3-bench/results
-python3 scripts/test/report_wave4e.py --reference "$d/results.json" \
+python3 scripts/test/report_wave4e.py --reference "$d/wave4e/external.json" \
   --before-o1 "$d/wave4e/before-o1.json" --before-o3 "$d/wave4e/before-o3.json" \
   --after-o1 "$work/after-o1.json" --after-o3 "$work/after-o3.json" \
   --out "$work/REPORT.md"
@@ -57,11 +57,14 @@ python3 scripts/test/report_wave4e.py --reference "$d/results.json" \
 The report checks the pinned evaluator identity, vector names, expected
 verdicts and actual outcomes. Timings are host observations. Rankings use
 Flat bytes, execution units and the fee score for the first accepting
-scenario. The seven external rows in the dashboard come from `29f3fccce`.
-The saved family JSON includes the compiler revision and binary hashes.
-The unchanged vector suite exercises the default map semantics. In
-particular, the auction includes zero-quantity entries that a canonical
-PV11 Value decoder would reject.
+scenario. Both family builds and the seven external compilers were
+evaluated against identical vectors. The current TxOut encoder omits
+zero balances. All 62 scenario names and verdicts are unchanged. Use
+`results/wave4e/external.json` for the reference scores. The historical
+ecosystem snapshot uses the earlier encodings. For the reference rerun,
+the five prebuilt scripts per workload (Moist, Plinth, Plutarch, Scalus
+and OpShin) matched the SHA-256 hashes in the original snapshot. The
+family JSON includes the compiler revision and binary hashes.
 
 ## Rules of the benchmark
 

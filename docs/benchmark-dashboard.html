@@ -129,7 +129,7 @@
       </div>
     </div>
 
-    <p class="sub">The optimization level applies to the five CABOL family compilers. The other seven retain their results from 29f3fccce.</p>
+    <p class="sub">The optimization level applies to the five CABOL family compilers. The seven reference compilers were remeasured once on the same canonical TxOut vectors. Earlier snapshots use the original encodings.</p>
     <div class="grid-2">
       <div>
         <div class="chart-box" id="bench-line-chart"></div>
@@ -189,7 +189,7 @@
 
 <script>
 const DATA = {
-  "generated_at": "2026-12-13 10:57 UTC",
+  "generated_at": "2026-12-13 11:46 UTC",
   "snapshots": [
     {
       "label": "Wave 3b \u00b7 Pre-SOP Baseline",
@@ -1705,13 +1705,15 @@ const DATA = {
       }
     },
     {
-      "label": "Unified IR O1 \u00b7 family plus recorded ecosystem",
+      "label": "Unified IR O1 \u00b7 canonical TxOut vectors",
       "level": 1,
       "short": "Unified IR",
-      "rev_ref": "a04e1db0a",
-      "rev": "a04e1db0a69b6a5b0814abaa6db168017ab978e7",
+      "rev_ref": "b694c3980",
+      "rev": "b694c3980e13dca5131f92a5e0a52902c897eb15",
+      "external": "comparison/v3-bench/results/wave4e/external.json",
+      "external_sha256": "1ae9f0974715a77030e12a5f3574dd1bc03a1aec05d409098467e299742f059b",
       "source": "comparison/v3-bench/results/wave4e/before-o1.json",
-      "source_sha256": "73886115914fb0607b8cc1b4244735988cc7cad86d617a4168d30eb7d6cc4299",
+      "source_sha256": "ad4de6cb0e1227780283731516349f5532ea48e5d39e9380c1391371fbe2b385",
       "overlay": null,
       "workloads": {
         "auction": {
@@ -1725,23 +1727,9 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 56608385,
             "first_mem": 157927,
-            "avg_cpu": 56842563,
-            "avg_mem": 161129,
+            "avg_cpu": 56138783,
+            "avg_mem": 158751,
             "fee_lovelace": 96442
-          },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 3237,
-            "witness_bytes": 3243,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 50625906,
-            "first_mem": 266907,
-            "avg_cpu": 50815741,
-            "avg_mem": 278032,
-            "fee_lovelace": 161743
           },
           "pebble": {
             "status": "ok",
@@ -1753,8 +1741,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 35236434,
             "first_mem": 99384,
-            "avg_cpu": 33289926,
-            "avg_mem": 100187,
+            "avg_cpu": 33001530,
+            "avg_mem": 99068,
             "fee_lovelace": 61603
           },
           "moist": {
@@ -1767,8 +1755,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 30614725,
             "first_mem": 100254,
-            "avg_cpu": 30673554,
-            "avg_mem": 103597,
+            "avg_cpu": 30272184,
+            "avg_mem": 101752,
             "fee_lovelace": 109984
           },
           "scalus": {
@@ -1781,23 +1769,9 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 33055330,
             "first_mem": 100798,
-            "avg_cpu": 59992506,
-            "avg_mem": 211798,
+            "avg_cpu": 53574599,
+            "avg_mem": 185648,
             "fee_lovelace": 93691
-          },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 3510,
-            "witness_bytes": 3516,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 67338668,
-            "first_mem": 219075,
-            "avg_cpu": 79826620,
-            "avg_mem": 290402,
-            "fee_lovelace": 172200
           },
           "opshin": {
             "status": "ok",
@@ -1809,9 +1783,37 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 107435706,
             "first_mem": 423831,
-            "avg_cpu": 104288402,
-            "avg_mem": 418423,
+            "avg_cpu": 102955025,
+            "avg_mem": 415825,
             "fee_lovelace": 174101
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3237,
+            "witness_bytes": 3243,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 49580255,
+            "first_mem": 260779,
+            "avg_cpu": 48932326,
+            "avg_mem": 267026,
+            "fee_lovelace": 161314
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3510,
+            "witness_bytes": 3516,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 67338668,
+            "first_mem": 219075,
+            "avg_cpu": 78604470,
+            "avg_mem": 283808,
+            "fee_lovelace": 172200
           },
           "cabol": {
             "status": "ok",
@@ -1823,8 +1825,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 149497421,
             "first_mem": 656263,
-            "avg_cpu": 146024164,
-            "avg_mem": 649014,
+            "avg_cpu": 145069484,
+            "avg_mem": 644635,
             "fee_lovelace": 410501
           },
           "pascard": {
@@ -1837,8 +1839,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 77330424,
             "first_mem": 318899,
-            "avg_cpu": 81913059,
-            "avg_mem": 342138,
+            "avg_cpu": 80958379,
+            "avg_mem": 337759,
             "fee_lovelace": 223076
           },
           "adabasic": {
@@ -1851,8 +1853,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 68608452,
             "first_mem": 285020,
-            "avg_cpu": 78933070,
-            "avg_mem": 331766,
+            "avg_cpu": 77978390,
+            "avg_mem": 327387,
             "fee_lovelace": 209492
           },
           "cardalog": {
@@ -1865,8 +1867,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 77705515,
             "first_mem": 317707,
-            "avg_cpu": 87213608,
-            "avg_mem": 363797,
+            "avg_cpu": 86258928,
+            "avg_mem": 359417,
             "fee_lovelace": 206666
           },
           "karda": {
@@ -1879,8 +1881,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 79525159,
             "first_mem": 327358,
-            "avg_cpu": 84286152,
-            "avg_mem": 351247,
+            "avg_cpu": 83331472,
+            "avg_mem": 346868,
             "fee_lovelace": 230498
           }
         },
@@ -1898,20 +1900,6 @@ const DATA = {
             "avg_cpu": 10398401,
             "avg_mem": 30034,
             "fee_lovelace": 14809
-          },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 9,
-            "total": 9,
-            "flat_bytes": 2129,
-            "witness_bytes": 2135,
-            "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 23925653,
-            "first_mem": 134612,
-            "avg_cpu": 24658173,
-            "avg_mem": 138255,
-            "fee_lovelace": 103432
           },
           "pebble": {
             "status": "ok",
@@ -1955,20 +1943,6 @@ const DATA = {
             "avg_mem": 19032,
             "fee_lovelace": 9729
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 9,
-            "total": 9,
-            "flat_bytes": 822,
-            "witness_bytes": 828,
-            "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 26997786,
-            "first_mem": 99157,
-            "avg_cpu": 27751938,
-            "avg_mem": 100735,
-            "fee_lovelace": 44100
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -1982,6 +1956,34 @@ const DATA = {
             "avg_cpu": 24358172,
             "avg_mem": 109398,
             "fee_lovelace": 44000
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 2129,
+            "witness_bytes": 2135,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 23925653,
+            "first_mem": 134612,
+            "avg_cpu": 24658173,
+            "avg_mem": 138255,
+            "fee_lovelace": 103432
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 822,
+            "witness_bytes": 828,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 26997786,
+            "first_mem": 99157,
+            "avg_cpu": 27751938,
+            "avg_mem": 100735,
+            "fee_lovelace": 44100
           },
           "cabol": {
             "status": "ok",
@@ -2069,20 +2071,6 @@ const DATA = {
             "avg_mem": 71836,
             "fee_lovelace": 37763
           },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 1893,
-            "witness_bytes": 1899,
-            "first_scenario": "E1-release",
-            "first_cpu": 27153237,
-            "first_mem": 149952,
-            "avg_cpu": 28545150,
-            "avg_mem": 157574,
-            "fee_lovelace": 94166
-          },
           "pebble": {
             "status": "ok",
             "note": "",
@@ -2125,20 +2113,6 @@ const DATA = {
             "avg_mem": 124529,
             "fee_lovelace": 64556
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 1518,
-            "witness_bytes": 1524,
-            "first_scenario": "E1-release",
-            "first_cpu": 31212739,
-            "first_mem": 114433,
-            "avg_cpu": 32827828,
-            "avg_mem": 122700,
-            "fee_lovelace": 75909
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -2152,6 +2126,34 @@ const DATA = {
             "avg_cpu": 42486756,
             "avg_mem": 179835,
             "fee_lovelace": 69845
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1893,
+            "witness_bytes": 1899,
+            "first_scenario": "E1-release",
+            "first_cpu": 27153237,
+            "first_mem": 149952,
+            "avg_cpu": 28545150,
+            "avg_mem": 157574,
+            "fee_lovelace": 94166
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1518,
+            "witness_bytes": 1524,
+            "first_scenario": "E1-release",
+            "first_cpu": 31212739,
+            "first_mem": 114433,
+            "avg_cpu": 32827828,
+            "avg_mem": 122700,
+            "fee_lovelace": 75909
           },
           "cabol": {
             "status": "ok",
@@ -2239,20 +2241,6 @@ const DATA = {
             "avg_mem": 27813,
             "fee_lovelace": 17248
           },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 1572,
-            "witness_bytes": 1578,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 19290513,
-            "first_mem": 108424,
-            "avg_cpu": 19935410,
-            "avg_mem": 112204,
-            "fee_lovelace": 77079
-          },
           "pebble": {
             "status": "ok",
             "note": "",
@@ -2295,20 +2283,6 @@ const DATA = {
             "avg_mem": 18715,
             "fee_lovelace": 12131
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 492,
-            "witness_bytes": 498,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 16299757,
-            "first_mem": 50156,
-            "avg_cpu": 16496373,
-            "avg_mem": 50178,
-            "fee_lovelace": 25981
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -2322,6 +2296,34 @@ const DATA = {
             "avg_cpu": 24439354,
             "avg_mem": 101128,
             "fee_lovelace": 41343
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 1572,
+            "witness_bytes": 1578,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 19290513,
+            "first_mem": 108424,
+            "avg_cpu": 19935410,
+            "avg_mem": 112204,
+            "fee_lovelace": 77079
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 492,
+            "witness_bytes": 498,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 16299757,
+            "first_mem": 50156,
+            "avg_cpu": 16496373,
+            "avg_mem": 50178,
+            "fee_lovelace": 25981
           },
           "cabol": {
             "status": "ok",
@@ -2397,13 +2399,15 @@ const DATA = {
       }
     },
     {
-      "label": "Wave 4e O1 \u00b7 family plus recorded ecosystem",
+      "label": "Wave 4e O1 \u00b7 canonical TxOut vectors",
       "level": 1,
       "short": "Wave 4e",
-      "rev_ref": "5e93ef3f8",
-      "rev": "5e93ef3f8201d6fb04b2f93d865bdd49763c40da",
+      "rev_ref": "b694c3980",
+      "rev": "b694c3980e13dca5131f92a5e0a52902c897eb15",
+      "external": "comparison/v3-bench/results/wave4e/external.json",
+      "external_sha256": "1ae9f0974715a77030e12a5f3574dd1bc03a1aec05d409098467e299742f059b",
       "source": "comparison/v3-bench/results/wave4e/after-o1.json",
-      "source_sha256": "907eb4a874ef7c542ae0e05d5cb1a4dc1712d159a4c27254ff0809212b287308",
+      "source_sha256": "d317bc8ee95a1a67336eae0816f3d6acc1b62928b9eff0b160c03e7e7d9e16b6",
       "overlay": null,
       "workloads": {
         "auction": {
@@ -2417,23 +2421,9 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 56608385,
             "first_mem": 157927,
-            "avg_cpu": 56842563,
-            "avg_mem": 161129,
+            "avg_cpu": 56138783,
+            "avg_mem": 158751,
             "fee_lovelace": 96442
-          },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 3237,
-            "witness_bytes": 3243,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 50625906,
-            "first_mem": 266907,
-            "avg_cpu": 50815741,
-            "avg_mem": 278032,
-            "fee_lovelace": 161743
           },
           "pebble": {
             "status": "ok",
@@ -2445,8 +2435,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 35236434,
             "first_mem": 99384,
-            "avg_cpu": 33289926,
-            "avg_mem": 100187,
+            "avg_cpu": 33001530,
+            "avg_mem": 99068,
             "fee_lovelace": 61603
           },
           "moist": {
@@ -2459,8 +2449,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 30614725,
             "first_mem": 100254,
-            "avg_cpu": 30673554,
-            "avg_mem": 103597,
+            "avg_cpu": 30272184,
+            "avg_mem": 101752,
             "fee_lovelace": 109984
           },
           "scalus": {
@@ -2473,23 +2463,9 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 33055330,
             "first_mem": 100798,
-            "avg_cpu": 59992506,
-            "avg_mem": 211798,
+            "avg_cpu": 53574599,
+            "avg_mem": 185648,
             "fee_lovelace": 93691
-          },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 3510,
-            "witness_bytes": 3516,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 67338668,
-            "first_mem": 219075,
-            "avg_cpu": 79826620,
-            "avg_mem": 290402,
-            "fee_lovelace": 172200
           },
           "opshin": {
             "status": "ok",
@@ -2501,79 +2477,107 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 107435706,
             "first_mem": 423831,
-            "avg_cpu": 104288402,
-            "avg_mem": 418423,
+            "avg_cpu": 102955025,
+            "avg_mem": 415825,
             "fee_lovelace": 174101
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3237,
+            "witness_bytes": 3243,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 49580255,
+            "first_mem": 260779,
+            "avg_cpu": 48932326,
+            "avg_mem": 267026,
+            "fee_lovelace": 161314
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3510,
+            "witness_bytes": 3516,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 67338668,
+            "first_mem": 219075,
+            "avg_cpu": 78604470,
+            "avg_mem": 283808,
+            "fee_lovelace": 172200
           },
           "cabol": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 7889,
-            "witness_bytes": 7895,
+            "flat_bytes": 7497,
+            "witness_bytes": 7503,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 140919499,
-            "first_mem": 624543,
-            "avg_cpu": 136663097,
-            "avg_mem": 614110,
-            "fee_lovelace": 393576
+            "first_cpu": 132684102,
+            "first_mem": 573086,
+            "avg_cpu": 127198582,
+            "avg_mem": 558173,
+            "fee_lovelace": 372766
           },
           "pascard": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 3658,
-            "witness_bytes": 3664,
+            "flat_bytes": 3340,
+            "witness_bytes": 3346,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 59455071,
-            "first_mem": 253585,
-            "avg_cpu": 61727559,
-            "avg_mem": 268193,
-            "fee_lovelace": 180135
+            "first_cpu": 53693370,
+            "first_mem": 213460,
+            "avg_cpu": 54984109,
+            "avg_mem": 224721,
+            "fee_lovelace": 163412
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 3511,
-            "witness_bytes": 3517,
+            "flat_bytes": 3193,
+            "witness_bytes": 3199,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 54287419,
-            "first_mem": 233381,
-            "avg_cpu": 60169298,
-            "avg_mem": 263292,
-            "fee_lovelace": 172128
+            "first_cpu": 48525718,
+            "first_mem": 193256,
+            "avg_cpu": 53425849,
+            "avg_mem": 219819,
+            "fee_lovelace": 155406
           },
           "cardalog": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 3310,
-            "witness_bytes": 3316,
+            "flat_bytes": 2994,
+            "witness_bytes": 3000,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 59551680,
-            "first_mem": 251560,
-            "avg_cpu": 65468851,
-            "avg_mem": 284110,
-            "fee_lovelace": 164713
+            "first_cpu": 53789979,
+            "first_mem": 211435,
+            "avg_cpu": 58725402,
+            "avg_mem": 240638,
+            "fee_lovelace": 148078
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 3829,
-            "witness_bytes": 3835,
+            "flat_bytes": 3507,
+            "witness_bytes": 3513,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 61371324,
-            "first_mem": 261211,
-            "avg_cpu": 63463688,
-            "avg_mem": 275137,
-            "fee_lovelace": 188237
+            "first_cpu": 55609623,
+            "first_mem": 221086,
+            "avg_cpu": 56720239,
+            "avg_mem": 231664,
+            "fee_lovelace": 171338
           }
         },
         "vesting": {
@@ -2590,20 +2594,6 @@ const DATA = {
             "avg_cpu": 10398401,
             "avg_mem": 30034,
             "fee_lovelace": 14809
-          },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 9,
-            "total": 9,
-            "flat_bytes": 2129,
-            "witness_bytes": 2135,
-            "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 23925653,
-            "first_mem": 134612,
-            "avg_cpu": 24658173,
-            "avg_mem": 138255,
-            "fee_lovelace": 103432
           },
           "pebble": {
             "status": "ok",
@@ -2647,20 +2637,6 @@ const DATA = {
             "avg_mem": 19032,
             "fee_lovelace": 9729
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 9,
-            "total": 9,
-            "flat_bytes": 822,
-            "witness_bytes": 828,
-            "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 26997786,
-            "first_mem": 99157,
-            "avg_cpu": 27751938,
-            "avg_mem": 100735,
-            "fee_lovelace": 44100
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -2674,6 +2650,34 @@ const DATA = {
             "avg_cpu": 24358172,
             "avg_mem": 109398,
             "fee_lovelace": 44000
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 2129,
+            "witness_bytes": 2135,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 23925653,
+            "first_mem": 134612,
+            "avg_cpu": 24658173,
+            "avg_mem": 138255,
+            "fee_lovelace": 103432
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 822,
+            "witness_bytes": 828,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 26997786,
+            "first_mem": 99157,
+            "avg_cpu": 27751938,
+            "avg_mem": 100735,
+            "fee_lovelace": 44100
           },
           "cabol": {
             "status": "ok",
@@ -2761,20 +2765,6 @@ const DATA = {
             "avg_mem": 71836,
             "fee_lovelace": 37763
           },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 1893,
-            "witness_bytes": 1899,
-            "first_scenario": "E1-release",
-            "first_cpu": 27153237,
-            "first_mem": 149952,
-            "avg_cpu": 28545150,
-            "avg_mem": 157574,
-            "fee_lovelace": 94166
-          },
           "pebble": {
             "status": "ok",
             "note": "",
@@ -2817,20 +2807,6 @@ const DATA = {
             "avg_mem": 124529,
             "fee_lovelace": 64556
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 1518,
-            "witness_bytes": 1524,
-            "first_scenario": "E1-release",
-            "first_cpu": 31212739,
-            "first_mem": 114433,
-            "avg_cpu": 32827828,
-            "avg_mem": 122700,
-            "fee_lovelace": 75909
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -2845,75 +2821,103 @@ const DATA = {
             "avg_mem": 179835,
             "fee_lovelace": 69845
           },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1893,
+            "witness_bytes": 1899,
+            "first_scenario": "E1-release",
+            "first_cpu": 27153237,
+            "first_mem": 149952,
+            "avg_cpu": 28545150,
+            "avg_mem": 157574,
+            "fee_lovelace": 94166
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1518,
+            "witness_bytes": 1524,
+            "first_scenario": "E1-release",
+            "first_cpu": 31212739,
+            "first_mem": 114433,
+            "avg_cpu": 32827828,
+            "avg_mem": 122700,
+            "fee_lovelace": 75909
+          },
           "cabol": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 2094,
-            "witness_bytes": 2100,
+            "flat_bytes": 1703,
+            "witness_bytes": 1709,
             "first_scenario": "E1-release",
-            "first_cpu": 42165935,
-            "first_mem": 185194,
-            "avg_cpu": 45604004,
-            "avg_mem": 200959,
-            "fee_lovelace": 106126
+            "first_cpu": 38331736,
+            "first_mem": 162755,
+            "avg_cpu": 40823256,
+            "avg_mem": 172985,
+            "fee_lovelace": 87351
           },
           "pascard": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 1130,
-            "witness_bytes": 1136,
+            "flat_bytes": 816,
+            "witness_bytes": 822,
             "first_scenario": "E1-release",
-            "first_cpu": 20159638,
-            "first_mem": 91274,
-            "avg_cpu": 22104923,
-            "avg_mem": 100538,
-            "fee_lovelace": 56704
+            "first_cpu": 17562287,
+            "first_mem": 74501,
+            "avg_cpu": 18870234,
+            "avg_mem": 79647,
+            "fee_lovelace": 41733
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 1136,
-            "witness_bytes": 1142,
+            "flat_bytes": 821,
+            "witness_bytes": 827,
             "first_scenario": "E1-release",
-            "first_cpu": 20303638,
-            "first_mem": 92174,
-            "avg_cpu": 22284923,
-            "avg_mem": 101663,
-            "fee_lovelace": 57030
+            "first_cpu": 17706287,
+            "first_mem": 75401,
+            "avg_cpu": 19050234,
+            "avg_mem": 80772,
+            "fee_lovelace": 42015
           },
           "cardalog": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 1129,
-            "witness_bytes": 1135,
+            "flat_bytes": 815,
+            "witness_bytes": 821,
             "first_scenario": "E1-release",
-            "first_cpu": 21689321,
-            "first_mem": 98372,
-            "avg_cpu": 23957027,
-            "avg_mem": 109036,
-            "fee_lovelace": 57180
+            "first_cpu": 19091970,
+            "first_mem": 81599,
+            "avg_cpu": 20722338,
+            "avg_mem": 88144,
+            "fee_lovelace": 42209
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 1239,
-            "witness_bytes": 1245,
+            "flat_bytes": 924,
+            "witness_bytes": 930,
             "first_scenario": "E1-release",
-            "first_cpu": 20015638,
-            "first_mem": 90374,
-            "avg_cpu": 21948923,
-            "avg_mem": 99563,
-            "fee_lovelace": 61438
+            "first_cpu": 17418287,
+            "first_mem": 73601,
+            "avg_cpu": 18714234,
+            "avg_mem": 78672,
+            "fee_lovelace": 46423
           }
         },
         "minting": {
@@ -2930,20 +2934,6 @@ const DATA = {
             "avg_cpu": 10086305,
             "avg_mem": 27813,
             "fee_lovelace": 17248
-          },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 1572,
-            "witness_bytes": 1578,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 19290513,
-            "first_mem": 108424,
-            "avg_cpu": 19935410,
-            "avg_mem": 112204,
-            "fee_lovelace": 77079
           },
           "pebble": {
             "status": "ok",
@@ -2987,20 +2977,6 @@ const DATA = {
             "avg_mem": 18715,
             "fee_lovelace": 12131
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 492,
-            "witness_bytes": 498,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 16299757,
-            "first_mem": 50156,
-            "avg_cpu": 16496373,
-            "avg_mem": 50178,
-            "fee_lovelace": 25981
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -3014,6 +2990,34 @@ const DATA = {
             "avg_cpu": 24439354,
             "avg_mem": 101128,
             "fee_lovelace": 41343
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 1572,
+            "witness_bytes": 1578,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 19290513,
+            "first_mem": 108424,
+            "avg_cpu": 19935410,
+            "avg_mem": 112204,
+            "fee_lovelace": 77079
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 492,
+            "witness_bytes": 498,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 16299757,
+            "first_mem": 50156,
+            "avg_cpu": 16496373,
+            "avg_mem": 50178,
+            "fee_lovelace": 25981
           },
           "cabol": {
             "status": "ok",
@@ -3089,13 +3093,15 @@ const DATA = {
       }
     },
     {
-      "label": "Unified IR O3 \u00b7 family plus recorded ecosystem",
+      "label": "Unified IR O3 \u00b7 canonical TxOut vectors",
       "level": 3,
       "short": "Unified IR",
-      "rev_ref": "a04e1db0a",
-      "rev": "a04e1db0a69b6a5b0814abaa6db168017ab978e7",
+      "rev_ref": "b694c3980",
+      "rev": "b694c3980e13dca5131f92a5e0a52902c897eb15",
+      "external": "comparison/v3-bench/results/wave4e/external.json",
+      "external_sha256": "1ae9f0974715a77030e12a5f3574dd1bc03a1aec05d409098467e299742f059b",
       "source": "comparison/v3-bench/results/wave4e/before-o3.json",
-      "source_sha256": "45c32ad331ebadd4dd7819ed87be952d4f8d323a10469d8981d54c0ecb227f5c",
+      "source_sha256": "8ccaef59093d99fd1a96b521c74226e9f271470369d7240b4e5677a490f349f6",
       "overlay": null,
       "workloads": {
         "auction": {
@@ -3109,23 +3115,9 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 56608385,
             "first_mem": 157927,
-            "avg_cpu": 56842563,
-            "avg_mem": 161129,
+            "avg_cpu": 56138783,
+            "avg_mem": 158751,
             "fee_lovelace": 96442
-          },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 3237,
-            "witness_bytes": 3243,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 50625906,
-            "first_mem": 266907,
-            "avg_cpu": 50815741,
-            "avg_mem": 278032,
-            "fee_lovelace": 161743
           },
           "pebble": {
             "status": "ok",
@@ -3137,8 +3129,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 35236434,
             "first_mem": 99384,
-            "avg_cpu": 33289926,
-            "avg_mem": 100187,
+            "avg_cpu": 33001530,
+            "avg_mem": 99068,
             "fee_lovelace": 61603
           },
           "moist": {
@@ -3151,8 +3143,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 30614725,
             "first_mem": 100254,
-            "avg_cpu": 30673554,
-            "avg_mem": 103597,
+            "avg_cpu": 30272184,
+            "avg_mem": 101752,
             "fee_lovelace": 109984
           },
           "scalus": {
@@ -3165,23 +3157,9 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 33055330,
             "first_mem": 100798,
-            "avg_cpu": 59992506,
-            "avg_mem": 211798,
+            "avg_cpu": 53574599,
+            "avg_mem": 185648,
             "fee_lovelace": 93691
-          },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 3510,
-            "witness_bytes": 3516,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 67338668,
-            "first_mem": 219075,
-            "avg_cpu": 79826620,
-            "avg_mem": 290402,
-            "fee_lovelace": 172200
           },
           "opshin": {
             "status": "ok",
@@ -3193,9 +3171,37 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 107435706,
             "first_mem": 423831,
-            "avg_cpu": 104288402,
-            "avg_mem": 418423,
+            "avg_cpu": 102955025,
+            "avg_mem": 415825,
             "fee_lovelace": 174101
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3237,
+            "witness_bytes": 3243,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 49580255,
+            "first_mem": 260779,
+            "avg_cpu": 48932326,
+            "avg_mem": 267026,
+            "fee_lovelace": 161314
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3510,
+            "witness_bytes": 3516,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 67338668,
+            "first_mem": 219075,
+            "avg_cpu": 78604470,
+            "avg_mem": 283808,
+            "fee_lovelace": 172200
           },
           "cabol": {
             "status": "ok",
@@ -3207,8 +3213,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 42693276,
             "first_mem": 171746,
-            "avg_cpu": 39093288,
-            "avg_mem": 171805,
+            "avg_cpu": 38498667,
+            "avg_mem": 169106,
             "fee_lovelace": 109612
           },
           "pascard": {
@@ -3221,8 +3227,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 37179831,
             "first_mem": 152330,
-            "avg_cpu": 39056699,
-            "avg_mem": 168982,
+            "avg_cpu": 38442878,
+            "avg_mem": 166164,
             "fee_lovelace": 110162
           },
           "adabasic": {
@@ -3235,8 +3241,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 34495701,
             "first_mem": 140339,
-            "avg_cpu": 38424647,
-            "avg_mem": 166946,
+            "avg_cpu": 37810826,
+            "avg_mem": 164127,
             "fee_lovelace": 104305
           },
           "cardalog": {
@@ -3249,8 +3255,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 37724764,
             "first_mem": 155579,
-            "avg_cpu": 42034275,
-            "avg_mem": 184135,
+            "avg_cpu": 41420454,
+            "avg_mem": 181317,
             "fee_lovelace": 102689
           },
           "karda": {
@@ -3263,8 +3269,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 38836457,
             "first_mem": 160331,
-            "avg_cpu": 40470785,
-            "avg_mem": 175951,
+            "avg_cpu": 39856964,
+            "avg_mem": 173133,
             "fee_lovelace": 114791
           }
         },
@@ -3282,20 +3288,6 @@ const DATA = {
             "avg_cpu": 10398401,
             "avg_mem": 30034,
             "fee_lovelace": 14809
-          },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 9,
-            "total": 9,
-            "flat_bytes": 2129,
-            "witness_bytes": 2135,
-            "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 23925653,
-            "first_mem": 134612,
-            "avg_cpu": 24658173,
-            "avg_mem": 138255,
-            "fee_lovelace": 103432
           },
           "pebble": {
             "status": "ok",
@@ -3339,20 +3331,6 @@ const DATA = {
             "avg_mem": 19032,
             "fee_lovelace": 9729
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 9,
-            "total": 9,
-            "flat_bytes": 822,
-            "witness_bytes": 828,
-            "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 26997786,
-            "first_mem": 99157,
-            "avg_cpu": 27751938,
-            "avg_mem": 100735,
-            "fee_lovelace": 44100
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -3366,6 +3344,34 @@ const DATA = {
             "avg_cpu": 24358172,
             "avg_mem": 109398,
             "fee_lovelace": 44000
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 2129,
+            "witness_bytes": 2135,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 23925653,
+            "first_mem": 134612,
+            "avg_cpu": 24658173,
+            "avg_mem": 138255,
+            "fee_lovelace": 103432
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 822,
+            "witness_bytes": 828,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 26997786,
+            "first_mem": 99157,
+            "avg_cpu": 27751938,
+            "avg_mem": 100735,
+            "fee_lovelace": 44100
           },
           "cabol": {
             "status": "ok",
@@ -3453,20 +3459,6 @@ const DATA = {
             "avg_mem": 71836,
             "fee_lovelace": 37763
           },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 1893,
-            "witness_bytes": 1899,
-            "first_scenario": "E1-release",
-            "first_cpu": 27153237,
-            "first_mem": 149952,
-            "avg_cpu": 28545150,
-            "avg_mem": 157574,
-            "fee_lovelace": 94166
-          },
           "pebble": {
             "status": "ok",
             "note": "",
@@ -3509,20 +3501,6 @@ const DATA = {
             "avg_mem": 124529,
             "fee_lovelace": 64556
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 1518,
-            "witness_bytes": 1524,
-            "first_scenario": "E1-release",
-            "first_cpu": 31212739,
-            "first_mem": 114433,
-            "avg_cpu": 32827828,
-            "avg_mem": 122700,
-            "fee_lovelace": 75909
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -3536,6 +3514,34 @@ const DATA = {
             "avg_cpu": 42486756,
             "avg_mem": 179835,
             "fee_lovelace": 69845
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1893,
+            "witness_bytes": 1899,
+            "first_scenario": "E1-release",
+            "first_cpu": 27153237,
+            "first_mem": 149952,
+            "avg_cpu": 28545150,
+            "avg_mem": 157574,
+            "fee_lovelace": 94166
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1518,
+            "witness_bytes": 1524,
+            "first_scenario": "E1-release",
+            "first_cpu": 31212739,
+            "first_mem": 114433,
+            "avg_cpu": 32827828,
+            "avg_mem": 122700,
+            "fee_lovelace": 75909
           },
           "cabol": {
             "status": "ok",
@@ -3623,20 +3629,6 @@ const DATA = {
             "avg_mem": 27813,
             "fee_lovelace": 17248
           },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 1572,
-            "witness_bytes": 1578,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 19290513,
-            "first_mem": 108424,
-            "avg_cpu": 19935410,
-            "avg_mem": 112204,
-            "fee_lovelace": 77079
-          },
           "pebble": {
             "status": "ok",
             "note": "",
@@ -3679,20 +3671,6 @@ const DATA = {
             "avg_mem": 18715,
             "fee_lovelace": 12131
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 492,
-            "witness_bytes": 498,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 16299757,
-            "first_mem": 50156,
-            "avg_cpu": 16496373,
-            "avg_mem": 50178,
-            "fee_lovelace": 25981
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -3706,6 +3684,34 @@ const DATA = {
             "avg_cpu": 24439354,
             "avg_mem": 101128,
             "fee_lovelace": 41343
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 1572,
+            "witness_bytes": 1578,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 19290513,
+            "first_mem": 108424,
+            "avg_cpu": 19935410,
+            "avg_mem": 112204,
+            "fee_lovelace": 77079
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 492,
+            "witness_bytes": 498,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 16299757,
+            "first_mem": 50156,
+            "avg_cpu": 16496373,
+            "avg_mem": 50178,
+            "fee_lovelace": 25981
           },
           "cabol": {
             "status": "ok",
@@ -3781,13 +3787,15 @@ const DATA = {
       }
     },
     {
-      "label": "Wave 4e O3 \u00b7 family plus recorded ecosystem",
+      "label": "Wave 4e O3 \u00b7 canonical TxOut vectors",
       "level": 3,
       "short": "Wave 4e",
-      "rev_ref": "5e93ef3f8",
-      "rev": "5e93ef3f8201d6fb04b2f93d865bdd49763c40da",
+      "rev_ref": "b694c3980",
+      "rev": "b694c3980e13dca5131f92a5e0a52902c897eb15",
+      "external": "comparison/v3-bench/results/wave4e/external.json",
+      "external_sha256": "1ae9f0974715a77030e12a5f3574dd1bc03a1aec05d409098467e299742f059b",
       "source": "comparison/v3-bench/results/wave4e/after-o3.json",
-      "source_sha256": "61de27d633174d82bbf36a99dd5c025f2f7aa01fdf90eaa1103224b0edde1c4e",
+      "source_sha256": "21803a796fe20a2b87ff01c0b6616c6137a933da338c2a765a7c0417edf5860e",
       "overlay": null,
       "workloads": {
         "auction": {
@@ -3801,23 +3809,9 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 56608385,
             "first_mem": 157927,
-            "avg_cpu": 56842563,
-            "avg_mem": 161129,
+            "avg_cpu": 56138783,
+            "avg_mem": 158751,
             "fee_lovelace": 96442
-          },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 3237,
-            "witness_bytes": 3243,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 50625906,
-            "first_mem": 266907,
-            "avg_cpu": 50815741,
-            "avg_mem": 278032,
-            "fee_lovelace": 161743
           },
           "pebble": {
             "status": "ok",
@@ -3829,8 +3823,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 35236434,
             "first_mem": 99384,
-            "avg_cpu": 33289926,
-            "avg_mem": 100187,
+            "avg_cpu": 33001530,
+            "avg_mem": 99068,
             "fee_lovelace": 61603
           },
           "moist": {
@@ -3843,8 +3837,8 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 30614725,
             "first_mem": 100254,
-            "avg_cpu": 30673554,
-            "avg_mem": 103597,
+            "avg_cpu": 30272184,
+            "avg_mem": 101752,
             "fee_lovelace": 109984
           },
           "scalus": {
@@ -3857,23 +3851,9 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 33055330,
             "first_mem": 100798,
-            "avg_cpu": 59992506,
-            "avg_mem": 211798,
+            "avg_cpu": 53574599,
+            "avg_mem": 185648,
             "fee_lovelace": 93691
-          },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 3510,
-            "witness_bytes": 3516,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 67338668,
-            "first_mem": 219075,
-            "avg_cpu": 79826620,
-            "avg_mem": 290402,
-            "fee_lovelace": 172200
           },
           "opshin": {
             "status": "ok",
@@ -3885,79 +3865,107 @@ const DATA = {
             "first_scenario": "A1-first-bid",
             "first_cpu": 107435706,
             "first_mem": 423831,
-            "avg_cpu": 104288402,
-            "avg_mem": 418423,
+            "avg_cpu": 102955025,
+            "avg_mem": 415825,
             "fee_lovelace": 174101
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3237,
+            "witness_bytes": 3243,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 49580255,
+            "first_mem": 260779,
+            "avg_cpu": 48932326,
+            "avg_mem": 267026,
+            "fee_lovelace": 161314
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 3510,
+            "witness_bytes": 3516,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 67338668,
+            "first_mem": 219075,
+            "avg_cpu": 78604470,
+            "avg_mem": 283808,
+            "fee_lovelace": 172200
           },
           "cabol": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 1955,
-            "witness_bytes": 1961,
+            "flat_bytes": 1855,
+            "witness_bytes": 1861,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 37024659,
-            "first_mem": 148196,
-            "avg_cpu": 33479786,
-            "avg_mem": 148420,
-            "fee_lovelace": 97504
+            "first_cpu": 34967448,
+            "first_mem": 126481,
+            "avg_cpu": 30744865,
+            "avg_mem": 124879,
+            "fee_lovelace": 91703
           },
           "pascard": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 1723,
-            "witness_bytes": 1729,
+            "flat_bytes": 1623,
+            "witness_bytes": 1629,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 26584266,
-            "first_mem": 114599,
-            "avg_cpu": 28036515,
-            "avg_mem": 131751,
-            "fee_lovelace": 84605
+            "first_cpu": 24575055,
+            "first_mem": 93184,
+            "avg_cpu": 25336795,
+            "avg_mem": 108429,
+            "fee_lovelace": 78825
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 1721,
-            "witness_bytes": 1727,
+            "flat_bytes": 1622,
+            "witness_bytes": 1628,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 26463730,
-            "first_mem": 114469,
-            "avg_cpu": 28369816,
-            "avg_mem": 134140,
-            "fee_lovelace": 84501
+            "first_cpu": 24454519,
+            "first_mem": 93054,
+            "avg_cpu": 25670095,
+            "avg_mem": 110818,
+            "fee_lovelace": 78764
           },
           "cardalog": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 1584,
-            "witness_bytes": 1590,
+            "flat_bytes": 1485,
+            "witness_bytes": 1491,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 27710815,
-            "first_mem": 121076,
-            "avg_cpu": 30141031,
-            "avg_mem": 142597,
-            "fee_lovelace": 78944
+            "first_cpu": 25701604,
+            "first_mem": 99661,
+            "avg_cpu": 27441311,
+            "avg_mem": 119275,
+            "fee_lovelace": 73208
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 1920,
-            "witness_bytes": 1926,
+            "flat_bytes": 1817,
+            "witness_bytes": 1823,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 28917529,
-            "first_mem": 126233,
-            "avg_cpu": 29636423,
-            "avg_mem": 139903,
-            "fee_lovelace": 94113
+            "first_cpu": 26908318,
+            "first_mem": 104818,
+            "avg_cpu": 26936703,
+            "avg_mem": 116581,
+            "fee_lovelace": 88200
           }
         },
         "vesting": {
@@ -3974,20 +3982,6 @@ const DATA = {
             "avg_cpu": 10398401,
             "avg_mem": 30034,
             "fee_lovelace": 14809
-          },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 9,
-            "total": 9,
-            "flat_bytes": 2129,
-            "witness_bytes": 2135,
-            "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 23925653,
-            "first_mem": 134612,
-            "avg_cpu": 24658173,
-            "avg_mem": 138255,
-            "fee_lovelace": 103432
           },
           "pebble": {
             "status": "ok",
@@ -4031,20 +4025,6 @@ const DATA = {
             "avg_mem": 19032,
             "fee_lovelace": 9729
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 9,
-            "total": 9,
-            "flat_bytes": 822,
-            "witness_bytes": 828,
-            "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 26997786,
-            "first_mem": 99157,
-            "avg_cpu": 27751938,
-            "avg_mem": 100735,
-            "fee_lovelace": 44100
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -4058,6 +4038,34 @@ const DATA = {
             "avg_cpu": 24358172,
             "avg_mem": 109398,
             "fee_lovelace": 44000
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 2129,
+            "witness_bytes": 2135,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 23925653,
+            "first_mem": 134612,
+            "avg_cpu": 24658173,
+            "avg_mem": 138255,
+            "fee_lovelace": 103432
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 822,
+            "witness_bytes": 828,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 26997786,
+            "first_mem": 99157,
+            "avg_cpu": 27751938,
+            "avg_mem": 100735,
+            "fee_lovelace": 44100
           },
           "cabol": {
             "status": "ok",
@@ -4145,20 +4153,6 @@ const DATA = {
             "avg_mem": 71836,
             "fee_lovelace": 37763
           },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 1893,
-            "witness_bytes": 1899,
-            "first_scenario": "E1-release",
-            "first_cpu": 27153237,
-            "first_mem": 149952,
-            "avg_cpu": 28545150,
-            "avg_mem": 157574,
-            "fee_lovelace": 94166
-          },
           "pebble": {
             "status": "ok",
             "note": "",
@@ -4201,20 +4195,6 @@ const DATA = {
             "avg_mem": 124529,
             "fee_lovelace": 64556
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 1518,
-            "witness_bytes": 1524,
-            "first_scenario": "E1-release",
-            "first_cpu": 31212739,
-            "first_mem": 114433,
-            "avg_cpu": 32827828,
-            "avg_mem": 122700,
-            "fee_lovelace": 75909
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -4229,75 +4209,103 @@ const DATA = {
             "avg_mem": 179835,
             "fee_lovelace": 69845
           },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1893,
+            "witness_bytes": 1899,
+            "first_scenario": "E1-release",
+            "first_cpu": 27153237,
+            "first_mem": 149952,
+            "avg_cpu": 28545150,
+            "avg_mem": 157574,
+            "fee_lovelace": 94166
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 1518,
+            "witness_bytes": 1524,
+            "first_scenario": "E1-release",
+            "first_cpu": 31212739,
+            "first_mem": 114433,
+            "avg_cpu": 32827828,
+            "avg_mem": 122700,
+            "fee_lovelace": 75909
+          },
           "cabol": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 482,
-            "witness_bytes": 488,
+            "flat_bytes": 398,
+            "witness_bytes": 404,
             "first_scenario": "E1-release",
-            "first_cpu": 11026996,
-            "first_mem": 49410,
-            "avg_cpu": 12009388,
-            "avg_mem": 54450,
-            "fee_lovelace": 25118
+            "first_cpu": 10045841,
+            "first_mem": 40841,
+            "avg_cpu": 10782944,
+            "avg_mem": 43739,
+            "fee_lovelace": 20857
           },
           "pascard": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 488,
-            "witness_bytes": 494,
+            "flat_bytes": 404,
+            "witness_bytes": 410,
             "first_scenario": "E1-release",
-            "first_cpu": 10172989,
-            "first_mem": 51032,
-            "avg_cpu": 11118298,
-            "avg_mem": 55922,
-            "fee_lovelace": 25414
+            "first_cpu": 9191834,
+            "first_mem": 42463,
+            "avg_cpu": 9891854,
+            "avg_mem": 45210,
+            "fee_lovelace": 21153
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 494,
-            "witness_bytes": 500,
+            "flat_bytes": 410,
+            "witness_bytes": 416,
             "first_scenario": "E1-release",
-            "first_cpu": 10364989,
-            "first_mem": 52232,
-            "avg_cpu": 11346298,
-            "avg_mem": 57347,
-            "fee_lovelace": 25761
+            "first_cpu": 9383834,
+            "first_mem": 43663,
+            "avg_cpu": 10119854,
+            "avg_mem": 46636,
+            "fee_lovelace": 21500
           },
           "cardalog": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 535,
-            "witness_bytes": 541,
+            "flat_bytes": 443,
+            "witness_bytes": 449,
             "first_scenario": "E1-release",
-            "first_cpu": 10238246,
-            "first_mem": 50335,
-            "avg_cpu": 11224857,
-            "avg_mem": 55325,
-            "fee_lovelace": 27447
+            "first_cpu": 9353091,
+            "first_mem": 42366,
+            "avg_cpu": 10118413,
+            "avg_mem": 45364,
+            "fee_lovelace": 22875
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 505,
-            "witness_bytes": 511,
+            "flat_bytes": 414,
+            "witness_bytes": 420,
             "first_scenario": "E1-release",
-            "first_cpu": 10508989,
-            "first_mem": 53132,
-            "avg_cpu": 11526298,
-            "avg_mem": 58472,
-            "fee_lovelace": 26307
+            "first_cpu": 9383834,
+            "first_mem": 43663,
+            "avg_cpu": 10103854,
+            "avg_mem": 46536,
+            "fee_lovelace": 21676
           }
         },
         "minting": {
@@ -4314,20 +4322,6 @@ const DATA = {
             "avg_cpu": 10086305,
             "avg_mem": 27813,
             "fee_lovelace": 17248
-          },
-          "plinth": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 1572,
-            "witness_bytes": 1578,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 19290513,
-            "first_mem": 108424,
-            "avg_cpu": 19935410,
-            "avg_mem": 112204,
-            "fee_lovelace": 77079
           },
           "pebble": {
             "status": "ok",
@@ -4371,20 +4365,6 @@ const DATA = {
             "avg_mem": 18715,
             "fee_lovelace": 12131
           },
-          "plutarch": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 492,
-            "witness_bytes": 498,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 16299757,
-            "first_mem": 50156,
-            "avg_cpu": 16496373,
-            "avg_mem": 50178,
-            "fee_lovelace": 25981
-          },
           "opshin": {
             "status": "ok",
             "note": "",
@@ -4398,6 +4378,34 @@ const DATA = {
             "avg_cpu": 24439354,
             "avg_mem": 101128,
             "fee_lovelace": 41343
+          },
+          "plinth": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 1572,
+            "witness_bytes": 1578,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 19290513,
+            "first_mem": 108424,
+            "avg_cpu": 19935410,
+            "avg_mem": 112204,
+            "fee_lovelace": 77079
+          },
+          "plutarch": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 492,
+            "witness_bytes": 498,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 16299757,
+            "first_mem": 50156,
+            "avg_cpu": 16496373,
+            "avg_mem": 50178,
+            "fee_lovelace": 25981
           },
           "cabol": {
             "status": "ok",
@@ -5244,6 +5252,7 @@ function renderCorpusChart() {
 function renderProvenance() {
   const bench = DATA.snapshots.map(s =>
     `${s.label}: ${s.source}@${s.rev.slice(0,9)} sha256:${s.source_sha256.slice(0,12)}` +
+    (s.external ? ` + ${s.external} sha256:${s.external_sha256.slice(0,12)}` : "") +
     (s.overlay ? ` + OVERLAY ${s.overlay.path} replaced=${JSON.stringify(s.overlay.replaced)} added=${JSON.stringify(s.overlay.added)}` : "")
   ).join(" · ");
   const corpus = DATA.corpus.map(p => `${p.wave}: ${p.rev.slice(0,9)} common=${p.common_ids}`).join(" · ");

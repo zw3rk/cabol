@@ -41,11 +41,12 @@ BENCH_SNAPSHOTS = [
     ("Ecosystem · All 12 Plutus V3 Compilers", "12/12 Eco", ECOSYSTEM_REF),
 ]
 
-# Wave 4e remeasured the five Cardano IR compilers only. Keep the
-# other seven labelled as recorded at the ecosystem revision.
+# Both builds and all seven references use the same canonical TxOut vectors.
+WAVE_REF = "b694c3980"
+EXTERNAL = "comparison/v3-bench/results/wave4e/external.json"
 WAVE_RUNS = [
-    ("Unified IR", "a04e1db0a", "before"),
-    ("Wave 4e", "5e93ef3f8", "after"),
+    ("Unified IR", WAVE_REF, "before"),
+    ("Wave 4e", WAVE_REF, "after"),
 ]
 FAMILY = {"cabol", "adabasic", "pascard", "karda", "cardalog"}
 
@@ -259,15 +260,12 @@ def collect_data(overlay_path: Path | None = None) -> dict:
         )
 
     snapshots = []
-    references = []
     for label, short, rev_ref in BENCH_SNAPSHOTS:
         rev = git_resolve(rev_ref)
         text = git_show_text(rev, BENCH_RESULTS)
         cells = list(json.loads(text).get("cells") or [])
         # Drop Damp from Plutus V3 view (re-homed to Midnight)
         cells = [c for c in cells if c.get("lang") != "damp"]
-        if rev_ref == ECOSYSTEM_REF:
-            references = [c for c in cells if c["lang"] not in FAMILY]
         snapshots.append({
             "label": label,
             "short": short,
@@ -279,6 +277,8 @@ def collect_data(overlay_path: Path | None = None) -> dict:
             "workloads": summarize_cells(cells),
         })
 
+    external_text = git_show_text(git_resolve(WAVE_REF), EXTERNAL)
+    references = json.loads(external_text)["cells"]
     if len(references) != 7 * 4:
         raise ValueError("incomplete recorded ecosystem")
     for level in (1, 3):
@@ -300,8 +300,9 @@ def collect_data(overlay_path: Path | None = None) -> dict:
                 snap_overlay = {**overlay_info, "replaced": replaced, "added": added}
                 print(f"OVERLAY applied to {label} O3: replaced={replaced} added={added}", file=sys.stderr)
             snapshots.append({
-                "label": f"{label} O{level} · family plus recorded ecosystem",
+                "label": f"{label} O{level} · canonical TxOut vectors",
                 "level": level, "short": label, "rev_ref": ref, "rev": rev,
+                "external": EXTERNAL, "external_sha256": _sha(external_text),
                 "source": path, "source_sha256": _sha(text), "overlay": snap_overlay,
                 "workloads": summarize_cells([c for c in combined if c["lang"] != "damp"]),
             })
@@ -444,7 +445,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </div>
     </div>
 
-    <p class="sub">The optimization level applies to the five CABOL family compilers. The other seven retain their results from 29f3fccce.</p>
+    <p class="sub">The optimization level applies to the five CABOL family compilers. The seven reference compilers were remeasured once on the same canonical TxOut vectors. Earlier snapshots use the original encodings.</p>
     <div class="grid-2">
       <div>
         <div class="chart-box" id="bench-line-chart"></div>
@@ -784,6 +785,7 @@ function renderCorpusChart() {
 function renderProvenance() {
   const bench = DATA.snapshots.map(s =>
     `${s.label}: ${s.source}@${s.rev.slice(0,9)} sha256:${s.source_sha256.slice(0,12)}` +
+    (s.external ? ` + ${s.external} sha256:${s.external_sha256.slice(0,12)}` : "") +
     (s.overlay ? ` + OVERLAY ${s.overlay.path} replaced=${JSON.stringify(s.overlay.replaced)} added=${JSON.stringify(s.overlay.added)}` : "")
   ).join(" · ");
   const corpus = DATA.corpus.map(p => `${p.wave}: ${p.rev.slice(0,9)} common=${p.common_ids}`).join(" · ");
@@ -842,17 +844,23 @@ def self_test() -> None:
         assert 0 <= point["union_faithful"] <= point["common_ids"]
         for lang, triple in point["langs"].items():
             assert sum(triple) == point["sources"][lang]["total"], (point["wave"], lang)
+    raw = git_show_text(git_resolve(WAVE_REF), EXTERNAL)
+    reference = summarize_cells(json.loads(raw)["cells"])
     for level in (1, 3):
         pair = [s for s in data["snapshots"] if s.get("level") == level]
         assert len(pair) == 2, level
         for snap in pair:
-            for lang in FAMILY:
+            assert snap["external_sha256"] == _sha(raw)
+            assert len(snap["workloads"]) == 4
+            languages = FAMILY | set(reference["auction"])
+            assert len(languages) == 12
+            for lang in languages:
                 rows = [workload[lang] for workload in snap["workloads"].values()]
                 assert all(r["matched"] == r["total"] for r in rows)
                 assert sum(r["total"] for r in rows) == 62
             for workload, rows in snap["workloads"].items():
-                ecosystem = next(s for s in data["snapshots"] if s["rev_ref"] == ECOSYSTEM_REF)
-                original = ecosystem["workloads"][workload]
+                assert len(rows) == 12
+                original = reference[workload]
                 assert {k: v for k, v in rows.items() if k not in FAMILY} == {
                     k: v for k, v in original.items() if k not in FAMILY
                 }

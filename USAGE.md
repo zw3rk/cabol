@@ -156,7 +156,7 @@ which cost model produced the result.
 The [Wave 4e tables](comparison/v3-bench/results/wave4e/REPORT.md) compare
 the five Cardano IR compilers before and after optimization. Select O1 or
 O3 in the dashboard to compare the same level across both builds. The
-other seven compilers retain their recorded ecosystem results. See the
+seven references use the same canonical TxOut vectors at both levels. See the
 [V3 runner instructions](comparison/v3-bench/README.md#wave-4e) to repeat
 the 62-vector run for each compiler.
 

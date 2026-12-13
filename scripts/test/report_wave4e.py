@@ -186,7 +186,7 @@ def render(before, after, reference, sources) -> str:
     lines.append(
         "CPU and memory are the first accepted scenario for each workload and language. "
         "The fee score in lovelace is `round(44 × witness bytes + 0.0000721 × CPU + 0.0577 × memory)`. "
-        "Pebble and Moist rows are recorded values from the tracked reference results and were not remeasured here."
+        "Both family builds, Pebble and Moist were evaluated on the same canonical TxOut vectors. The two external rows are shared across levels."
     )
     lines.append("")
     lines.append(
