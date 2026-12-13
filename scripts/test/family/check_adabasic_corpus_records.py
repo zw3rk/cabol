@@ -119,7 +119,7 @@ CHECK_ART_DIRNAME = "adabasic-corpus-check"
 # checker re-evaluates every row itself with the pinned release CLI and
 # the approved pluc. Update a pin only with the lane's reviewed change.
 HARNESS_PINS = {
-    HARNESS_REL: "c3aa501764fbae2d083fe745281c8a18023f3ef9b1a5a2bcdb5ea59c66ee3f6d",
+    HARNESS_REL: "ebd60f66fb9ef45317ce397225d9d7cbe482a8faa11dba20632555667b1fe36a",
     # Phase 3 Batch 1: lane 86 r31 CBL-88 repair (CABOL_MINT_AUTH 28-byte
     # UTXO id -> 32-byte authority TxId; reviewed txid-width change).
     CONTEXTS_REL: "590dfb54645da53966837993d4a232ba7a9a23689095669a908ec9697063261a",
@@ -1652,6 +1652,11 @@ def pluc_own_verdict(uplc, data, prefix=None):
     blob = (p.stdout or "") + (p.stderr or "")
     if p.returncode == 0 and "(con unit ())" in (p.stdout or ""):
         return "accept"
+    # PV11 integer Case traps on an out-of-range constructor tag.
+    # The pinned evaluator emits this bare diagnostic without an error prefix.
+    if (p.returncode == 6 and not p.stdout
+            and p.stderr == "Case out of bounds: Invalid case on builtin constant\n"):
+        return "reject"
     if p.returncode != 0 and ("error" in blob.lower()
                               or "fail" in blob.lower()):
         return "reject"

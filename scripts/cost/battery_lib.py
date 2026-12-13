@@ -99,6 +99,11 @@ def run(uplc, data, prefix=None):
     blob = p.stdout + p.stderr
     if p.returncode == 0 and "(con unit ())" in p.stdout:
         return "accept"
+    # PV11 integer Case traps on an out-of-range constructor tag.
+    # The pinned evaluator emits this bare diagnostic without an error prefix.
+    if (p.returncode == 6 and not p.stdout
+            and p.stderr == "Case out of bounds: Invalid case on builtin constant\n"):
+        return "reject"
     if p.returncode != 0 and ("error" in blob.lower()
                               or "fail" in blob.lower()):
         return "reject"
