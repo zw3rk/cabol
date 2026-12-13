@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Compare complete CABOL-family benchmark runs with the saved V3 reference."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parent / "comparison/v3-bench"))
+from gen_benchmark_dashboard import summarize_cells
+from vectors import WORKLOADS
+
+LANGS = ("adabasic", "cabol", "cardalog", "karda", "pascard")
+REFERENCE_LANGS = ("pebble", "moist")
+LEVELS = ("O1", "O3")
+
+EXPECTED = {wl: {v.name: "accept" if v.accept else "reject" for v in vectors()}
+            for wl, vectors in WORKLOADS.items()}
+EXPECTED_SCENARIOS = {wl: list(rows) for wl, rows in EXPECTED.items()}
+EXPECTED_TOTALS = {wl: len(names) for wl, names in EXPECTED_SCENARIOS.items()}
+EXPECTED_DENOMINATOR = 62
+METRICS = (
+    ("flat_bytes", "Flat (B)"),
+    ("first_cpu", "First CPU"),
+    ("first_mem", "First mem"),
+    ("fee_lovelace", "Fee (lovelace)"),
+)
+
+
+class ReportError(Exception):
+    pass
+
+
+def load_cells(path: Path, label: str) -> list:
+    if not path.is_file():
+        raise ReportError(f"{label}: file not found: {path}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReportError(f"{label}: cannot read JSON from {path.name}: {exc}") from exc
+    if label != "reference":
+        level = data.get("env", {}).get("opt_level")
+        if level not in (1, 3) or not label.endswith(f"O{level}"):
+            raise ReportError(f"{label}: wrong or missing optimization level {level}")
+    cells = data.get("cells") if isinstance(data, dict) else None
+    if not isinstance(cells, list) or not cells:
+        raise ReportError(f"{label}: {path.name}: top level cells list is missing or empty")
+    return cells
+
+
+def is_positive_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def validate_cells(cells: list, label: str, langs) -> None:
+    wanted = {(wl, lang) for wl in WORKLOADS for lang in langs}
+    seen = {}
+    for cell in cells:
+        if not isinstance(cell, dict):
+            raise ReportError(f"{label}: cell is not an object")
+        wl = cell.get("workload")
+        lang = cell.get("lang")
+        if (wl, lang) not in wanted:
+            continue
+        key = (wl, lang)
+        if key in seen:
+            raise ReportError(f"{label}: duplicate cell for {wl} {lang}")
+        seen[key] = cell
+    missing = sorted(wanted - set(seen))
+    if missing:
+        detail = ", ".join(f"{wl} {lang}" for wl, lang in missing)
+        raise ReportError(f"{label}: missing cells: {detail}")
+    if label not in ("reference",):
+        extra = sorted({(c.get("workload"), c.get("lang")) for c in cells if isinstance(c, dict)} - wanted)
+        if extra:
+            detail = ", ".join(f"{wl} {lang}" for wl, lang in extra)
+            raise ReportError(f"{label}: unexpected cells: {detail}")
+    for (wl, lang), cell in sorted(seen.items()):
+        where = f"{label}: {wl} {lang}"
+        if cell.get("status") != "ok":
+            raise ReportError(f"{where}: status is {cell.get('status')!r} and not ok")
+        for field in ("flat_bytes", "witness_bytes"):
+            if not is_positive_int(cell.get(field)):
+                raise ReportError(f"{where}: missing or invalid {field}")
+        results = cell.get("results")
+        if not isinstance(results, list):
+            raise ReportError(f"{where}: results list is missing")
+        names = [r.get("name") if isinstance(r, dict) else None for r in results]
+        if len(names) != len(set(names)):
+            raise ReportError(f"{where}: duplicate scenario names")
+        if names != EXPECTED_SCENARIOS[wl]:
+            raise ReportError(
+                f"{where}: scenario names do not match the expected "
+                f"{EXPECTED_TOTALS[wl]} names for {wl}"
+            )
+        if len(results) != EXPECTED_TOTALS[wl]:
+            raise ReportError(
+                f"{where}: denominator is {len(results)} and expected {EXPECTED_TOTALS[wl]}"
+            )
+        for row in results:
+            if not isinstance(row, dict):
+                raise ReportError(f"{where}: result row is not an object")
+            name = row.get("name")
+            expected = row.get("expected")
+            verdict = row.get("verdict")
+            if expected != EXPECTED[wl][name]:
+                raise ReportError(f"{where}: {name}: unexpected expected verdict {expected!r}")
+            if verdict not in ("accept", "reject"):
+                raise ReportError(f"{where}: {name}: unexpected verdict {verdict!r}")
+            if verdict != expected or row.get("ok") is not True:
+                raise ReportError(f"{where}: {name}: verdict {verdict!r} does not match expected {expected!r}")
+            if expected == "accept":
+                if not is_positive_int(row.get("cpu")) or not is_positive_int(row.get("memory")):
+                    raise ReportError(f"{where}: {name}: missing CPU or memory metric")
+    for lang in langs:
+        total = sum(EXPECTED_TOTALS[wl] for wl in WORKLOADS)
+        if total != EXPECTED_DENOMINATOR:
+            raise ReportError(f"{label}: {lang}: denominator is {total} and expected {EXPECTED_DENOMINATOR}")
+
+
+def summarize(path: Path, label: str, langs):
+    cells = load_cells(path, label)
+    validate_cells(cells, label, langs)
+    selected = [c for c in cells if (c.get("workload"), c.get("lang")) in {(wl, lang) for wl in WORKLOADS for lang in langs}]
+    try:
+        summary = summarize_cells(selected)
+    except Exception as exc:
+        raise ReportError(f"{label}: summarize_cells failed: {exc}") from exc
+    for wl in WORKLOADS:
+        for lang in langs:
+            row = summary.get(wl, {}).get(lang)
+            if row is None:
+                raise ReportError(f"{label}: {wl} {lang}: missing summary row")
+            first = EXPECTED_SCENARIOS[wl][0]
+            if row.get("matched") != EXPECTED_TOTALS[wl] or row.get("total") != EXPECTED_TOTALS[wl]:
+                raise ReportError(
+                    f"{label}: {wl} {lang}: matched/total is "
+                    f"{row.get('matched')}/{row.get('total')} and expected {EXPECTED_TOTALS[wl]}/{EXPECTED_TOTALS[wl]}"
+                )
+            if row.get("first_scenario") != first:
+                raise ReportError(f"{label}: {wl} {lang}: first scenario is {row.get('first_scenario')!r} and expected {first!r}")
+            for field, _title in METRICS:
+                if not is_positive_int(row.get(field)):
+                    raise ReportError(f"{label}: {wl} {lang}: missing metric {field}")
+            if not is_positive_int(row.get("witness_bytes")):
+                raise ReportError(f"{label}: {wl} {lang}: missing metric witness_bytes")
+    for lang in langs:
+        denominator = sum(summary[wl][lang]["total"] for wl in WORKLOADS)
+        if denominator != EXPECTED_DENOMINATOR:
+            raise ReportError(f"{label}: {lang}: denominator is {denominator} and expected {EXPECTED_DENOMINATOR}")
+    return summary
+
+
+def fmt(value) -> str:
+    return f"{value:,}"
+
+
+def delta(before: int, after: int) -> str:
+    pct = (after - before) * 100.0 / before
+    sign = "+" if pct > 0 else ""
+    return f"{sign}{pct:.1f}%"
+
+
+def change(before: int, after: int) -> str:
+    return f"{fmt(before)} -> {fmt(after)} ({delta(before, after)})"
+
+
+def best_reference(reference, wl: str, field: str) -> int:
+    return min(reference[wl][lang][field] for lang in REFERENCE_LANGS)
+
+
+def render(before, after, reference, sources) -> str:
+    lines = []
+    lines.append("# Wave 4e Cardano IR benchmark report")
+    lines.append("")
+    lines.append(
+        "CPU and memory are the first accepted scenario for each workload and language. "
+        "Fee follows the dashboard formula in gen_benchmark_dashboard.py. "
+        "Pebble and Moist rows are recorded values from the tracked reference results and were not remeasured here."
+    )
+    lines.append("")
+    lines.append(
+        "The inputs are " + ", ".join(sources) + ". "
+        f"Each language covers {EXPECTED_DENOMINATOR} scenarios per level "
+        f"across {len(WORKLOADS)} workloads."
+    )
+    lines.append("")
+    for level in LEVELS:
+        lines.append(f"## {level} before and after")
+        lines.append("")
+        for wl in WORKLOADS:
+            lines.append(f"### {wl} ({EXPECTED_TOTALS[wl]} scenarios)")
+            lines.append("")
+            lines.append("| Language | Match | Flat (B) | First CPU | First mem | Fee (lovelace) |")
+            lines.append("|---|---|---|---|---|---|")
+            for lang in LANGS:
+                brow = before[level][wl][lang]
+                arow = after[level][wl][lang]
+                lines.append(
+                    f"| {lang} | {arow['matched']}/{arow['total']} | "
+                    f"{change(brow['flat_bytes'], arow['flat_bytes'])} | "
+                    f"{change(brow['first_cpu'], arow['first_cpu'])} | "
+                    f"{change(brow['first_mem'], arow['first_mem'])} | "
+                    f"{change(brow['fee_lovelace'], arow['fee_lovelace'])} |"
+                )
+            lines.append("")
+    lines.append("## Reference Pebble and Moist (recorded)")
+    lines.append("")
+    for wl in WORKLOADS:
+        lines.append(f"### {wl} (recorded)")
+        lines.append("")
+        lines.append("| Source | Match | Flat (B) | First CPU | First mem | Fee (lovelace) | First scenario |")
+        lines.append("|---|---|---|---|---|---|---|")
+        for lang in REFERENCE_LANGS:
+            row = reference[wl][lang]
+            lines.append(
+                f"| {lang} (recorded) | {row['matched']}/{row['total']} | "
+                f"{fmt(row['flat_bytes'])} | {fmt(row['first_cpu'])} | "
+                f"{fmt(row['first_mem'])} | {fmt(row['fee_lovelace'])} | {row['first_scenario']} |"
+            )
+        lines.append("")
+    lines.append("## Matches or improvements against both references")
+    lines.append("")
+    lines.append(
+        "Each count includes results at or below the lower of Pebble and Moist for the same workload and metric. "
+        "Counts use the four workloads as the denominator."
+    )
+    lines.append("")
+    lines.append("| Level | Language | Flat | CPU | Mem | Fee |")
+    lines.append("|---|---|---|---|---|---|")
+    for level in LEVELS:
+        for lang in LANGS:
+            counts = []
+            for field, _title in METRICS:
+                wins = sum(
+                    1 for wl in WORKLOADS
+                    if after[level][wl][lang][field] <= best_reference(reference, wl, field)
+                )
+                counts.append(f"{wins}/4")
+            lines.append(f"| {level} after | {lang} | {' | '.join(counts)} |")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Emit a Wave 4e before and after benchmark report")
+    parser.add_argument("--before-o1", required=True, type=Path)
+    parser.add_argument("--before-o3", required=True, type=Path)
+    parser.add_argument("--after-o1", required=True, type=Path)
+    parser.add_argument("--after-o3", required=True, type=Path)
+    parser.add_argument("--reference", required=True, type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args(argv)
+    try:
+        before = {
+            "O1": summarize(args.before_o1, "before O1", LANGS),
+            "O3": summarize(args.before_o3, "before O3", LANGS),
+        }
+        after = {
+            "O1": summarize(args.after_o1, "after O1", LANGS),
+            "O3": summarize(args.after_o3, "after O3", LANGS),
+        }
+        reference = summarize(args.reference, "reference", REFERENCE_LANGS)
+        sources = [
+            f"before O1 {args.before_o1.name}",
+            f"before O3 {args.before_o3.name}",
+            f"after O1 {args.after_o1.name}",
+            f"after O3 {args.after_o3.name}",
+            f"reference {args.reference.name}",
+        ]
+        text = render(before, after, reference, sources)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding="utf-8")
+    except ReportError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
