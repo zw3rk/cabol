@@ -15,6 +15,15 @@ five operations, non-empty proofs against the wrong root, malformed
 arguments and a minting context. The operation expectations follow
 `MerklePatriciaForestry.scala` lines 46–104 and 201–208.
 
+Run `python3 scripts/test/test_cir_forestry.py` for a second deployment.
+It uses the two-leaf root and Fork witness from `acc-fork-two-leaf` in
+`corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-229.json`.
+Both routes must accept membership, deletion and update and reject
+wrong keys, changed values, bad skips and missing proofs. They must
+also reject insertion and non-membership for the present key. These
+17 cases per level are separate from the empty-tree battery. Neither
+deployment exposes the returned state root.
+
 ## pascard
 
 - command: `pascard parse <artifact>`, `pascard check <artifact>`, `pascard compile <artifact>` and `pascard compile -O 1 <artifact>` (executed via _build/default/src/pascard/pascard_main.exe, lane w4c)

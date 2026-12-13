@@ -69,11 +69,11 @@ tests. `make test-cabol-cir` also validates IR for all contract tests and
 corpus sources, checks validity endpoints and batch mode, compares V3
 benchmark verdicts and enforces the auction budget.
 
-`make test-cabol-cir-parity` adds two checks. It compiles every source in
+`make test-cabol-cir-parity` compiles every source in
 `test/contracts` through both public CLI routes at O3. It also runs every
 corpus battery at O3 and O1, requiring a battery for each corpus source
-and a maximum of 16,384 Flat bytes per O3 Cardano IR script. Both checks
-fail on compiler fallback. The size limit covers the script alone.
+and a maximum of 16,384 Flat bytes per O3 Cardano IR script. The target also tests CU-229 at a separate
+two-leaf root. A compiler fallback fails the target. The size limit covers the script alone.
 The rest of a transaction takes additional space.
 
 Run either the compile check or a single battery with
@@ -93,7 +93,8 @@ Read the coverage counts alongside the verdicts. An explicit compiler
 refusal or a missing battery leaves that unit unverified. A matching verdict
 only establishes agreement for the tested context and parameters.
 For instance, the CU-229 sidecar binds `FORESTRY-ROOT` to the empty tree.
-Use the intended root when compiling a different deployment.
+Run `python3 scripts/test/test_cir_forestry.py` to check the two-leaf root
+separately. Use the intended root when compiling a different deployment.
 
 To measure the V3 benchmark auction's first bid on both routes, run
 

@@ -1681,6 +1681,7 @@ test-cabol-cir: test-cabol-cir-features ## Check CABOL lowering, interval endpoi
 test-cabol-cir-parity: test-cabol-cir ## Compile all CABOL contracts on both routes and compare all registered batteries
 	@timeout 2400 python3 -Bu scripts/test/test_cabol_cir_parity.py --section contracts --require-lowered
 	@timeout 7200 python3 -Bu scripts/test/test_cabol_cir_parity.py --section corpus --require-lowered --require-batteries --max-cir-flat-bytes 16384 --jobs 3
+	@timeout 6600 python3 -Bu scripts/test/test_cir_forestry.py
 
 test-equivalence: ## Run property-based equivalence tests (CABOL vs Aiken)
 	@echo "Running cross-language equivalence tests..."
