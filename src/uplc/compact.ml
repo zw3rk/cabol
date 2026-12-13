@@ -24,6 +24,22 @@ let map_children f = function
 
 module Names = Set.Make (struct type t = name let compare = compare end)
 
+let unique_binders t =
+  let seen = Hashtbl.create 128 in
+  let rec count bound = function
+    | Lambda (x, b) ->
+        Hashtbl.replace seen x (not (Hashtbl.mem seen x));
+        count (Names.add x bound) b
+    | TLocated (_, b) | Force b | Delay b -> count bound b
+    | Apply (f, a) -> count bound f; count bound a
+    | Case (s, bs) -> count bound s; List.iter (count bound) bs
+    | Constr (_, xs) -> List.iter (count bound) xs
+    | Var x when not (Names.mem x bound) -> Hashtbl.replace seen x false
+    | Var _ | Error | Builtin _ | Constant _ -> ()
+  in
+  count Names.empty t;
+  fun n -> Hashtbl.find_opt seen n = Some true
+
 (* Z (fun self x -> body) becomes (fun g -> g g) (fun self x ->
    body[self self / self]). The second lambda is essential: self self
    must create a closure without evaluating any part of the loop body. *)
@@ -36,13 +52,14 @@ let direct ~is_z ~uses ~subst t =
     | Lambda (_, b) -> (match view b with Lambda _ -> true | _ -> false)
     | _ -> false
   in
-  (* If Z is a shared binding, change its definition in place. A use
-     outside the step pattern keeps the original Z for all callers. *)
-  let all_steps z b =
+  (* Account for every use of the shared binding, including any
+     forwarding calls that have an independently checked helper. *)
+  let all_steps ?(forward = fun _ -> false) z b =
     let n = ref 0 in
     let rec walk = function
       | Lambda (x, _) when x = z -> ()
       | Apply (f, a) when view f = Var z && step a -> incr n; walk a
+      | Apply (f, a) when view a = Var z && forward (view f) -> incr n; walk f
       | Apply (f, a) -> walk f; walk a
       | Lambda (_, x) | Force x | Delay x | TLocated (_, x) -> walk x
       | Case (s, bs) -> walk s; List.iter walk bs
@@ -52,8 +69,47 @@ let direct ~is_z ~uses ~subst t =
     walk b;
     !n > 0 && !n = uses z b
   in
+  (* Factoring may pass Z as the first argument of a shared helper.
+     Change both binders together only if the helper never escapes,
+     every caller supplies this Z, and the helper uses its parameter
+     exclusively on guarded steps. Unique binders rule out shadowing
+     across the two scopes. No definition moves across a strict let. *)
+  let unique = lazy (unique_binders t) in
+  let rec forwarded helpers term =
+    match view term with
+    | Apply (f, arg) ->
+        (match view f, view arg with
+         | Lambda (z, b), _ when is_z arg ->
+             let calls = Hashtbl.create 4 in
+             let forward = function
+               | Var h when List.mem_assoc h helpers ->
+                   let n = Option.value ~default:0 (Hashtbl.find_opt calls h) in
+                   Hashtbl.replace calls h (n + 1); true
+               | _ -> false
+             in
+             if helpers = [] || not (all_steps ~forward z b)
+                || Hashtbl.length calls = 0 then Names.empty
+             else
+               let unique = Lazy.force unique in
+               let prove h n acc =
+                 let p, body, scope = List.assoc h helpers in
+                 if unique h && unique p && uses h scope = n && all_steps p body
+                 then Option.map (Names.add p) acc else None
+               in
+               if not (unique z) then Names.empty else
+               Hashtbl.fold prove calls (Some (Names.singleton z))
+               |> Option.value ~default:Names.empty
+         | Lambda (h, b), Lambda (p, body) ->
+             forwarded ((h, (p, body, b)) :: helpers) b
+         | Lambda (_, b), _ -> forwarded helpers b
+         | _ -> Names.empty)
+    | _ -> Names.empty
+  in
+  let proven = forwarded [] t in
   let rec go zs = function
-    | Lambda (x, b) -> Lambda (x, go (Names.remove x zs) b)
+    | Lambda (x, b) ->
+        let inner = if Names.mem x proven then Names.add x zs else Names.remove x zs in
+        Lambda (x, go inner b)
     | Apply (f, arg) as app ->
         let shared = match view f with Var x -> Names.mem x zs | _ -> false in
         (match view f, view arg with
@@ -61,7 +117,7 @@ let direct ~is_z ~uses ~subst t =
              let loop = subst self (Apply (Var self, Var self)) b in
              Apply ((if shared then f else under f (fun _ -> self_apply ())),
                     lambda arg (go (Names.remove self zs) loop))
-         | Lambda (z, b), _ when is_z arg && all_steps z b ->
+         | Lambda (z, b), _ when is_z arg && (Names.mem z proven || all_steps z b) ->
              Apply (lambda f (go (Names.add z zs) b), under arg (fun _ -> self_apply ()))
          | _ -> map_children (go zs) app)
     | t -> map_children (go zs) t
@@ -102,22 +158,6 @@ type fact =
   | Cons of name * name
   | Nil
   | Alias of name
-
-let unique_binders t =
-  let seen = Hashtbl.create 128 in
-  let rec count bound = function
-    | Lambda (x, b) ->
-        Hashtbl.replace seen x (not (Hashtbl.mem seen x));
-        count (Names.add x bound) b
-    | TLocated (_, b) | Force b | Delay b -> count bound b
-    | Apply (f, a) -> count bound f; count bound a
-    | Case (s, bs) -> count bound s; List.iter (count bound) bs
-    | Constr (_, xs) -> List.iter (count bound) xs
-    | Var x when not (Names.mem x bound) -> Hashtbl.replace seen x false
-    | Var _ | Error | Builtin _ | Constant _ -> ()
-  in
-  count Names.empty t;
-  fun n -> Hashtbl.find_opt seen n = Some true
 
 let binary fn =
   match view fn with

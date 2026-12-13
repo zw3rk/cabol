@@ -49,6 +49,18 @@ let recursion _ =
   List.iter (fun (n, t) ->
     assert_equal 0 (O.count_z_combinators (both direct (Some n) t)))
     [42, call z 3; 84, shared];
+  let helper = lam 8 (lam 9 (Apply (Apply (var 8, step), var 9))) in
+  let via v = Apply (Apply (var 7, v), mk_integer 4) in
+  let factored calls = bind 7 helper (bind 6 z calls) in
+  let ok = factored (op AddInteger (via (var 6)) (call (var 6) 1)) in
+  assert_equal 0 (O.count_z_combinators (both direct (Some 84) ok));
+  let other = lam 10 (lam 11 (mk_integer 5)) in
+  let mixed = factored (op AddInteger (via (var 6)) (via other)) in
+  assert_equal mixed (both direct (Some 47) mixed);
+  let escape = factored (bind 12 (var 7) (via (var 6))) in
+  assert_equal escape (both direct (Some 42) escape);
+  let unguarded = bind 7 (lam 8 (var 8)) (bind 6 z (call (Apply (var 7, var 6)) 1)) in
+  assert_equal unguarded (both direct (Some 42) unguarded);
   (* Applying the step must still fail even when its result is unused. *)
   let bad = bind 7 (Apply (z, lam 4 Error)) (mk_integer 1) in
   assert_equal 1 (O.count_z_combinators (both direct None bad));
