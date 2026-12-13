@@ -43,10 +43,12 @@ BENCH_SNAPSHOTS = [
 
 # Both builds and all seven references use the same canonical TxOut vectors.
 WAVE_REF = "4bd2b96d1"
+MINT_REF = "76016699d"
 EXTERNAL = "comparison/v3-bench/results/wave4e/external.json"
 WAVE_RUNS = [
     ("Unified IR", WAVE_REF, "before"),
     ("Wave 4e", WAVE_REF, "after"),
+    ("Mint folds", MINT_REF, "after"),
 ]
 FAMILY = {"cabol", "adabasic", "pascard", "karda", "cardalog"}
 
@@ -296,7 +298,7 @@ def collect_data(overlay_path: Path | None = None) -> dict:
                 raise ValueError(f"incorrect family coverage or level in {path}")
             combined = references + family
             snap_overlay = None
-            if overlay_info is not None and phase == "after" and level == 3:
+            if overlay_info is not None and ref == MINT_REF and level == 3:
                 combined, replaced, added = apply_overlay(combined, overlay_cells)
                 snap_overlay = {**overlay_info, "replaced": replaced, "added": added}
                 print(f"OVERLAY applied to {label} O3: replaced={replaced} added={added}", file=sys.stderr)
@@ -473,7 +475,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <th>Family</th>
             <th class="num">Verdicts</th>
             <th class="num">Flat Bytes</th>
-            <th class="num">Unified IR → Wave 4e</th>
+            <th class="num">Unified IR → Mint folds</th>
             <th class="num">1st Accept CPU</th>
             <th class="num">1st Accept Mem</th>
             <th class="num">Est. Fee (lovelace)</th>
@@ -549,7 +551,7 @@ document.getElementById("gen-stamp").textContent = "Updated " + DATA.generated_a
 
 function renderKPIs() {
   const latest = selectedSnapshots().at(-1);
-  const base = selectedSnapshots().at(-2);
+  const base = selectedSnapshots().find(s => s.short === "Unified IR");
   const aucNow = latest.workloads.auction || {};
   const aucBase = base.workloads.auction || {};
   const compilers = Object.keys(COMPILER_META);
@@ -675,7 +677,7 @@ function renderBenchLineChart() {
 
 function renderLeaderboardAndTable() {
   const latest = selectedSnapshots().at(-1);
-  const base = selectedSnapshots().at(-2);
+  const base = selectedSnapshots().find(s => s.short === "Unified IR");
   const wlNow = latest.workloads[activeWorkload] || {};
   const wlBase = base.workloads[activeWorkload] || {};
   const metricObj = METRICS.find(m => m.id === activeMetric);
@@ -848,9 +850,11 @@ def self_test() -> None:
     raw = git_show_text(git_resolve(WAVE_REF), EXTERNAL)
     reference = summarize_cells(json.loads(raw)["cells"])
     for level in (1, 3):
-        pair = [s for s in data["snapshots"] if s.get("level") == level]
-        assert len(pair) == 2, level
-        for snap in pair:
+        runs = [s for s in data["snapshots"] if s.get("level") == level]
+        assert [(s["short"], s["rev_ref"]) for s in runs] == [
+            (label, ref) for label, ref, _ in WAVE_RUNS
+        ], level
+        for snap in runs:
             assert snap["external_sha256"] == _sha(raw)
             assert len(snap["workloads"]) == 4
             languages = FAMILY | set(reference["auction"])
