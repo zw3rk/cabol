@@ -822,27 +822,12 @@ let compile_to_uplc ~filename content : (ok, error) result =
     if program.environment.node.compiler_target <> Cabol_common.Ast.CardanoUplcV3
     then Error (Target_error cardano_required_error)
     else begin
-      (* Source-directive check policy (no CLI flags in the LSP). This is
-         the policy handed to the backend at the [~cabol_checks] site
-         below. *)
       let policy =
         Cabol_common.Check_policy.merge
           ~cli:Cabol_common.Check_policy.empty_cli
           ~source:program.environment.node.check_directives
       in
       (try
-         match Cabol_cir.lower_program ~source_path:filename program with
-         | Error diags ->
-             (* [Cps_error] is the retained machine-surface variant for
-                lowering-stage failures (stage string "cps" in
-                [error_to_machine_json]); the payload now carries the
-                Cardano-IR lowering diagnostics. *)
-             Error
-               (Cps_error
-                  (diags
-                   |> List.map Cabol_backend.Diagnostic.to_string
-                   |> String.concat "\n"))
-         | Ok cir_program ->
              (* O1 + pretty map: LSP preview readability. *)
              let base = Cabol_backend.Backend_config.default () in
              let config : Cabol_backend.Backend_config.t =
@@ -855,19 +840,11 @@ let compile_to_uplc ~filename content : (ok, error) result =
                  language_id = "cabol";
                }
              in
-             (* POLICY HANDOFF POINT: [~cabol_checks:policy] threads the
-                merged source-directive policy into
-                [Cardano_ir_lower.compile] (coordinator-added optional
-                argument; no valued script params in the LSP preview). *)
-             let outcome =
-               Cabol_backend.Cardano_ir_lower.compile
-                 ~requested_optimization:Cabol_common.Optimization_level.O1
-                 ~cabol_checks:policy config cir_program
-             in
+             let outcome = Cabol_cir.compile ~source_path:filename ~policy config program in
              (match outcome with
               | Error diags ->
                   Error
-                    (Codegen_error
+                    (Cps_error
                        (diags
                         |> List.map Cabol_backend.Diagnostic.to_string
                         |> String.concat "\n"))
@@ -885,7 +862,8 @@ let compile_to_uplc ~filename content : (ok, error) result =
                   | Some artifacts -> (
                       match artifacts.source_map_v3 with
                       | Some sourcemap ->
-                          Ok { uplc = artifacts.uplc_text; sourcemap }
+                          Ok { uplc = artifacts.uplc_text;
+                               sourcemap = Cabol_common.Check_policy.annotate_json sourcemap policy }
                       | None ->
                           Error
                             (Codegen_error

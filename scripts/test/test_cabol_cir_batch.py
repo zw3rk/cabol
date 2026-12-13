@@ -1,5 +1,6 @@
 """Check the same source-level policy on standalone and batch compilation."""
 
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -15,6 +16,7 @@ def check(directory):
     output = directory / "output"
     output.mkdir()
     template = VESTING.read_text()
+    texts = {}
     for mode in ("ON", "OFF"):
         file = src / (mode + ".cabol")
         file.write_text(template.replace("       DATA DIVISION.",
@@ -24,17 +26,21 @@ def check(directory):
             ("compile", directory / (mode + ".uplc"), [file, "-o", directory / (mode + ".uplc")]),
             ("batch", output / (mode + ".uplc"), ["--output-dir", output, src]),
         ]:
-            result = subprocess.run([CLI, command, "--backend=cardano-ir", *args],
+            result = subprocess.run([CLI, command, "--source-map", *args],
                                     text=True, capture_output=True, timeout=30)
-            if mode == "ON":
-                passed = result.returncode == 0 and path.is_file() and path.stat().st_size > 0
-            else:
-                passed = (result.returncode != 0 and not path.exists() and
-                          "[CABOL-CHECK-ROUTE]" in result.stdout + result.stderr)
+            passed = result.returncode == 0 and path.is_file() and path.stat().st_size > 0
             if not passed:
                 raise RuntimeError(f"{command} {mode} rc={result.returncode} "
                                    f"{result.stdout} {result.stderr}")
+            source_map = json.loads(Path(str(path) + ".map").read_text())
+            expected = ["ledger-context"] if mode == "OFF" else []
+            if source_map.get("unchecked", []) != expected:
+                raise RuntimeError(f"{command} {mode} incorrect source map policy")
+            if texts.setdefault(mode, path.read_bytes()) != path.read_bytes():
+                raise RuntimeError(f"{mode} standalone and batch artifact mismatch")
         file.unlink()
+    if texts["ON"] == texts["OFF"]:
+        raise RuntimeError("ledger checks had no effect on generated code")
     print("PASS standalone and batch check policy")
 
 

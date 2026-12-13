@@ -1843,9 +1843,7 @@ let bind_prim cx sp op (args : C.term list) x next =
     wrong constructor, so the [chooseData] test is redundant. Under
     [debug_labels] the guard stays, keeping discriminating-reject
     trace labels exact. *)
-let expect_kind cx sp (d : C.term) want err_msg next =
-  if not cx.debug_labels then next ()
-  else
+let guard_kind cx sp (d : C.term) want err_msg next =
     let k = fresh cx "kok" in
     let ok = fresh cx "ok" in
     let branch i = B.bool sp (i = want) in
@@ -1854,6 +1852,9 @@ let expect_kind cx sp (d : C.term) want err_msg next =
       (B.prim sp C.PChooseData
          [ d; branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
          k)
+
+let expect_kind cx sp d want err_msg next =
+  if cx.debug_labels then guard_kind cx sp d want err_msg next else next ()
 
 (** Validated-not-unwrapped kind probe (Pillar 1B): one discarded
     unwrap builtin replaces the 7-argument [chooseData] guard when
@@ -6516,7 +6517,7 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose body =
     if not policy.field_kinds then next
     else if policy.d2 || not policy.fault_guards then
       probe_kind cx sp (B.var sp v) op index msg (fun () -> next)
-    else expect_kind cx sp (B.var sp v) index msg (fun () -> next)
+    else guard_kind cx sp (B.var sp v) index msg (fun () -> next)
   in
   let unpair v f =
     bind_prim cx sp C.PUnConstrData [B.var sp v] (fresh cx "pair") (fun pair ->
@@ -6549,8 +6550,11 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose body =
     match f.nested with
     | Some PP.Maybe_datum -> maybe_datum v next
     | None -> if exact then kind f.kind v next else next
-    | Some _ when not (policy.ledger_context && policy.payload_shape) -> next
-    | Some PP.Txoutref when not policy.txoutref_walk -> next
+    | Some _ when not policy.payload_shape -> next
+    | Some PP.Txoutref when not (policy.ledger_context && policy.txoutref_walk) ->
+        split_ledger cx sp false (B.var sp v) PP.txoutref_tag msg (fun fs ->
+          take_fields cx sp fs PP.txoutref_arity false (fun _ -> next))
+    | Some _ when not policy.ledger_context -> next
     | Some PP.Txoutref ->
         split_constr cx sp (B.var sp v) PP.txoutref_tag msg (fun fs ->
           take_fields cx sp fs PP.txoutref_arity true (fun vs ->
@@ -6581,7 +6585,7 @@ let with_preamble ?cabol_checks ~context_free cx sp nd nd_all body =
   let strict = match cabol_checks with
     | None -> true
     | Some (p : Checks.t) -> p.ledger_context && p.txinfo_arity in
-  let check_tx = Option.is_some cabol_checks && strict in
+  let check_tx = Option.is_some cabol_checks in
   let need_tx = any_tx nd_all || check_tx in
   let need_si = nd.n_scriptinfo || Option.is_some cabol_checks in
   let t = ref body in
@@ -6655,7 +6659,7 @@ let with_preamble ?cabol_checks ~context_free cx sp nd nd_all body =
         split_ledger cx sp strict (B.var sp "cir_txinfo") PP.txinfo_tag "cir: bad TxInfo"
           (fun txfields ->
             let bind () = B.let_ sp "cir_txinfo_fields" (B.var sp txfields) inner in
-            if check_tx then check_arity cx sp txfields PP.txinfo_arity true
+            if check_tx then check_arity cx sp txfields PP.txinfo_arity strict
               "cir: bad TxInfo arity" bind
             else bind ()));
   (* ScriptContext triple (always needed: redeemer/scriptinfo/txinfo). *)
