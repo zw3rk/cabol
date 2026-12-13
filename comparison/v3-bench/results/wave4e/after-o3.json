@@ -10,11 +10,11 @@
   "host": "Darwin arm64 25.5.0",
   "cpus": 10,
   "loadavg_start": [
-   22.8,
-   17.5,
-   16.8
+   13.7,
+   14.4,
+   13.5
   ],
-  "git_head": "7e2b829e07cc81b3aec009a4e2927f8c8333dd37",
+  "git_head": "b2de85c69a78a0ddc2b53fb9a1d2c49880605426",
   "params": {
    "path": "comparison/v3-bench/protocol-parameters.json",
    "sha256": "66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7",
@@ -33,17 +33,17 @@
   ],
   "cabol_family_compile_command": "<exe> compile SRC -O3 -o OUT.uplc",
   "loadavg_end": [
-   22.7,
-   17.6,
-   16.8
+   13.9,
+   14.5,
+   13.5
   ],
-  "compiler_revision": "7e2b829e07cc81b3aec009a4e2927f8c8333dd37",
+  "compiler_revision": "b2de85c69a78a0ddc2b53fb9a1d2c49880605426",
   "compiler_sha256": {
-   "adabasic": "49b174bb428ef3095f012b8486f0571cbac6e41834fe3d7075a6d78a0c6e1225",
-   "cabol": "55c84f56454ca689bfc1372510b6b12646d21f93a75927e2ca520bd154a50b1f",
-   "cardalog": "cbc0e902d1e39e1757254ea82b15cf7f5e89992ee6f140dd3cc1c7a354e4ac33",
-   "karda": "8f042a967f4a3efacfc2ea7cafadf69c81df68ec30c1fb17ec2370a2f10f9544",
-   "pascard": "271f2db62fcf26e16ee46258d26b85a75e07167e718dd3fdc42aa29aea1dc0ba"
+   "adabasic": "226aee3a345e53ae80ad7e7694fda8e6b2e27614f9464c0489cdc18ff872c8a6",
+   "cabol": "768c7223b9e75da018d7fc9232c2afe84c158234bb2fdcedffae8643477e6dd1",
+   "cardalog": "e200a356e2b9e9e53f848d5635623befba2e382829d9b3401851ce7c15d7cbcc",
+   "karda": "4bfbaecb037d6cc4e3b83a5c52ea90ae21e1d6ab020faf4b1df9554151a06ee7",
+   "pascard": "e33f2cd4a88105a28908c3db2b0f7eef633bf49e37785bc8cf2487505ad1f5b0"
   }
  },
  "cells": [
@@ -53,21 +53,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.5826087919995189
+    0.2393835000693798
    ],
-   "flat_bytes": 1829,
-   "witness_bytes": 1835,
+   "flat_bytes": 1628,
+   "witness_bytes": 1634,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/cabol-auction.uplc",
-   "uplc_sha256": "0491b3193453019de53b22003c261696929cdba1cc601d30248d773950a2eb11",
+   "uplc_sha256": "36a5ad75d840729deb6e72e6a61c4d6cdc1cd92aae606345a93f6f44e3efa27a",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 34212818,
-     "memory": 123893,
+     "cpu": 32087401,
+     "memory": 115401,
      "diagnostic": "",
      "ok": true
     },
@@ -76,8 +76,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 49172395,
-     "memory": 178292,
+     "cpu": 46678978,
+     "memory": 167500,
      "diagnostic": "",
      "ok": true
     },
@@ -86,8 +86,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 24404458,
-     "memory": 116286,
+     "cpu": 22595410,
+     "memory": 109592,
      "diagnostic": "",
      "ok": true
     },
@@ -96,8 +96,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 15860220,
-     "memory": 70489,
+     "cpu": 14891270,
+     "memory": 68097,
      "diagnostic": "",
      "ok": true
     },
@@ -106,8 +106,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 24404458,
-     "memory": 116286,
+     "cpu": 22595410,
+     "memory": 109592,
      "diagnostic": "",
      "ok": true
     },
@@ -378,21 +378,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.41717645805329084
+    0.02042283397167921
    ],
-   "flat_bytes": 270,
-   "witness_bytes": 276,
+   "flat_bytes": 268,
+   "witness_bytes": 274,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/cabol-vesting.uplc",
-   "uplc_sha256": "a5614108659d8c144384ae18bf96cf94c5e9c1dc9bd3bc87b2fb61dfa53e340c",
+   "uplc_sha256": "e1248d2b03c289a460785a28a93065a67919ba5c65ce69ff952ee19fd9ee7825",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 6118629,
-     "memory": 26388,
+     "cpu": 6070629,
+     "memory": 26088,
      "diagnostic": "",
      "ok": true
     },
@@ -401,8 +401,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7534192,
-     "memory": 28221,
+     "cpu": 7486192,
+     "memory": 27921,
      "diagnostic": "",
      "ok": true
     },
@@ -411,8 +411,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 6118629,
-     "memory": 26388,
+     "cpu": 6070629,
+     "memory": 26088,
      "diagnostic": "",
      "ok": true
     },
@@ -493,7 +493,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.09818033291958272
+    0.03358887485228479
    ],
    "flat_bytes": 368,
    "witness_bytes": 374,
@@ -648,7 +648,7 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.09822937496937811
+    0.028530417010188103
    ],
    "flat_bytes": 353,
    "witness_bytes": 359,
@@ -773,21 +773,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.4398456250783056
+    0.1290814159438014
    ],
-   "flat_bytes": 1516,
-   "witness_bytes": 1522,
+   "flat_bytes": 1454,
+   "witness_bytes": 1460,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/pascard-auction.uplc",
-   "uplc_sha256": "4a8cac6634b014cdbdec8e7a0a612a7cc2c9054df63499395ad76453731a937b",
+   "uplc_sha256": "bd758be99835a0b01888dbf5b7286d51516c77d18454b129ac42116cc41bf9c8",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 22420700,
-     "memory": 85247,
+     "cpu": 21877261,
+     "memory": 82735,
      "diagnostic": "",
      "ok": true
     },
@@ -796,8 +796,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 34502121,
-     "memory": 141257,
+     "cpu": 32986437,
+     "memory": 135040,
      "diagnostic": "",
      "ok": true
     },
@@ -806,8 +806,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 22409326,
-     "memory": 104976,
+     "cpu": 21465130,
+     "memory": 100972,
      "diagnostic": "",
      "ok": true
     },
@@ -816,8 +816,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 14104291,
-     "memory": 65419,
+     "cpu": 13756242,
+     "memory": 63718,
      "diagnostic": "",
      "ok": true
     },
@@ -826,8 +826,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 23596248,
-     "memory": 111084,
+     "cpu": 22620052,
+     "memory": 106880,
      "diagnostic": "",
      "ok": true
     },
@@ -1098,21 +1098,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.11793691711500287
+    0.029607540927827358
    ],
-   "flat_bytes": 256,
-   "witness_bytes": 262,
+   "flat_bytes": 252,
+   "witness_bytes": 256,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/pascard-vesting.uplc",
-   "uplc_sha256": "2ed403763884e02ce5cc5108266b6e7a9d18d456f587f20bbda70f869e17166a",
+   "uplc_sha256": "4f59fc6dc435f21eb75cba66fdcef2cc37a8f72c9f109b37c816b1d2bc96b075",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 4693493,
-     "memory": 25467,
+     "cpu": 4597493,
+     "memory": 24867,
      "diagnostic": "",
      "ok": true
     },
@@ -1121,8 +1121,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 5477265,
-     "memory": 29543,
+     "cpu": 5333265,
+     "memory": 28643,
      "diagnostic": "",
      "ok": true
     },
@@ -1131,8 +1131,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 4693493,
-     "memory": 25467,
+     "cpu": 4597493,
+     "memory": 24867,
      "diagnostic": "",
      "ok": true
     },
@@ -1213,21 +1213,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.19792174990288913
+    0.03408570890314877
    ],
-   "flat_bytes": 350,
-   "witness_bytes": 356,
+   "flat_bytes": 347,
+   "witness_bytes": 353,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/pascard-escrow.uplc",
-   "uplc_sha256": "2c877a61d1a652bec1ff016bc9b699fe890be95150c346005c4cf158f420bdd1",
+   "uplc_sha256": "e3d9d324332b1795e3627f75b67e38492ee58f944f05cd8414b0f1c9fabe8fcc",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7324275,
-     "memory": 35365,
+     "cpu": 7276275,
+     "memory": 35065,
      "diagnostic": "",
      "ok": true
     },
@@ -1236,8 +1236,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 9840306,
-     "memory": 45054,
+     "cpu": 9792306,
+     "memory": 44754,
      "diagnostic": "",
      "ok": true
     },
@@ -1246,8 +1246,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7324275,
-     "memory": 35365,
+     "cpu": 7276275,
+     "memory": 35065,
      "diagnostic": "",
      "ok": true
     },
@@ -1256,8 +1256,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7324275,
-     "memory": 35365,
+     "cpu": 7276275,
+     "memory": 35065,
      "diagnostic": "",
      "ok": true
     },
@@ -1368,21 +1368,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.07824837509542704
+    0.03008120902813971
    ],
-   "flat_bytes": 337,
-   "witness_bytes": 343,
+   "flat_bytes": 321,
+   "witness_bytes": 327,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/pascard-minting.uplc",
-   "uplc_sha256": "c6718fc8334bde0b6d7087dda136bfc6d13dcf9212b3f99b11c50a25c056403f",
+   "uplc_sha256": "27ad163a69675d7a6d77fadc4afa46c98a782074c39424793bb79822f977364e",
    "results": [
     {
      "name": "M1-mint-one",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 6356136,
-     "memory": 32504,
+     "cpu": 6024087,
+     "memory": 30903,
      "diagnostic": "",
      "ok": true
     },
@@ -1391,8 +1391,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 8587106,
-     "memory": 44955,
+     "cpu": 8207057,
+     "memory": 43054,
      "diagnostic": "",
      "ok": true
     },
@@ -1493,21 +1493,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.3327950001694262
+    0.13230683282017708
    ],
-   "flat_bytes": 1501,
-   "witness_bytes": 1507,
+   "flat_bytes": 1420,
+   "witness_bytes": 1426,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/adabasic-auction.uplc",
-   "uplc_sha256": "97966c85ac522a021cd7d8e11b7bd7942ec6c1af7e93edc3e1322f6d1ad6b4a8",
+   "uplc_sha256": "8ee82eb703eeba9cb8c457444f866267ffe083639a3086137718b51bc30b694a",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 22460164,
-     "memory": 86117,
+     "cpu": 21632676,
+     "memory": 82304,
      "diagnostic": "",
      "ok": true
     },
@@ -1516,8 +1516,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 35405585,
-     "memory": 147527,
+     "cpu": 33541852,
+     "memory": 139609,
      "diagnostic": "",
      "ok": true
     },
@@ -1526,8 +1526,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 22730751,
-     "memory": 107533,
+     "cpu": 21658555,
+     "memory": 102729,
      "diagnostic": "",
      "ok": true
     },
@@ -1536,8 +1536,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 14025716,
-     "memory": 65476,
+     "cpu": 13629667,
+     "memory": 63475,
      "diagnostic": "",
      "ok": true
     },
@@ -1546,8 +1546,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 23869673,
-     "memory": 113341,
+     "cpu": 22717477,
+     "memory": 108037,
      "diagnostic": "",
      "ok": true
     },
@@ -1818,21 +1818,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.09853266691789031
+    0.02163079218007624
    ],
-   "flat_bytes": 256,
-   "witness_bytes": 262,
+   "flat_bytes": 252,
+   "witness_bytes": 256,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/adabasic-vesting.uplc",
-   "uplc_sha256": "de0c646e42ba92d93edf34dbac99299bf9ee9312bbe35ee6bedb8144f867e1e2",
+   "uplc_sha256": "5b63aaa3092c37b557c6e9b336d5f181397de535dfb93fe416a21a42d496e11f",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 4693493,
-     "memory": 25467,
+     "cpu": 4597493,
+     "memory": 24867,
      "diagnostic": "",
      "ok": true
     },
@@ -1841,8 +1841,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 5174690,
-     "memory": 28200,
+     "cpu": 5030690,
+     "memory": 27300,
      "diagnostic": "",
      "ok": true
     },
@@ -1851,8 +1851,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 4693493,
-     "memory": 25467,
+     "cpu": 4597493,
+     "memory": 24867,
      "diagnostic": "",
      "ok": true
     },
@@ -1933,21 +1933,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.035457917023450136
+    0.03168816608376801
    ],
-   "flat_bytes": 358,
-   "witness_bytes": 364,
+   "flat_bytes": 347,
+   "witness_bytes": 353,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/adabasic-escrow.uplc",
-   "uplc_sha256": "8859e86f6a3279a1e07477ffb9e71142bbdb877da9128323a67344c1d38d5e8a",
+   "uplc_sha256": "962299d51c8fd363235f1ee64827fa48d0c1ed0a38c0a3ba5cc2e619c142699a",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7704324,
-     "memory": 37266,
+     "cpu": 7420275,
+     "memory": 35965,
      "diagnostic": "",
      "ok": true
     },
@@ -1956,8 +1956,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 10552404,
-     "memory": 48556,
+     "cpu": 10032306,
+     "memory": 46254,
      "diagnostic": "",
      "ok": true
     },
@@ -1966,8 +1966,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7704324,
-     "memory": 37266,
+     "cpu": 7420275,
+     "memory": 35965,
      "diagnostic": "",
      "ok": true
     },
@@ -1976,8 +1976,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7704324,
-     "memory": 37266,
+     "cpu": 7420275,
+     "memory": 35965,
      "diagnostic": "",
      "ok": true
     },
@@ -2088,21 +2088,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.07356591708958149
+    0.026346083031967282
    ],
-   "flat_bytes": 379,
-   "witness_bytes": 385,
+   "flat_bytes": 368,
+   "witness_bytes": 374,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/adabasic-minting.uplc",
-   "uplc_sha256": "196f20500dd9c1d239b9989ef0058e916dc929fb7a80c08c4ad2bc68f296e9f9",
+   "uplc_sha256": "0543a92a72e7caf15f3546f02d8b05909d5609d16c81603f8189f3105793b229",
    "results": [
     {
      "name": "M1-mint-one",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 6510569,
-     "memory": 33015,
+     "cpu": 6226520,
+     "memory": 31714,
      "diagnostic": "",
      "ok": true
     },
@@ -2111,8 +2111,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 8534964,
-     "memory": 44723,
+     "cpu": 8202915,
+     "memory": 43122,
      "diagnostic": "",
      "ok": true
     },
@@ -2213,21 +2213,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.23965595802292228
+    0.1801873331423849
    ],
-   "flat_bytes": 1418,
-   "witness_bytes": 1424,
+   "flat_bytes": 1356,
+   "witness_bytes": 1362,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/cardalog-auction.uplc",
-   "uplc_sha256": "f9c204d9eac7d40950aa865bfa884b7d6e71c45c3fd88f4880648ca7da354e7f",
+   "uplc_sha256": "d969dcbcec7c6443b76389d460baaaaacd0f4488e38e6774d8173ed581013df1",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 23950439,
-     "memory": 93803,
+     "cpu": 23618390,
+     "memory": 92202,
      "diagnostic": "",
      "ok": true
     },
@@ -2236,8 +2236,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 37785900,
-     "memory": 157623,
+     "cpu": 36257606,
+     "memory": 150917,
      "diagnostic": "",
      "ok": true
     },
@@ -2246,8 +2246,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 25197290,
-     "memory": 119002,
+     "cpu": 24109094,
+     "memory": 114098,
      "diagnostic": "",
      "ok": true
     },
@@ -2256,8 +2256,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 15689481,
-     "memory": 74307,
+     "cpu": 15373432,
+     "memory": 72806,
      "diagnostic": "",
      "ok": true
     },
@@ -2266,8 +2266,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 26202536,
-     "memory": 124536,
+     "cpu": 25082340,
+     "memory": 119432,
      "diagnostic": "",
      "ok": true
     },
@@ -2538,21 +2538,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.07031254097819328
+    0.020689000142738223
    ],
-   "flat_bytes": 256,
-   "witness_bytes": 262,
+   "flat_bytes": 252,
+   "witness_bytes": 256,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/cardalog-vesting.uplc",
-   "uplc_sha256": "e9020df338b4dca2d16f5aee9ae93bb252653c4a3401a244af3ac5d75bf1fcab",
+   "uplc_sha256": "f1995ca6b486a6d8397cba5de3985e7d1d90c2fd047a855f0329325498e46ae5",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 4693493,
-     "memory": 25467,
+     "cpu": 4597493,
+     "memory": 24867,
      "diagnostic": "",
      "ok": true
     },
@@ -2561,8 +2561,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 5174690,
-     "memory": 28200,
+     "cpu": 5030690,
+     "memory": 27300,
      "diagnostic": "",
      "ok": true
     },
@@ -2571,8 +2571,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 4693493,
-     "memory": 25467,
+     "cpu": 4597493,
+     "memory": 24867,
      "diagnostic": "",
      "ok": true
     },
@@ -2653,21 +2653,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.11227458389475942
+    0.027346542105078697
    ],
-   "flat_bytes": 401,
-   "witness_bytes": 407,
+   "flat_bytes": 385,
+   "witness_bytes": 391,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/cardalog-escrow.uplc",
-   "uplc_sha256": "4ef7ba3fa57d113143f6d833b699bc46ceccdf5320ce1b0616108e45f1c1bc32",
+   "uplc_sha256": "7a6e4da4f9af65b927e84570376182abbeb4c44392ff8b3234af64104fdf377a",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7961581,
-     "memory": 37769,
+     "cpu": 7693532,
+     "memory": 36568,
      "diagnostic": "",
      "ok": true
     },
@@ -2676,8 +2676,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 11022869,
-     "memory": 49761,
+     "cpu": 10518771,
+     "memory": 47559,
      "diagnostic": "",
      "ok": true
     },
@@ -2686,8 +2686,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7961581,
-     "memory": 37769,
+     "cpu": 7693532,
+     "memory": 36568,
      "diagnostic": "",
      "ok": true
     },
@@ -2696,8 +2696,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7961581,
-     "memory": 37769,
+     "cpu": 7693532,
+     "memory": 36568,
      "diagnostic": "",
      "ok": true
     },
@@ -2808,21 +2808,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.09038208308629692
+    0.021284000016748905
    ],
-   "flat_bytes": 353,
-   "witness_bytes": 359,
+   "flat_bytes": 345,
+   "witness_bytes": 351,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/cardalog-minting.uplc",
-   "uplc_sha256": "ae3155e161d49d4a1a26684b8611350129aa0211f9f09c8696509ee003927de2",
+   "uplc_sha256": "cccc2af2aa08f1bb15a0c9d902e9ac80d2d51eb9553e1d6289ff633d562fb88b",
    "results": [
     {
      "name": "M1-mint-one",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 6948592,
-     "memory": 35648,
+     "cpu": 6852592,
+     "memory": 35048,
      "diagnostic": "",
      "ok": true
     },
@@ -2831,8 +2831,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 10346101,
-     "memory": 53977,
+     "cpu": 10154101,
+     "memory": 52777,
      "diagnostic": "",
      "ok": true
     },
@@ -2933,21 +2933,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.3657933750655502
+    0.1832047919742763
    ],
-   "flat_bytes": 1688,
-   "witness_bytes": 1694,
+   "flat_bytes": 1456,
+   "witness_bytes": 1462,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/karda-auction.uplc",
-   "uplc_sha256": "632b6026c5554c5a16d143ba68fc19bd61cd5d620c945093c89658e6cef8b74e",
+   "uplc_sha256": "9f782117913aee3a7c5e2c4f75152a80a0ae497c04abd6b7f04b417b8ec83e60",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 24938720,
-     "memory": 98049,
+     "cpu": 23537926,
+     "memory": 92232,
      "diagnostic": "",
      "ok": true
     },
@@ -2956,8 +2956,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 37577707,
-     "memory": 155795,
+     "cpu": 34906252,
+     "memory": 145669,
      "diagnostic": "",
      "ok": true
     },
@@ -2966,8 +2966,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 23074186,
-     "memory": 109336,
+     "cpu": 22281892,
+     "memory": 107230,
      "diagnostic": "",
      "ok": true
     },
@@ -2976,8 +2976,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 15003578,
-     "memory": 70274,
+     "cpu": 14819480,
+     "memory": 70072,
      "diagnostic": "",
      "ok": true
     },
@@ -2986,8 +2986,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 23779383,
-     "memory": 113469,
+     "cpu": 22939089,
+     "memory": 111063,
      "diagnostic": "",
      "ok": true
     },
@@ -3258,21 +3258,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.042683082865551114
+    0.03942529205232859
    ],
-   "flat_bytes": 256,
-   "witness_bytes": 262,
+   "flat_bytes": 252,
+   "witness_bytes": 256,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/karda-vesting.uplc",
-   "uplc_sha256": "dfa4a0aa78130a5db2b5593221b5b648f6f199b1690ee7264f455f6f2370ff7f",
+   "uplc_sha256": "3dd4cb5f9792680131dfe6c50810d266556ef48d369a0391b83262c11291ddb2",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 4693493,
-     "memory": 25467,
+     "cpu": 4597493,
+     "memory": 24867,
      "diagnostic": "",
      "ok": true
     },
@@ -3281,8 +3281,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 5174690,
-     "memory": 28200,
+     "cpu": 5030690,
+     "memory": 27300,
      "diagnostic": "",
      "ok": true
     },
@@ -3291,8 +3291,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 4693493,
-     "memory": 25467,
+     "cpu": 4597493,
+     "memory": 24867,
      "diagnostic": "",
      "ok": true
     },
@@ -3373,21 +3373,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.05436599999666214
+    0.04274820815771818
    ],
-   "flat_bytes": 364,
-   "witness_bytes": 370,
+   "flat_bytes": 348,
+   "witness_bytes": 354,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/karda-escrow.uplc",
-   "uplc_sha256": "4596333b267e5637168f8180d537ada70db76ca09b9043eded82523b6dcd1c96",
+   "uplc_sha256": "aa281a4650e02b1066f9b16e415fbd56d5027132a1a39fe824959d17c55e2ef5",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7704324,
-     "memory": 37266,
+     "cpu": 7324275,
+     "memory": 35365,
      "diagnostic": "",
      "ok": true
     },
@@ -3396,8 +3396,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 10488404,
-     "memory": 48156,
+     "cpu": 9840306,
+     "memory": 45054,
      "diagnostic": "",
      "ok": true
     },
@@ -3406,8 +3406,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7704324,
-     "memory": 37266,
+     "cpu": 7324275,
+     "memory": 35365,
      "diagnostic": "",
      "ok": true
     },
@@ -3416,8 +3416,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 7704324,
-     "memory": 37266,
+     "cpu": 7324275,
+     "memory": 35365,
      "diagnostic": "",
      "ok": true
     },
@@ -3528,21 +3528,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.16221608384512365
+    0.04617158300243318
    ],
-   "flat_bytes": 324,
-   "witness_bytes": 330,
+   "flat_bytes": 321,
+   "witness_bytes": 327,
    "native_witness_bytes": null,
    "uplc": "real-O3/out/karda-minting.uplc",
-   "uplc_sha256": "c92168acbb206f7cbb73e6bbae30396d5dbe0b84b7662f86353603c2ce96a6b1",
+   "uplc_sha256": "0da604303173344640d1345958721141d4b858671083a6b5fc7e8fb094bf8b9a",
    "results": [
     {
      "name": "M1-mint-one",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 6447384,
-     "memory": 33146,
+     "cpu": 6399384,
+     "memory": 32846,
      "diagnostic": "",
      "ok": true
     },
@@ -3551,8 +3551,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 9091409,
-     "memory": 47998,
+     "cpu": 8995409,
+     "memory": 47398,
      "diagnostic": "",
      "ok": true
     },
