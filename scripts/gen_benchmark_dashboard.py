@@ -302,7 +302,7 @@ def collect_data(overlay_path: Path | None = None) -> dict:
                 raise ValueError(f"incorrect family coverage or level in {path}")
             combined = references + family
             snap_overlay = None
-            if overlay_info is not None and ref == DECODE_REF and level == 3:
+            if overlay_info is not None and level == 3 and (label, ref, phase) == WAVE_RUNS[-1]:
                 combined, replaced, added = apply_overlay(combined, overlay_cells)
                 snap_overlay = {**overlay_info, "replaced": replaced, "added": added}
                 print(f"OVERLAY applied to {label} O3: replaced={replaced} added={added}", file=sys.stderr)
