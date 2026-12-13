@@ -193,6 +193,35 @@ let index_check env loc name =
     | _ -> ()
 
 let bare env loc name =
+  (* CBL-84 for SELECT names: a case-variant spelling denotes no
+     binding (SELECT resolution is exact), even though the shadow
+     set folds case for data-declaration ambiguity. *)
+  let select_ci =
+    List.filter
+      (same_ident name)
+      (List.map select_name
+         (env.prog.environment.node.reference_inputs
+         @ env.prog.environment.node.reference_scripts))
+  in
+  (match select_ci with
+  | [ sel ] when sel <> name && not (List.mem name env.locals) ->
+      if
+        not
+          (List.exists
+             (fun (d : cbl77_decl) ->
+               (not d.c77_cond) && d.c77_spelling = name)
+             env.decls)
+      then
+        Source_cbl77.refuse_case_mismatch_at loc name
+          { c77_spelling = sel;
+            c77_ws = false;
+            c77_path = [];
+            c77_parent = None;
+            c77_cond = false;
+            c77_loc = env.prog.environment.loc;
+            c77_alias = false;
+            c77_group_leaf = false }
+  | _ -> ());
   if is_shadow env name then ()
   else (
     let cands = Source_cbl77.cbl77_data_named env.decls name in

@@ -668,11 +668,242 @@ let operand_info g env op : info =
                             { kind = KUtxo; pic = None; kind38 = KUtxo }
                         | _ -> unknown_info))))
 
+(* ---------- CABOL_DEBUG_OPERAND_KIND hook (real compile) ---------- *)
+
+type hook_site = HookCompare | HookOther
+
+let hook_kind_name = function
+  | KBytes -> "Bytes"
+  | KInt -> "Int"
+  | KBool -> "Bool"
+  | KList -> "List"
+  | KUtxo -> "Utxo"
+  | KData -> "Data"
+  | KG1 -> "G1"
+  | KG2 -> "G2"
+  | KMlResult -> "MlResult"
+  | KUnknown -> "Unknown"
+
+let hook_split_names s =
+  let parts = ref [] and buf = Buffer.create 16 in
+  let depth = ref 0 and in_str = ref false in
+  String.iter
+    (fun c ->
+      if !in_str then (
+        Buffer.add_char buf c;
+        if c = '"' then in_str := false)
+      else if c = '"' then (
+        in_str := true;
+        Buffer.add_char buf c)
+      else if c = '(' then (
+        incr depth;
+        Buffer.add_char buf c)
+      else if c = ')' then (
+        decr depth;
+        Buffer.add_char buf c)
+      else if c = ',' && !depth = 0 then (
+        parts := Buffer.contents buf :: !parts;
+        Buffer.clear buf)
+      else Buffer.add_char buf c)
+    s;
+  List.rev (Buffer.contents buf :: !parts)
+
+let hook_names : string list option Lazy.t =
+  lazy
+    (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_OPERAND_KIND" with
+    | None -> None
+    | Some s ->
+        let names =
+          List.filter_map
+            (fun piece ->
+              let t = String.trim piece in
+              if t = "" then None else Some t)
+            (hook_split_names s)
+        in
+        if names = [] then None else Some names)
+
+(* The kind the hook observes: the legacy classifier answer at the
+   read site. FUNCTION calls answer Bool only for Bool functions
+   (Unknown otherwise, even when the CBL-67 table proves a kind);
+   binder/SELECT facts fire only at Compare sites; pattern binders
+   answer Unknown. *)
+let hook_kind g env ~site op : kind =
+  match op with
+  | OpLiteral _ -> KBytes
+  | OpInteger _ | OpDecimal _ -> KInt
+  | OpBool _ -> KBool
+  | OpFunctionCall (fname, _) ->
+      if function_kind fname = KBool then KBool else KUnknown
+  | OpArrayAccess _ | OpQualifiedArray _ -> (operand_info g env op).kind
+  | (OpIdentifier _ | OpQualified _ | OpQualifiedMulti _) -> (
+      match operand_name op with
+      | None -> KUnknown
+      | Some name -> (
+          match binder_lookup env name with
+          | Some b ->
+              if site = HookCompare && not b.bpattern then
+                (match b.binfo with Some inf -> inf.kind | None -> KUnknown)
+              else KUnknown
+          | None ->
+              if site = HookCompare then
+                let inf = operand_info g env op in
+                if inf.kind38 = KUtxo then KUtxo else inf.kind
+              else if
+                List.exists (fun (n, _) -> same_ident n name) g.selects
+                || List.mem name g.script_params
+                || List.exists (same_ident name) g.using_names
+              then KUnknown
+              else
+                (match resolve_decl g op with
+                | Some d -> (decl_info g d).kind
+                | None -> (operand_info g env op).kind)))
+
+let hook_matches names op display =
+  let is_qual_req n =
+    let u = up n in
+    let m = String.length u in
+    let rec go i =
+      if i + 3 < m && String.sub u i 4 = " OF " then true
+      else if i < m then go (i + 1)
+      else false
+    in
+    go 0
+  in
+  let is_elem_req n = String.contains n '(' in
+  let head_of n =
+    let n = String.trim n in
+    let cut =
+      match String.index_opt n '(' with
+      | Some i -> String.sub n 0 i
+      | None -> n
+    in
+    let u = up cut in
+    let m = String.length u in
+    let rec go i =
+      if i + 3 < m && String.sub u i 4 = " OF " then
+        Some (String.trim (String.sub cut 0 i))
+      else if i < m then go (i + 1)
+      else None
+    in
+    match go 0 with Some h -> h | None -> String.trim cut
+  in
+  match op with
+  | OpFunctionCall _ -> List.exists (fun n -> same_ident n display) names
+  | _ ->
+      let spelling, want =
+        match op with
+        | OpIdentifier id -> (Some id, `Bare)
+        | OpQualified (field, _) -> (Some field, `Qual)
+        | OpQualifiedMulti (field, _) -> (Some field, `Qual)
+        | OpArrayAccess (arr, _) -> (Some arr, `Elem)
+        | OpQualifiedArray (field, _, _) -> (Some field, `Elem)
+        | _ -> (None, `Bare)
+      in
+      (match spelling with
+      | None -> false
+      | Some s ->
+          let matches n =
+            same_ident (head_of n) s
+            && (match want with
+                | `Bare -> (not (is_qual_req n)) && not (is_elem_req n)
+                | `Qual -> is_qual_req n
+                | `Elem -> is_elem_req n)
+          in
+          List.exists matches names)
+
+let rec hook_emit g env ~site op =
+  match Lazy.force hook_names with
+  | None -> ()
+  | Some names ->
+      let display =
+        match op with
+        | OpFunctionCall _ -> Cabol_common.Ast_pp.show_operand op
+        | OpIdentifier id -> id
+        | OpQualified (f, r) -> f ^ " OF " ^ r
+        | OpQualifiedMulti (f, rs) -> f ^ " OF " ^ String.concat " OF " rs
+        | OpArrayAccess (a, _) -> a ^ "(..)"
+        | OpQualifiedArray (f, r, _) -> f ^ " OF " ^ r ^ "(..)"
+        | _ -> ""
+      in
+      if hook_matches names op display then
+        Printf.eprintf "%s: %s\n%!" display
+          (hook_kind_name (hook_kind g env ~site op));
+      (* Nested reads (FUNCTION arguments, subscripts) are observed
+         at Other sites, as in the legacy lowering. *)
+      (match op with
+      | OpFunctionCall (_, args) ->
+          List.iter (hook_emit g env ~site:HookOther) args
+      | OpArrayAccess (_, idxs) ->
+          List.iter (hook_emit g env ~site:HookOther) idxs
+      | OpQualifiedArray (_, _, idxs) ->
+          List.iter (hook_emit g env ~site:HookOther) idxs
+      | _ -> ())
+
+let rec hook_emit_expr g env ~site (expr : arithmetic_expr node) =
+  match expr.node with
+  | AEOperand op -> hook_emit g env ~site op
+  | AEBinary (l, _, r) ->
+      hook_emit_expr g env ~site l;
+      hook_emit_expr g env ~site r
+  | AELengthOf _ -> ()
+
+let hook_operand_of_name name =
+  let name = String.trim name in
+  let u = up name in
+  if String.starts_with ~prefix:"FUNCTION " u then
+    let rest = String.sub name 9 (String.length name - 9) in
+    let fname =
+      match String.index_opt rest '(' with
+      | Some i -> String.trim (String.sub rest 0 i)
+      | None -> String.trim rest
+    in
+    OpFunctionCall (fname, [])
+  else if u = "TRUE" then OpBool true
+  else if u = "FALSE" then OpBool false
+  else
+    match int_of_string_opt name with
+    | Some i -> OpInteger i
+    | None ->
+        let n = String.length name in
+        if n >= 2 && name.[0] = '"' && name.[n - 1] = '"' then
+          OpLiteral (String.sub name 1 (n - 2))
+        else if String.contains name '(' then
+          let head =
+            match String.index_opt name '(' with
+            | Some i -> String.trim (String.sub name 0 i)
+            | None -> name
+          in
+          OpArrayAccess (head, [ OpInteger 0 ])
+        else if String.contains name ' ' then
+          let parts =
+            List.filter
+              (fun t -> up t <> "OF")
+              (List.map String.trim (String.split_on_char ' ' name))
+          in
+          (match parts with
+          | field :: records when records <> [] ->
+              if List.length records = 1 then OpQualified (field, List.hd records)
+              else OpQualifiedMulti (field, List.rev records)
+          | _ -> OpIdentifier name)
+        else OpIdentifier name
+
+let hook_prepass g =
+  match Lazy.force hook_names with
+  | None -> ()
+  | Some names ->
+      List.iter
+        (fun name ->
+          let op = hook_operand_of_name name in
+          Printf.eprintf "%s: %s\n%!" name
+            (hook_kind_name (hook_kind g [] ~site:HookOther op)))
+        names
+
 (** Expression classification: [kind] is the classic/CBL-66 view
     (with the txoutref pre-leg: a bare CURRENT-SPENDING-UTXO or
     SELECT UTXO-REFERENCE name reads Unknown there); [kind38] is
     lane 38's compare view for the Bool/UTXO extension. *)
 let classify_expr g env (expr : arithmetic_expr node) : info =
+  hook_emit_expr g env ~site:HookCompare expr;
   match expr.node with
   | AEOperand op ->
       let base = operand_info g env op in
@@ -1196,6 +1427,7 @@ and walk_search g env = function
 let validate prog =
   if prog.environment.node.compiler_target = CardanoUplcV3 then
     let g = make_globals prog in
+    hook_prepass g;
     let proc = prog.procedure.node in
     List.iter
       (fun (p : paragraph node) ->

@@ -1427,7 +1427,31 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                   let aty, asc = storage_ty d in
                   alias_ref :=
                     (upper d.name, (leaf.widx, leaf.wty, aty, asc, e.loc))
-                    :: !alias_ref
+                    :: !alias_ref;
+                  (* A REDEFINES group: its subordinate leaves are
+                     aliases of the same base storage, read and
+                     written through the base leaf. *)
+                  let rec register_leaves (entries : data_entry node list) =
+                    List.iter
+                      (fun (se : data_entry node) ->
+                        match se.node with
+                        | ConditionName _ -> ()
+                        | DataDescription s ->
+                            if is_filler s.name then ()
+                            else if s.occurs <> None || s.occurs_dynamic then ()
+                            else if
+                              s.subordinates <> [] && s.picture = None
+                              && s.usage <> Some Data
+                            then register_leaves s.subordinates
+                            else
+                              let sty, ssc = storage_ty s in
+                              alias_ref :=
+                                ( upper s.name,
+                                  (leaf.widx, leaf.wty, sty, ssc, se.loc) )
+                                :: !alias_ref)
+                      entries
+                  in
+                  register_leaves d.subordinates
               | None ->
                   fallback e.loc
                     (Printf.sprintf "WORKING-STORAGE REDEFINES of unknown %s" target)
@@ -3732,8 +3756,64 @@ let ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
                  | Some d -> fst (linkage_value ~qualified:false ~subs:[] env [ name ] d loc)
                  | None -> fallback loc (Printf.sprintf "selected reference input %s has no LINKAGE record" name))
              | None ->
-                 let path, desc, _ = resolve_linkage ctx [ name ] loc in
-                 fst (linkage_value ~qualified:false ~subs:[] env path desc loc))))
+                 (* A WORKING-STORAGE group read observes its first
+                    leaf's storage (the legacy group term head). *)
+                 let group_read =
+                   let rec find_group entries =
+                     List.find_map
+                       (fun (e : data_entry node) ->
+                         match e.node with
+                         | DataDescription d ->
+                             if same_name d.name name && d.subordinates <> []
+                             then Some d
+                             else find_group d.subordinates
+                         | ConditionName _ -> None)
+                       entries
+                   in
+                   match find_group ctx.prog.data.node.working_storage with
+                   | None -> None
+                   | Some gd ->
+                       let rec leaf_names (d : data_description) acc =
+                         let acc =
+                           if d.subordinates = [] then d.name :: acc
+                           else acc
+                         in
+                         List.fold_left
+                           (fun a (e : data_entry node) ->
+                             match e.node with
+                             | DataDescription s -> leaf_names s a
+                             | ConditionName _ -> a)
+                           acc d.subordinates
+                       in
+                       List.find_map
+                         (fun nm ->
+                           match vals_lookup env nm with
+                           | Some (e, ty, sc) ->
+                               Some { oexpr = e; oty = ty; oscale = sc }
+                           | None -> None)
+                         (List.rev (leaf_names gd []))
+                 in
+                 (match group_read with
+                 | Some v -> v
+                 | None ->
+                     (* A bare name no declaration binds is the legacy
+                        undefined-condition-name refusal, not a linkage
+                        miss (qualified misses keep the linkage error). *)
+                     if
+                       not (context_free ctx.prog)
+                       && not
+                            (List.exists
+                               (fun (p, _, _) ->
+                                 suffix_match [ name ] p
+                                 || descendant_match [ name ] p)
+                               (linkage_paths ctx))
+                     then
+                       Cabol_cps.Transform_error.raise
+                         (Cabol_cps.Transform_error.UndefinedCondition
+                            (name, name))
+                     else
+                       let path, desc, _ = resolve_linkage ctx [ name ] loc in
+                       fst (linkage_value ~qualified:false ~subs:[] env path desc loc)))))
 
 let qualified_value (env : env) (field : string) (quals : string list)
     (loc : Ast.loc) : oval =
@@ -4627,7 +4707,12 @@ and function_value (env : env) (fname : string) (args : operand list)
              match v.oty with
              | IR.TList _ -> v.oexpr
              | IR.TOpaqueData -> IR.EUnop (IR.UnListData, v.oexpr, sp)
-             | _ -> fallback loc (op ^ " of a non-list operand")
+             | _ ->
+                 (* Legacy [with_unlisted_data]: a scalar operand is
+                    lifted to Data and unlisted, faulting at run time
+                    rather than refusing the compile. *)
+                 IR.EUnop
+                   (IR.UnListData, encode_data v.oexpr v.oty sp, sp)
            in
            let hd = fresh "head" and tl = fresh "tail" in
            let nil, cons, ty =
@@ -4649,7 +4734,10 @@ and function_value (env : env) (fname : string) (args : operand list)
              match v.oty with
              | IR.TList et -> (et, v.oexpr)
              | IR.TOpaqueData -> (IR.TOpaqueData, IR.EUnop (IR.UnListData, v.oexpr, sp))
-             | _ -> fallback loc "HEAD-LIST of a non-list operand"
+             | _ ->
+                 ( IR.TOpaqueData,
+                   IR.EUnop
+                     (IR.UnListData, encode_data v.oexpr v.oty sp, sp) )
            in
            let e =
              with_option sp IR.TOpaqueData
@@ -6296,7 +6384,13 @@ let assign_ss (env : env) (dest : operand) (v : oval) (loc : Ast.loc)
           | None -> (
               match vals_lookup env name with
               | Some (_, ty, sc) ->
-                  bind_or_inline env name ty sc (convert_value ty sc v loc) sp cont
+                  (try bind_or_inline env name ty sc (convert_value ty sc v loc) sp cont
+                   with Fallback _ ->
+                     (* A write that does not convert to the binder's
+                        current type rebinds the local at the source
+                        type (the legacy untyped TLet rebind); later
+                        reads dispatch on the written value. *)
+                     bind_or_inline env name v.oty v.oscale v.oexpr sp cont)
               | None ->
                   if List.exists (fun (n, _) -> same_name n name) env.ctx.prog.script_parameters then
                     fallback loc "assignment to SCRIPT-PARAMETERS binder"
@@ -7984,7 +8078,23 @@ let rec arith_value (env : env) (ae : arithmetic_expr node) : oval =
       if IR.is_int_like v.oty then v
       else if v.oty = IR.TBool then
         { oexpr = convert_value IR.TInt 0 v loc; oty = IR.TInt; oscale = 0 }
-      else if v.oty = IR.TBytes then { oexpr = as_int_value v 0 loc; oty = IR.TInt; oscale = 0 }
+      else if v.oty = IR.TBytes then
+        (* A bytes-typed local binder (MAP key/value) in arithmetic
+           keeps the legacy fault: the integer builtin meets a
+           bytestring term. Declared storage and literals keep the
+           numeric-string conversion. *)
+        (match op with
+        | OpIdentifier nm
+          when find_ws env.ctx nm = None && find_alias env.ctx nm = None
+               && vals_lookup env nm <> None ->
+            { oexpr = IR.EUnop (IR.UnIData, IR.EUnop (IR.BData, v.oexpr, sp), sp);
+              oty = IR.TInt; oscale = 0 }
+        | _ -> { oexpr = as_int_value v 0 loc; oty = IR.TInt; oscale = 0 })
+      else if v.oty = IR.TOpaqueData then
+        (* Unproven (Unknown-kind) operand: unwrap as integer at run
+           time, faulting there on non-integer Data exactly as the
+           legacy dispatch did, instead of refusing the compile. *)
+        { oexpr = IR.EUnop (IR.UnIData, v.oexpr, sp); oty = IR.TInt; oscale = 0 }
       else fallback loc "non-integer operand in arithmetic expression"
   | AEBinary (l, op, r) ->
       let lv = arith_value env l in
@@ -8036,6 +8146,8 @@ let rec arith_exact (env : env) (ae : arithmetic_expr node) :
         (convert_value IR.TInt 0 v loc, one, true)
       else if v.oty = IR.TBytes then
         (as_int_value v 0 loc, one, true)
+      else if v.oty = IR.TOpaqueData then
+        (IR.EUnop (IR.UnIData, v.oexpr, sp), one, true)
       else fallback loc "non-integer operand in arithmetic expression"
   | AELengthOf id -> (length_of_expr env id loc, one, true)
   | AEBinary (l, op, r) ->
@@ -8339,12 +8451,81 @@ and cond_compare (env : env) (l : arithmetic_expr node) (op : comparison_op)
              encode_data rv.oexpr rv.oty sp, sp)
       | _ -> fallback loc "bytes compared with Data by an ordered operator")
   | _, _ ->
-      let lv = arith_value env l in
-      let rv = arith_value env r in
-      let s = max lv.oscale rv.oscale in
-      let le = rescale_int lv.oexpr lv.oscale s sp in
-      let re = rescale_int rv.oexpr rv.oscale s sp in
-      IR.EBinop (cmp_op op, le, re, sp)))))
+      (* Legacy picture dispatch for unproven/mixed sides: a
+         bytestring-shaped side (string literal or alphanumeric PIC
+         declaration) selects the bytestring relops, otherwise the
+         integer relops; the mismatched side is forced through the
+         matching Data unwrap so the ill-typed builtin faults at
+         run time instead of converting silently. *)
+      let side (ae : arithmetic_expr node) : oval =
+        match ae.node with
+        | AEOperand o -> operand_value env o ae.loc
+        | _ -> arith_value env ae
+      in
+      let lv = side l and rv = side r in
+      let is_bs (ae : arithmetic_expr node) =
+        match ae.node with
+        | AEOperand (OpLiteral _) -> true
+        | AEOperand (OpIdentifier "CURRENT-POLICY-ID") -> true
+        | AEOperand op -> (
+            match lane37_desc_path env.ctx op with
+            | Some (_, d) -> (
+                match d.picture with
+                | Some pic ->
+                    String.contains pic 'X' || String.contains pic 'A'
+                    || String.contains pic 'x' || String.contains pic 'a'
+                | None -> false)
+            | None -> false)
+        | _ -> false
+      in
+      if is_bs l || is_bs r then begin
+        let as_bytes (v : oval) =
+          if IR.is_bytes_like v.oty then
+            bytes_coerce sp v.oexpr v.oty IR.TBytes
+          else if v.oty = IR.TOpaqueData then
+            IR.EUnop (IR.UnBData, v.oexpr, sp)
+          else if IR.is_int_like v.oty then
+            IR.EUnop
+              ( IR.UnBData,
+                IR.EUnop (IR.IData, rescale_int v.oexpr v.oscale 0 sp, sp),
+                sp )
+          else if v.oty = IR.TBool then
+            IR.EUnop
+              ( IR.UnBData,
+                IR.EUnop
+                  ( IR.IData,
+                    IR.EIf
+                      ( v.oexpr, IR.EInt (Z.one, sp), IR.EInt (Z.zero, sp),
+                        sp ),
+                    sp ),
+                sp )
+          else IR.EUnop (IR.UnBData, encode_data v.oexpr v.oty sp, sp)
+        in
+        IR.EBinop (cmp_op op, as_bytes lv, as_bytes rv, sp)
+      end else begin
+        let as_int2 (v : oval) =
+          if IR.is_int_like v.oty then v
+          else if v.oty = IR.TBool then
+            { oexpr = convert_value IR.TInt 0 v loc; oty = IR.TInt; oscale = 0 }
+          else if v.oty = IR.TOpaqueData then
+            { oexpr = IR.EUnop (IR.UnIData, v.oexpr, sp); oty = IR.TInt; oscale = 0 }
+          else if IR.is_bytes_like v.oty then
+            { oexpr =
+                IR.EUnop
+                  ( IR.UnIData,
+                    IR.EUnop
+                      ( IR.BData,
+                        bytes_coerce sp v.oexpr v.oty IR.TBytes, sp ),
+                    sp );
+              oty = IR.TInt; oscale = 0 }
+          else fallback loc "non-integer operand in arithmetic expression"
+        in
+        let lv = as_int2 lv and rv = as_int2 rv in
+        let s = max lv.oscale rv.oscale in
+        let le = rescale_int lv.oexpr lv.oscale s sp in
+        let re = rescale_int rv.oexpr rv.oscale s sp in
+        IR.EBinop (cmp_op op, le, re, sp)
+      end))))
 
 and mem_value (env : env) (list_v : oval) (item_v : oval) (loc : Ast.loc) :
     IR.expr =
@@ -10676,6 +10857,13 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
                env.ctx.ws
            in
            let acc_ty = join_ty_of env.ctx mods in
+           (* An always-halting body (ACCEPT/GOBACK on every path)
+              lowers in exit position when the fold accumulator is
+              Unit, as in the SEARCH/UNTIL tail modes. *)
+           let tail_mode =
+             (not env.in_fn) && acc_ty = IR.TUnit
+             && seq_outcome_of env.ctx [] body <> OFall
+           in
            let acc = fresh "macc" and kv = fresh "mk" and vv = fresh "mv" in
            let iter_env = { (loop_env env mods acc sp) with live_after = mods @ env.live_after } in
            let env_body =
@@ -10694,7 +10882,7 @@ and perform_ss (env : env) (result_ty : IR.ty) (p : perform_stmt)
                     (convert_value leaf.wty leaf.wscale { oexpr = IR.EVar (vv, sp); oty = value; oscale = 0 } loc, leaf.wty, leaf.wscale)
               | None -> e2)
            in
-           let env_body = { env_body with at_top = false; tail_ok = false; exit_ok = false } in
+           let env_body = { env_body with at_top = false; tail_ok = tail_mode; exit_ok = tail_mode } in
            let body =
              let cont_join : env -> IR.expr = fun e -> build_join e mods sp in
              let body_e =
