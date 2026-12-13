@@ -145,9 +145,8 @@ let mappings_to_segments_with_names mappings name_index source_index =
 
                  (* Check if we have a name *)
                  let segment =
-                   match m.name with
-                   | Some n when List.mem_assoc n name_index ->
-                       let name_idx = List.assoc n name_index in
+                   match Option.bind m.name (Hashtbl.find_opt name_index) with
+                   | Some name_idx ->
                        let name_idx_delta = name_idx - state.prev_name_idx in
                        state.prev_name_idx <- name_idx;
                        [
@@ -197,21 +196,19 @@ let generate ~input_file ~output_file ~mappings =
     | sources -> sources
   in
   
-  (* Collect unique source names (not UPLC builtins) *)
-  let names = 
+  (* Assign each name its first-use index. Emit in that order independently
+     of the hash table's iteration order. *)
+  let name_index = Hashtbl.create 128 in
+  let names =
     List.fold_left (fun acc m ->
       match m.Position_tracker.name with
-      | Some n when not (List.mem n acc) -> 
+      | Some n when not (Hashtbl.mem name_index n) ->
+          Hashtbl.add name_index n (Hashtbl.length name_index);
           n :: acc
       | _ -> acc
     ) [] mappings |> List.rev
   in
-  
-  (* Build name index *)
-  let name_index = 
-    List.mapi (fun i name -> (name, i)) names
-  in
-  
+
   (* Build source file index *)
   let source_index = 
     List.mapi (fun i file -> (file, i)) sources

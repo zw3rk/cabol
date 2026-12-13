@@ -5,13 +5,17 @@ open Ast
 
 type loc_map = (string * loc) list
 
-let cps_binding_locations term =
-  Phase_timings.with_phase Phase_timings.Binding_locations (fun () ->
+let collect_binding_locations term =
+  let seen = Hashtbl.create 128 in
   let add location names facts =
     match location with
     | None -> facts
     | Some loc -> List.fold_left (fun facts name ->
-        if List.mem_assoc name facts then facts else (name, loc) :: facts) facts names
+        if Hashtbl.mem seen name then facts
+        else begin
+          Hashtbl.add seen name ();
+          (name, loc) :: facts
+        end) facts names
   in
   let rec walk location facts = function
     | Cps_ast.TLocated (loc, body) -> walk (Some loc) facts body
@@ -36,7 +40,11 @@ let cps_binding_locations term =
         List.fold_left (walk location) (walk location facts s) branches
     | Cps_ast.TSelect (body, _) | Cps_ast.THalt body -> walk location facts body
   in
-  List.rev (walk None [] term))
+  List.rev (walk None [] term)
+
+let cps_binding_locations term =
+  Phase_timings.with_phase Phase_timings.Binding_locations (fun () ->
+    collect_binding_locations term)
 
 (** Markers for special contexts *)
 let compute_expr_marker id = Printf.sprintf "_compute_expr_%s" id

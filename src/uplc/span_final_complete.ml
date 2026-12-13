@@ -79,7 +79,7 @@ type context = {
   buffer: Buffer.t;
   mutable position: position;
   mutable span_stack: span list;
-  loc_map: (string * Ast.loc) list;
+  loc_map: (string, Ast.loc) Hashtbl.t;
   use_locs: (string, Ast.loc list) Hashtbl.t;
   use_loc_indices: (string, int) Hashtbl.t;
   synthetic_names: (string, unit) Hashtbl.t;
@@ -110,7 +110,11 @@ let create_context ?(pretty=false) loc_map use_locs synthetic_names = {
   buffer = Buffer.create 1024;
   position = { line = 1; column = 0 };
   span_stack = [];
-  loc_map;
+  (* Duplicate keys keep the first explicit location, as with List.assoc. *)
+  loc_map = (let index = Hashtbl.create (List.length loc_map) in
+             List.iter (fun (name, loc) ->
+               if not (Hashtbl.mem index name) then Hashtbl.add index name loc) loc_map;
+             index);
   use_locs = build_use_locs_table use_locs;
   use_loc_indices = Hashtbl.create 128;
   synthetic_names;
@@ -142,11 +146,11 @@ let unsanitise_name name =
     identifier looks unlocated in the span tree and the propagated
     mappings degenerate to the program-level loc. *)
 let find_loc ctx name =
-  match List.assoc_opt name ctx.loc_map with
+  match Hashtbl.find_opt ctx.loc_map name with
   | Some _ as l -> l
   | None when String.contains name '_' ->
       let unsanitised = unsanitise_name name in
-      List.assoc_opt unsanitised ctx.loc_map
+      Hashtbl.find_opt ctx.loc_map unsanitised
   | None -> None
 
 let find_use_locs ctx name =
