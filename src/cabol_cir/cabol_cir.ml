@@ -10218,7 +10218,10 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
            reached). *)
         IR.EReject (result_ty, "CBL-CIR: accept (paragraph fn copy)", sp)
       else fallback loc "ACCEPT below the top-level sequence"
-  | DisplayStmt _ -> cont env
+  | DisplayStmt op ->
+      let arg = operand_value env op loc in
+      IR.ELet (fresh "display", IR.TUnit,
+               IR.EUnop (IR.TraceValue "DISPLAY", arg.oexpr, sp), cont env, sp)
   | ContinueStmt -> cont env
   | StringStmt s -> string_ss env result_ty s loc cont
   | UnstringStmt u -> unstring_ss env result_ty u loc cont

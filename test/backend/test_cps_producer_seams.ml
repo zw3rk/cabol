@@ -101,32 +101,57 @@ let loop_controls source =
       | A.MoveStmt ({node=A.OpInteger 0; _}, A.OpIdentifier name) -> Some (name, s.loc)
       | _ -> None) (loop_statements (statements ast)) in
     assert_equal 2 (List.length moves);
-    (* The actual generated parameter order binds call argument identity.
-       Binder spellings carry the UPLC unique after the CPS name
-       (DEF-B-09 freshened the fix-combinator [self], so the loop spine
-       prints [self_2_9047]/[COUNTER_9048]/[loop_1_9060]-shaped): match
-       the trailing unique and strip exactly one [_digits] group to
-       recover the source spelling. *)
-    let params = Str.regexp "(lam self_[0-9_]+[ \n]+(lam \\([A-Za-z_0-9]+_[0-9_]+\\)[ \n]+(lam \\([A-Za-z_0-9]+_[0-9_]+\\)" in
-    ignore (Str.search_forward params text 0);
-    let strip_unique name =
-      match String.rindex_opt name '_' with
-      | Some i when i + 1 < String.length name
-          && String.for_all (fun c -> c >= '0' && c <= '9')
-               (String.sub name (i + 1) (String.length name - i - 1)) ->
-          String.sub name 0 i
-      | _ -> name in
-    let names = [Str.matched_group 1 text; Str.matched_group 2 text] in
-    let call = Str.regexp "\\[loop_[0-9_]+[ \n]+\\((con integer 0)\\)[ \n]+\\((con integer 0)\\)\\]" in
-    ignore (Str.search_forward call text 0);
-    let offsets = [Str.group_beginning 1; Str.group_beginning 2] in
-    List.iter2 (fun name offset ->
-      let name = String.map (function '_' -> '-' | c -> c) (strip_unique name) in
-      let expected = List.assoc name moves in
-      let actual = at_offset text mappings offset in
-      assert_owner ("loop initial " ^ name) expected actual "0";
-      let other = List.find (fun (n, _) -> n <> name) moves |> snd in
-      assert_bool "equal-value initializer swap is incorrect" (fst actual <> other)) names offsets)
+    let perform = List.find_map (fun (s : A.statement A.node) -> match s.node with
+      | A.PerformStmt _ -> Some s.loc | _ -> None) (loop_statements (statements ast))
+      |> Option.get in
+    (* Cardano IR enters a PERFORM UNTIL loop through a join wrapper
+       applied to the loop index and the (first, second) scalar pair the
+       MOVEs initialize, under a Y-combinator self binder. The emitted
+       producer spine that binds those names in order is
+         (lam FST [(lam SND [(lam INDEX [(lam BOUND
+           [(lam PAIR body) (constr 0 FST SND)]) (con integer 4096)])
+           (con integer 0)]) (con integer 0)]) (con integer 0)])
+       so the three trailing (con integer 0) arguments in text order are
+       the index, second-scalar and first-scalar producers. Bind that
+       spine to the loop application structurally: the pair/index binder
+       lams both enclose the index and pair binders and the loop
+       application sits inside the pair body. *)
+    let loop_app = Str.regexp
+      "(lam \\(cir_loop_[0-9_]+\\)[ \n]+\\[\\(cir_loop_[0-9_]+\\)[ \n]+\\(cir_v_[0-9_]+\\)[ \n]+\\(cir_v_[0-9_]+\\)\\])" in
+    ignore (Str.search_forward loop_app text 0);
+    let loop_app_start = Str.match_beginning () in
+    assert_equal ~msg:"loop wrapper is self-applied" (Str.matched_group 1 text)
+      (Str.matched_group 2 text);
+    let idx_var = Str.matched_group 3 text and pair_var = Str.matched_group 4 text in
+    let spine = Str.regexp
+      ("(constr 0 \\(cir_v_[0-9_]+\\) \\(cir_v_[0-9_]+\\))\\])[ \n]+(con integer 4096)\\])" ^
+       String.concat "" (List.init 3 (fun _ -> "[ \n]+\\((con integer 0)\\)\\])"))) in
+    ignore (Str.search_forward spine text 0);
+    let spine_start = Str.match_beginning () in
+    let fst_var = Str.matched_group 1 text and snd_var = Str.matched_group 2 text in
+    assert_bool "loop scalar pair binders are distinct" (fst_var <> snd_var);
+    let zero_offsets = [Str.group_beginning 3; Str.group_beginning 4;
+                        Str.group_beginning 5] in
+    let lam_offset var =
+      let needle = Str.regexp_string ("(lam " ^ var) in
+      let rec find from =
+        let at = Str.search_forward needle text from in
+        let after = at + String.length "(lam " + String.length var in
+        if after < String.length text
+           && (let c = text.[after] in
+               (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z')
+               || (c >= 'A' && c <= 'Z') || c = '_')
+        then find (at + 1) else at in
+      find 0 in
+    let fst_lam = lam_offset fst_var and snd_lam = lam_offset snd_var in
+    let idx_lam = lam_offset idx_var and pair_lam = lam_offset pair_var in
+    assert_bool "producer spine binds the loop pair/index in nesting order"
+      (max fst_lam snd_lam < idx_lam && idx_lam < pair_lam
+       && pair_lam < loop_app_start && loop_app_start < spine_start);
+    let expected = [perform; List.nth moves 1 |> snd; List.nth moves 0 |> snd] in
+    List.iter2 (fun loc offset ->
+      assert_owner "loop initializer producer" loc
+        (at_offset text mappings offset) "0") expected zero_offsets)
     [false; true]
 
 let test_loop _ = loop_controls (read (fixture "perform_until_test" ".cabol"))
@@ -497,24 +522,72 @@ let test_display_loop _ =
   let cps,_ = Cir_fixture.lower_with_locations ast in
   (* Inspect the actual DISPLAY operand at this CPS seam. The existing
      later UPLC optimizer removes this trace when its result is unused. *)
-  let rec trace_arguments origin = function
-    | C.TLocated (loc,t) -> trace_arguments (Some loc) t
-    | C.TPrimApp (C.PTrace,args,_) -> List.concat_map (value_origins origin) args
-    | C.TValue _ | C.TVar _ | C.TError _ -> []
-    | C.TLet (_,a,b) | C.TLetCont (_,_,a,b) -> trace_arguments origin a @ trace_arguments origin b
-    | C.TApp (f,args) -> trace_arguments origin f @ List.concat_map (trace_arguments origin) args
-    | C.TContApp (_,args) | C.TPrimApp (_,args,_) -> List.concat_map (trace_arguments origin) args
-    | C.TIf (a,b,c) -> List.concat_map (trace_arguments origin) [a;b;c]
-    | C.TConstr (_, fields) ->
-        List.concat_map (trace_arguments origin) fields
-    | C.TCase (s, branches) ->
-        trace_arguments origin s
-        @ List.concat_map (trace_arguments origin) branches
-    | C.TSelect (a,_) | C.THalt a -> trace_arguments origin a
+  (* IR uses a one-argument continuation for the MOVE. Follow the
+     actual trace operand back to its unique constant definition. *)
+  let rec leaf loc = function
+    | C.TLocated (l, t) -> leaf (Some l) t
+    | t -> loc, t
   in
-  assert_equal ~msg:"actual DISPLAY operand keeps its parsed statement use"
-    [C.VInt 0,Some use]
-    (trace_arguments None (Cabol_cps.Optimize.optimize_term cps.body))
+  let rec trace_arguments bindings origin term =
+    let origin, term = leaf origin term in
+    let walk = trace_arguments bindings origin in
+    match term with
+    | C.TPrimApp (C.PTrace, [_label; value], _) ->
+        (* The outer wrapper is the variable use. Alias substitution
+           can nest the original producer inside that wrapper. *)
+        let loc = match value with C.TLocated (l, _) -> Some l | _ -> None in
+        (match snd (leaf origin value) with
+         | C.TVar x -> [List.assoc x bindings, loc]
+         | C.TValue v -> [v, loc]
+         | _ -> assert_failure "unexpected DISPLAY operand")
+    | C.TLetCont (k, [x], body, start) ->
+        let bindings = match snd (leaf origin start) with
+          | C.TContApp (target, [arg]) when target = k ->
+              (match snd (leaf origin arg) with
+               | C.TValue v -> (x, v) :: bindings
+               | _ -> bindings)
+          | _ -> bindings in
+        trace_arguments bindings origin body @ walk start
+    | C.TLocated _ -> assert false
+    | C.TValue _ | C.TVar _ | C.TError _ -> []
+    | C.TLet (_,a,b) | C.TLetCont (_,_,a,b) -> walk a @ walk b
+    | C.TApp (f,args) -> walk f @ List.concat_map walk args
+    | C.TContApp (_,args) | C.TPrimApp (_,args,_) | C.TConstr (_,args) ->
+        List.concat_map walk args
+    | C.TIf (a,b,c) -> List.concat_map walk [a;b;c]
+    | C.TCase (scrutinee, branches) -> walk scrutinee @ List.concat_map walk branches
+    | C.TSelect (a,_) | C.THalt a -> walk a
+  in
+  let printer xs = String.concat ", " (List.map (fun (v, loc) ->
+    Format.asprintf "%a at %s" Cabol_cps.Cps_pp.pp_value v
+      (match loc with None -> "unlocated" | Some l ->
+        Printf.sprintf "%d:%d-%d:%d" l.A.line_start l.A.col_start l.A.line_end l.A.col_end)) xs) in
+  assert_equal ~printer ~msg:"actual DISPLAY operand keeps its parsed statement use"
+    [C.VInteger Z.zero,Some use]
+    (trace_arguments [] None (Cabol_cps.Optimize.optimize_term cps.body))
+
+(* Every subtractInteger application in emitted text order, with the
+   builtin occurrence's owner. Cardano IR converts the 1-based index by
+   subtracting a bound one from the bound index variable, so the index
+   variable is the first operand repeated across conversions while each
+   walker decrement var appears once. *)
+let subtract_occurrences text mappings =
+  let operand = Str.regexp "\\((builtin subtractInteger)\\)[ \n]+\\(cir_v_[0-9_]+\\)[ \n]+\\(cir_v_[0-9_]+\\)" in
+  let rec collect start acc =
+    match (try Some (Str.search_forward operand text start) with Not_found -> None) with
+    | None -> List.rev acc
+    | Some _ ->
+        let offset = Str.group_beginning 1 and next = Str.match_end () in
+        let op1 = Str.matched_group 2 text in
+        let actual = at_offset text mappings offset in
+        collect next ((op1, actual) :: acc) in
+  collect 0 []
+
+let modal_operand occurrences =
+  let counts = List.fold_left (fun acc (op1, _) ->
+    (op1, 1 + (try List.assoc op1 acc with Not_found -> 0)) ::
+    List.remove_assoc op1 acc) [] occurrences in
+  counts |> List.sort (fun (_, a) (_, b) -> compare b a) |> List.hd |> fst
 
 let test_dynamic_index_authored_use _ =
   let filename = fixture "array_assign_dynamic_test" ".cabol" in
@@ -523,15 +596,30 @@ let test_dynamic_index_authored_use _ =
     let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
       | A.MoveStmt (_,A.OpArrayAccess (_, [A.OpIdentifier _])) -> Some s.loc
       | _ -> None) (statements ast) |> Option.get in
-    let operand = Str.regexp "(builtin subtractInteger)[ \n]+\\((con integer 2)\\)[ \n]+(con integer 1)" in
-    (* The fixture has a read and a write conversion. The generated write
-       initializer follows the read initializer in this emitted term. Check
-       both occurrences exist before selecting the write's operand. *)
-    ignore (Str.search_forward operand text 0);
-    let next = Str.match_end () in
-    ignore (Str.search_forward operand text next);
-    assert_owner "dynamic MOVE index is an authored use" use
-      (at_offset text mappings (Str.group_beginning 1)) "2") [false;true]
+    let if_line = List.find_map (fun (s : A.statement A.node) -> match s.node with
+      | A.IfStmt _ -> Some s.loc.A.line_start | _ -> None) (statements ast)
+      |> Option.get in
+    (* One walker-internal decrement plus the index conversion in each
+       of the write walkers, then the IF read conversion: the write
+       conversions keep the MOVE statement, the read conversion keeps
+       the IF line, none keeps the paragraph or declaration. *)
+    let occurrences = subtract_occurrences text mappings in
+    assert_equal ~msg:"decrement and three index conversions" 4
+      (List.length occurrences);
+    let idx_var = modal_operand occurrences in
+    let conversions = List.filter (fun (op1, _) -> op1 = idx_var) occurrences in
+    assert_equal ~msg:"three conversions of the bound index variable" 3
+      (List.length conversions);
+    List.iter (fun (_, actual) ->
+      assert_owner "dynamic conversion builtin" use actual "subtractInteger")
+      (List.filter (fun (_, (loc, _)) -> loc.A.line_start = use.A.line_start) conversions);
+    assert_equal ~msg:"both write conversions keep the MOVE statement" 2
+      (List.length (List.filter (fun (_, (loc, _)) -> loc = use) conversions));
+    let if_conversion = List.filter (fun (_, (loc, _)) ->
+      loc.A.line_start = if_line) conversions in
+    assert_equal ~msg:"read conversion keeps the IF line" 1 (List.length if_conversion);
+    List.iter (fun (_, (_, name)) ->
+      assert_equal (Some "subtractInteger") name) occurrences) [false;true]
 
 let test_datum_replacement_authored_use _ =
   let filename = "../../examples/complex/hydra_channel.cabol" in
@@ -540,30 +628,34 @@ let test_datum_replacement_authored_use _ =
     let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
       | A.AssertStmt (A.AssertOutputDatumFrom _) -> Some s.loc
       | _ -> None) (statements ast) |> Option.get in
-    let operand = Str.regexp "(builtin iData)[ \n]+\\((con integer 1)\\)" in
+    (* Each of the two update paragraphs emits both output checks.
+       Pin each four-field suffix in order. A folded replacement operand
+       retains its producer, while the encoding operations belong to ASSERT. *)
+    let moves = List.filter_map (fun (s : A.statement A.node) -> match s.node with
+      | A.MoveStmt (_, A.OpIdentifier "WS-NEW-PHASE") -> Some s.loc
+      | _ -> None) (statements ast) in
+    assert_equal ~msg:"two PHASE writes" 2 (List.length moves);
+    let phase = Str.regexp "(builtin iData)[ \n]+\\((con integer 1)\\)" in
+    let field = Str.regexp "(builtin \\([ib]Data\\))" in
     let rec check start count =
-      match (try Some (Str.search_forward operand text start) with Not_found -> None) with
-      | None -> assert_equal ~msg:"two inlined PHASE replacement arguments" 2 count
-      | Some _ ->
-          let offset = Str.group_beginning 1 and next = Str.match_end () in
-          assert_owner "datum replacement is an ASSERT use" use
-            (at_offset text mappings offset) "1";
-          check next (count+1)
-    in check 0 0;
-    let alias = Str.regexp "(builtin \\(bData\\|iData\\))[ \n]+\\(WS_NEW_[A-Za-z0-9_]+\\)" in
-    let rec check_alias start count =
-      match (try Some (Str.search_forward alias text start) with Not_found -> None) with
-      | None -> assert_equal ~msg:"six inlined variable replacement operands" 6 count
-      | Some _ ->
-          let offset = Str.group_beginning 2 and next = Str.match_end () in
-          assert_equal ~msg:"variable aliases keep their ASSERT use"
-            use (fst (at_offset text mappings offset));
-          check_alias next (count+1)
-    in check_alias 0 0) [false;true]
+      match Str.search_forward phase text start with
+      | exception Not_found -> assert_equal ~msg:"all PHASE replacements" 4 count
+      | offset ->
+          let pos = Str.group_beginning 1 in
+          assert_owner "PHASE producer" (List.nth moves (count / 2))
+            (at_offset text mappings pos) "1";
+          let after = List.fold_left (fun start name ->
+            let at = Str.search_forward field text start in
+            let next = Str.match_end () in
+            assert_owner "datum replacement at ASSERT" use
+              (at_offset text mappings at) name;
+            next) offset ["iData"; "iData"; "bData"; "iData"] in
+          check after (count + 1)
+    in check 0 0) [false;true]
 
 let test_equivalent_array_updates _ =
   let original = read (fixture "array_assign_dynamic_test" ".cabol") in
-  List.iter (fun update ->
+  List.iter (fun (update, expected_total) ->
     let source = Str.global_replace (Str.regexp_string "MOVE 99 TO NUMS(WS-IDX)") update original in
     List.iter (fun pretty ->
       let ast,text,mappings = compile ~pretty "array-operation.cabol" source in
@@ -571,23 +663,37 @@ let test_equivalent_array_updates _ =
         | A.AddStmt {dest=A.OpArrayAccess _; _}
         | A.SubtractStmt {dest=A.OpArrayAccess _; _} -> Some s.loc
         | _ -> None) (statements ast) |> Option.get in
-      let conversion = Str.regexp "(builtin subtractInteger)[ \n]+\\((con integer 2)\\)[ \n]+(con integer 1)" in
-      let rec conversions start acc =
-        match (try Some (Str.search_forward conversion text start) with Not_found -> None) with
-        | None -> List.rev acc
-        | Some _ ->
-            let offset = Str.group_beginning 1 and next = Str.match_end () in
-            conversions next (at_offset text mappings offset :: acc)
-      in
-      let operands = conversions 0 [] in
-      (* ADD/SUBTRACT read the indexed value and then write it back. The
-         later IF adds one separate read. Neither update operand is owned
-         by the variable's declaration or that following condition. *)
-      assert_equal ~msg:"read, write and later IF index conversions" 3 (List.length operands);
-      let authored = List.filter (fun (loc,_) -> loc = use) operands in
-      assert_equal ~msg:"both array update index uses keep the statement span" 2 (List.length authored);
-      List.iter (fun operand -> assert_owner "array arithmetic index use" use operand "2") authored)
-      [false;true]) ["ADD 7 TO NUMS(WS-IDX)"; "SUBTRACT 7 FROM NUMS(WS-IDX)"]
+      let if_line = List.find_map (fun (s : A.statement A.node) -> match s.node with
+        | A.IfStmt _ -> Some s.loc.A.line_start | _ -> None) (statements ast)
+        |> Option.get in
+      (* ADD/SUBTRACT read the indexed value and write it back through
+         Cardano IR list walkers, plus one separate IF read conversion.
+         The bound index variable (first operand of four conversions)
+         keeps the update statement on the update conversions and the
+         IF line on the read conversion; the remaining subtracts (one
+         walker decrement, plus the SUBTRACT arithmetic itself) also
+         keep the update statement. None is owned by the variable's
+         declaration or the paragraph. *)
+      let occurrences = subtract_occurrences text mappings in
+      assert_equal ~msg:"all subtractInteger applications" expected_total
+        (List.length occurrences);
+      let idx_var = modal_operand occurrences in
+      let conversions = List.filter (fun (op1, _) -> op1 = idx_var) occurrences in
+      assert_equal ~msg:"four conversions of the bound index variable" 4
+        (List.length conversions);
+      let authored = List.filter (fun (_, (loc, _)) -> loc = use) conversions in
+      assert_equal ~msg:"three update index uses keep the statement span" 3
+        (List.length authored);
+      List.iter (fun (_, actual) ->
+        assert_owner "array arithmetic index use" use actual "subtractInteger") authored;
+      let if_conversion = List.filter (fun (_, (loc, _)) ->
+        loc.A.line_start = if_line) conversions in
+      assert_equal ~msg:"later IF index conversion keeps the IF line" 1
+        (List.length if_conversion);
+      let others = List.filter (fun (op1, _) -> op1 <> idx_var) occurrences in
+      List.iter (fun (_, actual) ->
+        assert_owner "non-conversion subtract use" use actual "subtractInteger") others)
+      [false;true]) ["ADD 7 TO NUMS(WS-IDX)", 5; "SUBTRACT 7 FROM NUMS(WS-IDX)", 6]
 
 let test_bytes_datum_replacement_use _ =
   let filename = "../../examples/complex/hydra_channel.cabol" in
@@ -596,16 +702,19 @@ let test_bytes_datum_replacement_use _ =
     "MOVE \"stampCCCCCCCCCCCCCCCCCCCCCCCCCCC\" TO WS-NEW-DIGEST" in
   List.iter (fun pretty ->
     let ast,text,mappings = compile ~pretty "bytes-datum.cabol" source in
-    let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
-      | A.AssertStmt (A.AssertOutputDatumFrom _) -> Some s.loc
-      | _ -> None) (statements ast) |> Option.get in
-    let operand = Str.regexp "(builtin bData)[ \n]+\\((con bytestring #7374616d70434343434343434343434343434343434343434343434343434343)\\)" in
+    (* Each branch builds both outputs. Check the literal producer
+       independently of the consuming bData operation. *)
+    let moves = List.filter_map (fun (s : A.statement A.node) -> match s.node with
+      | A.MoveStmt (_, A.OpIdentifier name) when name = "WS-NEW-DIGEST" -> Some s.loc
+      | _ -> None) (statements ast) in
+    assert_equal ~msg:"two stamp MOVE producers" 2 (List.length moves);
+    let operand = Str.regexp "\\((con bytestring #7374616d70434343434343434343434343434343434343434343434343434343)\\)" in
     let rec check start count =
       match (try Some (Str.search_forward operand text start) with Not_found -> None) with
-      | None -> assert_equal ~msg:"two inlined byte-string field replacements" 2 count
+      | None -> assert_equal ~msg:"both outputs in each digest branch" 4 count
       | Some _ ->
           let offset = Str.group_beginning 1 and next = Str.match_end () in
-          assert_owner "byte-string datum field use" use
+          assert_owner "byte-string datum field producer" (List.nth moves (count / 2))
             (at_offset text mappings offset) "?";
           check next (count+1)
     in check 0 0) [false;true]

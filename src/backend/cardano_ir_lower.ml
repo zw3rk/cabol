@@ -2818,6 +2818,10 @@ let lower_unop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
       ltv cx env a (fun av ->
           bind_prim cx sp C.PFindFirstSetBit [ B.var sp av ] (fresh cx "n")
             (fun n -> B.cont_app sp k [ B.var sp n ]))
+  | IR.TraceValue label ->
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PTrace [ B.string sp label; B.var sp av ]
+            (fresh cx "trace") (fun _ -> B.cont_app sp k [ B.unit sp ]))
   | IR.IData ->
       ltv cx env a (fun av ->
           bind_prim cx sp C.PIData [ B.var sp av ] (fresh cx "d") (fun d ->

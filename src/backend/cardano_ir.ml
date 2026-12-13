@@ -56,6 +56,7 @@ type unop =
   | Ripemd160 | CountSetBits | FindFirstSetBit
   | EncodeData of ty
   | DecodeData of ty
+  | TraceValue of string  (** Trace a label with the operand as its result, then return unit. *)
   | SerialiseData
   | IData | BData | ListData | MapData
   | UnConstrTag | UnConstrFields | UnIData | UnBData | UnListData | UnMapData
@@ -996,6 +997,7 @@ and infer_unop cx op a sp =
           if not (is_data_ty ta) then
             error cx "CIR-E-TYPE" "DecodeData needs a Data value" sp;
           ty)
+  | TraceValue _ -> TUnit
   | SerialiseData ->
       if not (is_data_ty ta) then
         error cx "CIR-E-TYPE" "SerialiseData needs a Data value" sp;

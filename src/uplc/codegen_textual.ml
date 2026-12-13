@@ -550,7 +550,12 @@ let rec generate_term_with_origin origin env = function
                   "PChooseData expects exactly 7 arguments (data + 6 branches)")
         | _ -> (
             let builtin = convert_primop op in
-            let forced = force_builtin builtin in
+            (* Operands may have different origins from their consuming operation. *)
+            let forced =
+              match origin with
+              | Some loc -> Uplc_ast.TLocated (loc, force_builtin builtin)
+              | None -> force_builtin builtin
+            in
             let args_terms =
               List.map (generate_term_with_origin origin env) args
             in

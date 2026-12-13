@@ -794,7 +794,7 @@ let rec constant_fold term =
   | TLocated (loc, inner) ->
       let inner' = constant_fold inner in
       if inner' == inner then term else TLocated (loc, inner')
-  | Apply (Apply (Builtin op, left), right) ->
+  | Apply (Apply ((Builtin op | TLocated (_, Builtin op)), left), right) ->
       (* Only inspect through leaf wrappers. Keep the original operands for
          identity reductions so retained variable/constant origins survive. *)
       (match op, view left, view right with
@@ -6438,7 +6438,7 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
       | _ -> result
     in
     let rec cf_step mapref = function
-      | Apply (Apply (Builtin op, left), right) as term -> (
+      | Apply (Apply ((Builtin op | TLocated (_, Builtin op)), left), right) as term -> (
           match op, view left, view right with
           | AddInteger, Constant (Integer a), Constant (Integer b) ->
               folded_const left right (Integer (Z.add a b))

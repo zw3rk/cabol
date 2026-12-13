@@ -446,7 +446,17 @@ let rec pp_term ctx term =
       
   | Builtin b ->
       let builtin_name = Uplc_ast.string_of_builtin b in
-      let loc = find_loc ctx builtin_name in
+      (* An explicit table entry wins; otherwise attribute the operator
+         to its nearest located producer, like constants above, rather
+         than inheriting whatever binder span encloses it. *)
+      let loc =
+        match find_loc ctx builtin_name with
+        | Some _ as l -> l
+        | None ->
+            (match ctx.provenance_locs with
+             | origin :: _ -> Some origin
+             | [] -> None)
+      in
       let span = start_span ctx ~source_loc:loc (Operator builtin_name) in
       emit ctx "(builtin ";
       emit ctx builtin_name;

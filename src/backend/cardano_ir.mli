@@ -109,6 +109,7 @@ type unop =
           [-1] when no bit is set; bytes-like argument, [TInt]. *)
   | EncodeData of ty
   | DecodeData of ty
+  | TraceValue of string  (** Trace a label with the operand as its result, then return unit. *)
   | SerialiseData  (** Argument must lower to Plutus [Data]. *)
   | IData  (** [TInt] → [TOpaqueData] ([IData]). *)
   | BData  (** Bytes-like → [TOpaqueData] ([BData]). *)

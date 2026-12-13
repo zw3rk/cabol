@@ -213,16 +213,20 @@ let assert_literal_producers fixture expected =
         ~printer:string_of_int line origin.A.line_start) matches) expected
 
 let test_array_same_value_control _ =
-  List.iter (fun (fixture, value, line, other_line) ->
+  (* The comparison operand is the expected-value variable's declaration
+     constant, bound by Cardano IR at its VALUE clause; the MOVE literal
+     is the independent producer at [line]. The two equal-valued
+     producers must stay distinct and attributed to their own sites. *)
+  List.iter (fun (fixture, value, line, decl_line) ->
     assert_literal_producers fixture [value, line];
     let _, mappings = compile_fixture fixture in
     let origins = occurrences value mappings in
-    assert_bool "distinct comparison constant keeps its own source use"
-      (List.exists (fun l -> l.A.line_start = other_line) origins);
-    assert_bool "equal-value producer/use swap must not pass"
+    assert_bool "distinct comparison constant keeps its declaration producer"
+      (List.exists (fun l -> l.A.line_start = decl_line) origins);
+    assert_bool "equal-value producer swap must not pass"
       (List.exists (fun l -> l.A.line_start = line) origins))
-    ["array_assign_test", "42", 32, 33;
-     "array_assign_dynamic_test", "99", 34, 35]
+    ["array_assign_test", "42", 32, 15;
+     "array_assign_dynamic_test", "99", 34, 16]
 
 let test_array_continuation_control _ =
   List.iter (fun (fixture, expected) -> assert_literal_producers fixture expected)
