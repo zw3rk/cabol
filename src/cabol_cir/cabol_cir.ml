@@ -1026,7 +1026,9 @@ and stmt_reads (cond_names : (string * (string * string) list) list)
       :: List.concat_map (fun a -> stmts_reads cond_names a.arm_stmts) r.arms
       @ (match r.when_other with Some o -> stmts_reads cond_names o | None -> [])
   | PerformStmt p -> perform_reads cond_names p
-  | CallStmt c -> List.concat_map operand_reads c.using_params
+  | CallStmt c ->
+      let args = List.concat_map operand_reads c.using_params in
+      (match c.call_target with CallIdentifier n -> upper n :: args | CallLiteral _ -> args)
   | SetStmt (SetIndex (n, op)) -> upper n :: operand_reads op
   | SetStmt (SetCondition (n, _)) ->
       upper n
@@ -4106,7 +4108,9 @@ and function_value (env : env) (fname : string) (args : operand list)
   | "VERIFY-SCHNORR-SECP256K1-SIGNATURE" ->
       intrinsic_value env "verify-schnorr-secp256k1" args loc
   | "VALUE-OF-MINT-ASSET" -> intrinsic_value env "value-of-mint-asset" args loc
-  | ("VALUE-OF-OUTPUT-ASSET" | "VALUE-OF-NTH-OUTPUT-ASSET"
+  | ("VALUE-OF-OUTPUT-ASSET" | "VALUE-OF-INPUT-ASSET"
+     | "VALUE-OF-REFERENCE-INPUT-ASSET"
+     | "VALUE-OF-NTH-OUTPUT-ASSET"
      | "VALUE-OF-NTH-INPUT-ASSET" | "VALUE-OF-NTH-REFERENCE-INPUT-ASSET") as fname ->
       intrinsic_value env fname args loc
   | ("COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT-TX-INPUTS-AT-SCRIPT") as fname ->
@@ -4129,10 +4133,12 @@ and function_value (env : env) (fname : string) (args : operand list)
         (String.map (fun c -> if c = '-' then '_' else c) fname) args loc
   | other -> fallback loc (Printf.sprintf "FUNCTION %s" other)
 
-and intrinsic_value (env : env) (name : string) (args : operand list)
+and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
     (loc : Ast.loc) : oval =
   let sp = sp_of loc in
-  let vals = List.map (fun a -> operand_value env a loc) args in
+  let vals = match operands with
+    | Some vs -> vs
+    | None -> List.map (fun a -> operand_value env a loc) args in
   let need n =
     if List.length vals <> n then
       fallback loc
@@ -4574,6 +4580,213 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
         [ { IR.arm_tag = 0; binders = [ (v, inner) ]; arm_body = count };
           { IR.arm_tag = 1; binders = []; arm_body = IR.EInt (Z.zero, sp) } ], sp) in
       { oexpr = e; oty = IR.TInt; oscale = 0 }
+  | "SUM-OUTPUT-VALUE-OF-ASSET" | "SUM-INPUT-VALUE-OF-ASSET"
+  | "SUM-REFERENCE-INPUT-VALUE-OF-ASSET" ->
+      need 2;
+      let pol = List.nth vals 0 and nm = List.nth vals 1 in
+      let pol_e = as_bytes_expr sp pol and nm_e = as_bytes_expr sp nm in
+      let is_output = upper name = "SUM-OUTPUT-VALUE-OF-ASSET" in
+      let is_input = upper name = "SUM-INPUT-VALUE-OF-ASSET" in
+      let coll =
+        if is_output then IR.TxOutputs
+        else if is_input then IR.TxInputs
+        else IR.TxRefInputs
+      in
+      let bounds =
+        if is_output then output_value_map_bounds env.ctx
+        else if is_input then input_value_map_bounds env.ctx
+        else None
+      in
+      let e = fold_ledger sp coll IR.TOpaqueData (fun elem acc ->
+        let ev = IR.EVar (elem, sp) in
+        let amt =
+          match bounds with
+          | Some b when is_output ->
+              bounded_asset_qty sp pol nm
+                (IR.ETxOutProj (IR.OutValueData, ev, sp)) b
+          | Some b ->
+              bounded_asset_qty sp pol nm
+                (IR.ETxInProj (IR.InTxOut IR.OutValueData, ev, sp)) b
+          | None ->
+              if is_output then
+                IR.ETxOutProj
+                  (IR.OutAsset { policy = pol_e; token = nm_e }, ev, sp)
+              else
+                IR.ETxInProj
+                  (IR.InTxOut
+                     (IR.OutAsset { policy = pol_e; token = nm_e }), ev, sp)
+        in
+        IR.EBinop (IR.Add, IR.EVar (acc, sp), amt, sp)) in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
+  | "VALUE-OF-INPUT-ASSET" | "VALUE-OF-REFERENCE-INPUT-ASSET" ->
+      need 3;
+      (match List.nth args 0 with
+       | OpInteger n ->
+           let pol = List.nth vals 1 and nm = List.nth vals 2 in
+           let is_input = upper name = "VALUE-OF-INPUT-ASSET" in
+           let coll = if is_input then IR.ETxInputs sp else IR.ETxRefInputs sp in
+           let e =
+             with_option sp IR.TInt
+               (IR.EListAt (coll, IR.EInt (Z.of_int n, sp), sp))
+               IR.TOpaqueData
+               (Printf.sprintf "CBL-CIR: %s index out of range"
+                  (String.lowercase_ascii name))
+               (fun out ->
+                 let value_data =
+                   IR.ETxInProj (IR.InTxOut IR.OutValueData, out, sp)
+                 in
+                 match (is_input, input_value_map_bounds env.ctx) with
+                 | true, Some bounds ->
+                     bounded_asset_qty sp pol nm value_data bounds
+                 | _ ->
+                     IR.ETxInProj
+                       (IR.InTxOut
+                          (IR.OutAsset
+                             { policy = as_bytes_expr sp pol;
+                               token = as_bytes_expr sp nm }), out, sp))
+           in
+           { oexpr = e; oty = IR.TInt; oscale = 0 }
+       | _ ->
+           fallback loc
+             (Printf.sprintf "%s index must be an integer literal"
+                (String.lowercase_ascii name)))
+  | "COUNT-OUTPUT-ASSETS" | "COUNT-INPUT-ASSETS" ->
+      need 1;
+      (match List.nth args 0 with
+       | OpInteger n ->
+           let is_output = upper name = "COUNT-OUTPUT-ASSETS" in
+           let coll = if is_output then IR.ETxOutputs sp else IR.ETxInputs sp in
+           let bounds =
+             if is_output then output_value_map_bounds env.ctx
+             else input_value_map_bounds env.ctx
+           in
+           let inner_ty = IR.TMap { key = IR.TBytes; value = IR.TInt } in
+           let outer_ty = IR.TMap { key = IR.TBytes; value = inner_ty } in
+           let count_outer outer_map =
+             match bounds with
+             | None ->
+                 let acc = fresh "caoacc" and tokv = fresh "caotok" in
+                 let cnt =
+                   IR.EListLen (IR.EMapKeys (IR.EVar (tokv, sp), sp), sp)
+                 in
+                 IR.EMapFold
+                   ({ IR.map_fold_map = outer_map;
+                      IR.map_fold_acc_ty = IR.TInt;
+                      IR.map_fold_acc_init = IR.EInt (Z.zero, sp);
+                      IR.map_fold_acc = acc;
+                      IR.map_fold_key = fresh "caopol";
+                      IR.map_fold_value = tokv;
+                      IR.map_fold_body =
+                        IR.EBinop (IR.Add, IR.EVar (acc, sp), cnt, sp) }, sp)
+             | Some (plimit, tlimit) ->
+                 let acc_ty =
+                   IR.TRecord
+                     { name = "CBCAOACC"; constr_tag = 0;
+                       arity = IR.Exact_arity;
+                       fields = [ ("seen", IR.TInt); ("total", IR.TInt) ] }
+                 in
+                 let mkacc seen total =
+                   IR.EMakeRecord (acc_ty, [ seen; total ], sp)
+                 in
+                 let proj acc i = IR.EProject (IR.EVar (acc, sp), i, sp) in
+                 let zero = IR.EInt (Z.zero, sp) and one = IR.EInt (Z.one, sp) in
+                 let iacc = fresh "caoiacc" in
+                 let inner_body =
+                   IR.EIf
+                     (IR.EBinop
+                        (IR.Gte, proj iacc 0,
+                         IR.EInt (Z.of_int tlimit, sp), sp),
+                      IR.EVar (iacc, sp),
+                      mkacc
+                        (IR.EBinop (IR.Add, proj iacc 0, one, sp))
+                        (IR.EBinop (IR.Add, proj iacc 1, one, sp)), sp)
+                 in
+                 let inner_fold tok_map =
+                   IR.EMapFold
+                     ({ IR.map_fold_map = tok_map;
+                        IR.map_fold_acc_ty = acc_ty;
+                        IR.map_fold_acc_init = mkacc zero zero;
+                        IR.map_fold_acc = iacc;
+                        IR.map_fold_key = fresh "caotok";
+                        IR.map_fold_value = fresh "caoqty";
+                        IR.map_fold_body = inner_body }, sp)
+                 in
+                 let oacc = fresh "caoacc" and tokv = fresh "caotok" in
+                 let ires = fresh "caoires" in
+                 let outer_body =
+                   IR.EIf
+                     (IR.EBinop
+                        (IR.Gte, proj oacc 0,
+                         IR.EInt (Z.of_int plimit, sp), sp),
+                      IR.EVar (oacc, sp),
+                      IR.ELet
+                        (ires, acc_ty,
+                         inner_fold (IR.EVar (tokv, sp)),
+                         mkacc
+                           (IR.EBinop (IR.Add, proj oacc 0, one, sp))
+                           (IR.EBinop
+                              (IR.Add, proj oacc 1, proj ires 1, sp)), sp), sp)
+                 in
+                 let outer_fold =
+                   IR.EMapFold
+                     ({ IR.map_fold_map = outer_map;
+                        IR.map_fold_acc_ty = acc_ty;
+                        IR.map_fold_acc_init = mkacc zero zero;
+                        IR.map_fold_acc = oacc;
+                        IR.map_fold_key = fresh "caopol";
+                        IR.map_fold_value = tokv;
+                        IR.map_fold_body = outer_body }, sp)
+                 in
+                 let res = fresh "caores" in
+                 IR.ELet (res, acc_ty, outer_fold, proj res 1, sp)
+           in
+           let e =
+             with_option sp IR.TInt
+               (IR.EListAt (coll, IR.EInt (Z.of_int n, sp), sp))
+               IR.TOpaqueData
+               (Printf.sprintf "CBL-CIR: %s index out of range"
+                  (String.lowercase_ascii name))
+               (fun elem ->
+                 let value_data =
+                   if is_output then
+                     IR.ETxOutProj (IR.OutValueData, elem, sp)
+                   else
+                     IR.ETxInProj (IR.InTxOut IR.OutValueData, elem, sp)
+                 in
+                 count_outer
+                   (IR.EUnop (IR.DecodeData outer_ty, value_data, sp)))
+           in
+           { oexpr = e; oty = IR.TInt; oscale = 0 }
+       | _ ->
+           fallback loc
+             (Printf.sprintf "%s index must be an integer literal"
+                (String.lowercase_ascii name)))
+  | "COUNT-TX-REFERENCE-INPUTS-AT-SCRIPT" ->
+      need 1;
+      let h = List.nth vals 0 in
+      let e = fold_ledger sp IR.TxRefInputs IR.TOpaqueData (fun elem acc ->
+        let pays =
+          IR.ETxInProj
+            (IR.InTxOut (IR.OutPaysScript (as_bytes_expr sp h)),
+             IR.EVar (elem, sp), sp)
+        in
+        IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp)) in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
+  | "COUNT-TX-VOTES" ->
+      need 0;
+      { oexpr = IR.EListLen (IR.EMapKeys (IR.ETxVotes sp, sp), sp);
+        oty = IR.TInt; oscale = 0 }
+  | "GET-CURRENT-TIME" ->
+      need 0;
+      (* The return variable often has the same name as the field.
+         Only a resolved ledger field may supply this value. *)
+      let names = [ "CURRENT-TIME"; "SCR-CURRENT-TIME" ] in
+      (match List.find_opt (fun n ->
+           List.exists (fun (_, (d : data_description), _) -> same_name d.name n) (linkage_paths env.ctx)) names with
+       | Some name ->
+           let path, desc, _ = resolve_linkage env.ctx [name] loc in
+           fst (linkage_value ~qualified:true ~subs:[] env path desc loc)
+       | None -> fallback loc "get-current-time requires a CURRENT-TIME or SCR-CURRENT-TIME LINKAGE field")
   | "OWN-SCRIPT-CREDENTIAL" ->
       need 0;
       ic_require_own_identity_purpose env.ctx loc "own-script-credential";
@@ -4697,12 +4910,14 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       { oexpr = IR.ETernop (IR.VerifyEd25519, as_tbytes sp (List.nth vals 0),
                              as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
         oty = IR.TBool; oscale = 0 }
-  | "VERIFY-ECDSA-SECP256K1" | "VERIFY_ECDSA_SECP256K1" ->
+  | "VERIFY-ECDSA-SECP256K1" | "VERIFY_ECDSA_SECP256K1"
+  | "VERIFY-ECDSA-SECP256K1-SIGNATURE" ->
       need 3;
       { oexpr = IR.ETernop (IR.VerifyEcdsaSecp256k1, as_tbytes sp (List.nth vals 0),
                              as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
         oty = IR.TBool; oscale = 0 }
-  | "VERIFY-SCHNORR-SECP256K1" | "VERIFY_SCHNORR_SECP256K1" ->
+  | "VERIFY-SCHNORR-SECP256K1" | "VERIFY_SCHNORR_SECP256K1"
+  | "VERIFY-SCHNORR-SECP256K1-SIGNATURE" ->
       need 3;
       { oexpr = IR.ETernop (IR.VerifySchnorrSecp256k1, as_tbytes sp (List.nth vals 0),
                              as_tbytes sp (List.nth vals 1), as_tbytes sp (List.nth vals 2), sp);
@@ -9595,7 +9810,61 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
   match c.call_target with
-  | CallIdentifier _ -> fallback loc "CALL by identifier (dynamic target)"
+  | CallIdentifier id -> (
+      (* Evaluate the target once. A candidate can be inadmissible
+         for this argument list, but a source diagnostic or a failure
+         in the continuation must never turn into a runtime rejection. *)
+      let target = operand_value env (OpIdentifier id) loc in
+      let name_v = fresh "calltarget" in
+      let dispatch_names = Cabol_validation.Type_checker.canonical_call_names
+        @ ["blake2b"; "sha2_256"] in
+      (* Check each overload with closed, typed placeholders. The
+         actual arguments may refer to local SSA names whose scope is
+         only available to the validator after the joins are built. *)
+      let args = List.map (fun op ->
+          let v = operand_value env op loc in
+          { v with oexpr = IR.EReject (v.oty, "argument", sp) })
+          c.using_params in
+      let compatible name =
+        match upper name with
+        | "VALIDATE-TIME-AT-OR-BEFORE" | "VALIDATE-TIME-AT-OR-AFTER" ->
+            not (context_free env.ctx.prog)
+        | _ ->
+            let v = intrinsic_value ~operands:args env name c.using_params loc in
+            let probe =
+              { IR.prog_name = "dispatch"; purpose = None; script_params = [];
+                check_policy = IR.Strict_lengths; source_path = env.ctx.source_path;
+                fns = []; body = v.oexpr } in
+            (not (context_free env.ctx.prog)
+              || Cabol_backend.Cardano_ir_lower.needed_txinfo_fields probe = [])
+            && Result.is_ok (IR.typeof_expr probe [] v.oexpr)
+      in
+      let exception Rest of exn in
+      let continuation e =
+        try cont e with (Fallback _ | Cabol_cps.Transform_error.Error _) as exn -> raise (Rest exn)
+      in
+      let candidate name next =
+        let branch =
+          try if not (compatible name) then None else
+            Some (with_arr_cache_saved env (fun () ->
+            call_ss env result_ty {c with call_target = CallLiteral name}
+              loc continuation))
+          with
+          | Rest exn -> raise exn
+          | Cabol_cps.Transform_error.Error (Cabol_cps.Transform_error.InvalidCallUsage _) -> None
+          | Cabol_cps.Transform_error.Error (Cabol_cps.Transform_error.Located (_, msg))
+            when String.starts_with ~prefix:"Invalid CALL usage:" msg -> None
+          | Fallback _ -> None
+        in
+        match branch with
+        | None -> next
+        | Some body ->
+            IR.EIf (IR.EBinop (IR.Eq, IR.EVar (name_v, sp),
+                     IR.EBytes (Bytes.of_string name, sp), sp), body, next, sp)
+      in
+      let unknown = IR.EReject (result_ty, "Unknown or invalid CALL target: " ^ id, sp) in
+      IR.ELet (name_v, IR.TBytes, as_bytes_expr sp target,
+               List.fold_right candidate dispatch_names unknown, sp))
   | CallLiteral name -> (
       let up = upper name in
       if up = "VALIDATE-TIME-AT-OR-BEFORE" || up = "VALIDATE-TIME-AT-OR-AFTER" then begin
