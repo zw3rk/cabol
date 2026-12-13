@@ -171,6 +171,9 @@ and expr =
   | EValueQty of expr * expr * expr * span
   | EValueLovelace of expr * span
   | ERequire of expr * span
+  | EHalt of expr * span
+      (** Terminate with the operand value. Used by CABOL GOBACK RETURNING.
+          The expression has no normal successor, just like EReject. *)
   | EReject of ty * string * span
 
 and match_arm = {
@@ -347,7 +350,7 @@ let find_fn prog name = List.find_opt (fun f -> f.fn_name = name) prog.fns
 
 let span_of_expr = function
   | EInt (_, s) | EBytes (_, s) | EBool (_, s) | EUnit s | EVar (_, s)
-  | ELet (_, _, _, _, s) | ECall (_, _, s) | EUnop (_, _, s)
+  | ELet (_, _, _, _, s) | ECall (_, _, s) | EHalt (_, s) | EUnop (_, _, s)
   | EBinop (_, _, _, s) | ETernop (_, _, _, _, s) | EIf (_, _, _, s)
   | EMakeRecord (_, _, s) | EProject (_, _, s) | EMakeVariant (_, _, _, s)
   | EOwnTxOutRef s | EOwnScriptHash s | EDatum (_, s) | ERedeemer (_, s)
@@ -454,6 +457,7 @@ and infer cx e =
                     (span_of_expr a))
               decl.fn_params args;
           decl.fn_return)
+  | EHalt (a, _) -> ignore (infer cx a); TUnit
   | EUnop (op, a, sp) -> infer_unop cx op a sp
   | EBinop (op, a, b, sp) -> infer_binop cx op a b sp
   | ETernop (op, a, b, c, sp) -> infer_ternop cx op a b c sp
@@ -1473,7 +1477,7 @@ let calls_in_expr e =
     | ECall (f, args, _) ->
         acc := f :: !acc;
         List.iter go args
-    | EUnop (_, a, _) -> go a
+    | EHalt (a, _) | EUnop (_, a, _) -> go a
     | EBinop (_, a, b, _) -> go a; go b
     | ETernop (_, a, b, c, _) -> go a; go b; go c
     | EIf (c, t, f, _) -> go c; go t; go f
@@ -1567,7 +1571,7 @@ let binders_in_expr e =
           s.ft_arms
     | ELet (x, _, b, body, sp) -> add x sp; go b; go body
     | ECall (_, args, _) -> List.iter go args
-    | EUnop (_, a, _) -> go a
+    | EHalt (a, _) | EUnop (_, a, _) -> go a
     | EBinop (_, a, b, _) -> go a; go b
     | ETernop (_, a, b, c, _) -> go a; go b; go c
     | EIf (c, t, f, _) -> go c; go t; go f
@@ -1840,7 +1844,7 @@ let validate prog =
             gate [ SC.Proposing ] "EScriptInfoArg SIProposalIndex" sp)
     | ELet (_, _, b, body, _) -> legal allowed b; legal allowed body
     | ECall (_, args, _) -> List.iter (legal allowed) args
-    | EUnop (_, a, _) -> legal allowed a
+    | EHalt (a, _) | EUnop (_, a, _) -> legal allowed a
     | EBinop (_, a, b, _) -> legal allowed a; legal allowed b
     | ETernop (_, a, b, c, _) ->
         legal allowed a;

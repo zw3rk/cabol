@@ -432,7 +432,7 @@ let count_nodes pred (e : IR.expr) : int =
         ()
     | ELet (_, _, a, b, _) -> go a; go b
     | ECall (_, xs, _) -> List.iter go xs
-    | EUnop (_, a, _) | EProject (a, _, _) | EFence (_, a, _)
+    | EHalt (a, _) | EUnop (_, a, _) | EProject (a, _, _) | EFence (_, a, _)
     | ETxOutProj (_, a, _) | ETxInProj (_, a, _) | ERequire (a, _)
     | EListLen (a, _) | EDataKind (a, _) | EWithdrawOf (a, _) | ETxDatumLookup (a, _)
     | ETxRedeemerLookup (a, _) | EMapKeys (a, _) | EMapEntries (a, _) ->

@@ -235,7 +235,9 @@ class CirPrimTest(unittest.TestCase):
         probe = work / "choose.cabol"
         probe.write_text(CHOOSE_PROBE)
         out = work / "choose.uplc"
-        r = compile_cir(probe, out, "-O0")
+        # Exclude the preamble's kind guards so the exact count below
+        # measures only the two explicit calls in CHOOSE_PROBE.
+        r = compile_cir(probe, out, "-O0", "--unchecked=field-kinds", "--unchecked=fault-guards")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         text = out.read_text()
         self.assertIn("chooseData", text)

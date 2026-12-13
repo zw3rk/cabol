@@ -119,6 +119,12 @@ let rec ty_of_desc (d : data_description) : IR.ty * int =
   let scale = pic_scale pic in
   let base : IR.ty * int =
     match d.declared_type with
+    | _ when d.occurs_dynamic && d.subordinates = [] &&
+             d.usage <> Some Data &&
+             (d.declared_type = Some DtInteger || d.declared_type = Some DtByteString) ->
+        (match pic.pic_alpha with Some _ -> (IR.TBytes, 0) | None -> (IR.TInt, scale))
+    | None when d.occurs <> None && d.subordinates = [] &&
+                d.usage = None && d.picture = None -> (IR.TInt, 0)
     | Some DtInteger -> (IR.TInt, scale)
     | Some DtPosixTime -> (IR.TPosixTime, scale)
     | Some DtPosixTimeRange -> (IR.TOpaqueData, 0)
@@ -307,6 +313,10 @@ type env = {
   length_sources : (string * IR.expr) list;
   arr_cache : (string * (IR.expr * IR.ty * int)) list ref;
   ret_build : (env -> IR.expr) option;
+  (* Inside an EVALUATE MATCHING arm on the script-info item under
+     SCRIPT-PURPOSE. ANY: the arm's WHEN CONSTR tag guards the
+     purpose-specific CURRENT-* reads (legacy [in_scriptinfo_match]). *)
+  si_match : bool;
 }
 
 let find_ws ctx name =
@@ -835,6 +845,7 @@ let rec stmts_reads
 and stmt_reads (cond_names : (string * (string * string) list) list)
     (s : statement) : string list =
   match s with
+  | GobackStmt (Some op) -> operand_reads op
   | MoveStmt (src, ((OpArrayAccess _ | OpQualifiedArray _) as dst)) ->
       (* An element update reads the index and preserves the other cells. *)
       operand_reads src.node @ operand_reads dst
@@ -1926,6 +1937,47 @@ let convert_overlay (sp : IR.span) (e : IR.expr) (from_ty : IR.ty) (to_ty : IR.t
    (out-of-range rejects in [with_option]) and projection continues
    into it. Returns the expression and the subscripts not consumed
    (e.g. a subscript on the leaf's own OCCURS, applied by the caller). *)
+let fixed_occurs_check (sp : IR.span) (desc : data_description)
+    (ty : IR.ty) (e : IR.expr) : IR.expr =
+  (* A fixed OCCURS must decode every cell, including cells after
+     the subscript that the program reads. A typed UserList fold
+     runs the element decoder before each step. Count in that same
+     traversal and bind the projection once. *)
+  match desc.occurs, ty with
+  | Some (n, _), IR.TList et when not desc.occurs_dynamic ->
+      let xs = fresh "fixed" and acc = fresh "count" in
+      let cells = IR.EVar (xs, sp) in
+      let cell = fresh "cell" in
+      (* Each record in a group table has its own wire schema, even
+         when the user reads just one field of one element. *)
+      let rec check_record value ty next =
+        match ty with
+        | IR.TRecord { fields; _ } ->
+            List.fold_right (fun (index, (_, field_ty)) inner ->
+              let v = fresh "component" in
+              IR.ELet (v, field_ty, IR.EProject (value, index, sp),
+                check_record (IR.EVar (v, sp)) field_ty inner, sp))
+              (List.mapi (fun i field -> i, field) fields) next
+        | _ -> next
+      in
+      let count =
+        IR.EFold
+          ({ IR.fold_coll = IR.UserList cells; IR.fold_acc_ty = IR.TInt;
+             IR.fold_acc_init = IR.EInt (Z.zero, sp);
+             IR.fold_acc = acc; IR.fold_elem = cell;
+             IR.fold_index = fresh "index"; IR.fold_pred = None;
+             IR.fold_body = check_record (IR.EVar (cell, sp)) et
+               (IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp)) },
+           sp)
+      in
+      IR.ELet
+        (xs, ty, e,
+         IR.EIf
+           (IR.EBinop (IR.Eq, count, IR.EInt (Z.of_int n, sp), sp),
+            cells, IR.EReject (ty, "CBL-CIR: fixed OCCURS count mismatch", sp), sp),
+         sp)
+  | _ -> e
+
 let rec project_expr (sp : IR.span) (base_ty : IR.ty)
     (base_desc : data_description option) (rel : string list)
     (result_ty : IR.ty) (loc : Ast.loc) (subs : IR.expr list) (e : IR.expr) :
@@ -1974,6 +2026,9 @@ let rec project_expr (sp : IR.span) (base_ty : IR.ty)
           in
           (e2, !rem)
       | IR.TList et -> (
+          let e = match base_desc with
+            | Some d -> fixed_occurs_check sp d base_ty e
+            | None -> e in
           match subs with
           | [] -> fallback loc "field projection through a list"
           | k :: tl ->
@@ -2231,34 +2286,6 @@ let mint_flattened_leaf (sp : IR.span) (loc : Ast.loc) (k : IR.expr)
        IR.EReject (leaf_ty, "CBL-CIR: minted asset index out of range", sp),
        sp),
      sp)
-
-let fixed_occurs_check (sp : IR.span) (desc : data_description)
-    (ty : IR.ty) (e : IR.expr) : IR.expr =
-  (* A fixed OCCURS must decode every cell, including cells after
-     the subscript that the program reads. A typed UserList fold
-     runs the element decoder before each step. Count in that same
-     traversal and bind the projection once. *)
-  match desc.occurs, ty with
-  | Some (n, _), IR.TList _ when not desc.occurs_dynamic ->
-      let xs = fresh "fixed" and acc = fresh "count" in
-      let cells = IR.EVar (xs, sp) in
-      let count =
-        IR.EFold
-          ({ IR.fold_coll = IR.UserList cells; IR.fold_acc_ty = IR.TInt;
-             IR.fold_acc_init = IR.EInt (Z.zero, sp);
-             IR.fold_acc = acc; IR.fold_elem = fresh "cell";
-             IR.fold_index = fresh "index"; IR.fold_pred = None;
-             IR.fold_body =
-               IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp) },
-           sp)
-      in
-      IR.ELet
-        (xs, ty, e,
-         IR.EIf
-           (IR.EBinop (IR.Eq, count, IR.EInt (Z.of_int n, sp), sp),
-            cells, IR.EReject (ty, "CBL-CIR: fixed OCCURS count mismatch", sp), sp),
-         sp)
-  | _ -> e
 
 (* Deep TxInfo read: [rel] has at least two segments below the role.
    Returns [None] when no authentic traversal applies (the caller then
@@ -2644,6 +2671,126 @@ let select_value (ctx : ctx) (name : string) (sp : IR.span) (loc : Ast.loc) : ov
   | Some _ -> fallback loc (Printf.sprintf "SELECT %s kind not yet lowered" name)
   | None -> fallback loc (Printf.sprintf "SELECT %s not declared" name)
 
+(* ------------------------------------------------------------------ *)
+(* Purpose gates for the ScriptInfo identity names and the            *)
+(* own-script / rewarding CALL forms. Mirrors the legacy CPS law    *)
+(* ([require_scriptinfo_name_purpose], [ic_require_own_identity_     *)
+(* purpose], [xr_require_rewarding]): identity is context-derived    *)
+(* only (FAM-2), so a wrong-purpose read is a located compile-time   *)
+(* reject naming the owning purpose, never a substitution. Checks    *)
+(* are typed on the declared [script_purpose]; [Any_purpose] and     *)
+(* [No_context] lower as SPENDING except inside a MATCHING dispatch  *)
+(* arm on the script-info item, where the arm tag guards the read.   *)
+(* ------------------------------------------------------------------ *)
+
+let purpose_spelling : script_purpose -> string = function
+  | Spending -> "SPENDING"
+  | Minting -> "MINTING"
+  | Certifying -> "CERTIFYING"
+  | Rewarding -> "REWARDING"
+  | Voting -> "VOTING"
+  | Proposing -> "PROPOSING"
+
+let purpose_spelling_title : script_purpose -> string = function
+  | Spending -> "Spending"
+  | Minting -> "Minting"
+  | Certifying -> "Certifying"
+  | Rewarding -> "Rewarding"
+  | Voting -> "Voting"
+  | Proposing -> "Proposing"
+
+let lowering_purpose (ctx : ctx) : script_purpose =
+  match ctx.prog.identification.node.script_purpose with
+  | Named p -> p
+  | No_context | Any_purpose -> Spending
+
+(* Canonical CURRENT-* spelling, owning purpose, short description. *)
+let scriptinfo_name_purposes : (string * script_purpose * string) list =
+  [ ("CURRENT-POLICY-ID", Minting, "policy id");
+    ("CURRENT-SPENDING-UTXO", Spending, "spent UTXO reference");
+    ("CURRENT-STAKE-CRED", Rewarding, "stake credential");
+    ("CURRENT-STAKE-CREDENTIAL", Rewarding, "stake credential");
+    ("CURRENT-CERTIFICATE", Certifying, "governed certificate");
+    ("CURRENT-CERT-INDEX", Certifying, "certificate index");
+    ("CURRENT-VOTER", Voting, "voter");
+    ("CURRENT-PROPOSAL", Proposing, "governance proposal");
+    ("CURRENT-PROPOSAL-INDEX", Proposing, "proposal index") ]
+
+let require_scriptinfo_name_purpose (env : env) (name : string)
+    (loc : Ast.loc) : unit =
+  let want = upper name in
+  match
+    List.find_map
+      (fun (n, owner, desc) ->
+         if want = n then Some (owner, desc) else None)
+      scriptinfo_name_purposes
+  with
+  | None -> ()
+  | Some (owner, desc) -> (
+      let ctx = env.ctx in
+      match ctx.prog.identification.node.script_purpose with
+      | Named _ when owner = lowering_purpose ctx -> ()
+      | Named _ ->
+          fallback loc
+            (Printf.sprintf
+               "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+                ScriptInfo); %s ScriptInfo carries no %s"
+               want (purpose_spelling owner) desc
+               (purpose_spelling_title owner)
+               (purpose_spelling (lowering_purpose ctx))
+               desc)
+      | No_context when ctx.pieces.context = None ->
+          fallback loc
+            (Printf.sprintf
+               "%s is a purpose-specific ScriptInfo name, but this program \
+                declares no SCRIPT-PURPOSE and no LINKAGE context (R1), so \
+                it cannot read the script info."
+               want)
+      | No_context when owner = Spending -> ()
+      | No_context ->
+          fallback loc
+            (Printf.sprintf
+               "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+                ScriptInfo); Spending ScriptInfo carries no %s"
+               want (purpose_spelling owner) desc
+               (purpose_spelling_title owner)
+               desc)
+      | Any_purpose when env.si_match -> ()
+      | Any_purpose ->
+          fallback loc
+            (Printf.sprintf
+               "%s requires SCRIPT-PURPOSE. %s. (the %s exists only in %s \
+                ScriptInfo); under SCRIPT-PURPOSE. ANY. a purpose-specific \
+                name is allowed only inside an EVALUATE MATCHING \
+                <script-info item> WHEN CONSTR arm."
+               want (purpose_spelling owner) desc
+               (purpose_spelling_title owner)))
+
+let ic_require_own_identity_purpose (ctx : ctx) (loc : Ast.loc)
+    (form_name : string) : unit =
+  let purpose = lowering_purpose ctx in
+  match purpose with
+  | Spending | Minting | Rewarding -> ()
+  | Certifying | Voting | Proposing ->
+      fallback loc
+        (Printf.sprintf
+           "%s requires a purpose whose ScriptInfo carries the running \
+            script's own credential (SPENDING, MINTING or REWARDING); \
+            %s ScriptInfo carries no own credential"
+           form_name (purpose_spelling purpose))
+
+let xr_require_rewarding (ctx : ctx) (loc : Ast.loc) (form_name : string) :
+    unit =
+  match lowering_purpose ctx with
+  | Rewarding -> ()
+  | other ->
+      fallback loc
+        (Printf.sprintf
+           "%s requires SCRIPT-PURPOSE. REWARDING. (the stake credential \
+            exists only in Rewarding ScriptInfo); %s ScriptInfo carries \
+            no reward credential"
+           form_name (purpose_spelling other))
+
 let ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
   let ctx = env.ctx in
   let sp = sp_of loc in
@@ -2661,6 +2808,7 @@ let ident_value (env : env) (name : string) (loc : Ast.loc) : oval =
            | None ->
                fallback loc (Printf.sprintf "REDEFINES base %s has no current value" base_leaf.wname))
       | None -> (
+          require_scriptinfo_name_purpose env name loc;
           if List.exists (fun (n, _) -> same_name n name) ctx.prog.script_parameters then
             { oexpr = IR.EVar (name, sp); oty = param_ty ctx name; oscale = 0 }
           else if up = "TRUE" then
@@ -2925,13 +3073,78 @@ let fold_ledger_pred (sp : IR.span) (coll : IR.collection)
               IR.fold_index = idxv; IR.fold_pred = Some (pred_fn elem);
               IR.fold_body = body_fn elem acc }, sp)
 
-let with_own_script_hash (sp : IR.span) (cont : string -> IR.expr) : IR.expr =
-  (* Resolve the own script hash (which searches the inputs for the
-     own TxOutRef and fails closed when absent) outside any ledger
-     fold, so the check happens even when the folded collection is
-     empty and the fold body would otherwise never evaluate it. *)
+(* The running validator's own script hash, derived from the context
+   per purpose (legacy [own_script_hash_data_lookup]): SPENDING
+   searches the inputs for the own TxOutRef; MINTING is the currency
+   symbol itself ([EScriptSubject]); REWARDING is the payload of the
+   ScriptInfo stake credential, validated to be a ScriptCredential
+   (a PubKeyHash or malformed shape fails closed, never substitutes).
+   Callers gate Certifying/Voting/Proposing with
+   [ic_require_own_identity_purpose] first; ANY/No_context lower as
+   SPENDING, exactly as legacy [lowering_purpose]. *)
+let own_script_hash_oval (ctx : ctx) (sp : IR.span) : oval =
+  match lowering_purpose ctx with
+  | Minting ->
+      { oexpr = IR.EUnop (IR.UnBData, IR.EScriptSubject sp, sp);
+        oty = IR.THash28; oscale = 0 }
+  | Rewarding ->
+      let cv = fresh "owncred" in
+      let fields =
+        IR.EUnop (IR.UnConstrFields, IR.EVar (cv, sp), sp)
+      in
+      let payload =
+        nth_list sp fields (IR.EInt (Z.zero, sp)) IR.TOpaqueData
+          IR.TOpaqueData "CBL-CIR: own credential field out of range"
+      in
+      let e =
+        IR.ELet (cv, IR.TOpaqueData, IR.EScriptInfoArg (IR.SIRewardCred, sp),
+          IR.EIf
+            (IR.EBinop (IR.Eq,
+                        IR.EUnop (IR.UnConstrTag, IR.EVar (cv, sp), sp),
+                        IR.EInt (Z.one, sp), sp),
+             IR.EUnop (IR.UnBData, payload, sp),
+             IR.EReject
+               (IR.THash28,
+                "I-C: the running validator's own credential is not a \
+                 ScriptCredential (fail-closed)", sp),
+             sp), sp)
+      in
+      { oexpr = e; oty = IR.THash28; oscale = 0 }
+  | Spending | Certifying | Voting | Proposing ->
+      { oexpr = IR.EOwnScriptHash sp; oty = IR.THash28; oscale = 0 }
+
+(* The running validator's own Credential Data ([Constr 0 [B pkh]] /
+   [Constr 1 [B script-hash]]): SPENDING wraps the own script hash as
+   a ScriptCredential; MINTING wraps the currency symbol; REWARDING
+   is the ScriptInfo stake credential itself. *)
+let own_script_credential_oval (ctx : ctx) (sp : IR.span) : oval =
+  match lowering_purpose ctx with
+  | Minting ->
+      let fields =
+        IR.EListCons (IR.EScriptSubject sp,
+                      IR.EListNil (IR.TOpaqueData, sp), sp)
+      in
+      { oexpr = IR.EBinop (IR.ConstrData, IR.EInt (Z.one, sp), fields, sp);
+        oty = IR.TOpaqueData; oscale = 0 }
+  | Rewarding ->
+      { oexpr = IR.EScriptInfoArg (IR.SIRewardCred, sp);
+        oty = IR.TOpaqueData; oscale = 0 }
+  | Spending | Certifying | Voting | Proposing ->
+      let fields =
+        IR.EListCons (IR.EUnop (IR.BData, IR.EOwnScriptHash sp, sp),
+                      IR.EListNil (IR.TOpaqueData, sp), sp)
+      in
+      { oexpr = IR.EBinop (IR.ConstrData, IR.EInt (Z.one, sp), fields, sp);
+        oty = IR.TOpaqueData; oscale = 0 }
+
+let with_own_script_hash (ctx : ctx) (sp : IR.span)
+    (cont : string -> IR.expr) : IR.expr =
+  (* Resolve the own script hash outside any ledger fold, so the
+     check happens even when the folded collection is empty and the
+     fold body would otherwise never evaluate it. *)
   let own = fresh "ownhash" in
-  IR.ELet (own, IR.THash28, IR.EOwnScriptHash sp, cont own, sp)
+  let h = own_script_hash_oval ctx sp in
+  IR.ELet (own, h.oty, h.oexpr, cont own, sp)
 
 let coerce_bytes_to (sp : IR.span) (e : IR.expr) (from_ty : IR.ty)
     (target_ty : IR.ty) : IR.expr =
@@ -3713,8 +3926,9 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "VALUE-PAID-TO-OWN-SCRIPT" ->
       need 2;
+      ic_require_own_identity_purpose env.ctx loc "value-paid-to-own-script";
       let pol = List.nth vals 0 and nm = List.nth vals 1 in
-      let e = with_own_script_hash sp (fun own ->
+      let e = with_own_script_hash env.ctx sp (fun own ->
         fold_ledger_pred sp IR.TxOutputs
           (fun elem -> IR.ETxOutProj (IR.OutPaysScript (IR.EVar (own, sp)), IR.EVar (elem, sp), sp))
           (fun elem acc ->
@@ -3764,12 +3978,71 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "OWN-SCRIPT-CREDENTIAL" ->
       need 0;
-      let fields = IR.EListCons (IR.EUnop (IR.BData, IR.EOwnScriptHash sp, sp), IR.EListNil (IR.TOpaqueData, sp), sp) in
-      { oexpr = IR.EBinop (IR.ConstrData, IR.EInt (Z.one, sp), fields, sp);
-        oty = IR.TOpaqueData; oscale = 0 }
+      ic_require_own_identity_purpose env.ctx loc "own-script-credential";
+      own_script_credential_oval env.ctx sp
   | "OWN-SCRIPT-HASH" ->
       need 0;
-      { oexpr = IR.EOwnScriptHash sp; oty = IR.THash28; oscale = 0 }
+      ic_require_own_identity_purpose env.ctx loc "own-script-hash";
+      own_script_hash_oval env.ctx sp
+  | "REWARD-CREDENTIAL" ->
+      need 0;
+      xr_require_rewarding env.ctx loc "reward-credential";
+      { oexpr = IR.EScriptInfoArg (IR.SIRewardCred, sp);
+        oty = IR.TOpaqueData; oscale = 0 }
+  | "COUNT-TX-WITHDRAWALS" ->
+      need 0;
+      { oexpr =
+          IR.EListLen (IR.EMapKeys (IR.ETxWithdrawals sp, sp), sp);
+        oty = IR.TInt; oscale = 0 }
+  | "COUNT-TX-WITHDRAWALS-AT-CREDENTIAL"
+  | "WITHDRAWAL-LOVELACE-AT-CREDENTIAL" ->
+      need 1;
+      let cred_d = data_of_oval (List.nth vals 0) sp in
+      let acc = fresh "wdracc" in
+      let keyv = fresh "wdrc_key" and valv = fresh "wdrc_val" in
+      let matched =
+        IR.EBinop (IR.Eq, IR.EVar (keyv, sp), cred_d, sp)
+      in
+      let delta =
+        if upper name = "COUNT-TX-WITHDRAWALS-AT-CREDENTIAL" then
+          IR.EInt (Z.one, sp)
+        else IR.EVar (valv, sp)
+      in
+      let zero = IR.EInt (Z.zero, sp) in
+      let body =
+        IR.EIf (matched,
+                IR.EBinop (IR.Add, IR.EVar (acc, sp), delta, sp),
+                IR.EVar (acc, sp), sp)
+      in
+      let e =
+        IR.EMapFold
+          ({ IR.map_fold_map = IR.ETxWithdrawals sp;
+             IR.map_fold_acc_ty = IR.TInt;
+             IR.map_fold_acc_init = zero;
+             IR.map_fold_acc = acc;
+             IR.map_fold_key = keyv;
+             IR.map_fold_value = valv;
+             IR.map_fold_body = body }, sp)
+      in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
+  | "SUM-WITHDRAWAL-LOVELACE" ->
+      need 0;
+      let acc = fresh "wdrsacc" in
+      let keyv = fresh "wdrs_key" and valv = fresh "wdrs_val" in
+      let body =
+        IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EVar (valv, sp), sp)
+      in
+      let e =
+        IR.EMapFold
+          ({ IR.map_fold_map = IR.ETxWithdrawals sp;
+             IR.map_fold_acc_ty = IR.TInt;
+             IR.map_fold_acc_init = IR.EInt (Z.zero, sp);
+             IR.map_fold_acc = acc;
+             IR.map_fold_key = keyv;
+             IR.map_fold_value = valv;
+             IR.map_fold_body = body }, sp)
+      in
+      { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "SCRIPT-CREDENTIAL-EQUALS" ->
       need 2;
       { oexpr = IR.EBinop (IR.Eq, data_of_oval (List.nth vals 0) sp, data_of_oval (List.nth vals 1) sp, sp);
@@ -3792,7 +4065,9 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
       { oexpr = e; oty = IR.TInt; oscale = 0 }
   | "COUNT-TX-OUTPUTS-AT-OWN-SCRIPT" ->
       need 0;
-      let e = with_own_script_hash sp (fun own ->
+      ic_require_own_identity_purpose env.ctx loc
+        "count-tx-outputs-at-own-script";
+      let e = with_own_script_hash env.ctx sp (fun own ->
         fold_ledger sp IR.TxOutputs IR.TOpaqueData (fun elem acc ->
           let pays = IR.ETxOutProj (IR.OutPaysScript (IR.EVar (own, sp)), IR.EVar (elem, sp), sp) in
           IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp))) in
@@ -3992,8 +4267,17 @@ and intrinsic_value (env : env) (name : string) (args : operand list)
            { oexpr = e; oty = IR.TInt; oscale = 0 }
        | _ -> fallback loc "value-of-output-asset index must be an integer literal")
   | "COUNT-TX-INPUTS-AT-OWN-ADDRESS" ->
+      (match lowering_purpose env.ctx with
+       | Spending -> ()
+       | other ->
+           fallback loc
+             (Printf.sprintf
+                "count-tx-inputs-at-own-address requires SCRIPT-PURPOSE. \
+                 SPENDING. (the own address resolves from the spent \
+                 input); %s ScriptInfo carries no spending outref"
+                (purpose_spelling other)));
       need 0;
-      let e = with_own_script_hash sp (fun own ->
+      let e = with_own_script_hash env.ctx sp (fun own ->
         fold_ledger sp IR.TxInputs IR.TOpaqueData (fun elem acc ->
           let pays = IR.ETxInProj (IR.InTxOut (IR.OutPaysScript (IR.EVar (own, sp))), IR.EVar (elem, sp), sp) in
           IR.EIf (pays, IR.EBinop (IR.Add, IR.EVar (acc, sp), IR.EInt (Z.one, sp), sp), IR.EVar (acc, sp), sp))) in
@@ -5490,6 +5774,171 @@ let cmp_op (op : comparison_op) : IR.binop =
   | Equal -> IR.Eq | NotEqual -> IR.Neq | LessThan -> IR.Lt
   | NotLessThan -> IR.Gte | GreaterThan -> IR.Gt | NotGreaterThan -> IR.Lte
 
+(* IS [NOT] OMITTED (CBL-33 boundary (a)): the optional-datum presence
+   probe, mirroring the legacy CPS checker
+   [Transform_expr.transform_omitted_probe] exactly. Malformed shapes
+   raise the legacy [Transform_error] classes — located at the IF for a
+   declared-but-wrong shape, [UndefinedCondition] when the name
+   resolves to no LINKAGE field — and the CLI integration catches them.
+   A target declaring its own 88-level condition named OMITTED never
+   reaches here (see [cond_name_value]). *)
+
+let omitted_probe_expr (sp : IR.span) (e : IR.expr) (ty : IR.ty) : IR.expr =
+  match ty with
+  | IR.TOption { some_tag; none_tag; elem } ->
+      let v = fresh "omit_present" in
+      IR.EMatchVariant
+        ( e,
+          [ { IR.arm_tag = some_tag;
+              IR.binders = [ (v, elem) ];
+              IR.arm_body = IR.EBool (false, sp) };
+            { IR.arm_tag = none_tag;
+              IR.binders = [];
+              IR.arm_body = IR.EBool (true, sp) } ],
+          sp )
+  | _ ->
+      (* A plain DATA field: the legacy probe reads its Constr tag
+         (Nothing-like tag 1 answers omitted). *)
+      IR.EBinop
+        ( IR.Eq,
+          IR.EUnop (IR.UnConstrTag, encode_data e ty sp, sp),
+          IR.EInt (Z.one, sp),
+          sp )
+
+(* Project [rel] from [e] answering the target's presence: an absent
+   optional ancestor answers omitted instead of rejecting, so the probe
+   never unwraps a Maybe the program is only asking about. *)
+let rec omitted_project (sp : IR.span) (loc : Ast.loc) (e : IR.expr)
+    (ty : IR.ty) (rel : string list) : IR.expr =
+  match rel with
+  | [] -> omitted_probe_expr sp e ty
+  | seg :: rest -> (
+      match ty with
+      | IR.TOption { some_tag; none_tag; elem } ->
+          let v = fresh "omit_inner" in
+          IR.EMatchVariant
+            ( e,
+              [ { IR.arm_tag = some_tag;
+                  IR.binders = [ (v, elem) ];
+                  IR.arm_body =
+                    omitted_project sp loc (IR.EVar (v, sp)) elem rest };
+                { IR.arm_tag = none_tag;
+                  IR.binders = [];
+                  IR.arm_body = IR.EBool (true, sp) } ],
+              sp )
+      | IR.TRecord { fields; _ } ->
+          let rec find i = function
+            | [] ->
+                fallback loc
+                  (Printf.sprintf "IS OMITTED field %s not in record type" seg)
+            | (n, t) :: tl ->
+                if same_name n seg then (i, t) else find (i + 1) tl
+          in
+          let idx, fty = find 0 fields in
+          omitted_project sp loc (IR.EProject (e, idx, sp)) fty rest
+      | _ ->
+          fallback loc
+            (Printf.sprintf "IS OMITTED field %s projected from non-record" seg))
+
+let omitted_probe (env : env) (field : string) (loc : Ast.loc) : IR.expr =
+  let ctx = env.ctx in
+  let sp = sp_of loc in
+  let refuse msg =
+    Cabol_cps.Transform_error.raise_located (Some loc) msg
+  in
+  let undefined () =
+    Cabol_cps.Transform_error.raise
+      (Cabol_cps.Transform_error.UndefinedCondition (field, "OMITTED"))
+  in
+  let is_piece nm =
+    match nm with Some n -> same_name n field | None -> false
+  in
+  if is_piece ctx.pieces.txinfo then
+    refuse
+      (Printf.sprintf
+         "IS [NOT] OMITTED tests the optional presence of a datum \
+          field; '%s' is the script context's tx-info argument, \
+          which is always present and carries no optional wrapper"
+         field)
+  else if is_piece ctx.pieces.redeemer then
+    refuse
+      (Printf.sprintf
+         "IS [NOT] OMITTED tests the optional presence of a datum \
+          field; '%s' is the script context's redeemer argument, \
+          which is always present and carries no optional wrapper"
+         field)
+  else if is_piece ctx.pieces.datum then
+    if optional_datum ctx then
+      (* The Maybe wrapper itself: Just answers not-omitted whatever
+         the payload's own tag, Nothing answers omitted. *)
+      omitted_probe_expr sp (bound_payload env sp) (purpose_payload_ty ctx)
+    else
+      (* A required payload is preamble-enforced present: constant
+         NOT-omitted, as in the legacy lowering. *)
+      IR.EBool (false, sp)
+  else if
+    is_piece ctx.pieces.context
+    || is_piece ctx.pieces.script_info
+    || List.exists
+         (fun (rn, _, _) -> same_name rn field)
+         ctx.prog.data.node.linkage_records
+  then
+    refuse
+      (Printf.sprintf
+         "IS [NOT] OMITTED tests the optional presence of a datum \
+          field; '%s' is the script-argument record %s itself and \
+          is always present"
+         field
+         (Option.value ~default:field ctx.pieces.context))
+  else
+    match
+      List.filter
+        (fun (p, _, _) -> same_name (List.hd (List.rev p)) field)
+        (linkage_paths ctx)
+    with
+    | [] -> undefined ()
+    | (path, (desc : data_description), _) :: _ ->
+        if desc.occurs <> None then
+          refuse
+            (Printf.sprintf
+               "IS [NOT] OMITTED requires a plain optional datum \
+                field; '%s' is declared OCCURS (a list, not an \
+                optional datum)"
+               field)
+        else if desc.map_of <> None then
+          refuse
+            (Printf.sprintf
+               "IS [NOT] OMITTED requires a plain optional datum \
+                field; '%s' is declared MAP-OF (a map, not an \
+                optional datum)"
+               field)
+        else if desc.usage <> Some Data then
+          refuse
+            (Printf.sprintf
+               "IS [NOT] OMITTED requires a USAGE DATA (optional \
+                datum) field; '%s' declares a different usage"
+               field)
+        else (
+          match seg_index path ctx.pieces.datum with
+          | Some i ->
+              let rel = drop_n (i + 1) path in
+              if optional_datum ctx then
+                omitted_project sp loc (bound_payload env sp)
+                  (purpose_payload_ty ctx) rel
+              else
+                let unwrapped =
+                  match env.datum_rec with
+                  | Some r -> IR.EVar (r, sp)
+                  | None -> bound_payload env sp
+                in
+                let base =
+                  logical_payload sp ctx.datum_shape_ty ctx.datum_ty unwrapped
+                in
+                omitted_project sp loc base ctx.datum_ty rel
+          | None ->
+              let v = ident_value env field loc in
+              omitted_probe_expr sp v.oexpr v.oty)
+
 let rec cond_value (env : env) (c : condition node) : IR.expr =
   let loc = c.loc in
   let sp = sp_of loc in
@@ -5593,15 +6042,19 @@ and mem_value (env : env) (list_v : oval) (item_v : oval) (loc : Ast.loc) :
 and cond_name_value (env : env) (field : string) (qual : string option)
     (cn : string) (loc : Ast.loc) : IR.expr =
   let sp = sp_of loc in
-  if upper cn = "OMITTED" then begin
-    match env.ctx.pieces.datum with
-    | Some dn when same_name field dn && optional_datum env.ctx ->
-        IR.EMatchVariant (bound_payload env sp,
-          [ { IR.arm_tag = 0; binders = [ (fresh "present", env.ctx.datum_shape_ty) ];
-              arm_body = IR.EBool (false, sp) };
-            { IR.arm_tag = 1; binders = []; arm_body = IR.EBool (true, sp) } ], sp)
-    | _ -> fallback loc "IS OMITTED on a non-datum name"
-  end else
+  (* Per-variable dispatch, as in the legacy checker: a target that
+     declares its own 88-level condition named OMITTED keeps the
+     condition-name comparison below; the omission probe only captures
+     targets with no such declaration. *)
+  let var_declares_omitted =
+    match List.assoc_opt (upper field) env.ctx.cond_names with
+    | Some conds ->
+        List.exists (fun (n, _) -> same_name n "OMITTED") conds
+    | None -> false
+  in
+  if upper cn = "OMITTED" && field <> "" && not var_declares_omitted then
+    omitted_probe env field loc
+  else
     (* A bare 88-level condition (`WHEN <cond>`, `IF <cond>`) carries
        no field name: the parser spells it [CondIdentifier (cond, "")].
        Resolve the owning field from the condition-name table; an
@@ -6609,6 +7062,8 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
       IR.EReject (result_ty, (match msg with Some m -> m | None -> "REJECT"), sp)
   | RejectTransactionStmt r ->
       IR.EReject (result_ty, r.reject_code, sp)
+  | GobackStmt (Some op) when not env.in_fn && result_ty = IR.TUnit ->
+      IR.EHalt ((operand_value env op loc).oexpr, sp)
   | GobackStmt _ ->
       (* Legacy [THalt]: GOBACK halts the whole validator successfully
          wherever it executes above the top-level sequence as well as
@@ -6906,6 +7361,19 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
     (loc : Ast.loc) (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
   let scrut = qualified_ident_value env scrutinee loc in
+  (* Under SCRIPT-PURPOSE. ANY, an EVALUATE MATCHING on the
+     script-info item guards its arms: purpose-specific CURRENT-*
+     reads inside a WHEN CONSTR arm are allowed (the arm tag already
+     validated the purpose), while WHEN OTHER keeps the caller's
+     context and refuses them. *)
+  let si_arm =
+    match env.ctx.prog.identification.node.script_purpose with
+    | Any_purpose -> (
+        match env.ctx.pieces.script_info with
+        | Some si -> same_name scrutinee si
+        | None -> false)
+    | _ -> false
+  in
   let all_stmts =
     List.concat_map (fun a -> a.arm_stmts) arms
     @ (match when_other with Some o -> o | None -> [])
@@ -6995,6 +7463,9 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
                        | None -> vals_set e bind (IR.EVar (bn, sp), bt, 0))
                      base_env a.arm_binds binder_names
                  in
+                 let env1 =
+                   if si_arm then { env1 with si_match = true } else env1
+                 in
                  let arm_body =
                    if restructure_m && outcome_a <> OFall then
                      with_arr_cache_saved env
@@ -7056,6 +7527,9 @@ and evaluate_matching_ss (env : env) (result_ty : IR.ty) (scrutinee : identifier
                else env_b
              in
              let env1 = binds_env base_env a in
+             let env1 =
+               if si_arm then { env1 with si_match = true } else env1
+             in
              let arm_e =
                if restructure_m && outcome_a <> OFall then
                  with_arr_cache_saved env
@@ -7662,6 +8136,15 @@ and call_ss (env : env) (result_ty : IR.ty) (c : call_stmt) (loc : Ast.loc)
             (Printf.sprintf "%s requires a RETURNING variable" name);
         let v = intrinsic_value env name c.using_params loc in
         match c.returning with
+        | Some dest
+          when (up = "OWN-SCRIPT-CREDENTIAL" || up = "REWARD-CREDENTIAL")
+               && find_ws env.ctx dest <> None ->
+            (* Data-bound results (legacy [mark_data_bound]): the
+               RETURNING variable holds the raw Credential Data, so
+               later reads feed Data consumers (credential equality,
+               withdrawal-at-credential) without a bytes re-wrap that
+               would fault on a Constr payload. *)
+            bind_or_inline env dest IR.TOpaqueData 0 v.oexpr sp cont
         | Some dest -> assign_ss env (OpIdentifier dest) v loc cont
         | None ->
             let dv = fresh "callret" in
@@ -7708,7 +8191,7 @@ let rec default_for_ty (sp : IR.span) (ty : IR.ty) (loc : Ast.loc) : IR.expr =
 
 let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
   let dummy_env =
-    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; ref_vars = []; datum_var = None; datum_rec = None; entry_datum = None; redeemer_var = None; length_sources = []; arr_cache = ref []; ret_build = None }
+    { ctx; vals = []; in_fn = false; para = None; at_top = false; tail_ok = false; exit_ok = false; inline_stack = []; live_after = []; ref_vars = []; datum_var = None; datum_rec = None; entry_datum = None; redeemer_var = None; length_sources = []; arr_cache = ref []; ret_build = None; si_match = false }
   in
   let rec find_value2 (entries : data_entry node list) =
     match entries with
@@ -7961,7 +8444,15 @@ let lower_unlocked ?(source_path = "") (prog : program) :
       | { node = IfStmt { condition = { node = CondIdentifier (cn, field); loc };
                           then_stmts = [{ node = RejectStmt msg; loc = rloc }];
                           else_stmts = None; _ }; _ } :: rest, Some dn
-        when upper cn = "OMITTED" && same_name dn field && optional_datum ctx ->
+        when
+          upper cn = "OMITTED"
+          && same_name dn field
+          && optional_datum ctx
+          && not
+               (match List.assoc_opt (upper field) ctx.cond_names with
+                | Some cs ->
+                    List.exists (fun (n, _) -> same_name n "OMITTED") cs
+                | None -> false) ->
           Some (sp_of loc, sp_of rloc, Option.value ~default:"REJECT" msg, rest)
       | _ -> None
     in
@@ -8010,7 +8501,7 @@ let lower_unlocked ?(source_path = "") (prog : program) :
               datum_rec; entry_datum;
               redeemer_var = (if use_redeemer then Some redeemer_name else None);
               length_sources = []; arr_cache = ref [];
-              ret_build = Some (fun e -> build_join e mods sp0) }
+              ret_build = Some (fun e -> build_join e mods sp0); si_match = false }
           in
           let body0 =
             wrap_ref_inputs env0 (ref_inputs_read ctx para_reads) dummy_loc
@@ -8130,7 +8621,7 @@ let lower_unlocked ?(source_path = "") (prog : program) :
           datum_rec = None; entry_datum = None;
           redeemer_var = (if use_redeemer then Some redeemer_name else None);
           length_sources = []; arr_cache = ref [];
-          ret_build = None }
+          ret_build = None; si_match = false }
       in
       let run env ss = stmts_ss env IR.TUnit ss (fun _ -> IR.EUnit sp0) in
       let main_e =

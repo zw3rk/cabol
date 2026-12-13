@@ -428,6 +428,9 @@ and expr =
       (** [EValueLovelace (value, _)]: lovelace (empty policy/token) in
           an arbitrary [Value] map; missing = 0. *)
   | ERequire of expr * span  (** [TBool] → [TUnit]; error when false. *)
+  | EHalt of expr * span
+      (** Terminate with the operand value. Used by CABOL GOBACK RETURNING.
+          The expression has no normal successor, just like EReject. *)
   | EReject of ty * string * span
 
 and match_arm = {

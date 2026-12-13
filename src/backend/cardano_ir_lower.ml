@@ -117,6 +117,7 @@ type ctx = {
   mutable counter : int;
   strict_lengths : bool;
   compact_guards : bool;
+  guard_unwraps : bool;
   debug_labels : bool;
       (** Emit a [trace "<msg> @file:line"] before each error term (for the
           discriminating-reject battery; never in deployable output). *)
@@ -149,11 +150,12 @@ type ctx = {
           (cycle guard; newest first). *)
 }
 
-let mk_ctx ?(debug_labels = false) ~compact_guards prog =
+let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps prog =
   {
     prog;
     counter = 0;
     compact_guards = compact_guards && not debug_labels;
+    guard_unwraps;
     strict_lengths =
       (match prog.IR.check_policy with
       | IR.Strict_lengths -> true
@@ -298,7 +300,7 @@ let expr_projects_on x e =
       | IR.ELet (y, _, b, body, _) ->
           go false b || go (y = x) body
       | IR.ECall (_, args, _) -> List.exists (go false) args
-      | IR.EUnop (_, a, _) -> go false a
+      | IR.EHalt (a, _) | IR.EUnop (_, a, _) -> go false a
       | IR.EBinop (_, a, b, _) -> go false a || go false b
       | IR.ETernop (_, a, b, c, _) -> go false a || go false b || go false c
       | IR.EIf (c, t, f, _) -> go false c || go false t || go false f
@@ -396,7 +398,7 @@ let expr_mentions_var x e =
       | IR.ELet (y, _, b, body, _) ->
           go false b || go (y = x) body
       | IR.ECall (_, args, _) -> List.exists (go false) args
-      | IR.EUnop (_, a, _) -> go false a
+      | IR.EHalt (a, _) | IR.EUnop (_, a, _) -> go false a
       | IR.EBinop (_, a, b, _) -> go false a || go false b
       | IR.ETernop (_, a, b, c, _) -> go false a || go false b || go false c
       | IR.EIf (c, t, f, _) -> go false c || go false t || go false f
@@ -759,7 +761,7 @@ let rec rep_of_expr cx env e =
         in
         unify_rep init_rep (go env' s.IR.map_fold_body)
     | IR.ERequire _ -> Rep_native
-    | IR.EReject _ -> Rep_never
+    | IR.EHalt _ | IR.EReject _ -> Rep_never
   in
   go env e
 
@@ -842,7 +844,7 @@ let rec mark_expr nd e =
       mark_expr nd b;
       mark_expr nd body
   | IR.ECall (_, args, _) -> List.iter (mark_expr nd) args
-  | IR.EUnop (_, a, _) -> mark_expr nd a
+  | IR.EHalt (a, _) | IR.EUnop (_, a, _) -> mark_expr nd a
   | IR.EBinop (_, a, b, _) ->
       mark_expr nd a;
       mark_expr nd b
@@ -1054,7 +1056,7 @@ let scan_expr ?purpose penv e =
     | IR.ECall (f, args, _) ->
         let s = sub args in
         { s with sc_calls = f :: s.sc_calls; sc_nodes = s.sc_nodes + 1 }
-    | IR.EUnop (_, a, _) -> one (sub [ a ]) []
+    | IR.EHalt (a, _) | IR.EUnop (_, a, _) -> one (sub [ a ]) []
     | IR.EBinop (_, a, b, _) -> one (sub [ a; b ]) []
     | IR.ETernop (_, a, b, c, _) -> one (sub [ a; b; c ]) []
     | IR.EIf (c, t, f, _) -> one (sub [ c; t; f ]) []
@@ -1194,7 +1196,7 @@ let rec walk_reps cx env e visit =
   | IR.ECall (f, args, _) ->
       visit env f args;
       List.iter (w env) args
-  | IR.EUnop (_, a, _) -> w env a
+  | IR.EHalt (a, _) | IR.EUnop (_, a, _) -> w env a
   | IR.EBinop (_, a, b, _) -> w env a; w env b
   | IR.ETernop (_, a, b, c, _) -> w env a; w env b; w env c
   | IR.EIf (c, t, f, _) -> w env c; w env t; w env f
@@ -1552,7 +1554,7 @@ let compute_rt_needs prog =
         ()
     | IR.ELet (_, _, b, body, _) -> w [ b; body ]
     | IR.ECall (_, args, _) -> w args
-    | IR.EUnop (_, a, _) -> w [ a ]
+    | IR.EHalt (a, _) | IR.EUnop (_, a, _) -> w [ a ]
     | IR.EBinop (_, a, b, _) -> w [ a; b ]
     | IR.ETernop (_, a, b, c, _) -> w [ a; b; c ]
     | IR.EIf (c, t, f, _) -> w [ c; t; f ]
@@ -1834,7 +1836,7 @@ let bind_prim cx sp op (args : C.term list) x next =
 (** Kind test: [chooseData d] must select branch [want]
     (0 constr, 1 map, 2 list, 3 int, 4 bytes); else [TError].
 
-    Pillar 1B: when [not cx.debug_labels], the guard is skipped and
+    Outside debug and audit builds the guard is skipped and
     [next ()] runs directly — every call site except the three
     validated-not-unwrapped ones ([decode_as] [TList]/[TMap] and the
     [UnListData] unop, which use [probe_kind]) immediately unwraps
@@ -1854,14 +1856,13 @@ let guard_kind cx sp (d : C.term) want err_msg next =
          k)
 
 let expect_kind cx sp d want err_msg next =
-  if cx.debug_labels then guard_kind cx sp d want err_msg next else next ()
+  if cx.debug_labels || cx.guard_unwraps then guard_kind cx sp d want err_msg next else next ()
 
 (** Validated-not-unwrapped kind probe (Pillar 1B): one discarded
     unwrap builtin replaces the 7-argument [chooseData] guard when
-    [not cx.debug_labels]; it fails closed on the wrong constructor.
-    Under [debug_labels], delegates to [expect_kind]. *)
+    neither debugging nor auditing. The partial unwrap fails closed. *)
 let probe_kind cx sp (d : C.term) op want err_msg next =
-  if not cx.debug_labels then
+  if not (cx.debug_labels || cx.guard_unwraps) then
     bind_prim cx sp op [ d ] (fresh cx "probe") (fun _ -> next ())
   else expect_kind cx sp d want err_msg next
 
@@ -1879,12 +1880,15 @@ let split_constr cx sp (d : C.term) want err_msg next =
     else bind_prim cx sp C.PEq [ B.var sp tagv; B.int sp want ] (fresh cx "eq")
       (fun eq -> B.if_ sp (B.var sp eq) fields_body (cerr cx sp err_msg))
   in
-  B.letcont sp k_pair [ pair ]
-    (B.letcont sp k_tag [ tagv ]
-       (checked (B.letcont sp k_fields [ fields ] (next fields)
-                   (B.prim sp C.PSndPair [ B.var sp pair ] k_fields)))
-       (B.prim sp C.PFstPair [ B.var sp pair ] k_tag))
-    (B.prim sp C.PUnConstrData [ d ] k_pair)
+  let opened () =
+    B.letcont sp k_pair [ pair ]
+      (B.letcont sp k_tag [ tagv ]
+         (checked (B.letcont sp k_fields [ fields ] (next fields)
+                     (B.prim sp C.PSndPair [ B.var sp pair ] k_fields)))
+         (B.prim sp C.PFstPair [ B.var sp pair ] k_tag))
+      (B.prim sp C.PUnConstrData [ d ] k_pair)
+  in
+  if cx.guard_unwraps then guard_kind cx sp d 0 err_msg opened else opened ()
 
 (* A list Case selects branch 0 on cons and branch 1 on nil. The cons
    branch aborts before either argument can reach the accepting body. *)
@@ -1900,10 +1904,9 @@ let lam_wrap params body =
       C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar param; b ]))
     params body
 
-(** Take the first [n] head cells of list var [lst]. Unguarded: [headList]
-    / [tailList] fail closed on a short list. When [exact], the tail after
-    the [n]-th cell must be null (one [nullList]); otherwise the last tail
-    is never computed. *)
+(** Take the first [n] cells. Audit builds emit a missing-field error
+    branch. The compact form fails closed on an unmatched empty list.
+    Exact arity also requires the final tail to be empty. *)
 
 let take_fields cx sp lst n exact next =
   let rec go cur i acc =
@@ -1911,16 +1914,13 @@ let take_fields cx sp lst n exact next =
       if exact then
         require_empty cx sp cur "cir: exact arity mismatch (non-null tail)" (next (List.rev acc))
       else next (List.rev acc)
-    else if not cx.debug_labels then
-      (* Pillar 1E: one 1-arm list [Case] per cell (empty fails). *)
+    else if not cx.debug_labels || cx.guard_unwraps then
       let hd = fresh cx "hd" in
       let tl = fresh cx "tl" in
-      B.case_ sp (B.var sp cur)
-        [
-          lam_wrap [ hd; tl ]
-            (if i = n - 1 && not exact then go tl (i + 1) (hd :: acc)
-             else go tl (i + 1) (hd :: acc));
-        ]
+      let cons = lam_wrap [hd; tl] (go tl (i + 1) (hd :: acc)) in
+      let arms = if cx.guard_unwraps then
+          [cons; cerr cx sp "cir: missing field"] else [cons] in
+      B.case_ sp (B.var sp cur) arms
     else
       bind_prim cx sp C.PHeadList [ B.var sp cur ] (fresh cx "hd")
         (fun hd ->
@@ -1953,7 +1953,8 @@ let nth_field cx sp lst idx next =
     [nullList] once; open [>= n] probes [headList] of the [(n-1)]-th tail
     (fails closed without a length loop). *)
 let check_arity cx sp lst n exact err_msg next =
-  if exact then
+  if exact && cx.guard_unwraps then take_fields cx sp lst n true (fun _ -> next ())
+  else if exact then
     let rec go cur i =
       if i = n then
         require_empty cx sp cur err_msg (next ())
@@ -2862,6 +2863,14 @@ let lower_unop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
   | IR.EncodeData ty ->
       ltv cx env a (fun av ->
           encode_as_rep cx sp ty (rep_of_expr cx env a) av k)
+  | IR.DecodeData (IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData })
+    when cx.guard_unwraps && not cx.debug_labels && tyof cx env a = IR.TOpaqueData ->
+      (* An explicit conversion from opaque Data to a raw map is the
+         partial unMapData primitive. Preserve its fault on a non-map,
+         even under audit guards for declarative schema decoding. *)
+      ltv cx env a (fun av ->
+          bind_prim cx sp C.PUnMapData [ B.var sp av ] (fresh cx "probe")
+            (fun _ -> B.cont_app sp k [ B.var sp av ]))
   | IR.DecodeData ty ->
       ltv cx env a (fun av ->
           decode_as_rep cx sp (tyof cx env a) ty (rep_of_expr cx env a) av k)
@@ -5667,7 +5676,7 @@ let arm_needs prog body =
           match IR.find_fn prog f with
           | Some d -> go d.IR.fn_body
           | None -> ())
-    | IR.EUnop (_, a, _) -> go a
+    | IR.EHalt (a, _) | IR.EUnop (_, a, _) -> go a
     | IR.EBinop (_, a, b, _) -> go a; go b
     | IR.ETernop (_, a, b, c, _) -> go a; go b; go c
     | IR.EIf (c, t, f, _) -> go c; go t; go f
@@ -6520,8 +6529,12 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose body =
     else guard_kind cx sp (B.var sp v) index msg (fun () -> next)
   in
   let unpair v f =
-    bind_prim cx sp C.PUnConstrData [B.var sp v] (fresh cx "pair") (fun pair ->
-      bind_prim cx sp C.PFstPair [B.var sp pair] (fresh cx "tag") (f pair))
+    let open_data () =
+      bind_prim cx sp C.PUnConstrData [B.var sp v] (fresh cx "pair") (fun pair ->
+        bind_prim cx sp C.PFstPair [B.var sp pair] (fresh cx "tag") (f pair))
+    in
+    if cx.guard_unwraps then guard_kind cx sp (B.var sp v) 0 msg open_data
+    else open_data ()
   in
   let bound v limit next =
     unpair v (fun pair tag ->
@@ -6541,10 +6554,13 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose body =
     else
       unpair v (fun pair tag ->
         bind_prim cx sp C.PSndPair [B.var sp pair] (fresh cx "fields") (fun fs ->
-          let k = fresh cx "kvalid" in
-          let arm n = check_arity cx sp fs n true msg (fun () -> B.cont_app sp k []) in
-          B.letcont sp k [] next
-            (B.case_ sp (B.var sp tag) [arm PP.maybe_just_arity; arm PP.maybe_nothing_arity])))
+          (* A strict let forces the guard once. Jumping to the same
+             continuation from both arms duplicated the entire validator
+             at O0, including user calls and their source locations. *)
+          let arm n = check_arity cx sp fs n true msg (fun () -> B.unit sp) in
+          B.let_ sp (fresh cx "valid_maybe")
+            (B.case_ sp (B.var sp tag) [arm PP.maybe_just_arity; arm PP.maybe_nothing_arity])
+            next))
   in
   let field (f : PP.field) v next =
     match f.nested with
@@ -6813,6 +6829,8 @@ let rec lower_expr cx env e k =
                    (fun env -> lower_expr cx env body k)))
   | IR.ECall (f, args, _) ->
       lower_call lower_expr lower_to_var cx env sp f args k
+  | IR.EHalt (value, _) ->
+      lower_to_var cx env value (fun v -> B.halt sp (B.var sp v))
   | IR.EUnop (op, a, _) -> lower_unop lower_expr lower_to_var cx env sp op a k
   | IR.EBinop (op, a, b, _) ->
       lower_binop lower_expr lower_to_var cx env sp op a b k
@@ -6985,7 +7003,7 @@ let collect_binders prog =
         go b;
         go body
     | IR.ECall (_, args, _) -> List.iter go args
-    | IR.EUnop (_, a, _) -> go a
+    | IR.EHalt (a, _) | IR.EUnop (_, a, _) -> go a
     | IR.EBinop (_, a, b, _) ->
         go a;
         go b
@@ -7092,7 +7110,9 @@ let lower_with_locs ?debug_labels ?cabol_checks ?(context_free = false) prog =
       try
         let compact_guards = Option.fold ~none:false
           ~some:(fun (p : Checks.t) -> p.d2) cabol_checks in
-        let cx = mk_ctx ?debug_labels ~compact_guards prog in
+        let guard_unwraps = Option.fold ~none:false
+          ~some:(fun (p : Checks.t) -> p.fault_guards && not p.d2) cabol_checks in
+        let cx = mk_ctx ?debug_labels ~compact_guards ~guard_unwraps prog in
         let nd = compute_needs prog in
         let sp0 : D.loc =
           {

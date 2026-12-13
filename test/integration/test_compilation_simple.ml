@@ -1,7 +1,6 @@
 (** Simple integration tests for CABOL compilation pipeline *)
 
 open Cabol_parser
-open Cabol_cps
 open Cabol_uplc
 
 (** Helper to compile a CABOL program to UPLC *)

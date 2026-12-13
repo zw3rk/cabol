@@ -120,7 +120,8 @@ class BlsCarrierTest(unittest.TestCase):
     def test_mixed_use_carrier_still_refuses(self):
         # A carrier also written as ordinary bytes has no single IR
         # type; lowering must refuse, not weaken to bytes/BLS.
-        body = """           MOVE "AB" TO WS-PT
+        # Fit PIC X(1) so the mixed-use check runs after width validation.
+        body = """           MOVE "A" TO WS-PT
            MOVE FUNCTION BLS12-381-G1-UNCOMPRESS(WS-G1-BYTES)
                TO WS-PT
            ACCEPT.

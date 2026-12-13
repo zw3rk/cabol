@@ -159,7 +159,7 @@ let collect_for_acc_tys (prog : IR.program) : IR.ty list =
     | IR.ELet (_, _, a, b, _) -> go a; go b
     | IR.EIf (a, b, c, _) -> go a; go b; go c
     | IR.EBinop (_, a, b, _) -> go a; go b
-    | IR.EUnop (_, a, _) -> go a
+    | IR.EHalt (a, _) | IR.EUnop (_, a, _) -> go a
     | IR.ECall (_, args, _) -> List.iter go args
     | IR.EMakeRecord (_, xs, _) | IR.EMakeVariant (_, _, xs, _) ->
         List.iter go xs

@@ -111,7 +111,7 @@ let test_arithmetic _ =
   assert_bool "right operand is the located integer 9"
     (has_located_value right.loc (C.VInteger (Z.of_int 9)) cps.body)
 
-let operands_of_compare condition expected_op =
+let operands_of_compare (condition : A.condition A.node) expected_op =
   match condition.node with
   | A.CondCompare (left, op, right) when op = expected_op -> (left, right)
   | _ -> assert_failure "expected a comparison condition"

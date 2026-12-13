@@ -387,13 +387,13 @@ let test_explicit_when_condition _ =
      level; expecting the opposite branch rejects. *)
   List.iter (fun level ->
     assert_evaluate_outcome true level "condition.cabol"
-      (source ~condition:"3 LESS THAN 8" 10) 0;
+      (source ~condition:"3 IS LESS THAN 8" 10) 0;
     assert_evaluate_outcome false level "condition.cabol"
-      (source ~condition:"3 LESS THAN 8" 20) 0;
+      (source ~condition:"3 IS LESS THAN 8" 20) 0;
     assert_evaluate_outcome true level "condition.cabol"
-      (source ~condition:"8 LESS THAN 3" 20) 0;
+      (source ~condition:"8 IS LESS THAN 3" 20) 0;
     assert_evaluate_outcome false level "condition.cabol"
-      (source ~condition:"8 LESS THAN 3" 10) 0)
+      (source ~condition:"8 IS LESS THAN 3" 10) 0)
     Cabol_common.Optimization_level.[O0; O1; O2; O3]
 
 let scope_span line : A.loc =

@@ -303,6 +303,38 @@ class CirRoutesTest(unittest.TestCase):
 
     # ---- cps dump and diagnostics survive the retirement ----
 
+    def test_goback_returns_value(self):
+        # The argument is intentionally not a ScriptContext. These programs
+        # have no LINKAGE record and must not inspect their argument.
+        source = self.work / "return.cabol"
+        out = self.work / "return.uplc"
+        source.write_text("""       IDENTIFICATION DIVISION.
+       CONTRACT-ID. RETURN-VALUE.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 TOTAL PIC 9(3) VALUE 5.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           ADD 7 TO TOTAL.
+           GOBACK RETURNING TOTAL.
+       END CONTRACT RETURN-VALUE.
+""")
+        for level in ("-O0", "-O1", "-O3"):
+            with self.subTest(level=level):
+                out.unlink(missing_ok=True)
+                compiled = self.run_cli(["compile", level, str(source), "-o", str(out)])
+                self.assertEqual(compiled.returncode, 0, compiled.stderr)
+                evaluated = subprocess.run(
+                    [self.pluc, "--timeout", "30", str(out), "--arg", "(con unit ())"],
+                    capture_output=True, text=True, timeout=45, env=self.env,
+                )
+                self.assertEqual(evaluated.returncode, 0, evaluated.stderr)
+                self.assertEqual(" ".join(evaluated.stdout.split()),
+                                 "(program 1.1.0 (con integer 12))")
+
     def test_cps_dump(self):
         r = self.run_cli(["cps", "-I", str(COPYBOOKS), str(self.src)])
         self.assertEqual(r.returncode, 0,
