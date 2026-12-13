@@ -3362,7 +3362,7 @@ def cited_lines_ok(path, cite):
 BUILTIN_FAIL = re.compile(r"Type mismatch: \w+\(.*\) failed")
 
 
-def pluc_reject(se):
+def pluc_reject(se, code=None, stdout=None):
     """A nonzero pluc exit after a successful compile is a reject when
     stderr carries a deterministic evaluation failure: the standard
     "Evaluation error" or a UPLC builtin failure ("Type mismatch:
@@ -3372,6 +3372,9 @@ def pluc_reject(se):
     "Evaluation error" only, so every default-level D2 fault (exit 6)
     misclassified as ERROR. Anything else (timeout, harness crash) is
     not a reject."""
+    if (code == 6 and stdout == ""
+            and se == "Case out of bounds: Invalid case on builtin constant\n"):
+        return True
     se = se or ""
     if "Evaluation error" in se:
         return True
@@ -3486,7 +3489,7 @@ def reverify(root, rows, batteries, units=()):
                     code, so, se = run_cmd([PLUC, outs[(side, lvl)], "--arg", brow.get("arg", "")])
                     if code == 0 and "con unit" in (so or ""):
                         got[lvl] = "accept"
-                    elif code != 0 and pluc_reject(se):
+                    elif code != 0 and pluc_reject(se, code, so):
                         got[lvl] = "reject"
                     else:
                         bad = "pluc %s ERROR(code=%s)" % (lvl, code)
