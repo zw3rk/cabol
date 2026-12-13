@@ -269,11 +269,11 @@ let count_sub needle haystack =
    gate or the policy REJECT), not from a builtin fault: a fault means
    the shared capture still disagrees with the pasted reader on the
    wire shape. *)
-(* Count only the paragraph functions declared by these programs.
-   Generic helper functions and loop combinators are not PERFORMs. *)
+(* Check the repeated paragraph itself. A single-use N or Q called
+   inside M has its own sharing decision, independent of M's budget. *)
 let shared_paragraphs uplc =
   List.fold_left (fun n name -> n + count_sub ("cir_fn_" ^ name ^ "_") uplc)
-    0 [ "M"; "MEASURE"; "HELPER"; "N"; "Q" ]
+    0 [ "M"; "MEASURE"; "HELPER" ]
 
 let check_reject ~label ~uplc ~arg =
   let status, out = eval_uplc uplc arg in
@@ -1598,14 +1598,21 @@ let test_loop_tail_value shape _ =
              if n = "M" then (n, loop_tail_big_pads @ b) else (n, b))
            shape.lparas)
   in
+  (* The IF-arm twin has 18 expanded nodes, above the default 16.
+     Exercise it under a larger budget too so both paths run. *)
+  let small_cases =
+    if shape.lname = "until-ifarm-compute" then
+      [ ("", small, None, true); ("-pasted", small, Some 512, false) ]
+    else [ ("", small, None, false) ]
+  in
   let sources =
-    if shape.lbig then [ ("", small, false); ("-big", big_src, true) ]
-    else [ ("", small, false) ]
+    if shape.lbig then small_cases @ [ ("-big", big_src, None, true) ]
+    else small_cases
   in
   List.iter
     (fun (level_name, level) ->
       List.iter
-        (fun (tag, source, ambient_shared) ->
+        (fun (tag, source, budget, ambient_shared) ->
           let forced =
             compile_isolated
               ~label:
@@ -1623,7 +1630,7 @@ let test_loop_tail_value shape _ =
               ~label:
                 ("c68-loop-" ^ shape.lname ^ tag ^ "-ambient-"
                ^ level_name)
-              ~source ~budget:None level
+              ~source ~budget level
           in
           if ambient_shared then
             (* The over-budget twin must share with no override. *)
