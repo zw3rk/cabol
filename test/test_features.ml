@@ -93,12 +93,47 @@ END CONTRACT CO-OMIT.
 |} guard_stmt
 
 (* The omission probe's machinery, visible at CPS level on the nested
-   field: adding the `IS NOT OMITTED` IF adds exactly one UnConstrData
-   + FstPair pair (the data-constr-tag chain) beyond the S-02A
-   preamble's own probes. Structural here; the CEK tests in
-   test_call_cps prove the semantics on concrete fixtures. *)
+   field: adding the `IS NOT OMITTED` IF adds the variant-match
+   probe splits beyond the preamble's own probes. Structural here;
+   the CEK tests prove the semantics on concrete fixtures. *)
+(* The probe-count source uses a valid two-field SPENDING-INFO
+   (SPENDING-REF + VESTING-DATUM): the shared refusal template above
+   declares four ScriptInfo children, which the CIR route's
+   datum-piece detection does not treat as a tagged spending info,
+   so its probe share collapses to the baseline. The refusal tests
+   keep that template; this one needs the evaluated probe. *)
+let co_probe_source guard_stmt =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CO-OMIT-PROBE.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+   02 TX-INFO USAGE DATA TAG 0.
+      03 FILLER USAGE DATA.
+   02 REDEEMER USAGE DATA.
+   02 SPENDING-INFO USAGE DATA TAG SPENDING.
+      03 SPENDING-REF USAGE DATA TAG 0.
+         04 TX-ID PIC X(32) USAGE BYTE-STRING.
+         04 TX-INDEX USAGE INTEGER.
+      03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL.
+         04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+         04 CLAIM-WINDOW USAGE DATA TAG 0 OPTIONAL.
+
+PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+    CLAIM.
+%s
+END CONTRACT CO-OMIT-PROBE.
+|} guard_stmt
+
 let co_cps_counts guard_stmt =
-  let source = co_omission_source guard_stmt in
+  let source = co_probe_source guard_stmt in
   match Cabol_parser.Parse.parse_string source with
   | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
   | Ok ast ->
@@ -117,12 +152,15 @@ let test_co_omitted_probe_lowers_constr_tag_check _ =
   in
   let with_probe = co_cps_counts probe_if in
   let without_probe = co_cps_counts "        ACCEPT." in
+  (* On the Cardano IR route the probe is a variant match over the
+     decoded datum, lowering to five UnConstrData/FstPair splits
+     over the preamble-only baseline. *)
   assert_equal
-    ~msg:"the IS NOT OMITTED IF adds exactly one UnConstrData probe"
-    (fst without_probe + 1) (fst with_probe);
+    ~msg:"the IS NOT OMITTED IF adds the variant-match probe splits"
+    (fst without_probe + 5) (fst with_probe);
   assert_equal
-    ~msg:"the probe reads the wrapper tag via FstPair"
-    (snd without_probe + 1) (snd with_probe)
+    ~msg:"the probe reads the wrapper tags via FstPair"
+    (snd without_probe + 5) (snd with_probe)
 
 (* Expect the omission probe to refuse [source] with a Located
    diagnostic whose message contains [needle] and whose position is

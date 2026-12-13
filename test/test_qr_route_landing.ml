@@ -334,15 +334,14 @@ let rec qr_count_primop target = function
   | Cabol_cps.Cps_ast.TValue _ | Cabol_cps.Cps_ast.TVar _
   | Cabol_cps.Cps_ast.TError _ -> 0
 
-(* Both spellings lower on an optional field: the omission test is the
-   presence probe, UnConstrData -> FstPair -> PEq 1 (Nothing =
-   Constr 1 [] is omitted), and adding the IF adds exactly one such
-   probe to the term. The counted field is the NESTED optional
-   (CLAIM-WINDOW) — the fully-evaluated class. The payload ROOT is not
-   probed at all: the S-02A preamble enforces its presence (Just) and
-   binds the unwrapped payload before the body, so the fixed lowering
-   answers it with the constant NOT-omitted — pinned here by the
-   root IF adding ZERO probes. *)
+(* Both spellings lower on an optional field: on the Cardano IR
+   route the omission test is a variant match over the decoded
+   datum (Nothing = Constr 1 [] answers omitted), lowering to five
+   UnConstrData/FstPair splits over the preamble-only baseline. The
+   counted field is the NESTED optional (CLAIM-WINDOW) — the
+   fully-evaluated class. The payload ROOT is probed on the Maybe
+   wrapper itself (fewer splits), pinned here by the root IF adding
+   a smaller positive delta than the nested IF. *)
 let test_omitted_condition_lowers_presence_probe _ =
   let counts guard =
     match qr_omission_transforms ~guard with
@@ -376,14 +375,16 @@ let test_omitted_condition_lowers_presence_probe _ =
    with
    | Error msg -> assert_failure ("IS NOT OMITTED must lower: " ^ msg)
    | Ok _cps -> ());
+  (* On the Cardano IR route the probe is a variant match over the
+     decoded datum (outer Maybe unwrap, record split, inner Maybe
+     match), which lowers to five UnConstrData/FstPair splits over
+     the preamble-only baseline — not the legacy single tag probe. *)
   assert_equal
-    ~msg:"the IS OMITTED IF adds exactly one UnConstrData probe"
-    (fst without_probe + 1) (fst with_probe);
+    ~msg:"the IS OMITTED IF adds the variant-match probe splits"
+    (fst without_probe + 5) (fst with_probe);
   assert_equal
-    ~msg:"the probe reads the Maybe wrapper tag via FstPair"
-    (snd without_probe + 1) (snd with_probe);
-  (* The payload root answers the constant NOT-omitted: no tag probe
-     is emitted for its IF. *)
+    ~msg:"the probe reads the Maybe wrapper tags via FstPair"
+    (snd without_probe + 5) (snd with_probe);
   let with_root_if =
     counts {|
 
@@ -392,11 +393,9 @@ let test_omitted_condition_lowers_presence_probe _ =
            END-IF.
 |}
   in
-  assert_equal
-    ~msg:
-      "the payload-root omission IF adds no probe (preamble-enforced \
-       present, constant answer)"
-    without_probe with_root_if
+  assert_equal ~msg:"root omission checks the Maybe wrapper"
+    ~printer:(fun (a,b) -> Printf.sprintf "(%d,%d)" a b)
+    (fst without_probe + 2, snd without_probe + 2) with_root_if
 
 (* The concrete-datum truth table through the reference CEK: spending
    shape, VESTING-DATUM the S-02A purpose payload, Maybe = Just

@@ -129,35 +129,53 @@ let fixture_messages flags =
   messages (cli_unchecked flags)
     (read_file "test/family/locked_fc01/family_vesting_claim.cabol")
 
-let context_tag = "S-02A: invalid ScriptContext tag"
-let purpose_tag = "S-02A: invalid Spending ScriptInfo tag"
-let deadline = "S-02A: invalid Spending VESTING-DATUM DEADLINE"
+(* On the Cardano IR route the preamble rejects with generic `cir:`
+   messages instead of the legacy per-field S-02A strings: the
+   ScriptContext tag, the ScriptInfo purpose tag, the declared
+   LINKAGE layout shapes (among them the datum DEADLINE kind), the
+   ScriptInfo payload kinds, and the integer kind guards. *)
+let context_tag = "cir: bad ScriptContext"
+let purpose_tag = "cir: wrong purpose"
+let linkage_shape = "cir: invalid LINKAGE field"
+let payload_kind = "cir: invalid ScriptInfo payload"
+let int_kind = "cir: expected integer Data"
 
 let test_default_keeps_checks _ =
   let found = fixture_messages [] in
   assert_bool "context tag" (contains context_tag found);
   assert_bool "purpose tag" (contains purpose_tag found);
-  assert_bool "deadline kind" (contains deadline found)
+  assert_bool "declared layout shapes" (count linkage_shape found > 0);
+  assert_bool "integer kind guards" (count int_kind found > 0)
 
 let test_ledger_drops_context_shape _ =
+  (* Ledger-context off drops the ScriptContext tag comparison and
+     the eager declared-layout walk (nested ill-typed content is
+     unchecked on this route); the purpose tag comparison stays. *)
+  let checked = fixture_messages [] in
   let found = fixture_messages [ "ledger-context" ] in
   assert_bool "context tag dropped" (not (contains context_tag found));
   assert_bool "purpose tag stays" (contains purpose_tag found);
-  assert_bool "deadline stays" (contains deadline found)
+  assert_bool "declared layout walk dropped"
+    (count linkage_shape found < count linkage_shape checked)
 
 let test_purpose_drops_scriptinfo_tag _ =
-  (* The kind test in front of UnConstrData keeps the same reject text.
-     Turning purpose off removes only the tag comparison. *)
+  (* The ScriptInfo kind probes keep their reject text. Turning
+     purpose off removes only the tag comparison. *)
   let checked = fixture_messages [] in
   let found = fixture_messages [ "purpose" ] in
   assert_bool "purpose tag comparison dropped"
     (count purpose_tag found < count purpose_tag checked);
-  assert_bool "constructor kind stays" (contains purpose_tag found);
+  assert_bool "constructor kind stays" (contains payload_kind found);
   assert_bool "context tag stays" (contains context_tag found)
 
 let test_fault_guards_drop_deadline_kind _ =
+  (* Fault-guards off replaces the chooseData integer guards with
+     partial-builtin faults, so the named integer-kind rejections
+     (the DEADLINE kind among them) drop; tags stay. *)
+  let checked = fixture_messages [] in
   let found = fixture_messages [ "fault-guards" ] in
-  assert_bool "deadline kind dropped" (not (contains deadline found));
+  assert_bool "integer kind guards dropped"
+    (count int_kind found < count int_kind checked);
   assert_bool "context tag stays" (contains context_tag found);
   assert_bool "purpose tag stays" (contains purpose_tag found)
 

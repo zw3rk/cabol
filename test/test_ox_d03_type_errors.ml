@@ -174,8 +174,11 @@ let contains text fragment =
 let cabol_exe =
   match Sys.getenv_opt "CABOL_OX_D03_CLI" with
   | Some path -> path
-  | None ->
-      Filename.concat (Sys.getcwd ()) "_build/default/src/cabol.exe"
+  | None -> (
+      match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+      | Some path -> path
+      | None ->
+          Filename.concat (Sys.getcwd ()) "_build/default/src/cabol.exe")
 
 let read_all channel =
   let buffer = Buffer.create 512 in
