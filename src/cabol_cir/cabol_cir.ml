@@ -8622,6 +8622,22 @@ and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
     (cont : env -> IR.expr) : IR.expr =
   let sp = sp_of loc in
   let scrut = qualified_ident_value env expr_id loc in
+  (* Each WHEN owns its literals, including both ends of a range. *)
+  let clause_condition (vc : value_or_condition node) =
+    let loc = vc.loc in
+    let sp = sp_of loc in
+    match vc.node with
+    | ValueCond op -> eq_oval scrut (operand_value env op loc) loc
+    | RangeCond (lo, hi) ->
+        let lov = operand_value env lo loc in
+        let hiv = operand_value env hi loc in
+        let s = max scrut.oscale (max lov.oscale hiv.oscale) in
+        let se = rescale_int scrut.oexpr scrut.oscale s sp in
+        IR.EBinop (IR.And,
+          IR.EBinop (IR.Gte, se, rescale_int lov.oexpr lov.oscale s sp, sp),
+          IR.EBinop (IR.Lte, se, rescale_int hiv.oexpr hiv.oscale s sp, sp), sp)
+    | Condition c -> cond_value env c
+  in
   let all_stmts =
     List.concat_map snd when_clauses
     @ (match when_other with Some o -> o | None -> [])
@@ -8681,19 +8697,7 @@ and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
     in
     List.fold_left
       (fun acc ((vc, ss), outcome) ->
-        let cond =
-          match vc.node with
-          | ValueCond op -> eq_oval scrut (operand_value env op loc) loc
-          | RangeCond (lo, hi) ->
-              let lov = operand_value env lo loc in
-              let hiv = operand_value env hi loc in
-              let s = max scrut.oscale (max lov.oscale hiv.oscale) in
-              let se = rescale_int scrut.oexpr scrut.oscale s sp in
-              IR.EBinop (IR.And,
-                IR.EBinop (IR.Gte, se, rescale_int lov.oexpr lov.oscale s sp, sp),
-                IR.EBinop (IR.Lte, se, rescale_int hiv.oexpr hiv.oscale s sp, sp), sp)
-          | Condition c -> cond_value env c
-        in
+        let cond = clause_condition vc in
         IR.EIf (cond, lower_arm ss outcome, acc, sp))
       base (List.rev (List.combine when_clauses arm_outcomes))
   end else begin
@@ -8708,19 +8712,7 @@ and evaluate_ss (env : env) (result_ty : IR.ty) (expr_id : identifier)
   let joined =
     List.fold_left
       (fun acc (vc, ss) ->
-        let cond =
-          match vc.node with
-          | ValueCond op -> eq_oval scrut (operand_value env op loc) loc
-          | RangeCond (lo, hi) ->
-              let lov = operand_value env lo loc in
-              let hiv = operand_value env hi loc in
-              let s = max scrut.oscale (max lov.oscale hiv.oscale) in
-              let se = rescale_int scrut.oexpr scrut.oscale s sp in
-              IR.EBinop (IR.And,
-                IR.EBinop (IR.Gte, se, rescale_int lov.oexpr lov.oscale s sp, sp),
-                IR.EBinop (IR.Lte, se, rescale_int hiv.oexpr hiv.oscale s sp, sp), sp)
-          | Condition c -> cond_value env c
-        in
+        let cond = clause_condition vc in
         IR.EIf (cond, with_arr_cache_saved env (fun () -> stmts_ss env_b jty ss cont_join), acc, sp))
       base (List.rev when_clauses)
   in

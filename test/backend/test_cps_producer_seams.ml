@@ -41,19 +41,22 @@ let map_without_file text =
 
 let compile ?(pretty=false) filename source =
   let ast = parse filename source in
-  let cps, _ = Cir_fixture.lower_with_locations ast in
+  let cps, _ = Cir_fixture.lower_with_locations
+      ~optimization:(Some Cabol_common.Optimization_level.O1) ast in
   let decl_locs, _ = Cabol_cps.Add_locations_enhanced.build_split_loc_map ast in
-  let input : B.Backend_input.t = {
-    program = cps; source_files = [{path=filename; content=Some source}];
-    field_strategy = B.Backend_input.Cabol_fields (Cabol_cps.Field_analysis.analyze_program ast cps);
-    language_id="cabol"; language_version="0.0.0"; purpose=None;
-    source_map_locs=Some {loc_map=decl_locs; use_locs=[]; use_site_names=[];
-                         output_file=filename ^ ".uplc"};
-  } in
-  (* Ruling 25: authored-use provenance pins the O1 lowering. *)
   let config = {(B.Backend_config.default ()) with pretty; emit_source_map=true;
     optimization=Cabol_common.Optimization_level.O1} in
-  let outcome = B.Compile.compile_from_cps config input in
+  (* Use the production IR backend configuration, including its
+     Data round trips and name-to-location bindings. *)
+  let policy = Cabol_common.Check_policy.merge
+      ~cli:Cabol_common.Check_policy.empty_cli
+      ~source:ast.A.environment.node.check_directives in
+  let outcome =
+    match Cabol_cir.compile ~source_path:filename ~policy config ast with
+    | Ok result -> result
+    | Error ds ->
+        assert_failure (String.concat "\n" (List.map B.Diagnostic.to_string ds))
+  in
   match outcome.artifacts with
   | None -> assert_failure (String.concat "\n" (List.map B.Diagnostic.to_string outcome.diagnostics))
   | Some artifact ->
@@ -191,12 +194,15 @@ let test_range_fixture _ =
     let bounds = List.concat_map (fun (c : A.value_or_condition A.node) -> match c.node with
       | A.RangeCond (A.OpInteger low, A.OpInteger high) -> [low,c.loc; high,c.loc]
       | _ -> []) clauses in
-    let operand = Str.regexp "\\[[(]builtin lessThanInteger[)] \\((con integer \\([0-9]+\\))\\) x_[^] ]+\\]\\|\\[[(]builtin lessThanInteger[)] x_[^] ]+ \\((con integer \\([0-9]+\\))\\)\\]" in
+    (* The two inclusive comparisons bind each range endpoint as a
+       lambda argument. Inspect the literal at that application. *)
+    let operand = Str.regexp
+      "[(]builtin lessThanEqualsInteger[)][ \n]+cir_v_[0-9_]+[ \n]+cir_v_[0-9_]+[] \n)]*[ \n]+\\((con integer \\([0-9]+\\))\\)" in
     let rec check start count =
       match (try Some (Str.search_forward operand text start) with Not_found -> None) with
       | None -> assert_equal ~msg:"six emitted authored comparisons" 6 count
       | Some _ ->
-          let group = try ignore (Str.matched_group 1 text); 1 with Not_found -> 3 in
+          let group = 1 in
           let n = Str.matched_group (group+1) text |> int_of_string in
           let offset = Str.group_beginning group and next = Str.match_end () in
           assert_owner "authored range" (List.assoc n bounds) (at_offset text mappings offset) (string_of_int n);
@@ -226,7 +232,7 @@ let compile_cps filename source level _ast cps =
   let input : B.Backend_input.t = {
     program = cps; source_files = [{path=filename; content=Some source}];
     field_strategy = B.Backend_input.No_fields;
-    language_id="cabol"; language_version="0.0.0"; purpose=None;
+    language_id="cardano-ir"; language_version="1"; purpose=None;
     source_map_locs=None;
   } in
   let config = {(B.Backend_config.default ()) with optimization=level} in

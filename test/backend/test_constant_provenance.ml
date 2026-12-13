@@ -152,16 +152,18 @@ let compile_fixture_with ~optimization ~check_baseline fixture =
       ~optimization:(Some optimization) program
   in
   let decl_locs, _ = Cabol_cps.Add_locations_enhanced.build_split_loc_map program in
-  let input : B.Backend_input.t = {
-    program = cps;
-    source_files = [{ path = filename; content = Some (read_file filename) }];
-    field_strategy = B.Backend_input.Cabol_fields (Cabol_cps.Field_analysis.analyze_program program cps);
-    language_id = "cabol"; language_version = "0.0.0"; purpose = None;
-    source_map_locs = Some {loc_map = decl_locs; use_locs = []; use_site_names = [];
-                           output_file = fixture_path fixture ".uplc"};
-  } in
   let config = {(B.Backend_config.default ()) with pretty = false; emit_source_map = true; optimization} in
-  let outcome = B.Compile.compile_from_cps config input in
+  (* Use the production IR backend configuration, including its
+     Data round trips and name-to-location bindings. *)
+  let policy = Cabol_common.Check_policy.merge
+      ~cli:Cabol_common.Check_policy.empty_cli
+      ~source:program.A.environment.node.check_directives in
+  let outcome =
+    match Cabol_cir.compile ~source_path:filename ~policy config program with
+    | Ok result -> result
+    | Error ds ->
+        assert_failure (String.concat "\n" (List.map B.Diagnostic.to_string ds))
+  in
   match outcome.artifacts with
   | None -> assert_failure (String.concat "\n" (List.map B.Diagnostic.to_string outcome.diagnostics))
   | Some artifact ->
@@ -231,27 +233,29 @@ let test_array_continuation_control _ =
 let test_preamble_zero_control _ =
   let _baseline = compile_fixture "size_error_test" in
   let text, mappings = compile_fixture_o1 "size_error_test" in
-  List.iter (fun prefix ->
-    (* Lane 95 r2 N2 orders the Maybe-dispatch Just arm before the
-       Nothing arm at O1, so the first tag compare is no longer the
-       protocol zero; pin the zero constant itself, whose preamble
-       attribution (name "0", MAIN. line 30) is what this control
-       guards. *)
-    let pattern =
-      Str.regexp ("\\[(builtin equalsInteger) " ^ prefix ^ "_[0-9]+ (con integer 0)")
-    in
-    let index = Str.search_forward pattern text 0 in
-    let constant_index = Str.match_end () - String.length "(con integer 0)" in
-    assert_bool ("found preamble tag " ^ prefix) (index >= 0);
-    let actual = List.filter_map (function
-      | F.SourceMapping {pos; loc; name; _} when pos.line = 1 && pos.column = constant_index -> Some (loc, name)
-      | _ -> None) mappings in
-    match actual with
-    | [origin, name] ->
-        assert_equal (Some "0") name;
-        assert_equal ~msg:"protocol zero belongs to preamble, not WS VALUE 0" 30 origin.A.line_start
-    | _ -> assert_failure "expected exactly one tag-constant occurrence")
-    ["v3_md_tag"; "v3_txinfo_tag"; "v3_ctx_tag"]
+  (* Check every zero tag, including the declared record validation.
+     The IR gives all tag binders the same fresh-name prefix. *)
+  let pattern = Str.regexp "\\[(builtin equalsInteger) cir_tag_[0-9_]+ (con integer 0)" in
+  let rec check start count =
+    match Str.search_forward pattern text start with
+    | exception Not_found ->
+        assert_equal ~msg:"all preamble tag zeros" ~printer:string_of_int 4 count
+    | _ ->
+        let stop = Str.match_end () in
+        let column = stop - String.length "(con integer 0)" in
+        let actual = List.filter_map (function
+          | F.SourceMapping {pos; loc; name; _} when pos.line = 1 && pos.column = column ->
+              Some (loc, name)
+          | _ -> None) mappings in
+        (match actual with
+         | [origin, name] ->
+             assert_equal (Some "0") name;
+             assert_equal ~msg:"protocol zero belongs to preamble, not WS VALUE 0"
+               ~printer:string_of_int 30 origin.A.line_start
+         | _ -> assert_failure "expected exactly one tag-constant occurrence");
+        check stop (count + 1)
+  in
+  check 0 0
 
 let test_constant_only_comparison_control _ =
   let _baseline = compile_fixture "test_replace_directive" in

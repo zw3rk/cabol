@@ -98,8 +98,22 @@ compare_variant() {
         # Avoid embedding a temporary build path in either tracked copy.
         sed -E "s|^  \"file\": \".*\",$|  \"file\": \"${test_name}${suffix}.uplc\",|" \
             "$map_file" > "$golden_map"
-        cp "$golden_uplc" "${golden_uplc%.golden}"
-        cp "$golden_map" "${golden_map%.golden}"
+        # The range producer test pins its adjacent compact pair at O1.
+        # Preserve the separate O3 comparison in *.golden for both forms.
+        if [[ "$test_name" == evaluate_range_test && -z "$suffix" ]]; then
+            if ! "$CABOL_BIN" compile "$cabol_file" -O1 -I copybooks \
+                    -o "$uplc_file" --source-map 2>/dev/null; then
+                echo "Failed to generate O1 range fixture" >&2
+                FAILED_TESTS=$((FAILED_TESTS + 1))
+                return
+            fi
+            cp "$uplc_file" "${golden_uplc%.golden}"
+            sed -E "s|^  \"file\": \".*\",$|  \"file\": \"${test_name}.uplc\",|" \
+                "$map_file" > "${golden_map%.golden}"
+        else
+            cp "$golden_uplc" "${golden_uplc%.golden}"
+            cp "$golden_map" "${golden_map%.golden}"
+        fi
         echo -e "${YELLOW}↻ $tag${NC} re-pinned"
         UPDATED_TESTS=$((UPDATED_TESTS + 1))
         return
