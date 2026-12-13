@@ -255,14 +255,26 @@ let legacy_verdict exe file : legacy_verdict * string =
   in
   (verdict, why)
 
+(* Report the external process separately from the in-process checks.
+   A stalled archive should be visible even if the suite times out. *)
+let timed file phase f =
+  if not (Cabol_common.Phase_timings.enabled ()) then f ()
+  else
+    let start = Unix.gettimeofday () in
+    let name = Filename.basename file in
+    Printf.eprintf "[cabol-cir-diff] start %s %s\n%!" phase name;
+    Fun.protect f ~finally:(fun () ->
+      Printf.eprintf "[cabol-cir-diff] elapsed %s %.4f %s\n%!" phase
+        (Unix.gettimeofday () -. start) name)
+
 let classify ~legacy_cli file : outcome =
-  match Cabol_parser.Parse.parse_file ~copy_dirs file with
+  match timed file "parse" (fun () -> Cabol_parser.Parse.parse_file ~copy_dirs file) with
   | Error _ -> Parse_failed "parse failed (see CLI with -I copybooks)"
   | Ok prog -> (
       let legacy =
         match legacy_cli with
         | None -> None
-        | Some exe -> Some (legacy_verdict exe file)
+        | Some exe -> Some (timed file "archive" (fun () -> legacy_verdict exe file))
       in
       match legacy with
       | Some (Legacy_run_failed, why) -> Legacy_failed why
@@ -272,9 +284,9 @@ let classify ~legacy_cli file : outcome =
             | Some (Legacy_rejected, why) -> Some why
             | _ -> None
           in
-          match Cabol_cir.lower_program ~source_path:file prog with
+          match timed file "lower" (fun () -> Cabol_cir.lower_program ~source_path:file prog) with
           | Ok ir -> (
-              match Cabol_backend.Cardano_ir.validate ir with
+              match timed file "validate" (fun () -> Cabol_backend.Cardano_ir.validate ir) with
               | Ok () -> classify_cir legacy_rejected (Ok ())
               | Error diags ->
                   Cir_lowered_invalid
