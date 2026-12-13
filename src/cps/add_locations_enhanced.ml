@@ -6,6 +6,7 @@ open Ast
 type loc_map = (string * loc) list
 
 let cps_binding_locations term =
+  Phase_timings.with_phase Phase_timings.Binding_locations (fun () ->
   let add location names facts =
     match location with
     | None -> facts
@@ -35,7 +36,7 @@ let cps_binding_locations term =
         List.fold_left (walk location) (walk location facts s) branches
     | Cps_ast.TSelect (body, _) | Cps_ast.THalt body -> walk location facts body
   in
-  List.rev (walk None [] term)
+  List.rev (walk None [] term))
 
 (** Markers for special contexts *)
 let compute_expr_marker id = Printf.sprintf "_compute_expr_%s" id

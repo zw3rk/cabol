@@ -6,6 +6,7 @@ type phase =
   | Validate
   | Transform
   | Field_analysis
+  | Binding_locations
   | Cps_optimize
   | Cps_wf
   | Codegen

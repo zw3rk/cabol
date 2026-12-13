@@ -23,6 +23,7 @@ type phase =
   | Validate
   | Transform
   | Field_analysis
+  | Binding_locations
   | Cps_optimize
   | Cps_wf
   | Codegen
@@ -37,6 +38,7 @@ let label = function
   | Validate -> "validate"
   | Transform -> "transform"
   | Field_analysis -> "field-analysis"
+  | Binding_locations -> "binding-locations"
   | Cps_optimize -> "cps-optimize"
   | Cps_wf -> "cps-wf"
   | Codegen -> "codegen"
