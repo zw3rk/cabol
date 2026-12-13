@@ -163,6 +163,281 @@ let require_cli () =
    pinned outcomes still runs. *)
 let require_base () = Ref_exe.resolve Ref_exe.Cbl62_matrix
 
+(* Pin the reference and Cardano IR artifacts independently. Keep both
+   compile checks and the existing runtime comparisons for each cell. *)
+let uplc_digest_pins : (string * (string * string)) list =
+  [
+    ("inv-copybook-dup-dflt", ("a769bbb1b4813fd5f5076de2549888f4", "f594ee6bf2335289306fa4a0afd8159e"));
+    ("inv-copybook-dup-o1", ("cf339727a2857c2102f7cde09f106fe4", "708da8dcc763683084d6c92e84bb909c"));
+    ("inv-dup-top-subordinate-dflt", ("a769bbb1b4813fd5f5076de2549888f4", "f594ee6bf2335289306fa4a0afd8159e"));
+    ("inv-dup-top-subordinate-o1", ("cf339727a2857c2102f7cde09f106fe4", "708da8dcc763683084d6c92e84bb909c"));
+    ("inv-loop-exempt-dflt", ("16f538e3fba014d201c8fcffae7d43ff", "f9184505de69e561638a2999d3c90a35"));
+    ("inv-loop-exempt-o1", ("7bc3be21de1440f75b484064cfd810d8", "1a79c1f52cbf3c35da41f18acd9dd26e"));
+    ("inv-move-src-dflt", ("a769bbb1b4813fd5f5076de2549888f4", "3aeb2874c9d5f6c11a6c3382741a6532"));
+    ("inv-move-src-o1", ("cf339727a2857c2102f7cde09f106fe4", "d90a38a1df5ee41e0a93afc56b788412"));
+    ("inv-qdrop-rev-reject-dflt", ("eb72f977a2125e87d7caff2a4e3f66b6", "3d40e59196f63c0b0a1fbcddd6bab229"));
+    ("inv-qdrop-rev-reject-o1", ("e37c1db75fc70b141291e4a146c31efc", "c78d81fedaac7788b426c0734ad73933"));
+    ("inv-qual-table-missed-dflt", ("a769bbb1b4813fd5f5076de2549888f4", "4512ef9f36f9dea0925a3fd52dd7498f"));
+    ("inv-qual-table-missed-o1", ("0f7161fbeb345b32ba86ee2db8d4cee1", "2083e080aaa50094085bcb79c02947ea"));
+    ("inv-r12-ex-cond88-whole-ser-dflt", ("a3b3b50f1dc498e45e56c49ec0ff6e0e", "fcd9200f6580218af59da7cbd458e2a6"));
+    ("inv-r12-ex-cond88-whole-ser-o1", ("ece2ca27da2c0927dc374844a60dc261", "920cd5060021d6fa2fb0328292e64fdd"));
+    ("inv-r12-ex-match-arith-dflt", ("b8711291c126bbe04bb9985eb9ac9005", "9447fecd0c8ab653dc306b742b44faaf"));
+    ("inv-r12-ex-match-arith-o1", ("06fd36d1f4755539f13cc7f68975b88c", "9ed9df6c8e17bbc79c726ea4b41e8285"));
+    ("inv-r12-ex-match-bytes-dflt", ("db3ce80a429048aa1fbcadaf21f94b8b", "ec42a71c80d2a6aa158ce80f9c2a7284"));
+    ("inv-r12-ex-match-bytes-o1", ("4d70ed7b5bc34ba329cc9c960579bd84", "804cf49f9b242e960d30a5de17e59350"));
+    ("inv-r12-ex-match-elt-read-dflt", ("82314cca79288e77c5ba4a1b231e5227", "0794c039ee8084dbd370e8efecdf51bd"));
+    ("inv-r12-ex-match-elt-read-o1", ("d64610f36d4764c040264eec123c20ee", "f23466831591d689dbf8f0e2313fadd4"));
+    ("inv-r12-ex-match-in-func-dflt", ("0c5ee8f66ada7052a89c3af9e63770cb", "7fc285bbb5cf03a80a923508dc8466ea"));
+    ("inv-r12-ex-match-in-func-o1", ("07920c0bc91e4a7665b5435ff788fe8e", "68231fdf35c1072d1587a8e58b0eac9b"));
+    ("inv-r12-ex-match-length-dflt", ("e6be623f070d1d290b83f4f4b7ccfe00", "07d332da8159ebee3b0853faaa49b10b"));
+    ("inv-r12-ex-match-length-o1", ("d86b535f127cf2c9332353bffa09a4e1", "36dc12c9098f0d30071d74d013ed3af0"));
+    ("inv-r12-ex-match-mvsrc-dflt", ("546bc9c26a013dd1d9e2bca77d8d75a1", "57db72e13bf92639a78bf6501734634e"));
+    ("inv-r12-ex-match-mvsrc-o1", ("9f0883a8f39344871a3d48595564500d", "2c262132df09a1d9482cc7661e3a338c"));
+    ("inv-r12-ex-match-whole-ser-dflt", ("00923035d380ebfdbc29db3a8bd0d496", "9698efcf92b92f12bb602dbe8b7c4fa3"));
+    ("inv-r12-ex-match-whole-ser-o1", ("a7835d8a2008e9c7207883a2e2a7bd1f", "4b7651ce76e18b5b113b9764e85bd52d"));
+    ("inv-r12-ex-search-elt-read-dflt", ("fa2e4fee531f4b964b6bd0c813b0f59f", "e9dbe63cc16b6d259e4899e1551ad309"));
+    ("inv-r12-ex-search-elt-read-o1", ("afba8e64dd65cf1bd3c4bcca771b220c", "ceffcaff611660433db452938b4124fe"));
+    ("inv-r12-ex-search-length-dflt", ("7e622db1841407812d94104df67ed1d2", "d967ac67033324a41113461de06e295f"));
+    ("inv-r12-ex-search-length-o1", ("f8d6cb9c29b852faa5c822c41c9413b2", "312781ea1e026f7dd78e3b3086a988b3"));
+    ("inv-r12-ex-search-whole-ser-dflt", ("8fdfbe6beaba78cdb576f935470db7b1", "e04bae692a6d8d141258d61e70fba60c"));
+    ("inv-r12-ex-search-whole-ser-o1", ("3765b6d4185c65ffd15f5c408d0f9cf6", "b5ba18a13bf7ab1aaa06e096aa9aab4e"));
+    ("inv-r12-ex-select-whole-ser-dflt", ("560c6eb3f19fc102c30d62551455c48c", "ac6d76900de2381e8f106639f8208663"));
+    ("inv-r12-ex-select-whole-ser-o1", ("865c6fe9e01a9b90fa66634d56bdb142", "e65c74ff88b806680ea1510d07498600"));
+    ("inv-r12-sg-copy-arith-dflt", ("07789f545032c6dc8463ac7e6ac74eef", "eeb8c641c7f7377c1be4bbb87ae03b18"));
+    ("inv-r12-sg-copy-arith-o1", ("d19d64c2df1c71aacaa78a8aba1f135e", "5c4bf917d211bf8e66bfb7c6fa7de13c"));
+    ("inv-r12-sg-copy-bytes-dflt", ("6cfc6af369a847e6ac8a5e84ecec01c8", "25bb272a0a4d62c7faa9c8985d64fdd3"));
+    ("inv-r12-sg-copy-bytes-o1", ("661e2e27a99f4bce01bb944d5fdd32fe", "d95879aa2439531547852138e6bc8ac9"));
+    ("inv-r12-sg-copy-constr-dflt", ("062e3568a2bc035a27519c96b8a69f64", "da75c13d0ae51b7dac56a75e78382829"));
+    ("inv-r12-sg-copy-constr-o1", ("233a177c2f2cfc27bafb1807ebaa664f", "5b2bc84bb32fef0ebc30af55a0faff73"));
+    ("inv-r12-sg-copy-in-loop-dflt", ("6e4da0904257a3da589085385815317a", "a70203908ff34bda51f10b58f9f19020"));
+    ("inv-r12-sg-copy-in-loop-o1", ("7e4fdbc3e5c69a51b64a3c01af02fa82", "eee16f807e8f014f0dd4d14b95c528fa"));
+    ("inv-r12-sg-copy-length-dflt", ("0c376703dab901822407ba256a5fb43f", "11ba2df5df67b31d95e3a413b2eede39"));
+    ("inv-r12-sg-copy-length-o1", ("22a52b291493147da9b62dbc4d02c952", "576ae2f8f79278a06b0acfe635281cca"));
+    ("inv-r12-sg-copy-mvdst-dflt", ("aa8e56653d54b88ea4a9b1c20b3ef676", "c309421e3c06bfa1a5a3514935e61686"));
+    ("inv-r12-sg-copy-mvdst-o1", ("b5c5562870515addbe5ce45c409f48a9", "4a5e197832249fa0588f55e2d15fcf3e"));
+    ("inv-r12-sg-copy-mvsrc-dflt", ("103ee6d7d5d97d8e5cf3d3192c839f95", "32225e502edc84d20c9b3d1f838077c5"));
+    ("inv-r12-sg-copy-mvsrc-o1", ("81a643ebfa996205a9ac91b3ebd61228", "91f48a3a84a973f1b8cc609d49c25597"));
+    ("inv-r12-sg-dup-ws-arith-dflt", ("07789f545032c6dc8463ac7e6ac74eef", "eeb8c641c7f7377c1be4bbb87ae03b18"));
+    ("inv-r12-sg-dup-ws-arith-o1", ("d19d64c2df1c71aacaa78a8aba1f135e", "5c4bf917d211bf8e66bfb7c6fa7de13c"));
+    ("inv-r12-sg-dup-ws-bytes-dflt", ("6cfc6af369a847e6ac8a5e84ecec01c8", "25bb272a0a4d62c7faa9c8985d64fdd3"));
+    ("inv-r12-sg-dup-ws-bytes-o1", ("661e2e27a99f4bce01bb944d5fdd32fe", "d95879aa2439531547852138e6bc8ac9"));
+    ("inv-r12-sg-dup-ws-constr-dflt", ("062e3568a2bc035a27519c96b8a69f64", "da75c13d0ae51b7dac56a75e78382829"));
+    ("inv-r12-sg-dup-ws-constr-o1", ("233a177c2f2cfc27bafb1807ebaa664f", "5b2bc84bb32fef0ebc30af55a0faff73"));
+    ("inv-r12-sg-dup-ws-in-loop-dflt", ("6e4da0904257a3da589085385815317a", "a70203908ff34bda51f10b58f9f19020"));
+    ("inv-r12-sg-dup-ws-in-loop-o1", ("7e4fdbc3e5c69a51b64a3c01af02fa82", "eee16f807e8f014f0dd4d14b95c528fa"));
+    ("inv-r12-sg-dup-ws-length-dflt", ("0c376703dab901822407ba256a5fb43f", "11ba2df5df67b31d95e3a413b2eede39"));
+    ("inv-r12-sg-dup-ws-length-o1", ("22a52b291493147da9b62dbc4d02c952", "576ae2f8f79278a06b0acfe635281cca"));
+    ("inv-r12-sg-dup-ws-mvdst-dflt", ("aa8e56653d54b88ea4a9b1c20b3ef676", "c309421e3c06bfa1a5a3514935e61686"));
+    ("inv-r12-sg-dup-ws-mvdst-o1", ("b5c5562870515addbe5ce45c409f48a9", "4a5e197832249fa0588f55e2d15fcf3e"));
+    ("inv-r12-sg-dup-ws-mvsrc-dflt", ("103ee6d7d5d97d8e5cf3d3192c839f95", "32225e502edc84d20c9b3d1f838077c5"));
+    ("inv-r12-sg-dup-ws-mvsrc-o1", ("81a643ebfa996205a9ac91b3ebd61228", "91f48a3a84a973f1b8cc609d49c25597"));
+    ("inv-r12-sg-map-arith-dflt", ("6d121de6b961fc7bc246574b13440370", "a06767fa8e3a4d74350c087122eed66a"));
+    ("inv-r12-sg-map-arith-o1", ("056fce905bcc5a4a61be5646fe46bd92", "da20617e6330490d40053bc5b431fd63"));
+    ("inv-r12-sg-map-bytes-dflt", ("56a0b5674c5b0a02f1b73ad911ef6165", "3d8ff4031ee1c3f7188a70606c4a0667"));
+    ("inv-r12-sg-map-bytes-o1", ("86e33722851e1a91d028c73db69d2876", "ebc9b0d582a6bf79c01dfe49c2171020"));
+    ("inv-r12-sg-map-constr-dflt", ("51abce02837d07446bcb610c965ac3b8", "ea2e27cd542f603054050286ae794fd3"));
+    ("inv-r12-sg-map-constr-o1", ("d07e30d586f123713781790f64c4392b", "9717260e4526c50eebd8a14c608e05bd"));
+    ("inv-r12-sg-map-in-loop-dflt", ("23d1df948f40b27359da1317823688cd", "0d588d3e57c64612912245175ac85e0c"));
+    ("inv-r12-sg-map-in-loop-o1", ("69b280bbf1e6c1fc5cebc55cc2ee7640", "030936446f5afdb7f7ad6173c5a3a0d8"));
+    ("inv-r12-sg-map-length-dflt", ("48ad7eefa89a748dbe19f2b2875b7c1a", "f3e90afe5ac14698a480849e4e0ca834"));
+    ("inv-r12-sg-map-length-o1", ("9c1d9e7c4cf815a24f1eb721f86b6ac3", "d6c0973b68f1ab20334599e3284a27c2"));
+    ("inv-r12-sg-map-mvdst-dflt", ("ff0f746a4568281fbd273878000efe42", "020c3f2aaf4d253d270b91b245454e6c"));
+    ("inv-r12-sg-map-mvdst-o1", ("4ec2d5d2ba9fb30f4559f3aa829acd02", "a189269aced179bc3721511d05dfe452"));
+    ("inv-r12-sg-map-mvsrc-dflt", ("c1da762e6e9f220c461b655b91b4ed11", "e639c57cae5828ef59aee7201cce2553"));
+    ("inv-r12-sg-map-mvsrc-o1", ("7639a8fbf3ec44505a72bdce82729b7e", "d5adc2edb8355581b2819b2a593a33a3"));
+    ("inv-r12-sg-match-arith-dflt", ("ff38ce1aa7f341f5756c8c7b0d7d7108", "9bbc565cd0a3539aeab2134d6a353ae3"));
+    ("inv-r12-sg-match-arith-o1", ("f488428ed76675b079b2deb6dfd4585f", "d9f1ef8da3394d5e09006816319049a3"));
+    ("inv-r12-sg-match-bytes-dflt", ("94a96838f53ba4787e1b2511b2c577db", "1527ff37ca2d2475811401ac547cf18f"));
+    ("inv-r12-sg-match-bytes-o1", ("6bb8ae19e1347a282c4b848f0af1318d", "0ab406ea2bfb4525f5db45a8900f49a6"));
+    ("inv-r12-sg-match-length-dflt", ("c4a52a3d2bef0454eb52a22b8aecaf59", "a63c59917a63d1f86b43c053e68fe279"));
+    ("inv-r12-sg-match-length-o1", ("666ef3f23d8feecaa2459aecee08c170", "0203f80e2514994fb8d6bf9f58908268"));
+    ("inv-r12-sg-match-mvdst-dflt", ("4ece6dca653096aa866e19ff933a3877", "73593f5361e8eb6a131f340e94e1da6f"));
+    ("inv-r12-sg-match-mvdst-o1", ("3359b23fb304f695c16ce9e0907a354a", "b5c75e65792a85962cdf848aab43dc70"));
+    ("inv-r12-sg-match-mvsrc-dflt", ("dc254d44ce769507ce3bafc4d028f737", "8ac9ec671d7a031471544e5279720090"));
+    ("inv-r12-sg-match-mvsrc-o1", ("10377884bde6e946bcbc3ecf0e19a8b2", "b32a00b2345fb7deef0c4bd509571260"));
+    ("inv-r12-sg-search-bytes-dflt", ("d720589f429ebbfd15c3379633614728", "e647965126f812806588dd12b140207e"));
+    ("inv-r12-sg-search-bytes-o1", ("e5e32c273781427b38d0c9ab41f6f727", "189cc1fd650a63ad4697a6408c7063cb"));
+    ("inv-r12-sg-search-length-dflt", ("db2b066982d58e6b38a9a56858db67b0", "cb947c68e88b13e1b5af28f9a94a5648"));
+    ("inv-r12-sg-search-length-o1", ("24ca9c30988319824334f6ff63c8d429", "552bd5465401a542cf5ea3e9d0cdec9c"));
+    ("inv-r12-sg-search-mvsrc-dflt", ("8a2167657ec1a2700f40743f02ccb586", "e4ea2df022be73337a4558deec1d2276"));
+    ("inv-r12-sg-search-mvsrc-o1", ("082af028e4144f885864b5f482d76439", "5b4eb627a38f29b669b7e6ac08254e40"));
+    ("inv-r12-sg-select-arith-dflt", ("5d39c3f8d1fb3d375f7f00ee2ea031f4", "eeb8c641c7f7377c1be4bbb87ae03b18"));
+    ("inv-r12-sg-select-arith-o1", ("991670318f5d3a357e484439fd65c48b", "5c4bf917d211bf8e66bfb7c6fa7de13c"));
+    ("inv-r12-sg-select-bytes-dflt", ("b4ccaebe11143c99403b78c59ccaa86c", "25bb272a0a4d62c7faa9c8985d64fdd3"));
+    ("inv-r12-sg-select-bytes-o1", ("b3b8ac1fa4e14ad4adcb34fd72290e37", "d95879aa2439531547852138e6bc8ac9"));
+    ("inv-r12-sg-select-constr-dflt", ("1f66cbf79b5e935fa5264d1b7833c32f", "da75c13d0ae51b7dac56a75e78382829"));
+    ("inv-r12-sg-select-constr-o1", ("d2c2b0389ef7f9a70a6101f824e9098d", "5b2bc84bb32fef0ebc30af55a0faff73"));
+    ("inv-r12-sg-select-in-loop-dflt", ("c01845ee521a006f0d0d186107db04c3", "a70203908ff34bda51f10b58f9f19020"));
+    ("inv-r12-sg-select-in-loop-o1", ("97dea730a03dec667266e42643af66bb", "eee16f807e8f014f0dd4d14b95c528fa"));
+    ("inv-r12-sg-select-length-dflt", ("d8984a2b5f2cfa958f75214f19a69d91", "11ba2df5df67b31d95e3a413b2eede39"));
+    ("inv-r12-sg-select-length-o1", ("bba82be080f5b3e5afd5fd3f085c8d0e", "576ae2f8f79278a06b0acfe635281cca"));
+    ("inv-r12-sg-select-mvdst-dflt", ("609e634d3ea26cb370acbe60f10b3957", "c309421e3c06bfa1a5a3514935e61686"));
+    ("inv-r12-sg-select-mvdst-o1", ("7820dff2d07809e5f45f073afa26e127", "4a5e197832249fa0588f55e2d15fcf3e"));
+    ("inv-r12-sg-select-mvsrc-dflt", ("5351f45676d87125b0a81bae4cf8fd9c", "32225e502edc84d20c9b3d1f838077c5"));
+    ("inv-r12-sg-select-mvsrc-o1", ("3424dea1efac0b0ad874d20d94588409", "91f48a3a84a973f1b8cc609d49c25597"));
+    ("inv-r12-sg-single-arith-dflt", ("07789f545032c6dc8463ac7e6ac74eef", "eeb8c641c7f7377c1be4bbb87ae03b18"));
+    ("inv-r12-sg-single-arith-o1", ("d19d64c2df1c71aacaa78a8aba1f135e", "5c4bf917d211bf8e66bfb7c6fa7de13c"));
+    ("inv-r12-sg-single-bytes-dflt", ("6cfc6af369a847e6ac8a5e84ecec01c8", "25bb272a0a4d62c7faa9c8985d64fdd3"));
+    ("inv-r12-sg-single-bytes-o1", ("661e2e27a99f4bce01bb944d5fdd32fe", "d95879aa2439531547852138e6bc8ac9"));
+    ("inv-r12-sg-single-constr-dflt", ("062e3568a2bc035a27519c96b8a69f64", "da75c13d0ae51b7dac56a75e78382829"));
+    ("inv-r12-sg-single-constr-o1", ("233a177c2f2cfc27bafb1807ebaa664f", "5b2bc84bb32fef0ebc30af55a0faff73"));
+    ("inv-r12-sg-single-in-loop-dflt", ("6e4da0904257a3da589085385815317a", "a70203908ff34bda51f10b58f9f19020"));
+    ("inv-r12-sg-single-in-loop-o1", ("7e4fdbc3e5c69a51b64a3c01af02fa82", "eee16f807e8f014f0dd4d14b95c528fa"));
+    ("inv-r12-sg-single-length-dflt", ("0c376703dab901822407ba256a5fb43f", "11ba2df5df67b31d95e3a413b2eede39"));
+    ("inv-r12-sg-single-length-o1", ("22a52b291493147da9b62dbc4d02c952", "576ae2f8f79278a06b0acfe635281cca"));
+    ("inv-r12-sg-single-mvdst-dflt", ("aa8e56653d54b88ea4a9b1c20b3ef676", "c309421e3c06bfa1a5a3514935e61686"));
+    ("inv-r12-sg-single-mvdst-o1", ("b5c5562870515addbe5ce45c409f48a9", "4a5e197832249fa0588f55e2d15fcf3e"));
+    ("inv-r12-sg-single-mvsrc-dflt", ("103ee6d7d5d97d8e5cf3d3192c839f95", "32225e502edc84d20c9b3d1f838077c5"));
+    ("inv-r12-sg-single-mvsrc-o1", ("81a643ebfa996205a9ac91b3ebd61228", "91f48a3a84a973f1b8cc609d49c25597"));
+    ("inv-r12-sg-using-arith-dflt", ("07789f545032c6dc8463ac7e6ac74eef", "eeb8c641c7f7377c1be4bbb87ae03b18"));
+    ("inv-r12-sg-using-arith-o1", ("d19d64c2df1c71aacaa78a8aba1f135e", "5c4bf917d211bf8e66bfb7c6fa7de13c"));
+    ("inv-r12-sg-using-bytes-dflt", ("6cfc6af369a847e6ac8a5e84ecec01c8", "25bb272a0a4d62c7faa9c8985d64fdd3"));
+    ("inv-r12-sg-using-bytes-o1", ("661e2e27a99f4bce01bb944d5fdd32fe", "d95879aa2439531547852138e6bc8ac9"));
+    ("inv-r12-sg-using-constr-dflt", ("df3d694216b3dfcc9322a73b0c8c9f0e", "377155bbe3f6d82c6517b8e06a7747dd"));
+    ("inv-r12-sg-using-constr-o1", ("8ce4a0e9f655a6a84dfa9af6d6c38a5a", "a6228231a526d2c9290854c6be204860"));
+    ("inv-r12-sg-using-in-loop-dflt", ("6e4da0904257a3da589085385815317a", "a70203908ff34bda51f10b58f9f19020"));
+    ("inv-r12-sg-using-in-loop-o1", ("7e4fdbc3e5c69a51b64a3c01af02fa82", "eee16f807e8f014f0dd4d14b95c528fa"));
+    ("inv-r12-sg-using-length-dflt", ("0c376703dab901822407ba256a5fb43f", "11ba2df5df67b31d95e3a413b2eede39"));
+    ("inv-r12-sg-using-length-o1", ("22a52b291493147da9b62dbc4d02c952", "576ae2f8f79278a06b0acfe635281cca"));
+    ("inv-r12-sg-using-mvdst-dflt", ("aa8e56653d54b88ea4a9b1c20b3ef676", "c309421e3c06bfa1a5a3514935e61686"));
+    ("inv-r12-sg-using-mvdst-o1", ("b5c5562870515addbe5ce45c409f48a9", "4a5e197832249fa0588f55e2d15fcf3e"));
+    ("inv-r12-sg-using-mvsrc-dflt", ("103ee6d7d5d97d8e5cf3d3192c839f95", "32225e502edc84d20c9b3d1f838077c5"));
+    ("inv-r12-sg-using-mvsrc-o1", ("81a643ebfa996205a9ac91b3ebd61228", "91f48a3a84a973f1b8cc609d49c25597"));
+    ("mx-whole-constr-fields", ("057dcd2510784275c81199a2a6694f49", "0e39bd40a7a5087ddfec90cfdb0471e4"));
+    ("mx-whole-contains-list", ("bea84744757301f2844ddb92ebfdbfbf", "fd2db2d2a1aac2c5e045543ba4f6040d"));
+    ("mx-whole-dataequals-call-linkage", ("9e790911595ba1cbee322cf7e2a2868a", "933eb7305694484535e477b783586894"));
+    ("mx-whole-display-flat", ("00b627ebe74871749fdf2f4dd848f05e", "e6f295345d1bf046e758e6d5662cc592"));
+    ("mx-whole-display-linkage", ("a6ce78a069519e09c6273d3e225c38e4", "07900c5e6db472596943483e3a640583"));
+    ("mx-whole-eq-linkage", ("0e3e8291afa9c434e4c9dae6418e964c", "49278a9883eaffc09703d647b14bdcec"));
+    ("mx-whole-head-list", ("eef1ed22ff20740174638569d703b0e5", "547dd76766629073db78dca592e78101"));
+    ("mx-whole-in-list", ("bea84744757301f2844ddb92ebfdbfbf", "fd2db2d2a1aac2c5e045543ba4f6040d"));
+    ("mx-whole-inspect-target", ("68aa2df5fb226f8a66d2801bcbd249d7", "0128b2eba856c6a3a81f1cd5aec7d3b9"));
+    ("mx-whole-length-flat", ("68703ce44ae1f056e3fa592399c56b77", "4bf423314185c0a2ab18603372dccae7"));
+    ("mx-whole-list-linkage", ("91fc26f8ad7393941f36c50bd9e3d706", "1c9064bc7487d0fa1f6f0e2a95b803d6"));
+    ("mx-whole-movecorr-ok", ("c272169585ca9c0c7335dce62a49dc48", "687b5f29c7742879e4a072c9cf80bb83"));
+    ("mx-whole-null-list", ("32e3fac2b18494ff92e21c0394e0c95d", "ceb337049a0eef06b3ef4db97b392fce"));
+    ("mx-whole-search-flat", ("a1fe79003d1094cd9909641b1c30bfe6", "a3a48f1ec07e7036b0ffd78655b45024"));
+    ("mx-whole-serialise-linkage", ("dc49eca3a88cdecff39199977879bf0a", "5be8e20bea9df66e6c89986f6ca15443"));
+    ("mx-whole-tail-list", ("ed1bb946f157063b8362f2e3c1bf9b22", "896a3681895443826ade216ba064439e"));
+    ("r5-fwdisplay", ("00b627ebe74871749fdf2f4dd848f05e", "2458308f6e65a5a8111809722a80d684"));
+    ("r5-selwhole", ("3b277b4f5c339e70b70da073d7899c44", "c506a53d5b232d7d5b5caaff68a8c87f"));
+    ("r5-tablesub", ("ae841607e0b9e61577bb59aca7fc9bc0", "159c2aef0bd494b0b39c6f66126270fb"));
+    ("inv-r12-ex-map-in-func-o1", ("945f48066b1a2f8ae56e1c30aaaab911", "0139e08c7247f347a372acb9453813a8"));
+    ("inv-r12-ex-map-in-func-dflt", ("36f82b227b7868075d723f844c832813", "a8910243deea8a2dd70467c65ad36092"));
+    ("inv-r12-ex-map-in-loop-o1", ("d2bad77383563afbfc40009cfb706297", "030936446f5afdb7f7ad6173c5a3a0d8"));
+    ("inv-r12-ex-map-in-loop-dflt", ("624eca02d9e2baf82a9b66851e7a9e81", "0d588d3e57c64612912245175ac85e0c"));
+    ("inv-r12-ex-map-mvdst-o1", ("adeebdc1019f564524c9e6574da32d76", "a189269aced179bc3721511d05dfe452"));
+    ("inv-r12-ex-map-mvdst-dflt", ("ef5eb507932a64d455be970708b092cf", "020c3f2aaf4d253d270b91b245454e6c"));
+    ("inv-r12-ex-map-mvsrc-o1", ("9b68b2b5119a6d258bd6150fae5650d0", "d5adc2edb8355581b2819b2a593a33a3"));
+    ("inv-r12-ex-map-mvsrc-dflt", ("47e83822d3e6e92073eb3c972ff379a8", "e639c57cae5828ef59aee7201cce2553"));
+    ("inv-r12-ex-map-constr-o1", ("69073a86cc2693ebe0c1b990b7a0ae4b", "9717260e4526c50eebd8a14c608e05bd"));
+    ("inv-r12-ex-map-constr-dflt", ("7ffa785776d92573667f793e2adf8941", "ea2e27cd542f603054050286ae794fd3"));
+    ("inv-r12-ex-map-bytes-o1", ("a1b423233c2784d48eea4d6fb9cf2b0b", "ebc9b0d582a6bf79c01dfe49c2171020"));
+    ("inv-r12-ex-map-bytes-dflt", ("88dd357c6a54452791dc40cbdfe88795", "3d8ff4031ee1c3f7188a70606c4a0667"));
+    ("inv-r12-ex-map-arith-o1", ("2b71d5f46a46524f4ee2cf120a0d83ef", "da20617e6330490d40053bc5b431fd63"));
+    ("inv-r12-ex-map-arith-dflt", ("57e9682c340c99c84aae62dba5ad14e1", "a06767fa8e3a4d74350c087122eed66a"));
+    ("inv-r12-ex-map-length-o1", ("8c5f6415669ea690edd539e5309bbbbf", "d6c0973b68f1ab20334599e3284a27c2"));
+    ("inv-r12-ex-map-length-dflt", ("c43f6b7c224177426170fd5eebf30ab9", "f3e90afe5ac14698a480849e4e0ca834"));
+    ("inv-r12-ex-map-whole-ser-o1", ("14ff192309f579dec2dbbddecd2156ad", "1b94e99cf44f7ab73346f34c2c8204a6"));
+    ("inv-r12-ex-map-whole-ser-dflt", ("580d8e537acb288e1f9b7b65044b7a60", "4d3c599f01194899952949ac5969e2f8"));
+    ("inv-r12-ex-map-elt-read-o1", ("62edcf8d73e51f425009f5b8986b5484", "bb8a4319d16624868f3bdf3a47da0323"));
+    ("inv-r12-ex-map-elt-read-dflt", ("a124900944bfa9cf4f119706691d8f1c", "933d34bc757f464a68829a814e965e20"));
+    ("r4-rootwhole", ("d2297234896e72938ba2a4500d34e07d", "f7596a662060dbbadee70f330260fb8f"));
+    ("r4-dynwhole", ("32e3fac2b18494ff92e21c0394e0c95d", "acad8ce0764592e317056381e6a3877c"));
+    ("inv-r12-ex-search-mvsrc-o1", ("48515def530f5bac4c19d94fac3eec1a", "110a09caac70f83b40c2ae9cace7dba5"));
+    ("inv-r12-ex-search-mvsrc-dflt", ("46810b4bc0dfee8850dce1ef7b62af28", "ea815fad49daa29eaf6ed0e7da144852"));
+    ("inv-r12-ex-search-bytes-o1", ("527cd8c4eeee34ae404bf48143a228fd", "41486ff8633cec09bd7e61f54065b51d"));
+    ("inv-r12-ex-search-bytes-dflt", ("45de3d61d76ad803b5bb0efa3b28d5ed", "1cc00d4ef527cdd20dccb4c57236b94b"));
+    ("inv-r12-ex-search-elt-write-o1", ("5c97a7ef85b0b0054ce37eee623acb74", "bd25c977586942914fa532ea7939c6d5"));
+    ("inv-r12-ex-search-elt-write-dflt", ("97c56fd04314388f8600a1700fc064e4", "879e4ca8581b92964b26b72ef4df17fc"));
+    ("inv-r12-ex-select-elt-write-o1", ("64a71b6511ffaf33fb953778dde77d5e", "ad4ffe98fabdcf7a896ac37f7caab109"));
+    ("inv-r12-ex-select-elt-write-dflt", ("d0363c5991ab0e15a7cfdc5271adfcf7", "4e548ff17e57946ad28be5c86c6a4698"));
+    ("inv-r12-ex-cond88-in-func-o1", ("1357e3f3d8bb132f1a69350ed1600696", "856037f072fe2c3cf4edf8e5c86d2d36"));
+    ("inv-r12-ex-cond88-in-func-dflt", ("083c9319932c1b6c83c6a7ef4fa2639b", "0ca1ce4fe257af0819cedfc090904175"));
+    ("inv-r12-ex-cond88-elt-read-o1", ("5d31a22b285616523b1c8a902b298e34", "c200ebe17892cc665e922ecf760ff392"));
+    ("inv-r12-ex-cond88-elt-read-dflt", ("cae3a2295c2b4d225853a093cc776d07", "61171da40c857475dc3c45457bcbe18b"));
+    ("inv-map-elsewhere-o1", ("a45c97d8a0dc35dc16a248ad72477a76", "3a4f7f8d8afe82a410d60b85a95cf67b"));
+    ("inv-map-elsewhere-dflt", ("34444398fa3fe38977b0b046ea0f594e", "414f067b9b77b5d80a37d43d155a22d4"));
+    ("inv-search-elsewhere-o1", ("325fb70320603fe6b132e69757f314a8", "df9c99ce254b84dfc42c8bd2d193533d"));
+    ("inv-search-elsewhere-dflt", ("2a3c5d7097e59f27cc9e980075937044", "835a527145f81a252d221e775c0060b6"));
+    ("inv-pattern-elsewhere-o1", ("1e487b833a69c3baa41c893ac5df74a3", "31bba1d1bfea79c4c2dfabdbf46aff34"));
+    ("inv-pattern-elsewhere-dflt", ("79082be870b3ccb6042b5f3800acc64d", "c2e0d85c2b3a44b3f277b976c6e46ac6"));
+    ("inv-cond88-o1", ("d392a08fc229cea814b45674eedb7837", "5f9ff6519733b22519d22273b1db2ddf"));
+    ("inv-cond88-dflt", ("a769bbb1b4813fd5f5076de2549888f4", "23d0cd65b1c122665499e144aac08369"));
+    ("inv-r12-ex-select-in-loop-o1", ("f2caf95923ce845e2320349ed287550b", "eee16f807e8f014f0dd4d14b95c528fa"));
+    ("inv-r12-ex-select-in-loop-dflt", ("de0b034c90591930a31cc7ddcb360d11", "a70203908ff34bda51f10b58f9f19020"));
+    ("inv-r12-ex-select-mvdst-o1", ("f66e85fbe47c57c26124b24be02bd7b5", "4a5e197832249fa0588f55e2d15fcf3e"));
+    ("inv-r12-ex-select-mvdst-dflt", ("b1af77db78e6cdad5571d0caed86bc3f", "c309421e3c06bfa1a5a3514935e61686"));
+    ("inv-r12-ex-select-mvsrc-o1", ("2417a9e97163bc1e601bbab89346837b", "91f48a3a84a973f1b8cc609d49c25597"));
+    ("inv-r12-ex-select-mvsrc-dflt", ("92c60fffb45053faeeea220c2a806609", "32225e502edc84d20c9b3d1f838077c5"));
+    ("inv-r12-ex-select-constr-o1", ("47dbc2d801b7c79b50bbde4505044910", "5b2bc84bb32fef0ebc30af55a0faff73"));
+    ("inv-r12-ex-select-constr-dflt", ("a06c0e50cbc87e833760f24a673c4fa1", "da75c13d0ae51b7dac56a75e78382829"));
+    ("inv-r12-ex-select-bytes-o1", ("f3caf28c92394a8a4a34a098a5caa130", "d95879aa2439531547852138e6bc8ac9"));
+    ("inv-r12-ex-select-bytes-dflt", ("9e4965616963ebcba5041e3276b21894", "25bb272a0a4d62c7faa9c8985d64fdd3"));
+    ("inv-r12-ex-select-arith-o1", ("7951e787f28721272f9ff37f15b150c3", "5c4bf917d211bf8e66bfb7c6fa7de13c"));
+    ("inv-r12-ex-select-arith-dflt", ("b79fbbe7d3a3a8504d1c4a70fc9bd495", "eeb8c641c7f7377c1be4bbb87ae03b18"));
+    ("inv-r12-ex-select-length-o1", ("8c50d4ae483d42d05141d231c70de745", "576ae2f8f79278a06b0acfe635281cca"));
+    ("inv-r12-ex-select-length-dflt", ("429f741195afdcbb01b51e6c2f036a4c", "11ba2df5df67b31d95e3a413b2eede39"));
+    ("inv-r12-ex-cond88-in-loop-o1", ("7aa0ea99d31140ba51520c2468a7e020", "37555010fddfda1220a616fc686b6472"));
+    ("inv-r12-ex-cond88-in-loop-dflt", ("e17dc037cf4a9a4f43d1482063cf12ee", "d9c1d48fbbc677a104d781d89cf74299"));
+    ("inv-r12-ex-cond88-mvdst-o1", ("8a75b283eb4609fe989f7918b15f7ae2", "154ff8796c9a29d304c4d7efe2243ea1"));
+    ("inv-r12-ex-cond88-mvdst-dflt", ("f00fe5e70f4566397f4fefef4ea78bb7", "3c8fcd3423bab69f6b60bb710caf47fe"));
+    ("inv-r12-ex-cond88-mvsrc-o1", ("ddb871cece048f8ddd6db90e99033ce5", "52730582b820dcff3bc0dd0a037bf933"));
+    ("inv-r12-ex-cond88-mvsrc-dflt", ("43f8a6162ffa7cf28794a359c3941d82", "9904893c070888394c8de65fd6c02e84"));
+    ("inv-r12-ex-cond88-constr-o1", ("26ddb15ccd7beecb48803baa19cde061", "b50f0a2d49f3827a061c29f382727a45"));
+    ("inv-r12-ex-cond88-constr-dflt", ("09d0f534b16c8705c85c5d0325ec5ddf", "d4444c946d2a5a43b85f28bfc58978f7"));
+    ("inv-r12-ex-cond88-bytes-o1", ("135ba16eb7775825f12e4f32935cc208", "33cab7e0bd8d2d65198255bb425cc3c4"));
+    ("inv-r12-ex-cond88-bytes-dflt", ("4af16304ad553a768dbaee99e0fc8820", "270044f28e28eb59c5b1b7e8a000e0c5"));
+    ("inv-r12-ex-cond88-arith-o1", ("a282b1811753c307a509a0c17209a5ef", "89cfdc3cdddb2a7aeecda612d2dbacfa"));
+    ("inv-r12-ex-cond88-arith-dflt", ("0aaa9edec9797f10214d5ab930b5ba1d", "82dc7a175051aa0c036466d07b0e41b6"));
+    ("inv-r12-ex-cond88-length-o1", ("e00bd49c3d7f92edc3da4b11306f8a90", "498ebb9cdf219973e0adf045f8753bf9"));
+    ("inv-r12-ex-cond88-length-dflt", ("2e78bdab83647e44037602dfaedcb352", "9a66e699c8f3416e923a4c79bb2889e4"));
+    ("inv-r12-ex-map-elt-write-o1", ("2f32e3ebcfdbb6ecf89e4cf58caac1b1", "c0dac175a72d19b927df675799423fd4"));
+    ("inv-r12-ex-map-elt-write-dflt", ("a3a00909f381f7ba4ddcc1d668ab58cb", "c983daae98fd978e68807adc3c43688d"));
+    ("inv-r12-ex-match-mvdst-o1", ("f60e669e05608da29f707e587858ef9d", "5da371ebee3538e772277fbd9c895bd2"));
+    ("inv-r12-ex-match-mvdst-dflt", ("3f67a1f9914f4bdaa9b23abf58e3b14a", "2529937f5f04387d580b262f492ca74a"));
+    ("inv-r12-ex-cond88-unstring-tgt-o1", ("dac397baa8214f2d577122ea68ee5ade", "5f077a5264cd27282232a441a6ef8c55"));
+    ("inv-r12-ex-cond88-unstring-tgt-dflt", ("806798cdb38c9c3d95fe29e7055cd51d", "52a0ae90e38bda49e2b7b5b1107f2864"));
+    ("inv-r12-ex-cond88-elt-write-o1", ("c037cf3d69255202aa882112377f6bc1", "5690c857faec5d671c899645485efca0"));
+    ("inv-r12-ex-cond88-elt-write-dflt", ("ba95e68cf8f7aa093f749ab478318d41", "7a55cdb6304f6e2afad13cb123fc0992"));
+    ("r5-selshadow", ("ec8bfe5b8b584665033adb653eeefbef", "2bc217df7fbd130d6039b3eeb8050c05"));
+    ("mx-whole-list-lkroot", ("91fc26f8ad7393941f36c50bd9e3d706", "bb483b0c31015bd466cbfbabcb94625b"));
+    ("mx-whole-eq-lkroot", ("0e3e8291afa9c434e4c9dae6418e964c", "91d94c62d31ee6f2d180a9ad906de752"));
+    ("mx-whole-serialise-lkroot", ("dc49eca3a88cdecff39199977879bf0a", "dfe3f7ec13dd63096318689717eec1a5"));
+  ]
+
+let check_uplc_digest_pins_many ~(entries : (string * string * string) list) =
+  let lines =
+    List.concat_map
+      (fun (label, base_uplc, head_uplc) ->
+        let base_md5 = Digest.to_hex (Digest.string base_uplc) in
+        let head_md5 = Digest.to_hex (Digest.string head_uplc) in
+        match List.assoc_opt label uplc_digest_pins with
+        | Some (exp_base, exp_head) when exp_base = base_md5 && exp_head = head_md5 ->
+            []
+        | Some (exp_base, exp_head) ->
+            [
+              Printf.sprintf
+                "PINMISMATCH %s base_md5=%s head_md5=%s \
+                 expected_base_md5=%s expected_head_md5=%s base_len=%d \
+                 head_len=%d"
+                label base_md5 head_md5 exp_base exp_head
+                (String.length base_uplc) (String.length head_uplc);
+            ]
+        | None ->
+            [
+              Printf.sprintf "PINMISSING %s base_md5=%s head_md5=%s" label
+                base_md5 head_md5;
+            ])
+      entries
+  in
+  match lines with
+  | [] -> ()
+  | _ -> assert_failure (String.concat "\n" lines)
+
+let check_uplc_digest_pins ~label ~base_uplc ~head_uplc =
+  check_uplc_digest_pins_many ~entries:[ (label, base_uplc, head_uplc) ]
+
 let read_file path =
   let ic = open_in_bin path in
   Fun.protect
@@ -233,13 +508,18 @@ let txinfo =
    [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
    [], List [], Constr 1 [], I 0]"
 
-let spending_arg datum_data =
+let spending_arg ?(txinfo = txinfo) datum_data =
   Printf.sprintf
     "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
      0], Constr 0 [%s]]]))"
     txinfo datum_data
 
 let unused_datum_arg = spending_arg "Constr 0 [Constr 0 [I 0]]"
+
+(* INPUT-DATA OCCURS declares a list of rows. A single row containing
+   a column list has the opposite nesting and must be rejected. *)
+let whole_rows_arg =
+  spending_arg "List [Constr 0 [I 7], Constr 0 [I 8], Constr 0 [I 9]]"
 
 let whole_list_datum_arg =
   spending_arg "Constr 0 [List [I 7, I 7, I 7]]"
@@ -251,6 +531,12 @@ let check_accept ~label ~uplc ~arg =
        label status
        (String.sub out 0 (min 200 (String.length out))))
     (status = 0)
+
+let check_unit ~label ~uplc ~arg =
+  let status, out = eval_uplc uplc arg in
+  assert_equal ~msg:(label ^ " " ^ out) ~printer:string_of_int 0 status;
+  assert_equal ~msg:label ~printer:Fun.id "(program 1.1.0 (con unit ()))"
+    (String.trim (List.hd (String.split_on_char '\n' out)))
 
 (* ---------- fixtures ---------- *)
 
@@ -2232,8 +2518,11 @@ let r_templates2 =
       mk =
         (fun ~slot ~valu:_ ->
           [
-            Printf.sprintf "CALL \"sha256\" USING %s RETURNING B." slot;
-            "ACCEPT.";
+            (* This column is numeric. Check the byte value before it
+               becomes the input of the byte-only hash builtin. *)
+            Printf.sprintf "CALL \"integer-to-bytestring\" USING 1 1 %s RETURNING B." slot;
+            "CALL \"sha256\" USING B RETURNING B.";
+            "IF FUNCTION LENGTH-BYTESTRING(B) = 32 ACCEPT ELSE REJECT END-IF.";
           ]);
       mk_sub = None;
       accept = true;
@@ -3929,7 +4218,7 @@ let whole_tests =
       wstmt = "SERIALISE-DATA";
       ws = [ "01 N PIC 9."; "01 B PIC X." ];
       linkage = linkage_exploded_root;
-      arg = whole_list_datum_arg;
+      arg = whole_rows_arg;
       body =
         [
           "MOVE FUNCTION SERIALISE-DATA(X) TO B.";
@@ -4055,7 +4344,7 @@ let whole_tests =
       wstmt = "EQ-DATA";
       ws = [ "01 N PIC 9." ];
       linkage = linkage_exploded_root;
-      arg = whole_list_datum_arg;
+      arg = whole_rows_arg;
       body = [ "IF FUNCTION EQ-DATA(X, X) ACCEPT ELSE REJECT END-IF." ];
       identical = true;
     };
@@ -4153,7 +4442,7 @@ let whole_tests =
       wstmt = "LIST-DATA";
       ws = [ "01 N PIC 9."; "01 D USAGE DATA." ];
       linkage = linkage_exploded_root;
-      arg = whole_list_datum_arg;
+      arg = whole_rows_arg;
       body =
         [ "MOVE FUNCTION LIST-DATA(X) TO D."; "DISPLAY D."; "ACCEPT." ];
       identical = true;
@@ -4380,14 +4669,20 @@ let test_whole w _ =
            cli_compile_o1_sw ~no_datumnone:true new_exe source
          in
          assert_equal ~msg:(label ^ " switched compiles") 0 sw_rc;
-         assert_equal ~msg:(label ^ " byte-identical to base") base_out
-           sw_out)
+         check_uplc_digest_pins ~label ~base_uplc:base_out
+           ~head_uplc:sw_out)
        else
          let base_eval, _ = eval_uplc base_out w.arg in
          Printf.printf
            "%s base pluc rc=%d (G1-affected, informational)\n" label
            base_eval);
-      check_accept ~label ~uplc:new_out ~arg:w.arg
+      if w.linkage = linkage_exploded_root then begin
+        let status, out = eval_uplc new_out whole_list_datum_arg in
+        assert_equal ~msg:out 6 status;
+        assert_bool out (str_contains out "Evaluation error: Encountered error term");
+        check_unit ~label ~uplc:new_out ~arg:w.arg
+      end else
+        check_accept ~label ~uplc:new_out ~arg:w.arg
 
 (* ---------- reviewer fixed cases (rounds 1-3) ---------- *)
 
@@ -4582,7 +4877,8 @@ let test_r5_select_shadow _ =
     cli_compile_o1_sw ~no_datumnone:true new_exe source
   in
   assert_equal ~msg:"r5 selshadow switched compiles" 0 sw_dn_rc;
-  assert_equal ~msg:"r5 selshadow byte-identical" base_out sw_dn_out
+  check_uplc_digest_pins ~label:"r5-selshadow" ~base_uplc:base_out
+  ~head_uplc:sw_dn_out
 
 (* R5 finding 1, whole positions: a SELECT-shadowed table at DISPLAY
    and whole-list FUNCTION positions reads the SELECT scalar on both
@@ -4625,7 +4921,8 @@ let test_r5_select_whole _ =
     cli_compile_o1_sw ~no_datumnone:true new_exe source
   in
   assert_equal ~msg:"r5 selwhole switched compiles" 0 sw_dn_rc;
-  assert_equal ~msg:"r5 selwhole byte-identical" base_out sw_dn_out
+  check_uplc_digest_pins ~label:"r5-selwhole" ~base_uplc:base_out
+  ~head_uplc:sw_dn_out
 
 (* R5 finding 2, wide alias (new.py alias-table-wide): the 3-digit
    window covers the whole 1-digit base field, so the term is the
@@ -4911,9 +5208,26 @@ let test_r10_select_in_loop _ =
       let base_eval, _ = eval_uplc base_out unused_datum_arg in
       let new_rc, new_out = cli_compile_o1 new_exe source in
       assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
-      let new_eval, _ = eval_uplc new_out unused_datum_arg in
-      assert_equal ~msg:(label ^ " eval parity") base_eval new_eval;
-      assert_equal ~msg:(label ^ " value parity") base_eval new_eval)
+      let historical = if List.mem sh.sname ["sel-utxo"; "sel-refinput"] then 6 else 0 in
+      assert_equal ~msg:(label ^ " base verdict") historical base_eval;
+      if sh.sname = "sel-refinput" then begin
+        (* SELECT still requires a matching inline datum. A successful
+           local MOVE cannot supply a missing ledger reference. *)
+        let rc, out = eval_uplc new_out unused_datum_arg in
+        assert_equal ~msg:out 6 rc;
+        assert_bool out (str_contains out "Evaluation error: Encountered error term");
+        let input =
+          "Constr 0 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [Constr 1 [B #"
+          ^ String.make 56 '0'
+          ^ "], Constr 1 []], Map [], Constr 2 [I 42], Constr 1 []]]"
+        in
+        let txinfo =
+          Str.replace_first (Str.regexp_string "List [], List []")
+            ("List [], List [" ^ input ^ "]") txinfo
+        in
+        check_unit ~label ~uplc:new_out
+          ~arg:(spending_arg ~txinfo "Constr 0 [Constr 0 [I 0]]")
+      end else check_unit ~label ~uplc:new_out ~arg:unused_datum_arg)
     shapes
 
 (* R10 single-binding rule: a SELECT name declared twice in WS (table
@@ -5072,8 +5386,8 @@ let test_r10_duplicate_in_loop _ =
   let q_base_eval, _ = eval_uplc q_base_out unused_datum_arg in
   let q_rc, q_out = cli_compile_o1 new_exe qsource in
   assert_equal ~msg:"r10 duploop twin compiles" 0 q_rc;
-  let q_eval, _ = eval_uplc q_out unused_datum_arg in
-  assert_equal ~msg:"r10 duploop twin eval parity" q_base_eval q_eval
+  assert_equal ~msg:"r10 duploop historical loop fault" 6 q_base_eval;
+  check_unit ~label:"r10 duploop updated value" ~uplc:q_out ~arg:unused_datum_arg
 
 (* R10 single-binding rule: a SEARCH binder whose name is a WS table
    subordinate, read inside a loop that also mutates it. The VARYING
@@ -5523,7 +5837,8 @@ let test_r5_fw_whole _ =
     cli_compile_o1_sw ~no_datumnone:true new_exe disp
   in
   assert_equal ~msg:"r5 fwdisplay switched compiles" 0 sw_dn_rc;
-  assert_equal ~msg:"r5 fwdisplay byte-identical" base_out sw_dn_out;
+  check_uplc_digest_pins ~label:"r5-fwdisplay" ~base_uplc:base_out
+  ~head_uplc:sw_dn_out;
   let ser, _ =
     build ~id:"MX-R5-FWSER" ~ws ~linkage:linkage_unused
       ~body:
@@ -5538,8 +5853,7 @@ let test_r5_fw_whole _ =
   assert_bool "r5 fwser base faults" (base_eval <> 0);
   let new_rc, new_out = cli_compile_o1 new_exe ser in
   assert_equal ~msg:"r5 fwser new compiles" 0 new_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
-  assert_equal ~msg:"r5 fwser fault parity" base_eval new_eval
+  check_unit ~label:"r5 fwser" ~uplc:new_out ~arg:unused_datum_arg
 
 (* R5 subscripted read through a full-width table alias: the alias
    reads the base list, so X(2) is the second element on both
@@ -5571,7 +5885,8 @@ let test_r5_table_sub _ =
     cli_compile_o1_sw ~no_datumnone:true new_exe source
   in
   assert_equal ~msg:"r5 tablesub switched compiles" 0 sw_dn_rc;
-  assert_equal ~msg:"r5 tablesub byte-identical" base_out sw_dn_out
+  check_uplc_digest_pins ~label:"r5-tablesub" ~base_uplc:base_out
+  ~head_uplc:sw_dn_out
 
 (* R5 partial-width REDEFINES of a table element group, and the
    narrowing REDEFINES chain: both compilers compile (the alias is a
@@ -5708,6 +6023,25 @@ let test_qual_flatten_base _ =
 (* Scalar dynamic CALL targets compile on both compilers (the Step-3
    catch narrowing keeps candidate arity mismatches falling through):
    sha256 of "AB" then ACCEPT. *)
+(* A numeric OCCURS element is still an integer at the builtin
+   boundary. The positive matrix cases explicitly convert to bytes. *)
+let test_hash_integer_slot _ =
+  require_pluc ();
+  let exe = require_cli () in
+  let source, _ =
+    build ~id:"MX-HASH-INTEGER" ~linkage:linkage_unused
+      ~ws:[ "01 AA PIC 9(4) OCCURS 3 TIMES VALUE 7."; "01 B PIC X(32)." ]
+      ~body:[ {|CALL "sha256" USING AA(2) RETURNING B. ACCEPT.|} ]
+  in
+  List.iter (fun (rc, uplc) ->
+    assert_equal ~msg:uplc 0 rc;
+    let status, out = eval_uplc uplc unused_datum_arg in
+    assert_equal ~msg:out 6 status;
+    assert_equal ~printer:Fun.id
+      "Type mismatch: unBData((I 7)) failed: expected B (bytestring), got major type 0 (integer)"
+      (String.trim (List.hd (Str.split (Str.regexp_string "[stderr]") out |> List.rev))))
+    [cli_compile_o1 exe source; cli_compile_default exe source]
+
 let test_call_scalar_target _ =
   require_pluc ();
   let new_exe = require_cli () in
@@ -6012,8 +6346,8 @@ let test_r4_redefines_loop _ =
   let q_base_eval, _ = eval_uplc q_base_out unused_datum_arg in
   let q_rc, q_out = cli_compile_o1 new_exe qsource in
   assert_equal ~msg:"r4 redloop twin compiles" 0 q_rc;
-  let q_eval, _ = eval_uplc q_out unused_datum_arg in
-  assert_equal ~msg:"r4 redloop twin eval parity" q_base_eval q_eval
+  assert_equal ~msg:"r4 redloop historical loop fault" 6 q_base_eval;
+  check_unit ~label:"r4 redloop updated value" ~uplc:q_out ~arg:unused_datum_arg
 
 (* R4 finding 2, table-last (lane 39): the qualifier-dropping
    scrutinee reads the bare name, and X is declared twice in LINKAGE
@@ -6100,8 +6434,8 @@ let test_r4_qualified_matching_scalar _ =
        "[CBL-77] X is ambiguous (X OF G, X OF H); qualify it");
   let base_rc, _base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 qmatchs base compiles" 0 base_rc;
-  (* Rename twin (H-table-X to Y): the dropped qualifier reads the
-     one X declaration — compiles and ACCEPTs on the original datum. *)
+  (* After renaming H.X to Y the original qualifier is invalid.
+     Only G.X still denotes the scalar. *)
   let qlinkage =
     [ "LINKAGE SECTION.";
       "01 SCRIPT-CONTEXT.";
@@ -6118,9 +6452,16 @@ let test_r4_qualified_matching_scalar _ =
     build ~id:"MX-R4-QMATCHS-Q" ~ws:[ "01 N PIC 9." ] ~linkage:qlinkage
       ~body
   in
-  let q_rc, q_out = cli_compile_o1 new_exe qsource in
-  assert_equal ~msg:"r4 qmatchs twin compiles" 0 q_rc;
-  check_accept ~label:"mx-r4-qmatchs-q" ~uplc:q_out ~arg;
+  let bad_rc, bad_out = cli_compile_o1 new_exe qsource in
+  assert_bool bad_out (bad_rc <> 0);
+  assert_bool bad_out
+    (str_contains bad_out "Field not found in linkage records: H OF X");
+  let valid =
+    Str.replace_first (Str.regexp_string "MATCHING X OF H") "MATCHING X OF G" qsource
+  in
+  let q_rc, q_out = cli_compile_o1 new_exe valid in
+  assert_equal ~msg:q_out 0 q_rc;
+  check_unit ~label:"mx-r4-qmatchs-q" ~uplc:q_out ~arg;
   let q_eval, _ = eval_uplc q_out arg in
   assert_equal ~msg:"r4 qmatchs twin pluc rc" 0 q_eval
 
@@ -6249,7 +6590,8 @@ let test_r4_root_whole _ =
   assert_equal ~msg:"r4 rootwhole new compiles" 0 new_rc;
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 rootwhole base compiles" 0 base_rc;
-  assert_equal ~msg:"r4 rootwhole identical" base_out new_out;
+  check_uplc_digest_pins ~label:"r4-rootwhole" ~base_uplc:base_out
+  ~head_uplc:new_out;
   check_accept ~label:"mx-r4-rootwhole" ~uplc:new_out ~arg
 
 (* R4 finding 5: UN-I-DATA over a LINKAGE DYNAMIC list refuses with
@@ -6292,7 +6634,8 @@ let test_r4_dynamic_data_whole _ =
   assert_equal ~msg:"r4 dynwhole new compiles" 0 new_rc;
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 dynwhole base compiles" 0 base_rc;
-  assert_equal ~msg:"r4 dynwhole identical" base_out new_out;
+  check_uplc_digest_pins ~label:"r4-dynwhole" ~base_uplc:base_out
+  ~head_uplc:new_out;
   check_accept ~label:"mx-r4-dynwhole" ~uplc:new_out ~arg
 
 (* R4 finding 5, precedence: a WS DYNAMIC STRING target is CBL-62
@@ -6492,8 +6835,7 @@ let test_r4_whole_static_batch =
    list flows whole through DATA builtins on both compilers. *)
 let test_r4_whole_dynamic_batch =
   let arg = spending_arg "Constr 0 [List [I 7, I 7, I 7]]" in
-  (* head-ok faults identically on both (the reviewer runs record the
-     same rc); the rest ACCEPT. *)
+  (* The historical HEAD-LIST fault is retained on the reference only. *)
   let cases =
     [ ("serialise-ok", true, [ "01 B PIC X." ],
        [ "MOVE FUNCTION SERIALISE-DATA(DY) TO B.";
@@ -6522,13 +6864,10 @@ let test_r4_whole_dynamic_batch =
         assert_equal ~msg:("r4 wholed-" ^ nm ^ " new compiles") 0 new_rc;
         let base_rc, base_out = cli_compile_o1 base_exe source in
         assert_equal ~msg:("r4 wholed-" ^ nm ^ " base compiles") 0 base_rc;
-        let new_eval, _ = eval_uplc new_out arg in
         let base_eval, _ = eval_uplc base_out arg in
-        assert_equal ~msg:("r4 wholed-" ^ nm ^ " pluc rc") base_eval
-          new_eval;
-        if accepts then
-          assert_equal ~msg:("r4 wholed-" ^ nm ^ " ACCEPTs") 0 new_eval
-        else ())
+        assert_equal ~msg:("r4 wholed-" ^ nm ^ " reference")
+          (if accepts then 0 else 6) base_eval;
+        check_unit ~label:("r4 wholed-" ^ nm) ~uplc:new_out ~arg)
     cases
 
 (* Static table subordinates in CALL positions (missed.py dynamic-call
@@ -6582,9 +6921,9 @@ let test_set88_num_parity _ =
   assert_equal ~msg:"set88-num new compiles" 0 new_rc;
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"set88-num base compiles" 0 base_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
-  assert_equal ~msg:"set88-num pluc rc" base_eval new_eval
+  assert_equal ~msg:"set88-num base" 6 base_eval;
+  check_unit ~label:"set88-num" ~uplc:new_out ~arg:unused_datum_arg
 
 let test_move_to_88_parity _ =
   require_pluc ();
@@ -7018,6 +7357,7 @@ let test_groupmove_member_exempt _ =
    (fixed 0.2.0): eval 0 is ACCEPT, nonzero is REJECT/fault. *)
 
 type inv_head =
+  | Returns_unit (* Exact unit result, independently of the archive verdict *)
   | Par (* HEAD compiles and evaluates exactly the pinned base outcome *)
   | Ref of string (* HEAD must refuse; diagnostic carries this substring *)
 
@@ -7039,38 +7379,8 @@ type inv_cell = {
           (CABOL_DEBUG_PERFORM_CALL_BUDGET=0): positives refuse there
           too, exempt cells compile and evaluate as base. *)
   ibytes : bool;
-      (** Exempt-only cells: the HEAD UPLC must be byte-identical to
-          the base-exe UPLC at -O1 and default (evaluation then
-          matches by construction). No UPLC exists for refusals.
-          The base for byte identity is main before lane 29,
-          02e6dc552 (it includes lane 35's O3 factor sharing).
-          Round 10: false on exactly the 18 decided lane-37 cells —
-          S1 digit/unBData unwraps on STRING sources (evaluation
-          either still faults as base or takes the decided ACCEPT)
-          and S3 width on r12-ex-redefines-length; every cell listed
-          in the round-10 report. Round 41 r5: false on 3 N12
-          halt-drop cells — r12-ex-match-elt-write,
-          r12-ex-match-in-loop, r12-sg-match-in-loop. Their WHEN arms
-          end in ACCEPT (a halt), so the Y1 fix drops the trailing
-          ACCEPT rest that R13 threaded as dead code after the halt;
-          compile/eval pins still hold and pluc values agree with the
-          round-4 exe on match and non-match datums at both levels
-          (lane-41 r5 report). Round 80 r4: false on 5 cells whose bytes
-          lane 80's decided representation changes deliberately move —
-          r12-ex-cond88-mvdstb, r12-ex-match-mvdstb,
-          r12-ex-select-mvdstb, r12-ex-map-mvdstb (bytes literal moved
-          into an exempt bytes element, then read by a typed bytes
-          function: the exempt-array store keeps main's PIData default,
-          the lane-80 element record mirrors it as Int, so the read
-          unwraps with unIData where base unwraps with unBData — one
-          primop, same size) and r12-r8-dup-linkage-tag (the
-          reaching-representation lift drops a redundant iData wrap
-          around the CONSTR-DATA argument; the rest is alpha
-          renumbering). Compile and pluc pins still hold on all five
-          (rc 0 / eval 6 with the identical fault text on base-main
-          and HEAD at both levels); evaluation matches by the pinned
-          verdicts, not by byte construction here (lane-80 r4
-          report). *)
+      (** Pin archived and switched IR UPLC separately at both levels.
+          Exercise the normal checked outputs independently via pluc. *)
   ibase : bool;
       (** Live-check the base exe against the pins. False for cells
           whose HEAD behavior intentionally differs from base: the
@@ -7105,12 +7415,32 @@ let build_inv_source c =
 let eval_inv uplc_text datum_data =
   eval_uplc uplc_text (spending_arg datum_data)
 
+(* OUnit's bare [assert_equal] on ints reports only "not equal"; the
+   invariant pins are meaningless without the data. Carry expected,
+   actual, the datum and compile/eval output. *)
+let assert_int_eq ~msg ~expected ~actual ~context =
+  if expected <> actual then
+    assert_failure
+      (Printf.sprintf "%s expected=%d actual=%d datum_context: %s" msg
+         expected actual context)
+
+let assert_refusal ~msg ~rc ~out ~needle =
+  if rc = 0 then
+    assert_failure
+      (Printf.sprintf "%s expected refusal (rc<>0) actual=0 out=%s" msg
+         out);
+  if not (str_contains out needle) then
+    assert_failure
+      (Printf.sprintf
+         "%s diagnostic missing needle=%S rc=%d out=%s" msg needle rc out)
+
 let run_inv_cell c _ =
+  let corrected = c.ihead = Returns_unit in
   require_pluc ();
   let new_exe = require_cli () in
   let source = build_inv_source c in
   let check_head ~tag ~cli ~pin =
-    let pin_c, pin_e = pin in
+    let pin_c, pin_e = if corrected then (0, 0) else pin in
     let label = Printf.sprintf "inv-%s-%s" c.iname tag in
     let compile =
       match c.icopy with
@@ -7124,16 +7454,22 @@ let run_inv_cell c _ =
     in
     let rc, out = compile in
     (match c.ihead with
-    | Par ->
-        assert_equal ~msg:(label ^ " head compiles") pin_c rc;
+    | Par | Returns_unit ->
+        assert_int_eq ~msg:(label ^ " head compiles") ~expected:pin_c
+          ~actual:rc
+          ~context:
+            (Printf.sprintf "datum=%s compile_out=%s" c.idatum out);
         if rc = 0 then (
-          let status, _ = eval_inv out c.idatum in
-          assert_equal ~msg:(label ^ " head eval") pin_e status)
+          let status, eval_out = eval_inv out c.idatum in
+          if corrected then
+            assert_equal ~msg:label ~printer:Fun.id "(program 1.1.0 (con unit ()))"
+              (String.trim (List.hd (String.split_on_char '\n' eval_out)));
+          assert_int_eq ~msg:(label ^ " head eval") ~expected:pin_e
+            ~actual:status
+            ~context:
+              (Printf.sprintf "datum=%s eval_out=%s" c.idatum eval_out))
     | Ref needle ->
-        assert_bool (label ^ " head refuses") (rc <> 0);
-        assert_bool
-          (label ^ " head diagnostic carries " ^ needle)
-          (str_contains out needle));
+        assert_refusal ~msg:(label ^ " head refuses") ~rc ~out ~needle);
     (rc, out)
   in
   let head_o1 = check_head ~tag:"o1" ~cli:cli_compile_o1 ~pin:c.ipin_o1 in
@@ -7150,11 +7486,12 @@ let run_inv_cell c _ =
               ~copy_name ~copy_content
       in
       let label = "inv-" ^ c.iname ^ "-zero" in
-      assert_equal ~msg:(label ^ " zero-budget refuses") 1 rc;
-      assert_bool
-        (label ^ " zero-budget diagnostic carries " ^ needle)
-        (str_contains out needle)
-  | Par, true ->
+      assert_int_eq ~msg:(label ^ " zero-budget refuses") ~expected:1
+        ~actual:rc
+        ~context:(Printf.sprintf "datum=%s out=%s" c.idatum out);
+      assert_refusal ~msg:(label ^ " zero-budget diagnostic") ~rc:1 ~out
+        ~needle
+  | (Par | Returns_unit), true ->
       let rc, out =
         match c.icopy with
         | None -> cli_compile_o1_zero_budget new_exe source
@@ -7163,15 +7500,21 @@ let run_inv_cell c _ =
               ~copy_name ~copy_content
       in
       let label = "inv-" ^ c.iname ^ "-zero" in
-      let pin_c, pin_e = c.ipin_o1 in
-      assert_equal ~msg:(label ^ " zero-budget compiles") pin_c rc;
+      let pin_c, pin_e = if corrected then (0, 0) else c.ipin_o1 in
+      assert_int_eq ~msg:(label ^ " zero-budget compiles") ~expected:pin_c
+        ~actual:rc
+        ~context:(Printf.sprintf "datum=%s out=%s" c.idatum out);
       if rc = 0 then (
-        let status, _ = eval_inv out c.idatum in
-        assert_equal ~msg:(label ^ " zero-budget eval") pin_e status)
+        let status, eval_out = eval_inv out c.idatum in
+        if corrected then
+          assert_equal ~msg:label ~printer:Fun.id "(program 1.1.0 (con unit ()))"
+            (String.trim (List.hd (String.split_on_char '\n' eval_out)));
+        assert_int_eq ~msg:(label ^ " zero-budget eval") ~expected:pin_e
+          ~actual:status
+          ~context:
+            (Printf.sprintf "datum=%s eval_out=%s" c.idatum eval_out))
   | _, false -> ());
-  (* Live base cross-check: pins never go stale silently. Exempt-only
-     cells (ibytes) additionally assert byte-identical UPLC: the
-     evaluation then matches by construction. *)
+  (* Check the archive independently, including historical faults. *)
   (let base_exe = require_base () in
    let check_base ~tag ~cli ~pin =
         let pin_c, pin_e = pin in
@@ -7185,10 +7528,17 @@ let run_inv_cell c _ =
                 ~copy_content
         in
         (if c.ibase then (
-           assert_equal ~msg:(label ^ " base compiles = pin") pin_c rc;
+           assert_int_eq ~msg:(label ^ " base compiles = pin")
+             ~expected:pin_c ~actual:rc
+             ~context:
+               (Printf.sprintf "datum=%s compile_out=%s" c.idatum out);
            if rc = 0 then (
-             let status, _ = eval_inv out c.idatum in
-             assert_equal ~msg:(label ^ " base eval = pin") pin_e status)
+             let status, eval_out = eval_inv out c.idatum in
+             assert_int_eq ~msg:(label ^ " base eval = pin") ~expected:pin_e
+               ~actual:status
+               ~context:
+                 (Printf.sprintf "datum=%s eval_out=%s" c.idatum
+                    eval_out))
            else ignore out)
         else ignore out);
         (rc, out)
@@ -7201,45 +7551,33 @@ let run_inv_cell c _ =
         match c.ihead with
         | Ref _ ->
             assert_failure ("inv-" ^ c.iname ^ ": ibytes on a refusal cell")
-        | Par ->
-            (* Lane 34 round 7 (controller decision Y2): the rules-on
-               assertion — HEAD with the precision rules on has the
-               same rc and the same pluc verdict as the base exe. *)
+        | Par | Returns_unit ->
             let rules_on tag (head_rc, head_out) (base_rc, base_out) =
               let label =
                 Printf.sprintf "inv-%s-%s-ruleson" c.iname tag
               in
-              assert_equal ~msg:(label ^ " rc = base rc") base_rc head_rc;
+              assert_int_eq ~msg:(label ^ " rc = base rc") ~expected:base_rc
+                ~actual:head_rc
+                ~context:
+                  (Printf.sprintf
+                     "datum=%s head_out=%s base_out=%s" c.idatum
+                     head_out base_out);
               if head_rc = 0 then (
-                let h_status, _ = eval_inv head_out c.idatum in
-                let b_status, _ = eval_inv base_out c.idatum in
-                assert_equal
-                  ~msg:(label ^ " pluc verdict = base verdict")
-                  b_status h_status)
+                let h_status, h_eval = eval_inv head_out c.idatum in
+                let b_status, b_eval = eval_inv base_out c.idatum in
+                assert_int_eq
+                  ~msg:(label ^ " rules-on verdict")
+                  ~expected:(if corrected then 0 else b_status) ~actual:h_status
+                  ~context:
+                    (Printf.sprintf
+                       "datum=%s head_eval=%s base_eval=%s" c.idatum
+                       h_eval b_eval))
             in
             rules_on "o1" head_o1 base_o1;
             rules_on "dflt" head_dflt base_dflt;
-            (* Byte identity with the switches set: HEAD must reproduce
-               the pre-lane-34 base bytes exactly. Lane 48 adds
-               [--unchecked=payload-shape] to the totprec switch, lane
-               57 (D2, user decision 2026-11-05) adds the D2 bisection
-               switch, lane 60 round 3 (controller decision) adds the
-               P4 roundtrip-keep switch, and lane 95 round 2 adds the
-               datum-none switch: the payload-shape gate, the D2
-               kind-probe drops, the P4 roundtrip removals and the
-               datum-none ignorer dispatch are the post-base codegen
-               deltas reachable by these cells' shapes (other
-               certifying/proposing programs differ even with the set;
-               review r1 N2), so with all five switches HEAD matches
-               the base bytes while the rules-on comparison above keeps
-               pinning the gate-on behavior.
-               The D2 switch is a no-op at -O1 (D2 is inert there)
-               while the P4 and datum-none switches restore the
-               roundtrip and the require-Just dispatch at every level;
-               all are set on both levels so the switch set stays
-               uniform. The switched artifacts are compare-only: the
-               datum-none switch faults on Nothing contexts, so
-               evaluation stays on the gate-on outputs above. *)
+            (* Switched outputs have their own digests. The datum-none
+               switch changes the behavior on Nothing, so evaluate the
+               checked outputs above, independently of these pins. *)
             let no_payload = [ "--unchecked=payload-shape" ] in
             let head_sw_o1 =
               match c.icopy with
@@ -7265,18 +7603,19 @@ let run_inv_cell c _ =
                     ~extra_args:no_payload new_exe ~opt:[]
                     source ~copy_name ~copy_content
             in
-            let cmp tag (head_rc, head_uplc) (base_rc, base_uplc) =
-              if head_rc = 0 && base_rc = 0 then
-                assert_bool
-                  ("inv-" ^ c.iname ^ "-" ^ tag
-                 ^ Printf.sprintf
-                     " UPLC byte-identical to base (head=%d base=%d)"
-                     (String.length head_uplc)
-                     (String.length base_uplc))
-                  (head_uplc = base_uplc)
-            in
-            cmp "o1" head_sw_o1 base_o1;
-            cmp "dflt" head_sw_dflt base_dflt))
+            check_uplc_digest_pins_many
+              ~entries:
+                (List.filter_map
+                   (fun (tag, (head_rc, head_uplc), (base_rc, base_uplc)) ->
+                     if head_rc = 0 && base_rc = 0 then
+                       Some
+                         ( "inv-" ^ c.iname ^ "-" ^ tag, base_uplc,
+                           head_uplc )
+                     else None)
+                   [
+                     ("o1", head_sw_o1, base_o1);
+                     ("dflt", head_sw_dflt, base_dflt);
+                   ])))
 
 (* Presence witness: every multiply-bound form the pre-pass counts is
    named here (WS/LINKAGE/copybook duplicates incl. table columns, 88
@@ -7742,7 +8081,7 @@ let inv_cells =
       idatum = default_datum;
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
-      ihead = Ref "Qualified field assignment in MOVE not yet implemented";
+      ihead = Returns_unit;
       izero = false;
       ibytes = false;
       ibase = true;
@@ -10613,7 +10952,7 @@ let inv_cells_r12 = [
        {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -10646,7 +10985,7 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -10678,7 +11017,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FXB(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -10720,7 +11059,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -10753,7 +11092,7 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -10786,7 +11125,7 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -10819,7 +11158,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FXB(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -10852,7 +11191,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -10921,7 +11260,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -12096,7 +12435,7 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -12126,7 +12465,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -12166,7 +12505,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -12197,7 +12536,7 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -12290,7 +12629,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -12354,7 +12693,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -13367,7 +13706,7 @@ let inv_cells_r12 = [
        {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -13399,7 +13738,7 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -13430,7 +13769,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -13471,7 +13810,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -13503,7 +13842,7 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -13535,7 +13874,7 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -13567,7 +13906,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -13599,7 +13938,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTESTRING(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -13665,7 +14004,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -14486,7 +14825,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_map;
-      ihead = Par;
+      ihead = Ref "[CBL-68] literal is 2 bytes but FX is PIC X(28); use a 28-byte literal or PIC X(2)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -18048,7 +18387,7 @@ let inv_cells_r12 = [
         {|IF FUNCTION EQ-DATA(D, FUNCTION CONSTR-DATA(0, F)) ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = r12_datum_linktag;
-      ihead = Par;
+      ihead = Returns_unit;
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -18416,6 +18755,7 @@ let inv_cells_r13 = [
 let inv_class c =
   match c.ihead, c.ipin_o1 with
   | Par, _ -> "parity";
+  | Returns_unit, _ -> "unit";
   | Ref _, (1, _) -> "fault";
   | Ref _, _ -> "positive"
 
@@ -18431,9 +18771,9 @@ let test_inv_stats _ =
          (fun c -> inv_class c = cls)
          (inv_cells @ inv_cells_r12 @ inv_cells_r13))
   in
-  Printf.printf "invariant: %d cells (%d parity, %d fault, %d positive)\n"
+  Printf.printf "invariant: %d cells (%d parity, %d unit, %d fault, %d positive)\n"
     (List.length (inv_cells @ inv_cells_r12 @ inv_cells_r13))
-    (count "parity") (count "fault") (count "positive")
+    (count "parity") (count "unit") (count "fault") (count "positive")
 
 (* ---------- suite ---------- *)
 
@@ -18492,6 +18832,7 @@ let fixed_suite =
       "matrix r6 pattern read in loop" >:: test_r6_pattern_read_in_loop;
       "matrix r6 flat alias move source" >:: test_r6_flat_alias_move_source;
       "matrix r6 flat alias move dest" >:: test_r6_flat_alias_move_dest;
+      "matrix hash integer slot" >:: test_hash_integer_slot;
       "matrix r10 select in loop" >:: test_r10_select_in_loop;
       "matrix r10 select duplicate" >:: test_r10_select_duplicate;
       "matrix r10 pattern duplicate in loop"

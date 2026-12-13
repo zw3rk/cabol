@@ -204,7 +204,7 @@ def check_big256(exe, pluc, directory):
     return out.stat().st_size
 
 
-def check_refusals(exe, directory):
+def check_table_names_and_bounds(exe, pluc, directory):
     nested_occurs_ws = """       01 WS-TABLE.
           05 WS-ROW OCCURS 4 TIMES.
              10 WS-R-VAL PIC 9(5) OCCURS 3 TIMES."""
@@ -223,14 +223,29 @@ def check_refusals(exe, directory):
        01 WS-OTHER.
           05 WS-ROW2 OCCURS 2 TIMES.
              10 WS-R-VAL PIC 9(5)."""
-    run, _ = compile_backend(
-        exe, "cardano-ir",
-        source(dup_ws, '           ACCEPT.'),
-        directory, "dup-child")
-    if run.returncode == 0 or \
-            "CBL-CIR-FALLBACK" not in (run.stderr + run.stdout):
-        raise RuntimeError("duplicate OCCURS-group child name was not "
-                           "refused by cardano-ir")
+    # CBL-77 permits homonyms in different records until a reference
+    # is ambiguous. A duplicate in the same record is always invalid.
+    run, out = compile_backend(
+        exe, "cardano-ir", source(dup_ws, '           ACCEPT.'),
+        directory, "distinct-groups")
+    if run.returncode or not evaluate(pluc, out, arg(C.Constr(0, (C.b(b"x"),)))):
+        raise RuntimeError(f"unused homonyms in distinct records: {run.stderr}")
+
+    same_group = """       01 WS-TABLE.
+          05 WS-ROW OCCURS 4 TIMES.
+             10 WS-R-VAL PIC 9(5).
+             10 WS-R-VAL PIC 9(5)."""
+    for tag, ws, body, expected in (
+        ("dup-child", same_group, "ACCEPT.",
+         "[CBL-77] WS-R-VAL is declared twice in record WS-TABLE "
+         "(WS-R-VAL OF WS-ROW OF WS-TABLE (WORKING-STORAGE, declared 2 times)); rename one"),
+        ("ambiguous-child", dup_ws, "IF WS-R-VAL(1) = 0 ACCEPT ELSE REJECT END-IF.",
+         "[CBL-77] WS-R-VAL is ambiguous (WS-R-VAL OF WS-ROW, WS-R-VAL OF WS-ROW2); qualify it"),
+    ):
+        run, _ = compile_backend(
+            exe, "cardano-ir", source(ws, "           " + body), directory, tag)
+        if run.returncode != 1 or expected not in run.stderr:
+            raise RuntimeError(f"{tag}: expected {expected}, got {run.stderr}")
 
 
 def main():
@@ -253,8 +268,8 @@ def main():
     count = 0
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
-        check_refusals(exe, directory)
-        count += 2
+        check_table_names_and_bounds(exe, pluc, directory)
+        count += 4
         size = check_big256(exe, pluc, directory)
         count += 1
         print(f"big256 cardano-ir uplc bytes: {size}")
