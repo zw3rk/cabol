@@ -302,6 +302,31 @@ let integer_sections _ =
   ignore (both C.prelude (Some 9) (t 0));
   List.iter (fun n -> ignore (both C.prelude None (t n))) [1;2;3]
 
+let curried _ =
+  let opt = O.optimize_o3_without_factor in
+  let bad = Apply (Builtin UnIData, Constant (Data (B Bytes.empty))) in
+  let use_second a b = Apply (Apply (lam 1 (lam 2 (var 2)), a), b) in
+  (* The outer x must not be captured by the first formal, and the
+     first argument must still be evaluated even when unused. *)
+  ignore (both opt (Some 7) (bind 1 (mk_integer 7) (use_second (mk_integer 3) (var 1))));
+  ignore (both opt None (use_second bad (mk_integer 4)));
+  ignore (both opt None (use_second (mk_integer 4) bad))
+
+let boolean_calls _ =
+  let opt = O.optimize_o3_without_factor in
+  let branch test = Force (Apply (Apply (Apply (Force (Builtin IfThenElse), test),
+    Delay (mk_integer 8)), Delay Error)) in
+  let call arg = Apply (var 1, arg) in
+  let choose arg = bind 1 (lam 2 (branch (var 2))) (Case (mk_integer 1,
+      [call (mk_bool true);call arg])) in
+  ignore (both opt (Some 8) (choose (mk_bool true)));
+  (* Integer Case would take arm 1. IfThenElse must reject. *)
+  ignore (both opt None (choose (mk_integer 1)));
+  let fn = lam 2 (lam 3 (op EqualsInteger (var 2) (var 3))) in
+  let partial = call (mk_integer 7) in
+  ignore (both opt None (bind 1 fn (branch partial)));
+  ignore (both opt (Some 8) (bind 1 fn (branch (Apply (partial, mk_integer 7)))))
+
 let size_rescue _ =
   let bytes t =
     match Cabol_uplc.Flat_encode.encode_program (1,1,0) t with
@@ -372,6 +397,8 @@ let () = run_test_tt_main ("compact" >::: [
   "dominated" >:: dominated;
   "explicit tag error" >:: explicit_tag_error;
   "boolean folds" >:: bool_folds;
+  "curried strict calls" >:: curried;
+  "boolean call proof" >:: boolean_calls;
   "decoded pair" >:: decoded_pair;
   "width limit" >:: width_limit;
   "integer sections stay partial" >:: integer_sections;

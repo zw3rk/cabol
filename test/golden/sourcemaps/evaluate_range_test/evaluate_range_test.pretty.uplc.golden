@@ -32,13 +32,11 @@
                                                               (case pv11_pair_a_90 (case pv11_pair_b_91 (lam cir_hd_20_57
                                                                 (lam cir_tl_21_58
                                                                   (case cir_tl_21_58 (error) [(lam cir_n_39_59
-                                                                    [(lam k_cirjoin_k_45_81
-                                                                      (case [(builtin lessThanEqualsInteger) (con integer 0) cir_n_39_59] [k_cirjoin_k_45_81 (con bool False)] [k_cirjoin_k_45_81 [(builtin lessThanEqualsInteger) cir_n_39_59 (con integer 49)]]))
-                                                                      (lam cir_jx_46_61
-                                                                        (force [(force (builtin ifThenElse)) cir_jx_46_61 (delay (con unit ())) (delay [(lam k_cirjoin_k_75_78
-                                                                            (case [(builtin lessThanEqualsInteger) (con integer 50) cir_n_39_59] [k_cirjoin_k_75_78 (con bool False)] [k_cirjoin_k_75_78 [(builtin lessThanEqualsInteger) cir_n_39_59 (con integer 79)]]))
-                                                                            (lam cir_jx_76_66
-                                                                              (force [(force (builtin ifThenElse)) cir_jx_76_66 (delay (con unit ())) (delay (case [(builtin lessThanEqualsInteger) (con integer 80) cir_n_39_59] (con unit ()) (case [(builtin lessThanEqualsInteger) cir_n_39_59 (con integer 100)] (con unit ()) (con unit ()))))]))])]))])
+                                                                    [(lam cir_jx_46_61
+                                                                      (case cir_jx_46_61 [(lam cir_jx_76_66
+                                                                        (case cir_jx_76_66 (case [(builtin lessThanEqualsInteger) (con integer 80) cir_n_39_59] (con unit ()) (case [(builtin lessThanEqualsInteger) cir_n_39_59 (con integer 100)] (con unit ()) (con unit ()))) (con unit ())))
+                                                                        (case [(builtin lessThanEqualsInteger) (con integer 50) cir_n_39_59] (con bool False) [(builtin lessThanEqualsInteger) cir_n_39_59 (con integer 79)])] (con unit ())))
+                                                                      (case [(builtin lessThanEqualsInteger) (con integer 0) cir_n_39_59] (con bool False) [(builtin lessThanEqualsInteger) cir_n_39_59 (con integer 49)])])
                                                                     [(builtin unIData) cir_hd_20_57]])))))))))))))))))
                                                   [(builtin unIData) cir_hd_158_41]])
                                                 [(builtin unBData) cir_hd_156_39]])))))))))))))))))))))))))))))))))))))))))))

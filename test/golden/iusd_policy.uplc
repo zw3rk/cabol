@@ -39,10 +39,9 @@
                                                                           (case cir_tl_41_62 (lam cir_hd_42_63
                                                                             (lam cir_tl_43_64
                                                                               (case cir_tl_43_64 (error) [(lam cir_rtpay_46_86
-                                                                                [(lam k_cirjoin_k_47_88
-                                                                                  (force [(force (builtin ifThenElse)) cir_rtpay_46_86 (delay [k_cirjoin_k_47_88 [(builtin addInteger) cir_lacc_9_44 (con integer 1)]]) (delay [k_cirjoin_k_47_88 cir_lacc_9_44])]))
-                                                                                  (lam cir_jx_48_87
-                                                                                    [cir_self_7_42 cir_self_7_42 cir_tl_13_46 cir_jx_48_87])])
+                                                                                [(lam cir_jx_48_87
+                                                                                  [cir_self_7_42 cir_self_7_42 cir_tl_13_46 cir_jx_48_87])
+                                                                                  (case cir_rtpay_46_86 cir_lacc_9_44 [(builtin addInteger) cir_lacc_9_44 (con integer 1)])])
                                                                                 (case [(builtin unConstrData) cir_hd_36_57] (lam pv11_pair_a_94
                                                                                   (lam pv11_pair_b_95
                                                                                     (case pv11_pair_a_94 (case pv11_pair_b_95 (lam cir_hd_75_72

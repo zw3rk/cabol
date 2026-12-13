@@ -10428,7 +10428,7 @@ let test_tc_fence_cps_shape _ =
   let shape src ~label =
     match Parse.parse_string ~filename:"tc_shape.cabol" src with
     | Ok prog ->
-        let cps = lower_pinned (if label = "inclusive" then "2f6f175ca16ceea72600691007948df8" else "1718788ddba4dc4f331192de5336f57a") prog in
+        let cps = lower_pinned (if label = "inclusive" then "207d2842f7761d32ce8c3869a9adec8c" else "f81d48366a9b7f6b3e60cddb64af8795") prog in
         (count_primop Cps_ast.PLte cps.body, count_primop Cps_ast.PLt cps.body)
     | Error err ->
         assert_failure

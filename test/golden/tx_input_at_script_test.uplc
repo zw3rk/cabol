@@ -51,10 +51,9 @@
                                                                                                   (case cir_tl_41_77 (lam cir_hd_42_78
                                                                                                     (lam cir_tl_43_79
                                                                                                       (case cir_tl_43_79 (error) [(lam cir_rtpay_46_101
-                                                                                                        [(lam k_cirjoin_k_47_103
-                                                                                                          (force [(force (builtin ifThenElse)) cir_rtpay_46_101 (delay [k_cirjoin_k_47_103 [(builtin addInteger) cir_lacc_9_59 (con integer 1)]]) (delay [k_cirjoin_k_47_103 cir_lacc_9_59])]))
-                                                                                                          (lam cir_jx_48_102
-                                                                                                            [cir_self_7_57 cir_self_7_57 cir_tl_13_61 cir_jx_48_102])])
+                                                                                                        [(lam cir_jx_48_102
+                                                                                                          [cir_self_7_57 cir_self_7_57 cir_tl_13_61 cir_jx_48_102])
+                                                                                                          (case cir_rtpay_46_101 cir_lacc_9_59 [(builtin addInteger) cir_lacc_9_59 (con integer 1)])])
                                                                                                         (case [(builtin unConstrData) cir_hd_36_72] (lam pv11_pair_a_109
                                                                                                           (lam pv11_pair_b_110
                                                                                                             (case pv11_pair_a_109 (case pv11_pair_b_110 (lam cir_hd_75_87

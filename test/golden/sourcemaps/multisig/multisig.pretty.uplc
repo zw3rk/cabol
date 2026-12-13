@@ -54,10 +54,9 @@
                                                                                       [(builtin subtractInteger) [(builtin addInteger) (con integer 1) cir_i_72_72] (con integer 1)]])
                                                                                     [(builtin unListData) cir_hd_20_60]])
                                                                                   (lam cir_jx_87_76
-                                                                                    [(lam k_cirjoin_k_162_79
-                                                                                      (force [(force (builtin ifThenElse)) cir_jx_87_76 (delay [k_cirjoin_k_162_79 [(builtin addInteger) cir_acc_73_73 (con integer 1)]]) (delay [k_cirjoin_k_162_79 cir_acc_73_73])]))
-                                                                                      (lam cir_jx_163_77
-                                                                                        [cir_self_71_71 cir_self_71_71 [(builtin addInteger) cir_i_72_72 (con integer 1)] cir_jx_163_77])])] (case [(builtin lessThanInteger) cir_acc_73_73 (con integer 2)] (con unit ()) (error)))))) (con integer 0) (con integer 0)])))))))))))))))))
+                                                                                    [(lam cir_jx_163_77
+                                                                                      [cir_self_71_71 cir_self_71_71 [(builtin addInteger) cir_i_72_72 (con integer 1)] cir_jx_163_77])
+                                                                                      (case cir_jx_87_76 cir_acc_73_73 [(builtin addInteger) cir_acc_73_73 (con integer 1)])])] (case [(builtin lessThanInteger) cir_acc_73_73 (con integer 2)] (con unit ()) (error)))))) (con integer 0) (con integer 0)])))))))))))))))))
                                                         [(builtin unIData) cir_hd_215_44]])
                                                       [(builtin unBData) cir_hd_213_42]])))))))))))))))))))))))
                             [(builtin unListData) cir_tx_8_30]])

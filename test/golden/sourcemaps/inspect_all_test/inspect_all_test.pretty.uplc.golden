@@ -94,10 +94,9 @@
                                                                                                                                 (case cir_lxs_1666_129 (lam cir_hd_1670_131
                                                                                                                                   (lam cir_tl_1671_132
                                                                                                                                     [(lam cir_n_1674_133
-                                                                                                                                      [(lam k_cirjoin_k_1682_136
-                                                                                                                                        (case [(builtin equalsInteger) cir_n_1674_133 (con integer 7)] [k_cirjoin_k_1682_136 cir_lacc_1667_130] [k_cirjoin_k_1682_136 [(builtin addInteger) cir_lacc_1667_130 (con integer 1)]]))
-                                                                                                                                        (lam cir_jx_1683_135
-                                                                                                                                          [cir_self_1665_128 cir_self_1665_128 cir_tl_1671_132 cir_jx_1683_135])])
+                                                                                                                                      [(lam cir_jx_1683_135
+                                                                                                                                        [cir_self_1665_128 cir_self_1665_128 cir_tl_1671_132 cir_jx_1683_135])
+                                                                                                                                        (case [(builtin equalsInteger) cir_n_1674_133 (con integer 7)] cir_lacc_1667_130 [(builtin addInteger) cir_lacc_1667_130 (con integer 1)])])
                                                                                                                                       [(builtin unIData) cir_hd_1670_131]])) (case [(builtin equalsInteger) cir_lacc_1667_130 (con integer 3)] (error) (con unit ()))))))
                                                                                                                           cir_xs_1654_119
                                                                                                                           (con integer 0)])
