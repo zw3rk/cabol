@@ -405,7 +405,7 @@ let test_shape shape _ =
     closed when absent): the forced-shared run must agree with the
     ambient-pasted run value-for-value on the well-formed datum
     (5, 7, 12 across the sub1/sub2/sum/redef shapes) and
-    fault-for-fault on the short datum ([headList: empty list] for
+    fault-for-fault on the short datum ([Encountered error term] for
     the index-2 shapes). The over-budget twin (800 pads) shares
     naturally at the ambient budget and must agree with the forced
     run for verdict. *)
@@ -449,7 +449,7 @@ type occurs_leaf_value_shape = {
   vambient_shared : bool;
 }
 
-let occurs_leaf_short_headlist = "Evaluation error: headList: empty list"
+let occurs_leaf_short_fault = "Evaluation error: Encountered error term"
 
 let occurs_leaf_value_shapes =
   [ { vname = "sub1"; vlinkage = occurs_leaf_linkage; vpads = [];
@@ -460,12 +460,12 @@ let occurs_leaf_value_shapes =
     { vname = "sub2"; vlinkage = occurs_leaf_linkage; vpads = [];
       vtail = [ "COMPUTE L = INPUT-N(2)." ];
       vwell = "(program 1.1.0 (con integer 7))";
-      vshort = `Fault occurs_leaf_short_headlist;
+      vshort = `Fault occurs_leaf_short_fault;
       vambient_shared = false };
     { vname = "sum"; vlinkage = occurs_leaf_linkage; vpads = [];
       vtail = [ "COMPUTE L = INPUT-N(1) + INPUT-N(2)." ];
       vwell = "(program 1.1.0 (con integer 12))";
-      vshort = `Fault occurs_leaf_short_headlist;
+      vshort = `Fault occurs_leaf_short_fault;
       vambient_shared = false };
     { vname = "redef"; vlinkage = occurs_leaf_linkage_redef; vpads = [];
       vtail = [ "COMPUTE L = INPUT-N(1)." ];
@@ -478,7 +478,7 @@ let occurs_leaf_value_shapes =
         [ "IF INPUT-N(2) = 7"; "COMPUTE L = 1"; "ELSE"; "COMPUTE L = 2";
           "END-IF." ];
       vwell = "(program 1.1.0 (con integer 1))";
-      vshort = `Fault occurs_leaf_short_headlist;
+      vshort = `Fault occurs_leaf_short_fault;
       vambient_shared = true } ]
 
 let assert_shared_path ~label uplc =
@@ -511,8 +511,16 @@ let check_stderr_first ~label ~uplc ~arg ~want =
           | [] -> assert_failure (label ^ ": empty [stderr] section"))
         else after_marker rest
   in
-  assert_equal ~msg:(label ^ ": fault first line") want
-    (after_marker lines)
+  (* The evaluator prefixes the message with the generated temporary
+     file and UPLC position. Remove exactly that variable prefix. *)
+  let line = after_marker lines in
+  let actual = match String.split_on_char ':' line with
+    | file :: row :: col :: message
+      when Filename.check_suffix file ".uplc"
+        && int_of_string_opt row <> None && int_of_string_opt col <> None ->
+        String.trim (String.concat ":" message)
+    | _ -> line in
+  assert_equal ~printer:Fun.id ~msg:(label ^ ": fault first line") want actual
 
 let test_occurs_leaf_value shape _ =
   require_pluc ();
@@ -835,7 +843,7 @@ let loop_tail_shapes =
         ];
       lwell = loop_tail_value "202";
       lnotfound = None;
-      lshort = Some (`Fault occurs_leaf_short_headlist);
+      lshort = Some (`Fault occurs_leaf_short_fault);
       lbig = true;
       lextra_ws = "";
     };
@@ -865,7 +873,7 @@ let loop_tail_shapes =
         ];
       lwell = loop_tail_value "221";
       lnotfound = Some (loop_tail_value "1");
-      lshort = Some (`Fault occurs_leaf_short_headlist);
+      lshort = Some (`Fault occurs_leaf_short_fault);
       lbig = true;
       lextra_ws = "";
     };
@@ -893,7 +901,7 @@ let loop_tail_shapes =
         ];
       lwell = loop_tail_value "222";
       lnotfound = None;
-      lshort = Some (`Fault occurs_leaf_short_headlist);
+      lshort = Some (`Fault occurs_leaf_short_fault);
       lbig = false;
       lextra_ws = "";
     };
@@ -1303,7 +1311,7 @@ let loop_tail_shapes =
         ];
       lwell = loop_tail_value "221";
       lnotfound = Some (loop_tail_value "1");
-      lshort = Some (`Fault occurs_leaf_short_headlist);
+      lshort = Some (`Fault occurs_leaf_short_fault);
       lbig = true;
       lextra_ws = "";
     };

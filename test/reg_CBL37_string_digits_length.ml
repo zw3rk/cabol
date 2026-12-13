@@ -2335,8 +2335,10 @@ let test_pp_tainted_move_string _ =
     ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
 
 (* Round 7 (controller decision 1): LENGTH OF a write-unproven
-   PIC 9 keeps the base list-count lowering (the base faults with
-   "Expected list constant" there — verified against the base exe).
+   PIC 9 keeps the base list-count lowering (the base exe faults
+   with "Expected list constant" there; the Cardano IR backend
+   lowers the ill-typed list count to an error term, so pluc now
+   reports "Encountered error term" for the same fault).
    The round-6 run-time-bytes pin (5) encoded the deny-list taint;
    the allow-list proves nothing for N (SET I TO bytes, MOVE I TO
    N), so the outcome is base behavior, not a decided digit. *)
@@ -2354,7 +2356,7 @@ let test_pp_tainted_move_length _ =
            COMPUTE L = LENGTH OF N.
            GOBACK RETURNING L.
 |}
-    ~arg:unused_datum_arg ~needle:"Expected list constant"
+    ~arg:unused_datum_arg ~needle:"Encountered error term"
 
 (* Round 6 pre-pass: SET index TO a byte-capable value taints the
    index — STRING keeps base behavior. *)
