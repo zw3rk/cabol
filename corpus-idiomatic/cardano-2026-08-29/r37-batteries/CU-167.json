@@ -10,7 +10,7 @@
   "note": "w3a FAITHFUL rewrite: csData/tnData as typed script parameters (Voting.hs:89-90); verdicts read from the pinned Voting.hs (SOURCE.md sha256 verified)"
  },
  "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-167.params.json",
- "claim": "FAITHFUL",
+ "claim": "PARTIAL",
  "rows": [
   {
    "name": "acc-input-holds-nft",
@@ -42,7 +42,7 @@
    "artifact_verdict": "accept",
    "expect": "accept",
    "why": "source accepts: other assets in the same value do not matter to pfindCSEntry and pfindTNEntry (Voting.hs:34-56)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #4e4654), (I 3))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #7a7a), (I 9)) ((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1)) ((B #7a7a), (I 9))])) ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #4e4654), (I 3))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
   },
   {
    "name": "acc-voter-drep-kind",
@@ -143,9 +143,9 @@
   {
    "name": "acc-duplicate-currency-first-entry-holds-1",
    "original_verdict": "accept",
-   "artifact_verdict": "accept",
-   "expect": "accept",
-   "why": "source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted; DISCLOSED DIFFERENCE (PARTIAL): the duplicate cs key makes this Value non-canonical (currency keys not strictly ascending), so the compiled artifact rejects via unValueData at default and -O1 before the quantity check, whereas the source list walk takes the first entry holding 1 and accepts",
    "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 2))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
   },
   {
@@ -157,6 +157,6 @@
    "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 2))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
   }
  ],
- "disclosure": "FAITHFUL: every battery row matches the source verdict; the (cs, tn) credential NFT is the sidecar-valued parameters Cs/Tn and the per-input exactly-1 quantity is read from every resolved input; see unit header + LIMITATIONS.md ## pascard (lane w3a); live battery r37-batteries/CU-167.json",
- "reason": "Wave 3A re-expression over the compositional surface (per-input quantity read from the resolved inputs): all source accepts accepted and all source rejects rejected, no disclosed difference"
+ "disclosure": "PARTIAL: 17/18 battery rows match the source verdict at default and -O1; acc-duplicate-currency-first-entry-holds-1 is the one disclosed difference: its Value is non-canonical (duplicate cs currency key, keys not strictly ascending), so unValueData rejects it before pfindCSEntry (Voting.hs:34-44) at both levels, while the source list walk accepts it because the first (cs,tn) entry holds exactly 1; original_verdict=accept is preserved and artifact_verdict/expect=reject record the disclosed difference; the (cs, tn) credential NFT is the sidecar-valued parameters Cs/Tn and the per-input exactly-1 quantity is read from every resolved input (canonical TxOut including resolved inputs); see unit header + LIMITATIONS.md ## pascard (lane w3a); live battery r37-batteries/CU-167.json",
+ "reason": "Wave 4e PARTIAL: 17/18 rows match the source verdict at default and -O1; 1 disclosed reject-more row (acc-duplicate-currency-first-entry-holds-1: source accept, artifact reject at both levels, non-canonical duplicate currency key); accepts_matched=6 rejects_matched=11"
 }

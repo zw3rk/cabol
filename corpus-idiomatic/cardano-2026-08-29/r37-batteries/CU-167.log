@@ -1,8 +1,8 @@
-battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-167.json
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-167.json
 unit: CU-167-plinth-plutarch-comparison-voting-hot-co  corpus-row: CC-0167
 oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Voting/Contracts/Voting.hs", "fetched_blob_sha256": "ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed", "note": "w3a FAITHFUL rewrite: csData/tnData as typed script parameters (Voting.hs:89-90); verdicts read from the pinned Voting.hs (SOURCE.md sha256 verified)"}
-claim: FAITHFUL
-cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: PlinthPlutarchComparisonVotingHotCo
@@ -14,13 +14,12 @@ params body: {"params": [{"data": "581cccccccccccccccccccccccccccccccccccccccccc
 compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x40 (post-opt x5, pre-opt x35); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x12 (post-opt x6, pre-opt x6); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
   CPS optimizations: 14 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x14 (post-opt x6, pre-opt x8); rerun with --verbose for the full list
 row acc-input-holds-nft                        expect=accept default=accept o1=accept OK
   why: source accepts: an input value holds the (cs, tn) entry with quantity 1, pfindTNEntry (Voting.hs:46-56) over panyInputHasNFT (Voting.hs:64-74)
 row acc-nft-second-input                       expect=accept default=accept o1=accept OK
@@ -53,10 +52,10 @@ row rej-spend-purpose-twin                     expect=reject default=reject o1=r
   why: source rejects: the perror arm (Voting.hs:95), a spending-purpose context
 row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
   why: source rejects: the perror arm (Voting.hs:95), a minting-purpose context
-row acc-duplicate-currency-first-entry-holds-1 expect=accept default=accept o1=accept OK
-  why: source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted
+row acc-duplicate-currency-first-entry-holds-1 expect=reject default=reject o1=reject OK
+  why: source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted; DISCLOSED DIFFERENCE (PARTIAL): the duplicate cs key makes this Value non-canonical (currency keys not strictly ascending), so the compiled artifact rejects via unValueData at default and -O1 before the quantity check, whereas the source list walk takes the first entry holding 1 and accepts
 row rej-duplicate-currency-first-entry-holds-2 expect=reject default=reject o1=reject OK
   why: source rejects: pfindCSEntry takes the first (cs) entry, whose token quantity is 2 (Voting.hs:34-44); the later entry with 1 is not consulted
-rows_tested=18 accepts_matched=7 rejects_matched=11
+rows_tested=18 accepts_matched=6 rejects_matched=11
 
-RESULT: CLAIM-VERIFIED FAITHFUL
+RESULT: CLAIM-VERIFIED PARTIAL
