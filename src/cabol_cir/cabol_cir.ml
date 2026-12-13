@@ -4114,6 +4114,7 @@ and function_value (env : env) (fname : string) (args : operand list)
     | "COUNT-TX-OUTPUTS-AT-SCRIPT-WITH-ASSET"
     | "COUNT-TX-INPUTS-AT-SCRIPT-WITH-ASSET" | "VALUE-ENTRY-COUNT" ) as fname ->
       intrinsic_value env fname args loc
+  | "EQ-DATA" -> intrinsic_value env "DATA-EQUALS" args loc
   | "COUNT-SIGNATURES-IN" -> intrinsic_value env fname args loc
   | "INTEGER-TO-BYTESTRING" -> intrinsic_value env "integer-to-bytestring" args loc
   | _ when String.starts_with ~prefix:"BLS12-381-" (upper fname) ->

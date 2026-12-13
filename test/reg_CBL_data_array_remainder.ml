@@ -225,8 +225,8 @@ let check_reject ~label ~uplc ~arg =
 let check_unwrap_counts ~label ~uplc ~unb ~uni =
   let got_b = count_sub "unBData" uplc
   and got_i = count_sub "unIData" uplc in
-  assert_equal ~msg:(label ^ ": unBData count") unb got_b;
-  assert_equal ~msg:(label ^ ": unIData count") uni got_i
+  assert_equal ~printer:string_of_int ~msg:(label ^ ": unBData count") unb got_b;
+  assert_equal ~printer:string_of_int ~msg:(label ^ ": unIData count") uni got_i
 
 (* G1, integer kind: writes, reads and a CONS site over an OCCURS-group
    integer subordinate. Pre-fix every indexed access walked
