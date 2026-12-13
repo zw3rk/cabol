@@ -127,8 +127,11 @@ let test_data _ =
     (spend ~redeemer:(uC 5 [ uC 0 [] ]) ());
   check_reject ~label:"data field with other constr" p
     (spend ~redeemer:(uC 5 [ uC 0 []; uC 1 []; uC 0 [] ]) ());
-  check_builtin_fail ~needle:"unConstrData" ~label:"data redeemer not a constr" p
-    (spend ~redeemer:(uI 5) ())
+  let bad = spend ~redeemer:(uI 5) () in
+  assert_pluc_builtin_fail_args ~needle:"unConstrData"
+    ~label:"data redeemer not a constr [O3]" p.plain [bad];
+  assert_pluc_reject_args ~expect:"cir: expected constructor Data"
+    ~label:"data redeemer not a constr [O1,labels]" p.dbg [bad]
 
 let list_src =
   wrap

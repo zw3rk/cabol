@@ -634,9 +634,8 @@ let battery =
       (a1_with ~datum:(datum_d (uC 2 [])) ());
   ]
 
-(** FAM-2 byte lengths: reject under [Strict_lengths] (at the expected
-    check), accept under [Lenient_lengths]. 28-byte controls accept in
-    both. *)
+(** Only user fields relax their byte lengths. Native TxOut values
+    remain canonical even when the datum is decoded leniently. *)
 let bidder27 = Bytes.make 27 'a'
 let bidder29 = Bytes.make 29 'b'
 let token33 = Bytes.make 33 'T'
@@ -668,7 +667,6 @@ let fam2 =
     ("F0-bidder28-control", bid_ctx bidder_a, None);
     ("F1-bidder27", bid_ctx bidder27, Some "cir: byte length check failed");
     ("F2-bidder29", bid_ctx bidder29, Some "cir: byte length check failed");
-    ("F3-token33", tok33_ctx, Some "cir: asset name too long");
   ]
 
 (* ------------------------------------------------------------------ *)
@@ -775,6 +773,28 @@ let lenient_program =
 let test_fam2_lengths _ =
   let strict = progs auction_program in
   let lenient = progs lenient_program in
+  check_reject ~expect:"cir: asset name too long"
+    ~label:"F3-token33[strict]" strict tok33_ctx;
+  List.iter (fun (label, text) ->
+      let r = pluc_run_args ~label text [tok33_ctx] in
+      assert_equal ~msg:label (Pluc.Exited 6) r.Pluc.status;
+      assert_equal ~msg:label ~printer:Fun.id
+        "Evaluation error: unValueData: token name exceeds 32 bytes"
+        (String.trim (pluc_blob r)))
+    [("F3-token33[lenient,O3]", lenient.plain);
+     ("F3-token33[lenient,O1]", lenient.dbg)];
+  (* Isolate the datum check from the ledger Value decoder. *)
+  let reader =
+    { lenient_program with fns = [];
+      body = elet "d" t_datum (IR.EDatum (t_datum, fresh_sp ()))
+          (erequire (ebinop IR.Eq
+            (eunop IR.ByteLength (eproject (evar "d") 2)) (eint 33))) }
+  in
+  check_accept ~label:"F3-datum33[lenient]" (progs reader)
+    (a1_with ~datum:(datum_with ~token:token33 top_none) ());
+  check_reject ~expect:"cir: asset name too long" ~label:"F3-datum33[strict]"
+    (progs { reader with check_policy = IR.Strict_lengths })
+    (a1_with ~datum:(datum_with ~token:token33 top_none) ());
   List.iter
     (fun (label, ctx, expect) ->
       check_accept ~label:(label ^ "[lenient]") lenient ctx;

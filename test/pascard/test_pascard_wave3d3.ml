@@ -233,8 +233,9 @@ let valuedata_src =
 
 let test_valuedata _ =
   let c outs = ctx3 ~outputs:outs ~redeemer:(uI 0) () in
-  let o1 = txout (addr_pkh seller_b) 10 [ (policy_b, token_b, 4) ] None in
-  let o2 = txout (addr_pkh seller_b) 0 [ (policy_b, token_b, 2) ] None in
+  (* Exercise four actual entries and the same total of 16. *)
+  let o1 = txout (addr_pkh seller_b) 9 [ (policy_b, token_b, 4) ] None in
+  let o2 = txout (addr_pkh seller_b) 1 [ (policy_b, token_b, 2) ] None in
   cell "valuedata" valuedata_src
     ~accepts:[ c [ o1; o2 ] ]
     ~rejects:

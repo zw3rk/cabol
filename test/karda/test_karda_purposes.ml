@@ -65,7 +65,7 @@ let mint_ctx ?(redeemer = uI 0) ?(sigs = [ admin_bb ]) ~outputs () =
     ~scriptinfo:(uC (SC.script_info_tag SC.Minting) [ uB policy_b ]) ()
 
 let nft_out ?(pol = policy_b) ?(tok = nft_name) q =
-  txout (addr_pkh (key28 'd')) 2 [ (pol, tok, q) ] None
+  txout (addr_pkh (key28 'd')) 2 (if q = 0 then [] else [ (pol, tok, q) ]) None
 
 let test_minting _ =
   run_probes "purpose_mint.karda" SC.Minting

@@ -474,7 +474,10 @@ let test_map_lookup _ =
   check_reject ~label:"lookup present key" hit_bad r;
   (* First match wins over a later duplicate key. *)
   check_accept ~label:"lookup first match" hit
-    (bare ~redeemer:(uM [ (uI 2, uI 20); (uI 2, uI 99) ]) ())
+    (bare ~redeemer:(uM [ (uI 2, uI 20); (uI 2, uI 99) ]) ());
+  let hit = o3 (lookup_prog "lookup-first" 2 ~hit_ok:true) in
+  check_reject ~expect:(site "hit") ~label:"lookup ignores later match" hit
+    (bare ~redeemer:(uM [ (uI 2, uI 99); (uI 2, uI 20) ]) ())
 
 let test_bool_equality _ =
   let lt a b = ebinop IR.Lt (eint a) (eint b) in

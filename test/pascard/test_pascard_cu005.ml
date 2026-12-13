@@ -324,7 +324,6 @@ let fam2 =
     ("F0-bidder28-control", bid_ctx bidder_a, None);
     ("F1-bidder27", bid_ctx bidder27, Some "cir: byte length check failed");
     ("F2-bidder29", bid_ctx bidder29, Some "cir: byte length check failed");
-    ("F3-token33", tok33_ctx, Some "cir: asset name too long");
   ]
 
 (* ------------------------------------------------------------------ *)
@@ -381,6 +380,22 @@ let test_fam2_lengths _ =
          | None -> assert_failure "lenient compile failed");
     }
   in
+  (* Lovelace is read before Datum.Token. Isolate the strict datum
+     diagnostic with a canonical output, then pin the original invalid
+     Value separately in both modes. *)
+  check_reject ~expect:"cir: asset name too long"
+    ~label:"F3-datum33[strict]" strict
+    (a1_with ~datum:(datum_with ~token:token33 top_none) ());
+  List.iter (fun (label, text) ->
+      let r = pluc_run_args ~label text [tok33_ctx] in
+      assert_equal ~msg:label (Pluc.Exited 6) r.Pluc.status;
+      assert_equal ~msg:label ~printer:Fun.id
+        "Evaluation error: unValueData: token name exceeds 32 bytes"
+        (String.trim (pluc_blob r)))
+    [("F3-token33[strict,O3]", strict.plain);
+     ("F3-token33[strict,O1]", strict.dbg);
+     ("F3-token33[lenient,O3]", lenient.plain);
+     ("F3-token33[lenient,O1]", lenient.dbg)];
   List.iter
     (fun (label, ctx, expect) ->
       check_accept ~label:(label ^ "[lenient]") lenient ctx;
