@@ -799,14 +799,10 @@ let test_canonical_txout_values _ =
   in
   let unrelated_zero = value 150 [nft; (Bytes.make 28 'Z', token_b, 0)] in
   List.iter (fun level ->
-    let _, a = compile_outcome ~canonical_txout_values:true level auction_program in
+    let a = compile_prog level in
     let text = a.Cabol_backend.Backend_artifacts.uplc_text in
-    let reference = compile_prog level in
-    let normal = reference.Cabol_backend.Backend_artifacts.uplc_text in
     assert_bool "canonical output emits both PV11 builtins"
       (includes text "lookupCoin" && includes text "unValueData");
-    assert_bool "normal ABI permits arbitrary pair order"
-      (not (includes normal "unValueData"));
     assert_bool "canonical auction retains its map"
       (Option.is_some a.Cabol_backend.Backend_artifacts.source_map_v3);
     assert_pluc_accept ~label:"canonical output" text (a1_with ());
@@ -819,11 +815,9 @@ let test_canonical_txout_values _ =
         (String.trim (pluc_blob r))
     in
     noncanonical "zero quantity" unrelated_zero;
-    assert_pluc_accept ~label:"first match ignores unrelated zero" normal
-      (with_value unrelated_zero);
     noncanonical "currency keys not strictly ascending" (value 150 [nft; nft]);
-    Printf.printf "CU005 %s output ABI flat=%d canonical=%d\n%!"
-      (O.to_string level) (flat_size reference) (flat_size a))
+    noncanonical "currency keys not strictly ascending"
+      (value 150 [(Bytes.make 28 '\255', token_b, 1); nft]))
     [O.O1; O.O3]
 
 (** Deployability + codegen-blow-up gate. The Flat gate is the 16,384 B

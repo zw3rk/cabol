@@ -116,7 +116,6 @@ type ctx = {
   prog : IR.program;
   mutable counter : int;
   strict_lengths : bool;
-  canonical_txout_values : bool;
   compact_guards : bool;
   guard_unwraps : bool;
   checked_spending_datum : bool;
@@ -152,11 +151,10 @@ type ctx = {
           (cycle guard; newest first). *)
 }
 
-let mk_ctx ?(debug_labels = false) ~canonical_txout_values ~compact_guards ~guard_unwraps ~checked_spending_datum prog =
+let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spending_datum prog =
   {
     prog;
     counter = 0;
-    canonical_txout_values;
     compact_guards = compact_guards && not debug_labels;
     checked_spending_datum;
     guard_unwraps;
@@ -1598,7 +1596,7 @@ let analyze_fns cx prog penv =
     bound once when its use sites number >= 2, or >= 1 inside a loop
     body (weight 2). Sites are counted in the main body and each
     helper body once (shared bodies are emitted once). *)
-let compute_rt_needs ~canonical_txout_values prog =
+let compute_rt_needs prog =
   let asset = ref 0 and lookup = ref 0 and pays = ref 0 in
   let bump r in_loop = r := !r + (if in_loop then 2 else 1) in
   let rec go in_loop e =
@@ -1628,13 +1626,11 @@ let compute_rt_needs ~canonical_txout_values prog =
     | IR.EFence (_, d, _) -> w [ d ]
     | IR.ETxOutProj (p, x, _) -> (
         (match p with
-        | IR.OutLovelace | IR.OutAsset _ -> if not canonical_txout_values then bump asset in_loop
         | IR.OutPaysPkh _ | IR.OutPaysScript _ -> bump pays in_loop
         | _ -> ());
         w (x :: IR.txout_payloads p))
     | IR.ETxInProj (p, x, _) -> (
         (match p with
-        | IR.InTxOut (IR.OutLovelace | IR.OutAsset _) -> if not canonical_txout_values then bump asset in_loop
         | IR.InTxOut (IR.OutPaysPkh _ | IR.OutPaysScript _) -> bump pays in_loop
         | _ -> ());
         let extra =
@@ -4320,14 +4316,11 @@ let asset_qty cx sp value policy token k =
       (B.cont_app sp k [ B.var sp res ])
   else join cx sp k (fun jk -> with_asset_qty cx sp value policy token jk)
 
-(* unValueData inspects every entry, including unrelated currencies.
-   Only an explicit canonical TxOut contract permits that stricter
-   decoding. Arbitrary Data, mint and general map reads retain their
-   first-match semantics even when this contract is selected. *)
-let output_qty cx sp value policy token k =
-  if cx.canonical_txout_values then
-    B.prim sp C.PLookupCoin [policy; token; B.var sp value] k
-  else asset_qty cx sp value policy token k
+(* Validate the entire value when a TxOut projection reads a quantity.
+   This includes resolved transaction inputs. Mint and arbitrary map
+   reads use asset_qty, preserving first-match semantics. *)
+let output_qty sp value policy token k =
+  B.prim sp C.PLookupCoin [policy; token; B.var sp value] k
 
 let lovelace cx sp value k =
   let ada = B.value sp (C.VByteString Bytes.empty) in
@@ -4471,11 +4464,11 @@ let lower_txout_proj_fields (lower : lower_fn) (ltv : ltv_fn) cx env sp proj
   | IR.OutAddressData -> B.cont_app sp k [ B.var sp addr ]
   | IR.OutLovelace ->
       let ada = B.value sp (C.VByteString Bytes.empty) in
-      output_qty cx sp value ada ada k
+      output_qty sp value ada ada k
   | IR.OutAsset { policy; token } ->
       ltv cx env policy (fun pv ->
           ltv cx env token (fun tv ->
-              output_qty cx sp value (B.var sp pv) (B.var sp tv) k))
+              output_qty sp value (B.var sp pv) (B.var sp tv) k))
   | IR.OutInlineDatum ->
       split_constr cx sp (B.var sp datum) 2 "cir: no inline datum"
         (fun dfields ->
@@ -7388,7 +7381,7 @@ let source_map_locs_of prog renamed : BI.source_map_locs =
     output_file = prog.IR.prog_name ^ ".uplc";
   }
 
-let lower_with_locs ?(canonical_txout_values = false) ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = false) prog =
+let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = false) prog =
   match IR.validate ~allow_self_recursion:(Option.is_some cabol_layout) prog with
   | Error ds -> Error ds
   | Ok () -> (
@@ -7402,7 +7395,7 @@ let lower_with_locs ?(canonical_txout_values = false) ?debug_labels ?cabol_check
           Option.fold ~none:false ~some:(fun (p : Checks.t) ->
             p.ledger_context && p.scriptinfo_payload && p.purpose && p.purpose_tag)
             cabol_checks in
-        let cx = mk_ctx ?debug_labels ~canonical_txout_values ~compact_guards ~guard_unwraps
+        let cx = mk_ctx ?debug_labels ~compact_guards ~guard_unwraps
             ~checked_spending_datum prog in
         let nd = compute_needs prog in
         let sp0 : D.loc =
@@ -7423,7 +7416,7 @@ let lower_with_locs ?(canonical_txout_values = false) ?debug_labels ?cabol_check
         in
         cx.penv <- env0;
         cx.fns <- analyze_fns cx prog env0;
-        let rt_asset, rt_lookup, rt_pays = compute_rt_needs ~canonical_txout_values prog in
+        let rt_asset, rt_lookup, rt_pays = compute_rt_needs prog in
         cx.rt_asset_qty <- rt_asset;
         cx.rt_lookup <- rt_lookup;
         cx.rt_pays <- rt_pays;
@@ -7456,12 +7449,12 @@ let lower_with_locs ?(canonical_txout_values = false) ?debug_labels ?cabol_check
         Ok (B.program ~name:prog.IR.prog_name ~params ~body:full (), cx.bound)
       with Lower_error d -> Error [ d ])
 
-let lower_program ?canonical_txout_values ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog =
-  match lower_with_locs ?canonical_txout_values ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog with
+let lower_program ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog =
+  match lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog with
   | Error ds -> Error ds
   | Ok (cps, _) -> Ok cps
 
-let compile ?canonical_txout_values ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_layout ?context_free config prog =
+let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_layout ?context_free config prog =
   match IR.validate ~allow_self_recursion:(Option.is_some cabol_layout) prog with
   | Error ds -> Error ds
   | Ok () ->
@@ -7498,7 +7491,7 @@ let compile ?canonical_txout_values ?requested_optimization ?params ?debug_label
               language_version = "1";
             }
           in
-          (match lower_with_locs ?canonical_txout_values ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog with
+          (match lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog with
           | Error ds -> Error ds
           | Ok (cps, renamed) ->
               let input : BI.t =

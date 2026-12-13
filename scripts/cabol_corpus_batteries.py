@@ -1161,7 +1161,7 @@ def _cu007_rows():
             "ACCEPT", "ACCEPT", "wire",
             'bet.ak:117 valid_before upper < expiration'),
         row("join: input value holds a second policy as well",
-            join_ctx(N_JOIN, inputs=[txin(out(script_addr(POL), C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(3_000_000)),))), (C.b(FAKE), C.Map(((C.b(b"x"), C.i(1)),))), (C.b(POL), C.Map(((C.b(TOK), C.i(1)),))))), inline(D_OPEN)))]),
+            join_ctx(N_JOIN, inputs=[txin(out(script_addr(POL), C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(3_000_000)),))), (C.b(POL), C.Map(((C.b(TOK), C.i(1)),))), (C.b(FAKE), C.Map(((C.b(b"x"), C.i(1)),))))), inline(D_OPEN)))]),
             "ACCEPT", "ACCEPT", "wire",
             'bet.ak:82-86 policies membership'),
         row("join: closed upper bound EXP",
@@ -6484,7 +6484,7 @@ def _cu081_rows():
     # opening a new account with a 3000000 deposit
     OP_INS = [bank_in()]
 
-    MT_ASSETS = [(EARLY_POL, [(b"X", 3)]), (ACC_H, [(b"B", 5), (b"A", 1), (b"C", 9)]),
+    MT_ASSETS = [(EARLY_POL, [(b"X", 3)]), (ACC_H, [(b"A", 1), (b"B", 5), (b"C", 9)]),
                  (LATE_POL, [(b"Y", 1)])]
     EXTRA = [(OTHER_POL, [(b"X", 5)])]
     USER_OUT = _out(_addr(0, K_USER), _val(1 * M), None)
@@ -16367,13 +16367,10 @@ _CU123_NOTHING = C.Constr(1, ())
 
 def _cu123_val(lovelace, tokens=0, extra=()):
     ents = [(C.b(b""), C.Map(((C.b(b""), C.i(lovelace)),)))]
-    if tokens or extra:
-        inner = []
-        if tokens:
-            inner.append((C.b(_CU123_TOKEN), C.i(tokens)))
-        ents.append((C.b(_CU123_POLICY), C.Map(tuple(inner))))
-        for pol, name, q in extra:
-            ents.append((C.b(pol), C.Map(((C.b(name), C.i(q)),))))
+    if tokens:
+        ents.append((C.b(_CU123_POLICY), C.Map(((C.b(_CU123_TOKEN), C.i(tokens)),))))
+    for pol, name, q in extra:
+        ents.append((C.b(pol), C.Map(((C.b(name), C.i(q)),))))
     return C.Map(tuple(ents))
 
 
@@ -16745,7 +16742,7 @@ BATTERIES['CU-124-plinth-faucet-validator'] = [
         'ACCEPT', 'ACCEPT', 'wire',
         'FaucetValidator.hs:171-175 all five conjuncts hold'),
     row('acc-withdraw-access-token-in-faucet-input',
-        _cu124_fctx([_cu124_CONT, _cu124_PAY], inputs=[C.Constr(0, (_cu124_OWN_REF, _cu124_out(_cu124_script_addr(), _cu124_v(5_000_000, (_cu124_FAUCET, _cu124_FNAME, 5000), (_cu124_ACCESS, _cu124_ANAME, 1)), _cu124_inline(_cu124_DAT))))]),
+        _cu124_fctx([_cu124_CONT, _cu124_PAY], inputs=[C.Constr(0, (_cu124_OWN_REF, _cu124_out(_cu124_script_addr(), _cu124_v(5_000_000, (_cu124_ACCESS, _cu124_ANAME, 1), (_cu124_FAUCET, _cu124_FNAME, 5000)), _cu124_inline(_cu124_DAT))))]),
         'ACCEPT', 'ACCEPT', 'wire',
         'FaucetValidator.hs:122-126 valueSpent includes the faucet input'),
     row('acc-withdraw-sender-paid-in-two-outputs',
@@ -17551,7 +17548,7 @@ def _w3f_cu128_rows():
 
 
     def _pool_assets(a, b, lp=LIQ):
-        return ((NP, NN, 1), (FP, FACTNAME, 1), (LP, NN, lp),
+        return ((NP, NN, 1), (LP, NN, lp), (FP, FACTNAME, 1),
                 (AP, b"A", a), (BP, b"B", b))
 
 
@@ -19478,7 +19475,7 @@ def _cu028_rows():
         ("win: oracle at index 0 above the bet rate, before the deadline", win_ctx(), D_JOINED, WIN(0), "accept", "accept", "PricebetValidator.scala:101-145 Win"),
         ("win: oracle at index 1 behind another reference input", win_ctx(idx=1, refs=[txin(out(key_addr(P4), value(1_000_000)), idx=3), ORACLE_IN()]), D_JOINED, WIN(1), "accept", "accept", "PricebetValidator.scala:110 referenceInputs.at(index)"),
         ("win: oracle rate 4/2 against bet rate 3/2", win_ctx(refs=[ORACLE_IN(r=(4, 2))]), D_JOINED, WIN(0), "accept", "accept", "PricebetValidator.scala:140-145 cross multiplication"),
-        ("win: oracle value holds the beacon among other tokens", win_ctx(refs=[ORACLE_IN(val=value(2_000_000, ((OTHER_H, b"x", 3), (ORACLE_H, BEACON, 1), (ORACLE_H, b"zz", 2))))]), D_JOINED, WIN(0), "accept", "accept", "PricebetValidator.scala:122-126 quantityOf(oracleScriptHash, ORACLE)"),
+        ("win: oracle value holds the beacon among other tokens", win_ctx(refs=[ORACLE_IN(val=value(2_000_000, ((ORACLE_H, BEACON, 1), (ORACLE_H, b"zz", 2), (OTHER_H, b"x", 3))))]), D_JOINED, WIN(0), "accept", "accept", "PricebetValidator.scala:122-126 quantityOf(oracleScriptHash, ORACLE)"),
         ("win: validity starts exactly at the deadline", win_ctx(validity=iv(DL, True, DL + 1000, True)), D_JOINED, WIN(0), "accept", "accept", "PricebetValidator.scala:108 not entirely after the deadline"),
         ("win: signers [P4,player]", win_ctx(signers=(P4, PLAYER)), D_JOINED, WIN(0), "accept", "accept", "PricebetValidator.scala:105 isSignedBy list membership"),
         ("win: validity starts after the deadline", win_ctx(validity=iv(DL + 1, True, DL + 1000, True), refs=[ORACLE_IN(ts=DL)]), D_JOINED, WIN(0), "reject", "reject", "PricebetValidator.scala:108 Deadline passed"),
@@ -21750,9 +21747,11 @@ _CU210_ROWS = [
     ('acc-complete-beta-token-fee-zero', 'ACCEPT',
      'accept: an input holding the beta-tester policy makes the fee zero (:42-43,71); the treasury gets nothing',
      'Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, I 9000, I 10, I 1000, I 5000, I 0, B #7b7d]], Constr 1 []]], Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #481146d15d0c9bacc880254f88f944f6a88dba2e917d35fcbf92aa24, Map [(B #42, I 1)])], Constr 2 [List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, I 9000, I 10, I 1000, I 5000, I 0, B #7b7d]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [List [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707], I 0]]], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, I 9000, I 10, I 1000, I 5000, I 0, B #7b7d]]]]'),
+    # Keep the zero-lovelace treasury output. Its canonical Value is the
+    # empty map, so the quantity lookup must return zero for absent ADA.
     ('acc-complete-treasury-zero-lovelace-output', 'ACCEPT',
      'accept: a treasury output that is all zeros leaves the value equal to lovelace(0) when the fee is zero (Value == is quantity-wise, :108)',
-     'Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 300000000)])], Constr 2 [List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, I 9000, I 10, I 1000, I 5000, I 0, B #7b7d]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 300000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5], Constr 1 []], Map [(B #, Map [(B #, I 0)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [List [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707], I 0]]], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, I 9000, I 10, I 1000, I 5000, I 0, B #7b7d]]]]'),
+     'Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 300000000)])], Constr 2 [List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, I 9000, I 10, I 1000, I 5000, I 0, B #7b7d]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 300000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5], Constr 1 []], Map [], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [List [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707], I 0]]], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, I 9000, I 10, I 1000, I 5000, I 0, B #7b7d]]]]'),
     ('rej-complete-no-signature', 'REJECT',
      'reject: the beneficiary did not sign (:118)',
      'Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, I 9000, I 10, I 1000, I 5000, I 0, B #7b7d]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [List [List [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707], I 0]]], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [B #51515151515151515151515151515151515151515151515151515151, B #52525252525252525252525252525252525252525252525252525252, I 9000, I 10, I 1000, I 5000, I 0, B #7b7d]]]]'),

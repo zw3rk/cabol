@@ -70,7 +70,7 @@ let value lovelace assets =
       (fun (pol, tok, q) -> (uB pol, U.Map [ (uB tok, uI q) ]))
       assets
   in
-  U.Map (ada :: assets_m)
+  U.Map (if lovelace = 0 then assets_m else ada :: assets_m)
 
 let txout addr lovelace assets datum =
   let datum_f =

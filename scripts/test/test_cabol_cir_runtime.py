@@ -112,9 +112,8 @@ def sources(template):
          datum == C.i(42))
         for datum in (None, C.i(42), C.i(41), C.b(b"x"))]
 
-    # Value lookup compares byte keys, preserving the first match and
-    # skipping non-byte keys exactly as equalsData did. A malformed
-    # matching value must still reject even when a later value is valid.
+    # An output lookup requires a canonical Value. Run the exact same
+    # pairs through the mint helper too, which retains first-match rules.
     assets = prefix.replace("       LINKAGE SECTION.", """       01 WS-EMPTY PIC X(1) VALUE x"".
        LINKAGE SECTION.""")
     body = """CALL "value-of-nth-output-asset"
@@ -123,19 +122,38 @@ def sources(template):
     key = C.b(b"")
     good = C.Map(((key, C.i(7)),))
     checks = []
-    for pairs, ok in [
-            ([(C.i(0), C.i(1)), (key, good)], True),
-            ([(key, C.Map(((C.i(0), C.i(9)), (key, C.i(7)))))], True),
-            ([(key, good), (key, C.i(0))], True),
-            ([(key, C.i(0)), (key, good)], False),
-            ([(key, C.Map(((key, C.i(8)), (key, C.i(7)))))], False),
-            ([(C.i(0), good)], False)]:
+    mint_checks = []
+    bad_currency = "currency symbol must be a byte string"
+    bad_token = "token name must be a byte string"
+    currency_order = "non-canonical (currency keys not strictly ascending)"
+    token_order = "non-canonical (token keys not strictly ascending)"
+    for pairs, ok, error in [
+            ([(key, good)], True, None),
+            ([(C.i(0), C.i(1)), (key, good)], True, bad_currency),
+            ([(key, C.Map(((C.i(0), C.i(9)), (key, C.i(7)))))], True, bad_token),
+            ([(key, good), (key, C.i(0))], True, currency_order),
+            ([(key, C.i(0)), (key, good)], False, "inner value must be a Map"),
+            ([(key, C.Map(((key, C.i(8)), (key, C.i(7)))))], False, token_order),
+            ([(C.i(0), good)], False, bad_currency),
+            ([(key, good), (C.b(b"z"), C.Map(()))], True,
+             "non-canonical (empty inner map)"),
+            ([(key, C.Map(((key, C.i(7)), (C.b(b"x"), C.i(0)))))], True,
+             "non-canonical (zero quantity)"),
+            ([(key, C.Map(((C.b(b"x"), C.i(9)), (key, C.i(7)))))], True,
+             token_order)]:
         out = C.Constr(0, (V.addr_script(V.SCRIPT_HASH), C.Map(tuple(pairs)),
                            C.Constr(0, ()), C.nothing()))
         ctx = V.ctx(inputs=[], outputs=[out], rng=C.interval_closed_from(1),
                     redeemer=C.Constr(0, ()), info=V.spending(C.Constr(0, ())))
-        checks.append((C.render_arg(ctx), ok))
+        checks.append((C.render_arg(ctx), ok, error))
+        mint = V.ctx(inputs=[], outputs=[], rng=C.interval_closed_from(1),
+                     mint=C.Map(tuple(pairs)), redeemer=C.Constr(0, ()),
+                     info=V.spending(C.Constr(0, ())))
+        mint_checks.append((C.render_arg(mint), ok))
     yield "value-byte-keys", assets, body, checks
+    yield "mint-byte-keys", assets, body.replace(
+        '"value-of-nth-output-asset"', '"value-of-mint-asset"').replace(
+        'USING WS-IDX WS-EMPTY', 'USING WS-EMPTY'), mint_checks
 
     # Each map entry must see the previous iteration's WS-SUM.
     mint_prefix = prefix.replace("       LINKAGE SECTION.", """       01 WS-POL USAGE DATA.
@@ -312,10 +330,17 @@ def check(cli, legacy, directory):
                 out = directory / f"{name}-{backend}{level}.uplc"
                 subprocess.run([exe_for_backend(cli, legacy, backend), "compile", "--backend=" + backend, level,
                                 src, "-o", out], check=True, timeout=30)
-                for index, (arg, accept) in enumerate(contexts):
+                for index, (arg, accept, *native_error) in enumerate(contexts):
+                    error = native_error[0] if native_error and backend == "cardano-ir" else None
+                    if error:
+                        accept = False
                     run = subprocess.run(["pluc", "--timeout", "20", out, "--arg",
                                           arg], text=True,
                                          capture_output=True, timeout=30)
+                    if error and (run.stdout + run.stderr).strip() != (
+                            "Evaluation error: unValueData: " + error):
+                        raise RuntimeError(f"{out.name} case {index} expected {error}, "
+                                           f"got {run.stdout} {run.stderr}")
                     if (run.returncode != (0 if accept else 6) or
                             (accept and "(con unit ())" not in run.stdout)):
                         raise RuntimeError(f"{out.name} case {index} expected "

@@ -86,11 +86,12 @@ def addr_script(h: bytes) -> Constr:
 
 
 def value(lovelace: int, assets=()) -> Map:
-    """Value as Map policy (Map token qty); ADA entry first."""
-    pairs = [(B(b""), Map(((B(b""), I(lovelace)),)))]
+    """Canonical output Value. An absent ADA entry denotes zero lovelace."""
+    pairs = [(B(b""), Map(((B(b""), I(lovelace)),)))] if lovelace else []
     by_policy: dict[bytes, list] = {}
     for pol, tok, qty in assets:
-        by_policy.setdefault(pol, []).append((tok, qty))
+        if qty:
+            by_policy.setdefault(pol, []).append((tok, qty))
     # The ledger always emits Values sorted by policy id, then token name;
     # sorted-map lookups (Aiken stdlib) depend on it.
     for pol in sorted(by_policy):

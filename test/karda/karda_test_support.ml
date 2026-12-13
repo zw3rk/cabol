@@ -105,7 +105,7 @@ let value lovelace assets =
       (fun (pol, toks) -> (pol, U.Map (List.rev toks)))
       (List.rev grouped)
   in
-  U.Map (ada :: assets_m)
+  U.Map (if lovelace = 0 then assets_m else ada :: assets_m)
 
 let txout addr lovelace assets datum =
   let datum_f =

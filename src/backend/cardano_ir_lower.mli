@@ -29,9 +29,9 @@ type cabol_layout = {
     CPS variable. Multi-use sites jump to [cirjoin_k_<n>] joins (emitted
     once by codegen) instead of copying the caller continuation.
 
-    [?canonical_txout_values] (default [false]) opts into PV11
-    [unValueData] and [lookupCoin] for output and resolved-input asset
-    projections. Use only for a canonical Value ABI. It rejects zero
+    Output and resolved-input asset projections require canonical Value
+    data. PV11 [unValueData] validates the complete map before
+    [lookupCoin]. The decoder rejects zero
     quantities, missing inner entries, out-of-order or duplicate keys
     and out-of-range keys or quantities, even outside the requested
     policy. It does not change mint or arbitrary map lookups.
@@ -42,7 +42,6 @@ type cabol_layout = {
     artifact and is never a deployable build. Labels are exact at [-O1];
     [-O3] hoists the (total) [trace] calls out of their branches. *)
 val lower_program :
-  ?canonical_txout_values:bool ->
   ?debug_labels:bool ->
   ?cabol_checks:Cabol_common.Check_policy.t ->
   ?cabol_layout:cabol_layout ->
@@ -62,9 +61,8 @@ val needed_txinfo_fields : Cardano_ir.program -> int list
     audit form with a [BE-PARAM-AUDIT] warning. Unknown [?params] names
     are a hard [CIR-E-PARAM] error. [?requested_optimization] selects the
     CPS/UPLC level for this call. Source Map v3 emission is always on.
-    [?debug_labels] and [?canonical_txout_values] are as for [lower_program]. *)
+    [?debug_labels] is as for [lower_program]. *)
 val compile :
-  ?canonical_txout_values:bool ->
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?params:(string * Cabol_uplc.Uplc_ast.data) list ->
   ?debug_labels:bool ->
