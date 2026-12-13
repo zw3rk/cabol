@@ -16,7 +16,7 @@ let factor_flat_bits = Factor_model.factor_flat_bits
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
     fbprelude, factor, factorfree, pv11case, pv11drop, pv11pair, pv11list,
-    lazycase, choosedata, beta2, totprec, data-roundtrip.
+    lazycase, choosedata, beta2, totprec, data-roundtrip, postshare, direct, tuple, projections, joins.
     [factorfree] is not a pass: it only falls the final factoring back
     to exact free-name identity grouping (the pre-round-2 behavior), so
     a disabled run reproduces the old pins exactly.
@@ -947,11 +947,11 @@ let is_z_combinator term =
   (* λx. f (λv. x x v) *)
   let half f t =
     match view t with
-    | Lambda (x, body) -> (
+    | Lambda (x, body) when x <> f -> (
         match view body with
         | Apply (fv, inner) when var_is f fv -> (
             match view inner with
-            | Lambda (v, app) -> (
+            | Lambda (v, app) when v <> x -> (
                 match view app with
                 | Apply (xx, va) when var_is v va -> (
                     match view xx with
@@ -6755,6 +6755,11 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
     |> note_uplc_pass "o3-pv11list"
     |> timed ~round:0 "beta2" (gate "beta2" (guarded beta2_reduce))
     |> note_uplc_pass "o3-beta2"
+    |> timed ~round:0 "joins" (gate "joins" (guarded
+         (Compact.joins ~spine:apply_spine ~is_if:is_ifthenelse_head
+            ~is_bool:(is_known_bool_condition [])
+            ~free:(fun t -> NameSet.elements (free_name_set t)))))
+    |> timed ~round:0 "projections" (gate "projections" (guarded Compact.projections))
     |> timed ~round:0 "cse" (gate "cse" (guarded Cse.apply_cse)) (* CSE on the fully reduced term *)
     |> note_uplc_pass "o3-cse"
     |> timed ~round:0 "deadbind-cse" (guarded eliminate_dead_bindings_fixpoint)  (* Clean up after CSE *)
@@ -6763,13 +6768,16 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
                                 (* outermost to avoid scope issues with CSE *)
     |> note_uplc_pass "o3-fbprelude"
   in
-  if factor then
+  (if factor then
     after_fb
     |> timed ~round:0 "factor" (gate "factor" (guarded factor_repeated_subtrees)) (* Size-driven code factoring last: *)
     |> note_uplc_pass "o3-factor" (* O0/O1/O2 never reach it *)
     |> timed ~round:0 "postshare" (gate "postshare" (guarded (Share_post_factor.share_post_factor ~is_z:is_z_combinator)))
     |> note_uplc_pass "o3-postshare" (* Post-factor UPLC sharing, lane 43; O0/O1/O2 never reach it *)
-  else after_fb
+  else after_fb)
+  |> timed ~round:0 "direct" (gate "direct" (guarded
+       (Compact.direct ~is_z:is_z_combinator ~uses:count_name_uses ~subst:uplc_subst_name)))
+  |> timed ~round:0 "tuple" (gate "tuple" (guarded Compact.prelude))
 
 (** O3 with the factoring pass disabled (paired factoring control). *)
 let optimize_o3_without_factor term = optimize_o3_term ~factor:false term

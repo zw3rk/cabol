@@ -317,3 +317,11 @@
  (modules cir_test_support reg_dec12_kernel)
  (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
             ounit2 unix zarith))
+
+; Wave 4e: Compact final shaping — prelude grouping order, direct/Z
+; recursion (inline/shared/negative/shadow), projection sharing
+; (nested/separate/wrong-tag/generic), Eval_reference equivalence.
+(test
+ (name reg_compact)
+ (modules reg_compact)
+ (libraries cabol.backend cabol.uplc cabol.common zarith ounit2))

@@ -1,0 +1,265 @@
+(** Final PV11 shaping. Run after factoring, which still needs to see
+    the explicit fixpoint and the nested prelude to price loop contacts. *)
+open Uplc_ast
+
+let rec view = function TLocated (_, t) -> view t | t -> t
+
+let rec under t f =
+  match t with
+  | TLocated (l, t) -> TLocated (l, under t f)
+  | t -> f t
+
+let lambda t body =
+  under t (function Lambda (n, _) -> Lambda (n, body) | _ -> assert false)
+
+let map_children f = function
+  | TLocated (l, t) -> TLocated (l, f t)
+  | Lambda (n, t) -> Lambda (n, f t)
+  | Apply (a, b) -> Apply (f a, f b)
+  | Force t -> Force (f t)
+  | Delay t -> Delay (f t)
+  | Case (s, bs) -> Case (f s, List.map f bs)
+  | Constr (i, xs) -> Constr (i, List.map f xs)
+  | (Error | Constant _ | Builtin _ | Var _) as t -> t
+
+module Names = Set.Make (struct type t = name let compare = compare end)
+
+(* Z (fun self x -> body) becomes (fun g -> g g) (fun self x ->
+   body[self self / self]). The second lambda is essential: self self
+   must create a closure without evaluating any part of the loop body. *)
+let direct ~is_z ~uses ~subst t =
+  let self_apply () =
+    let g = fresh_name "rec" in
+    Lambda (g, Apply (Var g, Var g))
+  in
+  let step t = match view t with
+    | Lambda (_, b) -> (match view b with Lambda _ -> true | _ -> false)
+    | _ -> false
+  in
+  (* If Z is a shared binding, change its definition in place. A use
+     outside the step pattern keeps the original Z for all callers. *)
+  let all_steps z b =
+    let n = ref 0 in
+    let rec walk = function
+      | Lambda (x, _) when x = z -> ()
+      | Apply (f, a) when view f = Var z && step a -> incr n; walk a
+      | Apply (f, a) -> walk f; walk a
+      | Lambda (_, x) | Force x | Delay x | TLocated (_, x) -> walk x
+      | Case (s, bs) -> walk s; List.iter walk bs
+      | Constr (_, xs) -> List.iter walk xs
+      | Var _ | Error | Constant _ | Builtin _ -> ()
+    in
+    walk b;
+    !n > 0 && !n = uses z b
+  in
+  let rec go zs = function
+    | Lambda (x, b) -> Lambda (x, go (Names.remove x zs) b)
+    | Apply (f, arg) as app ->
+        let shared = match view f with Var x -> Names.mem x zs | _ -> false in
+        (match view f, view arg with
+         | _, Lambda (self, b) when (shared || is_z f) && step arg ->
+             let loop = subst self (Apply (Var self, Var self)) b in
+             Apply ((if shared then f else under f (fun _ -> self_apply ())),
+                    lambda arg (go (Names.remove self zs) loop))
+         | Lambda (z, b), _ when is_z arg && all_steps z b ->
+             Apply (lambda f (go (Names.add z zs) b), under arg (fun _ -> self_apply ()))
+         | _ -> map_children (go zs) app)
+    | t -> map_children (go zs) t
+  in go Names.empty t
+
+(* Only group closed definitions. In particular no initializer can refer
+   to another binder in the group. Constr evaluates fields left to right. *)
+let prelude term =
+  let rec closed t = match view t with
+    | Force t -> closed t
+    | Builtin _ | Constant _ -> true
+    | _ -> false
+  in
+  let rec collect rev t = match view t with
+    | Apply (fn, v) when closed v ->
+        (match view fn with
+         | Lambda (_, b) -> collect ((t, fn, v) :: rev) b
+         | _ -> finish rev t)
+    | _ -> finish rev t
+  and finish rev body =
+    if List.length rev < 4 then term else
+    let branch = List.fold_left (fun acc (app, fn, _) ->
+        under app (fun _ -> lambda fn acc)) body rev in
+    Case (Constr (0, List.rev_map (fun (_, _, v) -> v) rev), [branch])
+  in collect [] term
+
+module Env = Map.Make (struct type t = name let compare = compare end)
+
+(* Reuse a projection only on a path dominated by its successful match.
+   In particular, a two-arm Case on an arbitrary UPLC value does NOT
+   establish a list: the value could be a Bool or an SOP. *)
+type fact =
+  | Fields of name * name
+  | Tag of int option
+  | Spine
+  | Cons of name * name
+  | Nil
+  | Alias of name
+
+let unique_binders t =
+  let seen = Hashtbl.create 128 in
+  let rec count bound = function
+    | Lambda (x, b) ->
+        Hashtbl.replace seen x (not (Hashtbl.mem seen x));
+        count (Names.add x bound) b
+    | TLocated (_, b) | Force b | Delay b -> count bound b
+    | Apply (f, a) -> count bound f; count bound a
+    | Case (s, bs) -> count bound s; List.iter (count bound) bs
+    | Constr (_, xs) -> List.iter (count bound) xs
+    | Var x when not (Names.mem x bound) -> Hashtbl.replace seen x false
+    | Var _ | Error | Builtin _ | Constant _ -> ()
+  in
+  count Names.empty t;
+  fun n -> Hashtbl.find_opt seen n = Some true
+
+let binary fn =
+  match view fn with
+  | Lambda (x, f) ->
+      (match view f with
+       | Lambda (y, b) -> Some (x, y, b, fun b -> lambda fn (lambda f b))
+       | _ -> None)
+  | _ -> None
+
+let projections term =
+  let unique = unique_binders term in
+  let remember x fact env = if unique x then Env.add x fact env else env in
+  let resolve env x = match Env.find_opt x env with
+    | Some (Alias y) -> y
+    | _ -> x
+  in
+  let rec go env = function
+    | Var x -> Var (resolve env x)
+    | Case (s, bs) -> select env (go env s) bs
+    | Apply (f, a) ->
+        let a = go env a in
+        (match view f, view a with
+         | Lambda (x, b), Var y when unique x && unique y && x <> y ->
+             under f (fun _ -> go (remember x (Alias y) env) b)
+         | Force op, Var xs ->
+             (match view op, Env.find_opt xs env with
+              | Builtin HeadList, Some (Cons (h, _)) -> Var h
+              | Builtin TailList, Some (Cons (_, t)) -> Var t
+              | _ -> Apply (go env f, a))
+         | _ -> Apply (go env f, a))
+    | t -> map_children (go env) t
+  and select env s bs =
+    let default () = Case (s, List.map (go env) bs) in
+    match view s, bs with
+    | Apply (op, d), [fn] when view op = Builtin UnConstrData ->
+        (match binary fn with
+         | Some (tag, fs, b, rebuild) when unique tag && unique fs ->
+             let key = match view d with Var x when unique x -> Some x | _ -> None in
+             (match Option.bind key (fun x -> Env.find_opt x env) with
+              | Some (Fields (t, f)) ->
+                  go (env |> remember tag (Alias t) |> remember fs (Alias f)) b
+              | _ ->
+                  let inner = env |> remember tag (Tag None) |> remember fs Spine in
+                  let inner = match key with
+                    | Some x -> remember x (Fields (tag, fs)) inner
+                    | None -> inner in
+                  Case (s, [rebuild (go inner b)]))
+         | _ -> default ())
+    | Apply (cmp, c), [no; yes] ->
+        (* A dense equality dispatch on an unConstrData tag. Only switch
+           to integer Case when all missing indices would already trap. *)
+        (match view cmp, view c with
+         | Apply (eq, x), Constant (Integer i)
+           when view eq = Builtin EqualsInteger && Z.sign i >= 0 && Z.leq i (Z.of_int 5) ->
+             (match view x with
+              | Var v when Option.is_some (Env.find_opt v env) ->
+                  let n = Z.to_int i in
+                  (match Env.find_opt v env with
+                   | Some (Tag (Some k)) -> go env (if n = k then yes else no)
+                   | Some (Tag None) ->
+                       let yes = go (remember v (Tag (Some n)) env) yes in
+                       let no = go env no in
+                       (match view no with
+                        | Error -> Case (x, List.init n (fun _ -> no) @ [yes])
+                        | Case (y, arms) when view y = Var v ->
+                            Case (x, List.init (max (List.length arms) (n + 1))
+                              (fun j -> if j = n then yes else
+                                Option.value ~default:Error (List.nth_opt arms j)))
+                        | _ -> Case (s, [no; yes]))
+                   | _ -> default ())
+              | _ -> default ())
+         | _ -> default ())
+    | Var v, _ ->
+        (match Env.find_opt v env, bs with
+         | Some (Tag (Some i)), _ ->
+             (match List.nth_opt bs i with Some b -> go env b | None -> Error)
+         | Some (Tag None), _ ->
+             Case (s, List.mapi (fun i b -> go (remember v (Tag (Some i)) env) b) bs)
+         | Some Nil, [_; nil] -> go env nil
+         | Some Nil, [_] -> Error
+         | Some ((Spine | Cons _) as fact), (fn :: ([] | [_] as rest)) ->
+             (match binary fn with
+              | Some (h, t, b, rebuild) when unique h && unique t ->
+                  (match fact with
+                   | Cons (a, z) ->
+                       go (env |> remember h (Alias a) |> remember t (Alias z)) b
+                   | _ ->
+                       let cons = env |> remember v (Cons (h, t)) |> remember t Spine in
+                       let nil = List.map (go (remember v Nil env)) rest in
+                       Case (s, rebuild (go cons b) :: nil))
+              | None when view fn = Error ->
+                  Case (s, fn :: List.map (go (remember v Nil env)) rest)
+              | _ -> default ())
+         | _ -> default ())
+    | _ -> default ()
+  in go Env.empty term
+
+(* A continuation often exists just to immediately branch on a search
+   result. Push that branch to its calls when every argument is proven
+   boolean. Never duplicate a nontrivial arm or accept a non-Bool via
+   polymorphic Case. Any escaping use keeps the original continuation. *)
+let joins ~spine ~is_if ~is_bool ~free term =
+  let unique = unique_binders term in
+  let exception Escape in
+  let branch v body =
+    match view body with
+    | Force app ->
+        (match spine app with
+         | op, [test; yes; no] when is_if op && view test = Var v ->
+             let arm t =
+               match view t with
+               | Delay b when List.for_all (fun x -> x <> v && unique x) (free b) ->
+                   let used = ref false in
+                   (fun () ->
+                      (match view b with
+                       | Error | Var _ | Constant (Bool _ | Unit) -> ()
+                       | _ -> if !used then raise Escape else used := true);
+                      under t (fun _ -> b))
+               | _ -> raise Escape
+             in
+             arm yes, arm no
+         | _ -> raise Escape)
+    | _ -> raise Escape
+  in
+  let rec visit t =
+    let t = map_children visit t in
+    match t with
+    | Apply (f, a) ->
+        (match view f, view a with
+         | Lambda (k, calls), Lambda (v, b) when unique k ->
+             (try
+                let yes, no = branch v b in
+                let rec replace = function
+                  | Apply (op, x) when view op = Var k ->
+                      (match view x with
+                       | Constant (Bool true) -> yes ()
+                       | Constant (Bool false) -> no ()
+                       | _ when is_bool x ->
+                           Case (replace x, [no (); yes ()])
+                       | _ -> raise Escape)
+                  | Var n when n = k -> raise Escape
+                  | node -> map_children replace node
+                in under f (fun _ -> replace calls)
+              with Escape -> t)
+         | _ -> t)
+    | _ -> t
+  in visit term

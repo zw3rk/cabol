@@ -1933,8 +1933,12 @@ let split_constr ?(ledger = false) cx sp (d : C.term) want err_msg next =
   let k_fields = fresh cx "kflds" in
   let fields = fresh cx "fields" in
   let checked fields_body =
-    (* Integer Case on a zero tag fails closed for every other index. *)
-    if cx.compact_guards && want = 0 then B.case_ sp (B.var sp tagv) [fields_body]
+    (* The first projection of unConstrData is an integer. Only
+       construct dense branch tables for small tags. Earlier indices
+       explicitly fail and all higher indices trap in the evaluator. *)
+    if cx.compact_guards && want >= 0 && want <= 5 then
+      B.case_ sp (B.var sp tagv)
+        (List.init want (fun _ -> cerr cx sp err_msg) @ [fields_body])
     else bind_prim cx sp C.PEq [ B.var sp tagv; B.int sp want ] (fresh cx "eq")
       (fun eq -> B.if_ sp (B.var sp eq) fields_body (cerr cx sp err_msg))
   in
@@ -6131,7 +6135,7 @@ let lower_data_kind (lower : lower_fn) (ltv : ltv_fn) cx env sp e k =
         (fresh cx "kind")
         (fun kv -> B.cont_app sp k [ B.var sp kv ]))
 
-let fence_extended cx sp ~lower jn ext is_closed =
+let fence_extended cx sp ~lower jn ext closure =
   with_constr_parts cx sp (B.var sp ext) (fun etag efields ->
       let fin_branch =
         take_fields cx sp efields 1 true (fun taken ->
@@ -6140,14 +6144,17 @@ let fence_extended cx sp ~lower jn ext is_closed =
                 expect_kind cx sp (B.var sp tdv) 3 "cir: bad timestamp" (fun () ->
                 bind_prim cx sp C.PUnIData [ B.var sp tdv ]
                   (fresh cx "t") (fun t ->
-                    (* Shared interval kernel: closed keeps [t], open
-                       shifts by one toward the interior. *)
-                    V3_cps_rt.interval_fence (rt_ops cx sp)
-                      ~shift:(if lower then C.PAdd else C.PSub)
-                      ~value:t ~is_closed
-                      ~shifted:(fun () -> fresh cx "t1")
-                      ~on_value:(fun v ->
-                        B.cont_app sp jn [ B.bool sp true; B.var sp v ])))
+                    let shift = if lower then C.PAdd else C.PSub in
+                    let on_value v =
+                      B.cont_app sp jn [ B.bool sp true; B.var sp v ] in
+                    match closure with
+                    | `Offset delta ->
+                        bind_prim cx sp shift [B.var sp t; B.var sp delta]
+                          (fresh cx "adjusted") on_value
+                    | `Closed is_closed ->
+                        V3_cps_rt.interval_fence (rt_ops cx sp) ~shift
+                          ~value:t ~is_closed ~shifted:(fun () -> fresh cx "t1")
+                          ~on_value))
             | _ -> fail_l sp "CIR-E-LOWER" "finite drift")
       in
       if not (cx.guard_unwraps || cx.debug_labels) then
@@ -6194,15 +6201,13 @@ let bind_fence_side cx sp ~lower bound fin_var val_var inner =
                  with_constr_parts cx sp (B.var sp clo) (fun ctag cfields ->
                      take_fields cx sp cfields 0 true (fun _ ->
                          if not (cx.debug_labels || cx.guard_unwraps) then
-                           (* Pillar 1E: [Case] over the closure tag
-                              (0=open, 1=closed); out-of-range traps. *)
-                           B.case_ sp (B.var sp ctag)
-                             [
-                               fence_extended cx sp ~lower jn ext
-                                 (B.bool sp false);
-                               fence_extended cx sp ~lower jn ext
-                                 (B.bool sp true);
-                             ]
+                           (* Validate the closure even on infinite bounds.
+                              Decode the extended value just once, with
+                              offset 1 for open and 0 for closed. *)
+                           let delta = fresh cx "offset" in
+                           B.let_ sp delta
+                             (B.case_ sp (B.var sp ctag) [B.int sp 1; B.int sp 0])
+                             (fence_extended cx sp ~lower jn ext (`Offset delta))
                          else
                          (* closure tag must be 0 (open) or 1 (closed). *)
                          bind_prim cx sp C.PLte
@@ -6218,7 +6223,7 @@ let bind_fence_side cx sp ~lower bound fin_var val_var inner =
                                          (fresh cx "isclosed")
                                          (fun is_closed ->
                                            fence_extended cx sp ~lower jn ext
-                                             (B.var sp is_closed)))
+                                             (`Closed (B.var sp is_closed))))
                                       (cerr cx sp "cir: bad closure flag")))
                                (cerr cx sp "cir: bad closure flag"))))
              | _ -> fail_l sp "CIR-E-LOWER" "bound drift")))
@@ -7368,7 +7373,7 @@ let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = f
   | Error ds -> Error ds
   | Ok () -> (
       try
-        let compact_guards = Option.fold ~none:false
+        let compact_guards = Option.fold ~none:true
           ~some:(fun (p : Checks.t) -> p.d2) cabol_checks in
         let guard_unwraps = Option.fold ~none:false
           ~some:(fun (p : Checks.t) -> p.fault_guards && not p.d2) cabol_checks in
@@ -7403,6 +7408,14 @@ let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = f
         cx.rt_lookup <- rt_lookup;
         cx.rt_pays <- rt_pays;
         let nd_global = compute_sink_plan cx prog nd in
+        (* A declared lower bound already has to be checked on every
+           path. Reuse that normalized value in the arms that read it. *)
+        (match cabol_checks, cabol_layout with
+         | Some p, Some plan when p.field_kinds && p.ledger_context
+              && cx.sunk.n_lo && List.mem (7, Time_range) plan.tx_fields ->
+             nd_global.n_lo <- true;
+             cx.sunk.n_lo <- false
+         | _ -> ());
         cx.apply_sunk <- Some (fun sp arm_nd inner -> apply_sunk_binds cx sp arm_nd inner);
         let kf = fresh cx "kfinal" in
         let uv = fresh cx "u" in
