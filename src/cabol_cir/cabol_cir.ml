@@ -2028,7 +2028,7 @@ let with_option (sp : IR.span) (result_ty : IR.ty) (opt : IR.expr)
 (* LINKAGE path resolution.                                           *)
 (* ------------------------------------------------------------------ *)
 
-let linkage_paths (ctx : ctx) :
+let linkage_paths ?records (ctx : ctx) :
     (string list * data_description * Ast.loc) list =
   let acc = ref [] in
   let rec walk (prefix : string list) (entries : data_entry node list) =
@@ -2043,7 +2043,7 @@ let linkage_paths (ctx : ctx) :
       entries
   in
   List.iter (fun (_, _, entries) -> walk [] entries)
-    ctx.prog.data.node.linkage_records;
+    (Option.value records ~default:ctx.prog.data.node.linkage_records);
   List.rev !acc
 
 let suffix_match (suffix : string list) (path : string list) : bool =
@@ -2081,9 +2081,27 @@ let descendant_match (suffix : string list) (path : string list) : bool =
   last_eq suffix path
   && subsequence_of (drop_last suffix) (drop_last path)
 
+let context_free prog =
+  prog.identification.node.script_purpose = No_context
+  && prog.data.node.linkage_records = []
+
+let require_context prog loc =
+  if context_free prog then
+    fallback loc "This program has no SCRIPT-PURPOSE or LINKAGE context (R1). Declare both to read transaction data."
+
 let resolve_linkage (ctx : ctx) (suffix : string list) (loc : Ast.loc)
     : string list * data_description * Ast.loc =
-  let paths = linkage_paths ctx in
+  require_context ctx.prog loc;
+  (* Paths are relative to the 01 record. A named outer qualifier
+     restricts the search to that record before matching descendants. *)
+  let paths, suffix = match suffix with
+    | root :: (_ :: _ as rest) ->
+        let records = List.filter (fun (n, _, _) -> same_name n root)
+            ctx.prog.data.node.linkage_records in
+        if records = [] then linkage_paths ctx, suffix
+        else linkage_paths ~records ctx, rest
+    | _ -> linkage_paths ctx, suffix
+  in
   match List.filter (fun (p, _, _) -> suffix_match suffix p) paths with
   | [ one ] -> one
   | [] -> (
@@ -2091,7 +2109,7 @@ let resolve_linkage (ctx : ctx) (suffix : string list) (loc : Ast.loc)
       | [ one ] -> one
       | [] ->
           fallback loc
-            (Printf.sprintf "unresolved LINKAGE name %s"
+            (Printf.sprintf "Field not found in linkage records: %s"
                (String.concat " OF " suffix))
       | _ ->
           fallback loc
@@ -3117,7 +3135,7 @@ let qualified_value (env : env) (field : string) (quals : string list)
            | Some d -> fst (linkage_value ~qualified:true ~subs:[] env rel d loc)
            | None ->
                fallback loc
-                 (Printf.sprintf "unresolved LINKAGE name %s"
+                 (Printf.sprintf "Field not found in linkage records: %s"
                     (String.concat " OF " (List.rev quals @ [ field ]))))
     end
   | None ->
@@ -7906,6 +7924,7 @@ and stmt_ss (env : env) (result_ty : IR.ty) (s : statement node)
   | PerformStmt p -> perform_ss env result_ty p loc cont
   | CallStmt c -> call_ss env result_ty c loc cont
   | ValidateStmt (ValidateSignature id) ->
+      require_context env.ctx.prog loc;
       validate_signature_ss env result_ty id loc cont
   | ValidateStmt (ValidateTimeAfter id) ->
       let v = qualified_ident_value env id loc in
@@ -9427,9 +9446,9 @@ let linkage_layout (prog : program) =
         List.mapi (fun i (d : data_description) ->
           let index = Option.value d.field_index ~default:i in
           Option.map (fun item ->
-            if tx && (index < 0 || index >= Cabol_common.Purpose_payload.txinfo_arity)
+            if index < 0 || (tx && index >= Cabol_common.Purpose_payload.txinfo_arity)
             then fallback prog.data.loc
-                (Printf.sprintf "%s at TxInfo position %d is outside the ledger record" d.name index);
+                (Printf.sprintf "%s at %s position %d is outside the ledger record" d.name (if tx then "TxInfo" else "ScriptInfo") index);
             index, item) (shape d)) fields
         |> List.filter_map Fun.id
     | _ -> []
@@ -9709,6 +9728,8 @@ let lower_unlocked ?(source_path = "") (prog : program) :
         IR.check_policy = IR.Strict_lengths;
         IR.source_path; IR.fns; IR.body }
     in
+    if context_free prog && Cabol_backend.Cardano_ir_lower.needed_txinfo_fields program <> [] then
+      require_context prog prog.procedure.loc;
     (match IR.validate program with
      | Ok () -> Ok program
      | Error diags -> Error diags)
@@ -9753,10 +9774,6 @@ let lower_program ?source_path prog =
   with_source_diagnostics (fun () -> checked_program ?source_path prog)
 
 let lower_and_validate = lower_program
-
-let context_free prog =
-  prog.identification.node.script_purpose = No_context
-  && prog.data.node.linkage_records = []
 
 let lower_cps_exn ~source_path ~policy prog =
   match checked_program ~source_path prog with
