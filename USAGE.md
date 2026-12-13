@@ -65,14 +65,21 @@ To use the default backend, compile again with `--backend=legacy-cps`.
 A `CIR-E-*` diagnostic indicates an IR error and needs investigation.
 
 Run `nix develop -c make test-cabol-cir-features` for focused language
-tests. `make test-cabol-cir` adds the source sweep, validity endpoints,
-batch checks, V3 benchmark comparisons and the auction budget check. `make test-cabol-cir-parity`
-also runs every corpus battery at O3 and O1. It requires every source to
-have a battery, every program to lower, and every optimized Cardano IR
-script to fit in 16,384 Flat bytes. The size check covers the script alone.
-The rest of a transaction takes additional space. To isolate a unit,
+tests. `make test-cabol-cir` also validates IR for all contract tests and
+corpus sources, checks validity endpoints and batch mode, compares V3
+benchmark verdicts and enforces the auction budget.
+
+`make test-cabol-cir-parity` adds two checks. It compiles every source in
+`test/contracts` through both public CLI routes at O3. It also runs every
+corpus battery at O3 and O1, requiring a battery for each corpus source
+and a maximum of 16,384 Flat bytes per O3 Cardano IR script. Both checks
+fail on compiler fallback. The size limit covers the script alone.
+The rest of a transaction takes additional space.
+
+Run either the compile check or a single battery with
 
 ```bash
+python3 scripts/test/test_cabol_cir_parity.py --section contracts --require-lowered
 python3 scripts/test/test_cabol_cir_parity.py --section corpus \
   --unit CU-154-plutus-apps-use-case-vesting
 ```
@@ -85,6 +92,8 @@ and batteries for the corpus sources, run the script with
 Read the coverage counts alongside the verdicts. An explicit compiler
 refusal or a missing battery leaves that unit unverified. A matching verdict
 only establishes agreement for the tested context and parameters.
+For instance, the CU-229 sidecar binds `FORESTRY-ROOT` to the empty tree.
+Use the intended root when compiling a different deployment.
 
 To measure the V3 benchmark auction's first bid on both routes, run
 

@@ -472,14 +472,14 @@ def section_corpus(gate, cli, pluc, workdir, args):
 def section_contracts(gate, cli, pluc, workdir, args):
     """Compile-only sweep (no oracle): classification must stay clean.
 
-    cardano-ir refusal is only acceptable as an explicit fallback;
-    any other compile error, a legacy failure the CIR route accepts,
+    Only an explicit fallback is allowed without --require-lowered.
+    Any other compile error, a legacy failure the CIR route accepts,
     or a timeout is a gate failure. pluc is unused here.
     """
     files = sorted(CONTRACTS_DIR.rglob("*.cabol"))
     gate.counts["contracts_files"] += len(files)
-    if not files:
-        gate.fail("gap_absent", "contracts", "no .cabol files swept")
+    if len(files) < 356:
+        gate.fail("gap_absent", "contracts", f"only {len(files)} of 356+ contract sources")
         return
     for idx, source in enumerate(files):
         tag = f"contracts:{source.relative_to(REPO)}"
@@ -496,11 +496,14 @@ def section_contracts(gate, cli, pluc, workdir, args):
                 res[route] = cls
                 if cls == "compile_fallback":
                     gate.counts[f"compile_fallback:{route}"] += 1
+                    gate.record_fallback(f"{tag}@{level}")
+                    if args.require_lowered or route != "cardano-ir":
+                        gate.fail(cls, f"{tag}@{level}", f"{route} refused")
                 elif cls != "ok":
                     gate.counts[f"{cls}:{route}"] += 1
                     gate.fail(cls, f"{tag}@{level}",
                               f"{route}: {(first or [''])[0][-500:]}")
-            if res["legacy-cps"] == "ok":
+            if res["legacy-cps"] == res["cardano-ir"] == "ok":
                 gate.counts["contracts_compared"] += 1
             if res["legacy-cps"] != "ok" and res["cardano-ir"] == "ok":
                 gate.fail("mismatch", f"{tag}@{level}",
@@ -696,7 +699,7 @@ def main():
     ap.add_argument("--require-batteries", action="store_true",
                     help="fail on corpus units without a battery")
     ap.add_argument("--require-lowered", action="store_true",
-                    help="fail on any corpus cardano-ir fallback "
+                    help="fail on any corpus or contract cardano-ir fallback "
                     "(default: counted and excluded, identities printed)")
     ap.add_argument("--jobs", type=int, default=1,
                     help="parallel unit comparisons (default 1)")
