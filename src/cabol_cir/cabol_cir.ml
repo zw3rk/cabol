@@ -7413,7 +7413,7 @@ let size_trunc_expr (sp : IR.span) (result : IR.expr) (b : size_bound) :
       IR.EIf (IR.EBinop (IR.Lt, result, zero, sp),
         IR.EBinop (IR.Sub, zero, t, sp), t, sp)
     else t
-  else if b.sb_digits = 0 then IR.EInt (Z.zero, sp)
+  else if b.sb_digits = 0 && b.sb_scale = 0 then IR.EInt (Z.zero, sp)
   else
     let modulus =
       IR.EInt (pow10 (b.sb_digits + b.sb_scale), sp)
@@ -7432,7 +7432,7 @@ let size_trunc_expr (sp : IR.span) (result : IR.expr) (b : size_bound) :
 let size_bare_store_expr (sp : IR.span) (env : env) (name : string)
     (scale : int) (result : IR.expr) : IR.expr =
   match size_bound_opt_of_name env.ctx name scale with
-  | Some b when b.sb_tp > 0 || (b.sb_digits = 0 && b.sb_scale = 0) ->
+  | Some b when b.sb_tp > 0 || b.sb_digits = 0 ->
       size_trunc_expr sp result b
   | _ -> result
 
