@@ -2101,52 +2101,11 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       (fun (p : paragraph node) -> (upper p.node.name, p.node.name))
       prog.procedure.node.paragraphs
   in
+  let para_names_orig =
+    List.map (fun (p : paragraph node) -> p.node.name) prog.procedure.node.paragraphs
+  in
   let performed =
-    let acc = ref [] in
-    let rec scan_stmts (ss : statement node list) =
-      List.iter
-        (fun (n : statement node) ->
-          match n.node with
-          | PerformStmt (PerformParagraph nm) -> acc := upper nm :: !acc
-          | PerformStmt (PerformThru r) ->
-              acc :=
-                (match thru_range_opt
-                         (List.map (fun (p : paragraph node) -> p.node.name)
-                            prog.procedure.node.paragraphs)
-                         r.from_para r.to_para with
-                 | Some range -> List.map upper range
-                 | None -> [ upper r.from_para; upper r.to_para ])
-                @ !acc
-          | PerformStmt (PerformTestAfter inner) ->
-              scan_perform inner
-          | PerformStmt (PerformVarying r) -> scan_stmts r.body
-          | PerformStmt (PerformUntil r) -> scan_stmts r.body
-          | PerformStmt (PerformTimes r) -> scan_stmts r.body
-          | PerformStmt (PerformVaryingMap r) -> scan_stmts r.body
-          | IfStmt r ->
-              scan_stmts r.then_stmts;
-              (match r.else_stmts with Some e -> scan_stmts e | None -> ())
-          | EvaluateStmt r ->
-              List.iter (fun (_, ss) -> scan_stmts ss) r.when_clauses;
-              (match r.when_other with Some o -> scan_stmts o | None -> ())
-          | EvaluateMatchingStmt r ->
-              List.iter (fun a -> scan_stmts a.arm_stmts) r.arms;
-              (match r.when_other with Some o -> scan_stmts o | None -> ())
-          | _ -> ())
-        ss
-    and scan_perform (p : perform_stmt) =
-      match p with
-      | PerformParagraph nm -> acc := upper nm :: !acc
-      | PerformTestAfter inner -> scan_perform inner
-      | PerformVarying r -> scan_stmts r.body
-      | PerformUntil r -> scan_stmts r.body
-      | PerformTimes r -> scan_stmts r.body
-      | PerformVaryingMap r -> scan_stmts r.body
-      | _ -> ()
-    in
-    List.iter (fun (p : paragraph node) -> scan_stmts (List.concat p.node.sentences))
-      prog.procedure.node.paragraphs;
-    !acc
+    List.concat_map (fun (p : paragraph node) -> perform_targets_in para_names_orig (List.concat p.node.sentences)) prog.procedure.node.paragraphs
   in
   let callee_mods =
     let paras = prog.procedure.node.paragraphs in
@@ -2220,7 +2179,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
           let writes = List.concat_map (fun (n : statement node) -> stmt_writes table_indexes cond_names n.node) ss in
           (* A view reads its backing storage even if the paragraph
              mentions only a subordinate of the REDEFINES group. *)
-          let used = reads @ ref_filter_reads @ writes in
+          let used = reads @ ref_filter_reads @ writes @ corr_dest_leaves prog ss in
           let rec bases entries =
             Linkage_role.groups entries |> List.concat_map (fun d ->
               let nested = bases d.subordinates in
@@ -2398,9 +2357,6 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     !acc
   in
   (* ---- Paragraph call selection (DEBT-D9 hybrid on IR) ---- *)
-  let para_names_orig =
-    List.map (fun (p : paragraph node) -> p.node.name) prog.procedure.node.paragraphs
-  in
   let para_names_up = List.map upper para_names_orig in
   let full_targets_of_stmts = perform_targets_in para_names_orig in
   let call_edges =
@@ -2609,7 +2565,8 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     | None -> default_budget
   in
   let would_share nm =
-    sites_of nm >= 2 && expanded_size [] nm > perform_budget && not (in_scc nm)
+    not (in_scc nm) &&
+    (sites_of nm = 1 || (sites_of nm >= 2 && expanded_size [] nm > perform_budget))
   in
   let shared_paras =
     List.filter
@@ -4648,9 +4605,9 @@ let convert_value (target_ty : IR.ty) (target_scale : int) (v : oval)
         (* Whole-table to scalar MOVE (e.g. MOVE CORRESPONDING from an
            OCCURS column): the legacy untyped store kept the column;
            the typed store takes its first element. *)
-        with_option sp target_ty v.oexpr et
-          "CBL-CIR: MOVE from empty table"
-          (fun el -> rescale_int el v.oscale target_scale sp)
+        let el = nth_list sp v.oexpr (IR.EInt (Z.zero, sp)) et target_ty
+            "CBL-CIR: MOVE from empty table" in
+        rescale_int el v.oscale target_scale sp
     | _ -> as_int_value v target_scale loc)
   else if IR.is_bytes_like target_ty && IR.is_bytes_like v.oty then
     coerce_bytes_to sp
@@ -8764,6 +8721,12 @@ and cond_compare (env : env) (l : arithmetic_expr node) (op : comparison_op)
   match data_side l, data_side r with
   | Some lv, Some rv when op = Equal || op = NotEqual ->
       IR.EBinop (cmp_op op, data_of_oval lv sp, data_of_oval rv sp, sp)
+  | Some ({ oty = IR.TList _; _ } as col), _
+  | _, Some ({ oty = IR.TList _; _ } as col)
+    when op = Equal || op = NotEqual ->
+      let other = match data_side l with Some _ -> r | None -> l in
+      let scalar = arith_value env other in
+      IR.EBinop (cmp_op op, data_of_oval col sp, data_of_oval scalar sp, sp)
   | _ -> (
   match bytes_side l, data_side r with
   | Some lv, Some rv -> (
@@ -11396,6 +11359,17 @@ and perform_varying_ss (env : env) (varying : identifier)
     List.mem varying_canon step_reads
     || List.exists (fun r -> List.mem r mods0) step_reads
   in
+  (* Only an explicit write to the step variable itself is visible
+     in the body SSA environment. Aliases and callee side effects
+     cannot stand in for a proven local update. *)
+  if mutable_step then begin
+    let writes = List.concat_map (fun (n : statement node) ->
+        stmt_writes env.ctx.table_indexes env.ctx.cond_names n.node) body in
+    match by_op.node with
+    | OpIdentifier id when find_alias env.ctx id = None
+                           && List.mem (upper id) writes -> ()
+    | _ -> fallback loc "PERFORM VARYING BY step changes indirectly"
+  end;
   (* UNTIL direction, normalized to [varying OP bound] before deriving
      the trip count. Only upper-bound tests terminate under a positive
      step: [varying > bound] (strict) and [varying >= bound]
