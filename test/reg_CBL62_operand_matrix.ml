@@ -431,7 +431,7 @@ let refuse_source ~label ~source =
   | Ok program -> (
       match
         (try
-           let _ = Transform.transform_program_with_locations program in
+           let _ = Cir_fixture.lower_with_locations program in
            None
          with Transform_error.Error err -> Some err)
       with
@@ -2985,7 +2985,7 @@ let try_compile_uplc ~label ~source =
   | Ok program -> (
       match
         (try
-           Ok (Transform.transform_program_with_locations program)
+           Ok (Cir_fixture.lower_with_locations program)
          with Transform_error.Error err ->
            Error ("transform: " ^ Transform_error.to_string err))
       with

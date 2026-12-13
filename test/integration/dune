@@ -1,7 +1,7 @@
 (test
  (name test_compilation)
  (modules test_compilation)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc ounit2)
  (deps
   (glob_files ../contracts/*.cabol)))
 
@@ -10,9 +10,9 @@
 (executable
  (name test_compilation_simple)
  (modules test_compilation_simple)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc))
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc))
 
 (test
  (name test_basic_compilation)
  (modules test_basic_compilation)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2))
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc ounit2))

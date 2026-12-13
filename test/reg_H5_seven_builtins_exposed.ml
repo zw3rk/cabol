@@ -29,7 +29,7 @@ let parse source =
     about surface reachability. *)
 let compile_at opt source =
   let ast = parse source in
-  let cps_prog = Cabol_cps.Transform.transform_program ast in
+  let cps_prog = Cir_fixture.lower ast in
   let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
   let input : Cabol_backend.Backend_input.t =
     {
@@ -161,7 +161,7 @@ END CONTRACT reg-h5-unit.
 let refuses message source _ =
   assert_raises
     (Cabol_cps.Transform_error.Error (Cabol_cps.Transform_error.InvalidCallUsage message))
-    (fun () -> ignore (Cabol_cps.Transform.transform_program (parse source)))
+    (fun () -> ignore (Cir_fixture.lower (parse source)))
 
 let refuses_usage message call_line =
   Printf.sprintf "refuses: %s" message >:: refuses message (program call_line)

@@ -103,7 +103,7 @@ let rec error_messages = function
 let messages cli source =
   let program = parse "family_vesting_claim.cabol" source in
   let cps =
-    Cabol_cps.Transform.transform_program ~check_cli:cli program
+    Cir_fixture.lower ~check_cli:cli program
   in
   error_messages cps.Cabol_cps.Cps_ast.body
 

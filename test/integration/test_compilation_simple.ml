@@ -12,7 +12,7 @@ let compile_string str =
   let ast = Parser.program Lexer.token lexbuf in
   
   (* Transform to CPS *)
-  let cps = Transform.transform_program ast in
+  let cps = Cir_fixture.lower ast in
   
   (* Generate UPLC as validator *)
   let field_info = Cabol_cps.Field_analysis.analyze_program ast cps in

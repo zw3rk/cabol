@@ -30,7 +30,7 @@ let parse source =
    never touch LINKAGE, so the argument value is irrelevant. *)
 let compile_and_eval ~level source =
   let ast = parse source in
-  let cps_prog = Cabol_cps.Transform.transform_program ast in
+  let cps_prog = Cir_fixture.lower ast in
   let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
   let input : Cabol_backend.Backend_input.t =
     {

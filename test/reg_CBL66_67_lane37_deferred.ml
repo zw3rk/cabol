@@ -90,7 +90,7 @@ let assert_valid ~label program =
 let assert_lowers ~label program =
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err ->
        Some (Cabol_cps.Transform_error.to_string err))
@@ -111,7 +111,7 @@ let assert_refused_code_at ~label ~needle ?(needle_offset = 0) ?(from = 0)
   let expected_line, expected_col = line_col_of source idx in
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with
@@ -134,7 +134,7 @@ let assert_refused_code ~label ~code source =
   assert_valid ~label program;
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with

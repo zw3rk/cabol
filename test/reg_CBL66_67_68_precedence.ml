@@ -102,7 +102,7 @@ let assert_refused_code_at ~label ~needle ?(needle_offset = 0) ~code source =
   in
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with

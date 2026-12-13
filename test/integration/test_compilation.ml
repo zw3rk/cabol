@@ -6,7 +6,7 @@ open OUnit2
 let compile_file filename =
   match Cabol_parser.Parse.parse_file filename with
   | Ok program ->
-      let cps_prog = Cabol_cps.Transform.transform_program program in
+      let cps_prog = Cir_fixture.lower program in
       (* Check if the body uses field access *)
       let rec _uses_field_access = function
         | Cabol_cps.Cps_ast.TLocated (_, term) -> _uses_field_access term

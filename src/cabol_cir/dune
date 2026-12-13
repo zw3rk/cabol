@@ -2,4 +2,4 @@
  (name cabol_cir)
  (public_name cabol.cir)
  (modules cabol_cir)
- (libraries cabol.backend cabol.common cabol.kernel cabol.uplc zarith))
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc zarith))

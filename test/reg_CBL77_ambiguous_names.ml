@@ -155,7 +155,7 @@ let refuse_source ~label ~source =
   | Ok program -> (
       match
         (try
-           let _ = Transform.transform_program_with_locations program in
+           let _ = Cir_fixture.lower_with_locations program in
            None
          with Transform_error.Error err -> Some err)
       with

@@ -409,7 +409,7 @@ let compile_uplc ~label ~source level =
   | Ok program -> (
       let cps =
         try
-          Cabol_cps.Transform.transform_program_with_locations
+          Cir_fixture.lower_with_locations
             ~optimization:(Some level) program
         with Cabol_cps.Transform_error.Error err ->
           assert_failure

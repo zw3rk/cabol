@@ -11,7 +11,10 @@ let test_file filename =
       Printf.printf "✓ Parsed successfully\n";
 
       (* Transform to CPS *)
-      let cps_prog = Transform.transform_program ast in
+      let cps_prog = match Cabol_cir.lower_cps ~source_path:ast.identification.loc.filename
+          ~policy:Cabol_common.Check_policy.all_on ast with
+      | Ok cps -> cps
+      | Error ds -> failwith (String.concat "\n" (List.map Cabol_backend.Diagnostic.to_string ds)) in
 
       (* Print CPS program *)
       Printf.printf "\nCPS Form:\n";

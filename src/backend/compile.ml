@@ -48,7 +48,7 @@ let note_cps_stage name level (prog : Cps_ast.program) =
   if cont_stats_enabled () then
     Printf.eprintf "cont-stats stage %s level=%s cps_nodes=%d\n%!" name
       (Cabol_common.Optimization_level.to_string level)
-      (Transform_perform.cps_node_count prog.body)
+      (Cps_sweep.cps_node_count prog.body)
 
 let note_uplc_stage name level term =
   if cont_stats_enabled () then
@@ -406,7 +406,7 @@ let gate_disabled_by_env () =
 let sweep_fail_mode () = Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SWEEP_FAIL"
 
 let sweep_suppressed_here () =
-  !Transform_perform.sweep_suppressed_by_flag
+  !Cps_sweep.sweep_suppressed_by_flag
   || Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
 
 let forced_sweep_refusal language_id : compile_outcome =
@@ -470,7 +470,7 @@ let exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
 
     The swept pipeline runs first (unchanged behavior, including its
     diagnostics and stderr). When it shares at least one group
-    ([Transform_perform.sweep_last_shared] > 0), the pipeline reruns
+    ([Cps_sweep.sweep_last_shared] > 0), the pipeline reruns
     with the sweep suppressed ([sweep_suppressed_by_flag], reset
     afterwards) and the two COMPLETE final programs are compared by
     exact encoded bytes: the swept variant is kept only when both
@@ -903,7 +903,7 @@ let compile_once ?requested_optimization (config : Backend_config.t)
                 outcome_error !diags_acc)
 
 (** Gated body of [compile_from_cps]: the swept pipeline runs first;
-    when it shares ([Transform_perform.sweep_last_shared] > 0) and the
+    when it shares ([Cps_sweep.sweep_last_shared] > 0) and the
     gate is enabled, the pipeline reruns with the sweep suppressed and
     the exact-size winner is kept ([gate_pick_winner]). When the swept
     pipeline fails, refuses, or raises in-process, the plain pipeline
@@ -916,10 +916,10 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
   let run_plain () =
     let t0 = Unix.gettimeofday () in
-    Transform_perform.sweep_suppressed_by_flag := true;
+    Cps_sweep.sweep_suppressed_by_flag := true;
     Fun.protect
       ~finally:(fun () ->
-        Transform_perform.sweep_suppressed_by_flag := false)
+        Cps_sweep.sweep_suppressed_by_flag := false)
       (fun () ->
         let second = compile_once ?requested_optimization config input in
         let dt = Unix.gettimeofday () -. t0 in
@@ -959,7 +959,7 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
         run_plain ()
     | Some _ ->
         if gate_disabled_by_env () then first
-        else if !Transform_perform.sweep_last_shared <= 0 then first
+        else if !Cps_sweep.sweep_last_shared <= 0 then first
         else gate_pick_winner first (run_plain ())
 
 let compile_from_cps ?requested_optimization (config : Backend_config.t)

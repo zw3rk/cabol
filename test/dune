@@ -15,23 +15,23 @@
 
 (test
  (name test_features)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2 str)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc ounit2 str)
  (modules test_features)
  (package cabol))
 
 (test
  (name test_v3_preamble)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend ounit2 str)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend ounit2 str)
  (modules test_v3_preamble))
 
 (test
  (name test_contains_linkage_occurs)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend ounit2 str)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend ounit2 str)
  (modules test_contains_linkage_occurs))
 
 (test
  (name test_context_boundary_total)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend cabol_kernel cabol_validation ounit2 str zarith)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend cabol_kernel cabol_validation ounit2 str zarith)
  (modules test_context_boundary_total boundary_cases)
  (deps
   family/locked_fc01/family_vesting_claim.cabol)
@@ -41,7 +41,7 @@
 
 (test
  (name test_linkage_group_arity)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend cabol_kernel cabol_validation ounit2 str zarith)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend cabol_kernel cabol_validation ounit2 str zarith)
  (modules test_linkage_group_arity)
  (deps
   family/locked_fc01/family_vesting_claim.cabol)
@@ -51,7 +51,7 @@
 
 (test
  (name test_ep_purpose)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend cabol_kernel cabol_validation ounit2 str zarith)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend cabol_kernel cabol_validation ounit2 str zarith)
  (modules test_ep_purpose)
  (deps
   fixtures/ep_purpose/fc01_spending.cabol
@@ -80,7 +80,7 @@
 
 (test
  (name test_search)
- (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps ounit2)
  (modules test_search))
 
 (test
@@ -90,12 +90,12 @@
 
 (test
  (name test_call_cps)
- (libraries cabol_parser cabol_common cabol_cps cabol_backend cabol_validation ounit2 str)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_backend cabol_validation ounit2 str)
  (modules test_call_cps))
 
 (test
  (name test_redefines)
- (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps ounit2)
  (modules test_redefines))
 
 ; DEBT-RC-CABOL-BUILTIN-ARGS: builtin FUNCTION arity/kind checks
@@ -103,7 +103,7 @@
 ; diagnostic from every transform-running subcommand.
 (test
  (name reg_RC_builtin_function_args)
- (libraries cabol_parser cabol_common cabol_cps cabol_validation ounit2 unix)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_validation ounit2 unix)
  (modules reg_RC_builtin_function_args)
  (deps ../src/cabol.exe)
  (package cabol)
@@ -116,7 +116,7 @@
 ; checklist ID so each defect has a named test that fails if it returns.
 (test
  (name reg_C2_redefines_free_var)
- (libraries cabol_parser cabol_common cabol_cps ounit2 unix)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps ounit2 unix)
  (modules reg_C2_redefines_free_var)
  (deps ../src/cabol.exe)
  (action
@@ -131,17 +131,17 @@
 
 (test
  (name reg_H2_set88_writes_bytestring)
- (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps ounit2)
  (modules reg_H2_set88_writes_bytestring))
 
 (test
  (name reg_H3_dynamic_call_bytestring)
- (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps ounit2)
  (modules reg_H3_dynamic_call_bytestring))
 
 (test
  (name reg_H4_perform_until_mutations)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
  (modules reg_H4_perform_until_mutations)
  (deps ../src/cabol.exe)
@@ -152,7 +152,7 @@
 
 (test
  (name reg_WOB_occurs_index)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix zarith)
  (modules reg_WOB_occurs_index)
  (action
@@ -160,7 +160,7 @@
 
 (test
  (name reg_WOB_redefines)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
  (modules reg_WOB_redefines)
  (action
@@ -168,14 +168,14 @@
 
 (test
  (name reg_WOB_hygiene)
- (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps ounit2)
  (modules reg_WOB_hygiene)
  (action
   (run %{test})))
 
 (test
  (name reg_WOB_perform_rest)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
  (modules reg_WOB_perform_rest)
  (action
@@ -183,7 +183,7 @@
 
 (test
  (name reg_WOB_optimizer_parity)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
  (modules reg_WOB_optimizer_parity)
  (action
@@ -191,7 +191,7 @@
 
 (test
  (name reg_D9_perform_calls)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol.validation ounit2 unix yojson)
  (modules reg_D9_perform_calls)
  ; The CU-229 compile-time bound reads the corpus source; declare it so dune
@@ -213,12 +213,12 @@
 
 (test
  (name test_negative)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc ounit2)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc ounit2)
  (modules test_negative))
 
 (test
  (name test_blaster_theorem)
- (libraries
+ (libraries cir_fixture cabol.cir
   cabol_parser
   cabol_common
   cabol_cps
@@ -244,7 +244,7 @@
 ; Eval_reference differential).
 (test
  (name blaster_theorem_occurs)
- (libraries
+ (libraries cir_fixture cabol.cir
   cabol_parser
   cabol_common
   cabol_cps
@@ -394,7 +394,7 @@
 ; surface; this canary fails if any of them loses its route again.
 (test
  (name reg_H5_seven_builtins_exposed)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
  (modules reg_H5_seven_builtins_exposed)
  (deps ../src/cabol.exe)
@@ -415,7 +415,7 @@
 ; performed-paragraph at default/b0). Real pluc, default + -O0.
 (test
  (name reg_CBL86_on_size_error)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol_validation ounit2 unix)
  (modules reg_CBL86_on_size_error)
  (action
@@ -426,7 +426,7 @@
 ; default and shared routes). Real pluc, O3/O1/O0 + b0.
 (test
  (name reg_CBL86b_pasted_loop_writes)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol_validation ounit2 unix)
  (modules reg_CBL86b_pasted_loop_writes)
  (action
@@ -439,7 +439,7 @@
 ; SEARCH/GOBACK refusal/fall-through), real pluc, O3/O1/O0 + b0.
 (test
  (name reg_CBL86_recursive_perform)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol_validation ounit2 unix)
  (modules reg_CBL86_recursive_perform)
  (action
@@ -450,7 +450,7 @@
 ; rounded value, reserved word). Real pluc, O3/O1/O0 + b0.
 (test
  (name reg_CBL86_rounded)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol_validation ounit2 unix)
  (modules reg_CBL86_rounded)
  (action
@@ -461,7 +461,7 @@
 ; O3 (default) + O1.
 (test
  (name reg_CBL86_decimal_align)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol_validation ounit2 unix)
  (modules reg_CBL86_decimal_align)
  (action
@@ -475,7 +475,7 @@
 ; broken build. Real pluc, O3/O1/O0 + b0.
 (test
  (name reg_CBL86_sizeerr_r26)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol_validation ounit2 unix)
  (modules reg_CBL86_sizeerr_r26)
  (action
@@ -565,7 +565,7 @@
 ; public boundary before it can publish an artifact.
 (test
  (name test_ox_d03_type_errors)
- (libraries
+ (libraries cir_fixture cabol.cir
   cabol.parser
   cabol.common
   cabol.cps
@@ -611,7 +611,7 @@
 ; Evaluated with the real pluc on PATH (fail closed when absent).
 (test
  (name reg_CBL_data_array_builtin_args)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
  (modules reg_CBL_data_array_builtin_args)
  (action
@@ -624,7 +624,7 @@
 ; real pluc on PATH (fail closed when absent).
 (test
  (name reg_CBL_data_array_remainder)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
  (modules reg_CBL_data_array_remainder)
  (action
@@ -641,7 +641,7 @@
 ; Evaluated with the real pluc on PATH (fail closed when absent).
 (test
  (name reg_CBL85_move_data_to_group)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
  (modules reg_CBL85_move_data_to_group)
  (action
@@ -654,7 +654,7 @@
 ; on PATH (fail closed when absent).
 (test
  (name reg_CBL52_occurs_datum_list)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
  (modules reg_CBL52_occurs_datum_list)
  (action
@@ -666,7 +666,7 @@
 ; list. Evaluated with the real pluc on PATH (fail closed when absent).
 (test
  (name reg_CBL58_perform_occurs_capture)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix)
  (modules reg_CBL58_perform_occurs_capture)
  (action
@@ -680,7 +680,7 @@
 ; when absent).
 (test
  (name reg_search_indexed)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol.validation ounit2 unix)
  (modules reg_search_indexed)
  (action
@@ -699,7 +699,7 @@
 ; evaluate with the real pluc on PATH (fail closed when absent).
 (test
  (name reg_CBL84_case_sensitive_names)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol.validation cabol.midnight ounit2 unix)
  (modules reg_CBL84_case_sensitive_names)
  (action
@@ -715,7 +715,7 @@
 ; pluc on PATH (fail closed when absent).
 (test
  (name reg_CBL84_r21_probes)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol.validation ounit2 unix)
  (modules reg_CBL84_r21_probes)
  (action
@@ -730,7 +730,7 @@
 ; (fail closed when absent).
 (test
  (name reg_CBL62_table_field)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix ref_exe)
  (modules reg_CBL62_table_field)
  (deps ../src/cabol.exe)
@@ -746,7 +746,7 @@
 ; Without it the base-compare check reports SKIPPED, never a pass.
 (test
  (name reg_CBL77_ambiguous_names)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix ref_exe)
  (modules reg_CBL77_ambiguous_names)
  (deps ../src/cabol.exe)
@@ -765,7 +765,7 @@
 ; of reg_CBL62_table_field report SKIPPED; HEAD pins still run.
 (test
  (name reg_CBL62_operand_matrix)
- (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
    cabol.kernel ounit2 unix ref_exe)
  (modules reg_CBL62_operand_matrix)
  (deps ../src/cabol.exe)
@@ -782,7 +782,7 @@
 ;   end-to-end pins need the backend + midnight libs).
 (test
  (name reg_C07_lexer_columns)
- (libraries cabol.parser cabol.common cabol_cps cabol.backend cabol.uplc
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol.midnight ounit2)
  (modules reg_C07_lexer_columns))
 
@@ -791,7 +791,7 @@
 ;   compile in-process and evaluate with the pinned pluc.
 (test
  (name reg_LDC1_star_comment)
- (libraries cabol.parser cabol.preprocessor cabol_cps cabol_common
+ (libraries cir_fixture cabol.cir cabol.parser cabol.preprocessor cabol_cps cabol_common
    cabol.backend cabol.uplc cabol.kernel ounit2 unix)
  (modules reg_LDC1_star_comment))
 
@@ -801,7 +801,7 @@
 ;   pinned pluc.
 (test
  (name reg_LDC4_canonical_spellings)
- (libraries cabol_parser cabol_common cabol_cps cabol_validation
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_validation
    cabol.backend cabol.uplc cabol.kernel ounit2 unix)
  (modules reg_LDC4_canonical_spellings))
 
@@ -842,7 +842,7 @@
 ; byte-identity pin and an exact CLI diagnostic check.
 (test
  (name reg_CBL57_linkage_readonly)
- (libraries ref_exe cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir ref_exe cabol.parser cabol.common cabol.validation cabol.cps
    cabol.backend cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL57_linkage_readonly)
  (deps ../src/cabol.exe fixtures/linkage_ro_copy.cpy
@@ -861,7 +861,7 @@
 ; contents are byte-identical, restored from their git blobs.)
 (test
  (name reg_CBL57_r2_probes)
- (libraries ref_exe cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir ref_exe cabol.parser cabol.common cabol.validation cabol.cps
    cabol.backend cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL57_r2_probes)
  (deps fixtures/cbl57_span/location.cabal fixtures/cbl57_span/missing_match.cabal
@@ -891,7 +891,7 @@
 ; the real executable like reg_CBL57_linkage_readonly.
 (test
  (name reg_CBL61_ws_linkage_clash)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL61_ws_linkage_clash)
  (deps ../src/cabol.exe fixtures/cbl61_span/clash_linkage.cpy
@@ -910,7 +910,7 @@
 ; absent), at O1 and O3. Fully inline sources, no fixture deps.
 (test
  (name reg_CBL63_string_unstring)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.backend ounit2 unix)
  (modules reg_CBL63_string_unstring)
  (action
@@ -925,7 +925,7 @@
 ; no fixture deps.
 (test
  (name reg_CBL37_string_digits_length)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.backend cabol.lsp lsp ounit2 unix)
  (modules reg_CBL37_string_digits_length)
  (action
@@ -1145,7 +1145,7 @@
 ; at O1 and default (O3). Generated — see the file header.
 (test
  (name reg_CBL37_string_digits_parity)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.backend ounit2 unix)
  (modules reg_CBL37_string_digits_parity)
  (action
@@ -1187,7 +1187,7 @@
 ; inline sources, no fixture deps.
 (test
  (name reg_CBL66_condition_bool)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL66_condition_bool)
  (deps ../src/cabol.exe)
@@ -1199,7 +1199,7 @@
 
 (test
  (name reg_CBL67_mixed_comparison)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL67_mixed_comparison)
  (deps ../src/cabol.exe)
@@ -1211,7 +1211,7 @@
 
 (test
  (name reg_CBL68_move_literal_width)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL68_move_literal_width)
  (deps ../src/cabol.exe)
@@ -1226,7 +1226,7 @@
 ; kinds; CBL-67 refuses their mismatched comparisons at every level.
 (test
  (name reg_CBL67_binder_select_data)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL67_binder_select_data)
  (deps ../src/cabol.exe)
@@ -1322,7 +1322,7 @@
 ; behavior). Fully inline sources, no fixture deps.
 (test
  (name reg_CBL66_67_lane37_deferred)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps ounit2)
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps ounit2)
  (modules reg_CBL66_67_lane37_deferred)
  (action
   (chdir %{workspace_root}
@@ -1334,7 +1334,7 @@
 ; the same operand. Fully inline sources, no fixture deps.
 (test
  (name reg_CBL66_67_68_precedence)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps ounit2)
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps ounit2)
  (modules reg_CBL66_67_68_precedence)
  (action
   (chdir %{workspace_root}
@@ -1347,7 +1347,7 @@
 ; fully inline sources, no fixture deps.
 (test
  (name reg_CBL74_function_arg_kind)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL74_function_arg_kind)
  (deps ../src/cabol.exe)
@@ -1359,7 +1359,7 @@
 
 (test
  (name reg_CBL75_arith_operand_kind)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL75_arith_operand_kind)
  (deps ../src/cabol.exe)
@@ -1371,7 +1371,7 @@
 
 (test
  (name reg_CBL67_bool_utxo_compare)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL67_bool_utxo_compare)
  (deps ../src/cabol.exe)
@@ -1383,7 +1383,7 @@
 
 (test
  (name reg_CBL88_txid_width)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL88_txid_width)
  (deps ../src/cabol.exe)
@@ -1565,7 +1565,7 @@
  ; fail-closed to value-level (controller ruling dwfq-1805e798-1);
  ; the flipped test evaluates concrete datums through the reference
  ; CEK, which lives in cabol_backend.
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend
    ounit2 str)
  (modules test_qr_route_landing))
 
@@ -1574,7 +1574,7 @@
  ; cabol-context-once conservative fix: the reviewer's rebound
  ; reproducer as value-level cells (rebound TxInfo root must decode
  ; at the read location). Evaluates through the reference CEK.
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend
    cabol_validation ounit2 str)
  (modules test_txinfo_rebound_sharing))
 
@@ -1584,7 +1584,7 @@
  ; probes (SEARCH/SEARCH ALL indices, MOVE CORRESPONDING targets,
  ; REDEFINES bases, preamble datum shadowing) as value-level cells
  ; at checked/unchecked x O0/O3. Evaluates through the reference CEK.
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_uplc cabol_backend
    ounit2 str)
  (modules test_txinfo_indirect_sharing))
 
@@ -1593,7 +1593,7 @@
 ; width/value checks, value-level through the full pipeline.
 (test
  (name test_gb_bitwise)
- (libraries cabol_parser cabol_common cabol_cps cabol_backend ounit2 str)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps cabol_backend ounit2 str)
  (modules test_gb_bitwise))
 
 (test
@@ -1619,7 +1619,7 @@
 
 (test
  (name test_cabol_check_directive)
- (libraries cabol_parser cabol_common cabol_cps ounit2)
+ (libraries cir_fixture cabol.cir cabol_parser cabol_common cabol_cps ounit2)
  (modules test_cabol_check_directive)
  (deps family/locked_fc01/family_vesting_claim.cabol)
  (action

@@ -118,10 +118,10 @@ let assert_no_new_warnings body =
 
 let lower body =
   let program = parse body in
-  Cabol_cps.Transform.transform_program_with_locations program
+  Cir_fixture.lower_with_locations program
 
 let lower_full source =
-  Cabol_cps.Transform.transform_program_with_locations (parse_full source)
+  Cir_fixture.lower_with_locations (parse_full source)
 
 let assert_lower_alias_naming canonical body =
   (try
@@ -357,7 +357,7 @@ let compile_uplc4 ~label source level =
   let program = parse_full source in
   let cps_term, _ =
     try
-      Cabol_cps.Transform.transform_program_with_locations
+      Cir_fixture.lower_with_locations
         ~optimization:(Some level) program
     with Cabol_cps.Transform_error.Error err ->
       assert_failure

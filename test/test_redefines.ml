@@ -26,7 +26,7 @@ END CONTRACT test-basic-redefines.
   match Parse.parse_string ~filename:"test_basic_redefines.cabol" code with
   | Ok prog ->
       (* Just verify it parses and transforms without error *)
-      let _ = Transform.transform_program prog in
+      let _ = Cir_fixture.lower prog in
       assert_bool "Basic REDEFINES should parse and transform" true
       
   | Error err ->
@@ -57,7 +57,7 @@ END CONTRACT test-direct-redefines.
   match Parse.parse_string ~filename:"test_direct_redefines.cabol" code with
   | Ok prog ->
       (* Transform to CPS *)
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       
       (* Direct REDEFINES should contain extraction logic *)
       let rec contains_div = function
@@ -111,7 +111,7 @@ END CONTRACT test-multi-redefines.
   match Parse.parse_string ~filename:"test_multi_redefines.cabol" code with
   | Ok prog ->
       (* Just verify it parses and transforms without error *)
-      let _ = Transform.transform_program prog in
+      let _ = Cir_fixture.lower prog in
       assert_bool "Redefines with multiple fields should work" true
       
   | Error err ->
@@ -148,7 +148,7 @@ END CONTRACT test-nested-redefines.
   match Parse.parse_string ~filename:"test_nested_redefines.cabol" code with
   | Ok prog ->
       (* Currently, nested REDEFINES might work or might not depending on implementation *)
-      let _ = Transform.transform_program prog in
+      let _ = Cir_fixture.lower prog in
       assert_bool "Nested REDEFINES parsed and transformed" true
       
   | Error _err ->

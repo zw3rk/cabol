@@ -34,7 +34,7 @@ let rec count_primop target = function
 let assert_compiles source =
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
-      let cps = Cabol_cps.Transform.transform_program ast in
+      let cps = Cir_fixture.lower ast in
       let field_info = Cabol_cps.Field_analysis.collect_field_info ast in
       let _ = Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
         field_info cps.params cps.body in
@@ -102,7 +102,7 @@ let co_cps_counts guard_stmt =
   match Cabol_parser.Parse.parse_string source with
   | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
   | Ok ast ->
-      let cps = Cabol_cps.Transform.transform_program ast in
+      let cps = Cir_fixture.lower ast in
       (count_primop PUnConstrData cps.body, count_primop PFstPair cps.body)
 
 let test_co_omitted_probe_lowers_constr_tag_check _ =
@@ -132,7 +132,7 @@ let co_expect_located_refusal ~line ~needle source =
   | Error err ->
       assert_failure (Cabol_parser.Parse.format_error err)
   | Ok ast -> (
-      match Cabol_cps.Transform.transform_program ast with
+      match Cir_fixture.lower ast with
       | exception Cabol_cps.Transform_error.Error
           (Cabol_cps.Transform_error.Located (Some loc, msg)) ->
           assert_equal
@@ -200,7 +200,7 @@ let test_co_omitted_unknown_name_undefined_condition _ =
   with
   | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
   | Ok ast -> (
-      match Cabol_cps.Transform.transform_program ast with
+      match Cir_fixture.lower ast with
       | exception Cabol_cps.Transform_error.Error
           (Cabol_cps.Transform_error.UndefinedCondition (var, cond)) ->
           assert_equal ~msg:"variable named in the refusal" "NO-SUCH-DATUM"
@@ -266,7 +266,7 @@ let test_co_declared_88_omitted_keeps_condition_name_path _ =
     | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
     | Ok ast ->
         count_primop PUnConstrData
-          (Cabol_cps.Transform.transform_program ast).body
+          (Cir_fixture.lower ast).body
   in
   let with_ws_if = count (co_88_omitted_source ~ws_if:true) in
   let without_ws_if = count (co_88_omitted_source ~ws_if:false) in
@@ -326,7 +326,7 @@ END CONTRACT TestCPS.
 |} in
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
-      let _cps_prog = Cabol_cps.Transform.transform_program ast in
+      let _cps_prog = Cir_fixture.lower ast in
       assert_bool "CPS transform succeeded" true
   | Error err ->
       assert_failure (Cabol_parser.Parse.format_error err)
@@ -703,7 +703,7 @@ END CONTRACT POLICY-ID-BYTE-COMPARE.
 |} in
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
-      let cps = Cabol_cps.Transform.transform_program ast in
+      let cps = Cir_fixture.lower ast in
       let unbdata_count =
         count_primop Cabol_cps.Cps_ast.PUnBData cps.body
       in
@@ -757,7 +757,7 @@ END CONTRACT SPENDING-UTXO-DATA-COMPARE.
 |} in
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
-      let cps = Cabol_cps.Transform.transform_program ast in
+      let cps = Cir_fixture.lower ast in
       let equals_data_count =
         count_primop Cabol_cps.Cps_ast.PEqualsData cps.body
       in
@@ -939,7 +939,7 @@ END CONTRACT IC-IDENTITY-WRONG-PURPOSE.
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
       (try
-         ignore (Cabol_cps.Transform.transform_program ast);
+         ignore (Cir_fixture.lower ast);
          assert_failure
            "own-script-credential under CERTIFYING must be a compile-time reject"
        with
@@ -1051,7 +1051,7 @@ END CONTRACT XR-REWARD-WRONG-PURPOSE.
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
       (try
-         ignore (Cabol_cps.Transform.transform_program ast);
+         ignore (Cir_fixture.lower ast);
          assert_failure
            "reward-credential under CERTIFYING must be a compile-time reject"
        with
@@ -1174,7 +1174,7 @@ END CONTRACT MC-POLICYID-WRONG-PURPOSE.
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
       (try
-         ignore (Cabol_cps.Transform.transform_program ast);
+         ignore (Cir_fixture.lower ast);
          assert_failure
            "CURRENT-POLICY-ID under CERTIFYING must be a compile-time reject"
        with
@@ -1369,7 +1369,7 @@ END CONTRACT MC-ARITH-CODEGEN.
   in
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
-      let cps = Cabol_cps.Transform.transform_program ast in
+      let cps = Cir_fixture.lower ast in
       let field_info = Cabol_cps.Field_analysis.collect_field_info ast in
       let program =
         Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
@@ -1422,7 +1422,7 @@ END CONTRACT MC-MOD-COND.
   in
   match Cabol_parser.Parse.parse_string source with
   | Ok ast ->
-      let cps = Cabol_cps.Transform.transform_program ast in
+      let cps = Cir_fixture.lower ast in
       let field_info = Cabol_cps.Field_analysis.collect_field_info ast in
       let program =
         Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
@@ -1525,7 +1525,7 @@ let assert_int_literal_compiles_to_constant literal constant =
   match Cabol_parser.Parse.parse_string (cd_int_probe literal) with
   | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
   | Ok ast ->
-      let cps = Cabol_cps.Transform.transform_program ast in
+      let cps = Cir_fixture.lower ast in
       let field_info = Cabol_cps.Field_analysis.collect_field_info ast in
       let program =
         Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
@@ -1569,7 +1569,7 @@ END CONTRACT CD-PIC-COUNT.
   | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
   | Ok ast ->
       try
-        ignore (Cabol_cps.Transform.transform_program ast);
+        ignore (Cir_fixture.lower ast);
         assert_failure
           "PIC X(99999999999999999999) repetition count is out of range \
            and must be refused, but the transform succeeded"
@@ -1774,7 +1774,7 @@ let test_sp_write_to_param_refused_located _ =
   | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
   | Ok ast -> (
           try
-            ignore (Cabol_cps.Transform.transform_program ast);
+            ignore (Cir_fixture.lower ast);
             assert_failure "a MOVE into a parameter must be refused"
           with
           | Cabol_cps.Transform_error.Error
@@ -1814,7 +1814,7 @@ let sp_expect_write_refused ~what statement_text =
   | Error err -> assert_failure (Cabol_parser.Parse.format_error err)
   | Ok ast -> (
           try
-            ignore (Cabol_cps.Transform.transform_program ast);
+            ignore (Cir_fixture.lower ast);
             assert_failure
               (Printf.sprintf "a %s into a parameter must be refused" what)
           with

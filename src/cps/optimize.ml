@@ -32,7 +32,7 @@ let cont_stats_enabled () =
 let note_cps_pass tag round term =
   if cont_stats_enabled () then
     Printf.eprintf "cont-stats cps-pass %s round=%d nodes=%d\n%!" tag round
-      (Transform_perform.cps_node_count term)
+      (Cps_sweep.cps_node_count term)
 
 (** Optimization statistics (DEAD-2: the [dead_code_eliminated] field
     is gone — it was written once by [reset_stats] and never updated
@@ -1680,7 +1680,7 @@ let sweep_depth_cap = 427
     the sub-O3 floor sits above all of them. O1/O2 programs with only
     small duplicated exits keep lane-41 bytes exactly (pins hold);
     giants still share (the O1/O2 wins on large programs persist).
-    O3 keeps the [Transform_perform.min_share_nodes] floor (user
+    O3 keeps the [Cps_sweep.min_share_nodes] floor (user
     decision 2026-11-02, option B): only groups large enough that no
     tracked program grows are shared, so default-level small-group
     wins the O3 pipeline keeps (e.g. CU-163/CU-230) are intentionally
@@ -1690,7 +1690,7 @@ let sweep_sub_o3_floor = 300
 
 (** Lane-42 continuation sharing (runs first, at the optimizer
     entry, once all threading/substitution/functions/chunks are
-    complete): O3 shares groups above [Transform_perform.min_share_nodes]
+    complete): O3 shares groups above [Cps_sweep.min_share_nodes]
     (the optimizer compresses depth far below the pluc limit, so no
     depth cap is needed); O1/O2 share giants within [sweep_depth_cap]
     and above [sweep_sub_o3_floor]; O0 (no CPS optimizations) does
@@ -1698,7 +1698,7 @@ let sweep_sub_o3_floor = 300
 
     Lane-42 r6 (merge with lane 41 MAINX): the sweep runs at the
     optimizer entry, i.e. AFTER lane 41's always-on
-    [Transform_perform.assert_no_halt_erase] at the end of the CPS
+    [Cps_sweep.assert_no_halt_erase] at the end of the CPS
     transform. The sweep's output must therefore still satisfy the
     guard invariant, so the guard is re-run on the sweep output here
     (always on, like the transform guard): any violation is a loud
@@ -1718,22 +1718,22 @@ let sweep_sub_o3_floor = 300
     loop tails are not misread as halt-erasures. *)
 let sweep_at_level level body =
   let checked swept =
-    Transform_perform.assert_no_halt_erase swept;
+    Cps_sweep.assert_no_halt_erase swept;
     swept
   in
   (* Lane-42 R7: reset the share count on every entry so readers never
      see a stale count (O0 and suppressed runs share nothing). *)
-  Transform_perform.sweep_last_shared := 0;
+  Cps_sweep.sweep_last_shared := 0;
   match level with
   | Cabol_common.Optimization_level.O0 -> body
   | Cabol_common.Optimization_level.O1 | Cabol_common.Optimization_level.O2
     ->
       checked
-        (Transform_perform.sweep_shared_continuations
+        (Cps_sweep.sweep_shared_continuations
            ~depth_cap:(Some sweep_depth_cap)
            ~min_nodes:(Some sweep_sub_o3_floor) body)
   | Cabol_common.Optimization_level.O3 ->
-      checked (Transform_perform.sweep_shared_continuations body)
+      checked (Cps_sweep.sweep_shared_continuations body)
 
 (** Apply optimizations based on level *)
 let optimize_at_level level prog =

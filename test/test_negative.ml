@@ -35,7 +35,7 @@ let assert_compile_fails ?(msg="Expected compilation error") code =
   match Parse.parse_string ~filename:"test.cabol" code with
   | Ok prog ->
       (try
-         let cps = Cabol_cps.Transform.transform_program prog in
+         let cps = Cir_fixture.lower prog in
          let field_info = Cabol_cps.Field_analysis.collect_field_info prog in
          let _ = Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
            field_info cps.params cps.body in

@@ -104,7 +104,7 @@ let compile_cli ~label ?params_path source =
                  (String.concat "; "
                     (List.map Backend.Diagnostic.to_string diags))))
   in
-  let cps = Cabol_cps.Transform.transform_program program in
+  let cps = Cir_fixture.lower program in
   let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
   let input : Backend.Backend_input.t =
     { program = cps;
@@ -638,7 +638,7 @@ let assert_cli_rejected ~label ~needle source =
   let program = parse_ok ~label source in
   assert_valid ~label program;
   match
-    (try Ok (Cabol_cps.Transform.transform_program program)
+    (try Ok (Cir_fixture.lower program)
      with Cabol_cps.Transform_error.Error e ->
        Error (Cabol_cps.Transform_error.to_string e))
   with

@@ -53,7 +53,7 @@ let compile_contract ?(opt_level=Cabol_common.Optimization_level.O1) path =
   match Cabol_parser.Parse.parse_file ~copy_dirs path with
   | Error _ -> failwith ("parse failed: " ^ path)
   | Ok program ->
-      let cps = Cabol_cps.Transform.transform_program program in
+      let cps = Cir_fixture.lower program in
       let cps_opt = Cabol_cps.Optimize.optimize_at_level opt_level cps in
       let field_info =
         Cabol_cps.Field_analysis.analyze_program program cps_opt in

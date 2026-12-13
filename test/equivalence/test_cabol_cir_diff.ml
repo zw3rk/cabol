@@ -231,7 +231,7 @@ let legacy_verdict exe file : legacy_verdict * string =
           (true, -1)
         end
         else begin
-          ignore (Unix.select [] [] 0.1);
+          ignore (Unix.sleepf 0.1);
           wait_loop ()
         end
     | _, status -> (false, status_code status)

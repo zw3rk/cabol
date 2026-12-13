@@ -178,7 +178,7 @@ let compile_validating source =
     | Ok prog -> prog
     | Error err -> assert_failure ("parse: " ^ Cabol_parser.Parse.format_error err)
   in
-  let cps_prog = Cabol_cps.Transform.transform_program ast in
+  let cps_prog = Cir_fixture.lower ast in
   let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
   let input : Cabol_backend.Backend_input.t =
     {

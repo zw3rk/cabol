@@ -79,7 +79,7 @@ let assert_valid ~label program =
 let lower_cbl67_refusal ~label program =
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with
@@ -96,7 +96,7 @@ let lower_cbl67_refusal ~label program =
 let assert_lowers ~label program =
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err ->
        Some (Cabol_cps.Transform_error.to_string err))
@@ -385,7 +385,7 @@ let t_midnight _ =
     = Cabol_common.Ast.MidnightZkirV1);
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err ->
        Some (Cabol_cps.Transform_error.to_string err))

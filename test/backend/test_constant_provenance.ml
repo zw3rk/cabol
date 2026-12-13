@@ -148,7 +148,7 @@ let compile_fixture_with ~optimization ~check_baseline fixture =
      [None] keeps every named check (library default), which is a different
      lowering than the CLI/production path and its pinned baselines. *)
   let cps, _ =
-    Cabol_cps.Transform.transform_program_with_locations
+    Cir_fixture.lower_with_locations
       ~optimization:(Some optimization) program
   in
   let decl_locs, _ = Cabol_cps.Add_locations_enhanced.build_split_loc_map program in

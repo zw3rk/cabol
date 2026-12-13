@@ -1,0 +1,3 @@
+(library
+ (name cir_fixture)
+ (libraries cabol.common cabol.cps cabol.cir cabol.backend))

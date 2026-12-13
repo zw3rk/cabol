@@ -3,7 +3,7 @@
 
 (test
  (name test_compiler_properties)
- (libraries
+ (libraries cir_fixture cabol.cir
   cabol.parser
   cabol.common
   cabol.cps

@@ -95,7 +95,7 @@ let v3_preamble_primop_count primop =
     Parse.parse_string ~filename:"gb_preamble_baseline.cabol"
       v3_preamble_baseline_source
   with
-  | Ok prog -> count_primop primop (Transform.transform_program prog).body
+  | Ok prog -> count_primop primop (Cir_fixture.lower prog).body
   | Error err ->
       failwith ("gb preamble baseline failed to parse: " ^ Parse.format_error err)
 
@@ -113,7 +113,7 @@ let gb_compile ~label code =
       assert_failure (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
   | Ok program ->
       let cps, _synthetic_locs =
-        Transform.transform_program_with_locations program
+        Cir_fixture.lower_with_locations program
       in
       let field_info = Field_analysis.analyze_program program cps in
       let input : Backend.Backend_input.t =
@@ -152,7 +152,7 @@ let gb_expect_located_error expected_msg expected_line expected_col code =
   match Parse.parse_string ~filename:"gb_malformed.cabol" code with
   | Ok prog ->
       (try
-         ignore (Transform.transform_program prog);
+         ignore (Cir_fixture.lower prog);
          assert_failure ("expected located transform error: " ^ expected_msg)
        with
        | Cabol_cps.Transform_error.Error
@@ -237,7 +237,7 @@ let test_gb_xor_value_level_full_pipeline _ =
   (* CPS shape: exactly one user-level XOR application, guarded. *)
   match Parse.parse_string ~filename:"test_gb_xor_value.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal ~printer:string_of_int 1
         (count_user_primop Cps_ast.PXorByteString cps.body);
       assert_bool "guard computes both operand lengths"
@@ -268,7 +268,7 @@ let test_gb_and_or_value_level_full_pipeline _ =
   assert_contains ~what:"length guard" uplc "lengthOfByteString";
   match Parse.parse_string ~filename:"test_gb_and_or_value.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal ~printer:string_of_int 1
         (count_user_primop Cps_ast.PAndByteString cps.body);
       assert_equal ~printer:string_of_int 1
@@ -314,7 +314,7 @@ let test_gb_length_mismatch_located _ =
     29 8 code
 
 (* The early TYPE007 arity check (Cabol_validation.Type_checker, via the
-   Transform.transform_program guard) fires before the lowering's own
+   Cir_fixture.lower guard) fires before the lowering's own
    gb_fail_closed_bitwise arity branch, so the diagnostic carries the
    checker's "error: [TYPE007]" prefix and points at the call's own
    span (the FUNCTION keyword, column 13) rather than the statement
@@ -372,7 +372,7 @@ let test_gb_i2bs_bs2i_value_level _ =
   assert_contains ~what:"concrete width" uplc "(con integer 32)";
   match Parse.parse_string ~filename:"test_gb_i2bs_bs2i.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal ~printer:string_of_int 1
         (count_user_primop Cps_ast.PIntegerToByteString cps.body);
       assert_equal ~printer:string_of_int 1
@@ -430,7 +430,7 @@ let test_gb_cc0100_shape_demonstration _ =
   assert_contains ~what:"integer decode leg" uplc "byteStringToInteger";
   match Parse.parse_string ~filename:"test_gb_cc0100_shape.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal ~printer:string_of_int 1
         (count_user_primop Cps_ast.PXorByteString cps.body);
       assert_equal ~printer:string_of_int 1
@@ -463,7 +463,7 @@ let test_gb_legacy_spellings_lowering_unchanged _ =
   in
   match Parse.parse_string ~filename:"test_gb_legacy_raw.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal ~printer:string_of_int 1
         (count_user_primop Cps_ast.PXorByteString cps.body);
       assert_bool "legacy spelling adds no length guard"

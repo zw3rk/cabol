@@ -155,7 +155,7 @@ let test_unknown_call_located _ =
   let prog = parse bad_call in
   match
     (try
-       ignore (Cabol_cps.Transform.transform_program_with_locations prog);
+       ignore (Cir_fixture.lower_with_locations prog);
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with

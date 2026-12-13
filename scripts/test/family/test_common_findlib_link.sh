@@ -68,10 +68,9 @@ do
 done
 for public_module in \
   add_locations_enhanced cps_ast cps_pp cps_validator desugar field_analysis \
-  field_resolver optimize redefines_types redefines_utils transform \
-  transform_context transform_error transform_evaluate transform_expr \
-  transform_perf transform_perform transform_utils transform_v3_helpers \
-  transform_validate
+  field_resolver optimize redefines_types redefines_utils cps_sweep \
+  transform_context transform_error transform_utils \
+  source_cbl77 source_checks source_refs
 do
   test -f "$private_root/src/cps/${public_module}.mli"
 done

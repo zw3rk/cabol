@@ -451,13 +451,13 @@ let rec generate_term_with_origin origin env = function
       in
       (if cont_stats_enabled () then
          if uses > 1 then
-           let line = Cabol_cps.Transform_perform.cont_stats_line cont_body in
+           let line = Cabol_cps.Cps_sweep.cont_stats_line cont_body in
            Printf.eprintf
              "cont-stats letcont k=%s uses=%d cps_nodes=%d uplc_nodes=%d \
               line=%d shared=%d\n\
               %!"
              k uses
-             (Cabol_cps.Transform_perform.cps_node_count cont_body)
+             (Cabol_cps.Cps_sweep.cps_node_count cont_body)
              (node_count cont_lambda)
              line
              (if share_profitable then 1 else 0));

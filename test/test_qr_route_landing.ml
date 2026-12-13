@@ -296,7 +296,7 @@ let qr_omission_source ~guard =
 
 let qr_omission_transforms ~guard =
   let prog = parse_ok (qr_omission_source ~guard) in
-  try Ok (Cabol_cps.Transform.transform_program prog)
+  try Ok (Cir_fixture.lower prog)
   with Cabol_cps.Transform_error.Error e ->
     Error (Cabol_cps.Transform_error.to_string e)
 
@@ -441,7 +441,7 @@ let qr_omission_eval source sc =
   | Error err -> Qr_compile_failed ("parse: " ^ Cabol_parser.Parse.format_error err)
   | Ok ast -> (
       try
-        let cps_prog = Cabol_cps.Transform.transform_program ast in
+        let cps_prog = Cir_fixture.lower ast in
         let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
         let input : Cabol_backend.Backend_input.t =
           { program = cps_prog;
@@ -804,7 +804,7 @@ let test_inclusive_fence_compiles _ =
                assert_equal "VESTING-DATUM" record
            | _ -> assert_failure "expected qualified bound operand");
           (* and the full pipeline runs: parse -> CPS -> UPLC *)
-          let cps = Cabol_cps.Transform.transform_program prog in
+          let cps = Cir_fixture.lower prog in
           let field_info = Cabol_cps.Field_analysis.collect_field_info prog in
           ignore
             (Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info

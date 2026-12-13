@@ -143,7 +143,7 @@ let lower_cbl61_refusal ~needle source =
                  errors))));
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.DuplicateWsLinkage ((loc, message) :: _)) ->
@@ -210,7 +210,7 @@ let lower_cbl77_refusal ~needle source =
                  errors))));
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.AmbiguousName (loc, message)) ->
@@ -261,7 +261,7 @@ let lower_refusal ~needle source =
                  errors))));
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.LinkageWrite (loc, message)) ->
@@ -380,7 +380,7 @@ let compile_uplc ~optimization source_name source =
            (String.concat "; "
               (List.map Cabol_validation.Validator.format_validation_error
                  errors))));
-  let cps, _ = Cabol_cps.Transform.transform_program_with_locations program in
+  let cps, _ = Cir_fixture.lower_with_locations program in
   let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
   let input : Backend.Backend_input.t =
     {
@@ -477,7 +477,7 @@ let t_false_corresponding _ =
   let (loc, actual_message) =
     match
       (try
-         let _ = Cabol_cps.Transform.transform_program program in
+         let _ = Cir_fixture.lower program in
          None
        with Cabol_cps.Transform_error.Error
               (Cabol_cps.Transform_error.DuplicateWsLinkage pairs) ->
@@ -611,7 +611,7 @@ let assert_valid_and_lowers ~label source =
   let program = parse_source ~filename:(label ^ ".cabal") source in
   (match
      (try
-        let _ = Cabol_cps.Transform.transform_program program in
+        let _ = Cir_fixture.lower program in
         None
       with Cabol_cps.Transform_error.Error err ->
         Some (Cabol_cps.Transform_error.to_string err))

@@ -17,8 +17,6 @@ open OUnit2
 
 module Parse = Cabol_parser.Parse
 module Validator = Cabol_validation.Validator
-module Transform = Cabol_cps.Transform
-
 (* 1-based line, 0-based column of [needle] at/after [start]. *)
 let index_after source start needle =
   let n = String.length needle in
@@ -93,7 +91,7 @@ let assert_valid ~label program =
 let lower_cbl67_refusal ~label program =
   match
     (try
-       let _ = Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with
@@ -110,7 +108,7 @@ let lower_cbl67_refusal ~label program =
 let assert_lowers ~label program =
   match
     (try
-       let _ = Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err ->
        Some (Cabol_cps.Transform_error.to_string err))
@@ -560,7 +558,7 @@ let t_midnight _ =
     = Cabol_common.Ast.MidnightZkirV1);
   match
     (try
-       let _ = Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err ->
        Some (Cabol_cps.Transform_error.to_string err))

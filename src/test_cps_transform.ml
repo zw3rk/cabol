@@ -38,7 +38,10 @@ END CONTRACT test-ws-value.|} in
   Printf.printf "=== AST ===\n";
   (* Printf.printf "%s\n\n" (Ast_pp.program_to_string ast); *)
   
-  let cps = Transform.transform_program ast in
+  let cps = match Cabol_cir.lower_cps ~source_path:ast.identification.loc.filename
+          ~policy:Cabol_common.Check_policy.all_on ast with
+      | Ok cps -> cps
+      | Error ds -> failwith (String.concat "\n" (List.map Cabol_backend.Diagnostic.to_string ds)) in
   Printf.printf "=== CPS ===\n";
   Printf.printf "%s\n\n" (Cps_pp.program_to_string cps);
   

@@ -154,7 +154,7 @@ let compile_source_at_level ~label ~source level =
         (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
   | Ok program ->
       let cps, _synthetic_locs =
-        Transform.transform_program_with_locations program
+        Cir_fixture.lower_with_locations program
       in
       let field_info = Field_analysis.analyze_program program cps in
       let input : Backend.Backend_input.t =
@@ -351,7 +351,7 @@ let test_refusal ~label ~source ~expected_loc ~expected_code level _ =
   | Ok program -> (
       let outcome =
         try
-          let _ = Transform.transform_program_with_locations program in
+          let _ = Cir_fixture.lower_with_locations program in
           `Compiled
         with Cabol_cps.Transform_error.Error e -> `Refused e
       in

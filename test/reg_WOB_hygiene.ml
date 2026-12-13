@@ -69,7 +69,7 @@ let test_b12_unknown_qualified_field_is_located _ =
   | Error err -> assert_failure ("parse: " ^ Cabol_parser.Parse.format_error err)
   | Ok ast -> (
       try
-        ignore (Cabol_cps.Transform.transform_program ast);
+        ignore (Cir_fixture.lower ast);
         assert_failure
           "B-12: unknown qualified field must raise FieldNotFound"
       with
@@ -111,7 +111,7 @@ let test_b09_unstring_binders_freshened _ =
     | Ok ast -> ast
     | Error err -> assert_failure ("parse: " ^ Cabol_parser.Parse.format_error err)
   in
-  let cps = Cabol_cps.Transform.transform_program ast in
+  let cps = Cir_fixture.lower ast in
   (* A full walk over TLet binders. *)
   let rec walk t =
     match t with

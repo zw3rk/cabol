@@ -35,7 +35,7 @@ let compile_and_eval_data ~level ~sc source =
   | Error err ->
       assert_failure ("parse: " ^ Cabol_parser.Parse.format_error err)
   | Ok ast ->
-      let cps_prog = Cabol_cps.Transform.transform_program ast in
+      let cps_prog = Cir_fixture.lower ast in
       let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
       let input : Cabol_backend.Backend_input.t =
         {
@@ -194,7 +194,7 @@ let test_b04_index_zero_is_located_error _ =
                            ^ Cabol_parser.Parse.format_error err)
        | Ok ast -> (
            try
-             ignore (Cabol_cps.Transform.transform_program ast);
+             ignore (Cir_fixture.lower ast);
              assert_failure (name ^ ": index 0 must be rejected")
            with
            | Cabol_cps.Transform_error.Error _ -> ()
@@ -479,7 +479,7 @@ let check_cbl82 ~label ~source ~need ~levels ~got =
   | Ok ast -> (
       match
         (try
-           ignore (Cabol_cps.Transform.transform_program ast);
+           ignore (Cir_fixture.lower ast);
            None
          with Cabol_cps.Transform_error.Error err -> Some err)
       with
@@ -514,7 +514,7 @@ let check_cbl82_blocked ~label ~source ~want =
   | Ok ast -> (
       match
         (try
-           ignore (Cabol_cps.Transform.transform_program ast);
+           ignore (Cir_fixture.lower ast);
            None
          with Cabol_cps.Transform_error.Error err -> Some err)
       with
@@ -741,7 +741,7 @@ let check_compiles_clean ~label ~source =
   | Ok ast -> (
       match
         (try
-           ignore (Cabol_cps.Transform.transform_program ast);
+           ignore (Cir_fixture.lower ast);
            None
          with Cabol_cps.Transform_error.Error err -> Some err)
       with
@@ -903,7 +903,7 @@ PROCEDURE DIVISION.
           "PARSE-FAIL: " ^ Cabol_parser.Parse.format_error err
       | Ok ast -> (
           match
-            (try Ok (Cabol_cps.Transform.transform_program ast) with
+            (try Ok (Cir_fixture.lower ast) with
              | Cabol_cps.Transform_error.Error e -> Error e)
           with
           | Error e ->
@@ -1200,7 +1200,7 @@ let lane70_compile ~label ~source level =
       assert_failure
         (label ^ ": parse error: " ^ Cabol_parser.Parse.format_error err)
   | Ok ast -> (
-      let cps_prog = Cabol_cps.Transform.transform_program ast in
+      let cps_prog = Cir_fixture.lower ast in
       let field_info =
         Cabol_cps.Field_analysis.analyze_program ast cps_prog
       in

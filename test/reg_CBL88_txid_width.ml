@@ -27,8 +27,6 @@ open OUnit2
 
 module Parse = Cabol_parser.Parse
 module Validator = Cabol_validation.Validator
-module Transform = Cabol_cps.Transform
-
 (* 1-based line, 0-based column of [needle] at/after [start]. *)
 let index_after source start needle =
   let n = String.length needle in
@@ -156,7 +154,7 @@ let assert_valid ~label program =
 let lower_cbl88_refusal ~label program =
   match
     (try
-       let _ = Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with
@@ -173,7 +171,7 @@ let lower_cbl88_refusal ~label program =
 let assert_lowers ~label program =
   match
     (try
-       let _ = Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err ->
        Some (Cabol_cps.Transform_error.to_string err))
@@ -187,7 +185,7 @@ let assert_lowers ~label program =
 let lower_any_refusal ~label program =
   match
     (try
-       let _ = Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with
@@ -205,7 +203,7 @@ let lower_any_refusal ~label program =
 let lower_cbl67_refusal ~label program =
   match
     (try
-       let _ = Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with
@@ -323,7 +321,7 @@ let t_utxo_bind_malformed_not_c88 _ =
   assert_valid ~label:"c88-umal2" program;
   (match
      (try
-        let _ = Transform.transform_program program in
+        let _ = Cir_fixture.lower program in
         None
       with Cabol_cps.Transform_error.Error err -> Some err)
    with
@@ -510,7 +508,7 @@ let t_inspect_for_hash_select _ =
   let scalar_program = parse_source ~filename:"c88-inspbad2.cabol" scalar_source in
   (match
      (try
-        let _ = Transform.transform_program scalar_program in
+        let _ = Cir_fixture.lower scalar_program in
         None
       with Cabol_cps.Transform_error.Error err -> Some err)
    with
@@ -898,7 +896,7 @@ let t_o1_parity _ =
   (match
      (try
         let _ =
-          Transform.transform_program
+          Cir_fixture.lower
             ~optimization:(Some Cabol_common.Optimization_level.O1)
             program
       in

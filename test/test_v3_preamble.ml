@@ -299,7 +299,7 @@ let compile ?(optimization = None) ?(check_cli = Cabol_common.Check_policy.empty
         | [] -> program.procedure.loc
       in
       let cps, synthetic_loc_map =
-        Cabol_cps.Transform.transform_program_with_locations ~optimization
+        Cir_fixture.lower_with_locations ~optimization
           ~check_cli program
       in
       let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
@@ -477,26 +477,63 @@ let test_v3_minting_currency_kind_forced _ =
         (with_script_info c c.script_tag [ currency ]))
     wrong_kind_currencies
 
+(** Migrated exact-list seam: the spending ScriptInfo carries exactly
+    two fields. Through the real CIR route a well-formed two-field
+    ScriptInfo accepts while short and long field lists reject — the
+    compiled form of the former exact-list helper shape assertion,
+    without pinning its primop walk. *)
 let test_exact_list_helper_shape _ =
-  let term =
-    Cabol_cps.Transform_v3_helpers.validate_exact_list_with_fields
-      ~from_var:"list" ~expected:2
-      ~fields:[(0, "first"); (1, "second")]
-      ~reject:"reject" (Cabol_cps.Cps_ast.TValue Cabol_cps.Cps_ast.VUnit)
+  let c = List.find (fun c -> c.purpose = A.Spending) cases in
+  let source = source_for c in
+  let filename = "s02a_" ^ c.label ^ ".cabol" in
+  let program =
+    match Cabol_parser.Parse.parse_string ~filename source with
+    | Ok program -> program
+    | Error error ->
+        assert_failure (Cabol_parser.Parse.format_error error)
   in
-  let rec primops = function
-    | Cabol_cps.Cps_ast.TLetCont
-        (_, _, body, Cabol_cps.Cps_ast.TPrimApp (op, _, _)) ->
-        op :: primops body
-    | Cabol_cps.Cps_ast.TIf (_, then_branch, else_branch) ->
-        primops then_branch @ primops else_branch
-    | _ -> []
+  let level = Cabol_common.Optimization_level.O1 in
+  let policy =
+    Cabol_common.Check_policy.with_d2_for_level level
+      (Cabol_common.Check_policy.merge
+         ~cli:Cabol_common.Check_policy.empty_cli
+         ~source:program.environment.node.check_directives)
   in
-  assert_equal
-    [ Cabol_cps.Cps_ast.PTailList; Cabol_cps.Cps_ast.PHeadList;
-      Cabol_cps.Cps_ast.PTailList; Cabol_cps.Cps_ast.PHeadList;
-      Cabol_cps.Cps_ast.PNullList ]
-    (primops term)
+  let cps =
+    match Cabol_cir.lower_cps ~source_path:filename ~policy program with
+    | Ok cps -> cps
+    | Error ds ->
+        assert_failure
+          (String.concat "; "
+             (List.map Backend.Diagnostic.to_string ds))
+  in
+  let input : Backend.Backend_input.t =
+    { Backend.Backend_input.program = cps;
+      source_files = [ { path = filename; content = Some source } ];
+      field_strategy = Backend.Backend_input.No_fields;
+      language_id = "cabol";
+      language_version = "0.0.0";
+      purpose = None;
+      source_map_locs = None }
+  in
+  let config =
+    { (Backend.Backend_config.default ()) with optimization = level }
+  in
+  let outcome = Backend.Compile.compile_from_cps config input in
+  let artifact =
+    match outcome.artifacts with
+    | Some artifact -> artifact
+    | None ->
+        assert_failure
+          (String.concat "; "
+             (List.map Backend.Diagnostic.to_string outcome.diagnostics))
+  in
+  assert_accept c artifact (valid_context c);
+  assert_reject c artifact "exact-list short ScriptInfo"
+    (with_script_info c c.script_tag [ tx_out_ref ]);
+  assert_reject c artifact "exact-list long ScriptInfo"
+    (with_script_info c c.script_tag
+       [ tx_out_ref; constr 0 [ datum ]; constr 0 [] ])
 
 let test_txinfo_decode_once_with_consuming_wrappers _ =
   let source = {|
@@ -552,7 +589,7 @@ END CONTRACT S02A-decode-once-consuming-wrappers.
   | Error error ->
       assert_failure (Cabol_parser.Parse.format_error error)
   | Ok program ->
-      let cps = Cabol_cps.Transform.transform_program program in
+      let cps = Cir_fixture.lower program in
       assert_equal
         ~printer:string_of_int
         ~msg:"validated raw TxInfo linkage role must be decoded exactly once"
@@ -1217,7 +1254,7 @@ let test_v3_preamble_spending_redefines_alias_differs _ =
   | Ok program -> (
       try
         ignore
-          (Cabol_cps.Transform.transform_program_with_locations
+          (Cir_fixture.lower_with_locations
              ~optimization:None program);
         assert_failure
           "redefines alias with a different layout must be refused"

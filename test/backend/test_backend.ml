@@ -397,7 +397,7 @@ let compile_source_pipeline () =
       assert_failure (Cabol_parser.Parse.format_error error)
   | Ok program ->
       let cps, synthetic_loc_map =
-        Transform.transform_program_with_locations program
+        Cir_fixture.lower_with_locations program
       in
       let field_info = Field_analysis.analyze_program program cps in
       let decl_locs, use_locs =
@@ -1678,7 +1678,7 @@ let compile_cabol ~name code =
   match Cabol_parser.Parse.parse_string ~filename:(name ^ ".cabol") code with
   | Error err -> assert_failure ("closure test parse: " ^ Cabol_parser.Parse.format_error err)
   | Ok program ->
-      let cps = Cabol_cps.Transform.transform_program program in
+      let cps = Cir_fixture.lower program in
       let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
       let input =
         make_input

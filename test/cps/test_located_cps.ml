@@ -996,7 +996,7 @@ let test_k4_guard_refuses_halt_erasing_tlet _ =
   let run_guard term =
     try
       Transform_utils.with_stmt_loc stmt_loc (fun () ->
-          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+          Cps_sweep.assert_no_halt_erase ~para:"PA" term);
       None
     with Transform_error.Error (Transform_error.Located (loc_opt, msg)) ->
       Some (loc_opt, msg)
@@ -1062,7 +1062,7 @@ let test_k4_guard_refuses_join_argument_application _ =
   let run_guard term =
     try
       Transform_utils.with_stmt_loc stmt_loc (fun () ->
-          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+          Cps_sweep.assert_no_halt_erase ~para:"PA" term);
       None
     with Transform_error.Error (Transform_error.Located (loc_opt, msg)) ->
       Some (loc_opt, msg)
@@ -1110,7 +1110,7 @@ let test_k4_guard_sees_through_located_loop_tail _ =
   let run_guard term =
     try
       Transform_utils.with_stmt_loc stmt_loc (fun () ->
-          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+          Cps_sweep.assert_no_halt_erase ~para:"PA" term);
       None
     with Transform_error.Error (Transform_error.Located (_, msg)) ->
       Some msg
@@ -1244,7 +1244,7 @@ let test_k4_guard_refuses_nonclosure_marker_shapes _ =
   let run_guard term =
     try
       Transform_utils.with_stmt_loc stmt_loc (fun () ->
-          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+          Cps_sweep.assert_no_halt_erase ~para:"PA" term);
       None
     with Transform_error.Error (Transform_error.Located (_, msg)) ->
       Some msg
@@ -1273,7 +1273,7 @@ let test_k4_guard_refuses_nonclosure_marker_shapes _ =
      Accepted, and provably evaluates nothing at binding time. *)
   let zero = fix_of [] in
   assert_equal ~msg:"zero-arg marker must be may-halt-free" false
-    (Transform_perform.may_halt zero);
+    (Cps_sweep.may_halt zero);
   (match refused_msg (bind []) with
   | None -> ()
   | Some msg ->
@@ -1282,7 +1282,7 @@ let test_k4_guard_refuses_nonclosure_marker_shapes _ =
      Accepted (may-halt through the kernel, exempt as a loop). *)
   let proper = fix_of [ TVar "arg"; halt ] in
   assert_equal ~msg:"proper closure marker must stay may-halt" true
-    (Transform_perform.may_halt proper);
+    (Cps_sweep.may_halt proper);
   (match refused_msg (bind [ TVar "arg"; halt ]) with
   | None -> ()
   | Some msg ->
@@ -1290,7 +1290,7 @@ let test_k4_guard_refuses_nonclosure_marker_shapes _ =
   (* (c) One constant argument: strict application, not a loop. *)
   let one_constant = fix_of [ TValue (VInt 5) ] in
   assert_equal ~msg:"one-constant marker must be may-halt" true
-    (Transform_perform.may_halt one_constant);
+    (Cps_sweep.may_halt one_constant);
   (match refused_msg (bind [ TValue (VInt 5) ]) with
   | None ->
       assert_failure
@@ -1299,7 +1299,7 @@ let test_k4_guard_refuses_nonclosure_marker_shapes _ =
   (* (d) One call argument: strict application executes the halt. *)
   let one_call = fix_of [ TApp (lam "arg" halt, [ unit ]) ] in
   assert_equal ~msg:"one-call marker must be may-halt" true
-    (Transform_perform.may_halt one_call);
+    (Cps_sweep.may_halt one_call);
   (match refused_msg (bind [ TApp (lam "arg" halt, [ unit ]) ]) with
   | None ->
       assert_failure "K4 guard did not refuse a one-call marker application"
@@ -1307,7 +1307,7 @@ let test_k4_guard_refuses_nonclosure_marker_shapes _ =
   (* (e) Two arguments with a non-variable first argument: strict. *)
   let two_nonbinder = fix_of [ lam "arg" halt; unit ] in
   assert_equal ~msg:"two-nonbinder marker must be may-halt" true
-    (Transform_perform.may_halt two_nonbinder);
+    (Cps_sweep.may_halt two_nonbinder);
   (match refused_msg (bind [ lam "arg" halt; unit ]) with
   | None ->
       assert_failure
@@ -1316,7 +1316,7 @@ let test_k4_guard_refuses_nonclosure_marker_shapes _ =
   (* (f) Three arguments: successive strict application. *)
   let three = fix_of [ lam "arg" (lam "arg2" halt); unit; unit ] in
   assert_equal ~msg:"three-arg marker must be may-halt" true
-    (Transform_perform.may_halt three);
+    (Cps_sweep.may_halt three);
   (match refused_msg (bind [ lam "arg" (lam "arg2" halt); unit; unit ]) with
   | None ->
       assert_failure "K4 guard did not refuse a three-arg marker application"

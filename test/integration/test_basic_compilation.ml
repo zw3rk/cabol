@@ -6,7 +6,7 @@ open OUnit2
 let compile_source source =
   match Cabol_parser.Parse.parse_string source with
   | Ok program ->
-      let cps_prog = Cabol_cps.Transform.transform_program program in
+      let cps_prog = Cir_fixture.lower program in
       let field_info = Cabol_cps.Field_analysis.analyze_program program cps_prog in
       let uplc_prog = Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info 
         field_info cps_prog.params cps_prog.body in

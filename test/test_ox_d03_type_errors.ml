@@ -143,7 +143,7 @@ let assert_transform_refuses case =
   let filename = case.name ^ ".cabol" in
   let text = source ~contract:(String.uppercase_ascii case.name) case.statement in
   let program = parse ~filename text in
-  match Cabol_cps.Transform.transform_program program with
+  match Cir_fixture.lower program with
   | _ -> assert_failure (case.name ^ ": CPS transform accepted unsafe source")
   | exception Cabol_cps.Transform_error.Error error ->
       let rendered = Cabol_cps.Transform_error.to_string error in
@@ -163,7 +163,7 @@ let assert_positive case =
   let program = parse ~filename text in
   assert_equal ~printer:string_of_int 0
     (List.length (Type_checker.check_program program));
-  ignore (Cabol_cps.Transform.transform_program program)
+  ignore (Cir_fixture.lower program)
 
 let contains text fragment =
   try
@@ -399,7 +399,7 @@ let compatibility_warnings_stay_nonblocking _ =
     (Cabol_validation.Validator.validate_program program);
   assert_equal ~printer:string_of_int 0
     (List.length (Type_checker.check_program program));
-  ignore (Cabol_cps.Transform.transform_program program);
+  ignore (Cir_fixture.lower program);
   let classified =
     parse ~filename:"classified-compatibility.cabol"
       classified_compatibility_diagnostics_source

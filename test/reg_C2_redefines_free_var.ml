@@ -13,7 +13,7 @@ let parse source =
   | Error err ->
       assert_failure ("parse: " ^ Cabol_parser.Parse.format_error err)
 
-let transform source = Cabol_cps.Transform.transform_program (parse source)
+let transform source = Cir_fixture.lower (parse source)
 
 let redefines_source =
   {|

@@ -17,13 +17,13 @@
 (test
  (name reg_A1_divide_truncating)
  (modules reg_A1_divide_truncating)
- (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+ (libraries cir_fixture cabol.cir cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
             cabol.parser ounit2))
 
 (test
  (name test_constant_provenance)
  (modules test_constant_provenance)
- (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser ounit2 str)
+ (libraries cir_fixture cabol.cir cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser ounit2 str)
  (deps
   (glob_files ../golden/sourcemaps/array_assign_test/*)
   (glob_files ../golden/sourcemaps/array_assign_dynamic_test/*)
@@ -36,7 +36,7 @@
 (test
  (name test_cps_producer_seams)
  (modules test_cps_producer_seams)
- (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser ounit2 str)
+ (libraries cir_fixture cabol.cir cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser ounit2 str)
  (deps
   (glob_files ../golden/sourcemaps/perform_until_test/*)
   (glob_files ../golden/sourcemaps/evaluate_range_test/*)
@@ -48,7 +48,7 @@
 (tests
  (names test_backend)
  (modules test_backend)
- (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+ (libraries cir_fixture cabol.cir cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
             cabol.parser ounit2 str unix)
  (package cabol))
 
@@ -89,7 +89,7 @@
 (test
  (name reg_A2_validate_forced_builtins)
  (modules reg_A2_validate_forced_builtins)
- (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser
+ (libraries cir_fixture cabol.cir cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser
             ounit2 str))
 
 (test
@@ -249,7 +249,7 @@
 (test
  (name reg_totality_nonbool_condition)
  (modules reg_totality_nonbool_condition)
- (libraries cabol.parser cabol.common cabol.validation cabol.cps
+ (libraries cir_fixture cabol.cir cabol.parser cabol.common cabol.validation cabol.cps
    cabol.backend ounit2 unix)
  (action
   (setenv OUNIT_RUNNER sequential

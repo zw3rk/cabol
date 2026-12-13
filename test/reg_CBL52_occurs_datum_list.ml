@@ -48,7 +48,7 @@ let compile_source ~label ~source level =
            (Parse.format_error err))
   | Ok program -> (
       let cps, _synthetic_locs =
-        Transform.transform_program_with_locations program
+        Cir_fixture.lower_with_locations program
       in
       let field_info = Field_analysis.analyze_program program cps in
       let input : Backend.Backend_input.t =
@@ -487,7 +487,7 @@ let test_range_occurs_refuses _ =
       assert_failure
         ("reg-c52-range: unexpected parse error: " ^ Parse.format_error err)
   | Ok program -> (
-      match Transform.transform_program_with_locations program with
+      match Cir_fixture.lower_with_locations program with
       | _ -> assert_failure "reg-c52-range: RANGE OCCURS compiled; must refuse"
       | exception Cabol_cps.Transform_error.Error err ->
           let rendered = Cabol_cps.Transform_error.to_string err in

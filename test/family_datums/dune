@@ -6,7 +6,7 @@
 (test
  (name test_datum_schema_hook)
  (modules test_datum_schema_hook)
- (libraries
+ (libraries cir_fixture cabol.cir
   cabol.parser
   cabol.common
   cabol.cps

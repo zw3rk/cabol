@@ -7,16 +7,13 @@
   cps_pp
   datum_schema
   desugar
-  transform
   transform_context
-  transform_expr
-  transform_validate
-  transform_perform
-  transform_evaluate
+  source_cbl77
+  source_refs
+  source_checks
+  cps_sweep
   transform_utils
-  transform_perf
   transform_error
-  transform_v3_helpers
   v3_cps_rt_core
   cps_validator
   optimize
@@ -24,10 +21,9 @@
   field_resolver
   add_locations_enhanced
   redefines_types
-  redefines_utils
-  transform_si_walker))
+  redefines_utils))
 
 (executable
  (name test_cps)
  (modules test_cps)
- (libraries cabol.parser cabol.cps))
+ (libraries cabol.parser cabol.cps cabol.common cabol.backend cabol.cir))

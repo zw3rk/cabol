@@ -55,7 +55,7 @@ END CONTRACT DS-SCHEMA-PROBE.
 
 let schema_call spelling = Printf.sprintf "        CALL \"%s\" RETURNING WS-TAG." spelling
 
-let transform source = Cabol_cps.Transform.transform_program (parse source)
+let transform source = Cir_fixture.lower (parse source)
 
 (* Collect every [TLet] whose bound value is a direct integer constant:
    (bound variable, constant). This is exactly the shape the hook lowers
@@ -124,7 +124,7 @@ let test_resolves_camel_case_spelling _ =
 
 let test_compiles_end_to_end _ =
   let ast = parse (artifact (schema_call "datum-schema-vesting_datum_v1")) in
-  let cps_prog = Cabol_cps.Transform.transform_program ast in
+  let cps_prog = Cir_fixture.lower ast in
   let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
   let input : Cabol_backend.Backend_input.t =
     {

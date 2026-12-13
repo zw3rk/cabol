@@ -44,7 +44,7 @@ let compile_source ~label ~source level =
            (Parse.format_error err))
   | Ok program -> (
       let cps, _synthetic_locs =
-        Transform.transform_program_with_locations program
+        Cir_fixture.lower_with_locations program
       in
       let field_info = Field_analysis.analyze_program program cps in
       let input : Backend.Backend_input.t =
@@ -234,7 +234,7 @@ let refuse_source ~label ~source =
   | Ok program -> (
       match
         (try
-           let _ = Transform.transform_program_with_locations program in
+           let _ = Cir_fixture.lower_with_locations program in
            None
          with Transform_error.Error err -> Some err)
       with

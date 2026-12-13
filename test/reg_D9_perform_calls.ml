@@ -91,7 +91,7 @@ let compile_source ~label ~source ?check_cli level =
            (Parse.format_error err))
   | Ok program -> (
       let cps, _synthetic_locs =
-        Transform.transform_program_with_locations ?check_cli program
+        Cir_fixture.lower_with_locations ?check_cli program
       in
       let field_info = Field_analysis.analyze_program program cps in
       let input : Backend.Backend_input.t =
@@ -869,7 +869,7 @@ let cps_binders_isolated ~label ~source ~budget =
            | Error err -> failwith (Parse.format_error err)
            | Ok program -> program
          in
-         let cps, _ = Transform.transform_program_with_locations program in
+         let cps, _ = Cir_fixture.lower_with_locations program in
          let oc = open_out_bin out_path in
          Fun.protect
            ~finally:(fun () -> close_out_noerr oc)
@@ -979,7 +979,7 @@ let assert_linkage_refused ~label source name =
       | Cabol_validation.Validator.Valid -> (
           match
             (try
-               let _ = Transform.transform_program program in
+               let _ = Cir_fixture.lower program in
                None
              with Transform_error.Error (Transform_error.LinkageWrite (_, message)) ->
                Some message
@@ -1148,7 +1148,7 @@ let compile_with_map ~label ~source ~budget level =
            | Error err -> failwith (Parse.format_error err)
            | Ok program -> program
          in
-         let cps, _ = Transform.transform_program_with_locations program in
+         let cps, _ = Cir_fixture.lower_with_locations program in
          let field_info = Field_analysis.analyze_program program cps in
          let input : Backend.Backend_input.t =
            {

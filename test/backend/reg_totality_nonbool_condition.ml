@@ -41,7 +41,6 @@ open OUnit2
 
 module Parse = Cabol_parser.Parse
 module Validator = Cabol_validation.Validator
-module Transform = Cabol_cps.Transform
 module O = Cabol_common.Optimization_level
 
 (* Lower through the real pipeline: parse, validate, CPS transform,
@@ -53,7 +52,7 @@ type compile_outcome = Refused of string | Produced of string
 
 let compile_program_to_uplc ~label ~source program level =
   let cps, _synthetic_locs =
-    Transform.transform_program_with_locations program
+    Cir_fixture.lower_with_locations program
   in
   let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
   let input : Cabol_backend.Backend_input.t =

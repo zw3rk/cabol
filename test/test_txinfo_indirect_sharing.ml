@@ -405,7 +405,7 @@ let eval_source config source context =
   | Error err -> Compile_failed ("parse: " ^ Cabol_parser.Parse.format_error err)
   | Ok ast -> (
       try
-        let cps_prog = Cabol_cps.Transform.transform_program ~check_cli:config.check_cli ast in
+        let cps_prog = Cir_fixture.lower ~check_cli:config.check_cli ast in
         let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
         let input : Cabol_backend.Backend_input.t =
           { program = cps_prog;

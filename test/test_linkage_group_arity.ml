@@ -46,7 +46,7 @@ let compile_cli ~label source =
            if e.severity = Cabol_validation.Validator.Error then
              assert_failure (label ^ ": invalid: " ^ e.code ^ " " ^ e.message))
          issues);
-  let cps = Cabol_cps.Transform.transform_program program in
+  let cps = Cir_fixture.lower program in
   let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
   let input : Backend.Backend_input.t =
     { program = cps;

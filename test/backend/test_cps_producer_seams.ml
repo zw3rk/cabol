@@ -41,7 +41,7 @@ let map_without_file text =
 
 let compile ?(pretty=false) filename source =
   let ast = parse filename source in
-  let cps, _ = Cabol_cps.Transform.transform_program_with_locations ast in
+  let cps, _ = Cir_fixture.lower_with_locations ast in
   let decl_locs, _ = Cabol_cps.Add_locations_enhanced.build_split_loc_map ast in
   let input : B.Backend_input.t = {
     program = cps; source_files = [{path=filename; content=Some source}];
@@ -203,39 +203,124 @@ let test_range_fixture _ =
           check next (count+1)
     in check 0 0) [false; true]
 
-let rec integer_origins origin = function
-  | C.TLocated (loc, t) -> integer_origins (Some loc) t
-  | C.TValue (C.VInt n) -> [n,origin]
-  | C.TValue _ | C.TVar _ | C.TError _ -> []
-  | C.TLet (_,a,b) | C.TLetCont (_,_,a,b) -> integer_origins origin a @ integer_origins origin b
-  | C.TApp (f,args) -> integer_origins origin f @ List.concat_map (integer_origins origin) args
-  | C.TContApp (_,args) | C.TPrimApp (_,args,_) -> List.concat_map (integer_origins origin) args
-  | C.TIf (a,b,c) -> List.concat_map (integer_origins origin) [a;b;c]
-    | C.TConstr (_, fields) ->
-        List.concat_map (integer_origins origin) fields
-    | C.TCase (s, branches) ->
-        integer_origins origin s
-        @ List.concat_map (integer_origins origin) branches
-  | C.TSelect (a,_) | C.THalt a -> integer_origins origin a
+module U = Cabol_uplc.Uplc_ast
+
+(* The EVALUATE seams below used to call the legacy CPS producer directly.
+   They now parse a real program, lower it through the CIR route, compile
+   the resulting CPS, and check the branch each subject selects on the
+   compiled artifact — pinning clause behavior, not legacy encodings. *)
+let lower_cps filename source level =
+  let ast = parse filename source in
+  let policy =
+    Cabol_common.Check_policy.with_d2_for_level level
+      (Cabol_common.Check_policy.merge
+         ~cli:Cabol_common.Check_policy.empty_cli
+         ~source:ast.A.environment.node.check_directives)
+  in
+  match Cabol_cir.lower_cps ~source_path:filename ~policy ast with
+  | Ok cps -> (ast, cps)
+  | Error ds ->
+      assert_failure (String.concat "\n" (List.map B.Diagnostic.to_string ds))
+
+let compile_cps filename source level _ast cps =
+  let input : B.Backend_input.t = {
+    program = cps; source_files = [{path=filename; content=Some source}];
+    field_strategy = B.Backend_input.No_fields;
+    language_id="cabol"; language_version="0.0.0"; purpose=None;
+    source_map_locs=None;
+  } in
+  let config = {(B.Backend_config.default ()) with optimization=level} in
+  let outcome = B.Compile.compile_from_cps config input in
+  match outcome.artifacts with
+  | None ->
+      assert_failure (String.concat "\n"
+        (List.map B.Diagnostic.to_string outcome.diagnostics))
+  | Some artifact -> artifact
+
+let evaluate_context subject =
+  let i n = U.I (Z.of_int n) in
+  let b text = U.B (Bytes.of_string text) in
+  let constr tag fields = (U.Constr (Z.of_int tag, fields) : U.data) in
+  let txinfo = constr 0 (List.init 16 (fun index -> i index)) in
+  let script_info = constr 1 [constr 0 [b "txid"; i 0]; constr 0 [constr 0 []]] in
+  constr 0 [txinfo; i subject; script_info]
+
+let assert_evaluate_outcome expect_accept level filename source subject =
+  let ast, cps = lower_cps filename source level in
+  let artifact = compile_cps filename source level ast cps in
+  let outcome =
+    B.Eval_reference.evaluate_validator_with_data artifact
+      (evaluate_context subject) in
+  let label = Printf.sprintf "subject %d at %s" subject
+    (Cabol_common.Optimization_level.to_string level) in
+  if expect_accept then
+    assert_bool (label ^ " must accept")
+      (B.Eval_reference.is_unit_success outcome)
+  else
+    match outcome with
+    | B.Eval_reference.Failure _ -> ()
+    | _ -> assert_failure (label ^ " must reject, got "
+        ^ B.Eval_reference.string_of_outcome outcome)
+
+let evaluate_source ~subject_clause expected =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEAM-EVALUATE.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-RESULT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-SUBJECT PIC S9(18) USAGE COMP-5.
+05 SCRIPT-INFO.
+10 TEST-DATUM.
+   15 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+%s
+    IF WS-RESULT = %d
+        ACCEPT
+    ELSE
+        REJECT BECAUSE "EVALUATE branch mismatch"
+    END-IF.
+
+END CONTRACT SEAM-EVALUATE.
+|}
+    subject_clause expected
 
 let test_value_and_range_desugaring _ =
-  let span line : A.loc = {filename="selection.cabol"; line_start=line; line_end=line;
-                           col_start=4; col_end=17} in
-  let clauses = [A.{node=ValueCond (OpInteger 1); loc=span 11};
-                 A.{node=RangeCond (OpInteger 1, OpInteger 9); loc=span 19}] in
-  let lower clauses = Cabol_cps.Transform_evaluate.transform_evaluate
-    (fun _ _ -> C.TValue C.VUnit) Cabol_cps.Transform_context.empty_context "subject"
-    (List.map (fun c -> c,[]) clauses) None in
-  let term = lower clauses in
-  let expected = [1,Some (span 11); 1,Some (span 19); 9,Some (span 19)] in
+  let source expected =
+    evaluate_source expected
+      ~subject_clause:{|
+    EVALUATE TEST-SUBJECT
+        WHEN 1
+            MOVE 10 TO WS-RESULT
+        WHEN 1 THRU 9
+            MOVE 20 TO WS-RESULT
+        WHEN OTHER
+            MOVE 30 TO WS-RESULT
+    END-EVALUATE.|}
+  in
   List.iter (fun level ->
-    let program : C.program = {name="selections"; params=["subject"]; body=term; var_encodings=[]} in
-    let actual = (Cabol_cps.Optimize.optimize_at_level level program).body in
-    assert_equal ~msg:"distinct WHEN clauses retain available full spans"
-      expected (integer_origins None actual);
-    assert_bool "location metadata leaves CPS semantics unchanged"
-      (C.semantic_equal actual (Cabol_cps.Optimize.optimize_at_level level
-        {program with body=C.strip_locations term}).body))
+    (* The value clause wins over the overlapping range at subject 1;
+       the range interior and both inclusive bounds select the range
+       branch; subjects outside either select OTHER. A wrong expected
+       result rejects, so acceptance pins the branch actually taken. *)
+    List.iter (fun (subject, expected) ->
+      assert_evaluate_outcome true level "selection.cabol"
+        (source expected) subject)
+      [(1, 10); (2, 20); (9, 20); (0, 30); (10, 30)];
+    assert_evaluate_outcome false level "selection.cabol" (source 20) 1;
+    assert_evaluate_outcome false level "selection.cabol" (source 10) 5)
     Cabol_common.Optimization_level.[O0; O1; O2; O3]
 
 let rec value_origins origin = function
@@ -287,17 +372,29 @@ let test_explicit_replacement_and_shadowing _ =
     [C.VInt 2,Some producer] (value_origins None (Cabol_cps.Optimize.optimize_term shadowed))
 
 let test_explicit_when_condition _ =
-  let span line column : A.loc = {filename="condition.cabol"; line_start=line; line_end=line;
-                                  col_start=column; col_end=column+2} in
-  let left = A.{node=AEOperand (OpInteger 3); loc=span 5 2}
-  and right = A.{node=AEOperand (OpInteger 8); loc=span 5 10} in
-  let condition = A.{node=CondCompare (left,LessThan,right); loc=span 5 2} in
-  let clause = A.{node=Condition condition; loc=span 4 1} in
-  let term = Cabol_cps.Transform_evaluate.transform_evaluate
-    (fun _ _ -> C.TValue C.VUnit) Cabol_cps.Transform_context.empty_context "subject"
-    [clause,[]] None in
-  assert_equal ~msg:"explicit WHEN condition keeps its operand spans"
-    [3,Some left.loc; 8,Some right.loc] (integer_origins None term)
+  let source ~condition expected =
+    evaluate_source expected
+      ~subject_clause:(Printf.sprintf {|
+    EVALUATE TRUE
+        WHEN %s
+            MOVE 10 TO WS-RESULT
+        WHEN OTHER
+            MOVE 20 TO WS-RESULT
+    END-EVALUATE.|} condition)
+  in
+  (* The authored operands keep their roles: 3 < 8 selects the WHEN
+     branch and the swapped 8 < 3 falls through to OTHER, at every
+     level; expecting the opposite branch rejects. *)
+  List.iter (fun level ->
+    assert_evaluate_outcome true level "condition.cabol"
+      (source ~condition:"3 LESS THAN 8" 10) 0;
+    assert_evaluate_outcome false level "condition.cabol"
+      (source ~condition:"3 LESS THAN 8" 20) 0;
+    assert_evaluate_outcome true level "condition.cabol"
+      (source ~condition:"8 LESS THAN 3" 20) 0;
+    assert_evaluate_outcome false level "condition.cabol"
+      (source ~condition:"8 LESS THAN 3" 10) 0)
+    Cabol_common.Optimization_level.[O0; O1; O2; O3]
 
 let scope_span line : A.loc =
   {filename="continuation-scope.cabol"; line_start=line; line_end=line;
@@ -391,7 +488,7 @@ let test_display_loop _ =
   let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
     | A.DisplayStmt (A.OpIdentifier _) -> Some s.loc | _ -> None) (statements ast)
     |> Option.get in
-  let cps,_ = Cabol_cps.Transform.transform_program_with_locations ast in
+  let cps,_ = Cir_fixture.lower_with_locations ast in
   (* Inspect the actual DISPLAY operand at this CPS seam. The existing
      later UPLC optimizer removes this trace when its result is unused. *)
   let rec trace_arguments origin = function

@@ -23,7 +23,7 @@ let compile_and_eval ?(level = Cabol_common.Optimization_level.O0) ?sc source =
   | Error err -> `Parse (Cabol_parser.Parse.format_error err)
   | Ok ast -> (
       try
-        let cps_prog = Cabol_cps.Transform.transform_program ast in
+        let cps_prog = Cir_fixture.lower ast in
         let check = Cabol_cps.Cps_validator.validate_program cps_prog in
         if check.Cabol_cps.Cps_validator.errors <> [] then
           `Cps ("cps validator: "

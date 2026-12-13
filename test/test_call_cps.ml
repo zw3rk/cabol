@@ -98,7 +98,7 @@ let v3_preamble_primop_count primop =
     Parse.parse_string ~filename:"v3_preamble_baseline.cabol"
       v3_preamble_baseline_source
   with
-  | Ok prog -> count_primop primop (Transform.transform_program prog).body
+  | Ok prog -> count_primop primop (Cir_fixture.lower prog).body
   | Error err ->
       failwith
         ("v3 preamble baseline failed to parse: " ^ Parse.format_error err)
@@ -509,7 +509,7 @@ END CONTRACT test-sha256.
   match Parse.parse_string ~filename:"test_sha256.cabol" code with
   | Ok prog ->
       (* Transform to CPS *)
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       
       (* Check that sha256 primitive is used *)
       let rec contains_sha256 = function
@@ -561,7 +561,7 @@ END CONTRACT test-blake2b.
   match Parse.parse_string ~filename:"test_blake2b.cabol" code with
   | Ok prog ->
       (* Transform to CPS *)
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       
       (* Check that blake2b primitive is used *)
       let rec contains_blake2b = function
@@ -618,7 +618,7 @@ END CONTRACT test-time.
   match Parse.parse_string ~filename:"test_time.cabol" code with
   | Ok prog ->
       (* Transform to CPS *)
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       
       (* Check that TSelect is used to access SCR-CURRENT-TIME *)
       let rec contains_time_select = function
@@ -675,7 +675,7 @@ END CONTRACT test-unknown.
          now carries the CALL statement's file/line/column. *)
       (match
          (try
-            ignore (Transform.transform_program prog);
+            ignore (Cir_fixture.lower prog);
             None
           with Cabol_cps.Transform_error.Error err -> Some err)
        with
@@ -730,7 +730,7 @@ END CONTRACT test-assert-because.
 |} in
   match Parse.parse_string ~filename:"test_assert_because.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let rec contains_reason = function
         | Cps_ast.TLocated (_, term) -> contains_reason term
         | Cps_ast.TError msg -> msg = "pool continuation missing"
@@ -797,7 +797,7 @@ END CONTRACT test-serialise-data.
 |} in
   match Parse.parse_string ~filename:"test_serialise_data.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let rec contains_serialise_data = function
         | Cps_ast.TLocated (_, term) -> contains_serialise_data term
         | Cps_ast.TPrimApp (Cps_ast.PSerialiseData, _, _) -> true
@@ -869,7 +869,7 @@ END CONTRACT test-index-bytestring.
 |} in
   match Parse.parse_string ~filename:"test_index_bytestring.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let rec contains_index_bytestring = function
         | Cps_ast.TLocated (_, term) -> contains_index_bytestring term
         | Cps_ast.TPrimApp (Cps_ast.PIndexByteString, _, _) -> true
@@ -947,7 +947,7 @@ END CONTRACT test-less-than-equals-bytestring.
 |} in
   match Parse.parse_string ~filename:"test_less_than_equals_bytestring.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let rec contains_less_than_equals_bytestring = function
         | Cps_ast.TLocated (_, term) -> contains_less_than_equals_bytestring term
         | Cps_ast.TPrimApp (Cps_ast.PLessThanEqualsByteString, _, _) -> true
@@ -1048,7 +1048,7 @@ END CONTRACT test-bytes-builtins.
 |} in
   match Parse.parse_string ~filename:"test_bytes_builtins.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let expected =
         [
           (Cps_ast.PAppendByteString, "APPEND-BYTESTRING");
@@ -1119,7 +1119,7 @@ END CONTRACT test-integer-arithmetic-functions.
 |} in
   match Parse.parse_string ~filename:"test_integer_arithmetic_functions.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let expected =
         [
           (Cps_ast.PAdd, "ADD-INTEGER");
@@ -1180,7 +1180,7 @@ END CONTRACT test-integer-comparison-functions.
 |} in
   match Parse.parse_string ~filename:"test_integer_comparison_functions.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let expected =
         [
           (Cps_ast.PEq, "EQ-INTEGER");
@@ -1231,7 +1231,7 @@ END CONTRACT test-tx-valid-endpoint-functions.
 |} in
   match Parse.parse_string ~filename:"test_tx_valid_endpoint_functions.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "FUNCTION TX-VALID-FROM/TO should decode validity range constructor data"
         (count_primop Cps_ast.PUnConstrData cps.body >= 4);
@@ -1278,7 +1278,7 @@ END CONTRACT test-data-wrapper-functions.
 |} in
   match Parse.parse_string ~filename:"test_data_wrapper_functions.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let expected =
         [
           (Cps_ast.PIData, "I-DATA");
@@ -1338,7 +1338,7 @@ END CONTRACT test-data-equality-functions.
 |} in
   match Parse.parse_string ~filename:"test_data_equality_functions.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:
@@ -1386,7 +1386,7 @@ END CONTRACT test-constr-data-function.
 |} in
   match Parse.parse_string ~filename:"test_constr_data_function.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let expected =
         [
           (Cps_ast.PListData, "LIST-DATA");
@@ -1445,7 +1445,7 @@ END CONTRACT test-list-accessor-functions.
 |} in
   match Parse.parse_string ~filename:"test_list_accessor_functions.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let expected =
         [
           (Cps_ast.PListData, "LIST-DATA or TAIL-LIST");
@@ -1513,7 +1513,7 @@ END CONTRACT test-address-value-helper-functions.
 |} in
   match Parse.parse_string ~filename:"test_address_value_helpers.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let expected =
         [
           (Cps_ast.PEqualsData, "address equality");
@@ -1574,7 +1574,7 @@ END CONTRACT test-count-signatures-in-function.
 |} in
   match Parse.parse_string ~filename:"test_count_signatures_in_function.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let expected =
         [
           (Cps_ast.PUnListData, "signatory list decoding");
@@ -1628,7 +1628,7 @@ END CONTRACT test-validate-signature-bounded-signatories.
 |} in
   match Parse.parse_string ~filename:"test_validate_signature_bounded_signatories.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded VALIDATE SIGNATURE should not use recursive list membership"
@@ -1684,7 +1684,7 @@ END CONTRACT test-validate-signature-single-bound.
 |} in
   match Parse.parse_string ~filename:"test_validate_signature_single_bound.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"one-slot bounded VALIDATE SIGNATURE should not use recursive list membership"
@@ -1742,7 +1742,7 @@ END CONTRACT test-validate-signature-two-bounds.
 |} in
   match Parse.parse_string ~filename:"test_validate_signature_two_bounds.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"two-slot bounded VALIDATE SIGNATURE should not use recursive list membership"
@@ -1799,7 +1799,7 @@ END CONTRACT test-validate-signature-list-contains.
 |} in
   match Parse.parse_string ~filename:"test_validate_signature_list_contains.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded VALIDATE SIGNATURE should use shared list membership"
@@ -1864,7 +1864,7 @@ END CONTRACT test-bounded-script-count-calls.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_calls.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded script count helpers should not emit fix walkers"
@@ -1949,7 +1949,7 @@ END CONTRACT test-dynamic-script-count-call.
 |} in
   match Parse.parse_string ~filename:"test_dynamic_script_count_call.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"dynamic script hash should not create selected credential cache"
@@ -2013,7 +2013,7 @@ END CONTRACT test-bounded-output-field-cache.
 |} in
   match Parse.parse_string ~filename:"test_bounded_output_field_cache.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded output helpers should bind txInfo.outputs once"
@@ -2080,7 +2080,7 @@ END CONTRACT test-single-input-field-cache.
 |} in
   match Parse.parse_string ~filename:"test_single_input_field_cache.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"one-slot bounded input helpers should bind txInfo.inputs once"
@@ -2142,7 +2142,7 @@ END CONTRACT test-multi-input-no-field-cache.
 |} in
   match Parse.parse_string ~filename:"test_multi_input_no_field_cache.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"multi-slot bounded input helpers should not bind txInfo.inputs"
@@ -2210,7 +2210,7 @@ END CONTRACT test-bounded-script-count-guards.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_guards.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded count reject guards should not materialize integer counts"
@@ -2304,7 +2304,7 @@ END CONTRACT test-bounded-script-count-zero-guards.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_zero_guards.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"zero count reject guards should not materialize integer counts"
@@ -2398,7 +2398,7 @@ END CONTRACT test-bounded-script-count-nonzero-guard.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_nonzero_guard.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"nonzero sub-bound count guard should still avoid fix walkers"
@@ -2491,7 +2491,7 @@ END CONTRACT test-bounded-input-script-two-count-guards.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"two input count guards should avoid fix walkers"
@@ -2593,7 +2593,7 @@ END CONTRACT test-bounded-input-script-two-count-guard-reuse.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"two input count fusion should not fire when a result is reused"
@@ -2683,7 +2683,7 @@ END CONTRACT test-bounded-input-count-output-count-value-guards.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"count/count/output/value fusion should avoid fix walkers"
@@ -2805,7 +2805,7 @@ END CONTRACT test-bounded-input-count-output-value-different-hash.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"broader count/value fusion should require a counted value hash"
@@ -2904,7 +2904,7 @@ END CONTRACT test-bounded-input-count-output-value-reuse.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"count/value fusion should not fire when a count result is reused"
@@ -2972,7 +2972,7 @@ END CONTRACT test-bounded-script-count-value-guard.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"count+value fused guard should not emit fix walkers"
@@ -3081,7 +3081,7 @@ END CONTRACT test-bounded-script-count-value-guard-no-value-bounds.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:
@@ -3166,7 +3166,7 @@ END CONTRACT test-exact-output-count-flow-lovelace-sum.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:
@@ -3233,7 +3233,7 @@ END CONTRACT test-bounded-script-count-guard-reuse.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_count_guard_reuse.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "count guard should keep integer count when the result is reused later"
         (count_primop Cps_ast.PAdd cps.body > 0);
@@ -3286,7 +3286,7 @@ END CONTRACT test-unbounded-script-count-guard.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_script_count_guard.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded count reject guards should keep recursive walkers"
@@ -3340,7 +3340,7 @@ END CONTRACT test-unbounded-script-count-calls.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_script_count_calls.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded script count helpers should keep recursive walkers"
@@ -3397,7 +3397,7 @@ END CONTRACT test-bounded-script-lovelace-sums.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_lovelace_sums.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded script lovelace sums should not emit fix walkers"
@@ -3500,7 +3500,7 @@ END CONTRACT test-unbounded-script-lovelace-sums.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_script_lovelace_sums.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "unbounded script lovelace sums should keep recursive walkers"
         (count_builtin "fix" cps.body >= 2);
@@ -3572,7 +3572,7 @@ END CONTRACT test-bounded-script-asset-sums.
 |} in
   match Parse.parse_string ~filename:"test_bounded_script_asset_sums.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded script asset sums should not emit fix walkers"
@@ -3670,7 +3670,7 @@ END CONTRACT test-script-asset-sums-missing-value-bounds.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "missing value-map bounds should retain recursive value walkers"
         (count_builtin "fix" cps.body >= 2);
@@ -3741,7 +3741,7 @@ END CONTRACT test-bounded-value-sum-guards.
 |} in
   match Parse.parse_string ~filename:"test_bounded_value_sum_guards.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded value-sum reject guards should not emit fix walkers"
@@ -3865,7 +3865,7 @@ END CONTRACT test-single-fused-value-sum-guard-no-cache.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"single fused value-sum guard should not cache record fields"
@@ -3924,7 +3924,7 @@ END CONTRACT test-bounded-output-address-lovelace-sum-guard.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded output-address lovelace sum guard should not emit fix walkers"
@@ -4000,7 +4000,7 @@ END CONTRACT test-bounded-value-sum-guard-reuse.
 |} in
   match Parse.parse_string ~filename:"test_bounded_value_sum_guard_reuse.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded reused value-sum guard should still avoid fix walkers"
@@ -4054,7 +4054,7 @@ END CONTRACT test-unbounded-value-sum-guard.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_value_sum_guard.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "unbounded value-sum reject guard should keep recursive walkers"
         (count_builtin "fix" cps.body >= 1);
@@ -4101,7 +4101,7 @@ END CONTRACT test-bounded-mint-asset-value.
 |} in
   match Parse.parse_string ~filename:"test_bounded_mint_asset_value.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded mint asset lookup should not emit fix walkers"
@@ -4155,7 +4155,7 @@ END CONTRACT test-bounded-value-map-single-slots.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"single-slot bounded value-map lookup should not emit fix walkers"
@@ -4210,7 +4210,7 @@ END CONTRACT test-bounded-value-map-multi-slots.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"multi-slot bounded value-map lookup should not emit fix walkers"
@@ -4270,7 +4270,7 @@ END CONTRACT test-indexed-input-asset-one-policy-bound.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"one-policy indexed input asset lookup should not emit fix walkers"
@@ -4325,7 +4325,7 @@ END CONTRACT test-indexed-input-asset-two-policy-bound.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"two-policy indexed input asset lookup should not emit fix walkers"
@@ -4373,7 +4373,7 @@ END CONTRACT test-mint-asset-value-missing-bounds.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"missing mint value-map bounds should retain recursive value walkers"
@@ -4441,7 +4441,7 @@ END CONTRACT test-bounded-indexed-asset-values.
 |} in
   match Parse.parse_string ~filename:"test_bounded_indexed_asset_values.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded indexed asset lookups should not emit fix walkers"
@@ -4518,7 +4518,7 @@ END CONTRACT test-repeated-indexed-asset-value-cache.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"repeated input[0].value lookups should bind one pair-list cache"
@@ -4601,7 +4601,7 @@ END CONTRACT test-repeated-indexed-asset-key-cache.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"repeated linkage policy key should bind one first-use cache"
@@ -4668,7 +4668,7 @@ END CONTRACT test-repeated-bounded-asset-lookup-function.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"repeated bounded asset lookups should bind one shared function"
@@ -4728,7 +4728,7 @@ END CONTRACT test-single-bounded-asset-lookup-function.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"single bounded lookup should remain open-coded"
@@ -4790,7 +4790,7 @@ END CONTRACT test-bounded-asset-lookup-different-bounds.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded lookups with different declared limits must not share"
@@ -4847,7 +4847,7 @@ END CONTRACT test-repeated-linkage-record-field-cache.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"sibling linkage fields should share one record field-list cache"
@@ -4897,7 +4897,7 @@ END CONTRACT test-single-linkage-record-field-no-cache.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"single linkage field use should not add a record field-list cache"
@@ -4953,7 +4953,7 @@ END CONTRACT test-short-circuit-linkage-record-field-no-cache.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:
@@ -5006,7 +5006,7 @@ END CONTRACT test-single-indexed-asset-value-no-cache.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"single-use indexed value lookup should not add a pair-list cache"
@@ -5071,7 +5071,7 @@ END CONTRACT test-indexed-output-value-assert-cache.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"value followed by output assertion should bind one TxOut field-list cache"
@@ -5148,7 +5148,7 @@ END CONTRACT test-output-script-assert-selected-credential.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"repeated output script assertion should build one selected credential cache"
@@ -5218,7 +5218,7 @@ END CONTRACT test-output-count-proves-script-assert.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"exact count guard should reuse one selected credential"
@@ -5294,7 +5294,7 @@ END CONTRACT test-output-count-multislot-keeps-script-assert.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"multi-slot count guard should still build one selected credential"
@@ -5350,7 +5350,7 @@ END CONTRACT test-output-count-mutable-hash-keeps-script-assert.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"non-selected script hash should not build a selected credential"
@@ -5424,7 +5424,7 @@ END CONTRACT test-output-count-proves-continuing-script-only.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"proven continuing output should skip script credential equality"
@@ -5505,7 +5505,7 @@ END CONTRACT test-continuing-datum-sequences-value.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"datum clause followed by value clause should keep sequencing binders"
@@ -5563,7 +5563,7 @@ END CONTRACT test-input-count-caches-following-value.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"exact input guard should keep the empty-list rejection check"
@@ -5627,7 +5627,7 @@ END CONTRACT test-input-count-skips-unused-cache.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"script-only input count guard should not bind an unused field cache"
@@ -5686,7 +5686,7 @@ END CONTRACT test-input-count-multislot-keeps-value-decode.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"multi-slot count guard should not bind exact-one field cache"
@@ -5742,7 +5742,7 @@ let test_v3_preamble_primop_baseline _ =
     Parse.parse_string ~filename:"v3_preamble_bounded.cabol" bounded_shape
   with
   | Ok prog ->
-      let body = (Transform.transform_program prog).body in
+      let body = (Cir_fixture.lower prog).body in
       (* Same count as the baseline pin above (and the lane-95
          dispatch, also shape-independent): the preamble validates
          the outer ScriptContext rather than the declared fields. *)
@@ -5792,7 +5792,7 @@ END CONTRACT test-not-equal-reject-direct-equality.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"direct reject guard should compare equality once"
@@ -5846,7 +5846,7 @@ END CONTRACT test-not-equal-non-reject-keeps-bool.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"non-reject NotEqual should still produce a boolean value"
@@ -5897,7 +5897,7 @@ END CONTRACT test-not-equal-reject-with-else-keeps-bool.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"reject IF with ELSE should keep normal NotEqual condition"
@@ -5959,7 +5959,7 @@ END CONTRACT test-indexed-asset-value-cache-per-index.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"output[0] and output[1] value lookups should use separate caches"
@@ -6022,7 +6022,7 @@ END CONTRACT test-indexed-lovelace-values.
 |} in
   match Parse.parse_string ~filename:"test_indexed_lovelace_values.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"indexed lovelace lookups should not emit fix walkers"
@@ -6094,7 +6094,7 @@ END CONTRACT test-single-indexed-lovelace-value.
           ~filename:"test_single_indexed_lovelace_value.cabol" code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"single indexed lovelace lookup should not allocate global ADA Data"
@@ -6169,7 +6169,7 @@ END CONTRACT test-asset-value-function-guards.
 |} in
   match Parse.parse_string ~filename:"test_asset_value_function_guards.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded asset-value function guards should not emit fix walkers"
@@ -6234,7 +6234,7 @@ END CONTRACT test-asset-value-function-non-exact-guard.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "non-exact asset-value guard should keep the MOVE binding"
         (count_let_binding "WS-MINTED" cps.body > 1)
@@ -6282,7 +6282,7 @@ END CONTRACT test-asset-value-function-reused-guard.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "reused asset-value result should keep the MOVE binding"
         (count_let_binding "WS-MINTED" cps.body > 1)
@@ -6327,7 +6327,7 @@ END CONTRACT test-compute-reject-guard-fuses.
 |} in
   match Parse.parse_string ~filename:"test_compute_reject_guard_fuses.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"fused compute reject guard should not rebind discarded result"
@@ -6387,7 +6387,7 @@ END CONTRACT test-compute-reject-guard-nonmatching-condition.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "nonmatching compute reject guard should keep the COMPUTE binding"
         (count_let_binding "WS-REQUIRED" cps.body > 1)
@@ -6438,7 +6438,7 @@ END CONTRACT test-compute-reject-guard-reused-result.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "reused compute reject guard should keep the COMPUTE binding"
         (count_let_binding "WS-REQUIRED" cps.body > 1)
@@ -6488,7 +6488,7 @@ END CONTRACT test-indexed-asset-values-missing-bounds.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "missing indexed value-map bounds should retain recursive value walkers"
         (count_builtin "fix" cps.body >= 4);
@@ -6541,7 +6541,7 @@ END CONTRACT test-value-of-input-asset-nonliteral-index.
         (Cabol_cps.Transform_error.Error
            (Cabol_cps.Transform_error.InvalidCallUsage
               "value-of-input-asset N must be an integer literal"))
-        (fun () -> ignore (Transform.transform_program prog))
+        (fun () -> ignore (Cir_fixture.lower prog))
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6584,7 +6584,7 @@ END CONTRACT test-bounded-continuing-output-lovelace-value.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded continuing lovelace value should not emit fix walkers"
@@ -6641,7 +6641,7 @@ END CONTRACT test-unbounded-continuing-output-lovelace-value.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:
@@ -6686,7 +6686,7 @@ END CONTRACT test-output-datum-from-qualified-linkage-data.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "datum-from should construct an expected datum"
         (contains_primop Cps_ast.PConstrData cps.body);
@@ -6734,7 +6734,7 @@ END CONTRACT test-output-datum-constr-literal-bytes-wrap.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let located term = Cps_ast.TLocated (prog.environment.loc, term) in
       let wrappers =
         [ (fun term -> term); located; (fun term -> located (located term)) ]
@@ -6814,7 +6814,7 @@ END CONTRACT test-bounded-output-address-lovelace-call.
 |} in
   match Parse.parse_string ~filename:"test_bounded_output_address_lovelace_call.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded output-address lovelace helper should not emit a fix walker"
@@ -6878,7 +6878,7 @@ END CONTRACT test-bounded-output-address-lovelace-guard.
 |} in
   match Parse.parse_string ~filename:"test_bounded_output_address_lovelace_guard.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded lovelace reject guard should not materialize an integer count"
@@ -6941,7 +6941,7 @@ END CONTRACT test-unbounded-output-address-lovelace-call.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_output_address_lovelace_call.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded output-address lovelace helper should keep recursive walker"
@@ -6993,7 +6993,7 @@ END CONTRACT test-bounded-output-address-asset-sum-call.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded output-address asset sum should remove output and value walkers"
@@ -7065,7 +7065,7 @@ END CONTRACT test-bounded-output-address-asset-sum-two-slots.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"two-slot output-address asset sum should still avoid fix walkers"
@@ -7125,7 +7125,7 @@ END CONTRACT test-bounded-output-address-lovelace-sum-call.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded output-address lovelace sum should not emit fix walkers"
@@ -7213,7 +7213,7 @@ let test_nested_linkage_call_operands_keep_field_position_chain _ =
       nested_output_address_asset_sum_contract
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let field_info = Field_analysis.analyze_program prog cps in
       assert_equal
         ~printer:string_of_int_list_option
@@ -7243,7 +7243,7 @@ let test_multi_qualified_call_operands_remain_linkage_data_cps _ =
       nested_output_address_asset_sum_contract
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "explicit multi-qualified linkage operands are already Data"
         (not (contains_pbdata_wrapping_select cps.body));
@@ -7291,7 +7291,7 @@ END CONTRACT test-bounded-output-address-asset-sum-no-value-bounds.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded outputs without value bounds should keep exact value-map walkers"
@@ -7341,7 +7341,7 @@ END CONTRACT test-unbounded-output-address-asset-sum-call.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded output-address asset sum should keep the output walker plus value lookups"
@@ -7390,7 +7390,7 @@ END CONTRACT test-unbounded-output-address-lovelace-sum-call.
           code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded output-address lovelace sum should keep only the output walker"
@@ -7448,7 +7448,7 @@ END CONTRACT test-bounded-read-output-datum-field.
 |} in
   match Parse.parse_string ~filename:"test_bounded_read_output_datum_field.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded output datum reader should not emit a fix walker"
@@ -7507,7 +7507,7 @@ END CONTRACT test-unbounded-read-output-datum-field.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_read_output_datum_field.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded output datum reader should keep recursive walker"
@@ -7557,7 +7557,7 @@ END CONTRACT test-bounded-read-input-datum-field.
 |} in
   match Parse.parse_string ~filename:"test_bounded_read_input_datum_field.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded input datum reader should not emit a fix walker"
@@ -7616,7 +7616,7 @@ END CONTRACT test-unbounded-read-input-datum-field.
 |} in
   match Parse.parse_string ~filename:"test_unbounded_read_input_datum_field.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded input datum reader should keep recursive walker"
@@ -7668,7 +7668,7 @@ END CONTRACT test-bounded-read-reference-input-datum-field.
           ~filename:"test_bounded_read_reference_input_datum_field.cabol"
           code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded reference input datum reader should not emit a fix walker"
@@ -7729,7 +7729,7 @@ END CONTRACT test-unbounded-read-reference-input-datum-field.
           ~filename:"test_unbounded_read_reference_input_datum_field.cabol"
           code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded reference input datum reader should keep recursive walker"
@@ -7785,7 +7785,7 @@ END CONTRACT test-bounded-read-reference-input-datum-field-data.
           ~filename:"test_bounded_read_reference_input_datum_field_data.cabol"
           code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded reference input datum data reader should not emit a fix walker"
@@ -7850,7 +7850,7 @@ END CONTRACT test-unbounded-read-reference-input-datum-field-data.
           ~filename:"test_unbounded_read_reference_input_datum_field_data.cabol"
           code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded reference input datum data reader should keep recursive walker"
@@ -7913,7 +7913,7 @@ END CONTRACT test-nested-perform-linkage-accumulator.
       code
   with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:
@@ -7962,7 +7962,7 @@ let vc_expect_located_error expected_msg expected_line expected_col code =
   match Parse.parse_string ~filename:"vc_malformed.cabol" code with
   | Ok prog ->
       (try
-         ignore (Transform.transform_program prog);
+         ignore (Cir_fixture.lower prog);
          assert_failure ("expected located transform error: " ^ expected_msg)
        with
        | Cabol_cps.Transform_error.Error
@@ -8018,7 +8018,7 @@ END CONTRACT test-vc-sum-out-asset-bnd.
 |} in
   match Parse.parse_string ~filename:"test_vc_sum_out_asset_bnd.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded outputs side sum should not emit fix walkers"
@@ -8074,7 +8074,7 @@ END CONTRACT test-vc-sum-out-asset-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_sum_out_asset_free.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "unbounded outputs side sum should keep a recursive walker"
         (count_builtin "fix" cps.body >= 1);
@@ -8187,11 +8187,11 @@ END CONTRACT test-vc-sum-ref-in-free.
       (contains_primop Cps_ast.PAdd cps.body)
   in
   (match Parse.parse_string ~filename:"test_vc_sum_ref_in_bnd.cabol" bounded with
-   | Ok prog -> assert_bounded (Transform.transform_program prog)
+   | Ok prog -> assert_bounded (Cir_fixture.lower prog)
    | Error err ->
        assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err)));
   (match Parse.parse_string ~filename:"test_vc_sum_ref_in_free.cabol" unbounded with
-   | Ok prog -> assert_unbounded (Transform.transform_program prog)
+   | Ok prog -> assert_unbounded (Cir_fixture.lower prog)
    | Error err ->
        assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err)))
 
@@ -8232,7 +8232,7 @@ END CONTRACT test-vc-side-lovelace-bnd.
 |} in
   match Parse.parse_string ~filename:"test_vc_side_lovelace_bnd.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded side lovelace sums should not emit fix walkers"
@@ -8286,7 +8286,7 @@ END CONTRACT test-vc-side-lovelace-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_side_lovelace_free.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"two unbounded side lovelace sums should emit two walkers"
@@ -8338,7 +8338,7 @@ END CONTRACT test-vc-count-with-asset-bnd.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_with_asset_bnd.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded with-asset census should not emit fix walkers"
@@ -8401,7 +8401,7 @@ END CONTRACT test-vc-count-with-asset-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_with_asset_free.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "unbounded with-asset census should keep a recursive walker"
         (count_builtin "fix" cps.body >= 1);
@@ -8453,7 +8453,7 @@ END CONTRACT test-vc-count-in-with-asset.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_in_with_asset.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded inputs with-asset census should not emit fix walkers"
@@ -8507,7 +8507,7 @@ END CONTRACT test-vc-count-out-assets.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_out_assets.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded asset census should not emit fix walkers"
@@ -8556,7 +8556,7 @@ END CONTRACT test-vc-count-out-assets-free.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_out_assets_free.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"unbounded asset census should emit the inner and outer walkers"
@@ -8607,7 +8607,7 @@ END CONTRACT test-vc-count-in-mint-assets.
 |} in
   match Parse.parse_string ~filename:"test_vc_count_in_mint_assets.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded input/mint asset censuses should not emit fix walkers"
@@ -8659,7 +8659,7 @@ END CONTRACT test-vc-nth-in-asset.
 |} in
   match Parse.parse_string ~filename:"test_vc_nth_in_asset.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "runtime-indexed input read should walk with a fix combinator"
         (count_builtin "fix" cps.body >= 1);
@@ -8718,7 +8718,7 @@ END CONTRACT test-vc-nth-out-asset.
 |} in
   match Parse.parse_string ~filename:"test_vc_nth_out_asset.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "runtime-indexed output read should walk with a fix combinator"
         (count_builtin "fix" cps.body >= 1);
@@ -8755,7 +8755,7 @@ let vc_expect_compiles ~label code =
            (Parse.format_error err))
   | Ok program ->
       let cps, _synthetic_locs =
-        Transform.transform_program_with_locations program
+        Cir_fixture.lower_with_locations program
       in
       let field_info = Field_analysis.analyze_program program cps in
       let input : Backend.Backend_input.t =
@@ -9231,7 +9231,7 @@ let mc_compile_artifacts ~label code =
   | Error err ->
       assert_failure (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
   | Ok program ->
-      let cps, _synthetic_locs = Transform.transform_program_with_locations program in
+      let cps, _synthetic_locs = Cir_fixture.lower_with_locations program in
       let field_info = Field_analysis.analyze_program program cps in
       let input : Backend.Backend_input.t =
         { program = cps;
@@ -9475,7 +9475,7 @@ let test_mc_word_mod_lowers_to_pmod_cps _ =
       (mc_arith_program "        COMPUTE WS-OUT = D-N MOD D-D.")
   with
   | Ok program ->
-      let cps = Transform.transform_program program in
+      let cps = Cir_fixture.lower program in
       assert_bool "word MOD should lower to PMod (FUNCTION MOD-INTEGER shared primop)"
         (contains_primop Cps_ast.PMod cps.body);
       assert_bool "word MOD should unwrap the datum operand with UnIData"
@@ -9488,7 +9488,7 @@ let test_mc_glyph_div_and_mul_lower_to_pdiv_pmul_cps _ =
       Parse.parse_string ~filename:"mc-glyph.cabol" (mc_arith_program computation)
     with
     | Ok program ->
-        let cps = Transform.transform_program program in
+        let cps = Cir_fixture.lower program in
         assert_bool (label ^ " should lower to the integer builtin primop")
           (contains_primop primop cps.body)
     | Error e -> assert_failure (Parse.format_error e)
@@ -9664,7 +9664,7 @@ let ic_assert_returning_bound_once ~label ~with_calls ~without_calls var =
   let count code =
     match Parse.parse_string ~filename:(label ^ ".cabol") code with
     | Ok prog ->
-        ic_count_bindings var (Transform.transform_program prog).body
+        ic_count_bindings var (Cir_fixture.lower prog).body
     | Error err ->
         assert_failure
           (Printf.sprintf "%s: parse error: %s" label (Parse.format_error err))
@@ -9708,7 +9708,7 @@ END CONTRACT test-ic-own-cred-spend.
 |} in
   match Parse.parse_string ~filename:"test_ic_own_cred_spend.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "own-script-credential should keep the unbounded spent-input \
          scan walker"
@@ -9769,7 +9769,7 @@ END CONTRACT test-ic-own-cred-mint.
 |} in
   match Parse.parse_string ~filename:"test_ic_own_cred_mint.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "Minting own-script-credential should rebuild ScriptCredential \
          over the preamble-validated CURRENT-POLICY-ID"
@@ -9830,7 +9830,7 @@ END CONTRACT test-ic-own-cred-reward.
 |} in
   match Parse.parse_string ~filename:"test_ic_own_cred_reward.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "Rewarding own-script-credential should reuse the \
          preamble-bound CURRENT-STAKE-CRED"
@@ -9896,7 +9896,7 @@ END CONTRACT test-ic-own-hash-spend.
 |} in
   match Parse.parse_string ~filename:"test_ic_own_hash_spend.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "Spending own-script-hash should keep the spent-input scan walker"
         (count_builtin "fix" cps.body >= 1);
@@ -9954,7 +9954,7 @@ END CONTRACT test-ic-cred-equals.
 |} in
   match Parse.parse_string ~filename:"test_ic_cred_equals.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"script-credential-equals should compare payloads bytewise \
@@ -10011,7 +10011,7 @@ END CONTRACT test-ic-count-own.
 |} in
   match Parse.parse_string ~filename:"test_ic_count_own.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_equal
         ~printer:string_of_int
         ~msg:"bounded outputs census should add no fix walker beyond the \
@@ -10071,7 +10071,7 @@ END CONTRACT test-ic-paid-own.
 |} in
   match Parse.parse_string ~filename:"test_ic_paid_own.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "unbounded value-paid-to-own-script should keep a recursive \
          outputs walker on top of the identity derivation"
@@ -10381,7 +10381,7 @@ let tc_eval source sc =
   | Error err -> Tc_compile_failed ("parse: " ^ Parse.format_error err)
   | Ok ast -> (
       try
-        let cps_prog = Transform.transform_program ast in
+        let cps_prog = Cir_fixture.lower ast in
         let field_info = Field_analysis.analyze_program ast cps_prog in
         let input : Cabol_backend.Backend_input.t =
           { program = cps_prog;
@@ -10597,7 +10597,7 @@ let test_tc_fence_cps_shape _ =
   let shape src ~label =
     match Parse.parse_string ~filename:"tc_shape.cabol" src with
     | Ok prog ->
-        let cps = Transform.transform_program prog in
+        let cps = Cir_fixture.lower prog in
         (count_primop Cps_ast.PLte cps.body, count_primop Cps_ast.PLt cps.body)
     | Error err ->
         assert_failure
@@ -10623,7 +10623,7 @@ let test_tc_fence_cps_shape _ =
 let test_tc_fence_reject_is_located _ =
   match Parse.parse_string ~filename:"tc_fence_loc.cabol" tc_inclusive_src with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       let expected_line = tc_line_of tc_inclusive_src "VALIDATE TIME-RANGE" in
       let rec contains_error = function
         | Cps_ast.TError _ -> true
@@ -10693,7 +10693,7 @@ let test_tc_malformed_bound_located _ =
   match Parse.parse_string ~filename:"tc_fence_bad.cabol" src with
   | Ok prog ->
       (try
-         ignore (Transform.transform_program prog);
+         ignore (Cir_fixture.lower prog);
          assert_failure "expected located refusal of a string-literal bound"
        with
        | Cabol_cps.Transform_error.Error
@@ -10972,7 +10972,7 @@ let xr_eval source sc =
   | Error err -> Xr_compile_failed ("parse: " ^ Parse.format_error err)
   | Ok ast -> (
       try
-        let cps_prog = Transform.transform_program ast in
+        let cps_prog = Cir_fixture.lower ast in
         let field_info = Field_analysis.analyze_program ast cps_prog in
         let input : Cabol_backend.Backend_input.t =
           { program = cps_prog;
@@ -11108,7 +11108,7 @@ let test_xr_preamble_s02a_terror_strings _ =
         assert_failure (Printf.sprintf "%s: parse %s" label
                           (Parse.format_error err))
     | Ok prog ->
-        let cps = Transform.transform_program prog in
+        let cps = Cir_fixture.lower prog in
         assert_bool
           (Printf.sprintf "%s: expected CPS TError %S" label needle)
           (vc_contains_terror needle cps.body)
@@ -11278,7 +11278,7 @@ END CONTRACT test-xr-reward-cred.
 |} in
   match Parse.parse_string ~filename:"test_xr_reward_cred.cabol" code with
   | Ok prog ->
-      let cps = Transform.transform_program prog in
+      let cps = Cir_fixture.lower prog in
       assert_bool
         "reward-credential should reuse the preamble-bound \
          CURRENT-STAKE-CRED"
@@ -11342,7 +11342,7 @@ END CONTRACT test-xr-wdrl-probes.
      the fold contribution is pinned by delta on this same source. *)
   let count_in code counter =
     match Parse.parse_string ~filename:"test_xr_wdrl_probes.cabol" code with
-    | Ok prog -> counter (Transform.transform_program prog).body
+    | Ok prog -> counter (Cir_fixture.lower prog).body
     | Error err ->
         assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
   in
@@ -11673,7 +11673,7 @@ let test_r4cl_total_count_codegen_elements_uninspected _ =
   let count_in code counter =
     match
       Parse.parse_string ~filename:"r4cl_codegen.cabol" code with
-    | Ok prog -> counter (Transform.transform_program prog).body
+    | Ok prog -> counter (Cir_fixture.lower prog).body
     | Error err ->
         assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
   in
@@ -11932,7 +11932,7 @@ let mcm_eval source sc =
   | Error err -> Mcm_compile_failed ("parse: " ^ Parse.format_error err)
   | Ok ast -> (
       try
-        let cps_prog = Transform.transform_program ast in
+        let cps_prog = Cir_fixture.lower ast in
         let field_info = Field_analysis.analyze_program ast cps_prog in
         let input : Cabol_backend.Backend_input.t =
           { program = cps_prog;
@@ -12142,7 +12142,7 @@ let test_mcm_preamble_s02a_terror_strings _ =
     match Parse.parse_string ~filename:"mc_s02a.cabol" mcm_policy_source with
     | Error err ->
         assert_failure (Printf.sprintf "parse %s" (Parse.format_error err))
-    | Ok prog -> (Transform.transform_program prog).body
+    | Ok prog -> (Cir_fixture.lower prog).body
   in
   assert_bool "expected the Minting tag gate TError"
     (vc_contains_terror "S-02A: invalid Minting ScriptInfo tag" cps);
@@ -12747,7 +12747,7 @@ let test_co_lock_form_emits_source_map _ =
   match Parse.parse_string ~filename:"co_omit_map.cabol" source with
   | Error err -> assert_failure (Printf.sprintf "parse: %s" (Parse.format_error err))
   | Ok program ->
-      let cps, _synthetic = Transform.transform_program_with_locations program in
+      let cps, _synthetic = Cir_fixture.lower_with_locations program in
       let field_info = Field_analysis.analyze_program program cps in
       let input : Cabol_backend.Backend_input.t =
         { program = cps;
@@ -13217,7 +13217,7 @@ let xc_s02a_terror_strings source =
   match Parse.parse_string ~filename:"xc_s02a.cabol" source with
   | Error err ->
       assert_failure (Printf.sprintf "parse %s" (Parse.format_error err))
-  | Ok prog -> (Transform.transform_program prog).body
+  | Ok prog -> (Cir_fixture.lower prog).body
 
 let test_xc_preamble_s02a_terror_strings _ =
   let cert_cps = xc_s02a_terror_strings xc_cert_policy_source in
@@ -13514,7 +13514,7 @@ let sp_compile ?(filename = "sp_params.cabol") ?sidecar_text source =
   | Error err -> Sp_compile_failed ("parse: " ^ Parse.format_error err)
   | Ok ast -> (
       try
-        let cps_prog = Transform.transform_program ast in
+        let cps_prog = Cir_fixture.lower ast in
         let field_info = Field_analysis.analyze_program ast cps_prog in
         let input : Cabol_backend.Backend_input.t =
           { program = cps_prog;
@@ -13689,7 +13689,7 @@ let test_sp_fee_lock_reject_reason _ =
   match Parse.parse_string sp_fee_lock_source with
   | Error err -> assert_failure ("parse: " ^ Parse.format_error err)
   | Ok ast ->
-      let cps = Transform.transform_program ast in
+      let cps = Cir_fixture.lower ast in
       assert_bool
         "the fee-mismatch guard must lower to the policy's own TError"
         (sp_contains_terror "FEE PARAM MISMATCH" cps.Cps_ast.body)
@@ -14124,7 +14124,7 @@ let ri_eval source ctx =
   | Error err -> `Compile_failed ("parse: " ^ Parse.format_error err)
   | Ok ast -> (
       try
-        let cps_prog = Transform.transform_program ast in
+        let cps_prog = Cir_fixture.lower ast in
         let field_info = Field_analysis.analyze_program ast cps_prog in
         let input : Cabol_backend.Backend_input.t =
           { program = cps_prog;
@@ -14324,7 +14324,7 @@ let mo_eval source sc =
   | Error err -> Xr_compile_failed ("parse: " ^ Parse.format_error err)
   | Ok ast -> (
       try
-        let cps_prog = Transform.transform_program ast in
+        let cps_prog = Cir_fixture.lower ast in
         let field_info = Field_analysis.analyze_program ast cps_prog in
         let input : Cabol_backend.Backend_input.t =
           { program = cps_prog;

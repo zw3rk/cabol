@@ -97,7 +97,7 @@ let eval_source source context =
   | Error err -> Compile_failed ("parse: " ^ Cabol_parser.Parse.format_error err)
   | Ok ast -> (
       try
-        let cps_prog = Cabol_cps.Transform.transform_program ast in
+        let cps_prog = Cir_fixture.lower ast in
         let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
         let input : Cabol_backend.Backend_input.t =
           { program = cps_prog;
@@ -160,7 +160,7 @@ let test_rebound_refused _ =
       | Cabol_validation.Validator.Valid -> (
           match
             (try
-               let _ = Cabol_cps.Transform.transform_program program in
+               let _ = Cir_fixture.lower program in
                None
              with Cabol_cps.Transform_error.Error
                     (Cabol_cps.Transform_error.LinkageWrite (_, message)) ->

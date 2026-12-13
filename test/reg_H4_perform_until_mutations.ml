@@ -15,7 +15,7 @@ let parse source =
   | Error err ->
       assert_failure ("parse: " ^ Cabol_parser.Parse.format_error err)
 
-let transform source = Cabol_cps.Transform.transform_program (parse source)
+let transform source = Cir_fixture.lower (parse source)
 
 let rec strip = function TLocated (_, t) -> strip t | t -> t
 
@@ -133,7 +133,7 @@ let test_h4_perform_until_evaluate_add_validates _ =
 
 let compile_and_eval_until_88 () =
   let ast = parse perform_until_88_source in
-  let cps_prog = Cabol_cps.Transform.transform_program ast in
+  let cps_prog = Cir_fixture.lower ast in
   let field_info = Cabol_cps.Field_analysis.analyze_program ast cps_prog in
   let input : Cabol_backend.Backend_input.t =
     {

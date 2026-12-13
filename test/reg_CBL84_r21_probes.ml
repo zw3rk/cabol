@@ -14,7 +14,6 @@
 open OUnit2
 
 module Parse = Cabol_parser.Parse
-module Transform = Cabol_cps.Transform
 module Field_analysis = Cabol_cps.Field_analysis
 module Backend = Cabol_backend
 module Opt = Cabol_common.Optimization_level
@@ -45,7 +44,7 @@ let compile_source ~label ~source =
            (Parse.format_error err))
   | Ok program -> (
       let cps, _synthetic_locs =
-        Transform.transform_program_with_locations program
+        Cir_fixture.lower_with_locations program
       in
       let field_info = Field_analysis.analyze_program program cps in
       let input : Backend.Backend_input.t =

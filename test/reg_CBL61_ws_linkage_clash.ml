@@ -100,7 +100,7 @@ let assert_valid ~label program =
 let lower_cbl61_refusals ~label program =
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.DuplicateWsLinkage pairs) ->
@@ -131,7 +131,7 @@ let lower_cbl61_refusal ~label program =
 let assert_lowers ~label program =
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err ->
        Some (Cabol_cps.Transform_error.to_string err))
@@ -147,7 +147,7 @@ let assert_lowers ~label program =
 let lower_cbl77_refusal ~label program =
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.AmbiguousName (loc, message)) ->
@@ -363,7 +363,7 @@ let t_midnight_no_cbl61 _ =
     = Cabol_common.Ast.MidnightZkirV1);
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err ->
        Some (Cabol_cps.Transform_error.to_string err))
@@ -434,7 +434,7 @@ let lower_cbl57_refusal ~label source =
   assert_valid ~label program;
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.LinkageWrite (loc, message)) ->
@@ -791,7 +791,7 @@ let t_copy_collision _ =
   let (loc, actual_message) =
     match
       (try
-         let _ = Cabol_cps.Transform.transform_program program in
+         let _ = Cir_fixture.lower program in
          None
        with Cabol_cps.Transform_error.Error
               (Cabol_cps.Transform_error.LinkageWrite (loc, message)) ->
@@ -1259,7 +1259,7 @@ let assert_vary_copy_refused ~label ~copybook path copy_dir =
   let (loc, actual_message) =
     match
       (try
-         let _ = Cabol_cps.Transform.transform_program program in
+         let _ = Cir_fixture.lower program in
          None
        with Cabol_cps.Transform_error.Error
               (Cabol_cps.Transform_error.LinkageWrite (loc, message)) ->

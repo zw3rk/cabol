@@ -128,7 +128,7 @@ END CONTRACT test-cps.
       let expanded = Cabol_common.Type_expansion.expand_program prog in
       (* Transform to CPS *)
       (try
-         let _ = Cabol_cps.Transform.transform_program expanded in
+         let _ = Cir_fixture.lower expanded in
          (* If we get here without exceptions, the transform succeeded *)
          ()
        with Cabol_cps.Transform_error.Error e ->

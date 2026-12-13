@@ -46,7 +46,7 @@
 (executable
  (name test_cps_transform)
  (modules test_cps_transform)
- (libraries cabol.parser cabol.common cabol.cps))
+ (libraries cabol.parser cabol.common cabol.cps cabol.backend cabol.cir))
 
 (executable
  (name test_field_paths)

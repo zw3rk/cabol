@@ -133,7 +133,7 @@ let lower_refusal ~needle source =
                   errors))));
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.LinkageWrite (loc, message)) ->
@@ -194,7 +194,7 @@ let assert_compiles ~needle source =
                   errors))));
   (match
      (try
-        let _ = Cabol_cps.Transform.transform_program program in
+        let _ = Cir_fixture.lower program in
         None
       with Cabol_cps.Transform_error.Error err ->
         Some (Cabol_cps.Transform_error.to_string err))
@@ -342,7 +342,7 @@ let t_subordinate _ =
                  errors))));
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.AmbiguousName (loc, message)) ->
@@ -474,7 +474,7 @@ let t_copybook _ =
   (* Round 3: the transform raises the first (here only) refusal. *)
   match
     (try
-       let _ = Cabol_cps.Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.LinkageWrite (_, message)) ->
@@ -727,7 +727,7 @@ let compile_uplc source =
                      errors)))
       | Cabol_validation.Validator.Valid ->
           let cps, _ =
-            Cabol_cps.Transform.transform_program_with_locations program
+            Cir_fixture.lower_with_locations program
           in
           let field_info =
             Cabol_cps.Field_analysis.analyze_program program cps

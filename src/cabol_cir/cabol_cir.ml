@@ -5515,21 +5515,21 @@ and cond_compare (env : env) (l : arithmetic_expr node) (op : comparison_op)
   let bytes_side (ae : arithmetic_expr node) =
     match ae.node with
     | AEOperand o ->
-        let v = operand_value env o loc in
+        let v = operand_value env o ae.loc in
         if IR.is_bytes_like v.oty then Some v else None
     | _ -> None
   in
   let bool_side (ae : arithmetic_expr node) =
     match ae.node with
     | AEOperand o ->
-        let v = operand_value env o loc in
+        let v = operand_value env o ae.loc in
         if v.oty = IR.TBool then Some v else None
     | _ -> None
   in
   let data_side (ae : arithmetic_expr node) =
     match ae.node with
     | AEOperand o ->
-        let v = operand_value env o loc in
+        let v = operand_value env o ae.loc in
         if IR.is_data_ty v.oty then Some v else None
     | _ -> None
   in
@@ -8176,6 +8176,28 @@ let lower_unlocked ?(source_path = "") (prog : program) :
      | Error diags -> Error diags)
   with Fallback f -> Error [ to_diag f ]
 
+(* Retain source-check codes and the original zero-based span for editor
+   ranges. A name clash may carry multiple independent source diagnostics. *)
+let source_diagnostics error =
+  let module E = Cabol_cps.Transform_error in
+  let at ?loc code message =
+    D.error ~code ~message ?primary:(Option.map sp_of loc)
+      ~origin:D.Lowering ~language_id:"cabol" ()
+  in
+  match error with
+  | E.LinkageWrite (loc, msg) -> [at ~loc "CBL-57" msg]
+  | E.DuplicateWsLinkage pairs ->
+      List.map (fun (loc, msg) -> at ~loc "CBL-61" msg) pairs
+  | E.AmbiguousName (loc, msg) -> [at ~loc "CBL-77" msg]
+  | E.StringRule (loc, code, msg) -> [at ~loc code msg]
+  | E.Located (loc, msg) ->
+      (match E.located_refusal_code msg with
+       | None -> [at ?loc "CBL-SOURCE" msg]
+       | Some code ->
+           let i = String.index msg ']' + 1 in
+           [at ?loc code (String.trim (String.sub msg i (String.length msg - i)))])
+  | other -> [at "CBL-SOURCE" (E.to_string other)]
+
 (* Fresh binder names must remain local to one compilation, including
    concurrent language-server requests. The backend has a separate lock. *)
 let name_lock = Mutex.create ()
@@ -8183,7 +8205,10 @@ let name_lock = Mutex.create ()
 let lower_program ?source_path prog =
   Mutex.lock name_lock;
   Fun.protect ~finally:(fun () -> Mutex.unlock name_lock) (fun () ->
-    lower_unlocked ?source_path prog)
+    try
+      Cabol_cps.Source_checks.validate prog;
+      lower_unlocked ?source_path prog
+    with Cabol_cps.Transform_error.Error e -> Error (source_diagnostics e))
 
 let lower_and_validate = lower_program
 

@@ -34,8 +34,6 @@ open OUnit2
 
 module Parse = Cabol_parser.Parse
 module Validator = Cabol_validation.Validator
-module Transform = Cabol_cps.Transform
-
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
     failwith
@@ -62,7 +60,7 @@ let compile_source ~label ~source level =
             (String.concat "; "
                (List.map Validator.format_validation_error errors))));
   let cps, _synthetic_locs =
-    Transform.transform_program_with_locations program
+    Cir_fixture.lower_with_locations program
   in
   let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
   let input : Cabol_backend.Backend_input.t =
@@ -224,7 +222,7 @@ let lower_lane37_rule ~needle source =
                (List.map Validator.format_validation_error errors))));
   match
     (try
-       let _ = Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.StringRule (loc, code, message)) ->
@@ -1308,7 +1306,7 @@ let lower_cbl76_file ~needle ~literal ~message source =
                   (List.map Validator.format_validation_error errors))));
       match
         (try
-           let _ = Transform.transform_program program in
+           let _ = Cir_fixture.lower program in
            None
          with Cabol_cps.Transform_error.Error
                 (Cabol_cps.Transform_error.StringRule (loc, code, message')) ->
@@ -1668,7 +1666,7 @@ let test_cbl76_unreadable_88 _ =
   (try Sys.remove path with Sys_error _ -> ());
   (match
      (try
-        let _ = Transform.transform_program program in
+        let _ = Cir_fixture.lower program in
         None
       with Cabol_cps.Transform_error.Error
              (Cabol_cps.Transform_error.StringRule (loc, code, message')) ->
@@ -1761,7 +1759,7 @@ let test_cbl76_unreadable_item _ =
   (try Sys.remove path with Sys_error _ -> ());
   (match
      (try
-        let _ = Transform.transform_program program in
+        let _ = Cir_fixture.lower program in
         None
       with Cabol_cps.Transform_error.Error
              (Cabol_cps.Transform_error.StringRule (loc, code, message')) ->
@@ -1897,7 +1895,7 @@ let test_cbl76_copybook _ =
       let loc, code, message =
         match
           (try
-             let _ = Transform.transform_program program in
+             let _ = Cir_fixture.lower program in
              None
            with Cabol_cps.Transform_error.Error
                   (Cabol_cps.Transform_error.StringRule
@@ -2002,7 +2000,7 @@ let test_cbl76_midnight_parity _ =
               (List.map Validator.format_validation_error errors))));
   match
     (try
-       let _ = Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with
@@ -2060,7 +2058,7 @@ let test_cbl76_midnight_width_kept _ =
               (List.map Validator.format_validation_error errors))));
   match
     (try
-       let _ = Transform.transform_program program in
+       let _ = Cir_fixture.lower program in
        None
      with Cabol_cps.Transform_error.Error err -> Some err)
   with
