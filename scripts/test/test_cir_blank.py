@@ -32,11 +32,8 @@ import sys
 import tempfile
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-# `cost.contexts` lives under scripts/ in the full tree; this sparse
-# worktree may exclude it, so fall back to the read-only full tree.
-for _p in (os.environ.get("CABOL_FULL_SCRIPTS", "/Users/angerman/Projects/zw3rk/cabol/scripts"),
-           str(REPO / "comparison" / "v3-bench"), str(REPO / "scripts")):
-    sys.path.insert(0, _p)
+sys.path.insert(0, str(REPO / "comparison" / "v3-bench"))
+sys.path.insert(0, str(REPO / "scripts"))
 import vectors as V  # noqa: E402
 from cost import contexts as C  # noqa: E402
 

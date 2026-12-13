@@ -664,9 +664,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
            prog.environment.node.reference_inputs)
       prog.data.node.linkage_records
   in
-  (* Condition-name table, available to the read scanners below;
-     rebuilt identically as [cond_names] once roles are resolved. *)
-  let cond_names_early =
+  let cond_names =
     let acc = collect_cond_names prog.data.node.working_storage [] in
     List.fold_left
       (fun acc (_, _, entries) -> collect_cond_names entries acc)
@@ -936,10 +934,10 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       in
       match s.node with
       | IfStmt r ->
-          check (cond_reads cond_names_early r.condition);
+          check (cond_reads cond_names r.condition);
           join [branch r.then_stmts; branch (Option.value r.else_stmts ~default:[])]
       | EvaluateStmt r ->
-          check (stmt_reads cond_names_early (EvaluateStmt { r with
+          check (stmt_reads cond_names (EvaluateStmt { r with
             when_clauses = List.map (fun (c, _) -> c, []) r.when_clauses;
             when_other = None }));
           join (branch (Option.value r.when_other ~default:[]) ::
@@ -956,7 +954,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
            | None -> assigned)
       | PerformStmt (PerformTestAfter inner) -> stmt stack assigned { s with node = PerformStmt inner }
       | PerformStmt p ->
-          let loop header body = check (perform_reads cond_names_early header); ignore (branch body); assigned in
+          let loop header body = check (perform_reads cond_names header); ignore (branch body); assigned in
           (match p with
            | PerformUntil r -> loop (PerformUntil { r with body = [] }) r.body
            | PerformTimes r -> loop (PerformTimes { r with body = [] }) r.body
@@ -964,7 +962,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
            | PerformVaryingMap r -> loop (PerformVaryingMap { r with body = [] }) r.body
            | _ -> fallback s.loc "unsupported PERFORM with BLS storage")
       | _ ->
-          check (match s.node with ComputeStmt r -> arith_reads r.expr | _ -> stmt_reads cond_names_early s.node);
+          check (match s.node with ComputeStmt r -> arith_reads r.expr | _ -> stmt_reads cond_names s.node);
           let writes = stmt_writes s.node in
           List.filter (fun n -> List.mem n assigned || List.mem n writes) carriers
     in
@@ -1104,16 +1102,6 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     match txinfo_desc with
     | Some d -> Linkage_role.groups d.subordinates
     | None -> []
-  in
-  let cond_names =
-    let acc = [] in
-    let acc = collect_cond_names prog.data.node.working_storage acc in
-    let acc =
-      List.fold_left
-        (fun acc (_, _, entries) -> collect_cond_names entries acc)
-        acc records
-    in
-    acc
   in
   let fn_names =
     List.map
