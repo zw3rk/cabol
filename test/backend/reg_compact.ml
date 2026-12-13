@@ -90,6 +90,19 @@ let dominated _ =
   assert_equal (bind 1 (Constant (Data (I (Z.of_int 8)))) (bind 2 (decode ()) (var 2)))
     (both C.projections (Some 8) t)
 
+let explicit_tag_error _ =
+  let eq = op EqualsInteger (var 2) (mk_integer 0) in
+  let guard b = Case (eq, [Error; b]) in
+  let test tag b = bind 1 (constr tag) (fields (var 1) 2 3 b) in
+  let one = mk_integer 1 in
+  let repeated tag = C.projections (test tag (guard (guard one))) in
+  assert_equal (test 0 (guard one)) (repeated 0);
+  List.iter (fun tag ->
+    match E.run (mk_program (repeated tag)) with
+    | E.Failure "error term" -> ()
+    | _ -> assert_failure "tag guard must reach the explicit error arm")
+    [-1; 1; 999]
+
 let exact_spine _ =
   let tail v = Apply (Force (Builtin TailList), v) in
   let nil xs yes = Case (xs, [Error; yes]) in
@@ -161,6 +174,7 @@ let coins _ =
 
 let () = run_test_tt_main ("compact" >::: [
   "dominated" >:: dominated;
+  "explicit tag error" >:: explicit_tag_error;
   "boolean folds" >:: bool_folds;
   "exact spine" >:: exact_spine;
   "coins" >:: coins;

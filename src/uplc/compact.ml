@@ -221,11 +221,13 @@ let projections term =
               | _ -> default ())
          | None -> default ())
     | Apply (cmp, c), [no; yes] ->
-        (* A dense equality dispatch on an unConstrData tag. Only switch
-           to integer Case when all missing indices would already trap. *)
+        (* A successful equality establishes the exact tag. Keep the
+           initial comparison and its explicit failure arm. Integer Case
+           would fault on negative or out-of-range tags, bypassing the
+           caller's chosen error term. *)
         (match view cmp, view c with
          | Apply (eq, x), Constant (Integer i)
-           when view eq = Builtin EqualsInteger && Z.sign i >= 0 && Z.leq i (Z.of_int 5) ->
+           when view eq = Builtin EqualsInteger && Z.sign i >= 0 && Z.fits_int i ->
              (match view x with
               | Var v when Option.is_some (Env.find_opt v env) ->
                   let n = Z.to_int i in
@@ -233,14 +235,7 @@ let projections term =
                    | Some (Tag (Some k)) -> go env (if n = k then yes else no)
                    | Some (Tag None) ->
                        let yes = go (remember v (Tag (Some n)) env) yes in
-                       let no = go env no in
-                       (match view no with
-                        | Error -> Case (x, List.init n (fun _ -> no) @ [yes])
-                        | Case (y, arms) when view y = Var v ->
-                            Case (x, List.init (max (List.length arms) (n + 1))
-                              (fun j -> if j = n then yes else
-                                Option.value ~default:Error (List.nth_opt arms j)))
-                        | _ -> Case (s, [no; yes]))
+                       Case (s, [go env no; yes])
                    | _ -> default ())
               | _ -> default ())
          | _ -> default ())
