@@ -9675,6 +9675,22 @@ let ic_assert_returning_bound_once ~label ~with_calls ~without_calls var =
             label var)
     1 (count with_calls - count without_calls)
 
+(* Credential results are typed SSA bindings. Observe the raw Data
+   passed into the RETURNING operand without a global marking table. *)
+let assert_credential_result program =
+  let module IR = Cabol_backend.Cardano_ir in
+  let rec check = function
+    | IR.ELet (_, IR.TOpaqueData,
+               (IR.EScriptInfoArg (IR.SIRewardCred, _) |
+                IR.EBinop (IR.ConstrData, _, _, _)), _, _) -> true
+    | IR.ELet (_, _, _, body, _) -> check body
+    | _ -> false
+  in
+  match Cabol_cir.lower_program program with
+  | Ok ir -> check ir.body
+  | Error ds -> assert_failure
+      (String.concat "\n" (List.map Cabol_backend.Diagnostic.to_string ds))
+
 let test_ic_own_script_credential_spending_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -9734,7 +9750,7 @@ END CONTRACT test-ic-own-cred-spend.
       assert_bool
         "own-script-credential should register its result as Data-bound \
          for downstream CALL arguments"
-        (Cabol_cps.Transform_utils.is_data_bound "WS-OWN-CRED")
+        (assert_credential_result prog)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -11286,7 +11302,7 @@ END CONTRACT test-xr-reward-cred.
       assert_bool
         "reward-credential should register its result as Data-bound for \
          downstream CALL arguments"
-        (Cabol_cps.Transform_utils.is_data_bound "WS-STAKE-CRED");
+        (assert_credential_result prog);
       let without_calls =
         Str.global_replace
           (Str.regexp_string

@@ -15,6 +15,7 @@
   source_width
   source_arith
   source_compare
+  source_flow
   source_checks
   cps_sweep
   transform_utils

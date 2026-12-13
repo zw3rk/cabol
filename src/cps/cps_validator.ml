@@ -19,16 +19,7 @@ open Cps_ast
 (* String sets for tracking bindings without quadratic List.exists. *)
 module S = Set.Make (String)
 
-(** What the validator can report. A free variable carries its own
-    span when the lowered term preserved it (the enclosing span is one
-    of the lowering-recorded operand spans of that name); otherwise
-    the lowering-recorded operand span of its source-level read when
-    the lowering recorded one
-    ([Transform_utils.cbl84_recorded_read_span]: reads, then SEARCH
-    VARYING references, then writes; lowering-order-first; exact name
-    match; plumbing excluded); otherwise the nearest enclosing source
-    location of its first occurrence when the lowered term still has
-    one; generated names with no source span carry [None]. *)
+(** Free variables retain the nearest enclosing source location. *)
 type issue =
   | FreeVar of var * Cabol_common.Ast.loc option
   | FreeCont of cont
@@ -94,39 +85,9 @@ let rec free_var_locs bound acc enclosing = function
         match M.find_opt x acc with
         | Some _ -> acc
         | None ->
-            let here =
-              (* Lane 69 r21 (review r20 B3): a free leaf whose
-                 enclosing span is one of its own recorded operand
-                 spans keeps the enclosing span (the lowering wrapped
-                 this very read in it — the historical behavior).
-                 Otherwise the free variable carries the
-                 lowering-recorded read's own operand span
-                 ([cbl84_recorded_read_span]: reads, then SEARCH
-                 VARYING references, then writes; lowering-order
-                 first) — no longer the nearest enclosing span (a
-                 statement start, a caller's PERFORM, a paragraph
-                 header, or a consumer the optimizer moved the leaf
-                 into). With no record the enclosing span stays
-                 (generated names keep the compiler-bug class
-                 downstream). Empty-filename spans (dummies) are
-                 dropped to [None]. *)
-              match enclosing with
-              | Some (l : Cabol_common.Ast.loc)
-                when String.equal l.filename "" ->
-                  None
-              | _ -> (
-                  match Transform_utils.cbl84_recorded_read_span x with
-                  | Some _ as recorded -> (
-                      match enclosing with
-                      | Some (l : Cabol_common.Ast.loc)
-                        when Transform_utils.cbl84_has_record_span x l ->
-                          Some l
-                      | _ -> recorded)
-                  | None -> (
-                      match enclosing with
-                      | Some (l : Cabol_common.Ast.loc) -> Some l
-                      | None -> None))
-            in
+            let here = match enclosing with
+              | Some (loc : Cabol_common.Ast.loc) when loc.filename <> "" -> Some loc
+              | _ -> None in
             M.add x here acc)
   | TLet (x, e1, e2) ->
       let acc = free_var_locs bound acc enclosing e1 in

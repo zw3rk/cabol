@@ -24,15 +24,11 @@ type compile_outcome = {
     ([Transform_utils.var_counter], [Uplc_ast.name_counter],
     [Span_tree_enhanced.span_counter]). True per-call supplies need a
     CPS/UPLC threading redesign. Interim safety: the shared compiler-state
-    lock serializes every [compile_from_cps] body and every AST-to-CPS
-    transform so a reset cannot interleave with [fresh_*] increments.
+    lock serializes every [compile_from_cps] body so a reset cannot interleave with [fresh_*] increments.
 
     See [lode/language-family/m2/glm-wave3/NAME-SUPPLY-IMPL.md]. *)
 let reset_per_call_state () =
-  (* Lane 69 r21: preserve the lowering's CBL-84 records — the
-     validator and [cps_wf_diagnostics] read the recorded read spans.
-     The lowering entry clears them per compilation. *)
-  Transform_utils.reset_var_counter_preserving_cbl84 ();
+  Transform_utils.reset_var_counter ();
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
   Cabol_uplc.Uplc_ast.reset_names ();
   Cabol_uplc.Optimize.clear_span_keeper_decls ()
@@ -141,46 +137,11 @@ let language_id_of (input : Backend_input.t) : string option =
 
 let cps_wf_diagnostics ~language_id (check : Cps_validator.result) :
     Diagnostic.t list =
-  (* Lane 69 r20 (controller decision, rule 3): a free variable that
-     still carries its source read becomes a LOCATED refusal naming
-     the read site — same verdict class as main's unlocated
-     [BE-CPS-WF]. Lane 69 r21 (review r20 nonblocking note 1): that
-     user-facing wording applies only to CABOL source-level reads — a
-     name the lowering recorded ([Transform_utils.
-     cbl84_recorded_read_span] is [Some], so the validator carries
-     the read's own span). Every other language and every internal
-     (compiler-generated) free variable keep the historical
-     compiler-bug class, so a real backend bug is never reported as
-     a user misspelling. [Cabol_common.Ast] columns are 0-based; the
-     diagnostic renders them 1-based like every located lane error. *)
-  let is_cabol_source_read v =
-    match language_id with
-    | Some id when String.equal id "cabol" -> (
-        match Transform_utils.cbl84_recorded_read_span v with
-        | Some _ -> true
-        | None -> false)
-    | _ -> false
-  in
+  (* Source-name errors have already been diagnosed before IR construction.
+     A free variable in generated CPS indicates an internal error. *)
   let one issue =
     let message = Cps_validator.string_of_issue issue in
     match issue with
-    | Cps_validator.FreeVar (v, Some loc) when is_cabol_source_read v ->
-        Diagnostic.error ~code:"BE-CPS-WF" ~message
-          ~primary:
-            {
-              Diagnostic.filename = loc.Cabol_common.Ast.filename;
-              line_start = loc.Cabol_common.Ast.line_start;
-              line_end = loc.Cabol_common.Ast.line_end;
-              col_start = loc.Cabol_common.Ast.col_start + 1;
-              col_end = loc.Cabol_common.Ast.col_end + 1;
-            }
-          ~origin:Diagnostic.Backend ?language_id
-          ~notes:
-            [
-              "The read names no declaration, loop counter or binder \
-               that reaches it; names are case-sensitive.";
-            ]
-          ()
     | Cps_validator.FreeVar (v, _) ->
         Diagnostic.error
           ~code:"BE-CPS-WF"

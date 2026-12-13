@@ -1400,7 +1400,8 @@ let validate (prog0 : program) =
     check_cbl77_declarations decls;
     check_cbl84_redefines_targets decls prog.occ_identities
       prog.data.node.working_storage prog.data.node.linkage_records;
-    Source_refs.check_program ~decls prog);
+    Source_refs.check_program ~decls prog;
+    Source_flow.validate prog);
   check_ws_linkage_clashes ~cbl57_active prog.data;
   check_cbl76_numeric_values ~cbl57_active prog.data;
   check_cbl78_bytestring_values ~cbl57_active prog.data;
