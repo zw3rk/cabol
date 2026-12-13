@@ -3640,10 +3640,10 @@ let rec factor_param_inv params_only rec_set bound_of fuel visited p body =
           !total
       | Force t -> walk mult `Force t
       | Delay t ->
-          if ExactNameSet.mem p (free_name_set t) then None else Some 0
+          if count_name_uses_capped 1 p t <> 0 then None else Some 0
       | Lambda (n, b) ->
           if n = p then Some 0
-          else if ExactNameSet.mem p (free_name_set b) then None
+          else if count_name_uses_capped 1 p b <> 0 then None
           else if ExactNameSet.mem n rec_set then (
             match bound_of n b with
             | None -> None
