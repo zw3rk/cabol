@@ -86,7 +86,7 @@ the registered contexts and parameters.
 ### Retirement checks
 
 All 356 contract fixtures and 155 corpus sources lowered and validated
-through Cardano IR without fallback. The integrated comparison against
+through Cardano IR without fallback. The earlier integrated comparison against
 `9865d8420` agreed on 9,434 registered outcomes (9,310 corpus and 124 V3
 benchmark cases). The separate two-leaf CU-229 comparison agreed on 34
 outcomes. The release debug-environment audit passed.
@@ -106,10 +106,10 @@ comparisons and no such size limit.
 The V3 benchmark auction is separate from CU-005. On A1-first-bid at
 O3, the archived build used 2,798 Flat bytes, 57,041,045 CPU and
 169,336 memory. Unified Cardano IR initially used 2,190 bytes,
-42,693,276 CPU and 171,746 memory. Wave 4e uses 1,829 bytes,
-34,212,818 CPU and 123,893 memory, within the 2,798-byte and 45M CPU
+42,693,276 CPU and 171,746 memory. Wave 4e uses 1,628 bytes,
+32,087,401 CPU and 115,401 memory, within the 2,798-byte and 45M CPU
 limits. The profiler and pinned evaluator agreed exactly. The profiler
-resolved 247 of 248 scopes through the map. Only the unnamed
+resolved 237 of 238 scopes through the map. Only the unnamed
 `<top>` scope had no source span.
 
 All 86 source-map checks and 97 UPLC goldens passed. The golden runner
@@ -122,9 +122,9 @@ green run of the full multi-language test tree.
 
 The [before and after tables](../comparison/v3-bench/results/wave4e/REPORT.md)
 cover all four workloads. Each of the five compilers matched all 62
-verdicts at O1 and O3 (620/620). Across the 20 O3 builds, Flat size fell 16.5–50.5%,
-CPU fell 19.9–59.3%, memory fell 19.5–51.5% and fee scores fell
-17.6–49.0% against the unified baseline. CPU, memory and fee use the
+verdicts at O1 and O3 (620/620). Across the 20 O3 builds, Flat size fell 25.7–52.7%,
+CPU fell 20.9–59.6%, memory fell 20.4–52.0% and fee scores fell
+25.2–51.3% against the unified baseline. CPU, memory and fee use the
 first accepting scenario for each workload. At O1, CABOL vesting
 grew from 1,299 to 1,309 bytes and its fee score rose
 from 68,092 to 68,379 lovelace. Its execution costs fell. O1 keeps the
@@ -140,45 +140,80 @@ both Pebble and Moist on each metric.
 | Mint folds | 2 | 19 | 3 | 3 |
 | Strict decoders | 6 | 19 | 9 | 8 |
 | Folds and widths | 6 | 19 | 9 | 8 |
+| Calls and reductions | 7 | 19 | 12 | 8 |
 
 CABOL auction remains the CPU exception. A1 used
-34,212,818 CPU versus Pebble’s 35,236,434 and Moist’s 30,614,725. Its four
+32,087,401 CPU versus Pebble’s 35,236,434 and Moist’s 30,614,725. Its four
 `equalsData` calls consumed 6,129,539 CPU and its two `unValueData` calls
 consumed 1,728,956 CPU on A1. At O1 no build matched both references
 on any metric. The comparison keeps exact constructor, byte-width and
 rejection checks.
 
-#### Folds and widths
+#### Calls and reductions
 
-The [dashboard](../docs/benchmark-dashboard.html) compares mint folds
-(`76016699d`), strict decoders (`8efdf9a25`) and folds and widths
-(`058da51c8`). The latest round shrank 17 of 20 O3 builds and lowered
-CPU and memory on 16. None of the 140 accepting cases across both
-levels increased CPU or memory. All 20 O1 builds were byte-identical to the prior round.
+The [dashboard](../docs/benchmark-dashboard.html) compares the previous
+folds and widths run (`058da51c8`) with calls and reductions
+(`d0cb7ab64`, compiler `b2de85c69`). Flat bytes, first-accept CPU,
+memory and fee all fell on 18 of 20 O3 builds and eight O1 builds.
+The others were unchanged on these metrics. None of the 140 accepting
+cases across both levels used more CPU or memory.
 
-| O3 Flat bytes | Auction | Vesting | Escrow | Minting |
-|---|---:|---:|---:|---:|
-| CABOL | 1,838 → 1,829 | 270 → 270 | 368 → 368 | 353 → 353 |
-| PasCard | 1,539 → 1,516 | 261 → 256 | 354 → 350 | 342 → 337 |
-| AdaBasic | 1,547 → 1,501 | 261 → 256 | 362 → 358 | 383 → 379 |
-| CardaLog | 1,422 → 1,418 | 261 → 256 | 406 → 401 | 357 → 353 |
-| Karda | 1,744 → 1,688 | 261 → 256 | 369 → 364 | 328 → 324 |
+| O3 Flat bytes | Auction | Vesting | Escrow | Minting | Auction fee in lovelace |
+|---|---:|---:|---:|---:|---:|
+| CABOL | 1,829 → 1,628 | 270 → 268 | 368 → 368 | 353 → 353 | 90,355 → 80,868 |
+| PasCard | 1,516 → 1,454 | 256 → 252 | 350 → 347 | 337 → 321 | 73,503 → 70,591 |
+| AdaBasic | 1,501 → 1,420 | 256 → 252 | 358 → 347 | 379 → 368 | 72,896 → 69,053 |
+| CardaLog | 1,418 → 1,356 | 256 → 252 | 401 → 385 | 353 → 345 | 69,795 → 66,951 |
+| Karda | 1,688 → 1,456 | 256 → 252 | 364 → 348 | 324 → 321 | 81,992 → 71,347 |
 
-Auction had repeated byte-width tests. A successful length equality
-now proves the width of that binding along the true arm. A second
-optimization removes redundant continuation calls in Boolean folds
-when every returning branch directly supplies the result. Karda
-auction saved 56 bytes, 250,433 CPU and 1,111 memory on A1. PasCard
-escrow still has the lowest fee at 18,233 lovelace.
+The O3 Auction diff shows fewer integer literals and lambdas.
+The number of `unBData` and `unIData` sites stayed the same.
+These are static counts in the emitted UPLC. A loop can execute
+one site many times.
 
-Auction remains 212–623 bytes larger than Pebble (1,206). Vesting
-remains 75–89 bytes above Scalus (181) and 57–71 above Moist (199).
-Minting is 89–144 bytes above Scalus (235). The malformed context
-and datum probes below illustrate why the compared scripts can
-differ in behavior outside the scored vectors.
+| Auction | Integer literals | Lambdas | Cases | `unConstrData` | `unBData` | `unIData` |
+|---|---:|---:|---:|---:|---:|---:|
+| CABOL | 80 → 48 | 357 → 339 | 216 → 216 | 36 → 33 | 22 | 12 |
+| Karda | 48 → 27 | 325 → 296 | 212 → 202 | 31 → 29 | 18 | 10 |
+| CardaLog | 44 → 30 | 280 → 278 | 193 → 195 | 29 → 29 | 12 | 9 |
 
-#### Previous round from mint folds to strict decoders
+CABOL often took both projections of a decoded pair separately, then
+passed values through curried calls behind a strict first argument.
+A pair match now binds both fields. Later variables and single-use
+literals can inline without moving an earlier argument. Karda repeated
+numeric output reductions and carried unused positions through unique
+searches. O3 shares scalar-parameterized transaction sums and products.
+Unique searches keep the index when needed and still count every match.
 
+The Auction gap to CardaLog fell from 411 to 272 bytes for CABOL and
+from 270 to 100 for Karda. CABOL still validates its declared linkage,
+bounds dynamic traversals and locates outputs by index. CardaLog remains
+150 bytes and 5,348 lovelace above Pebble. Pebble’s Auction program
+uses 87 cases and no `lengthOfByteString` tests. The current CardaLog
+build has 195 cases and ten length tests. These counts describe
+different validation and traversal strategies. They do not measure the
+cost of any single check.
+
+The CardaLog Vesting program went from 49 to 50 cases and from 64
+to 62 lambdas. Moist uses 14 cases and Scalus uses eight.
+The family checks exact field
+spines and normalizes open, closed and infinite interval endpoints.
+A strict constructor now returns the finite flag and adjusted time
+together. The smaller family builds remain 53 bytes above Moist and
+71 above Scalus, and just 22 lovelace above Pebble. PasCard retains
+the lowest escrow fee at 18,080 lovelace.
+
+Other O3 changes share partial integer builtins, reuse proven byte
+length bounds, and remove redundant calls in Boolean branches.
+Sharing Boolean reductions as Karda helpers increased execution costs
+on two Auction settlements. Moving every fold exit outside its loop
+regressed 19 accepting cases. Neither trial shipped. O1 retains inline
+numeric reductions because sharing them raised costs on seven cases.
+
+#### Earlier round from mint folds to strict decoders
+
+The following comparison uses mint folds (`76016699d`) and strict
+decoders (`8efdf9a25`).
 All 40 builds got smaller at lower execution cost. None of the 140
 accepting cases increased CPU or memory. The ranges below compare the
 two rounds directly over 20 builds per level. The largest percentage
@@ -224,7 +259,7 @@ raw fields to the step while preserving duplicates, reverse traversal,
 indexes and eager inner-map validation. Debug labels and unique searches
 retain the list representation. A single loop saved 2–3 more bytes but
 increased cost on a 20-token map. The selected nested walks reduced
-PasCard CPU on that probe from 70,336,576 to 32,712,859. Four programs
+PasCard CPU on that probe from 70,336,576 to 32,380,810. Four programs
 still visit all foreign entries. See the [larger map probes](../comparison/v3-bench/README.md#validation-outside-the-scored-vectors).
 
 All five O3 auctions group independent builtin bindings in a single
@@ -256,21 +291,23 @@ Both references accepted all four mutations. These probes do not
 quantify the cost of the extra checks. All 214 probe expectations
 matched, including the different behavior on malformed mint entries.
 
-The family and backend suites passed, as did 286 CALL, 3,245 operand
-matrix and 544 group MOVE tests. The live corpus checks passed for
-PasCard, AdaBasic, CardaLog and Karda (155 units each). A passing
-check includes verification of recorded differences and refusals.
-The first Karda run completed the batteries but could not find the
-CLI for five refusal checks during a rebuild. All eight refusal cases
-passed on a separate `--check --reverify --units` run.
+The current build matched 356 archived compilation outcomes without
+fallback. All 286 CALL tests passed, including both new interval CPS
+digests with the independent strict and inclusive comparisons intact.
+The separate CALL execution and budget checks passed. The 31 changed
+UPLC fixtures and 14 changed mapped programs all shrank. All 40 mapped
+benchmark builds matched their scored Flat bytes. The source and
+generated positions of all 56,215 mapped benchmark segments and 12,816
+segments in changed map goldens were in range.
 
+The integrated `dune runtest -j1` passed for backend, Karda, CardaLog,
+AdaBasic, PasCard, CPS, unit and family datum suites. The Karda corpus
+checker verified the 155-unit inventory and reran 22 selected batteries
+covering numeric reductions, Auction and the large scripts.
 The previous full CABOL replay matched 9,310 corpus and 124 benchmark
-outcomes. Of 310 freshly compiled O3 and O1 corpus outputs, 308 were
-byte-identical to the previous verified builds. Only CU-005 and CU-132
-changed at O3. Replaying both levels of those units matched all 26
-outcomes against the archive. All 124 benchmark outcomes and all 34
-two-leaf CU-229 outcomes matched again. The contract check covered
-356 sources without fallback.
+outcomes. This round measured the complete O3 corpus for size and
+used the V3 vectors, targeted batteries and regression suites for runtime
+checks.
 
 #### Corpus size limits
 
@@ -280,47 +317,39 @@ units separately as recorded gaps. The CABOL parity check and
 `make test-sibling-corpus-flat` measure raw script bytes using
 `pluc --echo --output-format flat` and the battery parameters.
 CardaLog CU-111 has eight deployments. Karda has eight additional
-deployments from per-row overrides. PasCard CU-045 has just 14 bytes
+deployments from per-row overrides. Karda CU-128 has 508 bytes
 of script headroom. Transaction overhead is additional.
 
 | Compiler | Compiled units | Deployments | Recorded gaps | Largest | Flat bytes |
 |---|---:|---:|---:|---|---:|
-| CABOL | 155 | 155 | 0 | CU-062 | 14,821 |
-| PasCard | 144 | 144 | 11 | CU-045 | 16,370 |
-| AdaBasic | 130 | 130 | 25 | CU-106 | 4,996 |
-| CardaLog | 144 | 151 | 11 | CU-176 | 16,200 |
-| Karda | 147 | 155 | 8 | CU-128 | 15,555 |
+| CABOL | 155 | 155 | 0 | CU-062 | 13,630 |
+| PasCard | 144 | 144 | 11 | CU-045 | 15,734 |
+| AdaBasic | 130 | 130 | 25 | CU-062 | 4,772 |
+| CardaLog | 144 | 151 | 11 | CU-176 | 15,762 |
+| Karda | 147 | 155 | 8 | CU-128 | 15,876 |
 
-The seven previously oversized scripts now fit below 16,384 Flat
-bytes. The table compares strict decoders with folds and widths under
-the same deployment parameters. CPU and memory changes use sums over
-the 134 accepting rows for which the pinned evaluator reported costs.
+All 432 verdicts on the seven formerly oversized scripts matched the
+previous build. Karda CU-165 still rejects `ms-over-bound-nesting-diff`
+where the source oracle accepts it. Across the 134 costed acceptances,
+each used less CPU and memory. The percentages compare cost totals
+per unit. All 99,487 mapped segments had valid source and generated
+positions.
 
-| Compiler | Unit | Flat bytes before → after | CPU | Memory |
-|---|---|---:|---:|---:|
-| PasCard | CU-059 Charli3 pull oracle | 16,426 → 15,125 | +0.02% | +0.02% |
-| Karda | CU-128 MuesliSwap pools | 21,477 → 15,555 | +0.34% | +0.57% |
-| Karda | CU-165 SundaeSwap | 17,215 → 11,300 | +0.17% | +0.31% |
-| CardaLog | CU-171 Contract for difference | 42,073 → 14,921 | +3.12% | +4.43% |
-| CardaLog | CU-174 Escrow with collateral | 17,258 → 14,240 | +0.12% | +0.17% |
-| CardaLog | CU-175 Guaranteed coupon bond | 17,354 → 13,707 | +0.21% | +0.30% |
-| CardaLog | CU-176 Contract for difference with oracle | 53,975 → 16,200 | +5.70% | +7.99% |
+| Compiler | Unit | Strict decoders | Folds and widths | Calls and reductions | CPU change | Memory change |
+|---|---|---:|---:|---:|---:|---:|
+| PasCard | CU-059 Charli3 pull oracle | 16,426 | 15,125 | 15,651 | −7.13% | −7.86% |
+| Karda | CU-128 MuesliSwap pools | 21,477 | 15,555 | 15,876 | −5.45% | −7.65% |
+| Karda | CU-165 SundaeSwap | 17,215 | 11,300 | 14,479 | −5.91% | −9.49% |
+| CardaLog | CU-171 Contract for difference | 42,073 | 14,921 | 14,608 | −3.56% | −3.19% |
+| CardaLog | CU-174 Escrow with collateral | 17,258 | 14,240 | 13,692 | −4.02% | −3.65% |
+| CardaLog | CU-175 Guaranteed coupon bond | 17,354 | 13,707 | 13,225 | −4.22% | −3.58% |
+| CardaLog | CU-176 Contract for difference with oracle | 53,975 | 16,200 | 15,762 | −3.58% | −3.16% |
 
-On CU-176, the Flat profile (`CABOL_DEBUG_CONT_STATS=1`) showed
-96,290 bytes initially, 64,354 after beta reduction and 53,044 after
-common subexpression elimination. Ordinary factoring left the 53,632
-bytes after builtin sharing unchanged. The final script took 53,975
-bytes. O3 now tries local helpers only when the normal result is at
-least 16,384 bytes. It shares repeated code within a common scope and
-keeps potentially failing computations at the original call sites.
-It checks exact encoded size and depth and stops once a script fits.
-More aggressive sharing saved extra bytes but raised memory costs.
-
-All 432 battery verdicts stayed unchanged. Karda CU-165 still rejects
-`ms-over-bound-nesting-diff` where the source oracle accepts it.
-The seven scripts and all 40 benchmark builds produced valid source
-and generated positions across 155,168 mapped segments. Enabling maps
-preserved the Flat bytes of every build.
+Three scripts grew in this round. The largest increase was CU-165
+at 3,179 bytes. O3 tries local helpers when the normal result is at
+least 16,384 bytes. It shares repeated code within a common scope,
+keeps potentially failing computations at the original call sites,
+checks exact encoded size and depth and stops once a script fits.
 
 ## Earlier snapshot (2026-08-23)
 
