@@ -691,7 +691,7 @@ let read_only_source =
 
 (* Pin the O1 Cardano IR output for the read-only program. The
    evaluator returns 14 for INPUT-N = 7, independent of INPUT-M. *)
-let read_only_uplc_md5 = "01f2f466287cc37926d064c3d308a70a"
+let read_only_uplc_md5 = "47998129a861384f1280fd93c7edcb15"
 
 module Backend = Cabol_backend
 
