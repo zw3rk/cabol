@@ -316,7 +316,8 @@ let collect_cond_names entries acc =
                   ((k, cur @ [ (cn.cn_name, cn.cn_value) ])
                    :: List.remove_assoc k acc)
             | None -> go rest last acc)
-        | DataDescription d -> go rest (Some d.name) acc)
+        | DataDescription d ->
+            go rest (Some d.name) (go d.subordinates (Some d.name) acc))
   in
   go entries None acc
 
@@ -535,13 +536,24 @@ let rec arith_reads (ae : arithmetic_expr node) : string list =
   | AEBinary (l, _, r) -> arith_reads l @ arith_reads r
   | AELengthOf id -> [ upper id ]
 
-let rec cond_reads (c : condition node) : string list =
+let rec cond_reads (cond_names : (string * (string * string) list) list)
+    (c : condition node) : string list =
   match c.node with
   | CondTrue | CondFalse -> []
-  | CondNot c1 -> cond_reads c1
-  | CondAnd (a, b) | CondOr (a, b) -> cond_reads a @ cond_reads b
+  | CondNot c1 -> cond_reads cond_names c1
+  | CondAnd (a, b) | CondOr (a, b) ->
+      cond_reads cond_names a @ cond_reads cond_names b
   | CondCompare (l, _, r) -> arith_reads l @ arith_reads r
-  | CondIdentifier (_, field) -> [ upper field ]
+  | CondIdentifier (cn, field) -> (
+      if field <> "" then [ upper field ]
+      else
+        (* Bare 88-level condition: the read is of the owning field(s),
+           resolved through the condition-name table. *)
+        List.filter_map
+          (fun (k, cns) ->
+            if List.exists (fun (n, _) -> same_name n cn) cns then Some k
+            else None)
+          cond_names)
   | CondQualified (_, field, _) -> [ upper field ]
   | CondContains (a, b) -> [ upper a; upper b ]
   | CondContainsOp (a, op) -> upper a :: operand_reads op
@@ -570,10 +582,15 @@ let rec assert_type_reads (a : assert_type) : string list =
                  operand_reads p @ operand_reads nm @ operand_reads v)
            clauses
 
-let rec stmts_reads (ss : statement node list) : string list =
-  List.concat_map (fun (n : statement node) -> stmt_reads n.node) ss
+let rec stmts_reads
+    (cond_names : (string * (string * string) list) list)
+    (ss : statement node list) : string list =
+  List.concat_map
+    (fun (n : statement node) -> stmt_reads cond_names n.node)
+    ss
 
-and stmt_reads (s : statement) : string list =
+and stmt_reads (cond_names : (string * (string * string) list) list)
+    (s : statement) : string list =
   match s with
   | MoveStmt (src, ((OpArrayAccess _ | OpQualifiedArray _) as dst)) ->
       (* An element update reads the index and preserves the other cells. *)
@@ -585,8 +602,8 @@ and stmt_reads (s : statement) : string list =
   | ComputeStmt r ->
       arith_reads r.expr @ upper r.dest :: List.map upper r.extra_dests
   | IfStmt r ->
-      cond_reads r.condition @ stmts_reads r.then_stmts
-      @ (match r.else_stmts with Some e -> stmts_reads e | None -> [])
+      cond_reads cond_names r.condition @ stmts_reads cond_names r.then_stmts
+      @ (match r.else_stmts with Some e -> stmts_reads cond_names e | None -> [])
   | EvaluateStmt r ->
       upper r.expr
       :: List.concat_map
@@ -594,15 +611,15 @@ and stmt_reads (s : statement) : string list =
              (match vc.node with
               | ValueCond op -> operand_reads op
               | RangeCond (lo, hi) -> operand_reads lo @ operand_reads hi
-              | Condition c -> cond_reads c)
-             @ stmts_reads ss)
+              | Condition c -> cond_reads cond_names c)
+             @ stmts_reads cond_names ss)
            r.when_clauses
-      @ (match r.when_other with Some o -> stmts_reads o | None -> [])
+      @ (match r.when_other with Some o -> stmts_reads cond_names o | None -> [])
   | EvaluateMatchingStmt r ->
       upper r.scrutinee
-      :: List.concat_map (fun a -> stmts_reads a.arm_stmts) r.arms
-      @ (match r.when_other with Some o -> stmts_reads o | None -> [])
-  | PerformStmt p -> perform_reads p
+      :: List.concat_map (fun a -> stmts_reads cond_names a.arm_stmts) r.arms
+      @ (match r.when_other with Some o -> stmts_reads cond_names o | None -> [])
+  | PerformStmt p -> perform_reads cond_names p
   | CallStmt c -> List.concat_map operand_reads c.using_params
   | ValidateStmt (ValidateSignature id) -> [ upper id ]
   | ValidateStmt (ValidateTimeAfter id) -> [ upper id ]
@@ -619,21 +636,42 @@ and stmt_reads (s : statement) : string list =
       upper target :: operand_reads search @ operand_reads replacement
   | _ -> []
 
-and perform_reads (p : perform_stmt) : string list =
+and perform_reads (cond_names : (string * (string * string) list) list)
+    (p : perform_stmt) : string list =
   match p with
   | PerformParagraph _ | PerformThru _ -> []
   | PerformVarying r ->
       upper r.varying :: operand_reads r.from.node @ operand_reads r.by.node
-      @ cond_reads r.until @ stmts_reads r.body
-  | PerformUntil r -> cond_reads r.until @ stmts_reads r.body
-  | PerformTimes r -> operand_reads r.count.node @ stmts_reads r.body
-  | PerformTestAfter inner -> perform_reads inner
+      @ cond_reads cond_names r.until @ stmts_reads cond_names r.body
+  | PerformUntil r -> cond_reads cond_names r.until @ stmts_reads cond_names r.body
+  | PerformTimes r -> operand_reads r.count.node @ stmts_reads cond_names r.body
+  | PerformTestAfter inner -> perform_reads cond_names inner
   | PerformVaryingMap r ->
       upper r.map_name :: upper r.key_var :: upper r.value_var
-      :: stmts_reads r.body
+      :: stmts_reads cond_names r.body
 
 let build_ctx (prog : program) (source_path : string) : ctx =
-  let pieces = Linkage_role.of_records ~skip:[] prog.data.node.linkage_records in
+  (* Extra top-level LINKAGE records named by SELECT REFERENCE-INPUT
+     are not the script argument; skipping them (as the legacy
+     lowering does) keeps the main context's positional roles. Reads
+     through those selected records keep their own fallback. *)
+  let pieces =
+    Linkage_role.of_records
+      ~skip:
+        (List.filter_map
+           (function
+             | SelectReferenceInput (n, _, _) -> Some n | _ -> None)
+           prog.environment.node.reference_inputs)
+      prog.data.node.linkage_records
+  in
+  (* Condition-name table, available to the read scanners below;
+     rebuilt identically as [cond_names] once roles are resolved. *)
+  let cond_names_early =
+    let acc = collect_cond_names prog.data.node.working_storage [] in
+    List.fold_left
+      (fun acc (_, _, entries) -> collect_cond_names entries acc)
+      acc prog.data.node.linkage_records
+  in
   (* ---- WORKING-STORAGE flattening ---- *)
   let ws_ref : ws_leaf list ref = ref [] in
   let alias_ref : (string * (int * IR.ty * IR.ty * int * Ast.loc)) list ref = ref [] in
@@ -898,10 +936,10 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       in
       match s.node with
       | IfStmt r ->
-          check (cond_reads r.condition);
+          check (cond_reads cond_names_early r.condition);
           join [branch r.then_stmts; branch (Option.value r.else_stmts ~default:[])]
       | EvaluateStmt r ->
-          check (stmt_reads (EvaluateStmt { r with
+          check (stmt_reads cond_names_early (EvaluateStmt { r with
             when_clauses = List.map (fun (c, _) -> c, []) r.when_clauses;
             when_other = None }));
           join (branch (Option.value r.when_other ~default:[]) ::
@@ -918,7 +956,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
            | None -> assigned)
       | PerformStmt (PerformTestAfter inner) -> stmt stack assigned { s with node = PerformStmt inner }
       | PerformStmt p ->
-          let loop header body = check (perform_reads header); ignore (branch body); assigned in
+          let loop header body = check (perform_reads cond_names_early header); ignore (branch body); assigned in
           (match p with
            | PerformUntil r -> loop (PerformUntil { r with body = [] }) r.body
            | PerformTimes r -> loop (PerformTimes { r with body = [] }) r.body
@@ -926,7 +964,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
            | PerformVaryingMap r -> loop (PerformVaryingMap { r with body = [] }) r.body
            | _ -> fallback s.loc "unsupported PERFORM with BLS storage")
       | _ ->
-          check (match s.node with ComputeStmt r -> arith_reads r.expr | _ -> stmt_reads s.node);
+          check (match s.node with ComputeStmt r -> arith_reads r.expr | _ -> stmt_reads cond_names_early s.node);
           let writes = stmt_writes s.node in
           List.filter (fun n -> List.mem n assigned || List.mem n writes) carriers
     in
@@ -1193,7 +1231,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
       List.map
         (fun (para : paragraph node) ->
           let ss = List.concat para.node.sentences in
-          let reads = stmts_reads ss in
+          let reads = stmts_reads cond_names ss in
           let writes = List.concat_map (fun (n : statement node) -> stmt_writes n.node) ss in
           (upper para.node.name, mods_of_writes (reads @ writes)))
         paras
@@ -1233,7 +1271,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     in
     let reads table ss =
       let indirect = List.concat_map (find table) (perform_targets_of ss) in
-      mods_of_writes (stmts_reads ss @ indirect)
+      mods_of_writes (stmts_reads cond_names ss @ indirect)
     in
     let inputs =
       fixed (fun table ->
@@ -4320,12 +4358,35 @@ and cond_name_value (env : env) (field : string) (qual : string option)
             { IR.arm_tag = 1; binders = []; arm_body = IR.EBool (true, sp) } ], sp)
     | _ -> fallback loc "IS OMITTED on a non-datum name"
   end else
+    (* A bare 88-level condition (`WHEN <cond>`, `IF <cond>`) carries
+       no field name: the parser spells it [CondIdentifier (cond, "")].
+       Resolve the owning field from the condition-name table; an
+       ambiguous or unknown bare condition stays a fallback. *)
+    let resolved_field =
+      match qual with
+      | Some _ -> field
+      | None when field <> "" -> field
+      | None -> (
+          match
+            List.filter_map
+              (fun (k, cns) ->
+                if List.exists (fun (n, _) -> same_name n cn) cns then Some k
+                else None)
+              env.ctx.cond_names
+          with
+          | [ one ] -> one
+          | [] -> ""
+          | _ -> fallback loc (Printf.sprintf "ambiguous condition-name %s" cn))
+    in
+    if resolved_field = "" then
+      fallback loc (Printf.sprintf "unknown condition-name %s" cn)
+    else
     let v =
       match qual with
       | Some q -> qualified_value env field [ q ] loc
-      | None -> ident_value env field loc
+      | None -> ident_value env resolved_field loc
     in
-    match List.assoc_opt (upper field) env.ctx.cond_names with
+    match List.assoc_opt (upper resolved_field) env.ctx.cond_names with
     | None -> fallback loc (Printf.sprintf "condition-name %s OF %s" cn field)
     | Some cns -> (
         match List.find_opt (fun (n, _) -> same_name n cn) cns with
@@ -4417,7 +4478,7 @@ let rec stmts_ss (env : env) (result_ty : IR.ty) (stmts : statement node list)
   | [] -> cont env
   | [ s ] -> stmt_ss env result_ty s cont
   | s :: rest ->
-      let live_s = stmts_reads rest @ env.ctx.storage_reads rest @ env.live_after in
+      let live_s = stmts_reads env.ctx.cond_names rest @ env.ctx.storage_reads rest @ env.live_after in
       stmt_ss { env with tail_ok = false; live_after = live_s } result_ty s
         (fun env' ->
           stmts_ss { env' with tail_ok = env.tail_ok; live_after = env.live_after }
@@ -5035,7 +5096,7 @@ and perform_loop_ss (env : env) (sp : IR.span) (lo : IR.expr) (hi : IR.expr)
     (cont : env -> IR.expr) (loc : Ast.loc) : IR.expr =
   ignore loc;
   let mods0 = mods_of_stmts env.ctx body in
-  let body_reads = stmts_reads body in
+  let body_reads = stmts_reads env.ctx.cond_names body in
   (* Carry every leaf the body may modify: a leaf written in one
      iteration and read in the next (loop-carried), after the loop,
      or only inside a PERFORMed paragraph must stay in the
@@ -5227,7 +5288,7 @@ and perform_varying_ss (env : env) (varying : identifier)
       env.ctx.storage_reads [s] @ List.filter (fun n -> Some n <> killed) live)
       body []
   in
-  let stop_reads = match stop with None -> [] | Some c -> List.map canon (cond_reads c) in
+  let stop_reads = match stop with None -> [] | Some c -> List.map canon (cond_reads env.ctx.cond_names c) in
   let carried = env.live_after @ stop_reads @ reads_before in
   let mods =
     List.filter_map
@@ -5363,7 +5424,7 @@ and perform_until_ss (env : env) (result_ty : IR.ty)
   let acc = fresh "uacc" and idxv = fresh "uidx" in
   let env_body =
     { (loop_env env mods acc sp) with
-      live_after = mods @ cond_reads until @ stmts_reads body @ env.live_after }
+      live_after = mods @ cond_reads env.ctx.cond_names until @ stmts_reads env.ctx.cond_names body @ env.live_after }
   in
   let cond_body = cond_value env_body until in
   let cont_join : env -> IR.expr = fun e -> build_join e mods sp in
@@ -5600,7 +5661,7 @@ let lower_program ?(source_path = "") (prog : program) :
               param_leaves param_names
           in
           let para_stmts_all = paragraph_stmts p in
-          let para_reads = stmts_reads para_stmts_all in
+          let para_reads = stmts_reads ctx.cond_names para_stmts_all in
           let datum_name = fresh "datum" in
           let redeemer_name = fresh "redeemer" in
           let use_datum =
@@ -5720,7 +5781,7 @@ let lower_program ?(source_path = "") (prog : program) :
           (fun leaf n -> (upper leaf.wname, IR.EVar (n, sp0), leaf.wty, leaf.wscale))
           ctx.ws init_names
       in
-      let main_reads = stmts_reads main_stmts in
+      let main_reads = stmts_reads ctx.cond_names main_stmts in
       let datum_name = fresh "datum" in
       let redeemer_name = fresh "redeemer" in
       let use_datum =
