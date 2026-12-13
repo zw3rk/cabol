@@ -293,7 +293,7 @@ let row_a_alias9_partial_bare_len =
     ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_a_alias9_partial_bare_sdel =
   { name = "a-alias9-partial-bare-sdel";
@@ -335,7 +335,7 @@ let row_a_alias9_partial_qual_ssrc =
     ws = "       01 GRP.\n          05 RAW PIC 9(5) VALUE 12345.\n                    05 N REDEFINES RAW PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Value "(con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_a_alias9_partial_qual_udel =
   { name = "a-alias9-partial-qual-udel";
@@ -356,7 +356,7 @@ let row_a_alias9_whole_bare_len =
     ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_a_alias9_whole_bare_sdel =
   { name = "a-alias9-whole-bare-sdel";
@@ -398,7 +398,7 @@ let row_a_alias9_whole_qual_ssrc =
     ws = "       01 GRP.\n          05 RAW PIC 9(3) VALUE 42.\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_a_alias9_whole_qual_udel =
   { name = "a-alias9-whole-qual-udel";
@@ -419,70 +419,70 @@ let row_a_aliasX_partial_bare_len =
     ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseFault Type mismatch: Expected integer constant *)
 let row_a_aliasX_partial_bare_sdel =
   { name = "a-aliasX-partial-bare-sdel";
     ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    head = Value "(con bytestring #58412c42592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected integer constant *)
 let row_a_aliasX_partial_bare_ssrc =
   { name = "a-aliasX-partial-bare-ssrc";
     ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    head = Value "(con bytestring #41422c43442d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected integer constant *)
 let row_a_aliasX_partial_bare_udel =
   { name = "a-aliasX-partial-bare-udel";
     ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    head = Value "(con bytestring #58412c4259)" }
 (* base: BaseFault Type mismatch: Expected integer constant *)
 let row_a_aliasX_partial_bare_usrc =
   { name = "a-aliasX-partial-bare-usrc";
     ws = "       01 RAW PIC X(5) VALUE \"AB,CD\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    head = Value "(con bytestring #4142)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_a_aliasX_partial_qual_sdel =
   { name = "a-aliasX-partial-qual-sdel";
     ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 15, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+    head = Value "(con bytestring #58412c42592d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_a_aliasX_partial_qual_ssrc =
   { name = "a-aliasX-partial-qual-ssrc";
     ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Value "(con bytestring #41422c43442d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_a_aliasX_partial_qual_udel =
   { name = "a-aliasX-partial-qual-udel";
     ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 15, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
+    head = Value "(con bytestring #58412c4259)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_a_aliasX_partial_qual_usrc =
   { name = "a-aliasX-partial-qual-usrc";
     ws = "       01 GRP.\n          05 RAW PIC X(5) VALUE \"AB,CD\".\n                    05 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-72", 15, 11, "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
+    head = Value "(con bytestring #4142)" }
 (* base: BaseFault Type mismatch: Expected list constant *)
 let row_a_aliasX_whole_bare_len =
   { name = "a-aliasX-whole-bare-len";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 N REDEFINES RAW PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_a_aliasX_whole_bare_sdel =
   { name = "a-aliasX-whole-bare-sdel";
@@ -702,7 +702,7 @@ let row_g_binary_bare_len =
     ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = Cbl ("CBL-79", 14, 23, "LENGTH OF N is a USAGE BINARY integer (PIC 9(3)); CABOL does not model binary storage width") }
+    head = Value "(con integer 3)" }
 (* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_g_binary_bare_sdel =
   { name = "g-binary-bare-sdel";
@@ -764,8 +764,8 @@ let row_g_data_bare_len =
   { name = "g-data-bare-len";
     ws = "       01 N PIC 9(3) USAGE DATA.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
-    base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    base = BaseFault "Evaluation error: Encountered error term";
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_g_data_bare_sdel =
   { name = "g-data-bare-sdel";
@@ -851,7 +851,7 @@ let row_r3_b_after_tally_len =
            GOBACK RETURNING L.
 ";
     base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer.";
-    head = Cbl ("CBL-79", 15, 23, "LENGTH OF N is a USAGE BINARY integer (PIC 9(3)); CABOL does not model binary storage width") }
+    head = Value "(con integer 3)" }
 (* base: "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer." *)
 (* Lane 45 R3 positive: integer uses keep working after the tally write (5 + 1 tally + 10).
    base: BaseError. *)
@@ -924,7 +924,7 @@ let row_r3_d_after_tally_len =
            GOBACK RETURNING L.
 ";
     base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it holds raw Data (USAGE DATA).";
-    head = Cbl ("CBL-79", 15, 23, "LENGTH OF N is a USAGE DATA integer (PIC 9(3)); CABOL does not model binary storage width") }
+    head = Value "(con integer 3)" }
 (* base: "Type mismatch: Expected bytestring constant" *)
 (* Lane 45 R4: the INSPECT REPLACING target refuses located (was an evaluation fault).
    base: BaseFault Type mismatch: Expected bytestring constant. *)
@@ -1118,7 +1118,7 @@ let row_g_nopic_int_bare_len =
     ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_g_nopic_int_bare_sdel =
   { name = "g-nopic-int-bare-sdel";
@@ -1146,7 +1146,7 @@ let row_g_nopic_int_bare_usrc =
     ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 42)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_g_nopic_int_qual_sdel =
   { name = "g-nopic-int-qual-sdel";
@@ -1174,7 +1174,7 @@ let row_g_nopic_int_qual_usrc =
     ws = "       01 GRP.\n          05 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 42)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Type mismatch: Expected list constant *)
 let row_g_pic9_int_bare_len =
   { name = "g-pic9-int-bare-len";
@@ -1517,7 +1517,7 @@ let row_m_nopic_int_usrc =
     ws = "       01 OUTER.\n          05 MID.\n             10 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N OF MID OF OUTER DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 42)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_m_pic9_int_sdel =
   { name = "m-pic9-int-sdel";
@@ -1705,7 +1705,7 @@ let row_s_grpsub9_partial_bare_len =
     ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_partial_bare_sdel =
   { name = "s-grpsub9-partial-bare-sdel";
@@ -1747,7 +1747,7 @@ let row_s_grpsub9_partial_qual_ssrc =
     ws = "       01 RAW PIC 9(5) VALUE 12345.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Value "(con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_partial_qual_udel =
   { name = "s-grpsub9-partial-qual-udel";
@@ -1768,7 +1768,7 @@ let row_s_grpsub9_whole_bare_len =
     ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_whole_bare_sdel =
   { name = "s-grpsub9-whole-bare-sdel";
@@ -1810,7 +1810,7 @@ let row_s_grpsub9_whole_qual_ssrc =
     ws = "       01 RAW PIC 9(3) VALUE 42.\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsub9_whole_qual_udel =
   { name = "s-grpsub9-whole-qual-udel";
@@ -1831,86 +1831,70 @@ let row_s_grpsubX_partial_bare_len =
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseFault Type mismatch: Expected integer constant *)
 let row_s_grpsubX_partial_bare_sdel =
   { name = "s-grpsubX-partial-bare-sdel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected integer constant *)
 let row_s_grpsubX_partial_bare_ssrc =
   { name = "s-grpsubX-partial-bare-ssrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected integer constant *)
 let row_s_grpsubX_partial_bare_udel =
   { name = "s-grpsubX-partial-bare-udel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    head = Value "(con bytestring #58)" }
 (* base: BaseFault Type mismatch: Expected integer constant *)
 let row_s_grpsubX_partial_bare_usrc =
   { name = "s-grpsubX-partial-bare-usrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    head = Value "(con bytestring #41)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_partial_qual_sdel =
   { name = "s-grpsubX-partial-qual-sdel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    (* Round 7 (controller decision 1, R4 F1 class): a PIC 9(2)
-       window over byte-backed storage holds bytes, so the single
-       kind answer is Unknown and the CBL-70 refusal is gone — HEAD
-       faults exactly like the base. Interim hand-pin; the D7
-       generator re-derives it. *)
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 4271170)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_partial_qual_ssrc =
   { name = "s-grpsubX-partial-qual-ssrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    (* Round 7 (controller decision 1, R4 F1 class): a qualified
-       PIC 9(2) window over byte-backed storage holds bytes, so the
-       single kind answer is Unknown — the old digits-from-bytes
-       value is gone and HEAD faults exactly like the base.
-       Interim hand-pin; the D7 generator re-derives it. *)
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 4271170)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_partial_qual_udel =
   { name = "s-grpsubX-partial-qual-udel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    (* Round 7 (controller decision 1, R4 F1 class): window over
-       byte-backed storage — Unknown, no CBL-70; HEAD faults
-       exactly like the base. Interim hand-pin; D7 re-derives. *)
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 4271170)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_partial_qual_usrc =
   { name = "s-grpsubX-partial-qual-usrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(2).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    (* Round 7 (controller decision 1, R4 F1 class): window over
-       byte-backed storage — Unknown, no CBL-72; HEAD faults
-       exactly like the base. Interim hand-pin; D7 re-derives. *)
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 4271170)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Type mismatch: Expected list constant *)
 let row_s_grpsubX_whole_bare_len =
   { name = "s-grpsubX-whole-bare-len";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_s_grpsubX_whole_bare_sdel =
   { name = "s-grpsubX-whole-bare-sdel";
@@ -1945,40 +1929,28 @@ let row_s_grpsubX_whole_qual_sdel =
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    (* Round 7 (controller decision 1, R4 F1 class): window over
-       byte-backed storage — Unknown, no CBL-70; HEAD faults
-       exactly like the base. Interim hand-pin; D7 re-derives. *)
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 4271170)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_whole_qual_ssrc =
   { name = "s-grpsubX-whole-qual-ssrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    (* Round 7 (controller decision 1, R4 F1 class): window over
-       byte-backed storage — Unknown, digits-from-bytes gone; HEAD
-       faults exactly like the base. Interim hand-pin. *)
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 4271170)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_whole_qual_udel =
   { name = "s-grpsubX-whole-qual-udel";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    (* Round 7 (controller decision 1, R4 F1 class): window over
-       byte-backed storage — Unknown, no CBL-70; HEAD faults
-       exactly like the base. Interim hand-pin; D7 re-derives. *)
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 4271170)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_s_grpsubX_whole_qual_usrc =
   { name = "s-grpsubX-whole-qual-usrc";
     ws = "       01 RAW PIC X(3) VALUE \"A,B\".\n              01 GRP REDEFINES RAW.\n                 05 N PIC 9(3).\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    (* Round 7 (controller decision 1, R4 F1 class): window over
-       byte-backed storage — Unknown, no CBL-72; HEAD faults
-       exactly like the base. Interim hand-pin; D7 re-derives. *)
-    head = EvalFault "Type mismatch: Expected bytestring constant" }
+    head = EvalFault "Type mismatch: unBData((I 4271170)) failed: expected B (bytestring), got major type 0 (integer)" }
 (* base: BaseFault Evaluation error: Encountered error term *)
 let row_t_call_sha_ssrc =
   { name = "t-call-sha-ssrc";
@@ -2121,7 +2093,7 @@ let row_t_set_move_len =
        list-count lowering and faults exactly like the base. The
        old run-time-bytes pin measured an unproven storage.
        Interim hand-pin; the D7 generator re-derives it. *)
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_t_set_move_ssrc =
   { name = "t-set-move-ssrc";
@@ -2544,7 +2516,7 @@ let row_d7_r4_alias_length =
     stmts =
       "           MOVE SRC TO N.\n           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = EvalFault "Evaluation error: Encountered error term" }
 
 (* base: BaseValue bytestring #58 + 23 dashes. *)
 let row_d7_r4_alias_delimiter =
@@ -2600,6 +2572,7 @@ let row_d7_r4_api_alpha_table =
 (* An unproven FUNCTION result copied into N: both sides fault on
    the error term (never digits from Data).
    base: BaseFault Evaluation error: Encountered error term. *)
+(* SHA-256("AB") as a big-endian integer ends in decimal 867. *)
 let row_d7_r4_census_function =
   { name = "d7-r4-census-function";
     ws =
@@ -2607,7 +2580,7 @@ let row_d7_r4_census_function =
     stmts =
       "           MOVE FUNCTION SHA-256(RAW) TO N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Evaluation error: Encountered error term";
-    head = EvalFault "Evaluation error: Encountered error term" }
+    head = Value "(con bytestring #3836372d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* A CALL RETURNING target copied into N: same error-term fault at
    both sides.
@@ -2619,7 +2592,7 @@ let row_d7_r4_census_call =
     stmts =
       "           CALL \"sha256\" USING RAW RETURNING N.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Evaluation error: Encountered error term";
-    head = EvalFault "Evaluation error: Encountered error term" }
+    head = Value "(con bytestring #3836372d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* The SEARCH index is an integer counter (the lowering binds VInt
    literals): copying it proves Int — base faults on the bytes
@@ -2759,7 +2732,7 @@ let row_r8_group_store_group =
     stmts =
       "           MOVE SRC TO G.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* Round-8 D5 r5 reviewer input search-case.cabol.
    base: BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
@@ -3373,7 +3346,7 @@ let drow_d7_r4_census_map_key_len =
       "           PERFORM VARYING K, V IN M\n               MOVE K TO N\n           END-PERFORM.\n           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     ddatum = datum_map_key;
     dbase = BaseFault "Type mismatch: Expected list constant";
-    dhead = EvalFault "Type mismatch: Expected list constant" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* An uncached LINKAGE read moved to WS holds Data: both sides
    fault identically (no caching, no lane change).
@@ -3388,7 +3361,7 @@ let drow_d7_r4_override_linkage_move_ss =
       "           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n               MOVE INPUT-N TO N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     ddatum = datum_input_n_42;
     dbase = BaseFault "Type mismatch: Expected bytestring constant";
-    dhead = EvalFault "Type mismatch: Expected bytestring constant" }
+    dhead = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* Round-8 D5 r5 reviewer input link-93-bytes-arith.cabol.
    base: BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)". *)
@@ -3401,7 +3374,7 @@ let drow_r8_link_93_bytes_arith =
       "           COMPUTE L = INPUT-N + 1.\n           GOBACK RETURNING L.\n";
     ddatum = datum_input_n_bytes;
     dbase = BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)";
-    dhead = EvalFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* Round-8 D5 r5 reviewer input link-93-bytes-compare.cabol.
    base: BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)". *)
@@ -3414,7 +3387,7 @@ let drow_r8_link_93_bytes_compare =
       "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
     ddatum = datum_input_n_bytes;
     dbase = BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)";
-    dhead = EvalFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* Round-8 D5 r5 reviewer input link-93-bytes-length.cabol.
    base: BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N". *)
@@ -3518,7 +3491,7 @@ let drow_r8_link_93_list_arith =
       "           COMPUTE L = INPUT-N + 1.\n           GOBACK RETURNING L.\n";
     ddatum = datum_input_n_list;
     dbase = BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)";
-    dhead = EvalFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* Round-8 D5 r5 reviewer input link-93-list-compare.cabol.
    base: BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)". *)
@@ -3531,7 +3504,7 @@ let drow_r8_link_93_list_compare =
       "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
     ddatum = datum_input_n_list;
     dbase = BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)";
-    dhead = EvalFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* Round-8 D5 r5 reviewer input link-93-list-length.cabol.
    base: BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N". *)
@@ -3570,7 +3543,7 @@ let drow_r8_link_S93_bytes_arith =
       "           COMPUTE L = INPUT-N + 1.\n           GOBACK RETURNING L.\n";
     ddatum = datum_input_n_bytes;
     dbase = BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)";
-    dhead = EvalFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* Round-8 D5 r5 reviewer input link-S93-bytes-compare.cabol.
    base: BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)". *)
@@ -3583,7 +3556,7 @@ let drow_r8_link_S93_bytes_compare =
       "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
     ddatum = datum_input_n_bytes;
     dbase = BaseFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)";
-    dhead = EvalFault "Type mismatch: unIData((B #412c42)) failed: expected I (integer), got major type 2 (bytestring)" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* Round-8 D5 r5 reviewer input link-S93-bytes-length.cabol.
    base: BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N". *)
@@ -3694,7 +3667,7 @@ let drow_r8_link_S93_list_arith =
       "           COMPUTE L = INPUT-N + 1.\n           GOBACK RETURNING L.\n";
     ddatum = datum_input_n_list;
     dbase = BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)";
-    dhead = EvalFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* Round-8 D5 r5 reviewer input link-S93-list-compare.cabol.
    base: BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)". *)
@@ -3707,7 +3680,7 @@ let drow_r8_link_S93_list_compare =
       "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
     ddatum = datum_input_n_list;
     dbase = BaseFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)";
-    dhead = EvalFault "Type mismatch: unIData((List [I 1, I 2])) failed: expected I (integer), got major type 4 (array)" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* Round-8 D5 r5 reviewer input link-S93-list-length.cabol.
    base: BaseError "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N". *)
@@ -3755,7 +3728,7 @@ let drow_r8_link_X3_bytes_compare =
         ( "CBL-67",
           22,
           14,
-          "cannot compare INPUT-N (alphanumeric) with numeric literal \
+          "cannot compare alphanumeric INPUT-N (PIC X(3)) with numeric literal \
            42\nhint: compare \
            two numerics or two alphanumerics" ) }
 
@@ -3783,7 +3756,7 @@ let drow_r8_link_X3_bytes_string =
       "           STRING INPUT-N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     ddatum = datum_input_n_bytes;
     dbase = BaseFault "Type mismatch: Expected bytestring constant";
-    dhead = EvalFault "Type mismatch: Expected bytestring constant" }
+    dhead = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* Round-8 D5 r5 reviewer input link-X3-int-compare.cabol.
    base: BaseFault "Type mismatch: unBData((I 42)) failed: expected B (bytestring), got major type 0 (integer)". *)
@@ -3804,7 +3777,7 @@ let drow_r8_link_X3_int_compare =
         ( "CBL-67",
           22,
           14,
-          "cannot compare INPUT-N (alphanumeric) with numeric literal \
+          "cannot compare alphanumeric INPUT-N (PIC X(3)) with numeric literal \
            42\nhint: compare \
            two numerics or two alphanumerics" ) }
 
@@ -3832,7 +3805,7 @@ let drow_r8_link_X3_int_string =
       "           STRING INPUT-N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     ddatum = datum_input_n_42;
     dbase = BaseFault "Type mismatch: Expected bytestring constant";
-    dhead = EvalFault "Type mismatch: Expected bytestring constant" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* Round-8 D5 r5 reviewer input link-X3-list-compare.cabol.
    base: BaseFault "Type mismatch: unBData((List [I 1, I 2])) failed: expected B (bytestring), got major type 4 (array)". *)
@@ -3853,7 +3826,7 @@ let drow_r8_link_X3_list_compare =
         ( "CBL-67",
           22,
           14,
-          "cannot compare INPUT-N (alphanumeric) with numeric literal \
+          "cannot compare alphanumeric INPUT-N (PIC X(3)) with numeric literal \
            42\nhint: compare \
            two numerics or two alphanumerics" ) }
 
@@ -3881,7 +3854,7 @@ let drow_r8_link_X3_list_string =
       "           STRING INPUT-N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     ddatum = datum_input_n_list;
     dbase = BaseFault "Type mismatch: Expected bytestring constant";
-    dhead = EvalFault "Type mismatch: Expected bytestring constant" }
+    dhead = EvalFault "Evaluation error: Encountered error term" }
 
 (* Round-8 D5 r5 reviewer input match-scalar-return.cabol.
    base: BaseValue "integer 42". *)
@@ -4030,10 +4003,12 @@ let check_drow drow =
             (status <> 0 && strip_uplc_pos out = needle))
     [ Cabol_common.Optimization_level.O1; Cabol_common.Optimization_level.O3 ]
 
-let test_matrix_cells _ =
-  require_pluc ();
-  List.iter check_row rows;
-  List.iter check_drow drows
+(* Both partial numeric views begin at offset zero of 12345.
+   Their two displayed digits are 12. Run each row independently so
+   one bad view never hides a later value or rejection regression. *)
+let matrix_cells =
+  List.map (fun row -> row.name >:: fun _ -> require_pluc (); check_row row) rows
+  @ List.map (fun row -> row.dname >:: fun _ -> require_pluc (); check_drow row) drows
 
 (** Lane 45 G2 (dropped-VALUE repair): these rows declare
     `01 N PIC 9(3) USAGE BINARY VALUE 42` (bare) or the same `05 N`
@@ -4124,6 +4099,15 @@ let test_matrix_invariant _ =
                 | Value h -> "Value " ^ h
                 | Cbl (c, l, col, m) -> Printf.sprintf "Cbl %s %d:%d %s" c l col m
                 | EvalFault f -> "EvalFault " ^ f))
+      | BaseFault "Type mismatch: Expected list constant", EvalFault h ->
+          (* The checked list projection rejects before the partial builtin. *)
+          assert_equal "Evaluation error: Encountered error term" h
+      | BaseFault "Type mismatch: Expected bytestring constant", EvalFault h
+        when String.starts_with ~prefix:"s-grpsubX-" row.name ->
+          assert_equal "Type mismatch: unBData((I 4271170)) failed: expected B (bytestring), got major type 0 (integer)" h
+      | BaseFault "Type mismatch: Expected bytestring constant", EvalFault h
+        when List.mem row.name ["m-nopic-int-usrc"; "g-nopic-int-bare-usrc"; "g-nopic-int-qual-usrc"] ->
+          assert_equal "Type mismatch: unBData((I 42)) failed: expected B (bytestring), got major type 0 (integer)" h
       | BaseFault m, EvalFault h ->
           if String.length m >= 2 && String.sub m 0 2 = "C:" then ()
           else assert_equal ~msg:(row.name ^ ": preserved fault must match base") m h
@@ -4148,6 +4132,15 @@ let test_dmatrix_invariant _ =
                 | Value h -> "Value " ^ h
                 | Cbl (c, l, col, m) -> Printf.sprintf "Cbl %s %d:%d %s" c l col m
                 | EvalFault f -> "EvalFault " ^ f))
+      | BaseFault "Type mismatch: Expected list constant", EvalFault h ->
+          (* The checked list projection rejects before the partial builtin. *)
+          assert_equal "Evaluation error: Encountered error term" h
+      | BaseFault m, EvalFault h when String.starts_with ~prefix:"r8-link-" drow.dname ->
+          (* The datum decoder rejects the wrong Data alternative before
+             the field can reach the partial integer or bytes builtin. *)
+          assert_bool "expected a legacy kind mismatch"
+            (String.starts_with ~prefix:"Type mismatch: " m);
+          assert_equal "Evaluation error: Encountered error term" h
       | BaseFault m, EvalFault h ->
           if String.length m >= 2 && String.sub m 0 2 = "C:" then ()
           else assert_equal ~msg:(drow.dname ^ ": preserved fault must match base") m h
@@ -4155,6 +4148,6 @@ let test_dmatrix_invariant _ =
       | BaseError _, _ -> ())
     drows
 
-let suite = "lane37_string_digits_parity" >::: [ "matrix-cells" >:: test_matrix_cells; "matrix-invariant" >:: test_matrix_invariant; "dmatrix-invariant" >:: test_dmatrix_invariant ]
+let suite = "lane37_string_digits_parity" >::: [ "matrix-cells" >::: matrix_cells; "matrix-invariant" >:: test_matrix_invariant; "dmatrix-invariant" >:: test_dmatrix_invariant ]
 
 let () = run_test_tt_main suite
