@@ -342,6 +342,14 @@ let assert_uplc_parses ~label uplc =
            (String.sub err 0 (min 200 (String.length err))))
         (status = 0))
 
+(* This is the pretty O1 test artifact, not the on-chain Flat budget.
+   With scalar pattern fields passed as normal paragraph arguments it
+   is about 1.36 MB. Copying the entire call tree grew it to 62 MB. *)
+let check_cu229_sharing label uplc =
+  let bytes = String.length uplc in
+  assert_bool (Printf.sprintf "%s: expanded paragraph bodies (%d bytes)" label bytes)
+    (bytes <= 2_000_000)
+
 let test_cu229_compiles _ =
   require_pluc ();
   let source = read_file cu229_path in
@@ -356,6 +364,7 @@ let test_cu229_compiles _ =
     (Printf.sprintf "cu229 compiles within %.0fs CPU (took %.1fs)"
        cu229_cpu_bound_s dt)
     (dt < cu229_cpu_bound_s);
+  check_cu229_sharing "cu229" uplc;
   (* Ledger-context off: the same D9 lowering without the gate prefix.
      The gate adds ~62 nesting levels (main 969 -> head 1031), past
      pluc's 1024 text-parser guard (a parser recursion limit, not a
@@ -373,6 +382,7 @@ let test_cu229_compiles _ =
     (Printf.sprintf "cu229 unchecked compiles within %.0fs CPU (took %.1fs)"
        cu229_cpu_bound_s dt_off)
     (dt_off < cu229_cpu_bound_s);
+  check_cu229_sharing "cu229 unchecked" uplc_off;
   assert_uplc_parses ~label:"cu229 unchecked" uplc_off
 
 (** {2 Round-1 review regressions (F1-F10)}

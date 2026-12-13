@@ -2410,6 +2410,19 @@ let build_ctx (prog : program) (source_path : string) : ctx =
     let scoped body =
       scoped_calls := perform_targets_in para_names_orig body @ !scoped_calls
     in
+    (* A pattern field converted to its declared scalar storage type
+       already travels in the paragraph's normal parameter list.
+       A lexical binder, a shadowed column or a purpose guard does
+       need the arm's environment and must stay at the call site. *)
+    let storage_binding name =
+      match List.filter (fun leaf -> same_name leaf.wname name) ws with
+      | [ { woccurs = None; wty; _ } ] ->
+          (match corr_find_desc prog.data.node.working_storage name with
+           | Some d -> d.picture <> None ||
+                       (d.usage = Some Data && IR.equal_ty wty IR.TOpaqueData)
+           | None -> false)
+      | _ -> false
+    in
     let counts = Hashtbl.create 8 in
     let bump nm =
       let u = upper nm in
@@ -2430,7 +2443,11 @@ let build_ctx (prog : program) (source_path : string) : ctx =
               List.iter (fun (_, ss) -> scan_stmts ss) r.when_clauses;
               (match r.when_other with Some o -> scan_stmts o | None -> ())
           | EvaluateMatchingStmt r ->
-              List.iter (fun a -> scoped a.arm_stmts; scan_stmts a.arm_stmts) r.arms;
+              List.iter (fun a ->
+                if prog.identification.node.script_purpose = Any_purpose ||
+                   not (List.for_all storage_binding a.arm_binds) then
+                  scoped a.arm_stmts;
+                scan_stmts a.arm_stmts) r.arms;
               (match r.when_other with Some o -> scan_stmts o | None -> ())
           | SearchStmt (SearchBasic r) ->
               scoped (r.at_end @ List.concat_map snd r.when_clauses);
