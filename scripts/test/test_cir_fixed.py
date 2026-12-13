@@ -272,7 +272,7 @@ class TestNestedAbbreviatedOf(unittest.TestCase):
         src = synthetic("ambig", AMBIG_DATUM, AMBIG_BODY)
         rc, diag, _ = compile_cir(src, "ambig")
         self.assertNotEqual(rc, 0, diag[-2000:])
-        self.assertIn("CBL-CIR-FALLBACK", diag)
+        self.assertIn("[CBL-77] ITEM OF MY-DATUM is ambiguous", diag)
 
 
 if __name__ == "__main__":

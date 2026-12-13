@@ -212,7 +212,7 @@ class CirInspectTest(unittest.TestCase):
         )
         rc_cir, log_cir = self.compile_src("INSP-BAD-COUNT", ws, body, "cardano-ir")
         self.assertNotEqual(rc_cir, 0)
-        self.assertIn("CBL-CIR-FALLBACK", log_cir)
+        self.assertIn("[CBL-57] D-REDEEMER", log_cir)
         rc_leg, _ = self.compile_src("INSP-BAD-COUNT", ws, body, "legacy-cps")
         self.assertNotEqual(rc_leg, 0)
 

@@ -129,7 +129,7 @@ def check_linkage_write_refused(exe, directory):
         "           MOVE INDEX TO WS-INDEX.\n",
         "           MOVE 1 TO VALUES(1).\n           MOVE INDEX TO WS-INDEX.\n")
     run, _ = compile_backend(exe, "cardano-ir", src_text, directory, "linkwrite")
-    if run.returncode == 0 or "CBL-CIR-FALLBACK" not in (run.stderr + run.stdout):
+    if run.returncode == 0 or "[CBL-57] VALUES" not in (run.stderr + run.stdout):
         raise RuntimeError("LINKAGE array write was not refused by cardano-ir")
 
 

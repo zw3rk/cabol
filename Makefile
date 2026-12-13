@@ -1660,10 +1660,19 @@ bench-opt-levels-save: ## Save representative O0/O1/O3 cost baseline
 compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC
 	@./scripts/compile_aiken_references.sh
 
+# Only differential tests need an archived compiler. Never dispatch to
+# this executable from a product command.
+ifndef CABOL_LEGACY_CLI
+CABOL_LEGACY_CLI := $(CURDIR)/_build/reference/cabol-9865d8420
+$(CABOL_LEGACY_CLI): scripts/test/build_cabol_reference.sh
+	@timeout 1300 scripts/test/build_cabol_reference.sh "$@"
+endif
+test-cabol-cir-features test-cabol-cir test-cabol-cir-parity: export CABOL_LEGACY_CLI := $(CABOL_LEGACY_CLI)
+
 .PHONY: test-cabol-cir-features test-cabol-cir test-cabol-cir-parity
-test-cabol-cir-features: ## Exercise CABOL Cardano IR constructs through the CLI and pinned evaluator
+test-cabol-cir-features: $(CABOL_LEGACY_CLI) ## Exercise CABOL Cardano IR constructs through the CLI and pinned evaluator
 	@timeout 900 dune build -j 1 src/cabol.exe
-	@set -e; for feature in math prim exits control arrays tables inspect fixed inline sums geq bytes until data bls access optional blank calls refs controls basic deep; do \
+	@set -e; for feature in math prim exits control arrays tables inspect fixed inline sums geq bytes until data bls access optional blank calls refs controls basic deep round loop routes; do \
 		echo "Checking Cardano IR $$feature"; \
 		timeout 620 python3 -B "scripts/test/test_cir_$$feature.py"; \
 	done
@@ -1674,11 +1683,12 @@ test-cabol-cir: test-cabol-cir-features ## Check CABOL lowering, interval endpoi
 	@OUNIT_RUNNER=sequential timeout 600 _build/default/test/equivalence/test_cabol_cir_diff.exe
 	@timeout 180 python3 scripts/test/test_cabol_cir_runtime.py
 	@timeout 150 python3 scripts/test/test_cabol_cir_batch.py
+	@timeout 300 python3 -B scripts/test/test_cir_options.py --oracle "$(CABOL_LEGACY_CLI)"
 	@timeout 60 python3 scripts/test/test_cabol_cir_parity.py --self-test
 	@timeout 600 python3 scripts/test/test_cabol_cir_parity.py --section bench
 	@timeout 420 python3 -B scripts/test/test_cir_profile.py --check-budget --no-attribute
 
-test-cabol-cir-parity: test-cabol-cir ## Compile all CABOL contracts on both routes and compare all registered batteries
+test-cabol-cir-parity: test-cabol-cir ## Compare all CABOL contracts against the archived compiler and compare all registered batteries
 	@timeout 2400 python3 -Bu scripts/test/test_cabol_cir_parity.py --section contracts --require-lowered
 	@timeout 7200 python3 -Bu scripts/test/test_cabol_cir_parity.py --section corpus --require-lowered --require-batteries --max-cir-flat-bytes 16384 --jobs 3
 	@timeout 6600 python3 -Bu scripts/test/test_cir_forestry.py

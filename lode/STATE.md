@@ -12,15 +12,21 @@
 
 ## Open-world integration (2026-12-13)
 
-CABOL defaults to `legacy-cps`. The opt-in `--backend=cardano-ir` route
-shares the IR used by the four sibling frontends. Both routes reach
-`compile_from_cps`. A located `CBL-CIR-FALLBACK` stops compilation without
-retrying on legacy. Unsupported combinations remain outside the sweep,
-including rounded size handlers and SEARCH on non-WORKING-STORAGE tables.
-See [USAGE](../USAGE.md#experimental-cardano-ir-backend) for reproduction.
+CABOL uses Cardano IR for all Cardano CLI commands and language-server
+previews. The shared IR-to-CPS lowering and `compile_from_cps` remain.
+The direct CABOL AST-to-CPS compiler was removed in `579612b60`.
+The old backend selection now stops with `CABOL-BACKEND-RETIRED`.
+For comparison tests, use an independent archived executable from
+`9865d8420`. See [USAGE](../USAGE.md#cabol-compilation-through-cardano-ir).
 
-Both public CLIs emitted O3 UPLC for all 356 contract tests. Cardano IR
-validated those sources and all 155 corpus sources without a fallback.
+The compiler built without the old modules lowered and validated all
+356 contract tests and 155 corpus sources. The migration also covers
+ROUNDED arithmetic, EXIT PERFORM, EXIT PERFORM CYCLE, TEST AFTER VARYING
+and the ledger check policy. The remaining restrictions include SEARCH
+on non-WORKING-STORAGE tables.
+
+### Pre-retirement measurements
+
 The new cases cover selected reference inputs, nested OCCURS, bare
 88-level conditions, SEARCH, PERFORM THRU, size handlers, corresponding
 moves, STRING, UNSTRING and intrinsic calls. The vesting example checks
@@ -60,24 +66,6 @@ The IR backend keeps checked record fields and join values native and
 reuses the current element of indexed traversals. The release audit
 verified that all 34 gated compiler settings leave release artifacts
 and diagnostics unchanged on its fixtures.
-
-### Retiring the CABOL legacy lowering
-
-The migration target is one CABOL frontend through Cardano IR. Keep
-the shared IR-to-CPS lowering and `compile_from_cps`. The parity runner
-and auction profiler accept a separate `--legacy-cabol` executable.
-Revision `9865d8420` provides a reference build before migration.
-
-Both routes compiled 99 additional tracked examples outside the corpus
-and Midnight at O3. Smaller probes based on `size_error_test.cabol`
-exposed remaining differences. The legacy validator accepted a five-trip
-loop that exits after the third addition and a rounded computation of
-5 / 2 that checks for 3. Cardano IR refused `EXIT PERFORM` and
-`COMPUTE ROUNDED`. It also refuses `--unchecked=ledger-context` on the V3
-vesting benchmark. Preserve the existing check policy when migrating.
-In addition to compile, batch and watch, audit direct lowering in
-`cps`, `run`, `blueprint` and the language server before removing the old
-frontend. Recheck artifact hashes and source maps on the new default.
 
 ## Earlier snapshot (2026-08-23)
 

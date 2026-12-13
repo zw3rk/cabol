@@ -50,19 +50,24 @@ neither `-O` nor `--no-optimize` is given. `-O LEVEL` (0, 1, 2, 3) and
 `--no-optimize` (same as `-O0`) are unchanged. The four languages take those
 two options on `compile`, as `cabol` does.
 
-### Experimental Cardano IR backend
+### CABOL compilation through Cardano IR
 
-The default CABOL backend is `legacy-cps`. For `compile`, `batch`, and
-`watch`, select the experimental backend explicitly. For example,
+All Cardano commands and the language server use the same compiler.
+CABOL lowers to Cardano IR, which produces CPS for `compile_from_cps`.
+The `cps` command prints that intermediate program. For example,
 
 ```bash
-cabol compile --backend=cardano-ir -O3 --source-map \
+cabol compile -O3 --source-map \
   comparison/v3-bench/contracts/cabol/vesting.cabol -o vesting.uplc
 ```
 
-An unsupported construct stops compilation with `CBL-CIR-FALLBACK`.
-To use the default backend, compile again with `--backend=legacy-cps`.
-A `CIR-E-*` diagnostic indicates an IR error and needs investigation.
+Remove `--backend=legacy-cps` from scripts. It now fails with
+`CABOL-BACKEND-RETIRED` before compilation. The explicit spelling
+`--backend=cardano-ir` remains valid for compile, batch and watch.
+Unsupported constructs still stop compilation with the diagnostic
+`CBL-CIR-FALLBACK`. The compiler never retries another lowering.
+Check the new script hash, execution budget and source map when
+recompiling an existing deployment.
 
 Run `nix develop -c make test-cabol-cir-features` for focused language
 tests. `make test-cabol-cir` also validates IR for all contract tests and
@@ -70,16 +75,23 @@ corpus sources, checks validity endpoints and batch mode, compares V3
 benchmark verdicts and enforces the auction budget.
 
 `make test-cabol-cir-parity` compiles every source in
-`test/contracts` through both public CLI routes at O3. It also runs every
+`test/contracts` against an archived CLI at O3. It also runs every
 corpus battery at O3 and O1, requiring a battery for each corpus source
 and a maximum of 16,384 Flat bytes per O3 Cardano IR script. A separate check
 exercises CU-229 at a two-leaf root. A compiler fallback fails the target.
 The size limit covers the script alone. The rest of a transaction takes
 additional space.
 
-Run either the compile check or a single battery with
+The Make targets build an independent reference from Git revision
+`9865d8420` under `_build/reference` on first use. Set
+`CABOL_LEGACY_CLI` to an existing reference executable to use it
+instead. A shallow checkout needs that executable or the pinned commit.
+The installed compiler needs neither.
+
+After building the reference, run a compile check or a single battery with
 
 ```bash
+export CABOL_LEGACY_CLI="$PWD/_build/reference/cabol-9865d8420"
 python3 scripts/test/test_cabol_cir_parity.py --section contracts --require-lowered
 python3 scripts/test/test_cabol_cir_parity.py --section corpus \
   --unit CU-154-plutus-apps-use-case-vesting
@@ -100,7 +112,7 @@ separately. Use the intended root when compiling a different deployment.
 To compare a candidate against a saved compiler, use `--legacy-cabol`
 with either the parity runner or the auction profiler. Only the reference
 executable receives `--backend=legacy-cps`. The candidate receives
-`--backend=cardano-ir`. Without the option both routes use the candidate.
+`--backend=cardano-ir`. The scripts require the reference path via this option or the environment.
 The parity JSON records both executable paths and SHA-256 digests.
 
 ```bash
