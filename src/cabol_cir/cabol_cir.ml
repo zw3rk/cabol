@@ -3396,7 +3396,7 @@ let nth_list (sp : IR.span) (list_expr : IR.expr) (idx_expr : IR.expr)
       with_option sp result_ty (IR.EListAt (list_expr, idx_expr, sp)) elem_ty
         msg (fun e -> e)
 
-let list_at_value (sp : IR.span) (base : oval) (idx_expr : IR.expr)
+let list_at_value ~storage (sp : IR.span) (base : oval) (idx_expr : IR.expr)
     (result_ty : IR.ty) (loc : Ast.loc) : IR.expr =
   let elem_ty, list_expr =
     match base.oty with
@@ -3405,6 +3405,13 @@ let list_at_value (sp : IR.span) (base : oval) (idx_expr : IR.expr)
     | _ -> fallback loc "array access on a non-list value"
   in
   match idx_expr with
+  | _ when storage ->
+      (* WORKING-STORAGE elements are constructed here. Only the
+         selected cell needs decoding. Keep the prefix checks below
+         for ledger lists supplied by the transaction. *)
+      let index = IR.EBinop (IR.Sub, idx_expr, IR.EInt (Z.one, sp), sp) in
+      with_option sp result_ty (IR.EListAt (list_expr, index, sp)) elem_ty
+        "CBL-CIR: array index out of range" Fun.id
   | IR.EInt (n, _) when Z.compare n Z.zero >= 0 ->
       nth_list sp list_expr (IR.EInt (Z.sub n Z.one, sp)) elem_ty result_ty
         "CBL-CIR: array index out of range"
@@ -3793,7 +3800,7 @@ let rec operand_value (env : env) (op : operand) (loc : Ast.loc) : oval =
       (match ident_linkage_subs env name idx_exprs loc with
        | Some (v, []) -> v
        | Some (v, rem) -> array_operand env v rem loc
-       | None -> array_operand env (ident_value env name loc) idx_exprs loc)
+       | None -> array_operand ~storage:(Option.is_some (find_ws env.ctx name)) env (ident_value env name loc) idx_exprs loc)
   | OpQualifiedArray (field, record, idxs) ->
       let idx_exprs =
         List.map (fun o -> as_int_value (operand_value env o loc) 0 loc) idxs
@@ -3802,7 +3809,7 @@ let rec operand_value (env : env) (op : operand) (loc : Ast.loc) : oval =
        | Some (v, []) -> v
        | Some (v, rem) -> array_operand env v rem loc
        | None ->
-           array_operand env (qualified_value env field [ record ] loc) idx_exprs loc)
+           array_operand ~storage:(Option.is_some (find_ws env.ctx field)) env (qualified_value env field [ record ] loc) idx_exprs loc)
   | OpLiteral s ->
       { oexpr = IR.EBytes (Bytes.of_string s, sp); oty = IR.TBytes; oscale = 0 }
   | OpInteger n ->
@@ -3815,7 +3822,7 @@ let rec operand_value (env : env) (op : operand) (loc : Ast.loc) : oval =
 (* Projecting a field through OCCURS may consume leading indices.
    All remaining indices use the same lookup, including the current
    element bound by a PERFORM VARYING traversal. *)
-and array_operand (env : env) (base : oval) (idxs : IR.expr list)
+and array_operand ?(storage = false) (env : env) (base : oval) (idxs : IR.expr list)
     (loc : Ast.loc) : oval =
   let sp = sp_of loc in
   match idxs with
@@ -3847,13 +3854,13 @@ and array_operand (env : env) (base : oval) (idxs : IR.expr list)
            | Some (ce, ct, cs) -> { oexpr = ce; oty = ct; oscale = cs }
            | None ->
                let v =
-                 { oexpr = list_at_value sp base idx_expr elem_ty loc;
+                 { oexpr = list_at_value ~storage sp base idx_expr elem_ty loc;
                    oty = elem_ty; oscale = base.oscale }
                in
                env.arr_cache := (k, (v.oexpr, v.oty, v.oscale)) :: !(env.arr_cache);
                v)
        | None ->
-           { oexpr = list_at_value sp base idx_expr elem_ty loc;
+           { oexpr = list_at_value ~storage sp base idx_expr elem_ty loc;
              oty = elem_ty; oscale = base.oscale })
   | _ -> fallback loc "multi-dimensional array access"
 
@@ -5323,8 +5330,15 @@ let array_assign_ss (env : env) (name : string) (idxs : operand list)
                   let new_expr = convert_value elem_ty leaf.wscale v loc in
                   let idx_name = fresh "aidx" and new_name = fresh "aval" in
                   let updated =
-                    list_update sp cur (IR.EVar (idx_name, sp))
-                      (IR.EVar (new_name, sp)) elem_ty n leaf.wty
+                    (* Updating a cell copies the preceding Data cells
+                       verbatim. Encode just the replacement and keep
+                       the element type at the storage boundary. *)
+                    let raw_ty = IR.TList IR.TOpaqueData in
+                    let raw = IR.EUnop (IR.UnListData, encode_data cur leaf.wty sp, sp) in
+                    let cell = encode_data (IR.EVar (new_name, sp)) elem_ty sp in
+                    let changed = list_update sp raw (IR.EVar (idx_name, sp))
+                        cell IR.TOpaqueData n raw_ty in
+                    IR.EUnop (IR.DecodeData leaf.wty, IR.EUnop (IR.ListData, changed, sp), sp)
                   in
                   let body =
                     IR.ELet
