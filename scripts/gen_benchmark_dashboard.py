@@ -46,6 +46,7 @@ WAVE_REF = "4bd2b96d1"
 MINT_REF = "76016699d"
 DECODE_REF = "8efdf9a25"
 SIZE_REF = "058da51c8"
+CALL_REF = "d0cb7ab64"
 EXTERNAL = "comparison/v3-bench/results/wave4e/external.json"
 WAVE_RUNS = [
     ("Unified IR", WAVE_REF, "before"),
@@ -53,6 +54,7 @@ WAVE_RUNS = [
     ("Mint folds", MINT_REF, "after"),
     ("Decoders", DECODE_REF, "after"),
     ("Folds and widths", SIZE_REF, "after"),
+    ("Calls and reductions", CALL_REF, "after"),
 ]
 FAMILY = {"cabol", "adabasic", "pascard", "karda", "cardalog"}
 
@@ -479,7 +481,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <th>Family</th>
             <th class="num">Verdicts</th>
             <th class="num">Flat Bytes</th>
-            <th class="num">Unified IR → Folds and widths</th>
+            <th class="num">Unified IR → Calls and reductions</th>
             <th class="num">1st Accept CPU</th>
             <th class="num">1st Accept Mem</th>
             <th class="num">Est. Fee (lovelace)</th>
