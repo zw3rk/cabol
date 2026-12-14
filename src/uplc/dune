@@ -17,6 +17,7 @@
   span_flatten_stack
   factor_model
   flat_encode
+  literals
   compact
   optimize
   share_post_factor

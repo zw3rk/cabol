@@ -31,3 +31,6 @@ val booleans :
   is_if:(term -> bool) ->
   is_bool:(term -> bool) ->
   term -> term
+
+(** Share invariant builtin prefixes inside the operand's declaring scope. *)
+val sections : term -> term

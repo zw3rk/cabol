@@ -745,3 +745,87 @@ let booleans ~uses ~spine ~is_if ~is_bool term =
          | _ -> map_children (go facts) t)
     | t -> map_children (go facts) t
   in go Env.empty term
+
+(* Partial applications are values only up to (and excluding) saturation.
+   Lift exactly one variable operand of a binary builtin. Its declaring
+   lambda dominates every use, so e.g. a policy comparison can share its
+   invariant prefix across iterations. Never float a projection or decode.
+   Only swap operands for symmetric operations, and only across a value. *)
+let sections term =
+  let module Key = Map.Make (struct type t = name * default_fun let compare = compare end) in
+  let unique = unique_binders term in
+  let reserved = Hashtbl.create 128 in
+  let operand env = function
+    | Var (Name _ as x) when unique x -> Option.map (fun d -> x,d) (Env.find_opt x env)
+    | _ -> None
+  in
+  let choose env op left right =
+    let selected x arg = Some ((x,op),arg) in
+    match op, operand env (view left), operand env (view right) with
+    | (AddInteger | MultiplyInteger | EqualsInteger | EqualsByteString
+       | EqualsString | EqualsData), l, Some (x,dx) ->
+        (match l with Some (y,dy) when dy <= dx -> selected y right
+         | _ -> selected x left)
+    | (AddInteger | MultiplyInteger | EqualsInteger | EqualsByteString
+       | EqualsString | EqualsData | LessThanInteger | LessThanEqualsInteger
+       | SubtractInteger | LessThanByteString | LessThanEqualsByteString),
+      Some (x,_), _ -> selected x right
+    | _ -> None
+  in
+  let traverse occurrence bind =
+    let rec walk depth env t =
+      let go = walk depth env in
+      match t with
+      | Lambda ((Name (_,id) as x), body) ->
+          Hashtbl.replace reserved id ();
+          let body = walk (depth+1) (Env.add x depth env) body in
+          Lambda (x,bind x body)
+      | Var (Name (_,id)) -> Hashtbl.replace reserved id (); t
+      | Apply (f,b) ->
+          let descend () = map_children go t in
+          (match view f with
+           | Apply (op,a) ->
+               (match view op with
+                | Builtin fn ->
+                    (match choose env fn a b with
+                     | Some (key,arg) ->
+                         occurrence key descend (fun v -> Apply (under f (fun _ -> Var v),go arg))
+                     | None -> descend ())
+                | _ -> descend ())
+           | _ -> descend ())
+      | _ -> map_children go t
+    in walk 0 Env.empty term
+  in
+  let counts = ref Key.empty in
+  let count key descend _ =
+    counts := Key.update key (function None -> Some 1 | Some n -> Some (n+1)) !counts;
+    descend ()
+  in
+  ignore (traverse count (fun _ t -> t));
+  let rec fresh () =
+    match fresh_name "section" with
+    | Name (_,i) when Hashtbl.mem reserved i -> fresh ()
+    | x -> x
+  in
+  (* A near use saves 15 bits. The binder and initializer need 35. *)
+  let defs = ref Env.empty in
+  let helpers = Key.filter_map (fun (x,op) n ->
+    if n < 3 then None else
+    let h = fresh () in
+    let prior = Option.value ~default:[] (Env.find_opt x !defs) in
+    defs := Env.add x ((h,op)::prior) !defs;
+    Some h) !counts in
+  if Key.is_empty helpers then term else
+  let replace key descend use =
+    match Key.find_opt key helpers with Some h -> use h | None -> descend ()
+  in
+  let bind x body =
+    match Env.find_opt x !defs with
+    | None -> body
+    | Some ds -> List.fold_left (fun b (h,op) ->
+        Apply (Lambda (h,b), Apply (Builtin op,Var x))) body ds
+  in
+  let result = traverse replace bind in
+  match Flat_encode.term_bits term, Flat_encode.term_bits result with
+  | Some a, Some b when b / 8 < a / 8 -> result
+  | _ -> term

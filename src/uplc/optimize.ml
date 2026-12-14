@@ -16,7 +16,8 @@ let factor_flat_bits = Factor_model.factor_flat_bits
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
     fbprelude, factor, factorfree, pv11case, pv11drop, pv11pair, pv11list,
-    lazycase, choosedata, beta2, totprec, data-roundtrip, postshare, direct, tuple, projections, joins.
+    lazycase, choosedata, beta2, totprec, data-roundtrip, postshare, direct, tuple, projections, joins,
+    closed, constants, sections.
     [factorfree] is not a pass: it only falls the final factoring back
     to exact free-name identity grouping (the pre-round-2 behavior), so
     a disabled run reproduces the old pins exactly.
@@ -6854,6 +6855,10 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
     |> timed ~round:0 "booleans" (gate "pv11case" (gate "lazycase" (guarded
          (Compact.booleans ~uses:count_name_uses ~spine:apply_spine ~is_if:is_ifthenelse_head
             ~is_bool:(is_known_bool_condition [])))))
+    (* Fold before sharing. Factoring a repeated closed call first can
+       leave an adapter inside a loop even after the call disappears. *)
+    |> timed ~round:0 "closed" (gate "closed" (guarded Literals.fold))
+    |> note_uplc_pass "o3-closed"
     |> timed ~round:0 "cse" (gate "cse" (guarded Cse.apply_cse)) (* CSE on the fully reduced term *)
     |> note_uplc_pass "o3-cse"
     |> timed ~round:0 "deadbind-cse" (guarded eliminate_dead_bindings_fixpoint)  (* Clean up after CSE *)
@@ -6871,12 +6876,10 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
   else after_fb)
   |> timed ~round:0 "direct" (gate "direct" (guarded
        (Compact.direct ~is_z:is_z_combinator ~uses:count_name_uses ~subst:uplc_subst_name)))
+  |> note_uplc_pass "o3-direct"
   |> timed ~round:0 "tuple" (gate "tuple" (guarded
        (Compact.prelude ~closed_lambda:(fun t -> NameSet.is_empty (free_name_set t)))))
   |> note_uplc_pass "o3-tuple"
-
-(** O3 with the factoring pass disabled (paired factoring control). *)
-let optimize_o3_without_factor term = optimize_o3_term ~factor:false term
 
 (** Nesting-depth guard (lane 91 r9b, R2-B2): the pinned evaluator
     refuses terms nested past 1024 AST levels. The count covers the
@@ -7096,6 +7099,24 @@ let ensure_encodable_depth ?(allow_outline = false) ?pre_opt term =
       | None -> rescue ()
     else rescue ()
 
+(* Leave the rescue pass its original repeated subtrees. Sharing constants
+   first can hide repetitions from the outliner on large scripts. Check
+   each new binding against the final evaluator nesting limit. *)
+let finish_o3 term =
+  let step name pass t =
+    let run t =
+      let candidate = Cabol_common.Phase_timings.with_pass ~round:0 name (fun () -> pass t) in
+      if candidate == t || depth_fits candidate then candidate else t
+    in
+    gate name run t |> note_uplc_pass ("o3-" ^ name)
+  in
+  term
+  |> step "sections" Compact.sections
+  |> step "constants" Literals.share
+
+(** O3 with the factoring pass disabled (paired factoring control). *)
+let optimize_o3_without_factor term = optimize_o3_term ~factor:false term |> finish_o3
+
 (** Apply optimizations based on level *)
 let optimize_at_level ?(data_roundtrips = false) level term =
   match level with
@@ -7128,3 +7149,4 @@ let optimize_at_level ?(data_roundtrips = false) level term =
       |> gate "size-rescue" (fun t ->
           Cabol_common.Phase_timings.with_pass ~round:0 "size-rescue"
             (fun () -> Size_rescue.shrink ~fits:depth_fits t))
+      |> finish_o3
