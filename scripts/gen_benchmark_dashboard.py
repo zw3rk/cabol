@@ -47,6 +47,7 @@ MINT_REF = "76016699d"
 DECODE_REF = "8efdf9a25"
 SIZE_REF = "058da51c8"
 CALL_REF = "d0cb7ab64"
+REFRESH_REF = "176ae36da"
 EXTERNAL = "comparison/v3-bench/results/wave4e/external.json"
 WAVE_RUNS = [
     ("Unified IR", WAVE_REF, "before"),
@@ -55,6 +56,7 @@ WAVE_RUNS = [
     ("Decoders", DECODE_REF, "after"),
     ("Folds and widths", SIZE_REF, "after"),
     ("Calls and reductions", CALL_REF, "after"),
+    ("New compilers", REFRESH_REF, "after"),
 ]
 FAMILY = {"cabol", "adabasic", "pascard", "karda", "cardalog"}
 
@@ -286,16 +288,18 @@ def collect_data(overlay_path: Path | None = None) -> dict:
             "workloads": summarize_cells(cells),
         })
 
-    external_text = git_show_text(git_resolve(WAVE_REF), EXTERNAL)
-    references = json.loads(external_text)["cells"]
-    if len(references) != 7 * 4:
-        raise ValueError("incomplete recorded ecosystem")
     for level in (1, 3):
         for label, ref, phase in WAVE_RUNS:
             rev = git_resolve(ref)
             path = f"comparison/v3-bench/results/wave4e/{phase}-o{level}.json"
             text = git_show_text(rev, path)
+            external_text = git_show_text(rev, EXTERNAL)
+            external = json.loads(external_text)
+            references = external["cells"]
             result = json.loads(text)
+            if (len(references) != 28 or
+                    external["env"]["pluc_sha256"] != result["env"]["pluc_sha256"]):
+                raise ValueError(f"incomplete or incompatible ecosystem at {rev}")
             family = result["cells"]
             keys = {(c["workload"], c["lang"]) for c in family}
             expected = {(w, l) for w in ("auction", "vesting", "escrow", "minting") for l in FAMILY}
@@ -311,6 +315,7 @@ def collect_data(overlay_path: Path | None = None) -> dict:
             snapshots.append({
                 "label": f"{label} O{level} · canonical TxOut vectors",
                 "level": level, "short": label, "rev_ref": ref, "rev": rev,
+                "refreshed": bool(external["env"].get("refresh")),
                 "external": EXTERNAL, "external_sha256": _sha(external_text),
                 "source": path, "source_sha256": _sha(text), "overlay": snap_overlay,
                 "workloads": summarize_cells([c for c in combined if c["lang"] != "damp"]),
@@ -516,10 +521,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 const DATA = __DASHBOARD_JSON__;
 
 const COMPILER_META = {
-  pebble:   { name: "Pebble 0.6.3",    group: "Ecosystem (TS)",      color: "#39c5cf", ours: false },
+  pebble:   { name: "Pebble 0.7.1",    group: "Ecosystem (TS)",      color: "#39c5cf", ours: false },
   moist:    { name: "Moist (Lean 4)",  group: "Ecosystem (Lean 4)",  color: "#f778ba", ours: false },
   scalus:   { name: "Scalus (Scala 3)",group: "Ecosystem (Scala 3)", color: "#ffa657", ours: false },
-  aiken:    { name: "Aiken 1.1.17",    group: "Ecosystem (Aiken)",   color: "#d29922", ours: false },
+  aiken:    { name: "Aiken 1.1.24",    group: "Ecosystem (Aiken)",   color: "#d29922", ours: false },
   opshin:   { name: "OpShin (Python)", group: "Ecosystem (Python)",  color: "#a371f7", ours: false },
   plinth:   { name: "Plinth (Haskell)",group: "Ecosystem (Haskell)", color: "#8b949e", ours: false },
   plutarch: { name: "Plutarch (eDSL)", group: "Ecosystem (Haskell)", color: "#6e7681", ours: false },
@@ -662,14 +667,17 @@ function renderBenchLineChart() {
     const pts = [];
     snaps.forEach((s, i) => {
       const v = s.workloads[activeWorkload]?.[l]?.[activeMetric];
-      if (typeof v === "number") pts.push([xAt(i), yAt(v), v]);
+      if (typeof v === "number") {
+        const old = {pebble: "Pebble 0.6.3", aiken: "Aiken 1.1.17"};
+        pts.push([xAt(i), yAt(v), v, s.refreshed ? meta.name : (old[l] || meta.name)]);
+      }
     });
     if (pts.length > 1) {
       const d = pts.map((p, idx) => `${idx ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
       svg += `<path d="${d}" fill="none" stroke="${meta.color}" stroke-width="${meta.ours ? 2.6 : 1.9}" stroke-dasharray="${meta.ours ? "" : "5 3"}" opacity="0.92"/>`;
     }
     pts.forEach(p => {
-      svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${meta.ours ? 4.5 : 4}" fill="${meta.color}" stroke="#0d1117" stroke-width="1.5"><title>${meta.name}: ${metricObj.fmt(p[2])}</title></circle>`;
+      svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${meta.ours ? 4.5 : 4}" fill="${meta.color}" stroke="#0d1117" stroke-width="1.5"><title>${p[3]}: ${metricObj.fmt(p[2])}</title></circle>`;
     });
   });
 
@@ -853,14 +861,14 @@ def self_test() -> None:
         assert 0 <= point["union_faithful"] <= point["common_ids"]
         for lang, triple in point["langs"].items():
             assert sum(triple) == point["sources"][lang]["total"], (point["wave"], lang)
-    raw = git_show_text(git_resolve(WAVE_REF), EXTERNAL)
-    reference = summarize_cells(json.loads(raw)["cells"])
     for level in (1, 3):
         runs = [s for s in data["snapshots"] if s.get("level") == level]
         assert [(s["short"], s["rev_ref"]) for s in runs] == [
             (label, ref) for label, ref, _ in WAVE_RUNS
         ], level
         for snap in runs:
+            raw = git_show_text(snap["rev"], EXTERNAL)
+            reference = summarize_cells(json.loads(raw)["cells"])
             assert snap["external_sha256"] == _sha(raw)
             assert len(snap["workloads"]) == 4
             languages = FAMILY | set(reference["auction"])

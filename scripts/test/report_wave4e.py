@@ -345,6 +345,11 @@ def main(argv=None) -> int:
         outputs = {}
         if args.comparison_out:
             external = summarize(args.reference, "external", EXTERNAL_LANGS, evaluator)
+            env = json.loads(args.reference.read_text(encoding="utf-8"))["env"]
+            if env.get("refresh"):
+                sources.append(f"{env['aiken'].split('+')[0]} and Pebble "
+                               f"{env['pebble'].splitlines()[0].split()[-1]} "
+                               f"refreshed from {env['refresh']['base_git_head'][:9]}")
             outputs[args.comparison_out] = render_comparison(after, external, sources)
         if args.out:
             before = {

@@ -2,7 +2,7 @@
 
 CPU and memory are the first accepted scenario for each workload and language. The fee score in lovelace is `round(44 × witness bytes + 0.0000721 × CPU + 0.0577 × memory)`. Both family builds, Pebble and Moist were evaluated on the same canonical TxOut vectors. The two external rows are shared across levels.
 
-The inputs are before O1 before-o1.json, before O3 before-o3.json, after O1 after-o1.json, after O3 after-o3.json, reference external.json. Each language covers 62 scenarios per level across 4 workloads.
+The inputs are before O1 before-o1.json, before O3 before-o3.json, after O1 after-o1.json, after O3 after-o3.json, reference external.json, aiken v1.1.24 and Pebble 0.7.1 refreshed from 161fd983e. Each language covers 62 scenarios per level across 4 workloads.
 
 ## O1 before and after
 
@@ -94,28 +94,28 @@ The inputs are before O1 before-o1.json, before O3 before-o3.json, after O1 afte
 
 | Source | Match | Flat (B) | First CPU | First mem | Fee (lovelace) | First scenario |
 |---|---|---|---|---|---|---|
-| pebble (recorded) | 30/30 | 1,206 | 35,236,434 | 99,384 | 61,603 | A1-first-bid |
+| pebble (recorded) | 30/30 | 1,167 | 34,772,434 | 96,484 | 59,686 | A1-first-bid |
 | moist (recorded) | 30/30 | 2,312 | 30,614,725 | 100,254 | 109,984 | A1-first-bid |
 
 ### vesting (recorded)
 
 | Source | Match | Flat (B) | First CPU | First mem | Fee (lovelace) | First scenario |
 |---|---|---|---|---|---|---|
-| pebble (recorded) | 9/9 | 240 | 8,994,663 | 28,129 | 13,008 | V1-after-deadline-signed |
+| pebble (recorded) | 9/9 | 228 | 8,770,663 | 26,729 | 12,383 | V1-after-deadline-signed |
 | moist (recorded) | 9/9 | 199 | 6,738,343 | 23,474 | 10,772 | V1-after-deadline-signed |
 
 ### escrow (recorded)
 
 | Source | Match | Flat (B) | First CPU | First mem | Fee (lovelace) | First scenario |
 |---|---|---|---|---|---|---|
-| pebble (recorded) | 13/13 | 372 | 11,426,858 | 37,617 | 19,626 | E1-release |
+| pebble (recorded) | 13/13 | 367 | 11,506,858 | 38,117 | 19,441 | E1-release |
 | moist (recorded) | 13/13 | 614 | 13,203,144 | 41,589 | 30,632 | E1-release |
 
 ### minting (recorded)
 
 | Source | Match | Flat (B) | First CPU | First mem | Fee (lovelace) | First scenario |
 |---|---|---|---|---|---|---|
-| pebble (recorded) | 10/10 | 351 | 11,343,468 | 35,721 | 18,587 | M1-mint-one |
+| pebble (recorded) | 10/10 | 342 | 11,247,468 | 35,121 | 18,149 | M1-mint-one |
 | moist (recorded) | 10/10 | 379 | 8,886,386 | 32,425 | 19,452 | M1-mint-one |
 
 ## Matches or improvements against both references
@@ -130,7 +130,7 @@ Each count includes results at or below the lower of Pebble and Moist for the sa
 | O1 after | karda | 0/4 | 0/4 | 0/4 | 0/4 |
 | O1 after | pascard | 0/4 | 0/4 | 0/4 | 0/4 |
 | O3 after | adabasic | 1/4 | 4/4 | 3/4 | 1/4 |
-| O3 after | cabol | 1/4 | 3/4 | 2/4 | 2/4 |
-| O3 after | cardalog | 1/4 | 4/4 | 2/4 | 1/4 |
+| O3 after | cabol | 0/4 | 3/4 | 2/4 | 2/4 |
+| O3 after | cardalog | 0/4 | 4/4 | 2/4 | 1/4 |
 | O3 after | karda | 2/4 | 4/4 | 2/4 | 2/4 |
 | O3 after | pascard | 2/4 | 4/4 | 3/4 | 2/4 |

@@ -11,25 +11,25 @@ Each compiler matched all 62 verdicts. This overview uses O3 for the family. Bol
 | Compiler | Auction | Vesting | Escrow | Minting |
 |---|---:|---:|---:|---:|
 | AdaBasic | 69,053 | 13,030 | 18,142 | 18,735 |
-| Aiken | 96,442 | 14,809 | 37,763 | 17,248 |
+| Aiken | 96,442 | 14,809 | 37,763 | 17,292 |
 | CABOL | 80,868 | 13,999 | 19,232 | 18,081 |
 | CardaLog | 66,951 | 13,030 | 19,869 | 17,960 |
 | Karda | 71,347 | 13,030 | 18,145 | 16,745 |
 | Moist | 109,984 | 10,772 | 30,632 | 19,452 |
 | OpShin | 174,101 | 44,000 | 69,845 | 41,343 |
 | PasCard | 70,591 | 13,030 | **18,080** | 16,605 |
-| Pebble | **61,603** | 13,008 | 19,626 | 18,587 |
+| Pebble | **59,686** | 12,383 | 19,441 | 18,149 |
 | Plinth | 161,314 | 103,432 | 94,166 | 77,079 |
 | Plutarch | 172,200 | 44,100 | 75,909 | 25,981 |
 | Scalus | 93,691 | **9,729** | 64,556 | **12,131** |
 
 ## Rankings by contract
 
-Inputs include after O1 after-o1.json, after O3 after-o3.json, reference external.json.
+Inputs include after O1 after-o1.json, after O3 after-o3.json, reference external.json, aiken v1.1.24 and Pebble 0.7.1 refreshed from 161fd983e.
 
 | Contract | Rank | Level | Compiler | Matched/total | Flat (B) | CPU | Memory | Fee (lovelace) |
 |---|---|---|---|---|---|---|---|---|
-| auction | 1 | external | pebble | 30/30 | 1,206 | 35,236,434 | 99,384 | 61,603 |
+| auction | 1 | external | pebble | 30/30 | 1,167 | 34,772,434 | 96,484 | 59,686 |
 | auction | 2 | O3 | cardalog | 30/30 | 1,356 | 23,618,390 | 92,202 | 66,951 |
 | auction | 3 | O3 | adabasic | 30/30 | 1,420 | 21,632,676 | 82,304 | 69,053 |
 | auction | 4 | O3 | pascard | 30/30 | 1,454 | 21,877,261 | 82,735 | 70,591 |
@@ -48,7 +48,7 @@ Inputs include after O1 after-o1.json, after O3 after-o3.json, reference externa
 | auction | 17 | O1 | cabol | 30/30 | 7,487 | 132,159,032 | 571,758 | 372,211 |
 | vesting | 1 | external | scalus | 9/9 | 181 | 7,232,219 | 18,498 | 9,729 |
 | vesting | 2 | external | moist | 9/9 | 199 | 6,738,343 | 23,474 | 10,772 |
-| vesting | 3 | external | pebble | 9/9 | 240 | 8,994,663 | 28,129 | 13,008 |
+| vesting | 3 | external | pebble | 9/9 | 228 | 8,770,663 | 26,729 | 12,383 |
 | vesting | 4 | O3 | adabasic | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
 | vesting | 5 | O3 | cardalog | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
 | vesting | 6 | O3 | karda | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
@@ -67,7 +67,7 @@ Inputs include after O1 after-o1.json, after O3 after-o3.json, reference externa
 | escrow | 2 | O3 | adabasic | 13/13 | 347 | 7,420,275 | 35,965 | 18,142 |
 | escrow | 3 | O3 | karda | 13/13 | 348 | 7,324,275 | 35,365 | 18,145 |
 | escrow | 4 | O3 | cabol | 13/13 | 368 | 8,966,659 | 36,908 | 19,232 |
-| escrow | 5 | external | pebble | 13/13 | 372 | 11,426,858 | 37,617 | 19,626 |
+| escrow | 5 | external | pebble | 13/13 | 367 | 11,506,858 | 38,117 | 19,441 |
 | escrow | 6 | O3 | cardalog | 13/13 | 385 | 7,693,532 | 36,568 | 19,869 |
 | escrow | 7 | external | moist | 13/13 | 614 | 13,203,144 | 41,589 | 30,632 |
 | escrow | 8 | external | aiken | 13/13 | 732 | 21,541,071 | 64,781 | 37,763 |
@@ -83,10 +83,10 @@ Inputs include after O1 after-o1.json, after O3 after-o3.json, reference externa
 | minting | 1 | external | scalus | 10/10 | 235 | 7,419,451 | 18,715 | 12,131 |
 | minting | 2 | O3 | pascard | 10/10 | 321 | 6,024,087 | 30,903 | 16,605 |
 | minting | 3 | O3 | karda | 10/10 | 321 | 6,399,384 | 32,846 | 16,745 |
-| minting | 4 | external | aiken | 10/10 | 333 | 10,086,305 | 27,813 | 17,248 |
+| minting | 4 | external | aiken | 10/10 | 334 | 10,086,305 | 27,813 | 17,292 |
 | minting | 5 | O3 | cardalog | 10/10 | 345 | 6,852,592 | 35,048 | 17,960 |
 | minting | 6 | O3 | cabol | 10/10 | 353 | 7,237,330 | 30,564 | 18,081 |
-| minting | 7 | external | pebble | 10/10 | 351 | 11,343,468 | 35,721 | 18,587 |
+| minting | 7 | external | pebble | 10/10 | 342 | 11,247,468 | 35,121 | 18,149 |
 | minting | 8 | O3 | adabasic | 10/10 | 368 | 6,226,520 | 31,714 | 18,735 |
 | minting | 9 | external | moist | 10/10 | 379 | 8,886,386 | 32,425 | 19,452 |
 | minting | 10 | external | plutarch | 10/10 | 492 | 16,299,757 | 50,156 | 25,981 |
