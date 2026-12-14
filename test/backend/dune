@@ -335,3 +335,9 @@
  (name reg_pack)
  (modules reg_pack)
  (libraries cabol.backend cabol.uplc cabol.common zarith ounit2))
+
+(test
+ (name reg_effects)
+ (modules cir_test_support reg_effects)
+ (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
+            ounit2 unix zarith))

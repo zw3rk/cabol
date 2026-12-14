@@ -377,12 +377,12 @@ let expr_projects_on x e =
   in
   go false e
 
-let expr_mentions_var x e =
+let expr_observes ~halt x e =
   let rec go shadowed e =
-    if shadowed then false
+    if shadowed && not halt then false
     else
       match e with
-      | IR.EVar (y, _) -> y = x
+      | IR.EVar (y, _) -> not halt && y = x
       | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _
       | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
       | IR.EScriptContext _ | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
@@ -402,7 +402,8 @@ let expr_mentions_var x e =
       | IR.ELet (y, _, b, body, _) ->
           go false b || go (y = x) body
       | IR.ECall (_, args, _) -> List.exists (go false) args
-      | IR.EHalt (a, _) | IR.EUnop (_, a, _) -> go false a
+      | IR.EHalt (a, _) -> halt || go false a
+      | IR.EUnop (_, a, _) -> go false a
       | IR.EBinop (_, a, b, _) -> go false a || go false b
       | IR.ETernop (_, a, b, c, _) -> go false a || go false b || go false c
       | IR.EIf (c, t, f, _) -> go false c || go false t || go false f
@@ -475,6 +476,8 @@ let expr_mentions_var x e =
   in
   go false e
 
+let expr_mentions_var = expr_observes ~halt:false
+let contains_halt = expr_observes ~halt:true ""
 
 (** B8: split-cache fields live on the variable's own [env] entry
     (fourth component), so shadowing [x] automatically replaces its
@@ -7424,7 +7427,7 @@ let source_map_locs_of prog renamed : BI.source_map_locs =
     output_file = prog.IR.prog_name ^ ".uplc";
   }
 
-let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = false) prog =
+let lower_with_locs ?(unit_result = false) ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = false) prog =
   match IR.validate ~allow_self_recursion:(Option.is_some cabol_layout) prog with
   | Error ds -> Error ds
   | Ok () -> (
@@ -7478,7 +7481,9 @@ let lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?(context_free = f
         let uv = fresh cx "u" in
         let body_cps =
           B.letcont sp0 kf [ uv ]
-            (B.halt sp0 (B.unit sp0))
+            (* A proven unit can flow directly through the final
+               continuation, including from a shared tail call. *)
+            (B.halt sp0 (if unit_result then B.var sp0 uv else B.unit sp0))
             (lower_expr cx env0 prog.IR.body kf)
         in
         let core =
@@ -7535,7 +7540,17 @@ let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_l
               language_version = "1";
             }
           in
-          (match lower_with_locs ?debug_labels ?cabol_checks ?cabol_layout ?context_free prog with
+          (* EHalt can escape a helper with an arbitrary value instead
+             of its declared unit. Keep such a program unchanged. *)
+          let lowered, unit_result =
+            if Option.value requested_optimization ~default:config.optimization
+               = Cabol_common.Optimization_level.O3
+               && not (contains_halt prog.IR.body)
+               && not (List.exists (fun f -> contains_halt f.IR.fn_body) prog.IR.fns) then
+              Cardano_ir_effects.specialize ~mentions:expr_mentions_var prog
+            else prog, false
+          in
+          (match lower_with_locs ~unit_result ?debug_labels ?cabol_checks ?cabol_layout ?context_free lowered with
           | Error ds -> Error ds
           | Ok (cps, renamed) ->
               let input : BI.t =
