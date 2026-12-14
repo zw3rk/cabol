@@ -393,8 +393,25 @@ let coins _ =
      amounts [B token, n 3; ada, n 4]; amounts [n 3, n 1];
      amounts [B (Bytes.make 33 'x'), n 1]; amounts [ada, I (Z.shift_left Z.one 127)]]
 
+let encoded_target _ =
+  let pk = Constant (Data (B (Bytes.make 28 'P'))) in
+  let raw = Apply (Builtin UnBData, var 1) in
+  let encoded = Apply (Builtin BData, var 2) in
+  let guard = op EqualsInteger (Apply (Builtin LengthOfByteString, var 2)) (mk_integer 28) in
+  let use d = Case (op EqualsData d pk, [Error; mk_integer 7]) in
+  let test key body = bind 1 key (bind 2 raw (Case (guard, [Error; body]))) in
+  let optimized = both C.projections (Some 7) (test pk (use encoded)) in
+  assert_equal (test pk (use (var 1))) optimized;
+  ignore (both C.projections None (test (Constant (Data (I Z.zero))) (use encoded)));
+  ignore (both C.projections None (test (Constant (Data (B Bytes.empty))) (use encoded)));
+  let shadow = bind 2 (Constant (ByteString Bytes.empty)) (use encoded) in
+  ignore (both C.projections None (test pk shadow));
+  let shadow = bind 1 (Constant (Data (I Z.zero))) (use encoded) in
+  ignore (both C.projections (Some 7) (test pk shadow))
+
 let () = run_test_tt_main ("compact" >::: [
   "dominated" >:: dominated;
+  "encoded target" >:: encoded_target;
   "explicit tag error" >:: explicit_tag_error;
   "boolean folds" >:: bool_folds;
   "curried strict calls" >:: curried;

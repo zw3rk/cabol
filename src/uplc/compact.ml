@@ -372,6 +372,18 @@ let projections term =
          | Builtin op, Var y ->
              (match Env.find_opt y env with
               | Some (Unpacked (fn, x)) when op = fn -> under f (fun _ -> Var x)
+              | _ when op = BData && unique y ->
+                  (* The strict unBData binding still runs. Reuse its
+                     original Data cell, even under a length guard or
+                     inside a signer search. Width facts use the bytes
+                     binder, so consult the dominating Data facts. *)
+                  let original = Env.fold (fun d fact found ->
+                    match fact with
+                    | Unpacked (UnBData, x) when x = y -> Some d
+                    | _ -> found) env None in
+                  (match original with
+                   | Some d -> under f (fun _ -> under a (fun _ -> Var d))
+                   | None -> Apply (f, a))
               | _ -> Apply (f, a))
          | Force op, Apply (un, d) when view un = Builtin UnConstrData ->
              (* The dominating pair match evaluated this very decoder.
