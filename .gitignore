@@ -1,6 +1,7 @@
 # OCaml build artifacts
 _build/
 _build_*/
+_build-*/
 *.cmi
 *.cmo
 *.cmx
@@ -55,19 +56,26 @@ comparison/output/uplc/**/build/
 comparison/output/uplc/**/_build_*/
 comparison/output/uplc/*.log
 comparison/examples/plutarch/dist-newstyle/
-# Local Blaster Lean dependency build caches (never commit; ~2GB of oleans)
+# Local Blaster Lean dependency build caches (never commit; ~203MB of oleans)
 .blaster-lake-cache/
 
 # Python bytecode (was tracked by accident)
 __pycache__/
 *.pyc
 
-# Session scratch / receipts (18GB, kept local; lode/ holds the durable evidence)
+# Session scratch / receipts (33GB, kept local; lode/ holds the durable evidence)
 SCRATCH/
 .scratch/
 .glm-wo/
 /implementer/
 /build/
+
+# Local agent / controller state (never commit)
+.controller/
+.grok/
+.zcode/
+.claude/
+.zcodeignore
 
 # Private live-composition receipts; regenerated from the staged candidate.
 test/family/d123_candidate_install.json
