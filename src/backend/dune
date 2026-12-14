@@ -17,6 +17,7 @@
   v3_cps_rt
   cardano_ir
   cardano_ir_effects
+  cardano_ir_scans
   cardano_ir_lower
   purpose_gate
   eval_reference

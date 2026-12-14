@@ -128,6 +128,7 @@ type ctx = {
   mutable fns : fn_plan list;  (** Pillar 1A helper plan. *)
   mutable rt_asset_qty : bool;  (** [cir_rt_asset_qty] prelude bound *)
   mutable rt_lookup : bool;  (** [cir_rt_lookup_map] prelude bound *)
+  mutable mint_groups : bool;  (** Preserve token maps for policy filters. *)
   mutable mint_fold : bool;  (** All mint consumers can use a fold. *)
   mutable rt_pays : bool;  (** [cir_rt_pays] prelude bound *)
   mutable sink_match_arms : IR.match_arm list option;
@@ -169,6 +170,7 @@ let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spend
     fns = [];
     rt_asset_qty = false;
     rt_lookup = false;
+    mint_groups = false;
     mint_fold = false;
     rt_pays = false;
     sink_match_arms = None;
@@ -1606,6 +1608,7 @@ let fold_uses_index s =
     body (weight 2). Sites are counted in the main body and each
     helper body once (shared bodies are emitted once). *)
 let compute_rt_needs prog =
+  let scoped = ref false and positional = ref false in
   let mint_fold = ref true in
   let asset = ref 0 and lookup = ref 0 and pays = ref 0 in
   let bump r in_loop = r := !r + (if in_loop then 2 else 1) in
@@ -1657,6 +1660,10 @@ let compute_rt_needs prog =
     | IR.EListMem (a, b, _) -> w [ a; b ]
     | IR.EFold (s, _) ->
         (match s.IR.fold_coll with
+         | IR.TxMintFlattened ->
+             (match Cardano_ir_scans.mint_policy ~mentions:expr_mentions_var s with
+              | Some _ -> scoped := true
+              | None -> if fold_uses_index s then positional := true)
          | IR.UserList x -> go in_loop x
          | _ -> ());
         go in_loop s.IR.fold_acc_init;
@@ -1691,7 +1698,7 @@ let compute_rt_needs prog =
   in
   go false prog.IR.body;
   List.iter (fun f -> go false f.IR.fn_body) prog.IR.fns;
-  (!asset >= 2, !lookup >= 2, !pays >= 2, !mint_fold)
+  (!asset >= 2, !lookup >= 2, !pays >= 2, !mint_fold, !scoped && not !positional)
 
 (* ------------------------------------------------------------------ *)
 (* Pillar 1C: per-arm ledger needs, branch sinking, TxInfo fields.    *)
@@ -2875,6 +2882,9 @@ let lower_unop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a k =
                   bind_prim cx sp C.PListData [ B.var sp xs ]
                     (fresh cx "d") (fun d ->
                       B.cont_app sp k [ B.var sp d ]))))
+  | IR.MapData when (match a with IR.EListNil _ -> true | _ -> false) ->
+      bind_prim cx sp C.PMkNilPairData [B.unit sp] (fresh cx "nil")
+        (fun nil -> B.prim sp C.PMapData [B.var sp nil] k)
   | IR.MapData -> lower_map_data lower ltv cx env sp a k
   | IR.UnConstrTag ->
       ltv cx env a (fun av ->
@@ -4030,8 +4040,44 @@ let fold_elem_ty cx env coll =
       | _ -> fail_l (IR.span_of_expr e) "CIR-E-LOWER" "UserList element drift")
   | c -> IR.collection_elem_ty c
 
+(* The strict outer walk has already opened every token map. Test the
+   policy once per nonempty map, then visit its rows only on a hit.
+   Recursing on the tail before applying the step preserves the reverse
+   order of the flattened list, including duplicate keys. *)
+let mint_group_step cx sp policy token qty acc guard body =
+  let entries = fresh cx "entries" and seed = fresh cx "seed" in
+  let self = fresh cx "self" and xs = fresh cx "tokens" in
+  let hd = fresh cx "pair" and tl = fresh cx "rest" in
+  let var = B.var sp in
+  let app f arg = C.TApp (f, [var arg]) in
+  let walk =
+    let module Opt = Cabol_cps.Optimize in
+    let free = Opt.free_vars_cps body in
+    let next = B.let_ sp acc (app (var self) tl) body in
+    let step =
+      if Opt.SSet.mem token free || Opt.SSet.mem qty free then
+        B.case_ sp (var hd) [lam_wrap [token; qty] next]
+      else next
+    in
+    B.case_ sp (var xs) [lam_wrap [hd; tl] step; var seed]
+  in
+  let run = app (fix_app self [xs] walk) entries in
+  let action = match guard with
+    | None -> run
+    | Some test ->
+        test (fun ok -> B.if_ sp (var ok) run (var seed))
+  in
+  lam_wrap [policy; entries; seed] action
+
 let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
     (s : IR.fold_spec) k =
+  let guard, s =
+    if cx.mint_groups && s.IR.fold_coll = IR.TxMintFlattened then
+      match Cardano_ir_scans.mint_policy ~mentions:expr_mentions_var s with
+      | Some (guard, step) -> Some guard, step
+      | None -> None, s
+    else None, s
+  in
   let elem_ty = fold_elem_ty cx env s.IR.fold_coll in
   let shape = elem_shape cx env s.IR.fold_coll in
   with_fold_list lower ltv cx env sp s.IR.fold_coll (fun xs_list ->
@@ -4077,7 +4123,9 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
         :: env
       in
       if cx.mint_fold && s.IR.fold_coll = IR.TxMintFlattened then begin
-        let cells = List.map (fresh cx) [ "policy"; "token"; "quantity" ] in
+        let policy = fresh cx "policy" and token = fresh cx "token"
+        and qty = fresh cx "quantity" in
+        let cells = [policy; token; qty] in
         let envp =
           (s.IR.fold_acc, (s.IR.fold_acc_ty, acc_rep, accv, []))
           :: (s.IR.fold_elem, (elem_ty, elem_rep0, evv, cells))
@@ -4113,7 +4161,10 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
           else step_body
         in
         let step =
-          if not indexed then lam_wrap (cells @ [accv]) step_body else
+          if cx.mint_groups then
+            mint_group_step cx sp policy token qty accv
+              (Option.map (fun p -> ltv cx envp p) guard) step_body
+          else if not indexed then lam_wrap (cells @ [accv]) step_body else
           let state = fresh cx "state" in
           lam_wrap (cells @ [state])
             (B.case_ sp (B.var sp state) [lam_wrap [accv; iv] step_body])
@@ -6493,6 +6544,13 @@ let bind_mint_flat cx sp next =
     let outer_walk =
       walk oxs oacc (fun policy tokens tl ->
           pairs tokens "cir: bad mint inner" (fun entries ->
+              if cx.mint_groups then
+                (* Empty maps have no rows, so even a malformed policy
+                   key must remain unread. Force the map itself as before. *)
+                prepend [var policy; var entries] oacc (fun acc ->
+                    let some = lam_wrap [fresh cx "hd"; fresh cx "tl"] acc in
+                    app outer [var tl; B.case_ sp (var entries) [some; var oacc]])
+              else
               (* Capture the policy once per inner map. Each inner call
                  returns the accumulated fold for the next policy. *)
               let inner_walk =
@@ -7065,6 +7123,12 @@ let rec may_multi_jump cx e =
 
 
 let rec lower_expr cx env e k =
+  let e =
+    if cx.debug_labels then e else
+    Option.value ~default:e
+      (Cardano_ir_scans.reuse_policy ~mentions:expr_mentions_var
+         ~fresh:(fun () -> fresh cx "tokens") e)
+  in
   let sp = IR.span_of_expr e in
   match e with
   | IR.EInt (z, _) -> B.cont_app sp k [ B.integer sp z ]
@@ -7462,8 +7526,9 @@ let lower_with_locs ?(unit_result = false) ?debug_labels ?cabol_checks ?cabol_la
         in
         cx.penv <- env0;
         cx.fns <- analyze_fns cx prog env0;
-        let rt_asset, rt_lookup, rt_pays, mint_fold = compute_rt_needs prog in
+        let rt_asset, rt_lookup, rt_pays, mint_fold, mint_groups = compute_rt_needs prog in
         cx.mint_fold <- mint_fold && not cx.debug_labels;
+        cx.mint_groups <- cx.mint_fold && mint_groups;
         cx.rt_asset_qty <- rt_asset;
         cx.rt_lookup <- rt_lookup;
         cx.rt_pays <- rt_pays;

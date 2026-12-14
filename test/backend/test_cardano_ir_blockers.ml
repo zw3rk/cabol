@@ -626,6 +626,72 @@ let mint_context mint =
     ~sigs:[] ~redeemer:(uC 1 [])
     ~scriptinfo:(uC (SC.script_info_tag SC.Minting) [ uB policy_b ]) ()
 
+let test_policy_groups _ =
+  let entry = eunop (IR.DecodeData mint_entry_ty) (evar "x") in
+  let qty = eproject entry 2 in
+  let own = ebinop IR.Eq (eproject entry 0) (ebytes policy_b) in
+  let step = ebinop IR.Add (ebinop IR.Mul (evar "s") (eint 10)) qty in
+  let fold yes no = fold_int IR.TxMintFlattened (eint 0) (eif own yes no) in
+  let scoped = fold step (evar "s") in
+  let check e n = reqn "result" (ebinop IR.Eq e (eint n)) eunit in
+  let raw = mint_of [policy_b,[token_b,1;token_b,2]; other_policy_b,[token_b,9];
+                     policy_b,[token_b,3;token_b,4]] in
+  List.iter (fun level ->
+    let compile body = compile_text level (mini ~purpose:SC.Minting "scoped" body) in
+    let text = compile (check scoped 4321) in
+    assert_pluc_accept ~label:"reverse order, duplicates, scoped" text (mint_context raw);
+    assert_pluc_reject ~label:"reverse order observed" text (mint_context (List.rev raw));
+    let bad = uB other_policy_b, uM [uI 1, uB token_b] in
+    assert_pluc_accept ~label:"foreign token fields unread" text (mint_context (bad::raw));
+    let strict = fold_int IR.TxMintFlattened (eint 0)
+      (elet "q" IR.TInt qty (eif own step (evar "s"))) in
+    let mixed = compile (reqn "first" (ebinop IR.Eq scoped (eint 4321)) (check strict 4321)) in
+    assert_pluc_reject ~label:"strict foreign quantity in a second fold"
+      mixed (mint_context (bad::raw));
+    let used = fold step (ebinop IR.Add (evar "s") (eint 1)) in
+    assert_pluc_accept ~label:"foreign step changes state"
+      (compile (check used 4421)) (mint_context raw);
+    assert_pluc_reject ~label:"foreign map validated before untaken filter"
+      (compile (eif (ebinop IR.Eq (IR.ETxFee (fresh_sp ())) (eint 1))
+          eunit (check scoped 4321)))
+      (mint_context ((uB other_policy_b,uI 1)::raw)))
+    [O.O1; O.O3]
+
+let test_policy_reuse _ =
+  let count =
+    let lookup = IR.EMapLookup (IR.ETxMintData (fresh_sp ()), evar "p", fresh_sp ()) in
+    let ty = IR.TMap {key = IR.TBytes; value = IR.TInt} in
+    let keys = IR.EMapKeys (evar "tokens", fresh_sp ()) in
+    ematch lookup
+      [{arm_tag=0; binders=["tokens",ty]; arm_body=IR.EListLen (keys,fresh_sp ())};
+       {arm_tag=1; binders=[]; arm_body=eint 0}]
+  in
+  let amount key = IR.EMintQty (evar "p",key,fresh_sp ()) in
+  let check e n = reqn "quantity" (ebinop IR.Eq e (eint n)) eunit in
+  let raw = mint_of [policy_b,[token_b,3;token_b,5]; other_policy_b,[token_b,7];
+                     policy_b,[token_b,9]] in
+  List.iter (fun level ->
+    let compile size rest =
+      compile_text level (mini ~purpose:SC.Minting "reuse"
+        (elet "p" IR.TBytes (ebytes policy_b)
+           (elet "n" IR.TInt count (reqn "count" (ebinop IR.Eq (evar "n") (eint size)) rest))))
+    in
+    let read n = elet "q" IR.TInt (amount (ebytes token_b)) (check (evar "q") n) in
+    let text = compile 2 (read 3) in
+    let bad = uB other_policy_b, uI 1 in
+    assert_pluc_accept ~label:"first policy and first token, foreign maps untouched"
+      text (mint_context (bad::raw@[bad]));
+    assert_pluc_reject ~label:"malformed first own map"
+      text (mint_context ((uB policy_b,uI 1)::raw));
+    assert_pluc_accept ~label:"miss returns zero" (compile 0 (read 0)) (mint_context [bad]);
+    assert_pluc_reject ~label:"strict token expression even on miss"
+      (compile 0 (check (amount (IR.EReject (IR.TBytes,"bad token",fresh_sp ()))) 0))
+      (mint_context []);
+    assert_pluc_accept ~label:"shadowed policy has a fresh lookup"
+      (compile 2 (elet "p" IR.TBytes (ebytes other_policy_b) (read 7)))
+      (mint_context raw))
+    [O.O1; O.O3]
+
 (* The old flattening prepended every entry. An additive test cannot
    distinguish that order from forward traversal, or detect a swapped
    policy and token loop. Include a duplicate key and an empty policy. *)
@@ -918,6 +984,8 @@ let suite =
         "userlist-primitives" >:: test_userlist_primitives;
         "map-fold" >:: test_map_fold;
         "map-lookup" >:: test_map_lookup;
+        "policy-groups" >:: test_policy_groups;
+        "policy-reuse" >:: test_policy_reuse;
         "mint-flattened" >:: test_mint_flattened;
         "mint-fold-order" >:: test_mint_fold_order;
         "map-match-bytes" >:: test_map_match_bytes;
