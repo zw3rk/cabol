@@ -9,6 +9,3 @@ val mint_policy :
 (** Reuse a dominating first-match mint lookup on the same lexical key. *)
 val reuse_policy :
   mentions:(var -> expr -> bool) -> fresh:(unit -> var) -> expr -> expr option
-
-(** Invariant target of an existential signatory fold. *)
-val signer_target : fold_spec -> expr option

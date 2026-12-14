@@ -125,24 +125,3 @@ let reuse_policy ~mentions ~fresh = function
         let count = EListLen (EMapKeys (EVar (cache,m),m),l) in
         ELet (cache, ty, value, ELet (n,TInt,count,rest,sp), at)) (rewrite body)
   | _ -> None
-
-(* Only the existential fold. A different accumulator, an observable
-   index, or a per-row key must continue to use the ordinary fold. *)
-let signer_target s =
-  let local x = x = s.fold_acc || x = s.fold_elem || x = s.fold_index in
-  let test name target =
-    if name <> s.fold_elem then None else
-    match target with
-    | EBytes _ -> Some target
-    | EVar (x,_) | EProject (EVar (x,_),_,_) when not (local x) -> Some target
-    | _ -> None
-  in
-  match s.fold_coll, s.fold_acc_init, s.fold_pred, s.fold_body with
-  | TxSignatories, EBool (false,_), None,
-    EBinop (Or,EVar (a,_),EBinop (Eq,left,right,_),_)
-    when a = s.fold_acc && a <> s.fold_elem && a <> s.fold_index && s.fold_elem <> s.fold_index ->
-      (match left, right with
-       | EVar (x,_), t when x = s.fold_elem -> test x t
-       | t, EVar (x,_) -> test x t
-       | _ -> None)
-  | _ -> None
