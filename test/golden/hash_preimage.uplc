@@ -73,10 +73,10 @@
                                                                                                                     (case cir_tl_54_92 (lam cir_hd_55_93
                                                                                                                       (lam cir_tl_56_94
                                                                                                                         (case cir_tl_56_94 (error) (case [(builtin equalsByteString) [(builtin unBData) cir_hd_53_91] (con bytestring #434c41494d)] (case [(builtin equalsByteString) [(builtin unBData) cir_hd_53_91] (con bytestring #524546554e44)] (error) [(lam cir_n_96_123
-                                                                                                                          (case cir_lo_fin_41 (error) (case [(builtin lessThanInteger) cir_n_96_123 cir_lo_42] (error) [factor_194 Z_162 cir_lst_224_43 cir_hd_28_77])))
+                                                                                                                          (case cir_lo_fin_41 (error) (case [(builtin lessThanInteger) cir_n_96_123 cir_lo_42] (error) [factor_194 Z_162 cir_hd_28_77 cir_lst_224_43])))
                                                                                                                           [(builtin unIData) cir_hd_32_81]]) [(lam cir_bs_137_98
                                                                                                                           [(lam cir_bs_154_100
-                                                                                                                            (case [(builtin equalsByteString) [(builtin sha2_256) cir_bs_137_98] cir_bs_154_100] (error) [factor_194 Z_162 cir_lst_224_43 cir_hd_26_75]))
+                                                                                                                            (case [(builtin equalsByteString) [(builtin sha2_256) cir_bs_137_98] cir_bs_154_100] (error) [factor_194 Z_162 cir_hd_26_75 cir_lst_224_43]))
                                                                                                                             [(builtin unBData) cir_hd_30_79]])
                                                                                                                           [(builtin unBData) cir_hd_55_93]]))))))))))))))))))))))))))))))))))))))
                                                                                 [(builtin unIData) cir_hd_218_56]])
@@ -85,12 +85,12 @@
     (lam rec_198
       [rec_198 rec_198])])
   (lam Z_195
-    (lam cir_lst_224_196
-      (lam cir_hd_28_197
+    (lam cir_hd_28_196
+      (lam cir_lst_224_197
         [(lam cir_bs_112_128
           [Z_195 (lam cir_self_122_136
               (lam cir_lxs_123_137
                 (case cir_lxs_123_137 (lam cir_hd_124_138
                   (lam cir_tl_125_139
-                    (case [(builtin equalsData) cir_hd_124_138 [(builtin bData) cir_bs_112_128]] [cir_self_122_136 cir_self_122_136 cir_tl_125_139] (con unit ())))) (error)))) cir_lst_224_196])
-          [(builtin unBData) cir_hd_28_197]])))])
+                    (case [(builtin equalsData) cir_hd_124_138 cir_hd_28_196] [cir_self_122_136 cir_self_122_136 cir_tl_125_139] (con unit ())))) (error)))) cir_lst_224_197])
+          [(builtin unBData) cir_hd_28_196]])))])

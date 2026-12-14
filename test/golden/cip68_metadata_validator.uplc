@@ -50,7 +50,7 @@
                                                                                                 (lam cir_lxs_53_119
                                                                                                   (case cir_lxs_53_119 (lam cir_hd_54_120
                                                                                                     (lam cir_tl_55_121
-                                                                                                      (case [(builtin equalsData) cir_hd_54_120 [(builtin bData) cir_bs_42_110]] [cir_self_52_118 cir_self_52_118 cir_tl_55_121] (case cir_lst_160_36 (lam cir_hd_71_79
+                                                                                                      (case [(builtin equalsData) cir_hd_54_120 cir_hd_26_69] [cir_self_52_118 cir_self_52_118 cir_tl_55_121] (case cir_lst_160_36 (lam cir_hd_71_79
                                                                                                         (lam cir_tl_72_80
                                                                                                           (case [(builtin unConstrData) cir_hd_71_79] (lam pv11_pair_a_128
                                                                                                             (lam pv11_pair_b_129

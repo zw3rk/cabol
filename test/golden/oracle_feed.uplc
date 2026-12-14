@@ -95,12 +95,12 @@
                                                                                                                                                                                             (case pv11_pair_a_215 (error) (case pv11_pair_b_216 (lam cir_hd_350_179
                                                                                                                                                                                               (lam cir_tl_351_180
                                                                                                                                                                                                 (case cir_tl_351_180 (error) [(lam cir_bs_352_181
-                                                                                                                                                                                                  (case [(builtin equalsInteger) [(builtin lengthOfByteString) cir_bs_352_181] (con integer 32)] (error) (case [(builtin equalsData) [(builtin bData) cir_bs_352_181] [factor_251 cir_n_106_87 cir_n_140_92 cir_n_147_93]] (error) (con unit ()))))
+                                                                                                                                                                                                  (case [(builtin equalsInteger) [(builtin lengthOfByteString) cir_bs_352_181] (con integer 32)] (error) [factor_251 cir_hd_350_179 cir_n_106_87 cir_n_140_92 cir_n_147_93]))
                                                                                                                                                                                                   [(builtin unBData) cir_hd_350_179]])))))))) (case cir_pair_317_132 (lam pv11_pair_a_219
                                                                                                                                                                                           (lam pv11_pair_b_220
                                                                                                                                                                                             (case pv11_pair_a_219 (error) (error) (case pv11_pair_b_220 (lam cir_hd_420_152
                                                                                                                                                                                               (lam cir_tl_421_153
-                                                                                                                                                                                                (case cir_tl_421_153 (error) (case [(builtin equalsData) cir_hd_420_152 [factor_251 cir_n_106_87 cir_n_140_92 cir_n_147_93]] (error) (con unit ()))))))))))))
+                                                                                                                                                                                                (case cir_tl_421_153 (error) [factor_251 cir_hd_420_152 cir_n_106_87 cir_n_140_92 cir_n_147_93]))))))))))
                                                                                                                                                                                         [(builtin unConstrData) cir_hd_312_128]]))))))))))))))))))) (error))))))))))))))))))))))))))))))))))))))))) (error))))
                                                                                                                   [(builtin verifyEd25519Signature) (con bytestring #4142434445464748494a4b4c4d4e4f505152535455565758595a303132333435) [(builtin sha2_256) [(builtin appendByteString) [(builtin appendByteString) [cse_0_249 cir_n_106_87] [cse_0_249 cir_n_140_92]] [cse_0_249 cir_n_147_93]]] [(builtin unBData) cir_hd_59_85]]])
                                                                                                                 [(builtin unIData) cir_hd_57_83]])
@@ -112,8 +112,9 @@
                                 [(builtin unListData) cir_tx_2_31]])
                               [(force (builtin headList)) [(force (builtin tailList)) [(force (builtin tailList)) pv11_pair_b_246]]]])))))))))))))))))))))
       [(builtin integerToByteString) (con bool True) (con integer 8)]])
-    (lam cir_n_106_252
-      (lam cir_n_140_253
-        (lam cir_n_147_254
-          [(builtin constrData) (con integer 0) [f_mkCons_250 [(builtin iData) cir_n_106_252] [f_mkCons_250 [(builtin iData) cir_n_140_253] [f_mkCons_250 [(builtin iData) cir_n_147_254] (con (list data) [])]]]])))])
+    (lam cir_hd_350_252
+      (lam cir_n_106_253
+        (lam cir_n_140_254
+          (lam cir_n_147_255
+            (case [(builtin equalsData) cir_hd_350_252 [(builtin constrData) (con integer 0) [f_mkCons_250 [(builtin iData) cir_n_106_253] [f_mkCons_250 [(builtin iData) cir_n_140_254] [f_mkCons_250 [(builtin iData) cir_n_147_255] (con (list data) [])]]]]] (error) (con unit ()))))))])
   (force (builtin mkCons))])
