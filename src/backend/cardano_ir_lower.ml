@@ -4069,6 +4069,50 @@ let mint_group_step cx sp policy token qty acc guard body =
   in
   lam_wrap [policy; entries; seed] action
 
+(* List membership over a strict fold must validate even the tail
+   after a successful match. The kind check dispatches a malformed
+   cell to the original faulting decoder. A plain equalsData miss
+   cannot distinguish such a cell from another signing key. *)
+let signer_fold (ltv : ltv_fn) cx env sp target k =
+  let xs = "cir_signatories" in
+  let var = B.var sp in
+  let self = fresh cx "self" and rest = fresh cx "sigs" in
+  let acc = fresh cx "found" and hd = fresh cx "signer" and tl = fresh cx "tl" in
+  let run k key =
+    let yes = B.bool sp true and no = B.bool sp false in
+    let next value = C.TApp (C.TVar self, [var tl; value]) in
+    let checked =
+      bind_prim cx sp C.PChooseData [var hd; no; no; no; no; yes; no]
+        (fresh cx "bytes") (fun bytes ->
+          B.if_ sp (var bytes)
+            (B.if_ sp (var acc) (next yes)
+               (bind_prim cx sp C.PEqualsData [var hd; var key] (fresh cx "eq")
+                  (fun eq -> next (var eq))))
+            (bind_prim cx sp C.PUnBData [var hd] (fresh cx "bad")
+               (fun _ -> cerr cx sp "cir: bad signer")))
+    in
+    let walk = B.case_ sp (var rest)
+        [lam_wrap [hd;tl] checked; B.cont_app sp k [var acc]] in
+    let loop = fresh cx "loop" in
+    B.let_ sp loop (fix_app self [rest;acc] walk)
+      (C.TApp (C.TVar loop,[var xs; no]))
+  in
+  let scan k () =
+    ltv cx env target (fun key ->
+      bind_prim cx (IR.span_of_expr target) C.PBData [var key] (fresh cx "pkh") (run k))
+  in
+  match target with
+  | IR.EProject _ ->
+      (* A partial key must stay after the first byte-kind check and
+         must never be demanded for the empty list. *)
+      let first = fresh cx "head" in
+      join cx sp k (fun k ->
+        B.case_ sp (var xs)
+          [lam_wrap [first;fresh cx "tail"]
+             (probe_kind cx sp (var first) C.PUnBData 4 "cir: bad signer" (scan k));
+           B.cont_app sp k [B.bool sp false]])
+  | _ -> scan k ()
+
 let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
     (s : IR.fold_spec) k =
   let guard, s =
@@ -7301,7 +7345,12 @@ let rec lower_expr cx env e k =
       lower_txout_proj lower_expr lower_to_var cx env sp p t k
   | IR.ETxInProj (p, t, _) ->
       lower_txin_proj lower_expr lower_to_var cx env sp p t k
-  | IR.EFold (s, _) -> lower_fold lower_expr lower_to_var cx env sp s k
+  | IR.EFold (s, _) ->
+      (match Cardano_ir_scans.signer_target s with
+       | Some target when not cx.debug_labels &&
+            IR.is_bytes_like (tyof cx env target) ->
+           signer_fold lower_to_var cx env sp target k
+       | _ -> lower_fold lower_expr lower_to_var cx env sp s k)
   | IR.EFindUnique (s, _) ->
       lower_find_unique lower_expr lower_to_var cx env sp s k
   | IR.EMapLookup (m, key, _) ->

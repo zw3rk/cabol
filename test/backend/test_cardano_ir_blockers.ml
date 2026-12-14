@@ -324,6 +324,39 @@ let param_prog =
   mini ~params:[ ("owner", IR.THash28) ] ~fns:[ h_signed_by ] "param-owner"
     (reqn "owner-signed" (ecall "signedBy" [ evar "owner" ]) eunit)
 
+let test_strict_signers _ =
+  let hash = IR.TRecord {name="Signer"; constr_tag=0; arity=IR.Exact_arity;
+                         fields=["target",IR.THash28]} in
+  let member = match h_signed_by.IR.fn_body with
+    | IR.EFold (s,at) ->
+        let eq = ebinop IR.Eq (eproject (evar "d") 0) (evar "sg") in
+        IR.EFold ({s with fold_body = ebinop IR.Or (evar "f") eq},at)
+    | _ -> assert false in
+  let program test =
+    mini "signers" (elet "d" hash (IR.ERedeemer (hash,fresh_sp ()))
+      (reqn "signer result" test eunit))
+  in
+  let context key cells : U.data =
+    match bare ~redeemer:(uC 0 [uB key]) () with
+    | U.Constr (tag, [U.Constr (t,fields);r;info]) ->
+        let fields = List.mapi (fun i v -> if i = 8 then uL cells else v) fields in
+        U.Constr (tag,[U.Constr (t,fields);r;info])
+    | _ -> assert false
+  in
+  List.iter (fun level ->
+    let text = compile_text level (program member) in
+    let key = uB owner_b and other = uB intruder_b in
+    assert_pluc_accept ~label:"key after a miss" text (context owner_b [other;key]);
+    assert_pluc_accept ~label:"key before a miss" text (context owner_b [key;other]);
+    assert_pluc_reject ~label:"non-byte signer before hit" text (context owner_b [uI 0;key]);
+    assert_pluc_reject ~label:"non-byte signer after hit" text (context owner_b [key;uI 0]);
+    let short = Bytes.make 27 'a' in
+    assert_pluc_reject ~label:"FAM-2 short target" text (context short [uB short]);
+    let absent = compile_text level (program (eunop IR.Not member)) in
+    assert_pluc_accept ~label:"empty list does not force target projection" absent
+      (context short []))
+    [O.O1;O.O3]
+
 let test_script_params _ =
   let module BA = Cabol_backend.Backend_artifacts in
   let params = [ ("owner", uB owner_b) ] in
@@ -981,6 +1014,7 @@ let suite =
         "shadowing" >:: test_shadowing;
         "reserved-names" >:: test_reserved_names;
         "script-params" >:: test_script_params;
+        "strict-signers" >:: test_strict_signers;
         "userlist-primitives" >:: test_userlist_primitives;
         "map-fold" >:: test_map_fold;
         "map-lookup" >:: test_map_lookup;
