@@ -393,6 +393,14 @@ let coins _ =
      amounts [B token, n 3; ada, n 4]; amounts [n 3, n 1];
      amounts [B (Bytes.make 33 'x'), n 1]; amounts [ada, I (Z.shift_left Z.one 127)]]
 
+let captured_key _ =
+  let key = Apply (Builtin BData, var 1) in
+  let test k = op EqualsData k (var 3) in
+  let loop = lam 1 (bind 2 key (lam 3 (test (var 2)))) in
+  assert_equal loop (O.beta_reduce loop);
+  let once = lam 1 (lam 3 (bind 2 key (test (var 2)))) in
+  assert_equal (lam 1 (lam 3 (test key))) (O.beta_reduce once)
+
 let encoded_target _ =
   let pk = Constant (Data (B (Bytes.make 28 'P'))) in
   let raw = Apply (Builtin UnBData, var 1) in
@@ -412,6 +420,7 @@ let encoded_target _ =
 let () = run_test_tt_main ("compact" >::: [
   "dominated" >:: dominated;
   "encoded target" >:: encoded_target;
+  "captured byte key" >:: captured_key;
   "explicit tag error" >:: explicit_tag_error;
   "boolean folds" >:: bool_folds;
   "curried strict calls" >:: curried;

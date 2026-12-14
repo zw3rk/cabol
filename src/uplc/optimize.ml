@@ -466,8 +466,39 @@ let rec term_weight = function
 let is_inline_profitable ~weight:w ~uses:n =
   2 + w > n * (w - 1)
 
+(* A single comparison in a lambda may execute once per list element.
+   Keep a previously evaluated byte key outside that closure. This only
+   declines substitution, so it never moves a decoder past a guard. *)
+let captured_data_key name arg body =
+  let rec search captured t =
+    let sub = search captured in
+    match view t with
+    | Lambda (v,b) -> v <> name && search true b
+    | Apply (f,x) ->
+        (captured && (match view f with
+          | Apply (op,a) when view op = Builtin EqualsData ->
+              view a = Var name || view x = Var name
+          | _ -> false)) || sub f || sub x
+    | Delay b | Force b -> sub b
+    | Case (v,bs) -> sub v || List.exists sub bs
+    | Constr (_,xs) -> List.exists sub xs
+    | _ -> false
+  in
+  match view arg with
+  | Apply (op,x) when view op = Builtin BData ->
+      (match view x with Var _ -> search false body | _ -> false)
+  | Apply (op,x) when view op = Builtin UnBData ->
+      (* Keep the original cell visible to Compact.projections. *)
+      (match view x, view body with
+       | Var _, Apply (_,key) ->
+           (match view key with
+            | Apply (wrap,v) -> view wrap = Builtin BData && view v = Var name
+            | _ -> false)
+       | _ -> false)
+  | _ -> false
+
 (** Beta reduction for UPLC — single-pass, safe.
-    Inlines single-use bindings unconditionally, and multi-use total
+    Keeps captured Data keys, inlines other single uses and multi-use total
     bindings when the argument is small enough that duplication costs
     less than the let-binding overhead. Multi-use non-total bindings stay
     shared, even when duplication is byte-cheaper, because duplicating
@@ -591,9 +622,8 @@ let rec beta_reduce_mapped uses_map dirty = function
            is byte-cheaper — duplicating partial decoders expands
            Blaster's proof-preparation workload. *)
         let multi_ok = uses = 1 || arg_is_total in
-        (* Profitability is settled: single-use always pays; multi-use
-           passed the exact capped-weight check above. *)
-        if multi_ok && strictness_ok && subst_name_is_safe name arg' body'
+        if multi_ok && strictness_ok && not (captured_data_key name arg' body')
+           && subst_name_is_safe name arg' body'
         then (
           (* Inline: either single use or small enough arg that
              duplication is cheaper than the let-binding overhead.
@@ -6042,7 +6072,8 @@ let beta_inline_verdict y b arg =
   let strictness_ok = arg_is_total || occurs_strict_name y b in
   if uses >= 1 && strictness_ok && subst_name_is_safe y arg b then
     let w = term_weight arg in
-    if uses = 1 || (arg_is_total && is_inline_profitable ~weight:w ~uses) then
+    if not (captured_data_key y arg b)
+       && (uses = 1 || (arg_is_total && is_inline_profitable ~weight:w ~uses)) then
       `Inline
     else `Keep_unprofitable
   else `Keep_gated
@@ -6637,6 +6668,7 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
             let multi_ok = uses = 1 || arg_is_total in
             if
               multi_ok && strictness_ok
+              && not (captured_data_key name arg body)
               && subst_name_is_safe name arg body
             then (
               if uses = 1 then (
