@@ -125,3 +125,37 @@ let reuse_policy ~mentions ~fresh = function
         let count = EListLen (EMapKeys (EVar (cache,m),m),l) in
         ELet (cache, ty, value, ELet (n,TInt,count,rest,sp), at)) (rewrite body)
   | _ -> None
+
+(* Only the existential fold. A different accumulator, an observable
+   index, or a per-row key must continue to use the ordinary fold. *)
+let signer_target ~mentions s =
+  let local x = x = s.fold_acc || x = s.fold_elem || x = s.fold_index in
+  let invariant r =
+    not (mentions s.fold_acc r || mentions s.fold_elem r
+         || mentions s.fold_index r)
+  in
+  let test name target =
+    if name <> s.fold_elem then None else
+    match target with
+    | EBytes _ -> Some target
+    | EVar (x,_) when not (local x) -> Some target
+    | EProject (r,_,_) when invariant r -> Some target
+    | _ -> None
+  in
+  let eq_target = function
+    | EVar (x,_), t when x = s.fold_elem -> test x t
+    | t, EVar (x,_) -> test x t
+    | _ -> None
+  in
+  let is_acc = function EVar (a,_) -> a = s.fold_acc | _ -> false in
+  let is_eq = function
+    | EBinop (Eq, left, right, _) -> Some (left, right)
+    | _ -> None in
+  match s.fold_coll, s.fold_acc_init, s.fold_pred, s.fold_body with
+  | TxSignatories, EBool (false,_), None, EBinop (Or, a, b, _)
+    when s.fold_acc <> s.fold_elem && s.fold_acc <> s.fold_index
+         && s.fold_elem <> s.fold_index ->
+      if is_acc a then Option.bind (is_eq b) eq_target
+      else if is_acc b then Option.bind (is_eq a) eq_target
+      else None
+  | _ -> None

@@ -324,6 +324,80 @@ let param_prog =
   mini ~params:[ ("owner", IR.THash28) ] ~fns:[ h_signed_by ] "param-owner"
     (reqn "owner-signed" (ecall "signedBy" [ evar "owner" ]) eunit)
 
+(** Step 2c: the [--unchecked]-only short-circuiting [equalsData] signatory
+    fast path. Checked mode keeps the strict full-list [unBData] fold, so a
+    malformed cell after a hit still traps; with [field-kinds] (or
+    [ledger-context]) off, the first [equalsData] hit returns [true] without
+    touching the tail. Both target shapes are pinned: a datum projection
+    (already a [BData] cell) and a compile-time byte constant. *)
+let test_unchecked_signers _ =
+  let module CP = Cabol_common.Check_policy in
+  let hash = IR.TRecord {name="Signer"; constr_tag=0; arity=IR.Exact_arity;
+                         fields=["target",IR.THash28]} in
+  let member target = match h_signed_by.IR.fn_body with
+    | IR.EFold (s,at) ->
+        let eq = ebinop IR.Eq (evar "sg") target in
+        IR.EFold ({s with fold_body = ebinop IR.Or (evar "f") eq},at)
+    | _ -> assert false in
+  let program test =
+    mini "signers" (elet "d" hash (IR.ERedeemer (hash,fresh_sp ()))
+      (reqn "signer result" test eunit))
+  in
+  let context key cells : U.data =
+    match bare ~redeemer:(uC 0 [uB key]) () with
+    | U.Constr (tag, [U.Constr (t,fields);r;info]) ->
+        let fields = List.mapi (fun i v -> if i = 8 then uL cells else v) fields in
+        U.Constr (tag,[U.Constr (t,fields);r;info])
+    | _ -> assert false
+  in
+  let off klass =
+    CP.merge ~cli:{CP.empty_cli with CP.unchecked=[klass]} ~source:[]
+  in
+  let proj = program (member (eproject (evar "d") 0)) in
+  let const = program (member (ebytes owner_b)) in
+  let key = uB owner_b and other = uB intruder_b in
+  List.iter (fun level ->
+    (* Default checked mode: strict [unBData] fold over the whole list. *)
+    let checked = compile_text level proj in
+    assert_bool "checked uses equalsByteString"
+      (includes checked "equalsByteString");
+    assert_pluc_accept ~label:"checked: hit after miss"
+      checked (context owner_b [other;key]);
+    assert_pluc_reject ~label:"checked: malformed tail after hit traps"
+      checked (context owner_b [key;uI 99]);
+    assert_pluc_reject ~label:"checked: clean miss rejects"
+      checked (context owner_b [other]);
+    (* Explicit all-on policy is still checked mode for this fold. *)
+    let all_on = compile_text ~cabol_checks:CP.all_on level proj in
+    assert_pluc_reject ~label:"all-on: malformed tail after hit traps"
+      all_on (context owner_b [key;uI 99]);
+    List.iter (fun (label, policy) ->
+      let text = compile_text ~cabol_checks:policy level proj in
+      assert_bool (label ^ ": unchecked uses equalsData")
+        (includes text "equalsData");
+      assert_pluc_accept ~label:(label ^ ": hit before malformed tail")
+        text (context owner_b [key;uI 99]);
+      assert_pluc_accept ~label:(label ^ ": hit after miss")
+        text (context owner_b [other;key]);
+      assert_pluc_reject ~label:(label ^ ": clean miss rejects")
+        text (context owner_b [other]))
+      [ ("field-kinds off", off CP.Field_kinds);
+        ("ledger-context off", off CP.Ledger_context) ])
+    [O.O1;O.O3];
+  (* Compile-time byte-constant target: same checked/unchecked split. *)
+  let const_checked = compile_text O.O3 const in
+  assert_pluc_reject ~label:"const checked: malformed tail traps"
+    const_checked (context owner_b [key;uI 99]);
+  let const_unchecked =
+    compile_text ~cabol_checks:(off CP.Field_kinds) O.O3 const
+  in
+  assert_bool "const unchecked uses equalsData"
+    (includes const_unchecked "equalsData");
+  assert_pluc_accept ~label:"const unchecked: hit before malformed tail"
+    const_unchecked (context owner_b [key;uI 99]);
+  assert_pluc_reject ~label:"const unchecked: clean miss rejects"
+    const_unchecked (context owner_b [other])
+
 let test_script_params _ =
   let module BA = Cabol_backend.Backend_artifacts in
   let params = [ ("owner", uB owner_b) ] in
@@ -981,6 +1055,7 @@ let suite =
         "shadowing" >:: test_shadowing;
         "reserved-names" >:: test_reserved_names;
         "script-params" >:: test_script_params;
+        "unchecked-signers" >:: test_unchecked_signers;
         "userlist-primitives" >:: test_userlist_primitives;
         "map-fold" >:: test_map_fold;
         "map-lookup" >:: test_map_lookup;

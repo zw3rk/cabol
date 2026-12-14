@@ -130,6 +130,10 @@ type ctx = {
   mutable rt_lookup : bool;  (** [cir_rt_lookup_map] prelude bound *)
   mutable mint_groups : bool;  (** Preserve token maps for policy filters. *)
   mutable mint_fold : bool;  (** All mint consumers can use a fold. *)
+  unchecked_signers : bool;
+      (** [field_kinds] or [ledger_context] checking is off: existential
+          signatory folds may short-circuit on [equalsData] (Step 2c).
+          [false] in the default strictly-checked build. *)
   mutable rt_pays : bool;  (** [cir_rt_pays] prelude bound *)
   mutable sink_match_arms : IR.match_arm list option;
       (** Pillar 1C: top-level [EMatchVariant] arms receiving sunk binds. *)
@@ -153,7 +157,7 @@ type ctx = {
           (cycle guard; newest first). *)
 }
 
-let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spending_datum prog =
+let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spending_datum ~unchecked_signers prog =
   {
     prog;
     counter = 0;
@@ -172,6 +176,7 @@ let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spend
     rt_lookup = false;
     mint_groups = false;
     mint_fold = false;
+    unchecked_signers;
     rt_pays = false;
     sink_match_arms = None;
     sink_dispatch_arms = None;
@@ -4069,6 +4074,61 @@ let mint_group_step cx sp policy token qty acc guard body =
   in
   lam_wrap [policy; entries; seed] action
 
+(* Step 2c [--unchecked]-only signatory fast path. The first
+   [equalsData hd target] hit returns [true] at once: no [chooseData]
+   guard and no scan of the remaining cells, so a malformed tail cell
+   after a hit is never observed. Checked mode never reaches here (see
+   [cx.unchecked_signers]) and keeps the strict [unBData] fold. The
+   target [Data] cell reuses an already-decoded [BData] cell directly
+   when one is available; otherwise one [BData] wrap is paid up front
+   (compact reuses the dominating cell for decoded projections). *)
+let signer_fold_unchecked (ltv : ltv_fn) cx env sp target k =
+  let xs = "cir_signatories" in
+  let var = B.var sp in
+  let self = fresh cx "self" and rest = fresh cx "sigs" in
+  let hd = fresh cx "signer" and tl = fresh cx "tl" in
+  let loop_with k target_data =
+    let step =
+      bind_prim cx sp C.PEqualsData [var hd; target_data] (fresh cx "eq")
+        (fun eq ->
+          B.if_ sp (var eq)
+            (B.cont_app sp k [B.bool sp true])
+            (C.TApp (C.TVar self, [var tl])))
+    in
+    let walk = B.case_ sp (var rest)
+        [lam_wrap [hd;tl] step; B.cont_app sp k [B.bool sp false]] in
+    let loop = fresh cx "loop" in
+    B.let_ sp loop (fix_app self [rest] walk)
+      (C.TApp (C.TVar loop,[var xs]))
+  in
+  let force_with_bdata k =
+    ltv cx env target (fun key ->
+      bind_prim cx (IR.span_of_expr target) C.PBData [var key]
+        (fresh cx "pkh") (fun pkh -> loop_with k (var pkh)))
+  in
+  (* A partial key must stay after the first cell exists and must
+     never be demanded for the empty list. *)
+  let peek_then_force k =
+    join cx sp k (fun jk ->
+      B.case_ sp (var xs)
+        [lam_wrap [fresh cx "head"; fresh cx "tail"] (force_with_bdata jk);
+         B.cont_app sp jk [B.bool sp false]])
+  in
+  match target with
+  | IR.EBytes _ -> force_with_bdata k
+  | IR.EProject (IR.EVar (x,_), i, _) -> (
+      match List.assoc_opt x env with
+      | Some (_, Rep_data, _, _) -> (
+          match split_field env x i with
+          | Some cell -> loop_with k (var cell)
+          | None -> peek_then_force k)
+      | _ -> peek_then_force k)
+  | IR.EVar (x,_) -> (
+      match List.assoc_opt x env with
+      | Some (_, Rep_data, cv, _) -> loop_with k (var cv)
+      | _ -> force_with_bdata k)
+  | _ -> peek_then_force k
+
 let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
     (s : IR.fold_spec) k =
   let guard, s =
@@ -7301,7 +7361,19 @@ let rec lower_expr cx env e k =
       lower_txout_proj lower_expr lower_to_var cx env sp p t k
   | IR.ETxInProj (p, t, _) ->
       lower_txin_proj lower_expr lower_to_var cx env sp p t k
-  | IR.EFold (s, _) -> lower_fold lower_expr lower_to_var cx env sp s k
+  | IR.EFold (s, _) ->
+      (match
+         if cx.unchecked_signers && not cx.debug_labels then
+           match Cardano_ir_scans.signer_target
+                   ~mentions:expr_mentions_var s with
+           | Some target when IR.is_bytes_like (tyof cx env target) ->
+               Some target
+           | _ -> None
+         else None
+       with
+       | Some target ->
+           signer_fold_unchecked lower_to_var cx env sp target k
+       | None -> lower_fold lower_expr lower_to_var cx env sp s k)
   | IR.EFindUnique (s, _) ->
       lower_find_unique lower_expr lower_to_var cx env sp s k
   | IR.EMapLookup (m, key, _) ->
@@ -7505,8 +7577,14 @@ let lower_with_locs ?(unit_result = false) ?debug_labels ?cabol_checks ?cabol_la
           Option.fold ~none:false ~some:(fun (p : Checks.t) ->
             p.ledger_context && p.scriptinfo_payload && p.purpose && p.purpose_tag)
             cabol_checks in
+        (* Step 2c gate: only an explicit unchecked policy (field-kinds
+           or ledger-context off) may unlock the signer fast path. The
+           default [None] build and an all-on policy stay checked. *)
+        let unchecked_signers = match cabol_checks with
+          | Some (p : Checks.t) -> not p.field_kinds || not p.ledger_context
+          | None -> false in
         let cx = mk_ctx ?debug_labels ~compact_guards ~guard_unwraps
-            ~checked_spending_datum prog in
+            ~checked_spending_datum ~unchecked_signers prog in
         let nd = compute_needs prog in
         let sp0 : D.loc =
           {

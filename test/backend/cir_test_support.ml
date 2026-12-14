@@ -172,11 +172,11 @@ let spent_input =
 let diag_text ds = String.concat "; " (List.map D.to_string ds)
 
 (** Compile [prog]; returns the outcome and the artifacts. *)
-let compile_outcome ?params ?debug_labels level prog =
+let compile_outcome ?params ?debug_labels ?cabol_checks level prog =
   let cfg = BC.default () in
   match
-    Lower.compile ~requested_optimization:level ?params ?debug_labels cfg
-      prog
+    Lower.compile ~requested_optimization:level ?params ?debug_labels
+      ?cabol_checks cfg prog
   with
   | Error ds -> assert_failure ("compile failed: " ^ diag_text ds)
   | Ok out -> (
@@ -186,8 +186,8 @@ let compile_outcome ?params ?debug_labels level prog =
             ("compile produced no artifacts: " ^ diag_text out.CC.diagnostics)
       | Some a -> (out, a))
 
-let compile_text ?params ?debug_labels level prog =
-  (snd (compile_outcome ?params ?debug_labels level prog))
+let compile_text ?params ?debug_labels ?cabol_checks level prog =
+  (snd (compile_outcome ?params ?debug_labels ?cabol_checks level prog))
     .Cabol_backend.Backend_artifacts.uplc_text
 
 (** Run [program] applied to [datas] (in order) under pluc. *)
