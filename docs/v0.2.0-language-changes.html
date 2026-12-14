@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CABOL v0.1.0 → v0.2.0: Open-World Language &amp; Compiler Evolution</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-2: #1f2631;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --green-bg: rgba(63, 185, 80, 0.14);
+    --red: #f85149;
+    --red-bg: rgba(248, 81, 73, 0.14);
+    --amber: #d29922;
+    --amber-bg: rgba(210, 153, 34, 0.15);
+    --purple: #bc8cff;
+    --purple-bg: rgba(188, 140, 255, 0.14);
+    --cyan: #39c5cf;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.6;
+  }
+
+  /* Layout */
+  .wrap { max-width: 1220px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* Sticky nav */
+  nav {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(13, 17, 23, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner {
+    max-width: 1220px; margin: 0 auto; padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand { font-weight: 700; letter-spacing: 0.02em; color: var(--text); text-decoration: none; font-size: 0.95rem; }
+  .brand span { color: var(--accent); }
+  .nav-links { display: flex; gap: 18px; flex-wrap: wrap; }
+  .nav-links a {
+    color: var(--muted); text-decoration: none; font-size: 0.86rem; font-weight: 500;
+    transition: color 0.15s;
+  }
+  .nav-links a:hover { color: var(--text); }
+
+  /* Hero */
+  header.hero {
+    padding: 56px 0 36px;
+    border-bottom: 1px solid var(--border);
+  }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--accent); background: rgba(88, 166, 255, 0.12);
+    padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(88, 166, 255, 0.3);
+  }
+  h1 {
+    font-size: clamp(1.9rem, 3.6vw, 2.9rem);
+    line-height: 1.15; margin: 16px 0 14px; letter-spacing: -0.02em;
+  }
+  .subtitle {
+    font-size: 1.08rem; color: var(--muted); max-width: 820px; margin: 0 0 28px;
+  }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;
+    margin-top: 20px;
+  }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .kpi-value { font-size: 1.85rem; font-weight: 700; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 0.84rem; color: var(--muted); }
+  .c-green { color: var(--green); }
+  .c-accent { color: var(--accent); }
+  .c-purple { color: var(--purple); }
+  .c-cyan { color: var(--cyan); }
+
+  /* Sections */
+  section { padding: 48px 0 8px; }
+  h2 {
+    font-size: 1.65rem; letter-spacing: -0.015em; margin: 0 0 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  h2 .num {
+    font-family: var(--mono); font-size: 0.85rem; color: var(--accent);
+    background: rgba(88, 166, 255, 0.12); padding: 3px 9px; border-radius: 6px;
+  }
+  .lead { color: var(--muted); max-width: 860px; margin: 0 0 24px; }
+  h3 { font-size: 1.15rem; margin: 24px 0 10px; }
+
+  /* Cards & Grids */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 22px; margin-bottom: 18px;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+
+  /* Badges */
+  .badge {
+    display: inline-block; font-family: var(--mono); font-size: 0.74rem; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px; vertical-align: middle;
+  }
+  .b-removed { background: var(--red-bg); color: var(--red); border: 1px solid rgba(248, 81, 73, 0.35); }
+  .b-added   { background: var(--green-bg); color: var(--green); border: 1px solid rgba(63, 185, 80, 0.35); }
+  .b-changed { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(210, 153, 34, 0.35); }
+  .b-anchor  { background: var(--purple-bg); color: var(--purple); border: 1px solid rgba(188, 140, 255, 0.35); }
+
+  /* Diagram container */
+  .diagram-box {
+    background: #0b0f15; border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; overflow-x: auto; margin: 18px 0;
+  }
+  .diagram-box svg { width: 100%; height: auto; min-width: 760px; display: block; }
+
+  /* Language Tabs */
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .tab-btn {
+    background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+    padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+  .tab-btn.active {
+    background: rgba(88, 166, 255, 0.15); color: var(--text); border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.35);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Diff / Before-After Code */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 900px) { .compare { grid-template-columns: 1fr; } }
+  .code-card {
+    background: #0b0f15; border: 1px solid var(--border); border-radius: 10px;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .code-head {
+    padding: 9px 14px; font-size: 0.8rem; font-weight: 600; font-family: var(--mono);
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .code-head.before { background: rgba(248, 81, 73, 0.10); color: #ffa198; }
+  .code-head.after  { background: rgba(63, 185, 80, 0.10); color: #7ee787; }
+  pre {
+    margin: 0; padding: 14px; overflow-x: auto; font-family: var(--mono);
+    font-size: 0.8rem; line-height: 1.5; color: #dbe5f0;
+  }
+  code { font-family: var(--mono); font-size: 0.86em; color: #c9d1d9; background: rgba(110,118,129,0.2); padding: 1px 5px; border-radius: 4px; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+
+  /* Syntax Highlighting (GitHub Dark palette) */
+  .tok-cmt { color: #8b949e; font-style: italic; }
+  .tok-kw  { color: #ff7b72; font-weight: 600; }
+  .tok-ty  { color: #ffa657; }
+  .tok-fn  { color: #d2a8ff; }
+  .tok-str { color: #a5d6ff; }
+  .tok-sym { color: #79c0ff; }
+  .tok-num { color: #79c0ff; }
+  .tok-op  { color: #7ee787; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 600; color: var(--text); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr:last-child td { border-bottom: none; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+
+  /* Progress Bars */
+  .bar-row { margin-bottom: 14px; }
+  .bar-top { display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 5px; }
+  .bar-track {
+    height: 14px; background: #21262d; border-radius: 999px; overflow: hidden; display: flex;
+    border: 1px solid var(--border);
+  }
+  .seg-f { background: var(--green); }
+  .seg-p { background: var(--amber); }
+  .seg-g { background: #30363d; }
+
+  /* Lists */
+  ul.clean { margin: 8px 0 0; padding-left: 20px; }
+  ul.clean li { margin-bottom: 6px; }
+
+  /* Callout */
+  .callout {
+    border-left: 3px solid var(--accent); background: rgba(88, 166, 255, 0.08);
+    padding: 14px 18px; border-radius: 0 10px 10px 0; margin: 18px 0; font-size: 0.92rem;
+  }
+  .callout.warn { border-left-color: var(--amber); background: rgba(210, 153, 34, 0.08); }
+
+  footer {
+    margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--border);
+    color: var(--muted); font-size: 0.84rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <a class="brand" href="#top">CABOL <span>v0.1.0 → v0.2.0</span> Language Evolution</a>
+    <div class="nav-links">
+      <a href="#architecture">1. Cardano_ir Architecture</a>
+      <a href="#languages">2. Per-Language Changes</a>
+      <a href="#guardrails">3. Paradigm Guardrails</a>
+      <a href="#substrate">4. Plutus V3 Unlocks</a>
+      <a href="#impact">5. Corpus &amp; Benchmark Impact</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap" id="top">
+
+  <header class="hero">
+    <div class="eyebrow">Release Comparison · v0.1.0 (archive/v0.1.0-closed-world) → feat/v0.2.0-open-world (52535a2ce)</div>
+    <h1>From Closed-World Policy Recognizers to Authentic Open-World Plutus V3 Compilers</h1>
+    <p class="subtitle">
+      Between <code>v0.1.0</code> and <code>feat/v0.2.0-open-world</code>, we replaced 7 overlapping closed-world residual recognizers and
+      <strong>181,437 lines</strong> of per-contract boilerplate with a single compositional middle IR (<code>Cardano_ir</code>),
+      lifting <strong>PasCard</strong>, <strong>AdaBasic</strong>, <strong>CardaLog</strong>, and <strong>Karda</strong> into genuine,
+      statically terminating smart-contract compilers while enforcing strict fidelity to each language's historical paradigm.
+    </p>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Net Compiler Code Deleted</div>
+        <div class="kpi-value c-green">&minus;160,475 LOC</div>
+        <div class="kpi-sub">+20,962 / &minus;181,437 across backend + 4 frontends</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">4-Sibling FAITHFUL Cells</div>
+        <div class="kpi-value c-accent">23 → 425</div>
+        <div class="kpi-sub">18.5&times; growth · PARTIAL crushed from 84 → 15</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Unique Corpus Units FAITHFUL</div>
+        <div class="kpi-value c-purple">26 → 112 / 155</div>
+        <div class="kpi-sub">94 units FAITHFUL across all 4 sibling languages</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">On-Chain UPLC Size (CU-005)</div>
+        <div class="kpi-value c-cyan">37.7 KB → 4.5 KB</div>
+        <div class="kpi-sub">8&times; smaller via decode-once <code>Cardano_ir</code></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: ARCHITECTURE -->
+  <section id="architecture">
+    <h2><span class="num">01</span> The Root Architectural Change: One Shared <code>Cardano_ir</code></h2>
+    <p class="lead">
+      In <code>v0.1.0</code>, each sibling frontend pattern-matched a fixed catalog of policy templates (FC00–FC07, closed-world datums,
+      hardcoded predicate fragments in <code>residual_sc_fragment.ml</code>). Whenever a real-world contract had a custom
+      <code>Constr</code> datum, a local accumulator, or a multi-arm transition, the compiler had to refuse it—or worse,
+      re-decoded <code>ScriptContext</code> fields per check, inflating UPLC to 37 KB–218 KB.
+    </p>
+
+    <div class="diagram-box">
+      <svg viewBox="0 0 980 345" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+        <!-- Left: v0.1.0 -->
+        <rect x="10" y="10" width="445" height="325" rx="12" fill="#161b22" stroke="#f85149" stroke-opacity="0.45"/>
+        <text x="30" y="38" fill="#ffa198" font-size="13" font-weight="700" letter-spacing="0.04em">BEFORE · v0.1.0 CLOSED-WORLD RECOGNIZERS</text>
+
+        <rect x="28" y="56" width="94" height="44" rx="7" fill="#1f2631" stroke="#30363d"/>
+        <text x="75" y="76" fill="#e6edf3" font-size="11.5" font-weight="600" text-anchor="middle">PasCard</text>
+        <text x="75" y="91" fill="#8b949e" font-size="9.5" text-anchor="middle">LD-P1 capped</text>
+
+        <rect x="132" y="56" width="94" height="44" rx="7" fill="#1f2631" stroke="#30363d"/>
+        <text x="179" y="76" fill="#e6edf3" font-size="11.5" font-weight="600" text-anchor="middle">AdaBasic</text>
+        <text x="179" y="91" fill="#8b949e" font-size="9.5" text-anchor="middle">ABAS-E2401</text>
+
+        <rect x="236" y="56" width="94" height="44" rx="7" fill="#1f2631" stroke="#30363d"/>
+        <text x="283" y="76" fill="#e6edf3" font-size="11.5" font-weight="600" text-anchor="middle">CardaLog</text>
+        <text x="283" y="91" fill="#8b949e" font-size="9.5" text-anchor="middle">LOCKED-ROUTE</text>
+
+        <rect x="340" y="56" width="94" height="44" rx="7" fill="#1f2631" stroke="#30363d"/>
+        <text x="387" y="76" fill="#e6edf3" font-size="11.5" font-weight="600" text-anchor="middle">Karda</text>
+        <text x="387" y="91" fill="#8b949e" font-size="9.5" text-anchor="middle">q / SQL drift</text>
+
+        <path d="M75 100 V128 M179 100 V128 M283 100 V128 M387 100 V128" stroke="#f85149" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+        <rect x="28" y="128" width="406" height="68" rx="8" fill="rgba(248,81,73,0.10)" stroke="#f85149" stroke-opacity="0.5"/>
+        <text x="231" y="152" fill="#ffa198" font-size="12" font-weight="700" text-anchor="middle">7 Overlapping Residual / Template Recognizers</text>
+        <text x="231" y="170" fill="#c9d1d9" font-size="10.5" text-anchor="middle">residual_line_dsl · residual_c01 · residual_sc_pred · residual_list_rec</text>
+        <text x="231" y="185" fill="#8b949e" font-size="10" text-anchor="middle">enrolled_sc_fragment · flagship_envelope_core · pre-mined family_datums</text>
+
+        <path d="M231 196 V228" stroke="#8b949e" stroke-width="1.5"/>
+        <polygon points="226,224 236,224 231,232" fill="#8b949e"/>
+
+        <rect x="58" y="232" width="346" height="40" rx="7" fill="#1f2631" stroke="#30363d"/>
+        <text x="231" y="256" fill="#e6edf3" font-size="11.5" text-anchor="middle">Re-decodes ScriptContext per check → 37–218 KB UPLC</text>
+
+        <text x="231" y="302" fill="#f85149" font-size="11" font-weight="600" text-anchor="middle">Result: 23 / 620 FAITHFUL · 181,437 LOC of brittle shims</text>
+
+        <!-- Arrow between -->
+        <path d="M465 170 H508" stroke="#58a6ff" stroke-width="2.5"/>
+        <polygon points="504,164 516,170 504,176" fill="#58a6ff"/>
+
+        <!-- Right: v0.2.0 -->
+        <rect x="525" y="10" width="445" height="325" rx="12" fill="#161b22" stroke="#3fb950" stroke-opacity="0.5"/>
+        <text x="545" y="38" fill="#7ee787" font-size="13" font-weight="700" letter-spacing="0.04em">AFTER · v0.2.0 OPEN-WORLD COMPOSITIONAL IR</text>
+
+        <rect x="543" y="56" width="94" height="44" rx="7" fill="#1f2631" stroke="#3fb950" stroke-opacity="0.4"/>
+        <text x="590" y="76" fill="#e6edf3" font-size="11.5" font-weight="600" text-anchor="middle">PasCard</text>
+        <text x="590" y="91" fill="#7ee787" font-size="9.5" text-anchor="middle">Wirthian Pascal</text>
+
+        <rect x="647" y="56" width="94" height="44" rx="7" fill="#1f2631" stroke="#3fb950" stroke-opacity="0.4"/>
+        <text x="694" y="76" fill="#e6edf3" font-size="11.5" font-weight="600" text-anchor="middle">AdaBasic</text>
+        <text x="694" y="91" fill="#7ee787" font-size="9.5" text-anchor="middle">Structured BASIC</text>
+
+        <rect x="751" y="56" width="94" height="44" rx="7" fill="#1f2631" stroke="#3fb950" stroke-opacity="0.4"/>
+        <text x="798" y="76" fill="#e6edf3" font-size="11.5" font-weight="600" text-anchor="middle">CardaLog</text>
+        <text x="798" y="91" fill="#7ee787" font-size="9.5" text-anchor="middle">Edinburgh Prolog</text>
+
+        <rect x="855" y="56" width="94" height="44" rx="7" fill="#1f2631" stroke="#3fb950" stroke-opacity="0.4"/>
+        <text x="902" y="76" fill="#e6edf3" font-size="11.5" font-weight="600" text-anchor="middle">Karda</text>
+        <text x="902" y="91" fill="#7ee787" font-size="9.5" text-anchor="middle">Pure K3/K4</text>
+
+        <path d="M590 100 V116 H902 V100 M694 100 V116 M798 100 V116 M746 116 V130" stroke="#3fb950" stroke-width="1.6" fill="none"/>
+        <polygon points="741,126 751,126 746,134" fill="#3fb950"/>
+
+        <rect x="543" y="134" width="406" height="72" rx="8" fill="rgba(63,185,80,0.12)" stroke="#3fb950" stroke-opacity="0.6"/>
+        <text x="746" y="156" fill="#7ee787" font-size="12.5" font-weight="700" text-anchor="middle">Cabol_backend.Cardano_ir → Cardano_ir_lower</text>
+        <text x="746" y="174" fill="#dbe5f0" font-size="10.5" text-anchor="middle">User Data codecs (Constr/Option/List/Map) · Decode-once TxInfo</text>
+        <text x="746" y="191" fill="#8b949e" font-size="10" text-anchor="middle">Fused single-pass EFold/EFindUnique · Multi-purpose EDispatch · Full V3 + BLS12-381</text>
+
+        <path d="M746 206 V232" stroke="#58a6ff" stroke-width="1.6"/>
+        <polygon points="741,228 751,228 746,236" fill="#58a6ff"/>
+
+        <rect x="573" y="236" width="346" height="40" rx="7" fill="rgba(88,166,255,0.12)" stroke="#58a6ff" stroke-opacity="0.5"/>
+        <text x="746" y="260" fill="#e6edf3" font-size="11.5" font-weight="600" text-anchor="middle">compile_from_cps (No_fields) → -O3 UPLC + Source Map v3</text>
+
+        <text x="746" y="302" fill="#3fb950" font-size="11" font-weight="600" text-anchor="middle">Result: 425 / 620 FAITHFUL · 4.5–5.1 KB Flat UPLC (CU-005)</text>
+      </svg>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3>Arbitrary User Plutus Data</h3>
+        <p style="color:var(--muted);font-size:0.9rem;margin:0;">
+          Every frontend now lowers user-declared records, sum variants (with arbitrary <code>Constr</code> tags and exact or open arities),
+          <code>Option</code>, <code>List</code>, <code>Map</code>, and bare primitives directly—eliminating pre-mined <code>family_datums</code> tables.
+        </p>
+      </div>
+      <div class="card">
+        <h3>Decode-Once Preamble &amp; EqualsData</h3>
+        <p style="color:var(--muted);font-size:0.9rem;margin:0;">
+          <code>Cardano_ir_lower</code> hoists <code>ScriptContext</code>, <code>TxInfo</code>, outputs, inputs, signatories, and validity range
+          into single top-level bindings, and checks continuing datums via one <code>EqualsData</code> call.
+        </p>
+      </div>
+      <div class="card">
+        <h3>Statically Terminating by Construction</h3>
+        <p style="color:var(--muted);font-size:0.9rem;margin:0;">
+          Open-world expressiveness without runtime divergence: structural single-pass <code>EFold</code> / <code>EFindUnique</code> over ledger and
+          datum lists, acyclic helper call graphs, and Tarjan-stratified Prolog negation—while banning unbounded <code>while</code>, <code>GOTO</code>, and <code>!</code>.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: PER-LANGUAGE CHANGES -->
+  <section id="languages">
+    <h2><span class="num">02</span> Detailed Per-Language Changes (Interactive)</h2>
+    <p class="lead">
+      Select any language below to see exactly what was retired, what new syntax and semantics were added, and a side-by-side
+      comparison of real <code>v0.1.0</code> vs <code>v0.2.0</code> contracts from the repository.
+    </p>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" onclick="showTab('pascard', this)">PasCard (.pascard)</button>
+      <button class="tab-btn" onclick="showTab('adabasic', this)">AdaBasic (.abas)</button>
+      <button class="tab-btn" onclick="showTab('cardalog', this)">CardaLog (.clog)</button>
+      <button class="tab-btn" onclick="showTab('karda', this)">Karda (.karda)</button>
+      <button class="tab-btn" onclick="showTab('cabol', this)">CABOL (.cabol)</button>
+    </div>
+
+    <!-- PASCARD -->
+    <div id="tab-pascard" class="tab-panel active">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h3 style="margin:0;">PasCard — Authentic Wirthian Pascal</h3>
+          <div>
+            <span class="badge b-removed">Repealed LD-P1</span>
+            <span class="badge b-added">6 → 110 FAITHFUL</span>
+            <span class="badge b-changed">&minus;18,663 net LOC</span>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:14px;">
+          <div>
+            <strong style="color:var(--green);">Added in v0.2.0</strong>
+            <ul class="clean">
+              <li>User-defined Plutus Data <code>type</code> declarations: <code>record [constr K] ... end</code> (exact &amp; open arity) and tagged sum types <code>(ArmA [constr 0] (...), ArmB [constr 1])</code>.</li>
+              <li>Pure <code>function</code> / <code>procedure</code> declarations with local <code>var</code> SSA assignment (<code>:=</code>) across <code>if/then/else</code> and <code>case ... of</code> arms.</li>
+              <li>Bounded <code>for Out in Tx.Outputs do ...</code> loops lowered into state-threading single-pass <code>EFold</code> accumulators.</li>
+              <li>Full Plutus V3 builtins: multi-purpose <code>case Ctx.ScriptInfo of</code>, <code>Tx.Inputs</code>/<code>ReferenceInputs</code>, raw validity bounds, <code>Tx.Datums</code>/<code>Redeemers</code> lookups, bitwise/crypto, and all 17 BLS12-381 ops.</li>
+            </ul>
+          </div>
+          <div>
+            <strong style="color:var(--red);">Retired / Hard-Refused</strong>
+            <ul class="clean">
+              <li>Repealed <code>LD-P1</code> ("closed-world recognizer cap"); deleted <code>Flagship_envelope</code>, <code>Route_capability</code>, and per-predicate shims (<code>value_predicates</code>, <code>validity_upper</code>, etc.).</li>
+              <li>Retired legacy hyphenated line-scanner directives (<code>require-eq</code>, <code>lovelace-leq</code>, <code>require-tx-*</code>).</li>
+              <li>Hard-refused C-family drift tokens (<code>==</code>, <code>!=</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>{ }</code> blocks) at the lexer/parser boundary.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h4 style="margin:18px 0 4px;font-size:0.95rem;color:var(--accent);">A. Apples-to-Apples Simple Contract — Simple Stays Simple</h4>
+        <div class="compare">
+          <div class="code-card">
+            <div class="code-head before"><span>BEFORE · v0.1.0 (Still Compiles Verbatim!)</span><span>examples/pascard/canonical_claim_v2.pascard</span></div>
+            <pre><code class="lang-pascard">{ v0.1.0: hardcoded const ben &amp; frozen helpers }
+program CanonicalClaimV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('82fdbc9227c26b0a...');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(SignedBy(ctx.TxInfo, ben));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+  require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));
+  accept;
+end.</code></pre>
+          </div>
+          <div class="code-card">
+            <div class="code-head after"><span>AFTER · v0.2.0 (Same Concise Style + Real Datum)</span><span>comparison/v3-bench/contracts/pascard/vesting.pascard</span></div>
+            <pre><code class="lang-pascard">{ v0.2.0: just 21 lines, now decoding a real user Datum }
+program Vesting;
+uses PlutusV3;
+plutus v3;
+
+type
+  TVestingDatum = record [constr 0]
+    Beneficiary : TPubKeyHash;
+    Deadline    : TPosixTime;
+  end;
+
+params Ctx: TScriptContext;
+var Spend: TSpendingScript; Datum: TVestingDatum;
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TVestingDatum;
+  require(SignedBy(Ctx.TxInfo, Datum.Beneficiary));
+  require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+  accept
+end.</code></pre>
+          </div>
+        </div>
+
+        <h4 style="margin:18px 0 4px;font-size:0.95rem;color:var(--green);">B. Newly Expressible in v0.2.0 — Previously Refused by LD-P1 (English Auction CU-005)</h4>
+        <div class="code-card" style="margin-top:8px;">
+          <div class="code-head after"><span>NEW CAPABILITY · User Variants, Pure Functions &amp; Bounded Loops</span><span>comparison/v3-bench/contracts/pascard/auction.pascard</span></div>
+          <pre><code class="lang-pascard">type
+  TBid = record [constr 0]
+    Bidder : TPubKeyHash;
+    Amount : Lovelace;
+  end;
+  TOptBid = (SomeBid [constr 0] (Current: TBid),
+             NoBid   [constr 1]);
+
+function LovelacePaidTo(const Tx: TTxInfo; const Who: TPubKeyHash): Lovelace;
+var Out: TTxOut; Total: Lovelace;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      Total := Total + Out.Lovelace;
+  LovelacePaidTo := Total
+end;
+
+{ case Action of PlaceBid(NewBidder, NewAmt): ... }
+Expected := Datum;
+Expected.TopBid := SomeBid(TBid(NewBidder, NewAmt));
+require((ContOut.InlineDatum as TAuctionDatum) = Expected);</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADABASIC -->
+    <div id="tab-adabasic" class="tab-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h3 style="margin:0;">AdaBasic — Structured BASIC (QuickBASIC / Classic VB)</h3>
+          <div>
+            <span class="badge b-removed">LINQ Permanently Rejected</span>
+            <span class="badge b-added">2 → 110 FAITHFUL</span>
+            <span class="badge b-changed">&minus;41,992 net LOC</span>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:14px;">
+          <div>
+            <strong style="color:var(--green);">Added in v0.2.0</strong>
+            <ul class="clean">
+              <li>User-defined <code>TYPE Name CONSTR K [OPEN] ... END TYPE</code> and algebraic <code>CHOICE Name / CASE Arm(...) CONSTR K / END CHOICE</code>.</li>
+              <li>Pure <code>FUNCTION ... AS T ... END FUNCTION</code> helpers, local <code>DIM x AS T = expr</code>, and SSA reassignment inside <code>IF/ELSEIF/END IF</code> and <code>SELECT CASE ... END SELECT</code>.</li>
+              <li>Body-lowering <code>FOR EACH Out IN Ctx.Outputs ... NEXT Out</code> compiling directly into state-threading <code>EFold</code> accumulators.</li>
+              <li>Multi-purpose validators (<code>SPENDING</code>, <code>MINTING</code>, <code>CERTIFYING</code>, <code>REWARDING</code>, <code>VOTING</code>, <code>PROPOSING</code>, <code>ANY</code>) + full Plutus V3 &amp; BLS12-381 intrinsics + <code>PARAMETER</code> of list/record Data via CBOR hex.</li>
+            </ul>
+          </div>
+          <div>
+            <strong style="color:var(--red);">Retired / Hard-Refused</strong>
+            <ul class="clean">
+              <li>Permanently marked <code>ADABASIC-LINQ-W8.md</code> <strong>REJECTED</strong> — VB.NET LINQ (<code>FROM ... IN ... WHERE ... SELECT</code>) and SQL clauses are lexer-rejected.</li>
+              <li>Removed <code>ABAS-E2401</code> closed-world refusals and deleted legacy <code>Basic_ir</code>, <code>Residual</code>, and <code>Residual_sc</code> shims.</li>
+              <li>Hard-refused unstructured <code>GOTO</code>/<code>GOSUB</code> and implicit <code>Variant</code> coercions.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h4 style="margin:18px 0 4px;font-size:0.95rem;color:var(--accent);">A. Apples-to-Apples Vesting — Same 15-Line Clarity, Now Real On-Chain ScriptContext</h4>
+        <div class="compare">
+          <div class="code-card">
+            <div class="code-head before"><span>BEFORE · v0.1.0 (Synthetic Flat Parameters)</span><span>examples/adabasic/identity/vesting_fc01.abas</span></div>
+            <pre><code class="lang-adabasic">' v0.1.0: took fake flat parameters instead of
+' decoding a real Plutus V3 ScriptContext datum
+CONTRACT Fc01Vesting
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Claim SPENDING
+PARAMETER TxSigners AS Signers
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER TxValidityLower AS PosixTime
+PARAMETER Deadline AS PosixTime
+REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(
+          TxValidityLower, Deadline)
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
+          </div>
+          <div class="code-card">
+            <div class="code-head after"><span>AFTER · v0.2.0 (15 Lines · Real Plutus V3 Datum)</span><span>comparison/v3-bench/contracts/adabasic/vesting.abas</span></div>
+            <pre><code class="lang-adabasic">' v0.2.0: just as concise, reading real Ctx.Datum
+CONTRACT Vesting
+TARGET Cardano.PlutusV3
+
+TYPE VestingDatum CONSTR 0
+  Beneficiary AS PaymentKeyHash
+  Deadline    AS PosixTime
+END TYPE
+
+VALIDATOR SpendVesting SPENDING CONTEXT Ctx
+  DIM Datum AS VestingDatum = Ctx.Datum
+
+  REQUIRE Datum.Beneficiary IN Ctx.Signers
+  REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Datum.Deadline)
+  ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
+          </div>
+        </div>
+
+        <h4 style="margin:18px 0 4px;font-size:0.95rem;color:var(--green);">B. Newly Expressible in v0.2.0 — Previously Refused by ABAS-E2401 (English Auction CU-005)</h4>
+        <div class="code-card" style="margin-top:8px;">
+          <div class="code-head after"><span>NEW CAPABILITY · Algebraic CHOICE, FUNCTION Helpers &amp; FOR EACH Loops</span><span>comparison/v3-bench/contracts/adabasic/auction.abas</span></div>
+          <pre><code class="lang-adabasic">CHOICE OptBid
+  CASE SomeBid(Current AS Bid) CONSTR 0
+  CASE NoBid                   CONSTR 1
+END CHOICE
+
+FUNCTION LovelacePaidTo(Outputs AS TxOutList,
+                        Who AS PaymentKeyHash) AS Lovelace
+  DIM Total AS Lovelace = 0
+  FOR EACH Out IN Outputs
+    IF OUTPUT_PAYS_PKH(Out, Who) THEN
+      Total = Total + Out.Lovelace
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+SELECT CASE Action
+  CASE PlaceBid(NewBidder, NewAmt)
+    REQUIRE NewBidder IN Ctx.Signers
+    ...</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARDALOG -->
+    <div id="tab-cardalog" class="tab-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h3 style="margin:0;">CardaLog — Edinburgh / ISO Prolog</h3>
+          <div>
+            <span class="badge b-removed">Lifted CLOG-LOCKED-ROUTE</span>
+            <span class="badge b-added">11 → 110 FAITHFUL</span>
+            <span class="badge b-changed">&minus;53,990 net LOC</span>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:14px;">
+          <div>
+            <strong style="color:var(--green);">Added in v0.2.0</strong>
+            <ul class="clean">
+              <li>User functor &amp; Plutus Data declarations: <code>:- data type/N = [ctor(T1, ...) -&gt; constr(K)].</code> supporting arbitrary nested records, sums, and bare primitives.</li>
+              <li>Full compositional Horn clauses with multi-clause head pattern matching, unification (<code>=</code>), arithmetic (<code>is</code>, <code>&gt;=</code>, <code>=&lt;</code>, <code>=:=</code>, <code>=\=</code>), disjunction (<code>;</code>), and stratified negation (<code>\+</code>).</li>
+              <li>Index-tagged <code>tx_output(Tx, Idx, Out)</code> preserving UTxO bag multiplicity so identical outputs are never silently deduplicated under <code>sum_all/3</code> and <code>count_all/3</code>.</li>
+              <li>Complete Plutus V3 predicate library (<code>tx_input/3</code>, <code>tx_datum/3</code>, <code>tx_redeemer/3</code>, <code>tx_validity/2</code>, crypto, bitwise, and BLS12-381).</li>
+            </ul>
+          </div>
+          <div>
+            <strong style="color:var(--red);">Retired / Hard-Refused</strong>
+            <ul class="clean">
+              <li>Lifted the <code>CLOG-LOCKED-ROUTE</code> compile lock and deleted 53,990 LOC of fixed-policy <code>Surface.compile</code> / <code>prepare_bounded_auth</code> shims.</li>
+              <li>Removed legacy uppercase <code>FACT</code> / <code>RULE</code> / <code>THRESHOLD</code> DSL directives.</li>
+              <li>Retained Mercury-style static mode/determinism checks and Tarjan SCC stratification; hard-refused cut (<code>!</code>), <code>assertz</code>/<code>retract</code>, and cyclic negation.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h4 style="margin:18px 0 4px;font-size:0.95rem;color:var(--accent);">A. Apples-to-Apples Simple Contract — Actually Shorter &amp; Cleaner in v0.2.0</h4>
+        <div class="compare">
+          <div class="code-card">
+            <div class="code-head before"><span>BEFORE · v0.1.0 (Heavy Manual Boilerplate)</span><span>examples/cardalog/bounded_auth.clog</span></div>
+            <pre><code class="lang-cardalog">% v0.1.0: required manual traversal/argument/determinism
+% annotations and locked templates only
+:- module(bounded_auth, [authorized_now/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(authorized_now/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(allow_member/1).
+:- argument(allow_member/1, 1, payment_key_hash, out).
+:- determinism(allow_member/1, semidet).
+
+allow_member(pkh('616c696365...')).
+blocked_member(pkh('626f625f5f...')).</code></pre>
+          </div>
+          <div class="code-card">
+            <div class="code-head after"><span>AFTER · v0.2.0 (Just 10 Lines of Pure Prolog!)</span><span>comparison/v3-bench/contracts/cardalog/vesting.clog</span></div>
+            <pre><code class="lang-cardalog">% v0.2.0: clean Edinburgh Prolog, zero boilerplate
+:- module(vesting, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data vesting_datum/2 = [vesting(pkh, posix_time) -&gt; constr(0)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, _Redeemer, spending_script(_OwnRef, just(RawDatum)))) :-
+    decode_data(RawDatum, vesting(Beneficiary, Deadline)),
+    tx_signed_by(Tx, Beneficiary),
+    validity_starts_after(Tx, Deadline).</code></pre>
+          </div>
+        </div>
+
+        <h4 style="margin:18px 0 4px;font-size:0.95rem;color:var(--green);">B. Newly Expressible in v0.2.0 — Previously Locked by CLOG-LOCKED-ROUTE (English Auction CU-005)</h4>
+        <div class="code-card" style="margin-top:8px;">
+          <div class="code-head after"><span>NEW CAPABILITY · Multi-Clause Unification &amp; Multiplicity-Safe Aggregates</span><span>comparison/v3-bench/contracts/cardalog/auction.clog</span></div>
+          <pre><code class="lang-cardalog">:- data bid/2 = [bid(pkh, integer) -&gt; constr(0)].
+:- data opt_bid/0 = [some_bid(bid) -&gt; constr(0), no_bid -&gt; constr(1)].
+
+valid_transition(
+    Tx, OwnHash,
+    auction(Seller, Pol, Tok, MinBid, Deadline, PrevOpt),
+    place_bid(Bidder, NewAmt)
+) :-
+    tx_signed_by(Tx, Bidder),
+    validity_ends_before(Tx, Deadline),
+    clears_previous_bid(Tx, MinBid, PrevOpt, NewAmt),
+    count_all(Idx, (tx_output(Tx, Idx, Out), out_script_hash(Out, OwnHash)), 1),
+    ...
+    NextDatum = auction(Seller, Pol, Tok, MinBid, Deadline, some_bid(bid(Bidder, NewAmt))).
+
+% Idx preserves UTxO multiplicity in sum_all/3
+lovelace_paid_to(Tx, Who, Total) :-
+    sum_all(Ada, (tx_output(Tx, _Idx, Out), out_pkh(Out, Who), out_lovelace(Out, Ada)), Total).</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- KARDA -->
+    <div id="tab-karda" class="tab-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h3 style="margin:0;">Karda — Pure Arthur Whitney K3/K4 Vector Algebra</h3>
+          <div>
+            <span class="badge b-removed">SQL &amp; q Hard-Banned</span>
+            <span class="badge b-added">4 → 95 FAITHFUL</span>
+            <span class="badge b-changed">&minus;36,904 net LOC</span>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:14px;">
+          <div>
+            <strong style="color:var(--green);">Added in v0.2.0</strong>
+            <ul class="clean">
+              <li>Struct-of-Arrays (SoA) ledger columns: <code>tx.out.pkh</code>, <code>tx.out.lovelace</code>, <code>tx.out.script</code>, <code>tx.out.datum</code>, <code>tx.in.txid</code>, <code>tx.sigs</code>, plus sparse <code>Value</code> dicts and multi-purpose <code>PlutusV3.dispatch</code>.</li>
+              <li>Pure K verbs &amp; adverbs: <code>+/ v * mask</code> (single-pass masked sum), <code>&amp; mask</code> (where-indices), <code>@</code> (index), <code>*</code> (first), <code>#</code> (count), <code>?</code> (find), <code>~</code> (deep match), <code>$</code> (decode/cond), <code>'</code> (each), and <code>{[x;y] ...}</code> lambdas.</li>
+              <li>User Data codecs via K dicts: <code>PlutusV3.constr[0; `bidder`amt ! (`pkh;`int)]</code> and <code>PlutusV3.variant[...]</code>, plus <code>--params</code> sidecar parameterization and full BLS12-381 (incl. Groth16 <code>CU-063</code>).</li>
+            </ul>
+          </div>
+          <div>
+            <strong style="color:var(--red);">Retired / Hard-Refused</strong>
+            <ul class="clean">
+              <li>Repealed <code>LD-K1</code>'s <code>q</code>-subset / "Relational Data Algebra" framing; deleted 36,904 LOC of residual/flagship shims.</li>
+              <li><strong>Hard ban (<code>KARD-E1008</code>)</strong> on all SQL &amp; <code>q</code> English query words: <code>SELECT</code>, <code>FROM</code>, <code>WHERE</code> (including infix <code>xs where mask</code>), <code>BY</code>, <code>GROUP</code>, <code>JOIN</code>, <code>TABLE</code>, <code>ROW</code>, <code>SCHEMA</code>, <code>IN</code>.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h4 style="margin:18px 0 4px;font-size:0.95rem;color:var(--accent);">A. Apples-to-Apples Simple Contract — Even Tercer in Pure K (8 Lines!)</h4>
+        <div class="compare">
+          <div class="code-card">
+            <div class="code-head before"><span>BEFORE · v0.1.0 (Magic String-Key Hook)</span><span>examples/karda/legacy/vector_paid_to.karda</span></div>
+            <pre><code class="lang-karda">/ v0.1.0: hardcoded `paid_to("ben") magic key
+/ inside a closed-world residual wrapper
+imports:`PlutusV3;
+vectorLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  paid_lovelace: ctx`tx[`outputs;`paid_to("ben")];
+  ok: paid_lovelace &gt;= 40;
+  require["vector paid to"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[vectorLogic];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
+          </div>
+          <div class="code-card">
+            <div class="code-head after"><span>AFTER · v0.2.0 (8 Lines of Pure K3/K4!)</span><span>comparison/v3-bench/contracts/karda/vesting.karda</span></div>
+            <pre><code class="lang-karda">/ v0.2.0: real Constr datum + pure K membership (?)
+imports:`PlutusV3;
+
+Vesting: PlutusV3.constr[0; `beneficiary`deadline ! (`pkh;`int)];
+
+hasSig: {[tx;who] (tx.sigs ? who) &lt; #tx.sigs};
+
+claim: {[tx;d;r;own] hasSig[tx;d.beneficiary] &amp; tx.valid.from &gt; d.deadline};
+
+validator: PlutusV3.spending[Vesting; `data; claim];
+PlutusV3.export[`validator; validator];</code></pre>
+          </div>
+        </div>
+
+        <h4 style="margin:18px 0 4px;font-size:0.95rem;color:var(--green);">B. Newly Expressible in v0.2.0 — Previously Refused in v0.1.0 (English Auction CU-005)</h4>
+        <div class="code-card" style="margin-top:8px;">
+          <div class="code-head after"><span>NEW CAPABILITY · SoA Column Vectors, Masked Sums (+/) &amp; Where-Indices (&amp;)</span><span>comparison/v3-bench/contracts/karda/auction.karda</span></div>
+          <pre><code class="lang-karda">Bid:   PlutusV3.constr[0; `bidder`amt ! (`pkh;`int)];
+Datum: PlutusV3.constr[0; `seller`pol`tok`minBid`deadline`top ! (`pkh;`bytes28;`asset;`int;`int;OptBid)];
+
+/ Pure K helpers: ? find, # count, +/ single-pass masked sum
+hasSig:  {[tx;who] (tx.sigs ? who) &lt; #tx.sigs};
+paidAda: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+
+/ &amp; returns matching indices; # count; * first; @ index
+cidx: &amp; tx.out.script = own;
+contOk: $[1 = #cidx;
+  [ ci: *cidx;
+    nextDat: d , (`top ! ,(`SomeBid; `bid ! ,(`bidder`amt ! (nb;na))));
+    (tx.out.lovelace @ ci) &gt;= na
+      &amp; ((tx.out.asset . (d.pol;d.tok)) @ ci) &gt;= 1
+      &amp; nextDat ~ Datum $ tx.out.datum @ ci ];
+  0b];</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- CABOL -->
+    <div id="tab-cabol" class="tab-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h3 style="margin:0;">CABOL — COBOL-85 Anchor</h3>
+          <div>
+            <span class="badge b-anchor">Anchor Preserved</span>
+            <span class="badge b-changed">16 / 36 / 120 (Wave 3e catch-up now running)</span>
+          </div>
+        </div>
+        <p style="color:var(--muted);margin-top:12px;">
+          CABOL uses its own dedicated COBOL-85 pipeline (<code>src/parser/</code> → <code>src/cps/</code> → <code>compile_from_cps</code>)
+          rather than <code>Cardano_ir</code>. During Waves &minus;1 through 3d, CABOL was deliberately frozen as the stability anchor:
+        </p>
+        <ul class="clean">
+          <li><strong>100% backward compatibility preserved:</strong> <code>src/parser/</code> had <code>0</code> lines changed; <code>src/cps/</code> had only <code>+22 / &minus;2</code> lines. All <strong>355</strong> contract tests, <strong>97</strong> golden UPLC files, <strong>49</strong> <code>examples/complex/</code> DeFi/ZK contracts, and Lean/Blaster proofs stayed green throughout.</li>
+          <li><strong>Why CABOL's corpus tally stayed at 16/36/120:</strong> CABOL's 172-row corpus was not swept during Waves 3a–3d while the 4 sibling languages were rebuilt. <strong>Wave 3e (Stage B)</strong> is now running to wire the Wave 3d-1 Plutus V3 additions into CABOL's COBOL-85 frontend and lift CABOL to 110+ <code>FAITHFUL</code> alongside the siblings.</li>
+          <li><strong>Benchmark lead:</strong> On the shared CU-005 English Auction wire ABI, CABOL produces the smallest and fastest on-chain script of all five languages (<strong>2,798 B Flat</strong> vs 4,462–5,134 B for siblings; <strong>57.0M CPU</strong> vs Aiken's 56.6M).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: GUARDRAIL MATRIX -->
+  <section id="guardrails">
+    <h2><span class="num">03</span> Paradigm Guardrail Matrix (Zero Cross-Language Drift)</h2>
+    <p class="lead">
+      Wave 0 locked <strong>58 positive and negative lexer/parser regression tests</strong> across all four sibling frontends so
+      neither human contributors nor autonomous worker lanes can drift into C syntax, SQL, <code>q</code>, or VB.NET LINQ.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Concept</th>
+            <th>PasCard (Pascal)</th>
+            <th>AdaBasic (BASIC)</th>
+            <th>CardaLog (Prolog)</th>
+            <th>Karda (Pure K3/K4)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>User Product Type</strong></td>
+            <td><code>type T = record [constr K] ... end;</code></td>
+            <td><code>TYPE T CONSTR K ... END TYPE</code></td>
+            <td><code>:- data t/N = [f(...) -&gt; constr(K)].</code></td>
+            <td><code>PlutusV3.constr[K; k ! t]</code></td>
+          </tr>
+          <tr>
+            <td><strong>Sum Dispatch</strong></td>
+            <td><code>case x of C(a): ... end</code></td>
+            <td><code>SELECT CASE x / CASE C(a)</code></td>
+            <td>Multi-clause <code>p(c(A)) :- ...</code></td>
+            <td><code>$[x.tag ~ `C; ...; ...]</code></td>
+          </tr>
+          <tr>
+            <td><strong>Filter / Indices</strong></td>
+            <td><code>for x in xs do if p then ...</code></td>
+            <td><code>FOR EACH x IN xs / IF p</code></td>
+            <td><code>(tx_output(Tx, I, O), p(O))</code></td>
+            <td><code>&amp; mask</code> / <code>xs @ &amp; mask</code></td>
+          </tr>
+          <tr>
+            <td><strong>Filtered Sum</strong></td>
+            <td><code>Total := Total + Out.Lovelace</code></td>
+            <td><code>Total = Total + Out.Lovelace</code></td>
+            <td><code>sum_all(V, Goal, Total)</code></td>
+            <td><code>+/ vals * mask</code></td>
+          </tr>
+          <tr>
+            <td><strong>Membership</strong></td>
+            <td><code>SignedBy(Tx, k)</code></td>
+            <td><code>k IN Ctx.Signers</code></td>
+            <td><code>tx_signed_by(Tx, K)</code></td>
+            <td><code>(tx.sigs ? k) &lt; #tx.sigs</code></td>
+          </tr>
+          <tr>
+            <td><strong>Deep Equality</strong></td>
+            <td><code>a = b</code> / <code>a &lt;&gt; b</code></td>
+            <td><code>a = b</code> / <code>a &lt;&gt; b</code></td>
+            <td><code>A = B</code> (unify) / <code>=:=</code> (arith)</td>
+            <td><code>a ~ b</code> (match) / <code>=</code> (atomic)</td>
+          </tr>
+          <tr>
+            <td><strong style="color:var(--red);">Hard-Refused Drift</strong></td>
+            <td><code>==</code>, <code>!=</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>{ }</code>, <code>require-tx-*</code></td>
+            <td><code>FROM</code>, <code>WHERE</code>, <code>JOIN</code>, <code>GOTO</code>, LINQ <code>SELECT</code></td>
+            <td><code>FACT</code>, <code>RULE</code>, <code>THRESHOLD</code>, <code>!</code> (cut), <code>assertz</code></td>
+            <td><code>SELECT</code>, <code>FROM</code>, <code>WHERE</code>, <code>BY</code>, <code>GROUP</code>, <code>JOIN</code>, <code>TABLE</code>, <code>IN</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 4: PLUTUS V3 UNLOCKS -->
+  <section id="substrate">
+    <h2><span class="num">04</span> Plutus V3 Substrate Unlocks Added Across Waves 1, 3c &amp; 3d</h2>
+    <p class="lead">
+      Every unlock was implemented once in <code>src/backend/cardano_ir.{mli,ml}</code> and <code>cardano_ir_lower.ml</code>,
+      then exposed through each frontend's native idiom—tested at both <code>-O3</code> and <code>-O1</code> against pinned <code>pluc</code>.
+    </p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Wave 1 + Wave 3c-1 — Core &amp; Multi-Purpose</h3>
+        <ul class="clean">
+          <li><strong>Multi-purpose <code>EDispatch</code>:</strong> Single script handling <code>Spending</code>, <code>Minting</code>, <code>Certifying</code>, <code>Rewarding</code>, <code>Voting</code>, and <code>Proposing</code> simultaneously.</li>
+          <li><strong>Full Transaction Views:</strong> <code>ETxInProj</code> over <code>inputs</code> &amp; <code>referenceInputs</code>, <code>TxFee</code>, <code>TxId</code>, <code>EWithdrawOf</code>, <code>EMintQty</code>, and raw validity range bounds.</li>
+          <li><strong>Data &amp; Collections:</strong> <code>TMap</code> / <code>TList</code> folds, <code>SerialiseData</code>, <code>SUB-PARAM-1</code> sidecar parameterization, and <code>FAM-2</code> strict hash widths.</li>
+          <li><strong>Classic Crypto &amp; Bytes:</strong> <code>Sha2_256</code>, <code>Sha3_256</code>, <code>Blake2b_256</code>, <code>Blake2b_224</code>, <code>Keccak_256</code>, <code>VerifyEd25519</code>, <code>VerifyEcdsaSecp256k1</code>, <code>VerifySchnorrSecp256k1</code>, <code>SliceBytes</code>, <code>IndexByte</code>, <code>ConsByte</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Wave 3d-1 — Full Plutus V3 &amp; BLS12-381</h3>
+        <ul class="clean">
+          <li><strong>TxInfo Maps &amp; Governance:</strong> <code>ETxDatumLookup</code> + <code>OutDatumHash</code> (V1/V2 datum-by-hash), <code>ETxRedeemerLookup</code> (withdraw-zero &amp; delegated redeemers), <code>OutValueData</code>, <code>ETxCerts</code>, <code>ETxVotes</code>, <code>ETxProposals</code>, <code>ETxMintData</code>, <code>EMapKeys</code>/<code>EMapEntries</code>, and governance <code>ScriptInfo</code> projections.</li>
+          <li><strong>CIP-122/123 &amp; V3 Builtins:</strong> <code>IntegerToByteString</code>, <code>ByteStringToInteger</code>, <code>ShiftBytes</code>, <code>RotateBytes</code>, <code>ReadBit</code>, <code>WriteBits</code>, <code>CountSetBits</code> (84), <code>FindFirstSetBit</code> (85), <code>Ripemd_160</code> (86), <code>ExpModInteger</code> (87).</li>
+          <li><strong>All 17 BLS12-381 Builtins:</strong> <code>TBlsG1</code>, <code>TBlsG2</code>, <code>TBlsMlResult</code>, group add/neg/scalarMul/compress/uncompress/hashToGroup, <code>MillerLoop</code>, <code>MulMlResult</code>, and <code>FinalVerify</code> (unlocking real Groth16 / ZK verifiers like <code>CU-063</code>).</li>
+          <li><strong>Generic <code>BuiltinData</code> &amp; <code>UserList</code> Folds:</strong> Dynamic <code>Constr</code>/<code>Map</code>/<code>List</code> destructors + structural folds over datum lists.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: CORPUS & BENCHMARK IMPACT -->
+  <section id="impact">
+    <h2><span class="num">05</span> Verified Impact: Corpus Coverage &amp; 7-Language Benchmark</h2>
+    <p class="lead">
+      Every <code>FAITHFUL</code> badge requires live value-level parity against the original upstream contract across every accept
+      and reject wire vector at both default (<code>-O3</code>) and <code>-O1</code> under pinned <code>pluc</code> (<code>ADDENDUM 13(3)</code>).
+    </p>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Corpus Progression (155 Units · Green = FAITHFUL, Amber = PARTIAL, Gray = RECORDED-GAP)</h3>
+
+      <div class="bar-row">
+        <div class="bar-top"><strong>PasCard</strong><span>v0.1.0: <code>6/23/126</code> → v0.2.0: <strong class="c-green">110 / 1 / 44</strong> (71.0%)</span></div>
+        <div class="bar-track">
+          <div class="seg-f" style="width:70.97%"></div><div class="seg-p" style="width:0.65%"></div><div class="seg-g" style="width:28.38%"></div>
+        </div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-top"><strong>AdaBasic</strong><span>v0.1.0: <code>2/13/140</code> → v0.2.0: <strong class="c-green">110 / 2 / 43</strong> (71.0%)</span></div>
+        <div class="bar-track">
+          <div class="seg-f" style="width:70.97%"></div><div class="seg-p" style="width:1.29%"></div><div class="seg-g" style="width:27.74%"></div>
+        </div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-top"><strong>CardaLog</strong><span>v0.1.0: <code>11/31/113</code> → v0.2.0: <strong class="c-green">110 / 6 / 39</strong> (71.0%)</span></div>
+        <div class="bar-track">
+          <div class="seg-f" style="width:70.97%"></div><div class="seg-p" style="width:3.87%"></div><div class="seg-g" style="width:25.16%"></div>
+        </div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-top"><strong>Karda</strong><span>v0.1.0: <code>4/17/134</code> → v0.2.0: <strong class="c-green">95 / 6 / 54</strong> (61.3% · Wave 3e parity running)</span></div>
+        <div class="bar-track">
+          <div class="seg-f" style="width:61.29%"></div><div class="seg-p" style="width:3.87%"></div><div class="seg-g" style="width:34.84%"></div>
+        </div>
+      </div>
+
+      <div class="bar-row" style="margin-bottom:0;">
+        <div class="bar-top"><strong>CABOL (Anchor · 172 records)</strong><span>Frozen through Wave 3d: <code>16 / 36 / 120</code> (Wave 3e catch-up running)</span></div>
+        <div class="bar-track">
+          <div class="seg-f" style="width:9.30%"></div><div class="seg-p" style="width:20.93%"></div><div class="seg-g" style="width:69.77%"></div>
+        </div>
+      </div>
+    </div>
+
+    <h3>On-Chain Size &amp; Execution Cost vs. Aiken 1.1.17 (<code>comparison/v3-bench/RESULTS.md</code>)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Workload</th>
+            <th class="num">Vectors</th>
+            <th class="num">Aiken 1.1.17</th>
+            <th class="num">CABOL</th>
+            <th class="num">CardaLog</th>
+            <th class="num">Karda</th>
+            <th class="num">PasCard</th>
+            <th class="num">AdaBasic</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>CU-005 English Auction</strong> (Flat B)</td>
+            <td class="num">30/30</td>
+            <td class="num">1,886 B</td>
+            <td class="num">2,798 B</td>
+            <td class="num">4,462 B</td>
+            <td class="num">4,916 B</td>
+            <td class="num">4,966 B</td>
+            <td class="num">5,134 B</td>
+          </tr>
+          <tr>
+            <td><strong>CU-005 A1 First Bid</strong> (CPU / Mem)</td>
+            <td class="num">accept</td>
+            <td class="num">56.6M / 158K</td>
+            <td class="num">57.0M / 169K</td>
+            <td class="num">64.7M / 216K</td>
+            <td class="num">69.8M / 236K</td>
+            <td class="num">72.4M / 246K</td>
+            <td class="num">73.9M / 254K</td>
+          </tr>
+          <tr>
+            <td><strong>Vesting</strong> (Flat B)</td>
+            <td class="num">9/9</td>
+            <td class="num">276 B</td>
+            <td class="num">393 B</td>
+            <td class="num">547 B</td>
+            <td class="num">550 B</td>
+            <td class="num">547 B</td>
+            <td class="num">547 B</td>
+          </tr>
+          <tr>
+            <td><strong>Escrow</strong> (Flat B)</td>
+            <td class="num">13/13</td>
+            <td class="num">732 B</td>
+            <td class="num">573 B</td>
+            <td class="num">1,431 B</td>
+            <td class="num">1,446 B</td>
+            <td class="num">1,432 B</td>
+            <td class="num">1,425 B</td>
+          </tr>
+          <tr>
+            <td><strong>Minting Policy</strong> (Flat B)</td>
+            <td class="num">10/10</td>
+            <td class="num">333 B</td>
+            <td class="num">424 B</td>
+            <td class="num">825 B</td>
+            <td class="num">863 B</td>
+            <td class="num">916 B</td>
+            <td class="num">937 B</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout warn">
+      <strong>In Progress (Wave 3e → 3f):</strong> Stage B (Wave 3e) is currently lifting <strong>CABOL</strong> (<code>16 → 110+</code>)
+      and <strong>Karda</strong> (<code>95 → 111+</code>) to full parity while adding bounded <code>EForRange</code> loops to <code>Cardano_ir</code>;
+      Stage A (Wave 3f) will then sweep the remaining 43 all-GAP units (Marlowe FSMs, Aiken design-pattern libraries, DeFi/DEX pools,
+      Merkle/MPF/Bilinear accumulators) concurrently across all 5 languages.
+    </div>
+  </section>
+
+  <footer>
+    <div>CABOL Five-Language Plutus V3 Compiler Family · <code>v0.1.0</code> → <code>feat/v0.2.0-open-world</code> (<code>52535a2ce</code>)</div>
+    <div>Verified gates: <code>dune build</code> · 1,127 unit/family tests · 97 golden UPLC · 5 corpus ledgers · 29-contract static release</div>
+  </footer>
+</div>
+
+<script>
+function showTab(lang, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + lang).classList.add('active');
+  btn.classList.add('active');
+}
+
+(function highlightAll() {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const wrap = (cls, s) => `<span class="tok-${cls}">${esc(s)}</span>`;
+
+  const grammars = {
+    pascard: [
+      ['cmt', /\{[\s\S]*?\}/],
+      ['str', /'(?:''|[^'])*'/],
+      ['kw',  /\b(?:program|uses|plutus|params|const|type|record|constr|var|function|procedure|begin|end|for|in|do|if|then|else|case|of|as|require|accept|and|or|not)\b/],
+      ['ty',  /\b(?:PlutusV3|ScriptContext|SpendingScript|PaymentKeyHash|TPubKeyHash|Lovelace|TTxInfo|TTxOut|TBid|TOptBid|TAuctionDatum|Integer)\b/],
+      ['fn',  /\b(?:SignedBy|StartsAtOrAfter|ValuePaidToAtLeast|LovelacePaidTo|SomeKey|SomeBid|NoBid)\b/],
+      ['op',  /:=|<=|>=|<>|[=+\-*]/],
+      ['num', /\b\d+\b/]
+    ],
+    adabasic: [
+      ['cmt', /'[^\n]*/],
+      ['str', /"(?:""|[^"])*"/],
+      ['kw',  /\b(?:CONTRACT|TARGET|TYPE|CONSTR|CHOICE|CASE|VALIDATOR|SPENDING|PARAMETER|FUNCTION|END|DIM|AS|LIST|OF|MAX|FOR|EACH|IN|IF|THEN|ELSE|NEXT|RETURN|SELECT|REQUIRE|ACCEPT|AND|OR)\b/],
+      ['ty',  /\b(?:Cardano\.PlutusV3|PaymentKeyHash|PosixTime|Lovelace|TxOutList|Signers|Bid|OptBid|Integer)\b/],
+      ['fn',  /\b(?:SIGNER_PRESENT|VALIDITY_STARTS_AT_OR_AFTER|OUTPUT_PAYS_PKH|LovelacePaidTo|SomeBid|NoBid|PlaceBid)\b/],
+      ['op',  /<=|>=|<>|[=+\-*]/],
+      ['num', /\b\d+\b/]
+    ],
+    cardalog: [
+      ['cmt', /%[^\n]*/],
+      ['str', /'(?:\\'|[^'])*'/],
+      ['kw',  /:-|\b(?:module|use_module|plutus|export_validator|traversal_bound|predicate|argument|determinism|data|constr|is)\b/],
+      ['ty',  /\b(?:pkh|integer|bid|payment_key_hash|semidet|out|cardano_plutus_v3)\b/],
+      ['fn',  /\b(?:valid_transition|clears_previous_bid|lovelace_paid_to|tx_signed_by|validity_ends_before|count_all|sum_all|tx_output|out_script_hash|out_pkh|out_lovelace|allow_member|blocked_member|some_bid|no_bid|place_bid|auction)\b/],
+      ['sym', /\b[A-Z_][A-Za-z0-9_]*\b/],
+      ['op',  /->|\\\+|>=|=<|=:=|=\\=|=/],
+      ['num', /\b\d+\b/]
+    ],
+    karda: [
+      ['cmt', /(?:^|\n)\/[^\n]*/],
+      ['str', /"(?:\\"|[^"])*"/],
+      ['sym', /`[A-Za-z0-9_]+/],
+      ['kw',  /\b(?:imports|require)\b/],
+      ['ty',  /\b(?:PlutusV3|Spending|Bid|Datum|OptBid)\b/],
+      ['fn',  /\b(?:constr|variant|anyValidator|exportValidator|hasSig|paidAda|vectorLogic)\b/],
+      ['op',  /\+\/|\$\[|>=|<=|[!@?#~&*$,]/],
+      ['num', /\b\d+b?\b/]
+    ]
+  };
+
+  function highlight(text, rules) {
+    const master = new RegExp(rules.map(r => `(${r[1].source})`).join('|'), 'g');
+    let out = '', last = 0, m;
+    while ((m = master.exec(text)) !== null) {
+      if (m.index > last) out += esc(text.slice(last, m.index));
+      for (let i = 0; i < rules.length; i++) {
+        if (m[i + 1] !== undefined) {
+          out += wrap(rules[i][0], m[0]);
+          break;
+        }
+      }
+      last = master.lastIndex;
+    }
+    if (last < text.length) out += esc(text.slice(last));
+    return out;
+  }
+
+  document.querySelectorAll('pre code[class^="lang-"]').forEach(el => {
+    const lang = el.className.replace('lang-', '').trim();
+    if (grammars[lang]) el.innerHTML = highlight(el.textContent, grammars[lang]);
+  });
+})();
+</script>
+</body>
+</html>
