@@ -1,3 +1,6 @@
+> **Historical / Superseded:** this document predates the v0.2.0 open-world Cardano IR compiler and may describe retired syntax or routes.
+> Current references: [USAGE.md](../USAGE.md), [lode/ARCHITECTURE.md](../lode/ARCHITECTURE.md) and [lode/STATE.md](../lode/STATE.md).
+
 # **CABOL Formal Grammar Specification**
 
 This document provides the formal grammar for the CABOL language, based on the cabol_spec_v1 specification with extended features. The notation is a simplified Backus-Naur Form (BNF).

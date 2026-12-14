@@ -14,12 +14,17 @@
     <nav class="main-nav" aria-label="Main">
       <a href="index.html">Languages</a>
       <a href="matrix.html">Matrix</a>
+      <a href="../language-shootout.html">Shootout</a>
       <a href="karda.html" class="active">Karda</a>
     </nav>
   </div>
 </header>
 
 <main class="container">
+<section class="disclaimer-banner" role="note">
+  <strong>v0.2.0 status (open world).</strong> Karda is a compositional frontend over the shared <code>Cardano_ir</code> → CPS → <code>compile_from_cps</code> path, not a fixed-policy recognizer. Recorded corpus ledger labels (FAITHFUL / PARTIAL / RECORDED GAP over 155 units): <strong>131 / 16 / 8</strong>; 147 compiled units, 155 deployments, largest CU-128 at 15,876 Flat bytes (all O3 deployments under 16,384 Flat bytes). Capability lists and code samples on this page predate that rewrite and show the v0.1.0 locked surface. See <a href="../language-shootout.html">12-language shootout</a> · <a href="../benchmark-dashboard.html">benchmark dashboard</a> · <a href="../v0.2.0-language-changes.html">v0.2.0 language changes</a>.
+</section>
+
   <section class="disclaimer-banner" role="note">
     <strong>Locked module surface.</strong> The forward surface is the locked module form: an <code>imports:</code> header, a policy lambda over checked values, the purpose combinator, and a <code>PlutusV3.exportValidator</code> entry. Narrowing, constr-case, script-argument, vector, and canonical routes are retired since lane 90 r19: they refuse located (<code>KARD-SURFACE-RETIRED</code>, naming the retired shape and the locked rewrite direction) and write no artifact. No FE LSP.
   </section>
@@ -149,7 +154,7 @@ PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
 
 <footer class="site-footer">
   <div class="container">
-    <p>Karda · CABOL language family · residual product-hard bar 2026-08-07</p>
+    <p>Karda · CABOL language family · v0.2.0 open-world status 2026-12-14 (residual honesty bar from 2026-08-07)</p>
   </div>
 </footer>
 </body>

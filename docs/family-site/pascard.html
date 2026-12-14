@@ -14,12 +14,17 @@
     <nav class="main-nav" aria-label="Main">
       <a href="index.html">Languages</a>
       <a href="matrix.html">Matrix</a>
+      <a href="../language-shootout.html">Shootout</a>
       <a href="pascard.html" class="active">PasCard</a>
     </nav>
   </div>
 </header>
 
 <main class="container">
+<section class="disclaimer-banner" role="note">
+  <strong>v0.2.0 status (open world).</strong> PasCard is a compositional frontend over the shared <code>Cardano_ir</code> → CPS → <code>compile_from_cps</code> path, not a fixed-policy recognizer. Recorded corpus ledger labels (FAITHFUL / PARTIAL / RECORDED GAP over 155 units): <strong>142 / 2 / 11</strong>; 144 compiled units, 144 deployments, largest CU-045 at 15,734 Flat bytes (all O3 deployments under 16,384 Flat bytes). Capability lists and code samples on this page predate that rewrite and show the v0.1.0 locked surface. See <a href="../language-shootout.html">12-language shootout</a> · <a href="../benchmark-dashboard.html">benchmark dashboard</a> · <a href="../v0.2.0-language-changes.html">v0.2.0 language changes</a>.
+</section>
+
   <section class="disclaimer-banner" role="note">
     <strong>Product track · pre-release.</strong> Examples from <code>examples/pascard/</code> and <code>test/pascard/fixtures/</code>. No FE LSP.
   </section>
@@ -172,7 +177,7 @@ end.</code></pre>
 
 <footer class="site-footer">
   <div class="container">
-    <p>PasCard · CABOL language family · residual product-hard bar 2026-08-07</p>
+    <p>PasCard · CABOL language family · v0.2.0 open-world status 2026-12-14 (residual honesty bar from 2026-08-07)</p>
   </div>
 </footer>
 </body>

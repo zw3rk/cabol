@@ -1081,7 +1081,7 @@ baseline `44348396`); all S1–S8 findings fixed:
 - 2026-08-16: Karda R5 tabular-dialect removal landed (`d184243a`;
   user-authorized controller exception after both GLM offload routes were
   dead — evidence `lode/critical-review/karda-no-table-r5-controller-2026-08-16/`).
-- 2026-08-07: `STATE_OF_PLAY-2026-08-07.md` snapshot (24/24 product-closed
+- 2026-08-07: `STATE_OF_PLAY-2026-08-07.md` snapshot (since removed from the tree; see tag `archive/v0.1.0-closed-world`) (24/24 product-closed
   claim boundary, Qwen 3.8-max review, next moves); `BLASTER_NEXT.md` /
   `BLASTER_CORPUS_WRITEUP.md` / `BLASTER_STATUS.{json,md}` landed.
 - 2026-08-06: ambitious four-language MVP closed; 2026-08-06 regression

@@ -775,7 +775,7 @@ honesty pass — see `lode/BLASTER_HYP_RESIDUAL.md` and `BLASTER_STATUS.md`. Ope
 free-leaf CEK Halt (bank-09), forward pin Success (bank-10), residual
 strengthening R1–R4.
 
-**State of play:** `lode/STATE_OF_PLAY-2026-08-07.md`.
+**State of play:** `lode/BLASTER_STATUS.md` (the 2026-08-07 snapshot lives in git history, tag `archive/v0.1.0-closed-world`).
 
 ---
 

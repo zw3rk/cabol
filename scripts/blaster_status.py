@@ -331,7 +331,8 @@ def is_pure_accept_residual(cabol_path: Path) -> bool:
 # Residual reject-count banding → machine proxy grade. This is a coarse
 # REJECT-count signal, deliberately NOT the subjective High/Medium/Low
 # residual-fidelity grade written in lode/BLASTER_CORPUS_WRITEUP.md and
-# lode/STATE_OF_PLAY-2026-08-07.md. Kept conservative: thresholds chosen so
+# the retired 2026-08-07 state-of-play snapshot (git tag
+# archive/v0.1.0-closed-world). Kept conservative: thresholds chosen so
 # the grandfathered ctf-02 (0) and bank-06 (1) read as `none`/`thin`, the
 # hybrid banks (≥5) read as `moderate`, and bank-09 (10) reads as `strong`.
 RESIDUAL_FIDELITY_BANDS = (

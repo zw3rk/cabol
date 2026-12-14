@@ -1,8 +1,25 @@
 # Cardano Smart Contract Language Comparison
 
-This directory contains example smart contracts from various Cardano smart contract languages for comparison with CABOL implementations.
+**Start here: [`v3-bench/`](v3-bench/README.md)** — the live Plutus V3
+benchmark: 12 compilers (the five CABOL-family compilers plus Aiken, Plinth,
+Pebble, Moist, Scalus, Plutarch and OpShin) × 4 contracts (auction, vesting,
+escrow, minting), one wire ABI, one pinned evaluator, 62 shared verdict
+vectors.
 
-## Languages and Examples
+- Results (Wave 4e): [`v3-bench/results/wave4e/COMPARISON.md`](v3-bench/results/wave4e/COMPARISON.md)
+  (rankings and fee scores) and [`REPORT.md`](v3-bench/results/wave4e/REPORT.md) (before/after tables).
+- Browse the sources side by side: [`docs/language-shootout.html`](../docs/language-shootout.html).
+- Sort and compare over time: [`docs/benchmark-dashboard.html`](../docs/benchmark-dashboard.html).
+
+## Historical note
+
+The rest of this directory is the earlier example fold (2025): reference
+contracts from PlutusTx, Aiken, Scalus, OpShin, plu-ts and Plutarch, kept for
+syntax comparison and as the sources for the CABOL ports in `examples/`. It is
+not the current benchmark and its UPLC artifacts are not re-measured.
+
+
+## Historical: the original five-language fold
 
 1. **PlutusTx** (5 contracts): The original Haskell-based language for Plutus
    - Vesting, MultiSig, TokenMinting, Auction, Oracle

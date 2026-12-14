@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CABOL Language Family — Cardano Frontends</title>
-<meta name="description" content="Four Cardano frontends compiling to UPLC via shared OCaml kernel — PasCard, AdaBasic, Karda, CardaLog. Pre-release research.">
+<meta name="description" content="Four sibling Cardano frontends plus CABOL compiling to UPLC through the shared Cardano_ir pipeline — PasCard, AdaBasic, Karda, CardaLog. v0.2.0 open-world status.">
 <link rel="stylesheet" href="assets/site.css">
 <script src="assets/highlight.js" defer></script>
 </head>
@@ -18,6 +18,8 @@
       <a href="vault.html">Vault</a>
   <a href="portfolio.html">Portfolio</a>
       <a href="binding.html">Binding</a>
+      <a href="../language-shootout.html">Shootout</a>
+      <a href="../benchmark-dashboard.html">Dashboard</a>
       <a href="#residual-bar">About residual bar</a>
     </nav>
   </div>
@@ -25,17 +27,17 @@
 
 <main class="container">
   <section class="disclaimer-banner" role="note">
-    <strong>Pre-release research.</strong> Not commercial BASIC / ISO Pascal / Datalog. Residual teaching fixtures ≠ full Plutus V3 multi-script product. Product-hard residual bar: 2026-08-07. Examples are copied from repo fixtures/tests.
+    <strong>v0.2.0 open-world status (2026-12-14).</strong> Not commercial BASIC / ISO Pascal / Datalog. All five compilers (CABOL, PasCard, AdaBasic, Karda, CardaLog) lower through the shared <code>Cardano_ir</code> pipeline; the 2026-08-07 residual honesty bar still defines the status vocabulary. Code samples on the language pages are copied from repo fixtures and predate the open-world rewrite. See the <a href="../language-shootout.html">12-language shootout</a>, <a href="../benchmark-dashboard.html">benchmark dashboard</a> and <a href="../v0.2.0-language-changes.html">v0.2.0 language changes</a>.
   </section>
 
   <section class="hero">
     <h1>CABOL Family of Cardano Frontends</h1>
-    <p class="lead">Four language surfaces — each compiling to UPLC via a shared OCaml kernel and backend. One philosophy: <em>honest residuals, measurable progress, production at the core.</em></p>
+    <p class="lead">Four sibling language surfaces plus the CABOL host — each compiling to UPLC through the shared <code>Cardano_ir</code> pipeline and backend. One philosophy: <em>honest residuals, measurable progress, production at the core.</em></p>
     <div class="hero-grid">
-      <div class="stat"><strong>4</strong> frontends</div>
-      <div class="stat"><strong>1</strong> shared kernel</div>
-      <div class="stat"><strong>1</strong> LSP (CABOL)</div>
-      <div class="stat"><strong>~771</strong> OUnit tests</div>
+      <div class="stat"><strong>5</strong> compilers (4 siblings + CABOL)</div>
+      <div class="stat"><strong>1</strong> shared <code>Cardano_ir</code> pipeline</div>
+      <div class="stat"><strong>155 / 155</strong> corpus units FAITHFUL in ≥1 language (ledger labels)</div>
+      <div class="stat"><strong>735</strong> O3 deployments, all &lt; 16 KiB</div>
     </div>
   </section>
 
@@ -225,7 +227,7 @@ threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
 
   <section id="residual-bar">
     <h2>About the Residual Bar</h2>
-    <p>The residual bar is our <strong>product-hard honesty standard</strong> (2026-08-07). Every capability is exactly one of:</p>
+    <p>The residual bar is our <strong>product-hard honesty standard</strong> (set 2026-08-07, still the status vocabulary at v0.2.0). Every capability is exactly one of:</p>
     <ul class="residual-legend">
       <li><span class="symbol">✅</span> shipped</li>
       <li><span class="symbol">🟡</span> partial</li>
@@ -235,12 +237,13 @@ threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
     </ul>
     <p>Teaching Constr Value is secondary; Map_ada exists. Residual SC Data CEK uses fixtures — not a claim of full commercial multi-script Plutus V3 product.</p>
     <a href="matrix.html" class="button">See full feature matrix →</a>
+    <a href="vault.html" class="button">Vested Vault stages (historical) →</a>
   </section>
 </main>
 
 <footer class="site-footer">
   <div class="container">
-    <p>CABOL language family — research / pre-release — residual product-hard bar 2026-08-07</p>
+    <p>CABOL language family — v0.2.0 open-world status 2026-12-14 — residual product-hard bar from 2026-08-07</p>
     <p class="small">No commercial BASIC / ISO Pascal / Datalog affiliation. Not a Plutus V3 multi-script product.</p>
   </div>
 </footer>

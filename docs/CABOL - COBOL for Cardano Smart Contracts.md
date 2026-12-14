@@ -1,3 +1,6 @@
+> **Historical / Superseded:** this document predates the v0.2.0 open-world Cardano IR compiler and may describe retired syntax or routes.
+> Current references: [USAGE.md](../USAGE.md), [lode/ARCHITECTURE.md](../lode/ARCHITECTURE.md) and [lode/STATE.md](../lode/STATE.md).
+
 # **CABOL: A Hypothetical COBOL-Dialect for Deterministic Smart Contracts on the Cardano Blockchain**
 
 ### **Principal Researcher and Systems Architect**

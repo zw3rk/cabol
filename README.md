@@ -2,11 +2,35 @@
 
 CABOL is a COBOL-inspired domain-specific language designed for writing smart contracts on the Cardano blockchain. It compiles to UPLC (Untyped Plutus Core) and provides a familiar, business-oriented syntax for blockchain development.
 
-> Release scope (v0.1.0): five UPLC compilers — CABOL, PasCard,
-> AdaBasic, Karda, CardaLog — plus the Midnight target, shipped as one
-> unified `cabol` flake package. See [RELEASE-NOTES.md](RELEASE-NOTES.md)
-> for the locked forward surface and [USAGE.md](USAGE.md) for compiler
-> and Midnight product commands.
+> **v0.2.0 (open world, in development).** Five UPLC compilers — CABOL,
+> PasCard, AdaBasic, CardaLog and Karda — plus the Midnight target, shipped as
+> one unified `cabol` flake package. All five lower through the shared
+> `Cardano_ir` → CPS → `compile_from_cps` path; the old direct CABOL
+> AST-to-CPS route is retired (`--backend=legacy-cps` now fails with
+> `CABOL-BACKEND-RETIRED`).
+> The frontends are open-world compositional compilers, not fixed-policy
+> recognizers. By the recorded per-language corpus ledgers (labels, not fresh
+> measurements; shown on the benchmark dashboard), 155 of 155 corpus units
+> are `FAITHFUL` in at least one language; CABOL's own ledger reads 113 / 17 /
+> 42 (FAITHFUL / PARTIAL / RECORDED GAP, see [`lode/STATE.md`](lode/STATE.md)).
+> All 735 measured O3 deployments from 720 compiled units fit under 16,384
+> Flat bytes (`lode/STATE.md`, "Corpus size limits").
+> See [USAGE.md](USAGE.md) for compiler and Midnight commands and
+> [RELEASE-NOTES.md](RELEASE-NOTES.md) for the v0.1.0 locked forward surface.
+
+### Results and comparisons
+
+- [12-language shootout](docs/language-shootout.html) — tabbed source and
+  metrics for four contracts across 12 compilers (offline page).
+- [Benchmark dashboard](docs/benchmark-dashboard.html) — Wave progression of
+  size, CPU, memory and fee, plus recorded corpus ledger labels.
+- [v0.1.0 → v0.2.0 language changes](docs/v0.2.0-language-changes.html) —
+  evolution report (a snapshot from mid-Wave 3; current counts are in
+  `lode/STATE.md`).
+- [Language family site](docs/family-site/index.html) — per-language pages,
+  feature matrix and contract portfolio.
+- [Wave 4e 12-compiler comparison](comparison/v3-bench/results/wave4e/COMPARISON.md)
+  — 12 compilers × 4 contracts, all verdicts pinned to the same evaluator.
 
 ## Features
 
@@ -33,20 +57,24 @@ CABOL is a COBOL-inspired domain-specific language designed for writing smart co
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/your-org/cabol.git
+git clone https://github.com/zw3rk/cabol.git
 cd cabol
 ```
 
-2. Set up the development environment:
+2. Enter the development environment (recommended: Nix flake; direnv optional):
 ```bash
-echo "use flake" > .envrc
-direnv allow
+nix develop
+# or: echo "use flake" > .envrc && direnv allow
 ```
 
-3. Build the project:
+3. Build the project (inside the environment):
 ```bash
 dune build
 ```
+
+The `./cabol` wrapper in the repository root execs
+`_build/default/src/cabol.exe`, so it needs a prior `dune build`. Run
+`nix develop -c make help` for the documented targets.
 
 ## Language Server Protocol (LSP)
 

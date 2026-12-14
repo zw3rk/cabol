@@ -1,4 +1,10 @@
-# TODO — approved next-release items (`v0.2.0`)
+# v0.2.0 Open-World Goals & Post-v0.2.0 Performance Roadmap
+
+> This file is the approved goals list and performance roadmap for the
+> `v0.2.0` open-world release, not a scratch list of leftovers. Sections 1–5
+> are approved engineering items; "Post-v0.2.0 Performance" at the end records
+> the Wave 4e benchmark standing and the next performance targets. Current
+> shipped status lives in [`lode/STATE.md`](lode/STATE.md).
 
 > **Primary Architectural Goal — Open-World Compositional Compilation & Authentic Language Lineage:**
 > See **[`lode/language-family/OPEN-WORLD-AUTHENTIC-LINEAGE.goal`](lode/language-family/OPEN-WORLD-AUTHENTIC-LINEAGE.goal)**,

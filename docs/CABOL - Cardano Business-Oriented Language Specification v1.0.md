@@ -1,3 +1,6 @@
+> **Historical / Superseded:** this document predates the v0.2.0 open-world Cardano IR compiler and may describe retired syntax or routes.
+> Current references: [USAGE.md](../USAGE.md), [lode/ARCHITECTURE.md](../lode/ARCHITECTURE.md) and [lode/STATE.md](../lode/STATE.md).
+
 > **⚠ SPEC-DOC CORRECTION (LD-C6, 2026-09).** This document is a historical
 > design specification and contradicts the implemented language in places:
 > the implemented keyword is **CONTRACT-ID** (not `PROGRAM-ID`), and the
