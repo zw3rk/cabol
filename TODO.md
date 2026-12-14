@@ -107,6 +107,9 @@ Done means:
 
 ## 6. Post-v0.2.0 Performance
 
+The standings below record Round 1. See the [Round 2 results](lode/STATE.md#v030-round-2-ledger-scans-2026-12-14)
+for policy filters, signer costs and the current comparison.
+
 The first v0.3.0 optimizer build is `4d9e4bd0a`. All five languages
 matched 62/62 vectors at both O1 and O3 (620/620). Aiken 1.1.24 and
 Pebble 0.7.1 each matched 62/62 on the same pinned evaluator. The

@@ -46,7 +46,10 @@ python3 scripts/test/report_wave4e.py --comparison-out comparison/v3-bench/resul
 
 The `wave4e/` directory keeps the original unified IR baseline and the
 latest family measurements. The `after-o*.json` runs use the v0.3.0
-optimizer at `4d9e4bd0a`. For a direct v0.2.0 comparison, compare with
+Round 2 optimizer at `117f661d8`. The dashboard shows the intermediate
+“Policy filters” build (`1bb777c10`) and the final “Data signers” build.
+See [the measured tradeoffs](../../lode/STATE.md#v030-round-2-ledger-scans-2026-12-14).
+For a direct v0.2.0 comparison, compare with
 “Calls and reductions” on the dashboard or read those two files at
 the `v0.2.0` tag. The “New compilers” snapshot holds the family fixed
 and changes only Aiken and Pebble.
@@ -114,16 +117,17 @@ Two further probes add 20 foreign assets to M1. The contract's own
 policy sorts first. Each family build and all three references accepted one
 own token and rejected two in both layouts. The table gives CPU and
 memory for the accepting cases. CABOL looks up its own policy directly.
-The other four family programs fold over all entries, so their CPU
-lead on M1 does not extend to these larger maps.
+The other four programs validate all inner maps and preserve duplicate
+policies. Their policy filters can skip foreign token loops when the source
+leaves those fields unread. CardaLog still has a full second fold.
 
 | Compiler | One foreign policy with 20 tokens, CPU / memory | 20 foreign policies with one token each, CPU / memory |
 |---|---:|---:|
-| CABOL O3 | 7,194,147 / 30,332 | 7,194,147 / 30,332 |
-| PasCard O3 | 32,380,810 / 169,975 | 42,880,647 / 233,283 |
-| AdaBasic O3 | 28,281,310 / 155,315 | 38,781,147 / 218,623 |
-| CardaLog O3 | 55,580,095 / 285,680 | 66,079,932 / 348,988 |
-| Karda O3 | 41,017,207 / 219,938 | 51,517,044 / 283,246 |
+| CABOL O3 | 6,702,835 / 27,563 | 6,702,835 / 27,563 |
+| PasCard O3 | 8,660,473 / 38,722 | 35,466,205 / 179,683 |
+| AdaBasic O3 | 8,437,898 / 37,879 | 29,494,705 / 153,323 |
+| CardaLog O3 | 31,451,315 / 154,702 | 60,412,122 / 319,546 |
+| Karda O3 | 9,736,825 / 44,866 | 43,478,602 / 225,746 |
 | Aiken 1.1.24 | 10,086,305 / 27,813 | 10,086,305 / 27,813 |
 | Pebble 0.7.1 | 16,042,018 / 36,023 | 19,692,488 / 36,441 |
 | Moist | 8,886,386 / 32,425 | 8,886,386 / 32,425 |
@@ -147,6 +151,18 @@ against the saved rows before comparing verdicts.
 timeout 180 python3 comparison/v3-bench/check_wave4e_guards.py \
   --o1 "$work/out-o1" --o3 "$work/out-o3" \
   --pebble "$ecosystem_out" --aiken "$ecosystem_out" --moist "$MOIST_OUT"
+```
+
+To measure signer position and policy placement on just the five
+family builds, run the following after the two benchmark commands above.
+The 70 cases per level include malformed signers before and after a
+match and malformed policy keys on empty and nonempty maps.
+
+```bash
+for level in 1 3; do
+  timeout 300 python3 comparison/v3-bench/profile_scans.py \
+    "$work/out-o$level" "$work/after-o$level.json"
+done
 ```
 
 ## Rules of the benchmark

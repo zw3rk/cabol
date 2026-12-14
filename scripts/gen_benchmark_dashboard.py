@@ -49,6 +49,8 @@ SIZE_REF = "058da51c8"
 CALL_REF = "d0cb7ab64"
 REFRESH_REF = "176ae36da"
 PERF_REF = "8b21d5a4e"
+POLICY_REF = "698752e50"
+SIGNER_REF = "c4075efef"
 EXTERNAL = "comparison/v3-bench/results/wave4e/external.json"
 WAVE_RUNS = [
     ("Unified IR", WAVE_REF, "before"),
@@ -59,6 +61,8 @@ WAVE_RUNS = [
     ("Calls and reductions", CALL_REF, "after"),
     ("New compilers", REFRESH_REF, "after"),
     ("v0.3 optimizer", PERF_REF, "after"),
+    ("Policy filters", POLICY_REF, "after"),
+    ("Data signers", SIGNER_REF, "after"),
 ]
 FAMILY = {"cabol", "adabasic", "pascard", "karda", "cardalog"}
 

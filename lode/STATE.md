@@ -10,11 +10,105 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.3.0 Round 2 ledger scans (2026-12-14)
+
+Policy filters reduced mint costs. The strict `equalsData` signer scan
+raised costs on every accepting sibling benchmark case. Both are enabled
+in `117f661d8`. The [dashboard](../docs/benchmark-dashboard.html) separates
+the two changes. The [12-compiler comparison](../comparison/v3-bench/results/wave4e/COMPARISON.md)
+and [shootout](../docs/language-shootout.html) show the final build.
+CABOL leads Escrow at 19,049 lovelace and places second on Minting at
+16,330. Its Minting script fell from 353 to 318 bytes.
+
+### Controlled comparison
+
+Each build uses the same 62 vectors and pinned `pluc`. Size sums the 20
+family scripts at each level. Execution deltas and fee counts cover all
+70 accepting cases per level relative to Round 1. Each fee includes the
+script witness. The dashboard ranks the first acceptance per workload.
+
+| Dashboard snapshot | Compiler | Level | Flat bytes | CPU change | Memory change | Fees lower / equal / higher |
+|---|---|---|---:|---:|---:|---:|
+| v0.3 optimizer | `4d9e4bd0a` | O3 | 12,041 | — | — | — |
+| Policy filters | `1bb777c10` | O3 | 11,976 | −4,515,849 | −23,948 | 39 / 28 / 3 |
+| Data signers | `117f661d8` | O3 | 12,609 | +84,438,468 | +59,855 | 14 / 0 / 56 |
+| v0.3 optimizer | `4d9e4bd0a` | O1 | 31,990 | — | — | — |
+| Policy filters | `1bb777c10` | O1 | 31,731 | −7,428,543 | −40,069 | 8 / 60 / 2 |
+| Data signers | `117f661d8` | O1 | 32,452 | +92,381,351 | +82,727 | 2 / 12 / 56 |
+
+The intermediate build also reuses a previously decoded byte key's
+original Data cell. The final build adds strict signer membership via
+`equalsData` and retains captured encodings across beta reduction. Its
+FAM-2 target check stays on the original decode path. A projected key
+remains unread for an empty list. Strict folds check every signer kind,
+including the suffix after a hit. A malformed cell still reaches the
+faulting byte decoder. Raw `EListMem` stops on a hit and keeps its original
+Data equality semantics. Declared CABOL LINKAGE checks remain separate.
+
+For a single matching 28-byte key, isolated `pluc` applications measured
+209,297 CPU and 1,133 memory for `unBData` plus `equalsByteString`, versus
+1,244,480 CPU and 901 memory for `equalsData`. The complete strict scan
+also needs the kind check. AdaBasic Vesting rose from 4,597,493 to
+5,919,051 CPU for one signer and from 13,261,433 to 41,014,151 with
+the match last among 21. For performance, prefer the byte comparison
+on strict folds under this cost model.
+
+### Minting with 20 foreign tokens
+
+The table shows O3 CPU when the own policy comes first. CABOL reuses the
+first matching token map for a count and subsequent quantity reads on
+the same key. It skips later policies. With 20 foreign policies preceding
+the match, CABOL used 21,414,275 CPU.
+
+| Compiler | One policy, Round 1 | One policy, Round 2 | 20 policies, Round 1 | 20 policies, Round 2 |
+|---|---:|---:|---:|---:|
+| CABOL | 7,194,147 | 6,702,835 | 7,194,147 | 6,702,835 |
+| PasCard | 32,380,810 | 8,660,473 | 42,880,647 | 35,466,205 |
+| AdaBasic | 28,281,310 | 8,437,898 | 38,781,147 | 29,494,705 |
+| CardaLog | 55,580,095 | 31,451,315 | 66,079,932 | 60,412,122 |
+| Karda | 41,017,207 | 9,736,825 | 51,517,044 | 43,478,602 |
+
+The four sibling sources fold over mint. Each still validates every
+inner map and counts duplicate policies. For a leading policy comparison
+where a miss preserves the accumulator, the compiler skips the foreign
+token loop. Empty maps leave the key unread. Full folds retain reverse
+order and strict field reads. CardaLog's first fold can skip foreign
+tokens. Its second binds the token and quantity before the policy test,
+so both are still decoded. Indexed consumers keep the original traversal.
+
+### Round 2 qualification
+
+Each release build in the paired comparison matched all 620 V3 verdicts,
+the 214 family, Aiken and Pebble probes, and 140 additional [scan probes](../comparison/v3-bench/profile_scans.py)
+across O1 and O3. The final build passed all 86 source-map goldens and
+97 applicable UPLC goldens. The runner skipped 18 entries without a
+matching source. All 40 mapped builds reproduced the scored Flat bytes.
+Source and generated positions were in range for 57,213 benchmark,
+100,507 large-script and 21,926 golden segments. Auction attribution
+matched `pluc` exactly on CPU and memory (238 of 239 scopes mapped,
+with only the unnamed top scope lacking a span).
+
+All 735 O3 deployments across 720 compiled units fit below 16,384 Flat
+bytes. The 55 recorded gaps are separate. The largest was CardaLog CU-176
+at 15,051 bytes, leaving 1,333 bytes before transaction overhead.
+The remaining maxima were Karda CU-128 (15,039), PasCard CU-059 (13,505),
+CABOL CU-229 (12,192) and AdaBasic CU-062 (4,757). All 432 verdicts on
+the seven previously oversized scripts were unchanged, including the
+existing Karda CU-165 oracle difference. Karda CU-165 grew by 154 bytes
+and used 3.45% more CPU on its costed cases.
+
+All 356 contract fixtures lowered and validated. The 286 CALL tests,
+four cost checks, 9 context-boundary tests, 20 LINKAGE membership tests
+and the backend, CPS, unit, family datum and sibling Dune suites passed.
+The 9,310-case CABOL replay below belongs to Round 1.
+
 ## v0.3.0 optimizer (2026-12-14)
+
+This section records Round 1. The linked reports now show Round 2.
 
 The signed compiler revision `4d9e4bd0a` was measured against v0.2.0
 (`161fd983e`). [TODO §6](../TODO.md#6-post-v020-performance) records
-the passes, current fee ranks and remaining gaps. The
+the passes, Round 1 fee ranks and remaining gaps. The
 [comparison](../comparison/v3-bench/results/wave4e/COMPARISON.md)
 uses Pebble 0.7.1 and Aiken 1.1.24. Both passed 62/62 vectors under the
 same pinned `pluc`. The other five external builds are unchanged.
@@ -139,11 +233,11 @@ comparison and retain the LINKAGE write refusals.
 
 CALL performance checks use the evaluator's CPU and memory counters
 and the encoded Flat script size. The checked workloads measured the
-following values with the v0.3.0 optimizer and pinned cost model.
+following values with the Round 2 optimizer and pinned cost model.
 
 | O3 workload | CPU | Memory | Flat bytes |
 | --- | ---: | ---: | ---: |
-| Signature | 7,292,940 | 25,393 | 208 |
+| Signature | 7,120,208 | 24,465 | 205 |
 | Asset guard | 18,387,649 | 91,419 | 616 |
 | Mint lookup | 10,079,548 | 45,829 | 300 |
 | Repeated asset lookups | 16,843,348 | 79,640 | 629 |
