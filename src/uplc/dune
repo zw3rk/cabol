@@ -19,6 +19,7 @@
   flat_encode
   literals
   compact
+  pack
   optimize
   share_post_factor
   size_rescue

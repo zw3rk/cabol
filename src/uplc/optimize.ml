@@ -17,7 +17,7 @@ let factor_flat_bits = Factor_model.factor_flat_bits
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
     fbprelude, factor, factorfree, pv11case, pv11drop, pv11pair, pv11list,
     lazycase, choosedata, beta2, totprec, data-roundtrip, postshare, direct, tuple, projections, joins,
-    closed, constants, sections.
+    closed, constants, sections, pack.
     [factorfree] is not a pass: it only falls the final factoring back
     to exact free-name identity grouping (the pre-round-2 behavior), so
     a disabled run reproduces the old pins exactly.
@@ -7113,6 +7113,7 @@ let finish_o3 term =
   term
   |> step "sections" Compact.sections
   |> step "constants" Literals.share
+  |> step "pack" (Pack.run ~fits:depth_fits)
 
 (** O3 with the factoring pass disabled (paired factoring control). *)
 let optimize_o3_without_factor term = optimize_o3_term ~factor:false term |> finish_o3
