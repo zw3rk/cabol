@@ -10,11 +10,11 @@
  (names test_karda_cu005 test_karda_purposes test_karda_family test_w0_guardrails
   test_karda_lang test_karda_cli test_karda_midnight test_karda_unlocks
   test_karda_spending_nodatum test_karda_wave3d test_karda_wave3d3c
-  test_karda_range_fold test_karda_wave4b2)
+  test_karda_range_fold test_karda_wave4b2 test_karda_check_policy)
  (modules test_karda_cu005 test_karda_purposes test_karda_family test_w0_guardrails
   test_karda_lang test_karda_cli test_karda_midnight test_karda_unlocks
   test_karda_spending_nodatum test_karda_wave3d test_karda_wave3d3c
-  test_karda_range_fold test_karda_wave4b2)
+  test_karda_range_fold test_karda_wave4b2 test_karda_check_policy)
  (libraries karda_test_support cabol.karda cabol.backend cabol.kernel
    cabol.common cabol.uplc ounit2 str unix)
  (deps

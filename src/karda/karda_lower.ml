@@ -191,8 +191,18 @@ let bind_sidecar (prog : IR.program) ~sidecar:(path, text) :
 (* Compilation                                                         *)
 (* ------------------------------------------------------------------ *)
 
+(** Key the D2 bit off the effective level, as the CABOL route does:
+    [merge] never sets it, the backend drops the D2-eligible kind
+    probes only at O3. *)
+let cabol_checks_for_level requested_optimization cabol_checks =
+  Option.map
+    (Cabol_common.Check_policy.with_d2_for_level
+       (Option.value requested_optimization
+          ~default:(Cabol_backend.Backend_config.default ()).optimization))
+    cabol_checks
+
 let compile_program ?requested_optimization ?params_sidecar ?debug_labels
-    (prog : IR.program) :
+    ?cabol_checks (prog : IR.program) :
     (Cabol_backend.Compile.compile_outcome, D.t list) result =
   let params =
     match params_sidecar with
@@ -205,12 +215,15 @@ let compile_program ?requested_optimization ?params_sidecar ?debug_labels
   match params with
   | Error ds -> Error ds
   | Ok params ->
+      let cabol_checks =
+        cabol_checks_for_level requested_optimization cabol_checks
+      in
       Lower.compile ?requested_optimization ?params ?debug_labels
-        (Cabol_backend.Backend_config.default ())
+        ?cabol_checks (Cabol_backend.Backend_config.default ())
         prog
 
 let compile_source ?requested_optimization ?params_sidecar ?debug_labels
-    ?check_policy ~(path : string) (src : string) :
+    ?check_policy ?cabol_checks ~(path : string) (src : string) :
     (Cabol_backend.Compile.compile_outcome, D.t list) result =
   let level = Option.value requested_optimization ~default:Cabol_common.Optimization_level.default in
   let share_reductions = level = Cabol_common.Optimization_level.O3 in
@@ -218,7 +231,7 @@ let compile_source ?requested_optimization ?params_sidecar ?debug_labels
   | Error ds -> Error ds
   | Ok prog ->
       compile_program ?requested_optimization ?params_sidecar ?debug_labels
-        prog
+        ?cabol_checks prog
 
 (** Parse and check without a backend run: diagnostics only. *)
 let check_source ?check_policy ~(path : string) (src : string) : D.t list =

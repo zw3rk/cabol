@@ -107,3 +107,18 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Check-class parity: --unchecked/--checked library + CLI behaviour,
+; source-map and CIP-57 blueprint annotation, --lenient-lengths.
+(test
+ (name test_clog_check_policy)
+ (modules test_clog_check_policy)
+ (libraries clog_support cabol.cardalog cabol.backend cabol.common cabol.kernel
+  cabol.uplc ounit2 zarith unix)
+ (deps ../../src/cardalog/cardalog_main.exe
+       (glob_files ../../examples/cardalog/*.clog)
+       (glob_files ../../examples/cardalog/family/*.clog))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

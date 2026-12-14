@@ -22,5 +22,5 @@
 (executable
  (public_name cardalog)
  (name cardalog_main)
- (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.midnight.frontend)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.midnight.frontend unix)
  (modules cardalog_main))

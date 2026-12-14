@@ -6,12 +6,28 @@
 open Cabol_karda
 open Cabol_backend
 
+module CP = Cabol_common.Check_policy
+
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
 let emit_machine_diagnostic diags =
   if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
   else print_diagnostics diags
+
+(** Resolve the command-line check classes (no Karda source directives
+    feed this merge). Reports each class left off, exactly as
+    PasCard/AdaBasic do. Returns the policy to record in the source
+    map / blueprint and, only when the user named a class flag, the
+    policy handed to the backend — an unflagged compile keeps the
+    backend's default preamble bytes. *)
+let resolve_check_policy check_cli =
+  let policy = CP.merge ~cli:check_cli ~source:[] in
+  if CP.cli_requested check_cli then CP.report policy;
+  let cabol_checks =
+    if CP.cli_requested check_cli then Some policy else None
+  in
+  (policy, cabol_checks)
 
 let version_string =
   Printf.sprintf "karda %s (language_id=%s)" Karda.language_version
@@ -26,10 +42,14 @@ let usage () =
     \    [-O LEVEL]\n\
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [-O LEVEL | --no-optimize] [--params SIDECAR.json]\n\
-    \    [--lenient-lengths]\n\
+    \    [--lenient-lengths] [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]\n\
     \  (no -O and no --no-optimize compiles at O3; -O LEVEL is 0..3;\n\
     \   --params binds the deployment sidecar, SUB-PARAM-1; --lenient-lengths\n\
-    \   skips the FAM-2 byte-length assertions)\n\
+    \   skips the FAM-2 byte-length assertions; --unchecked turns run-time\n\
+    \   check classes off (ledger-context, fault-guards, purpose,\n\
+    \   payload-shape, purpose-tag, scriptinfo-payload, txinfo-arity,\n\
+    \   txoutref-walk, field-kinds) and --checked turns them back on,\n\
+    \   beating --unchecked; the two are independent of --lenient-lengths)\n\
     \  karda check FILE\n\
     \  (--map-output requires -o and a distinct output path)\n\
     \  karda midnight ...   (Midnight offline check routes)\n\
@@ -569,7 +589,8 @@ let parse_public_compile_args (args : string list) :
 (** Exact installed family profile: compile, validate five artifacts, then
     publish them as one transaction. Failures exit 2 with empty stdout. *)
 let cmd_compile_public_profile ?requested_optimization
-    (profile : public_compile_profile) =
+    ?(check_cli = CP.empty_cli) (profile : public_compile_profile) =
+  let policy, cabol_checks = resolve_check_policy check_cli in
   match reject_public_profile_aliases profile with
   | Error message ->
       prerr_endline message;
@@ -593,8 +614,8 @@ let cmd_compile_public_profile ?requested_optimization
       | Ok _ ->
       let outcome =
         without_compiler_chatter (fun () ->
-            Karda.compile_source ?requested_optimization ~path:profile.source
-              source)
+            Karda.compile_source ?requested_optimization ?cabol_checks
+              ~path:profile.source source)
       in
       match outcome with
       | Error diags ->
@@ -657,9 +678,9 @@ let cmd_compile_public_profile ?requested_optimization
                       publish_public_artifacts
                         [ (profile.pretty, artifacts.uplc_text);
                           (profile.compact, compact);
-                          (profile.source_map, source_map);
+                          (profile.source_map, CP.annotate_json source_map policy);
                           (profile.fingerprint, artifacts.build_fingerprint);
-                          (profile.blueprint, blueprint)
+                          (profile.blueprint, CP.annotate_json blueprint policy)
                         ]
                     with
                     | Ok () ->
@@ -722,7 +743,9 @@ let report_diagnostics ~family_diagnostic diags =
   else print_diagnostics diags
 
 (** [karda compile FILE]: parse, check, lower, write UPLC (stdout or [-o]). *)
-let cmd_compile ?requested_optimization (a : compile_args) : int =
+let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli)
+    (a : compile_args) : int =
+  let policy, cabol_checks = resolve_check_policy check_cli in
   match read_file a.path with
   | Error message -> unreadable_file a.path message
   | Ok src -> (
@@ -760,7 +783,7 @@ let cmd_compile ?requested_optimization (a : compile_args) : int =
           in
           match
             Karda.compile_source ~requested_optimization:requested
-              ?params_sidecar ~check_policy ~path:a.path src
+              ?params_sidecar ?cabol_checks ~check_policy ~path:a.path src
           with
           | Error diags ->
               report_diagnostics ~family_diagnostic:a.family_diagnostic diags;
@@ -798,7 +821,8 @@ let cmd_compile ?requested_optimization (a : compile_args) : int =
                         | Some uplc_path -> (
                             match
                               write_compile_outputs ~uplc_path ~map_path
-                                ~uplc_text:art.uplc_text ~source_map
+                                ~uplc_text:art.uplc_text
+                                ~source_map:(CP.annotate_json source_map policy)
                             with
                             | Error message ->
                                 prerr_endline message;
@@ -813,19 +837,34 @@ let cmd_compile ?requested_optimization (a : compile_args) : int =
                         print_diagnostics out.diagnostics;
                         0)))
 
-(** [karda check FILE]: parse + check; diagnostics only (no UPLC emit). *)
-let cmd_check (path : string) ~family_diagnostic : int =
-  match read_file path with
-  | Error message -> unreadable_file path message
-  | Ok src ->
-      let diags = Karda.check_source ~path src in
-      if Diagnostic.has_error diags then (
-        report_diagnostics ~family_diagnostic diags;
-        1)
-      else (
-        print_diagnostics diags;
-        print_endline "ok";
-        0)
+(** [karda check FILE]: parse + check; diagnostics only (no UPLC emit).
+    Accepts the same [--unchecked]/[--checked] flags as [compile]
+    (reported here; the check itself is policy-independent). *)
+let cmd_check args : int =
+  match CP.consume ~tool:"karda check" ~value_options:[] args with
+  | Error status -> status
+  | Ok (check_cli, args) ->
+      let _policy, _cabol_checks = resolve_check_policy check_cli in
+      let family_diagnostic = List.mem "--family-diagnostic" args in
+      let paths =
+        List.filter (fun a -> not (String.equal a "--family-diagnostic")) args
+      in
+      (match paths with
+      | [ path ] -> (
+          match read_file path with
+          | Error message -> unreadable_file path message
+          | Ok src ->
+              let diags = Karda.check_source ~path src in
+              if Diagnostic.has_error diags then (
+                report_diagnostics ~family_diagnostic diags;
+                1)
+              else (
+                print_diagnostics diags;
+                print_endline "ok";
+                0))
+      | _ ->
+          prerr_endline "Usage: karda check FILE";
+          1)
 
 let run_midnight_cli args =
   Cabol_midnight_frontend.Frontend_cli.run
@@ -867,6 +906,12 @@ let main () =
       run_midnight_cli (command :: rest)
   | _ :: "compile" :: rest -> (
       match
+        CP.consume_compile ~tool:"karda compile"
+          ~legacy_values:[ "-o"; "--map-output"; "--params" ] rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) -> (
+      match
         Backend_config.parse_optimization_flags ~tool:"karda compile"
           ~legacy_values:[ "-o"; "--map-output"; "--params" ] rest
       with
@@ -877,19 +922,16 @@ let main () =
             | Error message ->
                 prerr_endline message;
                 2
-            | Ok profile -> cmd_compile_public_profile ?requested_optimization profile)
+            | Ok profile ->
+                cmd_compile_public_profile ?requested_optimization ~check_cli
+                  profile)
           else (
             match parse_compile_args rest with
             | Error msg ->
                 prerr_endline msg;
                 1
-            | Ok args -> cmd_compile ?requested_optimization args))
-  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
-      cmd_check path ~family_diagnostic:true
-  | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
-  | _ :: "check" :: _ ->
-      prerr_endline "Usage: karda check FILE";
-      1
+            | Ok args -> cmd_compile ?requested_optimization ~check_cli args)))
+  | _ :: "check" :: rest -> cmd_check rest
   | _ :: (("eval" | "cost" | "plan" | "audit-normalize") as c) :: _ -> retired c
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "karda: unknown command %S" other);

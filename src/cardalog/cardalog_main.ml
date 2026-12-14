@@ -5,6 +5,7 @@
    Frontend_cli when the source claims a Midnight target. *)
 
 module D = Cabol_backend.Diagnostic
+module CP = Cabol_common.Check_policy
 module Frontend = Cabol_midnight_frontend.Frontend_cli
 
 let version_string =
@@ -17,13 +18,19 @@ let usage () =
     \  cardalog check FILE.clog\n\
     \  cardalog compile FILE.clog [-o OUT.uplc] [--source-map] [-O LEVEL | --no-optimize]\n\
     \                             [--params SIDECAR.json] [--lenient-lengths] [--debug-labels]\n\
+    \                             [--blueprint] [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]\n\
     \  cardalog version\n\
     \  cardalog midnight check FILE [--target MIDNIGHT-ZKIR-V1] [--json]\n\
     \  cardalog midnight compile FILE -o BUNDLE --profile PATH [--target MIDNIGHT-ZKIR-V1]\n\
     \n\
     CardaLog is Edinburgh / ISO Prolog: Horn clauses over Plutus V3 data.\n\
     --params supplies SUB-PARAM-1 deployment values (JSON sidecar); without it a\n\
-    program that declares :- param(...) compiles to the curried audit form.\n"
+    program that declares :- param(...) compiles to the curried audit form.\n\
+    --unchecked=CLASS[,CLASS...] turns run-time check classes off\n\
+    (ledger-context, fault-guards, purpose, payload-shape, purpose-tag,\n\
+    scriptinfo-payload, txinfo-arity, txoutref-walk, field-kinds);\n\
+    --checked=CLASS|all turns them back on and beats --unchecked.\n\
+    --lenient-lengths (FAM-2 lengths) is independent of both.\n"
 
 let read_file path =
   try Ok (In_channel.with_open_bin path In_channel.input_all)
@@ -48,6 +55,7 @@ type opts = {
   params : string option;
   lenient : bool;
   labels : bool;
+  blueprint : bool;
 }
 
 let parse_opts args =
@@ -58,6 +66,7 @@ let parse_opts args =
     | "--source-map" :: rest -> go { o with source_map = true } rest
     | "--lenient-lengths" :: rest -> go { o with lenient = true } rest
     | "--debug-labels" :: rest -> go { o with labels = true } rest
+    | "--blueprint" :: rest -> go { o with blueprint = true } rest
     | ("-o" | "--params") :: [] -> Error "missing argument for the last flag"
     | f :: _ when String.length f > 0 && f.[0] = '-' ->
         Error (Printf.sprintf "unknown flag %S" f)
@@ -65,13 +74,102 @@ let parse_opts args =
         if o.file <> None then Error "more than one input file"
         else go { o with file = Some f } rest
   in
-  go { file = None; out = None; source_map = false; params = None; lenient = false; labels = false } args
+  go { file = None; out = None; source_map = false; params = None; lenient = false; labels = false; blueprint = false } args
 
-let check_policy o =
+(** FAM-2 length policy ([--lenient-lengths]); independent of the
+    run-time check classes below. *)
+let lengths_policy o =
   if o.lenient then Cabol_backend.Cardano_ir.Lenient_lengths
   else Cabol_backend.Cardano_ir.Strict_lengths
 
+(** Resolve the command-line check classes (no CardaLog source
+    directives feed this merge). Reports each class left off, exactly
+    as PasCard/AdaBasic do. Returns the policy to record in the
+    source map / blueprint and, only when the user named a class
+    flag, the policy handed to the backend — an unflagged compile
+    keeps the backend's default preamble bytes. *)
+let resolve_check_policy check_cli =
+  let policy = CP.merge ~cli:check_cli ~source:[] in
+  if CP.cli_requested check_cli then CP.report policy;
+  let cabol_checks = if CP.cli_requested check_cli then Some policy else None in
+  (policy, cabol_checks)
+
+let json_escape s =
+  let buf = Buffer.create (String.length s + 8) in
+  String.iter
+    (function
+      | '"' -> Buffer.add_string buf "\\\""
+      | '\\' -> Buffer.add_string buf "\\\\"
+      | '\n' -> Buffer.add_string buf "\\n"
+      | '\r' -> Buffer.add_string buf "\\r"
+      | '\t' -> Buffer.add_string buf "\\t"
+      | c when Char.code c < 0x20 ->
+          Buffer.add_string buf (Printf.sprintf "\\u%04x" (Char.code c))
+      | c -> Buffer.add_char buf c)
+    s;
+  Buffer.contents buf
+
+(** CIP-57 blueprint with real double-CBOR [compiledCode] via
+    [pluc --echo --output-format flat] when available; an honest stub
+    (empty code, [cardalogStub:true]) otherwise. Mirrors the PasCard
+    and Karda blueprint emitters. *)
+let blueprint_json ~title (arts : Cabol_backend.Backend_artifacts.t) policy =
+  let module Pluc = Cabol_backend.Pluc_process in
+  let flat =
+    if String.length arts.uplc_text > Pluc.max_input_bytes then
+      Error "pluc flat encode input exceeds cap"
+    else
+      Pluc.with_temp_files ~prefix:"cardalog_bp_" (fun input _output ->
+          match Pluc.try_write_text input arts.uplc_text with
+          | Error _ as error -> error
+          | Ok () -> (
+              match
+                Pluc.run_contained ~program:"pluc"
+                  ~argv:[| "pluc"; "--echo"; "--output-format"; "flat"; input |]
+                  ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                  ~stdin:Pluc.Dev_null_stdin ~wall_seconds:20.0
+                  ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                  ~output_bytes:Pluc.max_output_bytes
+              with
+              | Error failure -> Error (Pluc.contained_failure_message failure)
+              | Ok result -> (
+                  match result.Pluc.status with
+                  | Pluc.Exited 0 when Bytes.length result.stdout > 0 ->
+                      Ok result.stdout
+                  | Pluc.Exited 0 -> Error "pluc flat encode produced empty output"
+                  | Pluc.Exited code ->
+                      Error (Printf.sprintf "pluc flat encode exited %d" code)
+                  | Pluc.Signaled signal ->
+                      Error
+                        (Printf.sprintf "pluc flat encode was killed by signal %d"
+                           signal))))
+  in
+  let compiled_code, is_stub, note =
+    match flat with
+    | Ok flat_bytes ->
+        let hex = Cabol_common.Cip57.double_cbor_wrap_hex flat_bytes in
+        if hex = "" then ("", true, "compiledCode unavailable: empty flat output")
+        else (hex, false, "double-CBOR hex via pluc flat encode")
+    | Error msg -> ("", true, "compiledCode unavailable: " ^ msg)
+  in
+  let body =
+    Printf.sprintf
+      {|{"preamble":{"title":"%s","description":"CardaLog CIP-57 blueprint (%s)","version":"%s","plutusVersion":"v3","license":"Apache-2.0","language":"%s"},"validators":[{"title":"%s","compiledCode":"%s","compiledCodeNote":"%s","sourceMapPresent":%s,"uplcTextChars":%d}],"definitions":{},"cardalogStub":%s,"buildFingerprint":"%s"}|}
+      (json_escape title) (json_escape note)
+      Cabol_cardalog.Cardalog.language_version Cabol_cardalog.Cardalog.language_id
+      (json_escape title) (json_escape compiled_code) (json_escape note)
+      (match arts.source_map_v3 with Some _ -> "true" | None -> "false")
+      (String.length arts.uplc_text)
+      (if is_stub then "true" else "false")
+      (json_escape arts.build_fingerprint)
+  in
+  CP.annotate_json body policy
+
 let cmd_check args =
+  match CP.consume ~tool:"cardalog check" ~value_options:[ "-o"; "--params" ] args with
+  | Error status -> status
+  | Ok (check_cli, args) -> (
+  let _policy, _cabol_checks = resolve_check_policy check_cli in
   match parse_opts args with
   | Error m -> prerr_endline ("cardalog check: " ^ m); 1
   | Ok { file = None; _ } -> prerr_endline "cardalog check: missing FILE"; 1
@@ -79,7 +177,7 @@ let cmd_check args =
       match read_file path with
       | Error m -> prerr_endline (Printf.sprintf "cardalog check: cannot read %S: %s" path m); 1
       | Ok source -> (
-          match Cabol_cardalog.Cardalog.ir_of_source ~check_policy:(check_policy o) ~filename:path source with
+          match Cabol_cardalog.Cardalog.ir_of_source ~check_policy:(lengths_policy o) ~filename:path source with
           | Error ds -> print_diagnostics ds; 1
           | Ok (an, prog) -> (
               match Cabol_backend.Cardano_ir.validate prog with
@@ -105,9 +203,10 @@ let cmd_check args =
                   in
                   Printf.printf "%s: ok (%s, %d predicate(s))\n" path purpose_s
                     (List.length an.Cabol_cardalog.Cardalog_check.preds);
-                  0)))
+                  0))))
 
-let cmd_compile ?requested_optimization args =
+let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli) args =
+  let policy, cabol_checks = resolve_check_policy check_cli in
   match parse_opts args with
   | Error m -> prerr_endline ("cardalog compile: " ^ m); 1
   | Ok { file = None; _ } -> prerr_endline "cardalog compile: missing FILE"; 1
@@ -115,7 +214,7 @@ let cmd_compile ?requested_optimization args =
       match read_file path with
       | Error m -> prerr_endline (Printf.sprintf "cardalog compile: cannot read %S: %s" path m); 1
       | Ok source -> (
-          match Cabol_cardalog.Cardalog.ir_of_source ~check_policy:(check_policy o) ~filename:path source with
+          match Cabol_cardalog.Cardalog.ir_of_source ~check_policy:(lengths_policy o) ~filename:path source with
           | Error ds -> print_diagnostics ds; 1
           | Ok (an, _) -> (
               let declared = Cabol_cardalog.Cardalog.declared_params an in
@@ -143,7 +242,8 @@ let cmd_compile ?requested_optimization args =
               | Ok params -> (
                   match
                     Cabol_cardalog.Cardalog.compile_source ?requested_optimization ?params
-                      ~check_policy:(check_policy o) ~debug_labels:o.labels ~filename:path source
+                      ?cabol_checks
+                      ~check_policy:(lengths_policy o) ~debug_labels:o.labels ~filename:path source
                   with
                   | Error ds -> print_diagnostics ds; 1
                   | Ok out -> (
@@ -168,12 +268,20 @@ let cmd_compile ?requested_optimization args =
                                 | Ok () ->
                                     if o.source_map then
                                       match a.Cabol_backend.Backend_artifacts.source_map_v3 with
-                                      | Some sm -> write_file (p ^ ".map") (newline_terminated sm)
+                                      | Some sm ->
+                                          write_file (p ^ ".map")
+                                            (newline_terminated
+                                               (CP.annotate_json sm policy))
                                       | None -> Error "no source map was produced"
                                     else Ok ())
                           in
                           match result with
-                          | Ok () -> 0
+                          | Ok () ->
+                              if o.blueprint then
+                                print_endline
+                                  (blueprint_json
+                                     ~title:(Filename.basename path) a policy);
+                              0
                           | Error m ->
                               prerr_endline ("cardalog compile: cannot write output: " ^ m);
                               1)))))
@@ -218,11 +326,18 @@ let main () =
       run_midnight (c :: rest)
   | _ :: "compile" :: rest -> (
       match
+        CP.consume_compile ~tool:"cardalog compile"
+          ~legacy_values:[ "-o"; "--params" ] rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) -> (
+      match
         Cabol_backend.Backend_config.parse_optimization_flags ~tool:"cardalog compile"
           ~legacy_values:[ "-o"; "--params" ] rest
       with
       | Error status -> status
-      | Ok (requested_optimization, rest) -> cmd_compile ?requested_optimization rest)
+      | Ok (requested_optimization, rest) ->
+          cmd_compile ?requested_optimization ~check_cli rest))
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "cardalog: unknown command %S" other);
       usage ();

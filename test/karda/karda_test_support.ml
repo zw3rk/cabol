@@ -37,11 +37,11 @@ let example name =
   | None -> failwith ("example not found: " ^ name)
 
 (** Compile source text at [level]; fails the test on any error. *)
-let compile_artifacts ?params_sidecar ?debug_labels ?check_policy ?(path = "t.karda")
-    level src =
+let compile_artifacts ?params_sidecar ?debug_labels ?check_policy ?cabol_checks
+    ?(path = "t.karda") level src =
   match
     Cabol_karda.Karda.compile_source ~requested_optimization:level
-      ?params_sidecar ?debug_labels ?check_policy ~path src
+      ?params_sidecar ?debug_labels ?check_policy ?cabol_checks ~path src
   with
   | Error ds -> assert_failure ("compile failed: " ^ diag_text ds)
   | Ok out -> (
@@ -52,8 +52,10 @@ let compile_artifacts ?params_sidecar ?debug_labels ?check_policy ?(path = "t.ka
             ^ diag_text out.Cabol_backend.Compile.diagnostics)
       | Some a -> a)
 
-let compile_text ?params_sidecar ?debug_labels ?check_policy ?path level src =
-  (compile_artifacts ?params_sidecar ?debug_labels ?check_policy ?path level src)
+let compile_text ?params_sidecar ?debug_labels ?check_policy ?cabol_checks
+    ?path level src =
+  (compile_artifacts ?params_sidecar ?debug_labels ?check_policy
+     ?cabol_checks ?path level src)
     .Cabol_backend.Backend_artifacts.uplc_text
 
 (** First error diagnostic of a failed compile (code, message, line). *)

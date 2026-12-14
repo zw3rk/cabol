@@ -21,11 +21,16 @@ val ir_of_source :
 val declared_params : Cardalog_check.analysis -> string list
 
 (** Full compile. [?params] are the valued [SUB-PARAM-1] sidecar entries;
-    [?debug_labels] is for batteries only (see [Cardano_ir_lower]). *)
+    [?debug_labels] is for batteries only (see [Cardano_ir_lower]).
+    [?check_policy] is the FAM-2 length policy ([--lenient-lengths]);
+    [?cabol_checks] is the run-time check-class policy
+    ([--unchecked]/[--checked]), keyed to the effective level's D2 bit
+    here. The two are independent and compose. *)
 val compile_source :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?params:(string * Cabol_uplc.Uplc_ast.data) list ->
   ?check_policy:Cabol_backend.Cardano_ir.check_policy ->
+  ?cabol_checks:Cabol_common.Check_policy.t ->
   ?debug_labels:bool ->
   filename:string ->
   string ->

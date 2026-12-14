@@ -147,11 +147,11 @@ let spent_input =
 let diag_text ds = String.concat "; " (List.map D.to_string ds)
 
 (** Compile CardaLog [source]; returns the outcome and the artifacts. *)
-let compile_outcome ?params ?debug_labels ?check_policy ?(filename = "t.clog")
-    level source =
+let compile_outcome ?params ?debug_labels ?check_policy ?cabol_checks
+    ?(filename = "t.clog") level source =
   match
     Clog.compile_source ~requested_optimization:level ?params ?debug_labels
-      ?check_policy ~filename source
+      ?check_policy ?cabol_checks ~filename source
   with
   | Error ds -> assert_failure ("compile failed: " ^ diag_text ds)
   | Ok out -> (
@@ -162,8 +162,11 @@ let compile_outcome ?params ?debug_labels ?check_policy ?(filename = "t.clog")
             ^ diag_text out.Cabol_backend.Compile.diagnostics)
       | Some a -> (out, a))
 
-let compile_text ?params ?debug_labels ?check_policy ?filename level source =
-  (snd (compile_outcome ?params ?debug_labels ?check_policy ?filename level source))
+let compile_text ?params ?debug_labels ?check_policy ?cabol_checks ?filename
+    level source =
+  (snd
+     (compile_outcome ?params ?debug_labels ?check_policy ?cabol_checks
+        ?filename level source))
     .Cabol_backend.Backend_artifacts.uplc_text
 
 (** Diagnostics of a compile that must fail. *)

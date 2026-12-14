@@ -25,12 +25,16 @@ val program_of_source :
   (Cabol_backend.Cardano_ir.program, Cabol_backend.Diagnostic.t list) result
 
 (** Source -> UPLC artifacts (single lowering path, default level per
-    [requested_optimization]). *)
+    [requested_optimization]). [?check_policy] is the FAM-2 length
+    policy ([--lenient-lengths]); [?cabol_checks] is the run-time
+    check-class policy ([--unchecked]/[--checked]), keyed to the
+    effective level's D2 bit. The two are independent and compose. *)
 val compile_source :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?params_sidecar:string * string ->
   ?debug_labels:bool ->
   ?check_policy:Cabol_backend.Cardano_ir.check_policy ->
+  ?cabol_checks:Cabol_common.Check_policy.t ->
   path:string ->
   string ->
   ( Cabol_backend.Compile.compile_outcome,

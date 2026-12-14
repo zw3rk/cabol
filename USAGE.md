@@ -376,13 +376,27 @@ compiler compile FILE --checked=CLASS
 compiler compile FILE --checked=all
 ```
 
-The classes are `ledger-context`, `fault-guards`, `purpose`, and
-`payload-shape`. A class is
+The classes are `ledger-context`, `fault-guards`, `purpose`,
+`payload-shape`, `purpose-tag`, `scriptinfo-payload`, `txinfo-arity`,
+`txoutref-walk`, and `field-kinds`. A class is
 off when the source or `--unchecked` names it. `--checked` turns classes back
-on and beats the source and `--unchecked`. An unknown class is an error that
-lists `ledger-context, fault-guards, purpose, payload-shape`. `all` belongs only to
+on and beats the source and `--unchecked`, whichever flag comes first.
+An unknown class is an error that lists all nine classes. `all` belongs only to
 `--checked`. `IS ON` and `ON` of a known class parse and leave the class on;
 an unknown name is an error for `ON` as well as `OFF`.
+
+On `cardalog compile` and `karda compile` (including the Karda
+five-artifact public profile) the flags are threaded to the shared
+backend preamble: a class that is off drops its envelope, purpose,
+payload-shape, field-kind, or fault-guard checks while the program's
+own contract logic still decides every verdict, and `--checked`
+restores the strict checks. `cardalog check` and `karda check` accept
+and report the same flags. The effective policy is recorded as
+`"unchecked":[...]` in the emitted source map and CIP-57 blueprint
+(`cardalog compile --blueprint`; the Karda public-profile
+`--blueprint` artifact). `--lenient-lengths` (the FAM-2 byte-length
+policy of `cardalog`/`karda`) is independent of the check classes and
+composes with them in either order.
 
 Scope (user decision 2026-11-11): the `ledger-context` checks apply to
 scripts that declare or read a purpose. A script that declares no
