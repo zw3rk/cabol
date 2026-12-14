@@ -309,7 +309,7 @@ delay branches; `case` on a total known-Bool builtin application) are
 off with `CABOL_DEBUG_UPLC_DISABLE=totprec`, which reproduces the
 pre-lane-34 optimizer bytes. O0/O1/O2 output is unchanged.
 
-At O3 only, last after CSE and builtin sharing, one size-driven code
+At O3 only, after CSE and builtin sharing, one size-driven code
 factoring pass runs over the shared UPLC optimizer seam, so all five
 languages get it. Repeated alpha-equivalent subtrees (bound variables
 up to renaming, free variables by complete name identity, source spans
@@ -340,6 +340,28 @@ occurrence was — under a `delay`, a lambda, or a case branch — and
 `delay`/`lambda`-headed subterms are never abstracted, so laziness is
 preserved bit-for-bit and an unselected failing branch stays
 unevaluated. O0/O1/O2 output is unchanged.
+
+At O3 the shared Cardano IR pass specializes a scalar helper to return
+unit when every caller discards the result and the return computation
+is effect-free. Calls that may reject still execute, including their
+strict arguments. A pure binding can move past a guard when the guard
+does not use it and the move cannot capture a variable.
+
+UPLC literal folding runs before common subexpression elimination.
+After the size rescue, the optimizer shares invariant builtin prefixes
+inside the operand's declaring scope and shares repeated constants when
+the complete Flat encoding shrinks. It packs calls of known exact arity
+starting at three arguments and merges independent single-branch cases.
+It then recomputes binder depths, reorders inert fields and tries local
+aliases for de Bruijn indices of 128 or more. Candidate selection checks
+encoded size and the evaluator depth limit. Extra bindings can cost
+execution units even when they reduce the fee score.
+
+In a development build, `CABOL_DEBUG_CONT_STATS=1` reports Flat bytes
+and unpadded term bits at UPLC pass boundaries. To isolate the new UPLC
+passes, set `CABOL_DEBUG_UPLC_DISABLE` to a comma-separated selection of
+`closed`, `sections`, `constants` and `pack`. Release builds ignore these
+debug variables.
 
 ## Run-time check classes
 

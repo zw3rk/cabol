@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate self-contained interactive Benchmark & Corpus Progress Dashboard.
 
-Benchmark panels read the saved ecosystem and Wave 4e family results
+Benchmark panels read the saved ecosystem and V3 family results
 from the named git revisions. Only the five family rows vary by level. Corpus
 panels show *recorded ledger labels* (FAITHFUL / PARTIAL / RECORDED GAP) read
 from the ledger files at each named git revision; the union counts only IDs
@@ -48,6 +48,7 @@ DECODE_REF = "8efdf9a25"
 SIZE_REF = "058da51c8"
 CALL_REF = "d0cb7ab64"
 REFRESH_REF = "176ae36da"
+PERF_REF = "8b21d5a4e"
 EXTERNAL = "comparison/v3-bench/results/wave4e/external.json"
 WAVE_RUNS = [
     ("Unified IR", WAVE_REF, "before"),
@@ -57,6 +58,7 @@ WAVE_RUNS = [
     ("Folds and widths", SIZE_REF, "after"),
     ("Calls and reductions", CALL_REF, "after"),
     ("New compilers", REFRESH_REF, "after"),
+    ("v0.3 optimizer", PERF_REF, "after"),
 ]
 FAMILY = {"cabol", "adabasic", "pascard", "karda", "cardalog"}
 
@@ -486,7 +488,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <th>Family</th>
             <th class="num">Verdicts</th>
             <th class="num">Flat Bytes</th>
-            <th class="num">Unified IR → Calls and reductions</th>
+            <th class="num">Unified IR → v0.3 optimizer</th>
             <th class="num">1st Accept CPU</th>
             <th class="num">1st Accept Mem</th>
             <th class="num">Est. Fee (lovelace)</th>
