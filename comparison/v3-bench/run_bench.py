@@ -111,6 +111,28 @@ LANG_BY_KEY = {lang.key: lang for lang in LANGS}
 CABOL_FAMILY_KEYS = ("cabol", "pascard", "adabasic", "karda", "cardalog")
 OPT_LEVELS = (1, 3)
 
+# Dual-track check policy for the CABOL family. `checked` is the historical
+# default (no flag); `unchecked` passes the full nine-class list to every
+# family compiler. Bare `--unchecked` / `--unchecked=all` are rejected by
+# the compilers themselves (see test/test_check_policy.ml), so the named
+# list is spelled out in full.
+CHECK_MODES = ("checked", "unchecked")
+UNCHECKED_CLASSES = (
+    "ledger-context", "fault-guards", "purpose", "payload-shape",
+    "purpose-tag", "scriptinfo-payload", "txinfo-arity", "txoutref-walk",
+    "field-kinds",
+)
+UNCHECKED_FLAG = "--unchecked=" + ",".join(UNCHECKED_CLASSES)
+
+
+def validate_check_mode(check_mode):
+    """`checked` (default, no flag) or `unchecked` (full nine-class list)."""
+    if check_mode is None:
+        return "checked"
+    if check_mode not in CHECK_MODES:
+        raise ValueError(f"check_mode must be one of {CHECK_MODES}, got {check_mode!r}")
+    return check_mode
+
 
 def validate_opt_level(opt_level):
     """None (unset: pass no -O flag, compiler default) or an allowed level."""
@@ -121,24 +143,33 @@ def validate_opt_level(opt_level):
     return int(opt_level)
 
 
-def sibling_compile_argv(exe, src, out, opt_level=None):
+def sibling_compile_argv(exe, src, out, opt_level=None, check_mode="checked"):
     """Compile argv for a CABOL-family compiler. Unset opt_level leaves the
     historical command untouched (no -O flag); an explicit level inserts
-    `-O LEVEL` before `-o OUT` (accepted in that position by all five)."""
+    `-O LEVEL` before `-o OUT` (accepted in that position by all five).
+    check_mode='unchecked' inserts the full nine-class `--unchecked=…`
+    flag; 'checked' (default) passes no flag."""
     level = validate_opt_level(opt_level)
+    mode = validate_check_mode(check_mode)
     argv = [str(exe), "compile", str(src)]
+    if mode == "unchecked":
+        argv += [UNCHECKED_FLAG]
     if level is not None:
         argv += ["-O", str(level)]
     argv += ["-o", str(out)]
     return argv
 
 
-def cabol_family_compile_command(opt_level) -> str:
+def cabol_family_compile_command(opt_level, check_mode="checked") -> str:
     """Template of the family compile command for env/report metadata."""
     level = validate_opt_level(opt_level)
-    if level is None:
-        return "<exe> compile SRC -o OUT.uplc"
-    return f"<exe> compile SRC -O{level} -o OUT.uplc"
+    mode = validate_check_mode(check_mode)
+    parts = "<exe> compile SRC"
+    if mode == "unchecked":
+        parts += f" {UNCHECKED_FLAG}"
+    if level is not None:
+        parts += f" -O{level}"
+    return parts + " -o OUT.uplc"
 
 
 @dataclass
@@ -200,8 +231,10 @@ def missing_source(cell: Cell, src: Path) -> Cell:
     return cell
 
 
-def compile_sibling(lang: Lang, workload: str, out: Path, runs: int, bin_dir, opt_level=None) -> Cell:
+def compile_sibling(lang: Lang, workload: str, out: Path, runs: int, bin_dir, opt_level=None,
+                    check_mode="checked") -> Cell:
     level = validate_opt_level(opt_level)
+    mode = validate_check_mode(check_mode)
     cell = Cell(lang.key, workload)
     src = HERE / "contracts" / lang.key / f"{workload}{lang.ext}"
     if not src.is_file():
@@ -218,11 +251,13 @@ def compile_sibling(lang: Lang, workload: str, out: Path, runs: int, bin_dir, op
                      "(run `dune build` at the repo root or pass --bin-dir)")
         return cell
     uplc = out / f"{lang.key}-{workload}.uplc"
-    argv = sibling_compile_argv(exe, src, uplc, level)
-    if level is not None:
+    argv = sibling_compile_argv(exe, src, uplc, level, check_mode=mode)
+    if level is not None or mode == "unchecked":
         # Recorded only when explicitly selected, so default cells carry
         # exactly the historical fields.
         cell.compile_command = argv
+    if mode == "unchecked":
+        cell.check_mode = mode
     for _ in range(runs):
         uplc.unlink(missing_ok=True)
         proc, secs = timed(argv, REPO)
@@ -423,8 +458,9 @@ def verify_compilers(langs, env):
         env["pebble"] = version
 
 
-def env_info(pluc: str, opt_level=None) -> dict:
+def env_info(pluc: str, opt_level=None, check_mode="checked") -> dict:
     level = validate_opt_level(opt_level)
+    mode = validate_check_mode(check_mode)
     path = shutil.which(pluc) or pluc
     real = str(Path(path).resolve())
     version = _probe_version([pluc, "--version"])
@@ -450,7 +486,14 @@ def env_info(pluc: str, opt_level=None) -> dict:
         # Only when explicitly selected: default env is unchanged.
         env["opt_level"] = level
         env["opt_level_applies_to"] = list(CABOL_FAMILY_KEYS)
-        env["cabol_family_compile_command"] = cabol_family_compile_command(level)
+    if level is not None or mode == "unchecked":
+        env["cabol_family_compile_command"] = cabol_family_compile_command(level, mode)
+    if mode == "unchecked":
+        # Only when explicitly selected: checked env is unchanged.
+        env["check_mode"] = mode
+        env["check_mode_applies_to"] = list(CABOL_FAMILY_KEYS)
+        env["unchecked_classes"] = list(UNCHECKED_CLASSES)
+        env["unchecked_flag"] = UNCHECKED_FLAG
     return env
 
 
@@ -499,10 +542,14 @@ def exit_code(cells: list, allow_partial: bool = False) -> int:
     return 1 if cell_failures(cells, allow_partial=allow_partial) else 0
 
 
-def build_report(cells: list, env: dict, runs: int, bin_dir=None, opt_level=None) -> str:
+def build_report(cells: list, env: dict, runs: int, bin_dir=None, opt_level=None,
+                 check_mode="checked") -> str:
     level = validate_opt_level(opt_level)
     if level is None and env:
         level = validate_opt_level(env.get("opt_level"))
+    mode = validate_check_mode(check_mode)
+    if mode == "checked" and env and env.get("check_mode") == "unchecked":
+        mode = "unchecked"
     by = {(c.lang, c.workload): c for c in cells}
     langs = [l for l in LANGS if any(c.lang == l.key for c in cells)]
     out = []
@@ -530,13 +577,17 @@ def build_report(cells: list, env: dict, runs: int, bin_dir=None, opt_level=None
     if level is not None:
         w(f"- Sibling compilers: explicitly selected `-O{level}` for the CABOL family "
           f"({', '.join(CABOL_FAMILY_KEYS)}; `--opt-level {level}`, "
-          f"`<exe> compile SRC -O{level} -o OUT.uplc`), other languages unaffected, "
+          f"`{cabol_family_compile_command(level, mode)}`), other languages unaffected, "
           + (f"static release binaries from `{bin_dir}` (`nix build .#cabol-static`)."
              if bin_dir else "executables from the repo's `dune build`."))
     else:
-        w("- Sibling compilers: default `-O3` (`<exe> compile SRC -o OUT.uplc`), "
+        w("- Sibling compilers: default `-O3` "
+          f"(`{cabol_family_compile_command(level, mode)}`), "
           + (f"static release binaries from `{bin_dir}` (`nix build .#cabol-static`)."
              if bin_dir else "executables from the repo's `dune build`."))
+    if mode == "unchecked":
+        w(f"- Check mode: **unchecked** for the CABOL family only "
+          f"(`{UNCHECKED_FLAG}`, all nine classes); external compilers unchanged.\n")
     w(f"- Compiler wall time: {runs} runs per cell, cold process each run.")
     w(f"- Host load (1/5/15 min) at start: {env['loadavg_start']}, at end: {env.get('loadavg_end')}, "
       f"{env['cpus']} CPUs. Other jobs share this host; §5 timings are indicative only "
@@ -639,7 +690,7 @@ def build_report(cells: list, env: dict, runs: int, bin_dir=None, opt_level=None
     w("## 5. Compiler wall-time latency (separate metric — not on-chain)\n")
     w(f"Median / min seconds over {runs} cold runs of the compile command. "
       "Aiken = `aiken build -t silent` of a one-validator project (stdlib type-check "
-      f"included, dependencies pre-fetched). CABOL-family = `{cabol_family_compile_command(level)}`. "
+      f"included, dependencies pre-fetched). CABOL-family = `{cabol_family_compile_command(level, mode)}`. "
       "Pebble = `pebble export` + canonical pretty. Prebuilt-UPLC languages "
       "(Plinth/Moist/Scalus/Plutarch), when built, are their build-script compile times.\n")
     w("| Workload | " + " | ".join(l.label for l in langs) + " |")
@@ -731,6 +782,17 @@ def main() -> int:
                          "is passed (compiler default, currently O3). When set, the level, "
                          "the languages it applies to, and the family compile command are "
                          "recorded in results.json env and per-cell compile_command.")
+    ap.add_argument("--check-mode", choices=["checked", "unchecked"], default="checked",
+                    help="CABOL-family check policy: `checked` (default) passes no flag; "
+                         "`unchecked` appends the full nine-class "
+                         "`--unchecked=ledger-context,fault-guards,purpose,payload-shape,"
+                         "purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds` "
+                         "to every CABOL-family compile command only (all other languages "
+                         "unaffected) and records check_mode plus the exact compile_command "
+                         "in results.json env and per-cell.")
+    ap.add_argument("--unchecked", action="store_const", const="unchecked",
+                    dest="check_mode",
+                    help="convenience flag: shorthand for --check-mode unchecked")
     ap.add_argument("--pluc", default="pluc")
     ap.add_argument("--allow-unpinned-pluc", action="store_true")
     ap.add_argument("--workers", type=int, default=4)
@@ -746,7 +808,7 @@ def main() -> int:
                     help="where to write the report with --report (default: RESULTS.md)")
     args = ap.parse_args()
 
-    env = env_info(args.pluc, opt_level=args.opt_level)
+    env = env_info(args.pluc, opt_level=args.opt_level, check_mode=args.check_mode)
     if not env.get("pluc_exists"):
         print(f"refusing: pluc {args.pluc} not found (resolved: {env['pluc_path']}); "
               "run inside `nix develop` so the pinned pluc is on PATH",
@@ -780,7 +842,9 @@ def main() -> int:
             else:
                 cell = compile_sibling(lang, wk, args.out, args.runs, args.bin_dir,
                                        opt_level=args.opt_level
-                                       if lang.key in CABOL_FAMILY_KEYS else None)
+                                       if lang.key in CABOL_FAMILY_KEYS else None,
+                                       check_mode=args.check_mode
+                                       if lang.key in CABOL_FAMILY_KEYS else "checked")
             if cell.status == "ok":
                 try:
                     measure(cell, args.pluc, args.workers)
@@ -800,7 +864,8 @@ def main() -> int:
         {"env": env, "cells": [c.__dict__ for c in cells]}, indent=1, default=str))
     if args.report:
         args.report_out.write_text(build_report(cells, env, args.runs, args.bin_dir,
-                                                opt_level=args.opt_level))
+                                                opt_level=args.opt_level,
+                                                check_mode=args.check_mode))
         print(f"wrote {args.report_out}")
     reasons = cell_failures(cells, allow_partial=args.allow_partial)
     for r in reasons:

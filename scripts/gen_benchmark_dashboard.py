@@ -2,7 +2,9 @@
 """Generate self-contained interactive Benchmark & Corpus Progress Dashboard.
 
 Benchmark panels read the saved ecosystem and V3 family results
-from the named git revisions. Only the five family rows vary by level. Corpus
+from the named git revisions, plus — when the Step 3 dual-track files are
+present — current-tree checked O3/O1 and O3 --unchecked snapshots. Only the
+five family rows vary by level. Corpus
 panels show *recorded ledger labels* (FAITHFUL / PARTIAL / RECORDED GAP) read
 from the ledger files at each named git revision; the union counts only IDs
 present in every language's ledger at that revision. Counts are derived from
@@ -327,6 +329,46 @@ def collect_data(overlay_path: Path | None = None) -> dict:
                 "workloads": summarize_cells([c for c in combined if c["lang"] != "damp"]),
             })
 
+    # Step 3 dual track: when the saved O3 --unchecked results are present in
+    # the working tree, append current-tree snapshots for checked O3/O1 and
+    # O3 --unchecked (family cells from those files, externals from the saved
+    # external.json). Provenance records file sha256s and the HEAD rev.
+    wave4e_dir = ROOT / "comparison/v3-bench/results/wave4e"
+    unchecked_path = wave4e_dir / "after-o3-unchecked.json"
+    if unchecked_path.is_file():
+        rev = git_resolve("HEAD")
+        external_text = (ROOT / EXTERNAL).read_text(encoding="utf-8")
+        external = json.loads(external_text)
+        references = external["cells"]
+        for fname, level, mode, short in (
+            ("after-o3.json", 3, "checked", "Step 3 checked"),
+            ("after-o1.json", 1, "checked", "Step 3 checked"),
+            ("after-o3-unchecked.json", 3, "unchecked", "Step 3 --unchecked"),
+        ):
+            text = (wave4e_dir / fname).read_text(encoding="utf-8")
+            result = json.loads(text)
+            if (len(references) != 28 or
+                    external["env"]["pluc_sha256"] != result["env"]["pluc_sha256"]):
+                raise ValueError(f"incompatible ecosystem in {fname}")
+            family = result["cells"]
+            keys = {(c["workload"], c["lang"]) for c in family}
+            expected = {(w, l) for w in ("auction", "vesting", "escrow", "minting") for l in FAMILY}
+            env_mode = result["env"].get("check_mode", "checked")
+            if (keys != expected or len(family) != len(keys)
+                    or result["env"].get("opt_level") != level or env_mode != mode):
+                raise ValueError(f"incorrect family coverage, level or check mode in {fname}")
+            path = f"comparison/v3-bench/results/wave4e/{fname}"
+            mode_label = "O3 --unchecked" if mode == "unchecked" else f"O{level} checked"
+            snapshots.append({
+                "label": f"v0.3.0 Step 3 · {mode_label} (current tree)",
+                "level": level, "check_mode": mode, "current": True,
+                "short": short, "rev_ref": rev[:9], "rev": rev,
+                "refreshed": bool(external["env"].get("refresh")),
+                "external": EXTERNAL, "external_sha256": _sha(external_text),
+                "source": path, "source_sha256": _sha(text), "overlay": None,
+                "workloads": summarize_cells([c for c in references + family if c["lang"] != "damp"]),
+            })
+
     return {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "snapshots": snapshots,
@@ -460,12 +502,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <h2>1. On-Chain Benchmark Over Time &amp; Ecosystem Leaderboard</h2>
       <div class="controls">
         <div class="controls" id="level-controls"></div>
+        <div class="controls" id="check-controls"></div>
         <div class="controls" id="wl-controls"></div>
         <div class="controls" id="metric-controls"></div>
       </div>
     </div>
 
-    <p class="sub">The optimization level applies to the five CABOL family compilers. The seven reference compilers were remeasured once on the same canonical TxOut vectors. Earlier snapshots use the original encodings.</p>
+    <p class="sub">The optimization level and check mode apply to the five CABOL family compilers (checked by default; <code>--unchecked</code> is the O3 dual track). The seven reference compilers were remeasured once on the same canonical TxOut vectors. Earlier snapshots use the original encodings.</p>
     <div class="grid-2">
       <div>
         <div class="chart-box" id="bench-line-chart"></div>
@@ -556,10 +599,18 @@ const METRICS = [
 ];
 
 let activeLevel = 3;
+let activeCheckMode = "checked";
 function selectedSnapshots() {
-  return DATA.snapshots.filter(s => s.level === activeLevel || (!s.level && activeLevel === 3));
+  return DATA.snapshots.filter(s =>
+    (s.level === activeLevel || (!s.level && activeLevel === 3)) &&
+    ((s.check_mode || "checked") === activeCheckMode));
 }
 function setLevel(level) { activeLevel = level; renderAll(); }
+function setCheckMode(mode) {
+  activeCheckMode = mode;
+  if (mode === "unchecked") activeLevel = 3;
+  renderAll();
+}
 
 let activeWorkload = "auction";
 let activeMetric = "flat_bytes";
@@ -622,6 +673,9 @@ function renderKPIs() {
 function renderControls() {
   document.getElementById("level-controls").innerHTML = [3,1].map(n =>
     `<button class="btn ${n === activeLevel ? "active" : ""}" onclick="setLevel(${n})">-O${n}</button>`
+  ).join("");
+  document.getElementById("check-controls").innerHTML = [["checked", "checked"], ["unchecked", "--unchecked"]].map(([m, lbl]) =>
+    `<button class="btn ${m === activeCheckMode ? "active" : ""}" onclick="setCheckMode('${m}')">${lbl}</button>`
   ).join("");
   document.getElementById("wl-controls").innerHTML = WORKLOADS.map(w => `
     <button class="btn ${w.id === activeWorkload ? "active" : ""}" onclick="setWorkload('${w.id}')">${w.label}</button>
@@ -703,7 +757,7 @@ function renderLeaderboardAndTable() {
   const metricObj = METRICS.find(m => m.id === activeMetric);
   const wlObj = WORKLOADS.find(w => w.id === activeWorkload);
 
-  document.getElementById("lb-title").textContent = `${wlObj.label} — ${metricObj.label} (Lower is Better)`;
+  document.getElementById("lb-title").textContent = `${wlObj.label} — ${metricObj.label} (Lower is Better) · ${activeCheckMode === "unchecked" ? "O3 --unchecked" : "checked -O" + activeLevel}`;
 
   const allLangs = Object.keys(COMPILER_META);
   const okRows = allLangs
@@ -867,8 +921,21 @@ def self_test() -> None:
         assert 0 <= point["union_faithful"] <= point["common_ids"]
         for lang, triple in point["langs"].items():
             assert sum(triple) == point["sources"][lang]["total"], (point["wave"], lang)
+    for snap in data["snapshots"]:
+        if snap.get("current"):
+            assert snap["check_mode"] in ("checked", "unchecked"), snap
+            assert len(snap["workloads"]) == 4
+            for rows in snap["workloads"].values():
+                assert len(rows) == 12
+                assert all(r["matched"] == r["total"] for r in rows.values())
+            langs = set().union(*(rows.keys() for rows in snap["workloads"].values()))
+            assert len(langs) == 12
+            for lang in langs:
+                assert sum(snap["workloads"][w][lang]["total"]
+                           for w in snap["workloads"]) == 62
     for level in (1, 3):
-        runs = [s for s in data["snapshots"] if s.get("level") == level]
+        runs = [s for s in data["snapshots"]
+                if s.get("level") == level and not s.get("current")]
         assert [(s["short"], s["rev_ref"]) for s in runs] == [
             (label, ref) for label, ref, _ in WAVE_RUNS
         ], level

@@ -143,12 +143,23 @@ def index_cells(cells: list[dict]) -> dict[tuple[str, str], dict]:
 def collect_data() -> dict:
     env_o3, cells_o3 = load_cells("after-o3.json")
     env_o1, cells_o1 = load_cells("after-o1.json")
+    env_o3u, cells_o3u = load_cells("after-o3-unchecked.json")
     env_ext, cells_ext = load_cells("external.json")
     params = env_o3.get("params") or {}
-    for label, env in (("after-o1", env_o1), ("external", env_ext)):
-        if (env.get("params") or {}) != params:
+    for label, env in (("after-o1", env_o1), ("after-o3-unchecked", env_o3u), ("external", env_ext)):
+        other = env.get("params") or {}
+        # The recorded path spelling (absolute vs repo-relative) is not a
+        # protocol difference; every fee-relevant value must still match.
+        keys = ("sha256", "priceMemory", "priceSteps", "txFeePerByte",
+                "minFeeRefScriptCostPerByte")
+        if {k: other.get(k) for k in keys} != {k: params.get(k) for k in keys}:
             raise ValueError(f"protocol params differ in {label}.json")
+    if env_o3u.get("opt_level") != 3 or env_o3u.get("check_mode") != "unchecked":
+        raise ValueError("after-o3-unchecked.json: expected opt_level 3 with check_mode=unchecked")
+    if env_o3u.get("pluc_sha256") != env_o3.get("pluc_sha256"):
+        raise ValueError("evaluator differs between after-o3 and after-o3-unchecked")
     by_o3, by_o1, by_ext = index_cells(cells_o3), index_cells(cells_o1), index_cells(cells_ext)
+    by_o3u = index_cells(cells_o3u)
 
     data: dict = {
         "contracts": {c: CONTRACT_META[c] for c in CONTRACT_ORDER},
@@ -158,6 +169,7 @@ def collect_data() -> dict:
         "cells": {},  # contract -> lang -> cell payload (headline metrics)
         "provenance": {
             "o3_git_head": env_o3.get("compiler_revision") or env_o3.get("git_head", ""),
+            "o3u_git_head": env_o3u.get("compiler_revision") or env_o3u.get("git_head", ""),
             "o1_git_head": env_o1.get("compiler_revision") or env_o1.get("git_head", ""),
             "external_git_head": env_ext.get("git_head", ""),
             "refresh_base": env_ext["refresh"]["base_git_head"],
@@ -178,9 +190,14 @@ def collect_data() -> dict:
             if lang["family"]:
                 cell, src_label = by_o3.get((key, contract)), "after-o3.json (-O3)"
                 cell_o1 = by_o1.get((key, contract))
+                cell_o3u = by_o3u.get((key, contract))
+                if cell_o3u is None:
+                    problems.append(f"{key}/{contract}: no metrics cell in after-o3-unchecked.json")
+                    continue
             else:
                 cell, src_label = by_ext.get((key, contract)), "external.json"
                 cell_o1 = None
+                cell_o3u = None
             if cell is None:
                 problems.append(f"{key}/{contract}: no metrics cell in {src_label}")
                 continue
@@ -203,6 +220,14 @@ def collect_data() -> dict:
                 payload["o1"] = {k: o1[k] for k in
                                  ("flat_bytes", "first_cpu", "first_mem", "fee_lovelace",
                                   "matched", "total")}
+            if cell_o3u is not None:
+                o3u = summarize(cell_o3u, params)
+                for field in ("flat_bytes", "first_cpu", "first_mem", "fee_lovelace"):
+                    if not isinstance(o3u[field], (int, float)):
+                        problems.append(f"{key}/{contract}: unchecked metric {field} is {o3u[field]!r}")
+                payload["unchecked"] = {k: o3u[k] for k in
+                                        ("flat_bytes", "first_cpu", "first_mem", "fee_lovelace",
+                                         "matched", "total")}
             data["cells"].setdefault(contract, {})[key] = payload
     n = sum(len(v) for v in data["cells"].values())
     if problems:
@@ -337,7 +362,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <div class="wrap">
   <header class="hero">
     <h1>12 compilers. 4 contracts. One wire format.</h1>
-    <p class="subtitle">Every Plutus V3 implementation below compiles the same contract to the same shared wire vectors. Headline metrics are pinned-<code>pluc</code> execution: the CABOL family at <code>-O3</code> (with <code>-O1</code> shown per pane), the seven ecosystem compilers from the verified external runs. Fee Score uses the first accept vector, exactly as in the benchmark dashboard.</p>
+    <p class="subtitle">Every Plutus V3 implementation below compiles the same contract to the same shared wire vectors. Headline metrics are pinned-<code>pluc</code> execution: the CABOL family at checked <code>-O3</code> (with <code>-O1</code> and <code>O3 --unchecked</code> shown per pane), the seven ecosystem compilers from the verified external runs. Fee Score uses the first accept vector, exactly as in the benchmark dashboard.</p>
   </header>
   <div class="kpis">
     <div class="kpi"><div class="kpi-lbl">Compilers</div><div class="kpi-val">12</div><div class="kpi-sub">5 CABOL family + 7 ecosystem</div></div>
@@ -367,9 +392,9 @@ __APP_JS__
 LEADERBOARD_SECTION = """
   <div class="card">
     <div class="card-head"><h2>Leaderboard — <span id="lb-contract"></span></h2><span class="sub" style="margin:0">Ranked by Fee Score (lovelace) · click a row to open its source</span></div>
-    <p class="sub">CPU, Memory and Fee use the first accept vector (pinned <code>pluc</code>). CABOL family headline is <code>-O3</code>; <code>-O1</code> metrics are shown in each pane. Ecosystem figures are from the verified external runs.</p>
+    <p class="sub">CPU, Memory and Fee use the first accept vector (pinned <code>pluc</code>). CABOL family headline is checked <code>-O3</code>; <code>-O1</code> and <code>O3 --unchecked</code> metrics are shown in each pane, with the <code>--unchecked</code> fee alongside in this table. Ecosystem figures are from the verified external runs.</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>#</th><th>Compiler</th><th>Group</th><th class="num">Flat</th><th class="num">CPU (1st accept)</th><th class="num">Memory</th><th class="num">Fee Score</th><th class="num">LOC</th><th class="num">Verdicts</th></tr></thead>
+      <thead><tr><th>#</th><th>Compiler</th><th>Group</th><th class="num">Flat</th><th class="num">CPU (1st accept)</th><th class="num">Memory</th><th class="num">Fee Score</th><th class="num">Fee O3 (--unchecked)</th><th class="num">LOC</th><th class="num">Verdicts</th></tr></thead>
       <tbody id="leaderboard-body"></tbody>
     </table></div>
   </div>
@@ -598,6 +623,7 @@ function renderLeaderboard() {
       <td class="num">${fmtInt(r.flat_bytes)} B</td><td class="num">${fmtCpu(r.first_cpu)}</td>
       <td class="num">${fmtInt(r.first_mem)}</td>
       <td class="num ${ix === 0 ? "fee-best" : ""}">${fmtInt(r.fee_lovelace)} lov</td>
+      <td class="num">${r.unchecked ? fmtInt(r.unchecked.fee_lovelace) + " lov" : "—"}</td>
       <td class="num">${fmtInt(r.loc)}</td><td class="num">${r.matched}/${r.total}</td></tr>`;
   }).join("");
   document.querySelectorAll(".crow").forEach(row => {
@@ -626,6 +652,7 @@ function metricBox(label, val) {
 function renderPane(key) {
   const L = langByKey[key], c = cell(state.contract, key), rank = rankOf(state.contract, key);
   const o1 = c.o1 ? `<div class="pane-o1">-O1: ${fmtInt(c.o1.flat_bytes)} B flat · ${fmtCpu(c.o1.first_cpu)} CPU · ${fmtInt(c.o1.first_mem)} mem · ${fmtInt(c.o1.fee_lovelace)} lov fee (${c.o1.matched}/${c.o1.total})</div>` : "";
+  const o3u = c.unchecked ? `<div class="pane-o1">O3 --unchecked: ${fmtInt(c.unchecked.flat_bytes)} B flat · ${fmtCpu(c.unchecked.first_cpu)} CPU · ${fmtInt(c.unchecked.first_mem)} mem · ${fmtInt(c.unchecked.fee_lovelace)} lov fee (${c.unchecked.matched}/${c.unchecked.total})</div>` : "";
   const hl = highlight(c.source.replace(/\n$/, ""), GRAMMARS[key] || []);
   const code = state.lineNumbers ? withLines(hl) : hl;
   return `<section class="pane" aria-label="${esc(L.name)} source">
@@ -641,10 +668,11 @@ function renderPane(key) {
         ${metricBox("CPU · 1st accept", fmtCpu(c.first_cpu))}
         ${metricBox("Memory · 1st accept", fmtInt(c.first_mem))}
         ${metricBox("Fee score", fmtInt(c.fee_lovelace) + " lov")}
+        ${c.unchecked ? metricBox("Fee O3 --unchecked", fmtInt(c.unchecked.fee_lovelace) + " lov") : ""}
         ${metricBox("Source LOC", fmtInt(c.loc))}
         ${metricBox("Verdicts", `${c.matched}/${c.total}`)}
       </div>
-      <div class="pane-path">${esc(c.path)} · metrics: ${esc(c.metrics_source)}</div>${o1}
+      <div class="pane-path">${esc(c.path)} · metrics: ${esc(c.metrics_source)}</div>${o1}${o3u}
     </div>
     <pre class="code"><code>${code}</code></pre></section>`;
 }

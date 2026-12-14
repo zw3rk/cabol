@@ -18,6 +18,8 @@ EXTERNAL_LANGS = ("aiken", "moist", "opshin", "pebble", "plinth", "plutarch", "s
 LEVELS = ("O1", "O3")
 COMPARISON_DIR = Path(__file__).resolve().parents[2] / "comparison/v3-bench/results/wave4e"
 COMPARISON_FILES = ("after-o1.json", "after-o3.json", "external.json")
+UNCHECKED_FILE = "after-o3-unchecked.json"
+UNCHECKED_LABEL = "after O3-unchecked"
 
 EXPECTED = {wl: {v.name: "accept" if v.accept else "reject" for v in vectors()}
             for wl, vectors in WORKLOADS.items()}
@@ -55,8 +57,16 @@ def load_cells(path: Path, label: str, evaluator: set[str]) -> list:
         level = data.get("env", {}).get("opt_level")
         if level in (1, 3):
             raise ReportError(f"{label}: wrong optimization level {level}")
+    elif label == UNCHECKED_LABEL:
+        level = data.get("env", {}).get("opt_level")
+        if level != 3 or data.get("env", {}).get("check_mode") != "unchecked":
+            raise ReportError(
+                f"{label}: wrong optimization level {level} or missing "
+                f"check_mode=unchecked {data.get('env', {}).get('check_mode')!r}")
     elif label != "reference":
         level = data.get("env", {}).get("opt_level")
+        if data.get("env", {}).get("check_mode") == "unchecked":
+            raise ReportError(f"{label}: unexpected check_mode=unchecked")
         if level not in (1, 3) or not label.endswith(f"O{level}"):
             raise ReportError(f"{label}: wrong or missing optimization level {level}")
     cells = data.get("cells") if isinstance(data, dict) else None
@@ -96,6 +106,17 @@ def validate_cells(cells: list, label: str, langs) -> None:
         where = f"{label}: {wl} {lang}"
         if cell.get("status") != "ok":
             raise ReportError(f"{where}: status is {cell.get('status')!r} and not ok")
+        if label == UNCHECKED_LABEL:
+            cmd = cell.get("compile_command")
+            if cell.get("check_mode") != "unchecked" or not isinstance(cmd, list) \
+                    or not any(isinstance(a, str) and a.startswith("--unchecked=")
+                               for a in cmd):
+                raise ReportError(f"{where}: missing --unchecked compile_command")
+        elif label in ("after O1", "after O3", "before O1", "before O3"):
+            cmd = cell.get("compile_command")
+            if isinstance(cmd, list) and any(
+                    isinstance(a, str) and a.startswith("--unchecked=") for a in cmd):
+                raise ReportError(f"{where}: unexpected --unchecked in checked compile_command")
         for field in ("flat_bytes", "witness_bytes"):
             if not is_positive_int(cell.get(field)):
                 raise ReportError(f"{where}: missing or invalid {field}")
@@ -186,7 +207,7 @@ def best_reference(reference, wl: str, field: str) -> int:
     return min(reference[wl][lang][field] for lang in REFERENCE_LANGS)
 
 
-def render(before, after, reference, sources) -> str:
+def render(before, after, reference, sources, unchecked=None) -> str:
     lines = []
     lines.append("# Wave 4e Cardano IR benchmark report")
     lines.append("")
@@ -219,6 +240,32 @@ def render(before, after, reference, sources) -> str:
                     f"{change(brow['first_cpu'], arow['first_cpu'])} | "
                     f"{change(brow['first_mem'], arow['first_mem'])} | "
                     f"{change(brow['fee_lovelace'], arow['fee_lovelace'])} |"
+                )
+            lines.append("")
+    if unchecked is not None:
+        lines.append("## O3 checked vs O3 --unchecked")
+        lines.append("")
+        lines.append(
+            "The CABOL family compiled with the full nine-class `--unchecked` list "
+            "(`ledger-context,fault-guards,purpose,payload-shape,purpose-tag,"
+            "scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds`) against the "
+            "checked O3 build. External compilers are unchanged."
+        )
+        lines.append("")
+        for wl in WORKLOADS:
+            lines.append(f"### {wl} ({EXPECTED_TOTALS[wl]} scenarios)")
+            lines.append("")
+            lines.append("| Language | Match | Flat (B) | First CPU | First mem | Fee (lovelace) |")
+            lines.append("|---|---|---|---|---|---|")
+            for lang in LANGS:
+                crow = after["O3"][wl][lang]
+                urow = unchecked[wl][lang]
+                lines.append(
+                    f"| {lang} | {urow['matched']}/{urow['total']} | "
+                    f"{change(crow['flat_bytes'], urow['flat_bytes'])} | "
+                    f"{change(crow['first_cpu'], urow['first_cpu'])} | "
+                    f"{change(crow['first_mem'], urow['first_mem'])} | "
+                    f"{change(crow['fee_lovelace'], urow['fee_lovelace'])} |"
                 )
             lines.append("")
     lines.append("## Reference Pebble and Moist (recorded)")
@@ -255,17 +302,28 @@ def render(before, after, reference, sources) -> str:
                 )
                 counts.append(f"{wins}/4")
             lines.append(f"| {level} after | {lang} | {' | '.join(counts)} |")
+    if unchecked is not None:
+        for lang in LANGS:
+            counts = []
+            for field, _title in METRICS:
+                wins = sum(
+                    1 for wl in WORKLOADS
+                    if unchecked[wl][lang][field] <= best_reference(reference, wl, field)
+                )
+                counts.append(f"{wins}/4")
+            lines.append(f"| O3 --unchecked | {lang} | {' | '.join(counts)} |")
     lines.append("")
     return "\n".join(lines)
 
 
-def render_comparison(after, external, sources) -> str:
+def render_comparison(after, external, sources, unchecked=None) -> str:
     lines = [
         "# Plutus V3 benchmark across all 12 compilers",
         "",
-        "Each contract ranks the five family compilers at O1 and O3 alongside seven "
-        "external builds. Lower fees rank first, with ties sorted by Flat size, "
-        "CPU, memory and compiler name. All rows use the same vectors and pinned evaluator.",
+        "Each contract ranks the five family compilers at O1, O3 (checked) and "
+        "O3 --unchecked alongside seven external builds. Lower fees rank first, "
+        "with ties sorted by Flat size, CPU, memory and compiler name. All rows "
+        "use the same vectors and pinned evaluator.",
         "",
         "CPU and memory are execution units for the first accepting scenario. Fee is "
         "the benchmark score in lovelace, including the script witness. "
@@ -274,7 +332,8 @@ def render_comparison(after, external, sources) -> str:
         "",
         "## Fee scores in lovelace",
         "",
-        "Each compiler matched all 62 verdicts. This overview uses O3 for the family. "
+        "Each compiler matched all 62 verdicts. This overview uses O3 for the family, "
+        "with the five `--unchecked` family rows below their checked counterparts. "
         "Bold marks the lowest score for each workload.",
         "",
         "| Compiler | " + " | ".join(w.title() for w in WORKLOADS) + " |",
@@ -282,10 +341,19 @@ def render_comparison(after, external, sources) -> str:
     ]
     fees = {w: {lang: row["fee_lovelace"] for lang, row in
                 (after["O3"][w] | external[w]).items()} for w in WORKLOADS}
+    if unchecked is not None:
+        for w in WORKLOADS:
+            for lang, row in unchecked[w].items():
+                fees[w][f"{lang} (--unchecked)"] = row["fee_lovelace"]
     names = {"cabol": "CABOL", "pascard": "PasCard", "adabasic": "AdaBasic",
              "cardalog": "CardaLog", "opshin": "OpShin"}
-    for lang in sorted(LANGS + EXTERNAL_LANGS):
-        cells = [names.get(lang, lang.title())]
+    overview_langs = sorted(
+        list(LANGS + EXTERNAL_LANGS)
+        + ([f"{lang} (--unchecked)" for lang in LANGS] if unchecked is not None else []),
+        key=lambda l: (l.removesuffix(" (--unchecked)"), l.endswith("(--unchecked)")))
+    for lang in overview_langs:
+        base = lang.removesuffix(" (--unchecked)")
+        cells = [names.get(base, base.title()) + (" (--unchecked)" if lang != base else "")]
         for scores in fees.values():
             cell = fmt(scores[lang])
             cells.append(f"**{cell}**" if scores[lang] == min(scores.values()) else cell)
@@ -296,6 +364,8 @@ def render_comparison(after, external, sources) -> str:
     lines.append("|---|---|---|---|---|---|---|---|---|")
     for wl in WORKLOADS:
         rows = [(level, lang, after[level][wl][lang]) for level in LEVELS for lang in LANGS]
+        if unchecked is not None:
+            rows.extend(("O3-unchecked", lang, unchecked[wl][lang]) for lang in LANGS)
         rows.extend(("external", lang, external[wl][lang]) for lang in EXTERNAL_LANGS)
         rows.sort(key=lambda item: (
             item[2]["fee_lovelace"], item[2]["flat_bytes"], item[2]["first_cpu"],
@@ -316,6 +386,9 @@ def main(argv=None) -> int:
     parser.add_argument("--before-o3", type=Path)
     parser.add_argument("--after-o1", type=Path)
     parser.add_argument("--after-o3", type=Path)
+    parser.add_argument("--after-o3-unchecked", type=Path,
+                        help="O3 --unchecked family results (after-o3-unchecked.json); "
+                             "in standalone mode the saved wave4e file is used when present")
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--comparison-out", type=Path,
@@ -327,6 +400,8 @@ def main(argv=None) -> int:
     if standalone:
         args.after_o1, args.after_o3, args.reference = (
             COMPARISON_DIR / name for name in COMPARISON_FILES)
+        if args.after_o3_unchecked is None and (COMPARISON_DIR / UNCHECKED_FILE).is_file():
+            args.after_o3_unchecked = COMPARISON_DIR / UNCHECKED_FILE
     elif not args.out or not all(inputs):
         parser.error("provide --comparison-out alone or all five inputs and --out")
     if args.comparison_out and args.out and args.out.resolve() == args.comparison_out.resolve():
@@ -337,11 +412,16 @@ def main(argv=None) -> int:
             "O1": summarize(args.after_o1, "after O1", LANGS, evaluator),
             "O3": summarize(args.after_o3, "after O3", LANGS, evaluator),
         }
+        unchecked = None
+        if args.after_o3_unchecked is not None:
+            unchecked = summarize(args.after_o3_unchecked, UNCHECKED_LABEL, LANGS, evaluator)
         sources = [
             f"after O1 {args.after_o1.name}",
             f"after O3 {args.after_o3.name}",
             f"reference {args.reference.name}",
         ]
+        if unchecked is not None:
+            sources.append(f"after O3-unchecked {args.after_o3_unchecked.name}")
         outputs = {}
         if args.comparison_out:
             external = summarize(args.reference, "external", EXTERNAL_LANGS, evaluator)
@@ -353,7 +433,7 @@ def main(argv=None) -> int:
                 sources.append(f"Aiken {env['aiken'].split('+')[0].removeprefix('aiken v')} and Pebble "
                                f"{env['pebble'].splitlines()[0].split()[-1]} "
                                f"refreshed from {env['refresh']['base_git_head'][:9]}")
-            outputs[args.comparison_out] = render_comparison(after, external, sources)
+            outputs[args.comparison_out] = render_comparison(after, external, sources, unchecked)
         if args.out:
             before = {
                 "O1": summarize(args.before_o1, "before O1", LANGS, evaluator),
@@ -361,7 +441,7 @@ def main(argv=None) -> int:
             }
             reference = summarize(args.reference, "reference", REFERENCE_LANGS, evaluator)
             sources = [f"before O1 {args.before_o1.name}", f"before O3 {args.before_o3.name}"] + sources
-            outputs[args.out] = render(before, after, reference, sources)
+            outputs[args.out] = render(before, after, reference, sources, unchecked)
         for path, text in outputs.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")

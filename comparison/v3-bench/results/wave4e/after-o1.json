@@ -10,13 +10,13 @@
   "host": "Darwin arm64 25.5.0",
   "cpus": 10,
   "loadavg_start": [
-   10.7,
-   11.5,
-   12.1
+   8.4,
+   10.0,
+   11.7
   ],
-  "git_head": "117f661d897eabfcdfc3d2196f35169af5e82b91",
+  "git_head": "fdaad3bf3ec2fb8b9792e1799def54ac36c6a716",
   "params": {
-   "path": "comparison/v3-bench/protocol-parameters.json",
+   "path": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/protocol-parameters.json",
    "sha256": "66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7",
    "priceMemory": "0.0577",
    "priceSteps": "0.0000721",
@@ -33,18 +33,10 @@
   ],
   "cabol_family_compile_command": "<exe> compile SRC -O1 -o OUT.uplc",
   "loadavg_end": [
-   10.7,
-   11.5,
-   12.1
-  ],
-  "compiler_revision": "117f661d897eabfcdfc3d2196f35169af5e82b91",
-  "compiler_sha256": {
-   "adabasic": "ed840958a32b58e792a771bb9d2d433ae5321fc336e251919b6298b8ef9147ee",
-   "cabol": "284978646d4ede7eb687de536c9a0c89a31a9a8f48e567cbe356cf3798ca1341",
-   "cardalog": "dd19c4462f062e5bc7310ab004bfec06f4693738e14e7c1dd3cab0e378e46434",
-   "karda": "e93e9eaa67ae0f725706074da6855602178596bd179e56a6317905996d22e0fe",
-   "pascard": "f9ff1f880dd3e2a9666346fc3c650d88c5837c6f5783aa3233c0f7aa6d7cd0af"
-  }
+   8.2,
+   10.0,
+   11.7
+  ]
  },
  "cells": [
   {
@@ -53,7 +45,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.1534325829707086
+    0.1930539170280099,
+    0.15018687513656914,
+    0.15089475014247
    ],
    "flat_bytes": 7487,
    "witness_bytes": 7493,
@@ -363,9 +357,9 @@
     }
    ],
    "compile_command": [
-    "bin/cabol",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cabol.exe",
     "compile",
-    "comparison/v3-bench/contracts/cabol/auction.cabol",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cabol/auction.cabol",
     "-O",
     "1",
     "-o",
@@ -378,7 +372,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03214354207739234
+    0.03259629104286432,
+    0.038172791013494134,
+    0.03879933292046189
    ],
    "flat_bytes": 1309,
    "witness_bytes": 1315,
@@ -478,9 +474,9 @@
     }
    ],
    "compile_command": [
-    "bin/cabol",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cabol.exe",
     "compile",
-    "comparison/v3-bench/contracts/cabol/vesting.cabol",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cabol/vesting.cabol",
     "-O",
     "1",
     "-o",
@@ -493,7 +489,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04177137487567961
+    0.04626745916903019,
+    0.03978258301503956,
+    0.04389458312653005
    ],
    "flat_bytes": 1699,
    "witness_bytes": 1705,
@@ -633,9 +631,9 @@
     }
    ],
    "compile_command": [
-    "bin/cabol",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cabol.exe",
     "compile",
-    "comparison/v3-bench/contracts/cabol/escrow.cabol",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cabol/escrow.cabol",
     "-O",
     "1",
     "-o",
@@ -648,7 +646,9 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.0306659999769181
+    0.047420374816283584,
+    0.030096041969954967,
+    0.03970245807431638
    ],
    "flat_bytes": 1099,
    "witness_bytes": 1105,
@@ -758,9 +758,9 @@
     }
    ],
    "compile_command": [
-    "bin/cabol",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cabol.exe",
     "compile",
-    "comparison/v3-bench/contracts/cabol/minting.cabol",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cabol/minting.cabol",
     "-O",
     "1",
     "-o",
@@ -773,21 +773,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.07334391702897847
+    0.12279108399525285,
+    0.06706212507560849,
+    0.060153041034936905
    ],
-   "flat_bytes": 3354,
-   "witness_bytes": 3360,
+   "flat_bytes": 3217,
+   "witness_bytes": 3223,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/pascard-auction.uplc",
-   "uplc_sha256": "2333088be820cc26237387f6631f8e52c5e5511613efbac2cc1faaeefe06d2e5",
+   "uplc_sha256": "0db1c26e8b4b5c2c0216248fa488de935b9220ead98d3d3616da372c978055c3",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 52803836,
-     "memory": 206669,
+     "cpu": 51299046,
+     "memory": 205036,
      "diagnostic": "",
      "ok": true
     },
@@ -796,8 +798,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 79768367,
-     "memory": 319030,
+     "cpu": 78263577,
+     "memory": 317397,
      "diagnostic": "",
      "ok": true
     },
@@ -806,8 +808,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 51947430,
-     "memory": 213254,
+     "cpu": 50182498,
+     "memory": 210089,
      "diagnostic": "",
      "ok": true
     },
@@ -816,8 +818,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 33515180,
-     "memory": 134028,
+     "cpu": 31750248,
+     "memory": 130863,
      "diagnostic": "",
      "ok": true
     },
@@ -826,8 +828,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 56495857,
-     "memory": 229725,
+     "cpu": 52965993,
+     "memory": 223395,
      "diagnostic": "",
      "ok": true
     },
@@ -1083,9 +1085,9 @@
     }
    ],
    "compile_command": [
-    "bin/pascard",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/pascard/auction.pascard",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/pascard/auction.pascard",
     "-O",
     "1",
     "-o",
@@ -1098,21 +1100,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03299995791167021
+    0.018559582997113466,
+    0.019499792018905282,
+    0.0199177919421345
    ],
-   "flat_bytes": 498,
-   "witness_bytes": 504,
+   "flat_bytes": 460,
+   "witness_bytes": 466,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/pascard-vesting.uplc",
-   "uplc_sha256": "8927c14bb3e4d5b41babd5bbd02d26153e25fcd7760f05b9fd2c0b22a1ac89b3",
+   "uplc_sha256": "f8f7b5a4b9370fb94e1bc92deb6ece92ea3208b20e3bdd47742909d20dccb85f",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 13773405,
-     "memory": 54272,
+     "cpu": 12008473,
+     "memory": 51107,
      "diagnostic": "",
      "ok": true
     },
@@ -1121,8 +1125,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 16144258,
-     "memory": 60607,
+     "cpu": 13600343,
+     "memory": 59285,
      "diagnostic": "",
      "ok": true
     },
@@ -1131,8 +1135,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 13773405,
-     "memory": 54272,
+     "cpu": 12008473,
+     "memory": 51107,
      "diagnostic": "",
      "ok": true
     },
@@ -1198,9 +1202,9 @@
     }
    ],
    "compile_command": [
-    "bin/pascard",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/pascard/vesting.pascard",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/pascard/vesting.pascard",
     "-O",
     "1",
     "-o",
@@ -1213,21 +1217,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.028874499956145883
+    0.02453491697087884,
+    0.024665750097483397,
+    0.025459083961322904
    ],
-   "flat_bytes": 874,
-   "witness_bytes": 880,
+   "flat_bytes": 797,
+   "witness_bytes": 803,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/pascard-escrow.uplc",
-   "uplc_sha256": "cc94c3f595f09e8bd544ba8496dfbf019143f09a8414d14f66daa75602c6760f",
+   "uplc_sha256": "1a161d1c8adf1fa1d57f34e4b5e27ad02e20b198e64958022c288012ccbf3000",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 18688480,
-     "memory": 75569,
+     "cpu": 16923548,
+     "memory": 72404,
      "diagnostic": "",
      "ok": true
     },
@@ -1236,8 +1242,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 23920270,
-     "memory": 96152,
+     "cpu": 22155338,
+     "memory": 92987,
      "diagnostic": "",
      "ok": true
     },
@@ -1246,8 +1252,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 18688480,
-     "memory": 75569,
+     "cpu": 16923548,
+     "memory": 72404,
      "diagnostic": "",
      "ok": true
     },
@@ -1256,8 +1262,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 18688480,
-     "memory": 75569,
+     "cpu": 16923548,
+     "memory": 72404,
      "diagnostic": "",
      "ok": true
     },
@@ -1353,9 +1359,9 @@
     }
    ],
    "compile_command": [
-    "bin/pascard",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/pascard/escrow.pascard",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/pascard/escrow.pascard",
     "-O",
     "1",
     "-o",
@@ -1368,21 +1374,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.024674999993294477
+    0.020833207992836833,
+    0.021100082900375128,
+    0.022489041788503528
    ],
-   "flat_bytes": 609,
-   "witness_bytes": 615,
+   "flat_bytes": 586,
+   "witness_bytes": 592,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/pascard-minting.uplc",
-   "uplc_sha256": "578546b317bf635ca6f1e6b8958ab55ff637cb0abc5c1cce32add3b197d00703",
+   "uplc_sha256": "11cb1820230e630acb7eb9aa410b66e873435c0d2d286f625755c069ce373b18",
    "results": [
     {
      "name": "M1-mint-one",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 14117028,
-     "memory": 63838,
+     "cpu": 12612238,
+     "memory": 62205,
      "diagnostic": "",
      "ok": true
     },
@@ -1391,8 +1399,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 17810476,
-     "memory": 82594,
+     "cpu": 15931404,
+     "memory": 79560,
      "diagnostic": "",
      "ok": true
     },
@@ -1478,9 +1486,9 @@
     }
    ],
    "compile_command": [
-    "bin/pascard",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/pascard/minting.pascard",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/pascard/minting.pascard",
     "-O",
     "1",
     "-o",
@@ -1493,21 +1501,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.06496154190972447
+    0.07959991600364447,
+    0.05599870812147856,
+    0.05646887491457164
    ],
-   "flat_bytes": 3160,
-   "witness_bytes": 3166,
+   "flat_bytes": 3070,
+   "witness_bytes": 3076,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/adabasic-auction.uplc",
-   "uplc_sha256": "11371d9a3ae0b8369e1c0438e21a9da9b01247242ac13da4291a6f345074af2b",
+   "uplc_sha256": "e605545939ab01a81d93866ddb93e071c79519c85cec01ef7b7e0081da9e3144",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 47636184,
-     "memory": 186465,
+     "cpu": 46131394,
+     "memory": 184832,
      "diagnostic": "",
      "ok": true
     },
@@ -1516,8 +1526,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 75656715,
-     "memory": 305426,
+     "cpu": 74151925,
+     "memory": 303793,
      "diagnostic": "",
      "ok": true
     },
@@ -1526,8 +1536,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 52359288,
-     "memory": 215922,
+     "cpu": 50854498,
+     "memory": 214289,
      "diagnostic": "",
      "ok": true
     },
@@ -1536,8 +1546,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 33399038,
-     "memory": 133396,
+     "cpu": 31894248,
+     "memory": 131763,
      "diagnostic": "",
      "ok": true
     },
@@ -1546,8 +1556,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 56647573,
-     "memory": 230861,
+     "cpu": 53637993,
+     "memory": 227595,
      "diagnostic": "",
      "ok": true
     },
@@ -1803,9 +1813,9 @@
     }
    ],
    "compile_command": [
-    "bin/adabasic",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/adabasic/adabasic_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/adabasic/auction.abas",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/adabasic/auction.abas",
     "-O",
     "1",
     "-o",
@@ -1818,21 +1828,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.02159054111689329
+    0.016243417048826814,
+    0.016894707921892405,
+    0.015909707872197032
    ],
-   "flat_bytes": 482,
-   "witness_bytes": 488,
+   "flat_bytes": 460,
+   "witness_bytes": 466,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/adabasic-vesting.uplc",
-   "uplc_sha256": "08835208a36b24d023e508cdba436a6eb20ab5539a5a7607e927ca75d1be84fd",
+   "uplc_sha256": "e009075240cd637d6a15d816eaf183d92793f7940b76c2614164a2f8302c3321",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 13513263,
-     "memory": 52740,
+     "cpu": 12008473,
+     "memory": 51107,
      "diagnostic": "",
      "ok": true
     },
@@ -1841,8 +1853,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 15884116,
-     "memory": 59075,
+     "cpu": 12917719,
+     "memory": 56041,
      "diagnostic": "",
      "ok": true
     },
@@ -1851,8 +1863,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 13513263,
-     "memory": 52740,
+     "cpu": 12008473,
+     "memory": 51107,
      "diagnostic": "",
      "ok": true
     },
@@ -1918,9 +1930,9 @@
     }
    ],
    "compile_command": [
-    "bin/adabasic",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/adabasic/adabasic_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/adabasic/vesting.abas",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/adabasic/vesting.abas",
     "-O",
     "1",
     "-o",
@@ -1933,21 +1945,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.024868915788829327
+    0.02497270912863314,
+    0.02171766711398959,
+    0.02071954100392759
    ],
-   "flat_bytes": 848,
-   "witness_bytes": 854,
+   "flat_bytes": 803,
+   "witness_bytes": 809,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/adabasic-escrow.uplc",
-   "uplc_sha256": "8a8019a51054d02024189325ac4274435382f92efd83be0e7ea85671d799e24e",
+   "uplc_sha256": "0cade9a2e1ff6853a27b5ffa9560bcd2cbfe94504947e2af14981a751dc85277",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 18572338,
-     "memory": 74937,
+     "cpu": 17067548,
+     "memory": 73304,
      "diagnostic": "",
      "ok": true
     },
@@ -1956,8 +1970,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 23948128,
-     "memory": 96420,
+     "cpu": 22443338,
+     "memory": 94787,
      "diagnostic": "",
      "ok": true
     },
@@ -1966,8 +1980,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 18572338,
-     "memory": 74937,
+     "cpu": 17067548,
+     "memory": 73304,
      "diagnostic": "",
      "ok": true
     },
@@ -1976,8 +1990,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 18572338,
-     "memory": 74937,
+     "cpu": 17067548,
+     "memory": 73304,
      "diagnostic": "",
      "ok": true
     },
@@ -2073,9 +2087,9 @@
     }
    ],
    "compile_command": [
-    "bin/adabasic",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/adabasic/adabasic_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/adabasic/escrow.abas",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/adabasic/escrow.abas",
     "-O",
     "1",
     "-o",
@@ -2088,21 +2102,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.021322957938537
+    0.018309833947569132,
+    0.019588958006352186,
+    0.017642291029915214
    ],
-   "flat_bytes": 640,
-   "witness_bytes": 646,
+   "flat_bytes": 618,
+   "witness_bytes": 624,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/adabasic-minting.uplc",
-   "uplc_sha256": "a3c6d024d76e1f6a027666e32c529e06fac74a3189855c91ac76e3ff5c79a624",
+   "uplc_sha256": "1c7621bc18f47eb7b3edf7ece6ee84d13f3d13629761bf6d5fc13957ca1a2b2e",
    "results": [
     {
      "name": "M1-mint-one",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 14794835,
-     "memory": 67014,
+     "cpu": 13290045,
+     "memory": 65381,
      "diagnostic": "",
      "ok": true
     },
@@ -2111,8 +2127,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 17805659,
-     "memory": 82526,
+     "cpu": 15926587,
+     "memory": 79492,
      "diagnostic": "",
      "ok": true
     },
@@ -2198,9 +2214,9 @@
     }
    ],
    "compile_command": [
-    "bin/adabasic",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/adabasic/adabasic_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/adabasic/minting.abas",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/adabasic/minting.abas",
     "-O",
     "1",
     "-o",
@@ -2213,21 +2229,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.06134508387185633
+    0.0755330000538379,
+    0.05520537495613098,
+    0.054132083896547556
    ],
-   "flat_bytes": 2891,
-   "witness_bytes": 2897,
+   "flat_bytes": 2869,
+   "witness_bytes": 2875,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/cardalog-auction.uplc",
-   "uplc_sha256": "c21ccd7e1e1fd97863cc51ed2154f417339d6e01f6b6d08cacf372c9d9c2f61c",
+   "uplc_sha256": "f8bb777515e626fb097058d854a81b6b207455664b2f961b23df9a3bb9ff2bf6",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 52852445,
-     "memory": 204344,
+     "cpu": 51347655,
+     "memory": 202711,
      "diagnostic": "",
      "ok": true
     },
@@ -2236,8 +2254,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 83548439,
-     "memory": 334581,
+     "cpu": 82043649,
+     "memory": 332948,
      "diagnostic": "",
      "ok": true
     },
@@ -2246,8 +2264,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 57832664,
-     "memory": 238899,
+     "cpu": 56327874,
+     "memory": 237266,
      "diagnostic": "",
      "ok": true
     },
@@ -2256,8 +2274,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 36600266,
-     "memory": 146370,
+     "cpu": 35095476,
+     "memory": 144737,
      "diagnostic": "",
      "ok": true
     },
@@ -2266,8 +2284,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 61122749,
-     "memory": 250467,
+     "cpu": 58113169,
+     "memory": 247201,
      "diagnostic": "",
      "ok": true
     },
@@ -2523,9 +2541,9 @@
     }
    ],
    "compile_command": [
-    "bin/cardalog",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/cardalog/auction.clog",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/auction.clog",
     "-O",
     "1",
     "-o",
@@ -2538,21 +2556,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.026692749932408333
+    0.015882832929491997,
+    0.016323457937687635,
+    0.01647016708739102
    ],
-   "flat_bytes": 482,
-   "witness_bytes": 488,
+   "flat_bytes": 460,
+   "witness_bytes": 466,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/cardalog-vesting.uplc",
-   "uplc_sha256": "18846a6c5fc8afbdeaf913102e7a06bb8464d98dab86a6630fb0c79816f6922a",
+   "uplc_sha256": "6d64587331aeea389e893365ae178d944cc540ddd1f366091e15c38337a11044",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 13513263,
-     "memory": 52740,
+     "cpu": 12008473,
+     "memory": 51107,
      "diagnostic": "",
      "ok": true
     },
@@ -2561,8 +2581,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 15884116,
-     "memory": 59075,
+     "cpu": 12917719,
+     "memory": 56041,
      "diagnostic": "",
      "ok": true
     },
@@ -2571,8 +2591,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 13513263,
-     "memory": 52740,
+     "cpu": 12008473,
+     "memory": 51107,
      "diagnostic": "",
      "ok": true
     },
@@ -2638,9 +2658,9 @@
     }
    ],
    "compile_command": [
-    "bin/cardalog",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/cardalog/vesting.clog",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/vesting.clog",
     "-O",
     "1",
     "-o",
@@ -2653,21 +2673,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.02469250001013279
+    0.022307041101157665,
+    0.021431125001981854,
+    0.021393208066001534
    ],
-   "flat_bytes": 819,
-   "witness_bytes": 825,
+   "flat_bytes": 797,
+   "witness_bytes": 803,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/cardalog-escrow.uplc",
-   "uplc_sha256": "64787736107fd70ba02a61dd18b80e55a3b03fbac63d6d4313a0d4e372b549d7",
+   "uplc_sha256": "e718eb5615d5198d64e95e33a05840ae9e034ce66f4425fac6663151d5010515",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 19958021,
-     "memory": 81135,
+     "cpu": 18453231,
+     "memory": 79502,
      "diagnostic": "",
      "ok": true
     },
@@ -2676,8 +2698,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 26479494,
-     "memory": 107316,
+     "cpu": 24974704,
+     "memory": 105683,
      "diagnostic": "",
      "ok": true
     },
@@ -2686,8 +2708,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 19958021,
-     "memory": 81135,
+     "cpu": 18453231,
+     "memory": 79502,
      "diagnostic": "",
      "ok": true
     },
@@ -2696,8 +2718,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 19958021,
-     "memory": 81135,
+     "cpu": 18453231,
+     "memory": 79502,
      "diagnostic": "",
      "ok": true
     },
@@ -2793,9 +2815,9 @@
     }
    ],
    "compile_command": [
-    "bin/cardalog",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/cardalog/escrow.clog",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/escrow.clog",
     "-O",
     "1",
     "-o",
@@ -2808,21 +2830,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.02128650015220046
+    0.018553166883066297,
+    0.018699666019529104,
+    0.017977667041122913
    ],
-   "flat_bytes": 672,
-   "witness_bytes": 678,
+   "flat_bytes": 650,
+   "witness_bytes": 656,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/cardalog-minting.uplc",
-   "uplc_sha256": "ba37ce7e15f628568586c1dfb0dc6393a402fd2e4f91395e4f673dd72a691616",
+   "uplc_sha256": "b8949a306b06f281b00e1b47f9c726edde0894d996a2abad56707ba66c2cb069",
    "results": [
     {
      "name": "M1-mint-one",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 15256374,
-     "memory": 70082,
+     "cpu": 13751584,
+     "memory": 68449,
      "diagnostic": "",
      "ok": true
     },
@@ -2831,8 +2855,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 21159251,
-     "memory": 100916,
+     "cpu": 19280179,
+     "memory": 97882,
      "diagnostic": "",
      "ok": true
     },
@@ -2918,9 +2942,9 @@
     }
    ],
    "compile_command": [
-    "bin/cardalog",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/cardalog/minting.clog",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/minting.clog",
     "-O",
     "1",
     "-o",
@@ -2933,21 +2957,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.0649287081323564
+    0.08315408299677074,
+    0.06528733391314745,
+    0.06152862519957125
    ],
-   "flat_bytes": 3443,
-   "witness_bytes": 3449,
+   "flat_bytes": 3355,
+   "witness_bytes": 3361,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/karda-auction.uplc",
-   "uplc_sha256": "89c19841e49675fb20114a660532731e0dfe6580057b4cdafdd10ccda2a9e34b",
+   "uplc_sha256": "66ee19cfcaf5b63682a71cbce63ca8522d69a90510699b810537018d586d9823",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 54266881,
-     "memory": 212093,
+     "cpu": 52762091,
+     "memory": 210460,
      "diagnostic": "",
      "ok": true
     },
@@ -2956,8 +2982,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 81135412,
-     "memory": 323854,
+     "cpu": 79630622,
+     "memory": 322221,
      "diagnostic": "",
      "ok": true
     },
@@ -2966,8 +2992,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 53476562,
-     "memory": 219194,
+     "cpu": 51971772,
+     "memory": 217561,
      "diagnostic": "",
      "ok": true
     },
@@ -2976,8 +3002,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 35364463,
-     "memory": 140184,
+     "cpu": 33859673,
+     "memory": 138551,
      "diagnostic": "",
      "ok": true
     },
@@ -2986,8 +3012,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 56258598,
-     "memory": 228061,
+     "cpu": 53249018,
+     "memory": 224795,
      "diagnostic": "",
      "ok": true
     },
@@ -3243,9 +3269,9 @@
     }
    ],
    "compile_command": [
-    "bin/karda",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/karda/karda_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/karda/auction.karda",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/karda/auction.karda",
     "-O",
     "1",
     "-o",
@@ -3258,21 +3284,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.021805582800880075
+    0.01824825000949204,
+    0.018404042115435004,
+    0.018884249962866306
    ],
-   "flat_bytes": 490,
-   "witness_bytes": 496,
+   "flat_bytes": 468,
+   "witness_bytes": 474,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/karda-vesting.uplc",
-   "uplc_sha256": "a60fc57f872306ed3279409764407507f3cd2431035a186ad7d227017c7e1e8a",
+   "uplc_sha256": "54df5940c66b6e16f7670baca506c1698f22b9ef70fe14e1347cdad9ada1935c",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 13609263,
-     "memory": 53340,
+     "cpu": 12104473,
+     "memory": 51707,
      "diagnostic": "",
      "ok": true
     },
@@ -3281,8 +3309,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 15980116,
-     "memory": 59675,
+     "cpu": 13013719,
+     "memory": 56641,
      "diagnostic": "",
      "ok": true
     },
@@ -3291,8 +3319,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 13609263,
-     "memory": 53340,
+     "cpu": 12104473,
+     "memory": 51707,
      "diagnostic": "",
      "ok": true
     },
@@ -3358,9 +3386,9 @@
     }
    ],
    "compile_command": [
-    "bin/karda",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/karda/karda_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/karda/vesting.karda",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/karda/vesting.karda",
     "-O",
     "1",
     "-o",
@@ -3373,21 +3401,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.029026249889284372
+    0.024404499912634492,
+    0.027968999929726124,
+    0.027449625078588724
    ],
-   "flat_bytes": 950,
-   "witness_bytes": 956,
+   "flat_bytes": 904,
+   "witness_bytes": 910,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/karda-escrow.uplc",
-   "uplc_sha256": "62f27cb1357cc7dfba523002376961114161d1675a0154e60d7ded079c1d54cd",
+   "uplc_sha256": "56403223d71cbff17a3136ea79119466231e584b2d9eb82c3304132587894b4a",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 18284338,
-     "memory": 73137,
+     "cpu": 16779548,
+     "memory": 71504,
      "diagnostic": "",
      "ok": true
     },
@@ -3396,8 +3426,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 23468128,
-     "memory": 93420,
+     "cpu": 21963338,
+     "memory": 91787,
      "diagnostic": "",
      "ok": true
     },
@@ -3406,8 +3436,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 18284338,
-     "memory": 73137,
+     "cpu": 16779548,
+     "memory": 71504,
      "diagnostic": "",
      "ok": true
     },
@@ -3416,8 +3446,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 18284338,
-     "memory": 73137,
+     "cpu": 16779548,
+     "memory": 71504,
      "diagnostic": "",
      "ok": true
     },
@@ -3513,9 +3543,9 @@
     }
    ],
    "compile_command": [
-    "bin/karda",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/karda/karda_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/karda/escrow.karda",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/karda/escrow.karda",
     "-O",
     "1",
     "-o",
@@ -3528,21 +3558,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03419370902702212
+    0.020473292097449303,
+    0.020622000098228455,
+    0.02016154187731445
    ],
-   "flat_bytes": 646,
-   "witness_bytes": 652,
+   "flat_bytes": 623,
+   "witness_bytes": 629,
    "native_witness_bytes": null,
    "uplc": "real-O1/out/karda-minting.uplc",
-   "uplc_sha256": "b8233ce7e5506ff433273a7625bd1c34a42725c628364ada3a470e7511a9f072",
+   "uplc_sha256": "595a4e9f3853dad905b6f3e35d5d08f0bd09c6bdbb4c1f91514929c858600281",
    "results": [
     {
      "name": "M1-mint-one",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 15160374,
-     "memory": 69482,
+     "cpu": 13655584,
+     "memory": 67849,
      "diagnostic": "",
      "ok": true
     },
@@ -3551,8 +3583,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 19502926,
-     "memory": 91640,
+     "cpu": 17623854,
+     "memory": 88606,
      "diagnostic": "",
      "ok": true
     },
@@ -3638,9 +3670,9 @@
     }
    ],
    "compile_command": [
-    "bin/karda",
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/karda/karda_main.exe",
     "compile",
-    "comparison/v3-bench/contracts/karda/minting.karda",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/karda/minting.karda",
     "-O",
     "1",
     "-o",

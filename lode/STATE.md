@@ -102,6 +102,55 @@ four cost checks, 9 context-boundary tests, 20 LINKAGE membership tests
 and the backend, CPS, unit, family datum and sibling Dune suites passed.
 The 9,310-case CABOL replay below belongs to Round 1.
 
+## v0.3.0 Step 3 dual-track checked / --unchecked (2026-12-14)
+
+`run_bench.py --check-mode unchecked` (or `--unchecked`) compiles all five
+CABOL-family languages with the full nine-class list
+`ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds`;
+checked is the default and passes no flag. External compilers are unchanged.
+All three tracks were re-measured in `comparison/v3-bench` with the pinned
+`pluc` at `--runs 3`: checked `-O3` (`after-o3.json`), checked `-O1`
+(`after-o1.json`), and `-O3 --unchecked` (`after-o3-unchecked.json`). Every
+family language matched 62/62 vectors in both modes; the seven external
+builds keep their saved 62/62 rows in `external.json`.
+
+On this battery `--unchecked` does not pay: total family Flat grows from
+11,976 B (checked O3) to 12,501 B (+525 B), and 19 of 20 first-accept fees
+rise. The only cheaper cell is CABOL Auction (79,929 → 78,108 lovelace).
+Checked remains the default track in the
+[comparison](../comparison/v3-bench/results/wave4e/COMPARISON.md),
+[report](../comparison/v3-bench/results/wave4e/REPORT.md),
+[dashboard](../docs/benchmark-dashboard.html) and
+[shootout](../docs/language-shootout.html); each shows both tracks.
+
+| Workload | Compiler | Checked O3 Flat / Fee | O3 --unchecked Flat / Fee | Fee change |
+|---|---|---:|---:|---:|
+| Auction | CABOL | 1,608 / 79,929 | 1,569 / 78,108 | −1,821 |
+| Auction | PasCard | 1,446 / 70,194 | 1,495 / 72,746 | +2,552 |
+| Auction | AdaBasic | 1,412 / 68,635 | 1,474 / 71,780 | +3,145 |
+| Auction | CardaLog | 1,349 / 66,546 | 1,393 / 68,936 | +2,390 |
+| Auction | Karda | 1,448 / 70,898 | 1,466 / 72,093 | +1,195 |
+| Vesting | CABOL | 266 / 13,894 | 272 / 14,319 | +425 |
+| Vesting | PasCard | 252 / 13,030 | 267 / 14,061 | +1,031 |
+| Vesting | AdaBasic | 252 / 13,030 | 281 / 14,777 | +1,747 |
+| Vesting | CardaLog | 252 / 13,030 | 281 / 14,777 | +1,747 |
+| Vesting | Karda | 252 / 13,030 | 281 / 14,777 | +1,747 |
+| Escrow | CABOL | 365 / 19,049 | 371 / 19,474 | +425 |
+| Escrow | PasCard | 347 / 18,080 | 361 / 18,979 | +899 |
+| Escrow | AdaBasic | 346 / 18,064 | 376 / 19,766 | +1,702 |
+| Escrow | CardaLog | 385 / 19,869 | 423 / 21,974 | +2,105 |
+| Escrow | Karda | 348 / 18,103 | 377 / 19,768 | +1,665 |
+| Minting | CABOL | 318 / 16,330 | 351 / 18,147 | +1,817 |
+| Minting | PasCard | 322 / 16,636 | 355 / 18,470 | +1,834 |
+| Minting | AdaBasic | 329 / 16,957 | 363 / 18,856 | +1,899 |
+| Minting | CardaLog | 341 / 17,777 | 373 / 19,567 | +1,790 |
+| Minting | Karda | 338 / 17,624 | 372 / 19,523 | +1,899 |
+
+Fees are first-accept lovelace scores from `after-o3.json` and
+`after-o3-unchecked.json`; CPU and memory move the same way (for example
+AdaBasic Vesting 4,597,493 / 24,867 checked → 6,781,802 / 28,763 unchecked).
+Checked O1 totals 31,731 Flat B in `after-o1.json`, also 62/62 per language.
+
 ## v0.3.0 optimizer (2026-12-14)
 
 This section records Round 1. The linked reports now show Round 2.

@@ -242,6 +242,101 @@ class OptLevelTest(unittest.TestCase):
         self.assertIn("explicitly selected `-O3`", via_env_only)
 
 
+class CheckModeTest(unittest.TestCase):
+    FAMILY = ("cabol", "pascard", "adabasic", "karda", "cardalog")
+    FLAG = ("--unchecked=ledger-context,fault-guards,purpose,payload-shape,"
+            "purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds")
+
+    def test_unchecked_flag_names_all_nine_classes(self):
+        self.assertEqual(run_bench.UNCHECKED_FLAG, self.FLAG)
+        self.assertEqual(run_bench.UNCHECKED_CLASSES, (
+            "ledger-context", "fault-guards", "purpose", "payload-shape",
+            "purpose-tag", "scriptinfo-payload", "txinfo-arity",
+            "txoutref-walk", "field-kinds"))
+
+    def test_checked_argv_unchanged(self):
+        for key in self.FAMILY:
+            with self.subTest(lang=key):
+                argv = run_bench.sibling_compile_argv(
+                    "/bin/x", "src.in", "out.uplc", 3)
+                self.assertEqual(
+                    argv, ["/bin/x", "compile", "src.in", "-O", "3", "-o", "out.uplc"])
+                self.assertFalse(any(a.startswith("--unchecked") for a in argv))
+        self.assertEqual(run_bench.cabol_family_compile_command(3),
+                         "<exe> compile SRC -O3 -o OUT.uplc")
+
+    def test_unchecked_argv_for_all_family(self):
+        for key in self.FAMILY:
+            with self.subTest(lang=key):
+                argv = run_bench.sibling_compile_argv(
+                    "/bin/x", "src.in", "out.uplc", 3, check_mode="unchecked")
+                self.assertIn(self.FLAG, argv)
+                self.assertEqual(argv[-2:], ["-o", "out.uplc"])
+        self.assertEqual(
+            run_bench.cabol_family_compile_command(3, "unchecked"),
+            f"<exe> compile SRC {self.FLAG} -O3 -o OUT.uplc")
+        self.assertEqual(
+            run_bench.cabol_family_compile_command(None, "unchecked"),
+            f"<exe> compile SRC {self.FLAG} -o OUT.uplc")
+
+    def test_bad_check_mode_rejected(self):
+        for bad in ("all", "none", "", 3):
+            with self.subTest(mode=bad):
+                with self.assertRaises(ValueError):
+                    run_bench.validate_check_mode(bad)
+                with self.assertRaises(ValueError):
+                    run_bench.sibling_compile_argv(
+                        "/bin/x", "s", "o", 3, check_mode=bad)
+
+    def _compile_with_fake_timed(self, check_mode):
+        lang = run_bench.LANG_BY_KEY["cabol"]
+        captured = []
+
+        def fake_timed(argv, cwd, timeout=300):
+            captured.append(list(argv))
+            Path(argv[-1]).write_text("(program 1.0.0 (con unit (con unit)))\n")
+            return run_bench._Proc(0, b"", b""), 0.01
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            exe = out / "cabol"
+            exe.write_text("")
+            with mock.patch.object(run_bench, "sibling_exe", return_value=exe), \
+                    mock.patch.object(run_bench, "timed", fake_timed):
+                c = run_bench.compile_sibling(lang, "auction", out, 1, None,
+                                              opt_level=3, check_mode=check_mode)
+            return c, captured
+
+    def test_compile_sibling_unchecked_records_command_and_mode(self):
+        c, captured = self._compile_with_fake_timed("unchecked")
+        self.assertEqual(c.status, "ok")
+        self.assertIn(self.FLAG, captured[0])
+        self.assertEqual(c.compile_command, captured[0])
+        self.assertEqual(c.check_mode, "unchecked")
+
+    def test_compile_sibling_checked_records_no_mode(self):
+        c, captured = self._compile_with_fake_timed("checked")
+        self.assertEqual(c.status, "ok")
+        self.assertFalse(any(a.startswith("--unchecked") for a in captured[0]))
+        self.assertFalse(hasattr(c, "check_mode"))
+
+    def test_env_info_metadata_only_when_unchecked(self):
+        with tempfile.TemporaryDirectory() as td:
+            fake = Path(td) / "pluc"
+            fake.write_text("#!/bin/sh\necho 'pluc-fake 0'\n")
+            fake.chmod(0o755)
+            default = run_bench.env_info(str(fake), opt_level=3)
+            self.assertNotIn("check_mode", default)
+            self.assertNotIn("--unchecked", default["cabol_family_compile_command"])
+            env = run_bench.env_info(str(fake), opt_level=3, check_mode="unchecked")
+            self.assertEqual(env["check_mode"], "unchecked")
+            self.assertEqual(env["check_mode_applies_to"], list(self.FAMILY))
+            self.assertEqual(env["unchecked_flag"], self.FLAG)
+            self.assertIn(self.FLAG, env["cabol_family_compile_command"])
+            with self.assertRaises(ValueError):
+                run_bench.env_info(str(fake), opt_level=3, check_mode="all")
+
+
 class PlutarchPinTest(unittest.TestCase):
     # haskell.nix fixed-output hash of the fetched tree at PIN (see
     # contracts/plutarch/VENDOR.md): without a `--sha256:` line per stanza

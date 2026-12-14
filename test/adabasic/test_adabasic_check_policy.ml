@@ -232,7 +232,8 @@ let run_cli dir args =
     String.concat " " (List.map Filename.quote (exe :: args))
     ^ " >" ^ Filename.quote out ^ " 2>" ^ Filename.quote err
   in
-  (Sys.command cmd, read_file out, read_file err)
+  let code = Sys.command cmd in
+  (code, read_file out, read_file err)
 
 let write_file path text =
   let oc = open_out_bin path in

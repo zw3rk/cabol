@@ -44,7 +44,10 @@ def parse_rows(text):
 
 
 class ComparisonTest(unittest.TestCase):
-    def assert_complete_and_ranked(self, text):
+    def assert_complete_and_ranked(self, text, unchecked=False):
+        per_contract = 22 if unchecked else 17
+        expected_compilers = ALL_COMPILERS | (
+            {f"{lang} (--unchecked)" for lang in report.LANGS} if unchecked else set())
         overview = text.split("## Fee scores in lovelace")[1].split("## Rankings by contract")[0]
         lines = [line for line in overview.splitlines() if line.startswith("| ")]
         workloads = [name.strip().lower() for name in lines[0].split("|")[2:-1]]
@@ -53,13 +56,13 @@ class ComparisonTest(unittest.TestCase):
         for line in lines[1:]:
             compiler, *cells = [c.strip() for c in line.strip("|").split("|")]
             scores[compiler.lower()] = dict(zip(workloads, cells, strict=True))
-        self.assertEqual(len(lines), 13)
-        self.assertEqual(set(scores), ALL_COMPILERS)
+        self.assertEqual(len(lines), 18 if unchecked else 13)
+        self.assertEqual(set(scores), {c.lower() for c in expected_compilers})
         rows = parse_rows(text)
-        self.assertEqual(len(rows), 68)  # 4 contracts x 17 compiler/level rows
+        self.assertEqual(len(rows), 68 + (20 if unchecked else 0))
         for contract, total in TOTALS.items():
             mine = [r for r in rows if r["contract"] == contract]
-            self.assertEqual(len(mine), 17, contract)
+            self.assertEqual(len(mine), per_contract, contract)
             self.assertEqual({r["compiler"] for r in mine}, ALL_COMPILERS, contract)
             self.assertEqual(len(ALL_COMPILERS), 12)
             levels = {}
@@ -70,14 +73,18 @@ class ComparisonTest(unittest.TestCase):
                 self.assertGreater(r["cpu"], 0)
                 self.assertGreater(r["mem"], 0)
                 self.assertGreater(r["fee"], 0)
-            self.assertEqual(levels, {"O1": 5, "O3": 5, "external": 7}, contract)
-            self.assertEqual([r["rank"] for r in mine], list(range(1, 18)), contract)
+            expected_levels = {"O1": 5, "O3": 5, "external": 7}
+            if unchecked:
+                expected_levels["O3-unchecked"] = 5
+            self.assertEqual(levels, expected_levels, contract)
+            self.assertEqual([r["rank"] for r in mine], list(range(1, per_contract + 1)), contract)
             overview_rows = [r for r in mine if r["level"] != "O1"]
             low = min(r["fee"] for r in overview_rows)
             for r in overview_rows:
                 fee = f"{r['fee']:,}"
                 expected = f"**{fee}**" if r["fee"] == low else fee
-                self.assertEqual(scores[r["compiler"]][contract], expected)
+                key = r["compiler"] + (" (--unchecked)" if r["level"] == "O3-unchecked" else "")
+                self.assertEqual(scores[key][contract], expected)
             fees = [r["fee"] for r in mine]
             self.assertEqual(fees, sorted(fees), contract)
         return rows
@@ -112,7 +119,40 @@ class ComparisonTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "comparison.md"
             self.assertEqual(report.main(["--comparison-out", str(out)]), 0)
-            self.assert_complete_and_ranked(out.read_text(encoding="utf-8"))
+            has_unchecked = (WAVE4E / "after-o3-unchecked.json").is_file()
+            self.assert_complete_and_ranked(
+                out.read_text(encoding="utf-8"), unchecked=has_unchecked)
+
+    def test_unchecked_track_shown_when_passed(self):
+        unchecked_path = WAVE4E / "after-o3-unchecked.json"
+        if not unchecked_path.is_file():
+            self.skipTest("after-o3-unchecked.json not saved")
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cmp_out = tmp / "comparison.md"
+            argv = self.old_argv(tmp) + [
+                "--after-o3-unchecked", str(unchecked_path),
+                "--comparison-out", str(cmp_out)]
+            self.assertEqual(report.main(argv), 0)
+            self.assert_complete_and_ranked(
+                cmp_out.read_text(encoding="utf-8"), unchecked=True)
+            report_text = (tmp / "REPORT.md").read_text(encoding="utf-8")
+            self.assertIn("## O3 checked vs O3 --unchecked", report_text)
+
+    def test_unchecked_without_flag_rejected(self):
+        unchecked_path = WAVE4E / "after-o3-unchecked.json"
+        if not unchecked_path.is_file():
+            self.skipTest("after-o3-unchecked.json not saved")
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            bad = self.tampered_copy(
+                tmp, "after-o3-unchecked.json",
+                lambda d: d["env"].pop("check_mode", None))
+            cmp_out = tmp / "comparison.md"
+            argv = self.old_argv(tmp) + [
+                "--after-o3-unchecked", str(bad),
+                "--comparison-out", str(cmp_out)]
+            self.assert_rejected(argv, cmp_out)
 
     def test_old_invocation_intact_and_combined(self):
         with tempfile.TemporaryDirectory() as td:
