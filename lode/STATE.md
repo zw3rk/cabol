@@ -10,6 +10,98 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.3.0 optimizer (2026-12-14)
+
+The signed compiler revision `4d9e4bd0a` was measured against v0.2.0
+(`161fd983e`). [TODO §6](../TODO.md#6-post-v020-performance) records
+the passes, current fee ranks and remaining gaps. The
+[comparison](../comparison/v3-bench/results/wave4e/COMPARISON.md)
+uses Pebble 0.7.1 and Aiken 1.1.24. Both passed 62/62 vectors under the
+same pinned `pluc`. The other five external builds are unchanged.
+The older Wave 4e section below uses the previous reference versions.
+
+All 620 family verdicts matched in two runs. The 20 O1 scripts were
+byte-identical to v0.2.0. The table covers every O3 build with a change
+in Flat size or first-accept execution cost. The other 11 were unchanged
+on these metrics. Negative deltas mean savings.
+
+| Workload | Compiler | Flat bytes | CPU change | Memory change | Fee in lovelace |
+|---|---|---:|---:|---:|---:|
+| Auction | CABOL | 1,628 → 1,615 | −27,183 | −132 | 80,868 → 80,287 |
+| Auction | AdaBasic | 1,420 → 1,419 | +48,000 | +300 | 69,053 → 69,029 |
+| Auction | CardaLog | 1,356 → 1,356 | −86,151 | −432 | 66,951 → 66,920 |
+| Auction | Karda | 1,456 → 1,456 | −86,151 | −432 | 71,347 → 71,316 |
+| Escrow | CABOL | 368 → 367 | −80,000 | −500 | 19,232 → 19,153 |
+| Escrow | AdaBasic | 347 → 346 | −80,000 | −500 | 18,142 → 18,064 |
+| Escrow | Karda | 348 → 348 | −96,000 | −600 | 18,145 → 18,103 |
+| Minting | CABOL | 353 → 353 | −43,183 | −232 | 18,081 → 18,065 |
+| Minting | AdaBasic | 368 → 332 | −170,433 | −611 | 18,735 → 17,103 |
+
+For all 70 O3 acceptances together, CPU fell from 927,886,533 to
+926,308,331 and memory from 4,169,400 to 4,161,022. Eight Auction
+acceptances cost more execution units. Across all 70, the fee score fell
+on 30 and stayed equal on 40. CABOL Auction A1 used 32,060,218 CPU and
+115,269 memory. The profiler agreed with the evaluator to the unit and
+resolved 238 of 239 scopes. Only the unnamed top scope lacked a span.
+
+The baseline had one de Bruijn index ≥128 among 3,209 references in the
+20 benchmark scripts, compared with 5,819 among 30,374 references in
+the seven formerly oversized scripts. Constant sharing before size
+rescue made CU-171 and CU-176 larger by changing what could be outlined.
+Sharing after rescue retained the smaller helpers. Folding a closed
+call *after* factoring also left a helper in a 32-element loop and
+raised its paired fee. Folding now runs before factoring.
+
+All 432 verdicts on those seven scripts stayed unchanged, including the
+existing Karda CU-165 difference on `ms-over-bound-nesting-diff`. The
+source oracle accepts it and both compiled versions reject it.
+The table sums execution costs for the same 134 costed acceptances,
+grouped by unit. The extra bindings increased each unit’s totals. Under
+the benchmark witness formula, each accepting case saved 28,444–94,279
+lovelace.
+
+| Compiler | Unit | O3 Flat bytes | CPU change | Memory change |
+|---|---|---:|---:|---:|
+| PasCard | CU-059 | 15,651 → 13,509 | +0.27% | +0.44% |
+| Karda | CU-128 | 15,876 → 15,019 | +0.98% | +1.67% |
+| Karda | CU-165 | 14,479 → 13,258 | +1.35% | +2.71% |
+| CardaLog | CU-171 | 14,608 → 13,950 | +0.45% | +0.82% |
+| CardaLog | CU-174 | 13,692 → 12,357 | +0.81% | +1.35% |
+| CardaLog | CU-175 | 13,225 → 11,749 | +1.42% | +2.23% |
+| CardaLog | CU-176 | 15,762 → 15,051 | +0.89% | +1.38% |
+
+All 214 additional probe expectations matched across the family at
+both levels and the two refreshed compilers. The 40 mapped benchmark
+builds reproduced their scored Flat bytes. Source and generated positions
+were in range for 56,209 benchmark segments, 100,375 segments in the seven
+large scripts and 21,934 segments in 86 source-map goldens. The UPLC
+runner passed 97 goldens and skipped 18 entries without matching sources.
+
+All 735 O3 deployments from 720 units fit below 16,384 Flat bytes using
+their battery parameters. CardaLog CU-176 left 1,333 bytes of script
+headroom. Transaction overhead is additional. The 55 recorded gaps
+remain outside the deployment count.
+
+| Compiler | Compiled units | Deployments | Recorded gaps | Largest | Flat bytes |
+|---|---:|---:|---:|---|---:|
+| CABOL | 155 | 155 | 0 | CU-229 | 12,202 |
+| PasCard | 144 | 144 | 11 | CU-059 | 13,509 |
+| AdaBasic | 130 | 130 | 25 | CU-062 | 4,751 |
+| CardaLog | 144 | 151 | 11 | CU-176 | 15,051 |
+| Karda | 147 | 155 | 8 | CU-128 | 15,019 |
+
+The sequential CABOL replay matched all 9,310 O1 and O3 outcomes
+against the archived `9865d8420` executable across all 155 units.
+There were no missing batteries, fallbacks or failures. The replay
+compiler SHA-256 matched both V3 benchmark runs.
+
+All 356 contract fixtures passed the lowering and validation checks.
+The 286 CALL tests, four CALL budget checks and the Dune suites for
+the backend, CPS, unit tests, family datums and four sibling languages
+passed. The applied parameter guard now folds the comparison against
+42 to a Boolean. The pinned evaluator returned unit for both versions
+and the parameter suite still checks rejection for 43.
+
 ## Open-world integration (2026-12-13)
 
 CABOL uses Cardano IR for all Cardano CLI commands and language-server
@@ -47,14 +139,14 @@ comparison and retain the LINKAGE write refusals.
 
 CALL performance checks use the evaluator's CPU and memory counters
 and the encoded Flat script size. The checked workloads measured the
-following values with the current cost model.
+following values with the v0.3.0 optimizer and pinned cost model.
 
 | O3 workload | CPU | Memory | Flat bytes |
 | --- | ---: | ---: | ---: |
-| Signature | 8,254,674 | 29,990 | 246 |
-| Asset guard | 22,001,583 | 108,089 | 745 |
-| Mint lookup | 12,418,724 | 56,558 | 364 |
-| Repeated asset lookups | 20,666,308 | 96,133 | 745 |
+| Signature | 7,292,940 | 25,393 | 208 |
+| Asset guard | 18,387,649 | 91,419 | 616 |
+| Mint lookup | 10,079,548 | 45,829 | 300 |
+| Repeated asset lookups | 16,843,348 | 79,640 | 629 |
 
 The regression limits and out-of-range probes live in
 `scripts/test/test_call_cir_budget.py`. Declared prefixes limit which
@@ -118,10 +210,14 @@ skipped 18 entries without matching source files. The targeted
 These checks cover the CABOL retirement scope. They do not establish a
 green run of the full multi-language test tree.
 
-### Wave 4e benchmark
+### Wave 4e benchmark at v0.2.0
 
-The [before and after tables](../comparison/v3-bench/results/wave4e/REPORT.md)
-cover all four workloads. Each of the five compilers matched all 62
+This section records the v0.2.0 results. The live
+[before and after tables](../comparison/v3-bench/results/wave4e/REPORT.md)
+and [12-compiler comparison](../comparison/v3-bench/results/wave4e/COMPARISON.md)
+now use the v0.3.0 optimizer.
+
+At v0.2.0, each of the five compilers matched all 62
 verdicts at O1 and O3 (620/620). Across the 20 O3 builds, Flat size fell 25.7–52.7%,
 CPU fell 20.9–59.6%, memory fell 20.4–52.0% and fee scores fell
 25.2–51.3% against the unified baseline. CPU, memory and fee use the
@@ -130,8 +226,7 @@ grew from 1,299 to 1,309 bytes and its fee score rose
 from 68,092 to 68,379 lovelace. Its execution costs fell. O1 keeps the
 source-map pipeline and the existing depth rescue.
 
-The [12-compiler comparison](../comparison/v3-bench/results/wave4e/COMPARISON.md)
-uses the seven external compilers' 434 matching verdicts on the same
+The seven external compilers matched all 434 verdicts on the same
 vectors. Counts below show how many of the 20 O3 builds matched or beat
 both Pebble and Moist on each metric.
 
@@ -319,7 +414,7 @@ CABOL_CIR_CLI="$PWD/_build_verify_release/default/src/cabol.exe" \
   --max-cir-flat-bytes 16383 --jobs 1
 ```
 
-#### Corpus size limits
+#### Corpus size limits at v0.2.0
 
 All 735 measured O3 deployments from 720 compiled units were below
 16,384 Flat bytes. The live corpus checks account for the other 55

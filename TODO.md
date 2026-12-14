@@ -2,9 +2,9 @@
 
 > This file is the approved goals list and performance roadmap for the
 > `v0.2.0` open-world release, not a scratch list of leftovers. Sections 1–5
-> are approved engineering items; "Post-v0.2.0 Performance" at the end records
-> the Wave 4e benchmark standing and the next performance targets. Current
-> shipped status lives in [`lode/STATE.md`](lode/STATE.md).
+> are approved engineering items. Section 6 records the v0.3.0 optimizer
+> measurements and the next performance targets.
+> Current shipped status lives in [`lode/STATE.md`](lode/STATE.md).
 
 > **Primary Architectural Goal — Open-World Compositional Compilation & Authentic Language Lineage:**
 > See **[`lode/language-family/OPEN-WORLD-AUTHENTIC-LINEAGE.goal`](lode/language-family/OPEN-WORLD-AUTHENTIC-LINEAGE.goal)**,
@@ -105,37 +105,60 @@ Done means:
 - Ship the DAP server in the static release artifacts and wire launch/attach
   configurations in `editors/`.
 
-## Post-v0.2.0 Performance
+## 6. Post-v0.2.0 Performance
 
-Wave 4e at `ccf720a50` closed with 620/620 V3 verdicts at O1 and O3
-and 735/735 compiled O3 deployments below 16 KiB. The
-[12-compiler standings](comparison/v3-bench/results/wave4e/COMPARISON.md)
-rank the five O3 builds and seven external compilers by fee score.
+The first v0.3.0 optimizer build is `4d9e4bd0a`. All five languages
+matched 62/62 vectors at both O1 and O3 (620/620). Aiken 1.1.24 and
+Pebble 0.7.1 each matched 62/62 on the same pinned evaluator. The
+[12-compiler comparison](comparison/v3-bench/results/wave4e/COMPARISON.md)
+retains the other five external runs. The table shows fee ranks at O3.
+Vesting places 4–7 tie on every metric and appear alphabetically.
 
 | Contract | Fee leader (lovelace) | CABOL | PasCard | AdaBasic | CardaLog | Karda |
 |---|---|---:|---:|---:|---:|---:|
-| Auction | Pebble 61,603 | 6 | 4 | 3 | 2 | 5 |
+| Auction | Pebble 59,686 | 6 | 4 | 3 | 2 | 5 |
 | Vesting | Scalus 9,729 | 8 | 7 | 4 | 5 | 6 |
-| Escrow | PasCard 18,080 | 4 | 1 | 2 | 6 | 3 |
-| Minting | Scalus 12,131 | 6 | 2 | 8 | 5 | 3 |
+| Escrow | AdaBasic 18,064 | 4 | 2 | 1 | 6 | 3 |
+| Minting | Scalus 12,131 | 7 | 2 | 4 | 6 | 3 |
 
-Vesting places 4–7 tie on all metrics and appear alphabetically.
-Across 20 O3 builds, the family matched or beat
-both Pebble and Moist on CPU in 19, memory in 12, fee in 8 and Flat size
-in 7. Future work should target the [remaining gaps](lode/STATE.md#calls-and-reductions).
+### Implemented and measured
 
-- **Auction** — CardaLog beats Pebble on CPU and memory but costs 150 extra
-  Flat bytes and 5,348 more lovelace. Karda and CABOL remain 100 and 272
-  bytes above CardaLog. AdaBasic leads all 12 on both CPU and memory.
-- **Vesting** — The four 252-byte scripts exceed Moist by 53 bytes and
-  Scalus by 71. Their fee is just 22 lovelace above Pebble.
+- **A and E** pack exactly saturated calls of three or more arguments,
+  coalesce independent single-branch cases in evaluation order, rebuild
+  scopes, weight de Bruijn references and alias repeated indices ≥128.
+- **B and C** share multi-byte constants and fold closed literal calls
+  within an exact Flat budget. Folding runs before factoring.
+- **D and F** lift invariant partial builtins within the operand's scope,
+  canonicalize commutative operands, specialize helpers whose results are
+  always discarded, and move proven pure scalar bindings past guards.
+
+Against v0.2.0, the 20 O3 builds fell from 12,093 to 12,041 Flat bytes
+in total. The largest benchmark reduction was AdaBasic Minting (368 → 332).
+Of 70 accepting cases, 30 had lower fee scores and 40 were unchanged.
+Eight Auction paths used up to 48,000 more CPU and 300 more memory.
+All 20 O1 scripts stayed byte-identical.
+
+The CABOL replay matched all 9,310 outcomes. All 735 compiled O3
+deployments fit below 16 KiB. The largest script was 15,051 bytes.
+The [corpus results](lode/STATE.md#v030-optimizer-2026-12-14)
+show where smaller scripts increased execution costs.
+The [dashboard](docs/benchmark-dashboard.html)
+separates the external refresh from the optimizer change. The
+[shootout](docs/language-shootout.html) pairs each script with its source.
+
+### Remaining work
+
+- **Auction** — CardaLog beats Pebble on CPU and memory but trails by
+  189 bytes and 7,234 lovelace. Karda and CABOL remain 100 and 259 bytes
+  above CardaLog. Investigate binding overhead on short paths.
+- **Vesting** — The four 252-byte builds exceed Moist by 53 bytes and
+  Scalus by 71. Their fee is 647 lovelace above Pebble.
 - **Minting** — PasCard trails Scalus by 86 bytes and 4,474 lovelace.
-  Profile large foreign maps separately. Preserve full-fold validation
-  where the source reads every entry and first-match semantics for
-  policy-scoped lookups.
+  Keep full-mint folds distinct from first-match policy lookups when
+  profiling large foreign maps.
 
-Keep the [fail-closed checks](comparison/v3-bench/README.md#validation-outside-the-scored-vectors).
-All five reject all four malformed Vesting tags and field counts that
-Pebble and Moist accept. All five and Pebble reject both noncanonical
-Escrow outputs that Moist accepts. These probes do not isolate the cost
-of validation.
+Retain the [malformed-input probes](comparison/v3-bench/README.md#validation-outside-the-scored-vectors).
+All five reject the four malformed Vesting tags and field counts accepted
+by Pebble, Moist and Aiken. All five and Pebble reject both noncanonical
+Escrow outputs accepted by Moist and Aiken. The probes do not isolate the
+cost of validation.
