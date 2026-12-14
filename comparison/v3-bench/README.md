@@ -44,6 +44,13 @@ python3 scripts/test/report_wave4e.py --comparison-out comparison/v3-bench/resul
 
 ## Wave 4e
 
+The `wave4e/` directory keeps the original unified IR baseline and the
+latest family measurements. The `after-o*.json` runs use the v0.3.0
+optimizer at `4d9e4bd0a`. For a direct v0.2.0 comparison, compare with
+“Calls and reductions” on the dashboard or read those two files at
+the `v0.2.0` tag. The “New compilers” snapshot holds the family fixed
+and changes only Aiken and Pebble.
+
 From the repository root, point `bindir` at a release build containing
 `cabol`, `pascard`, `adabasic`, `cardalog` and `karda`. To rerun both
 levels without overwriting the ecosystem snapshot, use
@@ -112,9 +119,9 @@ lead on M1 does not extend to these larger maps.
 
 | Compiler | One foreign policy with 20 tokens, CPU / memory | 20 foreign policies with one token each, CPU / memory |
 |---|---:|---:|
-| CABOL O3 | 7,237,330 / 30,564 | 7,237,330 / 30,564 |
+| CABOL O3 | 7,194,147 / 30,332 | 7,194,147 / 30,332 |
 | PasCard O3 | 32,380,810 / 169,975 | 42,880,647 / 233,283 |
-| AdaBasic O3 | 28,451,743 / 155,926 | 38,951,580 / 219,234 |
+| AdaBasic O3 | 28,281,310 / 155,315 | 38,781,147 / 218,623 |
 | CardaLog O3 | 55,580,095 / 285,680 | 66,079,932 / 348,988 |
 | Karda O3 | 41,017,207 / 219,938 | 51,517,044 / 283,246 |
 | Aiken 1.1.24 | 10,086,305 / 27,813 | 10,086,305 / 27,813 |
@@ -134,7 +141,7 @@ The checker distinguishes explicit rejections from evaluator faults.
 To rerun the probes, use the family output directories
 above, the directory containing `pebble-*.uplc` and `aiken-*.uplc`
 from the source builds below, plus the prebuilt Moist directory. The script checks the evaluator and UPLC hashes
-against the saved Wave 4e rows before comparing verdicts.
+against the saved rows before comparing verdicts.
 
 ```bash
 timeout 180 python3 comparison/v3-bench/check_wave4e_guards.py \

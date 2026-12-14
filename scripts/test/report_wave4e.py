@@ -311,7 +311,7 @@ def render_comparison(after, external, sources) -> str:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Emit a Wave 4e before and after benchmark report")
+    parser = argparse.ArgumentParser(description="Compare the Cardano IR baseline with the latest benchmark")
     parser.add_argument("--before-o1", type=Path)
     parser.add_argument("--before-o3", type=Path)
     parser.add_argument("--after-o1", type=Path)
@@ -345,9 +345,12 @@ def main(argv=None) -> int:
         outputs = {}
         if args.comparison_out:
             external = summarize(args.reference, "external", EXTERNAL_LANGS, evaluator)
+            revision = json.loads(args.after_o3.read_text(encoding="utf-8"))["env"].get("compiler_revision")
+            if revision:
+                sources.append(f"O3 compiler {revision[:9]}")
             env = json.loads(args.reference.read_text(encoding="utf-8"))["env"]
             if env.get("refresh"):
-                sources.append(f"{env['aiken'].split('+')[0]} and Pebble "
+                sources.append(f"Aiken {env['aiken'].split('+')[0].removeprefix('aiken v')} and Pebble "
                                f"{env['pebble'].splitlines()[0].split()[-1]} "
                                f"refreshed from {env['refresh']['base_git_head'][:9]}")
             outputs[args.comparison_out] = render_comparison(after, external, sources)
