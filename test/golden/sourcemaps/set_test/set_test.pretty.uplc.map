@@ -4,5 +4,5 @@
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/set_test/set_test.cabol"],
   "names": ["PROGRAM", "cir_ctx", "?"],
-  "mappings": "AAAAA,eAAA,KAAAC,S;EAAAC,a,C"
+  "mappings": "AAAAA,eAAA,KAAAC,S;EAwCWC,a,C"
 }

@@ -61,4 +61,4 @@
                                                       [(builtin unBData) cir_hd_232_43]])))))))))))))))))))))))
                             [(builtin unListData) cir_tx_2_31]])
                           [(force (builtin headList)) [(force (builtin tailList)) [(force (builtin tailList)) pv11_pair_b_157]]]])))))))))))))))))))))
-  [(builtin constrData) (con integer 0) [(force (builtin mkCons)) [(builtin bData) (con bytestring #61626364616263646162636461626364616263646162636461626364)] [(force (builtin mkCons)) [(builtin iData) (con integer 1000000)] [(force (builtin mkCons)) [(builtin iData) (con integer 9999999)] (con (list data) [])]]]]])
+  [(builtin constrData) (con integer 0) [(force (builtin mkCons)) (con data (B #61626364616263646162636461626364616263646162636461626364)) [(force (builtin mkCons)) [(builtin iData) (con integer 1000000)] [(force (builtin mkCons)) [(builtin iData) (con integer 9999999)] (con (list data) [])]]]]])
