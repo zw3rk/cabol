@@ -14,7 +14,7 @@ Only values measured by this script are published. A contract that cannot
 be built or that disagrees with the battery is reported as such; no number
 is estimated or copied from another tool.
 
-Usage (from the repo root, inside `nix develop`):
+Usage (from the repo root, inside `nix develop path:comparison/v3-bench`):
   python3 comparison/v3-bench/run_bench.py --report
   python3 comparison/v3-bench/run_bench.py --lang aiken --workload vesting
   python3 comparison/v3-bench/run_bench.py --opt-level 1 --lang cabol --workload auction
@@ -23,7 +23,7 @@ Exit status: by default (strict) the runner exits 1 if any *selected*
 cell is not built/measured (missing compiler, missing source, compile
 error, not-built prebuilt UPLC, not-expressible) or any measured vector
 verdict disagrees with vectors.py, and 2 on setup failure (missing or
-unpinned pluc). `--allow-partial` is the explicit opt-out for missing
+unpinned pluc or mismatched compiler version). `--allow-partial` is the explicit opt-out for missing
 cells only: unbuilt cells are still reported, but missing cells do not
 fail the run. Wrong verdicts, empty denominators, measurement errors,
 and setup failures fail in both modes.
@@ -81,15 +81,18 @@ class Lang:
     release_name: str = ""
 
 
+AIKEN_VERSION = "1.1.24"
+PEBBLE_VERSION = "0.7.1"
+
 LANGS = [
-    Lang("aiken", "Aiken 1.1.17"),
+    Lang("aiken", f"Aiken {AIKEN_VERSION}"),
     Lang("plinth", "Plinth (SOP + asData)"),
     Lang("cabol", "CABOL", ".cabol", "", "cabol.exe", "cabol"),
     Lang("pascard", "PasCard", ".pascard", "pascard", "pascard_main.exe", "pascard"),
     Lang("adabasic", "AdaBasic", ".abas", "adabasic", "adabasic_main.exe", "adabasic"),
     Lang("karda", "Karda", ".karda", "karda", "karda_main.exe", "karda"),
     Lang("cardalog", "CardaLog", ".clog", "cardalog", "cardalog_main.exe", "cardalog"),
-    Lang("pebble", "Pebble 0.6.3"),
+    Lang("pebble", f"Pebble {PEBBLE_VERSION}"),
     Lang("moist", "Moist (Lean)"),
     Lang("scalus", "Scalus (Scala 3)"),
     Lang("plutarch", "Plutarch"),
@@ -245,7 +248,8 @@ def compile_aiken(workload: str, out: Path, runs: int) -> Cell:
         if project.exists():
             shutil.rmtree(project)
         (project / "validators").mkdir(parents=True)
-        shutil.copy(src / "aiken.toml", project / "aiken.toml")
+        for name in ("aiken.toml", "aiken.lock"):
+            shutil.copy(src / name, project / name)
         shutil.copy(validator, project / "validators" / validator.name)
         cache = out / "aiken-packages"
         if cache.is_dir():
@@ -297,8 +301,8 @@ def compile_pebble(workload: str, out: Path, runs: int) -> Cell:
     exe = pebble_bin()
     if not exe:
         cell.status = "not-built"
-        cell.note = ("pebble CLI not found: run `npm install` in contracts/pebble "
-                     "(pinned @harmoniclabs/pebble-cli 0.6.3) or put `pebble` on PATH")
+        cell.note = ("pebble CLI not found: run `npm ci` in contracts/pebble "
+                     f"(pinned @harmoniclabs/pebble-cli {PEBBLE_VERSION}) or put `pebble` on PATH")
         return cell
     uplc = out / f"pebble-{workload}.uplc"
     for _ in range(runs):
@@ -308,8 +312,8 @@ def compile_pebble(workload: str, out: Path, runs: int) -> Cell:
         (project / "src").mkdir(parents=True)
         shutil.copy(src, project / "src" / "index.pebble")
         (project / "pebble.config.json").write_text(
-            '{"compilerVersion":">=0.4.3","entry":"./src/index.pebble",'
-            '"outDir":"./out","removeTraces":true}')
+            json.dumps({"compilerVersion": PEBBLE_VERSION, "entry": "./src/index.pebble",
+                        "outDir": "./out", "removeTraces": True}))
         start = time.perf_counter()
         proc, _secs = timed([exe, "export", "--function-name", f"{workload}_validator"],
                             project)
@@ -402,7 +406,21 @@ def _probe_version(argv) -> str:
         proc = subprocess.run(argv, capture_output=True, text=True, timeout=30, check=False)
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
         return ""
-    return proc.stdout.strip()
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def verify_compilers(langs, env):
+    """Prevent a PATH or PEBBLE_BIN override from mislabelling scored results."""
+    if "aiken" in langs and shutil.which("aiken"):
+        if env["aiken"].split("+", 1)[0] != f"aiken v{AIKEN_VERSION}":
+            raise ValueError(f"expected Aiken {AIKEN_VERSION}, got {env['aiken']!r}")
+    if "pebble" in langs and (exe := pebble_bin()):
+        version = _probe_version([exe, "--version"])
+        fields = dict(line.split(":", 1) for line in version.splitlines() if ":" in line)
+        for key in ("pebble-cli version", "pebble language version"):
+            if fields.get(key, "").strip() != PEBBLE_VERSION:
+                raise ValueError(f"expected {key} {PEBBLE_VERSION}, got {version!r}")
+        env["pebble"] = version
 
 
 def env_info(pluc: str, opt_level=None) -> dict:
@@ -501,6 +519,8 @@ def build_report(cells: list, env: dict, runs: int, bin_dir=None, opt_level=None
     w(f"  - pinned store path `{PINNED_PLUC_STORE}`: **{'yes' if env['pluc_pinned_store'] else 'NO'}** "
       f"(root `flake.lock` input `pluc` rev `{PINNED_PLUC_REV}`)")
     w(f"- Aiken: `{env['aiken']}` (`aiken build -t silent`: traces off)")
+    if env.get("pebble"):
+        w(f"- Pebble: `{' '.join(env['pebble'].split())}` (traces off)")
     w("- Cost model: pluc's built-in Plutus V3 model (the 350-entry V3 parameter array; "
       "see `scripts/cost/costmodel.py`). Invocation: `pluc --costs-stdout SCRIPT.uplc --arg '(con data (…))'` "
       "(one ScriptContext argument; budget = CPU + memory units pluc prints).")
@@ -740,6 +760,11 @@ def main() -> int:
     args.out.mkdir(parents=True, exist_ok=True)
 
     langs = [LANG_BY_KEY[k] for k in (args.lang or [l.key for l in LANGS])]
+    try:
+        verify_compilers({lang.key for lang in langs}, env)
+    except ValueError as err:
+        print(f"refusing: {err}", file=sys.stderr)
+        return 2
     workloads = args.workload or WORKLOADS
     cells = []
     for lang in langs:

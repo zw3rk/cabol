@@ -6,7 +6,7 @@
   "pluc_sha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
   "pluc_pinned_store": true,
   "pluc_rev": "d35af1cca52894ca70a53b5a095fe9a1ded8cabd",
-  "aiken": "aiken v1.1.17+unknown",
+  "aiken": "aiken v1.1.24+unknown",
   "host": "Darwin arm64 25.5.0",
   "cpus": 10,
   "loadavg_start": [
@@ -27,7 +27,27 @@
    20.1,
    19.3,
    16.3
-  ]
+  ],
+  "pebble": "pebble-cli version:      0.7.1\npebble language version: 0.7.1\ncommit hash:             5348f9d6a06ae70ea37bb3081cdc701f602e1b40",
+  "refresh": {
+   "languages": [
+    "aiken",
+    "pebble"
+   ],
+   "base_git_head": "161fd983ef4c3b2f46f040e63a94cb7da0aa4199",
+   "loadavg_start": [
+    45.1,
+    29.2,
+    22.0
+   ],
+   "loadavg_end": [
+    46.2,
+    31.4,
+    23.1
+   ],
+   "aiken_stdlib": "33376da0c274e41f52e69e4769a0e7878a24efba",
+   "node": "24.22.2"
+  }
  },
  "cells": [
   {
@@ -36,13 +56,13 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    2.765253582969308
+    1.5157599169760942
    ],
    "flat_bytes": 1886,
    "witness_bytes": 1892,
    "native_witness_bytes": 1889,
    "uplc": "out/aiken-auction.uplc",
-   "uplc_sha256": "222adfc637425eb39088699e2b020c078013cd72d20eccfaf6792484936c3e0f",
+   "uplc_sha256": "83f2b22db30b45388a0ab887b184560ae6865e071890b633fd392eedd25ca7a0",
    "results": [
     {
      "name": "A1-first-bid",
@@ -352,13 +372,13 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    2.5646272918675095
+    1.2140283330809325
    ],
    "flat_bytes": 276,
    "witness_bytes": 282,
    "native_witness_bytes": 279,
    "uplc": "out/aiken-vesting.uplc",
-   "uplc_sha256": "ef0a04cc1a2f00be8073628fd34935930bf05511d8d9bd2c2dc1cba65cc3fc46",
+   "uplc_sha256": "86000d5c35dd3ffd5330707d506f7dae50ae8640e18754dcc3f04e142e490c23",
    "results": [
     {
      "name": "V1-after-deadline-signed",
@@ -458,13 +478,13 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    2.561335374834016
+    1.8064754588995129
    ],
    "flat_bytes": 732,
    "witness_bytes": 738,
    "native_witness_bytes": 735,
    "uplc": "out/aiken-escrow.uplc",
-   "uplc_sha256": "9b02d3447086c1004087474bfd0cda8a86344a745ae633cf5bccefece672877d",
+   "uplc_sha256": "b865a68b8637566276e02dd33c95e98c05407076c2e82c51a6714e72ab272dbf",
    "results": [
     {
      "name": "E1-release",
@@ -604,13 +624,13 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    2.4184769578278065
+    1.5817007499281317
    ],
-   "flat_bytes": 333,
-   "witness_bytes": 339,
-   "native_witness_bytes": 336,
+   "flat_bytes": 334,
+   "witness_bytes": 340,
+   "native_witness_bytes": 337,
    "uplc": "out/aiken-minting.uplc",
-   "uplc_sha256": "322a7c34df5bfe9dfc4c9d97a87ab198d1058c2de0eee2c96095cb3ad7e95d63",
+   "uplc_sha256": "19d0a4d6fae0d7ce829c030ee6c1b6003b6e6685b48de67cba4fae72634aac38",
    "results": [
     {
      "name": "M1-mint-one",
@@ -720,21 +740,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    3.2906065420247614
+    7.085692083230242
    ],
-   "flat_bytes": 1206,
-   "witness_bytes": 1212,
+   "flat_bytes": 1167,
+   "witness_bytes": 1173,
    "native_witness_bytes": null,
    "uplc": "out/pebble-auction.uplc",
-   "uplc_sha256": "b6682fbdcf0d724b1ad99adf983042908164fa76f0d674f19ddb86606a87f639",
+   "uplc_sha256": "dd5ecbe3a9f5baa6cf6dbc05035cb5ca2bbc564649e19c65f4c06f2a2f124706",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 35236434,
-     "memory": 99384,
+     "cpu": 34772434,
+     "memory": 96484,
      "diagnostic": "",
      "ok": true
     },
@@ -743,8 +763,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 52137062,
-     "memory": 134369,
+     "cpu": 51769062,
+     "memory": 132069,
      "diagnostic": "",
      "ok": true
     },
@@ -753,8 +773,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 27615923,
-     "memory": 92292,
+     "cpu": 25773585,
+     "memory": 86444,
      "diagnostic": "",
      "ok": true
     },
@@ -763,8 +783,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 19831783,
-     "memory": 67053,
+     "cpu": 17909445,
+     "memory": 60705,
      "diagnostic": "",
      "ok": true
     },
@@ -773,8 +793,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 30186449,
-     "memory": 102241,
+     "cpu": 28392111,
+     "memory": 96693,
      "diagnostic": "",
      "ok": true
     },
@@ -1036,21 +1056,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    2.6895571670029312
+    6.731924875173718
    ],
-   "flat_bytes": 240,
-   "witness_bytes": 244,
+   "flat_bytes": 228,
+   "witness_bytes": 232,
    "native_witness_bytes": null,
    "uplc": "out/pebble-vesting.uplc",
-   "uplc_sha256": "bb28746e2be20ff31eb4dc32a8677821d7d43f956b932f4e43f6fddafeff20fc",
+   "uplc_sha256": "94232c33ccd696c9b518f4fea87dc05e0c82895d6cac4be306b09bdf00a63ce0",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 8994663,
-     "memory": 28129,
+     "cpu": 8770663,
+     "memory": 26729,
      "diagnostic": "",
      "ok": true
     },
@@ -1059,8 +1079,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 9628222,
-     "memory": 31394,
+     "cpu": 9372222,
+     "memory": 29794,
      "diagnostic": "",
      "ok": true
     },
@@ -1069,8 +1089,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 8994663,
-     "memory": 28129,
+     "cpu": 8770663,
+     "memory": 26729,
      "diagnostic": "",
      "ok": true
     },
@@ -1118,7 +1138,7 @@
      "name": "R5-neg-inf-lower",
      "expected": "reject",
      "verdict": "reject",
-     "reject_kind": "evaluator",
+     "reject_kind": "check",
      "cpu": null,
      "memory": null,
      "diagnostic": "",
@@ -1142,21 +1162,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    2.8870660001412034
+    6.43061895808205
    ],
-   "flat_bytes": 372,
-   "witness_bytes": 378,
+   "flat_bytes": 367,
+   "witness_bytes": 373,
    "native_witness_bytes": null,
    "uplc": "out/pebble-escrow.uplc",
-   "uplc_sha256": "dd92ec3aae52309f744de7641d0680adc7444e5fc7a9f9bd73d238ef402c34bf",
+   "uplc_sha256": "5547130d3036a12f4cd16af2f5db44a3c7f1187171c3b7c735f23116de18bb81",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 11426858,
-     "memory": 37617,
+     "cpu": 11506858,
+     "memory": 38117,
      "diagnostic": "",
      "ok": true
     },
@@ -1165,8 +1185,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 14156803,
-     "memory": 44829,
+     "cpu": 14268803,
+     "memory": 45529,
      "diagnostic": "",
      "ok": true
     },
@@ -1175,8 +1195,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 11426858,
-     "memory": 37617,
+     "cpu": 11506858,
+     "memory": 38117,
      "diagnostic": "",
      "ok": true
     },
@@ -1185,8 +1205,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 11805674,
-     "memory": 38682,
+     "cpu": 11917674,
+     "memory": 39382,
      "diagnostic": "",
      "ok": true
     },
@@ -1288,21 +1308,21 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    3.334744832944125
+    6.243018165929243
    ],
-   "flat_bytes": 351,
-   "witness_bytes": 357,
+   "flat_bytes": 342,
+   "witness_bytes": 348,
    "native_witness_bytes": null,
    "uplc": "out/pebble-minting.uplc",
-   "uplc_sha256": "99e3c1b5bd96e8ad0eb22f69a092bd52c4dd41916e4b9dec5a704fd8f0c9179d",
+   "uplc_sha256": "3cc22e3aecfbd7a2607d77c3f6b073aee289c7c5405a5f433287549bdf58fec1",
    "results": [
     {
      "name": "M1-mint-one",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 11343468,
-     "memory": 35721,
+     "cpu": 11247468,
+     "memory": 35121,
      "diagnostic": "",
      "ok": true
     },
@@ -1311,8 +1331,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 12113919,
-     "memory": 37451,
+     "cpu": 12017919,
+     "memory": 36851,
      "diagnostic": "",
      "ok": true
     },

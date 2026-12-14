@@ -89,6 +89,30 @@ class MissingCompilerTest(unittest.TestCase):
         self.assertIn(b"tool not found", proc.stderr)
 
 
+class ExternalCompilerPinTest(unittest.TestCase):
+    def test_aiken_refuses_wrong_or_unknown_version_when_selected(self):
+        with mock.patch.object(run_bench.shutil, "which", return_value="/bin/aiken"):
+            run_bench.verify_compilers({"aiken"}, {"aiken": "aiken v1.1.24+unknown"})
+            for old in ("", "aiken v1.1.17+unknown", "aiken v1.1.240"):
+                with self.subTest(version=old), self.assertRaisesRegex(ValueError, "Aiken"):
+                    run_bench.verify_compilers({"aiken"}, {"aiken": old})
+            run_bench.verify_compilers({"cabol"}, {"aiken": "aiken v1.1.17"})
+
+    def test_pebble_requires_matching_cli_and_language_versions(self):
+        with mock.patch.object(run_bench, "pebble_bin", return_value="/bin/pebble"):
+            for cli, language in (("0.7.1", "0.7.1"), ("0.6.3", "0.7.1"), ("0.7.1", "0.6.3")):
+                version = f"pebble-cli version:  {cli}\npebble language version: {language}"
+                with self.subTest(cli=cli, language=language), mock.patch.object(
+                        run_bench, "_probe_version", return_value=version):
+                    env = {}
+                    if cli == language:
+                        run_bench.verify_compilers({"pebble"}, env)
+                        self.assertEqual(env["pebble"], version)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "pebble"):
+                            run_bench.verify_compilers({"pebble"}, env)
+
+
 class OptLevelTest(unittest.TestCase):
     FAMILY = ("cabol", "pascard", "adabasic", "karda", "cardalog")
 

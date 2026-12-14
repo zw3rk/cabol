@@ -5,6 +5,6 @@
   "description": "Pinned Pebble CLI for the v3-bench Pebble contracts (compiled via `pebble export`).",
   "license": "Apache-2.0",
   "dependencies": {
-    "@harmoniclabs/pebble-cli": "0.6.3"
+    "@harmoniclabs/pebble-cli": "0.7.1"
   }
 }

@@ -3,14 +3,13 @@
 
 [[requirements]]
 name = "aiken-lang/stdlib"
-version = "v2"
+version = "33376da0c274e41f52e69e4769a0e7878a24efba"
 source = "github"
 
 [[packages]]
 name = "aiken-lang/stdlib"
-version = "v2"
+version = "33376da0c274e41f52e69e4769a0e7878a24efba"
 requirements = []
 source = "github"
 
 [etags]
-"aiken-lang/stdlib@v2" = [{ secs_since_epoch = 1796639450, nanos_since_epoch = 430023000 }, "6928535a4098118e5f2a30478caf80defeec5e128b4768da88c97399bb563b6d"]

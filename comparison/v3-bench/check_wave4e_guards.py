@@ -95,12 +95,12 @@ def mint_scope(lang):
 
 
 def probes(lang):
-    # The two references have distinct observed behavior outside the ABI.
+    # The references have distinct observed behavior outside the ABI.
     for task, cases in (("vesting", vesting()), ("escrow", escrow())):
-        permissive = lang == "moist" or (lang == "pebble" and task == "vesting")
+        permissive = lang in ("moist", "aiken") or (lang == "pebble" and task == "vesting")
         yield task, {k: (ctx, k == "valid" or permissive, None) for k, ctx in cases.items()}
     cases = minting()
-    if lang not in ("moist", "pebble"):
+    if lang not in ("moist", "pebble", "aiken"):
         cases.update(mint_scope(lang))
     yield "minting", cases
 
@@ -109,6 +109,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("o1", "o3", "pebble", "moist"):
         parser.add_argument("--" + option, type=Path, required=True, help="UPLC directory")
+    parser.add_argument("--aiken", type=Path, help="also check Aiken UPLC in this directory")
     args = parser.parse_args()
     env = bench.env_info("pluc")
     if not env["pluc_pinned_store"] or not env["pluc_exists"]:
@@ -116,6 +117,8 @@ def main():
     family = ("cabol", "pascard", "adabasic", "cardalog", "karda")
     runs = (("after-o1", args.o1, family), ("after-o3", args.o3, family),
             ("external", args.pebble, ("pebble",)), ("external", args.moist, ("moist",)))
+    if args.aiken:
+        runs += (("external", args.aiken, ("aiken",)),)
     for run, directory, langs in runs:
         results = bench.HERE / "results" / "wave4e" / (run + ".json")
         data = json.loads(results.read_text())

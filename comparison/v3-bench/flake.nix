@@ -1,12 +1,11 @@
 {
-  description = "CABOL v3-bench: seven-compiler Plutus V3 benchmark (separate from the root flake)";
+  description = "CABOL v3-bench: twelve-compiler Plutus V3 benchmark (separate from the root flake)";
 
   # This flake is deliberately independent of the repository's root
-  # flake.nix: it pins only what the benchmark needs. The nixpkgs rev and
-  # the pluc rev below are the ones the root flake.lock pins, so the
-  # evaluator is the same store path (see RESULTS.md).
+  # flake.nix. Keep pluc and its own nixpkgs locked independently of
+  # the toolchain so compiler updates preserve the pinned evaluator.
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/9ba04bda9249d5d5e5238303c9755de5a49a79c5";
+    nixpkgs.url = "github:NixOS/nixpkgs/d5cc6833999746cffdfe0598f7bc801a57b887a9";
     pluc.url = "git+ssh://git@github.com/zw3rk/pluc-private?ref=refs/heads/master&rev=d35af1cca52894ca70a53b5a095fe9a1ded8cabd";
   };
 
@@ -21,7 +20,8 @@
         default = pkgs.mkShell {
           name = "v3-bench";
           packages = [
-            pkgs.aiken              # 1.1.17 in this nixpkgs
+            pkgs.aiken              # 1.1.24
+            pkgs.nodejs_24          # npm ci in contracts/pebble
             pkgs.python3
             pluc.packages.${system}.pluc
           ];

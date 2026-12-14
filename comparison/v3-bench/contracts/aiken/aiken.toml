@@ -1,5 +1,6 @@
 name = "zw3rk/v3-bench"
 version = "0.0.0"
+compiler = "v1.1.24"
 plutus = "v3"
 license = "Apache-2.0"
 description = "v3-bench Aiken contracts"
@@ -11,5 +12,5 @@ platform = "github"
 
 [[dependencies]]
 name = "aiken-lang/stdlib"
-version = "v2"
+version = "33376da0c274e41f52e69e4769a0e7878a24efba"
 source = "github"

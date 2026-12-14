@@ -9,14 +9,14 @@ Twelve compilers, four workloads, one wire ABI, one evaluator.
 
 | Compiler | Source language | Contracts |
 |---|---|---|
-| Aiken 1.1.17 | Aiken | `contracts/aiken/validators/*.ak` |
+| Aiken 1.1.24 | Aiken | `contracts/aiken/validators/*.ak` |
 | Plinth (SOP + `asData`) | Haskell / PlutusTx | `contracts/plinth/src/*.hs` (prebuilt UPLC, see its `BUILD_STATUS.txt`) |
 | CABOL | COBOL-85 | `contracts/cabol/*.cabol` |
 | PasCard | Wirthian Pascal | `contracts/pascard/*.pascard` |
 | AdaBasic | Structured BASIC | `contracts/adabasic/*.abas` |
 | Karda | APL/K3–K4 | `contracts/karda/*.karda` |
 | CardaLog | Edinburgh Prolog | `contracts/cardalog/*.clog` |
-| Pebble 0.6.3 | Pebble | `contracts/pebble/*.pebble` |
+| Pebble 0.7.1 | Pebble | `contracts/pebble/*.pebble` |
 | Moist | Lean 4 | `contracts/moist/Contracts/*.lean` (prebuilt UPLC, see its README) |
 | Scalus | Scala 3 | `contracts/scalus/src/main/scala/v3bench/*.scala` (prebuilt UPLC) |
 | Plutarch | Haskell | `contracts/plutarch/src/*.hs` (prebuilt UPLC, see its `BUILD_STATUS.txt`) |
@@ -76,6 +76,16 @@ the five prebuilt scripts per workload (Moist, Plinth, Plutarch, Scalus
 and OpShin) matched the SHA-256 hashes in the original snapshot. The
 family JSON includes the compiler revision and binary hashes.
 
+The Aiken 1.1.24 and Pebble 0.7.1 refresh replaces eight cells in
+`external.json`. Both passed all 62 vectors under the same pinned evaluator.
+The other five external compilers retain their original measurements.
+The top-level `env.git_head` and load averages refer to those five.
+`env.refresh` records the two refreshed languages, their base revision
+before the pin updates, load averages and toolchain dependencies.
+`env.aiken` and `env.pebble` identify the compilers for the refreshed rows.
+The same Aiken standard library sources used in the earlier run are
+pinned by commit in `contracts/aiken/aiken.lock`.
+
 ### Validation outside the scored vectors
 
 The following probes mutate one field at a time in V1 and E1. Each
@@ -85,7 +95,8 @@ These inputs do not contribute to the 62 scenarios or to the rankings.
 | Scripts | V1 wrong context or datum tag or field count | E1 duplicate ADA or unrelated zero balance |
 |---|---:|---:|
 | Each family compiler at O1 and O3 | 4/4 | 2/2 |
-| Pebble | 0/4 | 2/2 |
+| Aiken 1.1.24 | 0/4 | 0/2 |
+| Pebble 0.7.1 | 0/4 | 2/2 |
 | Moist | 0/4 | 0/2 |
 
 These probes show a difference in validation behavior. They do not
@@ -93,7 +104,7 @@ isolate how much of the measured size or execution cost comes from
 these checks.
 
 Two further probes add 20 foreign assets to M1. The contract's own
-policy sorts first. Each family build and both references accepted one
+policy sorts first. Each family build and all three references accepted one
 own token and rejected two in both layouts. The table gives CPU and
 memory for the accepting cases. CABOL looks up its own policy directly.
 The other four family programs fold over all entries, so their CPU
@@ -106,7 +117,8 @@ lead on M1 does not extend to these larger maps.
 | AdaBasic O3 | 28,451,743 / 155,926 | 38,951,580 / 219,234 |
 | CardaLog O3 | 55,580,095 / 285,680 | 66,079,932 / 348,988 |
 | Karda O3 | 41,017,207 / 219,938 | 51,517,044 / 283,246 |
-| Pebble | 16,138,018 / 36,623 | 19,788,488 / 37,041 |
+| Aiken 1.1.24 | 10,086,305 / 27,813 | 10,086,305 / 27,813 |
+| Pebble 0.7.1 | 16,042,018 / 36,023 | 19,692,488 / 36,441 |
 | Moist | 8,886,386 / 32,425 | 8,886,386 / 32,425 |
 
 Seven further cases per family build check which mint entries the source
@@ -120,14 +132,14 @@ token. Only CABOL accepts a repeated policy with a valid first entry.
 The checker distinguishes explicit rejections from evaluator faults.
 
 To rerun the probes, use the family output directories
-above, the benchmark output containing `pebble-*.uplc` and the prebuilt
-Moist directory. The script checks the evaluator and UPLC hashes
+above, the directory containing `pebble-*.uplc` and `aiken-*.uplc`
+from the source builds below, plus the prebuilt Moist directory. The script checks the evaluator and UPLC hashes
 against the saved Wave 4e rows before comparing verdicts.
 
 ```bash
 timeout 180 python3 comparison/v3-bench/check_wave4e_guards.py \
   --o1 "$work/out-o1" --o3 "$work/out-o3" \
-  --pebble "$ecosystem_out" --moist "$MOIST_OUT"
+  --pebble "$ecosystem_out" --aiken "$ecosystem_out" --moist "$MOIST_OUT"
 ```
 
 ## Rules of the benchmark
@@ -152,9 +164,17 @@ timeout 180 python3 comparison/v3-bench/check_wave4e_guards.py \
 # 1. Build the CABOL-family compilers (repo root)
 nix develop -c dune build -j 2
 
-# 2. Run the benchmark inside the v3-bench shell (aiken 1.1.17 + pinned pluc)
-nix develop path:comparison/v3-bench -c \
-  python3 comparison/v3-bench/run_bench.py --report
+# 2. Enter the benchmark shell for Aiken 1.1.24, Node.js and pinned pluc.
+nix develop ./comparison/v3-bench
+npm ci --prefix comparison/v3-bench/contracts/pebble --ignore-scripts --no-audit --no-fund
+
+# 3. Rerun the two source-built external compilers in a fresh directory.
+ecosystem_out=$(mktemp -d)
+timeout 360 python3 comparison/v3-bench/run_bench.py --lang aiken --lang pebble \
+  --runs 1 --workers 3 --out "$ecosystem_out" --results-json "$ecosystem_out/external.json"
+
+# All languages after building the remaining external scripts
+python3 comparison/v3-bench/run_bench.py --report
 
 # Subsets / release binaries
 python3 comparison/v3-bench/run_bench.py --lang aiken --workload vesting --runs 1
@@ -190,8 +210,9 @@ though both compile at O3.
 Exit status is strict by default: `run_bench.py` exits 1 if any *selected*
 cell is missing/unbuilt (missing compiler or source, compile error, missing
 prebuilt UPLC) or any measured verdict disagrees with `vectors.py`, and 2 on
-setup failure (missing/unpinned `pluc`). Pass `--allow-partial` to tolerate
-missing cells only (still reported); wrong verdicts still fail. Focused
+setup failure (missing or unpinned `pluc` or an unexpected Aiken or Pebble
+version). `--allow-partial` tolerates missing cells only. Wrong verdicts
+still fail. Focused
 regression tests (no heavy builds): `python3 -m unittest test_run_bench -v`
 in this directory.
 
@@ -205,7 +226,7 @@ Plinth is built separately (see `contracts/plinth/README.md` and
 from `contracts/plinth/out/<workload>.uplc` (override with `PLINTH_OUT`).
 
 Ecosystem compilers (same pattern): Pebble is compiled directly by
-`run_bench.py` (`contracts/pebble`, `npm install` for the pinned CLI);
+`run_bench.py` (`contracts/pebble`, `npm ci` for the pinned CLI);
 Moist and Scalus are built by their `build.sh` scripts into
 `contracts/<lang>/out/<workload>.uplc` (`MOIST_OUT` / `SCALUS_OUT`
 override); Plutarch reads `contracts/plutarch/out/` (`PLUTARCH_OUT`).
@@ -216,7 +237,7 @@ Damp targets Midnight ZKIR and is tracked under
 
 | File | Role |
 |---|---|
-| `flake.nix`, `flake.lock` | dev shell: Aiken, Python, pinned `pluc` |
+| `flake.nix`, `flake.lock` | dev shell: Aiken, Node.js, Python, pinned `pluc` |
 | `vectors.py` | ABI + accept/reject battery (shared by every compiler) |
 | `run_bench.py` | compile, size, evaluate, report (strict exit by default; `--allow-partial` tolerates missing cells only) |
 | `test_run_bench.py` | focused unittest regressions for the exit-status contract and the Plutarch pin (no builds) |

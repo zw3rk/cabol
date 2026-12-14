@@ -1,6 +1,6 @@
 # Pebble validators for v3-bench
 
-Idiomatic Pebble (HarmonicLabs/pebble, `@harmoniclabs/pebble-cli` 0.6.3,
+Idiomatic Pebble (HarmonicLabs/pebble, `@harmoniclabs/pebble-cli` 0.7.1,
 pinned in `package.json`) in the export-function idiom: one exported
 `(data) -> void` validator per workload taking the whole `ScriptContext`
 as Data, casting the purpose/datum/redeemer to typed prelude structs
@@ -11,8 +11,9 @@ defined by `../../vectors.py`; sources: `auction.pebble`, `vesting.pebble`,
 ## Build
 
 ```bash
+nix develop ./comparison/v3-bench
 cd comparison/v3-bench/contracts/pebble
-npm install --no-audit --no-fund   # provides ./node_modules/.bin/pebble
+npm ci --ignore-scripts --no-audit --no-fund   # provides ./node_modules/.bin/pebble
 ```
 
 `run_bench.py` then compiles each workload with
@@ -21,4 +22,5 @@ npm install --no-audit --no-fund   # provides ./node_modules/.bin/pebble
 the Flat output to canonical textual UPLC with
 `pebble uplc pretty --canonical`, which `pluc` evaluates. A `pebble`
 binary on `PATH` (or `$PEBBLE_BIN`) is used when the local install is
-absent; with neither, the cells report `not-built`.
+absent. The runner checks both the CLI and compiler versions before scoring.
+With neither executable available, the cells report `not-built`.
