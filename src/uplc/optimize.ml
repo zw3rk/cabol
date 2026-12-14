@@ -6243,10 +6243,12 @@ let cont_stats_enabled () =
 let note_uplc_pass name term =
   if cont_stats_enabled () then (
     Printf.eprintf "cont-stats uplc-pass %s nodes=%d\n%!" name (node_count term);
-    match Flat_encode.encode_program (1, 1, 0) term with
+    match Flat_encode.term_bits term with
     | None -> ()
-    | Some bytes ->
-        Printf.eprintf "cont-stats uplc-flat %s bytes=%d\n%!" name (Bytes.length bytes));
+    | Some bits ->
+        (* Three version bytes plus the mandatory final filler bit. *)
+        Printf.eprintf "cont-stats uplc-flat %s bytes=%d bits=%d\n%!" name
+          (4 + bits / 8) bits);
   term
 
 (** O3 pipeline body shared by [optimize_at_level] and

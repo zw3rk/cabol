@@ -602,3 +602,10 @@ let encode_program (major, minor, patch) term =
       assert (w.npending = 0);
       Some (Buffer.to_bytes w.buf))
   with Exit | Invalid_argument _ | Z.Overflow -> None
+
+let term_bits term =
+  try
+    let w = make_writer () in
+    if emit_term w [] term then Some (8 * Buffer.length w.buf + w.npending)
+    else None
+  with Exit | Invalid_argument _ | Z.Overflow -> None

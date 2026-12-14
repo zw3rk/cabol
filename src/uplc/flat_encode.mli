@@ -12,3 +12,7 @@ val encode_term : Uplc_ast.term -> bytes option
     trailing filler. Byte lengths from this entry point are directly
     comparable with [pluc --output-format flat]. *)
 val encode_program : int * int * int -> Uplc_ast.term -> bytes option
+
+(** Exact bits for a closed term starting on a byte boundary, including
+    internal alignment but excluding version and trailing filler. *)
+val term_bits : Uplc_ast.term -> int option
