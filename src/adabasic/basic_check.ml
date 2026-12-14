@@ -113,6 +113,7 @@ type genv = {
   filename : string;
   cname : string;
   lenient : bool;
+  checks : Cabol_common.Check_policy.source_directive list;
   types : (string, vty) Hashtbl.t;
   ctors : (string, ctor) Hashtbl.t;
   consts : (string, tyref * expr * loc) Hashtbl.t;
@@ -218,6 +219,7 @@ let build ~filename (c : contract) : (genv, D.t list) result =
       filename;
       cname = c.cname;
       lenient = c.lenient;
+      checks = c.checks;
       types = Hashtbl.create 16;
       ctors = Hashtbl.create 16;
       consts = Hashtbl.create 16;

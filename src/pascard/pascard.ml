@@ -64,41 +64,31 @@ let switch_diagnostic (err : Pascard_lex.error) =
     ~origin:Diagnostic.Parser ~language_id
     ~primary:(Pascard_ast.to_loc err.Pascard_lex.at) ()
 
-(** Source/command-line check classes: the open-world route implements none
-    of the legacy opt-out classes, so any class that is off is a located
-    refusal (a silently ignored opt-out would be a lie). *)
-let refusal_diagnostic ~filename policy message =
-  let open Cabol_common.Check_policy in
-  let primary =
-    match
-      List.find_map
-        (fun (_, origin) ->
-          match origin with
-          | Source directive ->
-              Some
-                {
-                  Diagnostic.filename = directive.file;
-                  line_start = directive.line;
-                  line_end = directive.line;
-                  col_start = directive.column + 1;
-                  col_end = directive.column + 2;
-                }
-          | Command_line -> None)
-        policy.suppressed
-    with
-    | Some primary -> primary
-    | None ->
-        { Diagnostic.filename; line_start = 1; line_end = 1; col_start = 1; col_end = 2 }
-  in
-  Diagnostic.error ~code:"PASC-CHECK-ROUTE" ~message ~origin:Diagnostic.Lowering
-    ~language_id ~primary ()
-
+(** Merge source [{$…CHECKS OFF}] switches with the command line.
+    Returns the merged policy (for reporting/annotation) and the policy
+    to hand the backend: [Some] only when a class flag was named or a
+    class is actually off, so an unflagged compile keeps the backend's
+    default preamble bytes (CardaLog/Karda parity). [--checked] beats
+    source and [--unchecked] via [Check_policy.merge]. *)
 let resolve_check_policy ~filename src cli =
   match Pascard_lex.compiler_switches ~file:filename src with
   | Error lex -> Error (switch_diagnostic lex)
   | Ok source ->
       let policy = Cabol_common.Check_policy.merge ~cli ~source in
-      Ok (policy, Cabol_common.Check_policy.refusal ~route:"cardano-ir" policy)
+      let cabol_checks =
+        if
+          Cabol_common.Check_policy.cli_requested cli
+          || policy.Cabol_common.Check_policy.suppressed <> []
+        then Some policy
+        else None
+      in
+      Ok (policy, cabol_checks)
+
+(** Key the D2 bit off the effective level, as the CABOL/CardaLog/Karda
+    routes do: [merge] never sets it, the backend drops the D2-eligible
+    kind probes only at O3. *)
+let cabol_checks_for_level level cabol_checks =
+  Option.map (Cabol_common.Check_policy.with_d2_for_level level) cabol_checks
 
 (* -------------------------------------------------------------------- *)
 (* Compile                                                              *)
@@ -161,29 +151,36 @@ let bind_sidecar (prog : Cardano_ir.program)
           | ds -> Error ds))
 
 let compile_source_with ?requested_optimization ?config ?purpose:_
-    ?params_sidecar ?check_policy ?(filename = "<input>") ?output_file:_
-    ?debug_labels ?check_lengths (src : string) : Compile.compile_outcome =
-  let policy_error =
-    match check_policy with
-    | Some policy -> (
-        match Cabol_common.Check_policy.refusal ~route:"cardano-ir" policy with
-        | None -> None
-        | Some message -> Some (refusal_diagnostic ~filename policy message))
+    ?params_sidecar ?cabol_checks ?check_policy ?(filename = "<input>")
+    ?output_file:_ ?debug_labels ?check_lengths (src : string) :
+    Compile.compile_outcome =
+  (* Explicit [?cabol_checks]/[?check_policy] (the CLI already merged and
+     reported): trust it, never re-resolve or re-report. Legacy
+     [?check_policy] with a class off forwards likewise; an all-on
+     legacy value preserves the default preamble bytes. With neither,
+     resolve source switches here (reporting each class left off). *)
+  let resolved =
+    match cabol_checks with
+    | Some policy -> Ok (Some policy)
     | None -> (
-        match
-          resolve_check_policy ~filename src Cabol_common.Check_policy.empty_cli
-        with
-        | Error diag -> Some diag
-        | Ok (policy, Some message) ->
-            Cabol_common.Check_policy.report policy;
-            Some (refusal_diagnostic ~filename policy message)
-        | Ok (policy, None) ->
-            Cabol_common.Check_policy.report policy;
-            None)
+        match check_policy with
+        | Some policy
+          when policy.Cabol_common.Check_policy.suppressed <> [] ->
+            Ok (Some policy)
+        | Some _ -> Ok None
+        | None -> (
+            match
+              resolve_check_policy ~filename src
+                Cabol_common.Check_policy.empty_cli
+            with
+            | Error diag -> Error diag
+            | Ok (policy, cabol_checks) ->
+                Cabol_common.Check_policy.report policy;
+                Ok cabol_checks))
   in
-  match policy_error with
-  | Some d -> failed [ d ]
-  | None -> (
+  match resolved with
+  | Error d -> failed [ d ]
+  | Ok cabol_checks -> (
       match lower_source ~filename ?check_lengths src with
       | Error d -> failed [ d ]
       | Ok prog -> (
@@ -191,14 +188,22 @@ let compile_source_with ?requested_optimization ?config ?purpose:_
           | Error ds -> failed ds
           | Ok params -> (
               let cfg = Option.value config ~default:(default_config ()) in
+              let level =
+                Option.value requested_optimization
+                  ~default:cfg.Backend_config.optimization
+              in
+              let cabol_checks = cabol_checks_for_level level cabol_checks in
               match
-                Cardano_ir_lower.compile ?requested_optimization ?params ?debug_labels cfg prog
+                Cardano_ir_lower.compile ?requested_optimization ?params
+                  ?debug_labels ?cabol_checks cfg prog
               with
               | Error ds -> failed ds
               | Ok out -> out)))
 
-let compile_source ?config ?purpose ?params_sidecar ?check_policy ?filename src =
-  compile_source_with ?config ?purpose ?params_sidecar ?check_policy ?filename src
+let compile_source ?config ?purpose ?params_sidecar ?cabol_checks
+    ?check_policy ?filename src =
+  compile_source_with ?config ?purpose ?params_sidecar ?cabol_checks
+    ?check_policy ?filename src
 
 (** Parse + lower + validate; no backend compile and no artifacts. *)
 let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
@@ -224,15 +229,18 @@ let check_file (path : string) : Diagnostic.t list =
   | Ok src -> check_source ~filename:path src
 
 let compile_file_with ?requested_optimization ?config ?purpose ?output_file
-    ?params_sidecar ?check_policy path : Compile.compile_outcome =
+    ?params_sidecar ?cabol_checks ?check_policy path :
+    Compile.compile_outcome =
   match read_source path with
   | Error msg -> failed [ io_failure path msg ]
   | Ok src ->
       compile_source_with ?requested_optimization ?config ?purpose ?output_file
-        ?params_sidecar ?check_policy ~filename:path src
+        ?params_sidecar ?cabol_checks ?check_policy ~filename:path src
 
-let compile_file ?config ?purpose ?output_file ?params_sidecar ?check_policy path =
-  compile_file_with ?config ?purpose ?output_file ?params_sidecar ?check_policy path
+let compile_file ?config ?purpose ?output_file ?params_sidecar ?cabol_checks
+    ?check_policy path =
+  compile_file_with ?config ?purpose ?output_file ?params_sidecar ?cabol_checks
+    ?check_policy path
 
 (** Syntax-only parse (the [pascard parse] command). *)
 let parse_file (path : string) :

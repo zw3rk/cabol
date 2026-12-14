@@ -385,18 +385,27 @@ An unknown class is an error that lists all nine classes. `all` belongs only to
 `--checked`. `IS ON` and `ON` of a known class parse and leave the class on;
 an unknown name is an error for `ON` as well as `OFF`.
 
-On `cardalog compile` and `karda compile` (including the Karda
-five-artifact public profile) the flags are threaded to the shared
-backend preamble: a class that is off drops its envelope, purpose,
-payload-shape, field-kind, or fault-guard checks while the program's
-own contract logic still decides every verdict, and `--checked`
-restores the strict checks. `cardalog check` and `karda check` accept
-and report the same flags. The effective policy is recorded as
-`"unchecked":[...]` in the emitted source map and CIP-57 blueprint
-(`cardalog compile --blueprint`; the Karda public-profile
-`--blueprint` artifact). `--lenient-lengths` (the FAM-2 byte-length
-policy of `cardalog`/`karda`) is independent of the check classes and
-composes with them in either order.
+On all five `compile` routes — `cabol`, `pascard`, `adabasic`,
+`cardalog`, and `karda` (including the Karda five-artifact public
+profile and the PasCard public profile) — the flags are threaded to
+the shared backend preamble (`Cardano_ir_lower.compile`): a class
+that is off drops its envelope, purpose, payload-shape, field-kind,
+or fault-guard checks while the program's own contract logic still
+decides every verdict, and `--checked` restores the strict checks.
+`pascard check`, `adabasic check`, `cardalog check` and `karda check`
+accept and report the same flags (`pascard`/`adabasic` merge their
+source switches — PasCard `{$…CHECKS OFF}`, AdaBasic
+`PRAGMA SUPPRESS …_CHECK` — with the command line, `--checked`
+winning). The effective policy is recorded as `"unchecked":[...]`
+in the emitted source map and CIP-57 blueprint (`pascard compile
+--blueprint`/`--source-map` and the PasCard public profile;
+`cardalog compile --blueprint`; the Karda public-profile
+`--blueprint` artifact; `adabasic compile --source-map`).
+`--lenient-lengths` (the FAM-2 byte-length policy of
+`cardalog`/`karda`; PasCard `?check_lengths`, AdaBasic source
+`OPTION LENIENT`) is independent of the check classes and composes
+with them in either order. An unflagged compile forwards no policy
+and keeps the backend's default preamble bytes.
 
 Scope (user decision 2026-11-11): the `ledger-context` checks apply to
 scripts that declare or read a purpose. A script that declares no
@@ -755,11 +764,19 @@ name the route; all refusals are located `file:line:col` diagnostics):
   legacy line-DSL surface refuses with `[PASC-SURFACE-RETIRED]`
   (archived samples under `examples/pascard/legacy/` — 41 files, excluded
   from the sweep per scope — are not compiled).
-  `--unchecked` on a retired route refuses first (`[PASC-CHECK-ROUTE]
-  route ...` names the retired route), so the classes cannot be turned
-  off there.
+  On the locked surface (the only forward route) `--unchecked`/
+  `--checked` are honoured through `Cardano_ir_lower` exactly as on
+  the other four frontends (see Run-time check classes above); a
+  retired-surface source refuses with `[PASC-SURFACE-RETIRED]`
+  regardless of the flags.
 - AdaBasic general route (locked fixture, general programs, R2):
-  honours (same D2 note). `contract compile` / `compile-contract`:
+  honours (same D2 note). The installed `adabasic compile`/`check`
+  executable lowers every program through `Cardano_ir_lower` and
+  honours every class off/on (merging in-source
+  `PRAGMA SUPPRESS …_CHECK`, `--checked` winning; see Run-time check
+  classes above). The retired-route refusals below describe routes
+  no longer reachable from the installed executable.
+  `contract compile` / `compile-contract`:
   refuses a command-line `--unchecked` class with a located error
   (`FILE:1:1: error: [ABAS-LOWER] [ABAS-CHECK-ROUTE] route contract
   refuses unchecked check classes: ...`; the `PRAGMA SUPPRESS` directive

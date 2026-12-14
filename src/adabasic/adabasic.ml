@@ -59,12 +59,72 @@ let to_program ?validator ~filename source : (IR.program, D.t list) result =
       | Error ds -> Error ds
       | Ok v -> Basic_lower.lower_validator g v)
 
-(** Compile end to end. [params] supplies valued [PARAMETER]s (SUB-PARAM-1). *)
-let compile ?requested_optimization ?params ?debug_labels ?validator ~filename
-    source :
+(** Source directives ([PRAGMA SUPPRESS …]) carried by a checked
+    environment, for merging with the command line. *)
+let checks_of_genv (g : Basic_check.genv) =
+  g.Basic_check.checks
+
+(** Merge command-line classes with source directives. Returns the
+    merged policy (for reporting/annotation) and the policy to hand
+    the backend: [Some] only when a class flag was named or a class is
+    off, so an unflagged compile keeps the backend's default preamble
+    bytes (CardaLog/Karda parity). [--checked] beats source and
+    [--unchecked] via [Check_policy.merge]. *)
+let resolve_check_policy ~cli ~source =
+  let policy = Cabol_common.Check_policy.merge ~cli ~source in
+  let cabol_checks =
+    if
+      Cabol_common.Check_policy.cli_requested cli
+      || policy.Cabol_common.Check_policy.suppressed <> []
+    then Some policy
+    else None
+  in
+  (policy, cabol_checks)
+
+(** Key the D2 bit off the effective level, as the CABOL/CardaLog/Karda
+    routes do: [merge] never sets it, the backend drops the D2-eligible
+    kind probes only at O3. *)
+let cabol_checks_for_level requested_optimization cabol_checks =
+  Option.map
+    (Cabol_common.Check_policy.with_d2_for_level
+       (Option.value requested_optimization
+          ~default:(Cabol_backend.Backend_config.default ()).optimization))
+    cabol_checks
+
+(** Compile end to end. [params] supplies valued [PARAMETER]s
+    (SUB-PARAM-1). [?cabol_checks] is the run-time check-class policy
+    forwarded to [Cardano_ir_lower.compile] (the FAM-2 length policy
+    stays the source's [OPTION LENIENT], independent of it). With no
+    [?cabol_checks], the source's [PRAGMA SUPPRESS] directives are
+    resolved (and reported) here; an explicit value is trusted as-is
+    (the CLI already merged and reported). *)
+let compile ?requested_optimization ?params ?debug_labels ?validator
+    ?cabol_checks ~filename source :
     (Cabol_backend.Compile.compile_outcome, D.t list) result =
-  match to_program ?validator ~filename source with
+  match check ~filename source with
   | Error ds -> Error ds
-  | Ok prog ->
-      Cabol_backend.Cardano_ir_lower.compile ?requested_optimization ?params
-        ?debug_labels (Cabol_backend.Backend_config.default ()) prog
+  | Ok g -> (
+      match select g ?validator () with
+      | Error ds -> Error ds
+      | Ok v -> (
+          match Basic_lower.lower_validator g v with
+          | Error ds -> Error ds
+          | Ok prog ->
+              let cabol_checks =
+                match cabol_checks with
+                | Some _ as supplied -> supplied
+                | None ->
+                    let policy, resolved =
+                      resolve_check_policy
+                        ~cli:Cabol_common.Check_policy.empty_cli
+                        ~source:(checks_of_genv g)
+                    in
+                    Cabol_common.Check_policy.report policy;
+                    resolved
+              in
+              let cabol_checks =
+                cabol_checks_for_level requested_optimization cabol_checks
+              in
+              Cabol_backend.Cardano_ir_lower.compile ?requested_optimization
+                ?params ?debug_labels ?cabol_checks
+                (Cabol_backend.Backend_config.default ()) prog))

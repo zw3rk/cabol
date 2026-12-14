@@ -142,3 +142,15 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+(test
+ (name test_adabasic_check_policy)
+ (modules test_adabasic_check_policy)
+ (libraries ab_support cabol.adabasic cabol.backend cabol.common cabol.kernel
+  cabol.uplc ounit2 unix zarith)
+ (deps
+  (glob_files ../../examples/adabasic/*.abas)
+  ../../src/adabasic/adabasic_main.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

@@ -157,7 +157,7 @@ let usage () =
     \  pascard compile --family-diagnostic --source FILE.pascard \
      --out PRETTY --compact-out COMPACT --map MAP \
      --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]\n\
-    \  pascard check FILE.pascard\n\
+    \  pascard check FILE.pascard [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]\n\
     \  pascard parse FILE.pascard\n\
     \  pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]\n\
     \  pascard cost FILE.pascard\n\
@@ -253,22 +253,18 @@ let cmd_compile ?requested_optimization
       print_diagnostics [ diag ];
       1)
   in
-  let early, check_policy =
+  let early, check_policy, cabol_checks =
     match read_file path with
-    | Error _ -> (None, Cabol_common.Check_policy.all_on)
+    | Error _ -> (None, Cabol_common.Check_policy.all_on, None)
     | Ok src -> (
         match Pascard.resolve_check_policy ~filename:path src check_cli with
-        | Error diag -> (Some (fail_check_diag diag), Cabol_common.Check_policy.all_on)
-        | Ok (policy, Some msg) ->
+        | Error diag ->
+            ( Some (fail_check_diag diag),
+              Cabol_common.Check_policy.all_on,
+              None )
+        | Ok (policy, cabol_checks) ->
             Cabol_common.Check_policy.report policy;
-            let diag =
-              Pascard.refusal_diagnostic ~filename:path
-                policy msg
-            in
-            (Some (fail_check_diag diag), policy)
-        | Ok (policy, None) ->
-            Cabol_common.Check_policy.report policy;
-            (None, policy))
+            (None, policy, cabol_checks))
   in
   match early with
   | Some code -> code
@@ -282,7 +278,7 @@ let cmd_compile ?requested_optimization
     match params_sidecar with
     | None ->
         Pascard.compile_file_with ?requested_optimization ?output_file
-          ~check_policy path
+          ?cabol_checks path
     | Some sidecar_path -> (
         match
           ( try
@@ -306,7 +302,7 @@ let cmd_compile ?requested_optimization
             }
         | Ok text ->
             Pascard.compile_file_with ?requested_optimization ?output_file
-              ~check_policy ~params_sidecar:(sidecar_path, text) path)
+              ?cabol_checks ~params_sidecar:(sidecar_path, text) path)
   in
   let emit_stubs () =
     if cost_report then print_endline (Pascard.cost_report_json out);
@@ -577,25 +573,19 @@ let cmd_compile_public_profile ?requested_optimization
       prerr_endline message;
       2
   | Ok () -> (
-  let early, check_policy =
+  let early, check_policy, cabol_checks =
     match read_file profile.source with
-    | Error _ -> (None, Cabol_common.Check_policy.all_on)
+    | Error _ -> (None, Cabol_common.Check_policy.all_on, None)
     | Ok src -> (
         match
           Pascard.resolve_check_policy ~filename:profile.source src check_cli
         with
         | Error diag ->
             emit_machine_diagnostic [ diag ];
-            (Some 1, Cabol_common.Check_policy.all_on)
-        | Ok (policy, Some msg) ->
+            (Some 1, Cabol_common.Check_policy.all_on, None)
+        | Ok (policy, cabol_checks) ->
             Cabol_common.Check_policy.report policy;
-            emit_machine_diagnostic
-              [ Pascard.refusal_diagnostic
-                  ~filename:profile.source policy msg ];
-            (Some 1, policy)
-        | Ok (policy, None) ->
-            Cabol_common.Check_policy.report policy;
-            (None, policy))
+            (None, policy, cabol_checks))
   in
   match early with
   | Some code -> code
@@ -603,7 +593,7 @@ let cmd_compile_public_profile ?requested_optimization
   let outcome =
     with_silenced_stderr (fun () ->
         Pascard.compile_file_with ?requested_optimization
-          ~output_file:profile.pretty ~check_policy profile.source)
+          ~output_file:profile.pretty ?cabol_checks profile.source)
   in
   if Diagnostic.has_error outcome.diagnostics then (
     emit_machine_diagnostic outcome.diagnostics;
@@ -676,21 +666,32 @@ let cmd_compile_public_profile ?requested_optimization
                   2)))
 
 (** Parse + type-check only (no backend compile / no UPLC emit).
-
-    R2 lane (review N1, 2026-11-03): the old text advertised
-    [--unchecked]/[--checked], which [pascard check] does not parse
-    (only [pascard compile] consumes run-time check classes) — the text
-    is now true. *)
+    Accepts the same [--unchecked]/[--checked] flags as [compile]:
+    they are merged with the source switches and reported (the check
+    itself is policy-independent), exactly as on CardaLog/Karda. *)
 let check_usage () =
   prerr_endline
     "Usage:\n\
-    \  pascard check FILE.pascard\n\
+    \  pascard check FILE.pascard [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]\n\
     \  parses and type-checks FILE.pascard without emitting UPLC;\n\
     \  exit 0 prints `ok: FILE`, a refusal prints `fail: FILE` plus the\n\
     \  located diagnostics."
 
-let cmd_check path ~family_diagnostic =
-  let diags = Pascard.check_file path in
+let cmd_check ?(check_cli = Cabol_common.Check_policy.empty_cli) path
+    ~family_diagnostic =
+  let resolve_error =
+    match read_file path with
+    | Error _ -> None
+    | Ok src -> (
+        match Pascard.resolve_check_policy ~filename:path src check_cli with
+        | Error diag -> Some diag
+        | Ok (policy, _) ->
+            Cabol_common.Check_policy.report policy;
+            None)
+  in
+  let diags =
+    match resolve_error with Some d -> [ d ] | None -> Pascard.check_file path
+  in
   if Diagnostic.has_error diags then (
     if family_diagnostic then (
       emit_machine_diagnostic diags;
@@ -943,15 +944,23 @@ let main () =
   | _ :: "parse" :: _ ->
       prerr_endline "Usage: pascard parse FILE.pascard";
       1
-  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
-      cmd_check path ~family_diagnostic:true
-  | _ :: "check" :: ("--help" | "-h" | "help") :: _ ->
-      check_usage ();
-      0
-  | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
-  | _ :: "check" :: _ ->
-      prerr_endline "Usage: pascard check FILE.pascard";
-      1
+  | _ :: "check" :: rest -> (
+      match
+        Cabol_common.Check_policy.consume ~tool:"pascard check"
+          ~value_options:[] rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) -> (
+          match rest with
+          | "--family-diagnostic" :: path :: [] ->
+              cmd_check ~check_cli path ~family_diagnostic:true
+          | ("--help" | "-h" | "help") :: _ ->
+              check_usage ();
+              0
+          | path :: [] -> cmd_check ~check_cli path ~family_diagnostic:false
+          | _ ->
+              prerr_endline "Usage: pascard check FILE.pascard";
+              1))
   | _ :: "eval" :: path :: rest -> cmd_eval path rest
   | _ :: "eval" :: _ -> prerr_endline "Usage: pascard eval FILE.pascard [--tx-signer NAME] ... [--tx-validity-lower N]"; 1
   | _ :: "cost" :: path :: [] -> cmd_cost path

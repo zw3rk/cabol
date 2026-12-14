@@ -778,15 +778,54 @@ let parse_contract st : contract =
   dotted ();
   end_of_line st;
   let lenient = ref false in
-  while is_kw st "option" do
-    advance st;
-    (match (peek st).tok with
-    | L.Ident w when norm w = "lenient" -> lenient := true
-    | L.Ident w when norm w = "strict" -> lenient := false
-    | _ -> fail_expected st "STRICT or LENIENT");
-    advance st;
-    end_of_line st
-  done;
+  let checks = ref [] in
+  let rec header () =
+    if is_kw st "option" then (
+      advance st;
+      (match (peek st).tok with
+      | L.Ident w when norm w = "lenient" -> lenient := true
+      | L.Ident w when norm w = "strict" -> lenient := false
+      | _ -> fail_expected st "STRICT or LENIENT");
+      advance st;
+      end_of_line st;
+      header ())
+    else if is_kw st "pragma" then (
+      let pragma_tok = peek st in
+      advance st;
+      expect_kw st "suppress";
+      let name_tok = peek st in
+      (match name_tok.tok with
+      | L.Ident w -> (
+          let klass =
+            match String.uppercase_ascii w with
+            | "LEDGER_CONTEXT_CHECK" ->
+                Cabol_common.Check_policy.Ledger_context
+            | "FAULT_GUARD_CHECK" ->
+                Cabol_common.Check_policy.Fault_guards
+            | "PURPOSE_CHECK" -> Cabol_common.Check_policy.Purpose
+            | other ->
+                fail_at name_tok.loc "ABAS-E2103"
+                  (Printf.sprintf
+                     "unknown check class %s (known: LEDGER_CONTEXT_CHECK, \
+                      FAULT_GUARD_CHECK, PURPOSE_CHECK)"
+                     other)
+          in
+          (* D4: the token column is 1-based; the shared directive
+             stores it 0-based. *)
+          checks :=
+            {
+              Cabol_common.Check_policy.klass;
+              file = pragma_tok.loc.D.filename;
+              line = pragma_tok.loc.D.line_start;
+              column = pragma_tok.loc.D.col_start - 1;
+            }
+            :: !checks)
+      | _ -> fail_expected st "a check class name");
+      advance st;
+      end_of_line st;
+      header ())
+  in
+  header ();
   let rec decls () =
     skip_newlines st;
     if is_kw st "end" then []
@@ -800,8 +839,8 @@ let parse_contract st : contract =
   skip_newlines st;
   if (peek st).tok <> L.Eof then
     fail_at (peek st).loc "ABAS-E2110" "text after END CONTRACT";
-  { cname; target = Buffer.contents tgt; lenient = !lenient; decls = ds;
-    contract_loc = t.loc }
+  { cname; target = Buffer.contents tgt; lenient = !lenient;
+    checks = List.rev !checks; decls = ds; contract_loc = t.loc }
 
 let parse ~filename source : (contract, D.t list) result =
   match L.tokenize ~filename source with

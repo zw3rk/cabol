@@ -237,10 +237,11 @@ let read_file path =
   s
 
 (** Compile [source] (named [filename] in spans and labels). *)
-let compile_source ?params ?debug_labels ?validator ~filename level source =
+let compile_source ?params ?debug_labels ?validator ?cabol_checks ~filename
+    level source =
   match
     Cabol_adabasic.Adabasic.compile ~requested_optimization:level ?params
-      ?debug_labels ?validator ~filename source
+      ?debug_labels ?validator ?cabol_checks ~filename source
   with
   | Error ds -> assert_failure ("compile failed: " ^ diag_text ds)
   | Ok out -> (
@@ -250,8 +251,11 @@ let compile_source ?params ?debug_labels ?validator ~filename level source =
             ("compile produced no artifacts: " ^ diag_text out.CC.diagnostics)
       | Some a -> (out, a))
 
-let compile_text ?params ?debug_labels ?validator ~filename level source =
-  (snd (compile_source ?params ?debug_labels ?validator ~filename level source))
+let compile_text ?params ?debug_labels ?validator ?cabol_checks ~filename
+    level source =
+  (snd
+     (compile_source ?params ?debug_labels ?validator ?cabol_checks ~filename
+        level source))
     .Cabol_backend.Backend_artifacts.uplc_text
 
 (** Compile expecting a located diagnostic with [code]; returns it. *)

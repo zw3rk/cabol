@@ -232,11 +232,11 @@ let line_of src needle =
   in
   go 1 lines
 
-let compile_outcome ?params_sidecar ?debug_labels ?(filename = "t.pascard")
-    level src =
+let compile_outcome ?params_sidecar ?debug_labels ?cabol_checks ?check_lengths
+    ?(filename = "t.pascard") level src =
   let out =
     Pascard.compile_source_with ~requested_optimization:level ?params_sidecar
-      ?debug_labels ~filename src
+      ?debug_labels ?cabol_checks ?check_lengths ~filename src
   in
   match out.Cabol_backend.Compile.artifacts with
   | Some a -> (out, a)
@@ -244,8 +244,11 @@ let compile_outcome ?params_sidecar ?debug_labels ?(filename = "t.pascard")
       assert_failure
         ("compile failed: " ^ diag_text out.Cabol_backend.Compile.diagnostics)
 
-let compile_text ?params_sidecar ?debug_labels ?filename level src =
-  (snd (compile_outcome ?params_sidecar ?debug_labels ?filename level src))
+let compile_text ?params_sidecar ?debug_labels ?cabol_checks ?check_lengths
+    ?filename level src =
+  (snd
+     (compile_outcome ?params_sidecar ?debug_labels ?cabol_checks
+        ?check_lengths ?filename level src))
     .Cabol_backend.Backend_artifacts.uplc_text
 
 (** The compile must fail with an error whose rendering contains [code]

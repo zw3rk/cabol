@@ -134,6 +134,9 @@ type contract = {
   cname : string;
   target : string;
   lenient : bool;  (** [OPTION LENIENT] selects [Lenient_lengths]. *)
+  checks : Cabol_common.Check_policy.source_directive list;
+      (** [PRAGMA SUPPRESS <class>_CHECK] lines after TARGET, in source
+          order (the shared [Check_policy] source directives). *)
   decls : decl list;
   contract_loc : loc;
 }

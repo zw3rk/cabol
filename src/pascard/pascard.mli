@@ -35,23 +35,26 @@ val compile_smoke_with :
 
 (** {1 Check policy} *)
 
-(** Scan [{$LEDGERCHECKS OFF}]-style switches and merge them with the
-    command line. The string is a refusal: the open-world route implements
-    none of the legacy opt-out classes, so a class that is off is refused
-    rather than silently ignored. *)
+(** Scan [{$LEDGERCHECKS|FAULTGUARDS|PURPOSECHECKS OFF}]-style switches
+    and merge them with the command line ([--checked] beats source and
+    [--unchecked]). Returns the merged policy and the
+    [?cabol_checks] value to forward: [Some] only when a class flag was
+    named or a class is off, so an unflagged compile keeps the backend's
+    default preamble bytes. [resolve_check_policy] itself only fails on
+    a malformed switch. *)
 val resolve_check_policy :
   filename:string ->
   string ->
   Cabol_common.Check_policy.cli ->
-  ( Cabol_common.Check_policy.t * string option,
+  ( Cabol_common.Check_policy.t * Cabol_common.Check_policy.t option,
     Cabol_backend.Diagnostic.t )
   result
 
-val refusal_diagnostic :
-  filename:string ->
-  Cabol_common.Check_policy.t ->
-  string ->
-  Cabol_backend.Diagnostic.t
+(** Apply [Check_policy.with_d2_for_level] at [level]. *)
+val cabol_checks_for_level :
+  Cabol_common.Optimization_level.t ->
+  Cabol_common.Check_policy.t option ->
+  Cabol_common.Check_policy.t option
 
 (** {1 Compile} *)
 
@@ -65,7 +68,12 @@ val lower_source :
 (** Compile source text. [?debug_labels] (test batteries only) makes every
     error term trace the check that fired; the artifact is not deployable.
     [?check_lengths] (default [Strict_lengths]) selects the FAM-2 byte-length
-    policy of decoded hash/asset-name fields. The ScriptInfo purpose comes from the entry cast
+    policy of decoded hash/asset-name fields; it is independent of
+    [?cabol_checks] (the run-time check classes, forwarded to
+    [Cardano_ir_lower.compile] with the D2 bit keyed to the effective
+    optimization level; legacy [?check_policy] with a class off forwards
+    the same way). With neither, source switches are resolved and
+    reported here. The ScriptInfo purpose comes from the entry cast
     ([Ctx.ScriptInfo as TSpendingScript] ...); [?purpose] is accepted for
     API compatibility and ignored. [params_sidecar] is the deployment
     sidecar [(path, text)] valuing the program's [params] script
@@ -76,6 +84,7 @@ val compile_source_with :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?params_sidecar:string * string ->
+  ?cabol_checks:Cabol_common.Check_policy.t ->
   ?check_policy:Cabol_common.Check_policy.t ->
   ?filename:string ->
   ?output_file:string ->
@@ -88,6 +97,7 @@ val compile_source :
   ?config:Cabol_backend.Backend_config.t ->
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?params_sidecar:string * string ->
+  ?cabol_checks:Cabol_common.Check_policy.t ->
   ?check_policy:Cabol_common.Check_policy.t ->
   ?filename:string ->
   string ->
@@ -99,6 +109,7 @@ val compile_file_with :
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?output_file:string ->
   ?params_sidecar:string * string ->
+  ?cabol_checks:Cabol_common.Check_policy.t ->
   ?check_policy:Cabol_common.Check_policy.t ->
   string ->
   Cabol_backend.Compile.compile_outcome
@@ -108,6 +119,7 @@ val compile_file :
   ?purpose:Cabol_kernel.Script_context.purpose option ->
   ?output_file:string ->
   ?params_sidecar:string * string ->
+  ?cabol_checks:Cabol_common.Check_policy.t ->
   ?check_policy:Cabol_common.Check_policy.t ->
   string ->
   Cabol_backend.Compile.compile_outcome
