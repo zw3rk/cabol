@@ -118,8 +118,21 @@ class Parser:
                 self.expect(")")
             elif head == "error":
                 self.expect(")")
-            else:
+            elif head == "con":
+                # Constant payload is data, not terms: keep it opaque so
+                # bracketed data literals cannot masquerade as terms.
                 self.skip_group_body()
+            elif head in {"constr", "case"}:
+                if head == "constr":
+                    if not re.fullmatch(r"[0-9]+", self.take()):
+                        raise ValueError(f"{self.path}: expected natural constructor tag")
+                else:
+                    self.term()  # required scrutinee
+                while self.pos < len(self.stream) and self.stream[self.pos] != ")":
+                    self.term()
+                self.expect(")")
+            else:
+                raise ValueError(f"{self.path}: no census traversal for {head!r}")
             return
         if token in (")", "]"):
             raise ValueError(f"{self.path}: unexpected delimiter {token!r}")
@@ -187,9 +200,9 @@ def check_fixtures(
             f"missing_rows={sorted(fixture_ids - coverage_ids)} "
             f"missing_fixtures={sorted(coverage_ids - fixture_ids)}"
         )
-    if len(paths) != 34:
+    if len(paths) != 51:
         raise SystemExit(
-            f"expected 34 semantic UPLC fixtures, found {len(paths)}"
+            f"expected 51 semantic UPLC fixtures, found {len(paths)}"
         )
 
     union_forms: set[str] = set()
@@ -255,13 +268,16 @@ def main(argv: list[str]) -> None:
     fixture_forms, fixture_builtins = check_fixtures(
         Path(argv[2]), Path(argv[4])
     )
-    if fixture_forms != product_forms or fixture_builtins != product_builtins:
+    # Keep regression witnesses for the two list primitives displaced by
+    # native cases, plus mkPairData for the PairData dispatch witness.
+    expected_builtins = product_builtins | {"mkNilData", "nullList", "mkPairData"}
+    if fixture_forms != product_forms or fixture_builtins != expected_builtins:
         raise SystemExit(
             "semantic fixture union differs from generated product census: "
             f"missing_terms={sorted(product_forms - fixture_forms)} "
             f"extra_terms={sorted(fixture_forms - product_forms)} "
-            f"missing_builtins={sorted(product_builtins - fixture_builtins)} "
-            f"extra_builtins={sorted(fixture_builtins - product_builtins)}"
+            f"missing_builtins={sorted(expected_builtins - fixture_builtins)} "
+            f"extra_builtins={sorted(fixture_builtins - expected_builtins)}"
         )
 
 

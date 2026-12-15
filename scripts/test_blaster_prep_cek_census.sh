@@ -60,4 +60,4 @@ done < <(cardano_ctf_mappings)
 
 python3 "$CHECKER" "$workdir" "$FIXTURES" "$GOLDEN" "$COVERAGE"
 
-printf '✓ exact product and per-fixture census: 24 sources, 25 builtins, 8 term forms, 34 exact rows\n'
+printf '✓ exact product and per-fixture census: 24 sources, 29 builtins, 10 term forms, 51 exact rows\n'

@@ -1573,23 +1573,97 @@ let nonrecursive_proof_preparation_profile =
     uplc_builtin_count = 0;
   }
 
-let proof_preparation_profile_of_uplc_text uplc_text =
-  let recursive_uplc =
-    string_contains ~needle:"(lam x [f (lam v [x x v])])" uplc_text
-    || string_contains ~needle:"[x x v]" uplc_text
+(* Profile the emitted syntax, including standalone term fragments. Ignore
+   comments and strings, and skip constant payloads as a single group. *)
+type uplc_token =
+  | Uplc_atom of string
+  | Uplc_string
+  | Uplc_open
+  | Uplc_close
+  | Uplc_bopen
+  | Uplc_bclose
+
+let uplc_tokens text =
+  let len = String.length text in
+  let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r' in
+  let rec loop i acc =
+    if i >= len then List.rev acc
+    else
+      match text.[i] with
+      | c when is_space c -> loop (i + 1) acc
+      | '-' when i + 1 < len && text.[i + 1] = '-' ->
+          let rec skip j =
+            if j >= len || text.[j] = '\n' then j else skip (j + 1)
+          in
+          loop (skip i) acc
+      | '"' ->
+          let rec skip j =
+            if j >= len then len
+            else
+              match text.[j] with
+              | '\\' -> skip (j + 2)
+              | '"' -> j + 1
+              | _ -> skip (j + 1)
+          in
+          loop (skip (i + 1)) (Uplc_string :: acc)
+      | '(' -> loop (i + 1) (Uplc_open :: acc)
+      | ')' -> loop (i + 1) (Uplc_close :: acc)
+      | '[' -> loop (i + 1) (Uplc_bopen :: acc)
+      | ']' -> loop (i + 1) (Uplc_bclose :: acc)
+      | _ ->
+          let is_delim c =
+            is_space c
+            || (match c with '(' | ')' | '[' | ']' | '"' -> true | _ -> false)
+          in
+          let rec find j = if j >= len || is_delim text.[j] then j else find (j + 1) in
+          let j = find i in
+          loop j (Uplc_atom (String.sub text i (j - i)) :: acc)
   in
+  loop 0 []
+
+let proof_preparation_profile_of_uplc_text uplc_text =
+  (* In a self-passing call the head and first argument name the same
+     binder. Packing can move the head behind its arguments in a single
+     branch of a constructor case. Also covers the old Z combinator. *)
+  let rec after_group depth = function
+    | [] -> []
+    | Uplc_close :: rest when depth = 1 -> rest
+    | Uplc_close :: rest -> after_group (depth - 1) rest
+    | Uplc_open :: rest -> after_group (depth + 1) rest
+    | _ :: rest -> after_group depth rest
+  in
+  let rec scan names recursive = function
+    | [] -> names, recursive
+    | Uplc_open :: Uplc_atom "con" :: rest ->
+        scan names recursive (after_group 1 rest)
+    | Uplc_open :: Uplc_atom "builtin" :: Uplc_atom name :: Uplc_close :: rest ->
+        scan (name :: names) recursive rest
+    | Uplc_bopen :: Uplc_atom fn :: Uplc_atom arg :: rest ->
+        scan names (recursive || String.equal fn arg) rest
+    | Uplc_open :: Uplc_atom "case" ::
+      (Uplc_open :: Uplc_atom "constr" :: Uplc_atom "0" :: Uplc_atom arg :: args as body)
+      when not recursive ->
+        let self = match after_group 1 args with
+          | Uplc_atom fn :: Uplc_close :: _ -> String.equal fn arg
+          | _ -> false
+        in
+        scan names self body
+    | _ :: rest -> scan names recursive rest
+  in
+  let builtin_names, recursive_uplc = scan [] false (uplc_tokens uplc_text) in
+  let has_builtin name = List.mem name builtin_names in
   let recursive_list_walker =
     recursive_uplc
-    && string_contains ~needle:"builtin nullList" uplc_text
-    && string_contains ~needle:"builtin headList" uplc_text
-    && string_contains ~needle:"builtin tailList" uplc_text
+    && has_builtin "nullList"
+    && has_builtin "headList"
+    && has_builtin "tailList"
   in
   {
     recursive_uplc;
     recursive_list_walker;
     uplc_text_bytes = String.length uplc_text;
     uplc_text_lines = count_lines uplc_text;
-    uplc_builtin_count = count_substring ~needle:"builtin " uplc_text;
+    uplc_builtin_count = List.length builtin_names;
   }
 
 let same_identifier a b =

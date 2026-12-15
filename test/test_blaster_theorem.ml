@@ -19117,6 +19117,54 @@ let test_generated_manifest_records_recursive_preparation_profile _ =
     "recursive profile should report builtin occurrences"
     (json_int_member "uplcBuiltinCount" proof_preparation > 0)
 
+let test_profile_detects_structural_recursion _ =
+  let profile text =
+    Cabol_blaster.Blaster_gen.proof_preparation_profile_of_uplc_text text
+  in
+  (* Alpha-renamed Z: every binder renamed, builtins present. *)
+  let renamed =
+    profile
+      {|(program 1.1.0
+[[(lam a [g (lam b [a a b])]) (lam a [g (lam b [a a b])])]
+ [(builtin nullList) [(builtin headList) [(builtin tailList) ys]]]])|}
+  in
+  assert_bool "alpha-renamed Z is recursive" renamed.recursive_uplc;
+  assert_bool "alpha-renamed Z list walker" renamed.recursive_list_walker;
+  (* Old Z/Y form without eta expansion: [a a]. *)
+  let old_z =
+    profile
+      {|(program 1.1.0 [(lam a [g [a a]]) (builtin nullList)])|}
+  in
+  assert_bool "old Z [a a] is recursive" old_z.recursive_uplc;
+  assert_bool "old Z without all walker builtins" (not old_z.recursive_list_walker);
+  (* Recursion packed into a Case scrutinee/constr arg and branches. *)
+  let packed =
+    profile
+      {|(program 1.1.0
+(case (constr 0 [(lam q [r (lam s [q q s])]) (builtin headList)])
+  (lam w [(builtin nullList) w])
+  (lam w [(builtin tailList) w])))|}
+  in
+  assert_bool "recursion packed in case/constr is recursive" packed.recursive_uplc;
+  assert_bool "packed case list walker" packed.recursive_list_walker;
+  let call = profile {|(lam go (case (constr 0 go (con integer 5) x) go))|} in
+  assert_bool "packed self argument" call.recursive_uplc;
+  (* String literals and comments are not terms. *)
+  let literal =
+    profile
+      {|-- [(lam x [f (lam v [x x v])])]
+(program 1.1.0 (con string "[(lam x [f (lam v [x x v])])] builtin nullList"))|}
+  in
+  assert_bool "literal/comment recursion rejected" (not literal.recursive_uplc);
+  assert_bool "literal/comment walker rejected"
+    (not literal.recursive_list_walker);
+  (* Distinct variables / ordinary application are not self-application. *)
+  let plain =
+    profile {|(program 1.1.0 (lam x (lam v [x y v])))|}
+  in
+  assert_bool "distinct-variable application rejected"
+    (not plain.recursive_uplc)
+
 let test_generated_readme_records_runbook _ =
   let program = parse (base_contract true_theorem) in
   let readme =
@@ -24238,6 +24286,8 @@ let suite =
       test_generated_manifest_records_custom_prep_fuel_and_solver_timeout;
     "generated_manifest_records_recursive_preparation_profile" >::
       test_generated_manifest_records_recursive_preparation_profile;
+    "profile_detects_structural_recursion" >::
+      test_profile_detects_structural_recursion;
     "generated_readme_records_runbook" >::
       test_generated_readme_records_runbook;
     "generated_readme_warns_for_recursive_list_walker" >::
