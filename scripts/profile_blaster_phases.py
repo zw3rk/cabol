@@ -3,6 +3,11 @@
 
 Run after Prepared and Obligations. All probes live in a new scratch directory.
 The TSV stays readable after a timeout. Its last interval is a lower bound.
+Each complete 8192-transition window reports calls, distinct expressions,
+maximum multiplicity, head and depth, separately for optimizeExprAux inputs
+and normOpaqueAndRecFun application entries. The counts include cache hits.
+Only the scratch optimizer retains expression keys. No equality is inferred
+from hashes. Use --module PinSpec on a staged lift project.
 """
 import argparse
 import json
@@ -30,19 +35,73 @@ def instrument(source, events):
     for line_no, line in enumerate(source.splitlines(), 1):
         if re.match(r"^  (intro ctx|cases |all_goals$)", line):
             phase = f"lean:{line_no}"
-        elif re.match(r"^    blaster \(", line):
+        elif re.match(r"^ +blaster \(", line):
             phase = f"blaster:{line_no}"
             phases += 1
+            phase += f":site{phases}"
         else:
             out.append(line)
             continue
         indent = line[:len(line) - len(line.lstrip())]
         out.append(f'{indent}run_tac do let gs ← Lean.Elab.Tactic.getGoals; let t ← IO.monoMsNow; IO.FS.withFile {events} .append fun h => '
                    f'h.putStrLn s!"{{t}}\\t{phase}\\t{{gs.length}}"')
+        if phase.startswith("blaster:"):
+            out.append(f'{indent}run_tac do let g ← Lean.Elab.Tactic.getMainGoal; let tag ← g.getTag; let ty ← g.getType; let t ← IO.monoMsNow; '
+                       f'IO.FS.withFile {events} .append fun h => h.putStrLn s!"{{t}}\\tgoal:{{tag}}\\t{{hash ty}}"')
         out.append(line)
     if not phases:
         raise ValueError("no generated blaster tactic found")
     return "\n".join(out) + "\n"
+
+
+def profile_optimizer(src, events):
+    """Windowed expression counts. Keep the full Expr keys for equality."""
+    anchor = "  cabolOptTickBudget stack"
+    if src.count(anchor) != 1:
+        raise ValueError("unexpected optimizeExprAux entry")
+    tracer = r'''
+private structure ProfileWindow where
+  visits : Nat := 0
+  calls : Std.HashMap Expr Nat := {}
+  recs : Std.HashMap Expr Nat := {}
+  deriving Inhabited
+
+private initialize window : IO.Ref ProfileWindow ← IO.mkRef {}
+
+private def measureTransition (stack : List OptimizeStack) : TranslateEnvT Unit := do
+  window.modify fun w =>
+    let w := { w with visits := w.visits + 1 }
+    match stack with
+    | .InitOptimizeExpr e :: _ =>
+      { w with calls := w.calls.alter e (fun n => some (n.getD 0 + 1)) }
+    | .InitOpaqueRecExpr f args :: _ =>
+      { w with
+               recs := w.recs.alter (mkAppN f args) (fun n => some (n.getD 0 + 1)) }
+    | _ => w
+  if (← window.get).visits >= 8192 then
+    let w ← window.swap {}
+    let t ← IO.monoMsNow
+    IO.FS.withFile EVENTS .append fun h => do
+      for (label, m) in [("expr", w.calls), ("opaque", w.recs)] do
+        let mut top := 0
+        let mut total := 0
+        let mut head := Name.anonymous
+        let mut depth := 0
+        for (e,n) in m do
+          total := total + n
+          if n > top then
+            top := n
+            head := e.getAppFn.constName?.getD .anonymous
+            depth := e.approxDepth
+        h.putStrLn s!"{t}\twindow:{label}\t{total}\t{m.size}\t{top}\t{head}\t{depth}"
+
+'''.replace("EVENTS", events)
+    reset = "  -- reset product transition counter"
+    if src.count(reset) != 1:
+        raise ValueError("unexpected optimizer counter reset")
+    src = src.replace(reset, "  window.set {}\n" + reset)
+    pos = src.index("partial def optimizeExprAux ")
+    return src[:pos] + tracer + src[pos:].replace(anchor, anchor + "\n  measureTransition stack")
 
 
 def overlay(project, scratch, events):
@@ -50,12 +109,17 @@ def overlay(project, scratch, events):
     pkg = project / ".lake/packages/Blaster"
     root = pkg / ".lake/build/lib/lean"
     module = Path("Blaster/Smt/Translate.lean")
+    basic = Path("Blaster/Optimize/Basic.lean")
     for obj in root.rglob("*.olean"):
         rel = obj.relative_to(root)
-        if rel != module.with_suffix(".olean"):
+        if rel not in (module.with_suffix(".olean"), basic.with_suffix(".olean")):
             link = scratch / rel
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(obj)
+    basic_path = scratch / basic
+    basic_path.write_text(profile_optimizer((pkg / basic).read_text(), events))
+    subprocess.run([WRAPPER, "120", "--", "lake", "env", "lean", "-R", scratch,
+                    "-o", basic_path.with_suffix(".olean"), basic_path], cwd=project, check=True)
     src = (pkg / module).read_text()
     anchor = "def Translate.main "
     if src.count(anchor) != 1 or 'profileTask "Optimization"' not in src:
@@ -66,8 +130,9 @@ def overlay(project, scratch, events):
         '  let t ← IO.monoMsNow\n'
         f'  IO.FS.withFile {events} .append fun h => h.putStrLn s!"{{t}}\\tblaster:{{msg}}"\n'
         '  let out ← profileTask msg p\n'
+        '  let count := (← get).optEnv.optimizeTransitionCount\n'
         '  let stop ← IO.monoMsNow\n'
-        f'  IO.FS.withFile {events} .append fun h => h.putStrLn s!"{{stop}}\\tend:{{msg}}"\n'
+        f'  IO.FS.withFile {events} .append fun h => h.putStrLn s!"{{stop}}\\tend:{{msg}}\\t{{count}}"\n'
         '  return out\n\n'
     )
     src = src[:pos] + tracer + src[pos:].replace('profileTask "', 'timePhase "')
@@ -109,6 +174,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
     parser.add_argument("scratch", type=Path)
+    parser.add_argument("--module", choices=("Theorems", "PinSpec"), default="Theorems")
     parser.add_argument("--seconds", type=int, default=175)
     args = parser.parse_args()
     project, scratch = args.project.resolve(), args.scratch.resolve()
@@ -118,7 +184,7 @@ def main():
     log = scratch / "events.tsv"
     events = json.dumps(str(log), ensure_ascii=False)
     probe = scratch / "Profile.lean"
-    probe.write_text(instrument((project / "CabolBlaster/Theorems.lean").read_text(), events))
+    probe.write_text(instrument((project / f"CabolBlaster/{args.module}.lean").read_text(), events))
     overlay(project, scratch, events)
     env = dict(os.environ, CABOL_PROFILE_DIR=str(scratch))
     cmd = [WRAPPER, str(args.seconds), "--", "lake", "env", "bash", "-c",
