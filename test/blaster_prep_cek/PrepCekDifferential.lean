@@ -531,4 +531,191 @@ theorem cell_crypto_verify_ed25519_prop_eq_oracle :
       Function.comp_def] <;> split <;> simp_all only [runSteps, step] <;> done
   | fail "cell_crypto_verify_ed25519_prop_eq_oracle"
 
+#import_uplc programCaseOrder PlutusV3 textual "artifacts/prep_cek/case-order.uplc"
+#prep_uplc appliedCaseOrder programCaseOrder noInputs 128
+
+theorem cell_case_order_exec_eq_oracle :
+    appliedCaseOrder.exec () = directRunSteps programCaseOrder [] 128 := by
+  first | rfl | fail "cell_case_order_exec_eq_oracle"
+
+theorem cell_case_order_prop_eq_oracle :
+    appliedCaseOrder.prop () = directRunSteps programCaseOrder [] 128 := by
+  first | rfl | fail "cell_case_order_prop_eq_oracle"
+
+#import_uplc programCaseStrict PlutusV3 textual "artifacts/prep_cek/case-strict.uplc"
+#prep_uplc appliedCaseStrict programCaseStrict noInputs 128
+
+theorem cell_case_strict_exec_eq_oracle :
+    appliedCaseStrict.exec () = directRunSteps programCaseStrict [] 128 := by
+  first | rfl | fail "cell_case_strict_exec_eq_oracle"
+
+theorem cell_case_strict_prop_eq_oracle :
+    appliedCaseStrict.prop () = directRunSteps programCaseStrict [] 128 := by
+  first | rfl | fail "cell_case_strict_prop_eq_oracle"
+
+#import_uplc programCaseMissing PlutusV3 textual "artifacts/prep_cek/case-missing.uplc"
+#prep_uplc appliedCaseMissing programCaseMissing noInputs 128
+
+theorem cell_case_missing_exec_eq_oracle :
+    appliedCaseMissing.exec () = directRunSteps programCaseMissing [] 128 := by
+  first | rfl | fail "cell_case_missing_exec_eq_oracle"
+
+theorem cell_case_missing_prop_eq_oracle :
+    appliedCaseMissing.prop () = directRunSteps programCaseMissing [] 128 := by
+  first | rfl | fail "cell_case_missing_prop_eq_oracle"
+
+#import_uplc programCasePair PlutusV3 textual "artifacts/prep_cek/case-pair.uplc"
+#prep_uplc appliedCasePair programCasePair noInputs 128
+
+theorem cell_case_pair_exec_eq_oracle :
+    appliedCasePair.exec () = directRunSteps programCasePair [] 128 := by
+  first | rfl | fail "cell_case_pair_exec_eq_oracle"
+
+theorem cell_case_pair_prop_eq_oracle :
+    appliedCasePair.prop () = directRunSteps programCasePair [] 128 := by
+  first | rfl | fail "cell_case_pair_prop_eq_oracle"
+
+#import_uplc programCasePairArity PlutusV3 textual "artifacts/prep_cek/case-pair-arity.uplc"
+#prep_uplc appliedCasePairArity programCasePairArity noInputs 128
+
+theorem cell_case_pair_arity_exec_eq_oracle :
+    appliedCasePairArity.exec () = directRunSteps programCasePairArity [] 128 := by
+  first | rfl | fail "cell_case_pair_arity_exec_eq_oracle"
+
+theorem cell_case_pair_arity_prop_eq_oracle :
+    appliedCasePairArity.prop () = directRunSteps programCasePairArity [] 128 := by
+  first | rfl | fail "cell_case_pair_arity_prop_eq_oracle"
+
+#import_uplc programCaseDataPair PlutusV3 textual "artifacts/prep_cek/case-data-pair.uplc"
+#prep_uplc appliedCaseDataPair programCaseDataPair noInputs 128
+
+theorem cell_case_data_pair_exec_eq_oracle :
+    appliedCaseDataPair.exec () = directRunSteps programCaseDataPair [] 128 := by
+  first | rfl | fail "cell_case_data_pair_exec_eq_oracle"
+
+theorem cell_case_data_pair_prop_eq_oracle :
+    appliedCaseDataPair.prop () = directRunSteps programCaseDataPair [] 128 := by
+  first | rfl | fail "cell_case_data_pair_prop_eq_oracle"
+
+#import_uplc programCaseList PlutusV3 textual "artifacts/prep_cek/case-list.uplc"
+#prep_uplc appliedCaseList programCaseList noInputs 128
+
+theorem cell_case_list_exec_eq_oracle :
+    appliedCaseList.exec () = directRunSteps programCaseList [] 128 := by
+  first | rfl | fail "cell_case_list_exec_eq_oracle"
+
+theorem cell_case_list_prop_eq_oracle :
+    appliedCaseList.prop () = directRunSteps programCaseList [] 128 := by
+  first | rfl | fail "cell_case_list_prop_eq_oracle"
+
+#import_uplc programCaseListEmpty PlutusV3 textual "artifacts/prep_cek/case-list-empty.uplc"
+#prep_uplc appliedCaseListEmpty programCaseListEmpty noInputs 128
+
+theorem cell_case_list_empty_exec_eq_oracle :
+    appliedCaseListEmpty.exec () = directRunSteps programCaseListEmpty [] 128 := by
+  first | rfl | fail "cell_case_list_empty_exec_eq_oracle"
+
+theorem cell_case_list_empty_prop_eq_oracle :
+    appliedCaseListEmpty.prop () = directRunSteps programCaseListEmpty [] 128 := by
+  first | rfl | fail "cell_case_list_empty_prop_eq_oracle"
+
+#import_uplc programCaseListMissing PlutusV3 textual "artifacts/prep_cek/case-list-missing.uplc"
+#prep_uplc appliedCaseListMissing programCaseListMissing noInputs 128
+
+theorem cell_case_list_missing_exec_eq_oracle :
+    appliedCaseListMissing.exec () = directRunSteps programCaseListMissing [] 128 := by
+  first | rfl | fail "cell_case_list_missing_exec_eq_oracle"
+
+theorem cell_case_list_missing_prop_eq_oracle :
+    appliedCaseListMissing.prop () = directRunSteps programCaseListMissing [] 128 := by
+  first | rfl | fail "cell_case_list_missing_prop_eq_oracle"
+
+#import_uplc programCaseListArity PlutusV3 textual "artifacts/prep_cek/case-list-arity.uplc"
+#prep_uplc appliedCaseListArity programCaseListArity noInputs 128
+
+theorem cell_case_list_arity_exec_eq_oracle :
+    appliedCaseListArity.exec () = directRunSteps programCaseListArity [] 128 := by
+  first | rfl | fail "cell_case_list_arity_exec_eq_oracle"
+
+theorem cell_case_list_arity_prop_eq_oracle :
+    appliedCaseListArity.prop () = directRunSteps programCaseListArity [] 128 := by
+  first | rfl | fail "cell_case_list_arity_prop_eq_oracle"
+
+#import_uplc programCaseDataList PlutusV3 textual "artifacts/prep_cek/case-data-list.uplc"
+#prep_uplc appliedCaseDataList programCaseDataList noInputs 128
+
+theorem cell_case_data_list_exec_eq_oracle :
+    appliedCaseDataList.exec () = directRunSteps programCaseDataList [] 128 := by
+  first | rfl | fail "cell_case_data_list_exec_eq_oracle"
+
+theorem cell_case_data_list_prop_eq_oracle :
+    appliedCaseDataList.prop () = directRunSteps programCaseDataList [] 128 := by
+  first | rfl | fail "cell_case_data_list_prop_eq_oracle"
+
+#import_uplc programCaseMapList PlutusV3 textual "artifacts/prep_cek/case-map-list.uplc"
+#prep_uplc appliedCaseMapList programCaseMapList noInputs 128
+
+theorem cell_case_map_list_exec_eq_oracle :
+    appliedCaseMapList.exec () = directRunSteps programCaseMapList [] 128 := by
+  first | rfl | fail "cell_case_map_list_exec_eq_oracle"
+
+theorem cell_case_map_list_prop_eq_oracle :
+    appliedCaseMapList.prop () = directRunSteps programCaseMapList [] 128 := by
+  first | rfl | fail "cell_case_map_list_prop_eq_oracle"
+
+#import_uplc programCaseDrop PlutusV3 textual "artifacts/prep_cek/case-drop.uplc"
+#prep_uplc appliedCaseDrop programCaseDrop noInputs 128
+
+theorem cell_case_drop_exec_eq_oracle :
+    appliedCaseDrop.exec () = directRunSteps programCaseDrop [] 128 := by
+  first | rfl | fail "cell_case_drop_exec_eq_oracle"
+
+theorem cell_case_drop_prop_eq_oracle :
+    appliedCaseDrop.prop () = directRunSteps programCaseDrop [] 128 := by
+  first | rfl | fail "cell_case_drop_prop_eq_oracle"
+
+#import_uplc programCaseLength PlutusV3 textual "artifacts/prep_cek/case-length.uplc"
+#prep_uplc appliedCaseLength programCaseLength noInputs 128
+
+theorem cell_case_length_exec_eq_oracle :
+    appliedCaseLength.exec () = directRunSteps programCaseLength [] 128 := by
+  first | rfl | fail "cell_case_length_exec_eq_oracle"
+
+theorem cell_case_length_prop_eq_oracle :
+    appliedCaseLength.prop () = directRunSteps programCaseLength [] 128 := by
+  first | rfl | fail "cell_case_length_prop_eq_oracle"
+
+#import_uplc programCaseValue PlutusV3 textual "artifacts/prep_cek/case-value.uplc"
+#prep_uplc appliedCaseValue programCaseValue noInputs 128
+
+theorem cell_case_value_exec_eq_oracle :
+    appliedCaseValue.exec () = directRunSteps programCaseValue [] 128 := by
+  first | rfl | fail "cell_case_value_exec_eq_oracle"
+
+theorem cell_case_value_prop_eq_oracle :
+    appliedCaseValue.prop () = directRunSteps programCaseValue [] 128 := by
+  first | rfl | fail "cell_case_value_prop_eq_oracle"
+
+#import_uplc programCaseValueZero PlutusV3 textual "artifacts/prep_cek/case-value-zero.uplc"
+#prep_uplc appliedCaseValueZero programCaseValueZero noInputs 128
+
+theorem cell_case_value_zero_exec_eq_oracle :
+    appliedCaseValueZero.exec () = directRunSteps programCaseValueZero [] 128 := by
+  first | rfl | fail "cell_case_value_zero_exec_eq_oracle"
+
+theorem cell_case_value_zero_prop_eq_oracle :
+    appliedCaseValueZero.prop () = directRunSteps programCaseValueZero [] 128 := by
+  first | rfl | fail "cell_case_value_zero_prop_eq_oracle"
+
+#import_uplc programCaseChoose PlutusV3 textual "artifacts/prep_cek/case-choose.uplc"
+#prep_uplc appliedCaseChoose programCaseChoose noInputs 128
+
+theorem cell_case_choose_exec_eq_oracle :
+    appliedCaseChoose.exec () = directRunSteps programCaseChoose [] 128 := by
+  first | rfl | fail "cell_case_choose_exec_eq_oracle"
+
+theorem cell_case_choose_prop_eq_oracle :
+    appliedCaseChoose.prop () = directRunSteps programCaseChoose [] 128 := by
+  first | rfl | fail "cell_case_choose_prop_eq_oracle"
+
 end CabolBlaster.PrepCekDifferential

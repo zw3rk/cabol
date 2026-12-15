@@ -2,7 +2,7 @@ diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
 index ddbaa30..ebe6ed2 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1598 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1604 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -102,10 +102,6 @@ index ddbaa30..ebe6ed2 100644
 +  match (cabolExprArgs e)[idx]? with
 +  | some arg => return arg
 +  | none => throwError "expected argument {idx} in expression {reprStr e}"
-+
-+def cabolNatLit? : Expr → Option Nat
-+  | Expr.lit (Literal.natVal n) => some n
-+  | _ => none
 +
 +def cabolStringLit? : Expr → Option String
 +  | Expr.lit (Literal.strVal s) => some s
@@ -564,6 +560,28 @@ index ddbaa30..ebe6ed2 100644
 +def cabolSelectedError (_remaining : Nat) (_reason : String) (_context : Expr) : TermElabM cabolCekAction := do
 +  return .done cabolMkStateError
 +
++def cabolBranchesArray (branches : Expr) : TermElabM (Array Expr) := do
++  match (← cabolListToArray branches) with
++  | some arr => return arr
++  | none => throwError s!"[cabol-prep-cek] unknown Case branches tail: {branches}"
++
++-- Use the pinned step for builtin-constant Case (including all Pair/List
++-- encodings) and PV11 operations. The caller has already charged one step.
++-- If the result depends on a symbolic scrutinee, keep the actual continuation
++-- and fuel rather than interpreting an unknown as an empty list or a fault.
++def cabolCaseStep (sigma : CekMachine.State) := CekMachine.step default sigma
++
++def cabolBuiltinStep (stack : CekMachine.Stack) (b : UPLC.Term.BuiltinFun)
++    (vs : List CekValue.CekValue) := CekMachine.evalBuiltin default stack b vs
++
++def cabolResumeStep (remaining : Nat) (step : Expr) : TermElabM cabolCekAction := do
++  let state ← whnf step
++  if cabolIsHead state ``CekMachine.State.Eval ||
++     cabolIsHead state ``CekMachine.State.Return ||
++     cabolIsHead state ``CekMachine.State.Error then
++    return .next remaining state
++  return .done (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) step (mkNatLit remaining))
++
 +mutual
 +partial def cabolRunCekStep (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do
 +  let sigma ← whnf sigma
@@ -767,10 +785,11 @@ index ddbaa30..ebe6ed2 100644
 +  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VConstr then
 +    let tag ← cabolArg! value 0
 +    let values ← cabolArg! value 1
-+    match cabolNatLit? tag with
++    match (← Lean.Meta.getNatValue? tag) with
 +    | none => cabolUnsupportedFallback remaining (cabolMkStateReturn (cabolMkStackCons (mkApp2 (mkConst ``PlutusCore.UPLC.CekMachine.Frame.CaseScrutinee) branches env) stack) value)
 +    | some idx =>
-+        match (← cabolListGet? branches idx) with
++        let arr ← cabolBranchesArray branches
++        match arr[idx]? with
 +        | none => cabolSelectedError remaining "constructor case missing branch" (cabolMkStateReturn stack value)
 +        | some branch =>
 +            let folded ← cabolFoldValuesIntoStack values stack
@@ -784,42 +803,23 @@ index ddbaa30..ebe6ed2 100644
 +  match (← cabolListViewOf values) with
 +  | .nil => return stack
 +  | .cons v rest =>
-+      let frame := mkApp (mkConst ``PlutusCore.UPLC.CekMachine.Frame.LeftApplicationToValue) v
-+      cabolFoldValuesIntoStack rest (cabolMkStackCons frame stack)
-+  | .unknown _ => return stack
++      let restStack ← cabolFoldValuesIntoStack rest stack
++      return cabolMkStackCons (mkApp (mkConst ``PlutusCore.UPLC.CekMachine.Frame.LeftApplicationToValue) v) restStack
++  | .unknown tail =>
++      throwError s!"[cabol-prep-cek] unknown folding tail: {tail}"
 +
 +partial def cabolRunConstantCase (remaining : Nat) (stack branches env constValue : Expr) : TermElabM cabolCekAction := do
-+  let constValue ← whnf constValue
-+  if cabolIsHead constValue ``PlutusCore.UPLC.Term.Const.Integer then
-+    match cabolNatLit? (← cabolArg! constValue 0) with
-+    | some idx =>
-+        match (← cabolListGet? branches idx) with
-+        | some branch => cabolCekNext remaining (cabolMkStateEval stack env branch)
-+        | none => cabolSelectedError remaining "integer case branch index out of range" (cabolMkStateReturn stack (cabolMkVCon constValue))
-+    | none => cabolSelectedError remaining "integer case expected literal non-negative index" (cabolMkStateReturn stack (cabolMkVCon constValue))
-+  else if cabolIsHead constValue ``PlutusCore.UPLC.Term.Const.Bool then
-+    let b ← cabolArg! constValue 0
-+    match cabolBoolLit? b with
-+    | some false =>
-+        match (← cabolListGet? branches 0) with
-+        | some branch => cabolCekNext remaining (cabolMkStateEval stack env branch)
-+        | none => cabolSelectedError remaining "false case branch missing" (cabolMkStateReturn stack (cabolMkVCon constValue))
-+    | some true =>
-+        match (← cabolListGet? branches 1) with
-+        | some branch => cabolCekNext remaining (cabolMkStateEval stack env branch)
-+        | none => cabolSelectedError remaining "true case branch missing" (cabolMkStateReturn stack (cabolMkVCon constValue))
-+    | none =>
-+        let falseState ←
-+          match (← cabolListGet? branches 0) with
-+          | some branch => cabolCekNext remaining (cabolMkStateEval stack env branch)
-+          | none => pure (.done cabolMkStateError)
-+        let trueState ←
-+          match (← cabolListGet? branches 1) with
-+          | some branch => cabolCekNext remaining (cabolMkStateEval stack env branch)
-+          | none => pure (.done cabolMkStateError)
-+        return .branch b trueState falseState
-+  else
-+    cabolUnsupportedFallback remaining (cabolMkStateReturn stack (cabolMkVCon constValue))
++  let frame := mkApp2 (Lean.mkConst ``CekMachine.Frame.CaseScrutinee) branches env
++  let resume := fun c =>
++    let sigma := cabolMkStateReturn (cabolMkStackCons frame stack) (cabolMkVCon c)
++    cabolResumeStep remaining (mkApp (Lean.mkConst ``cabolCaseStep) sigma)
++  let c ← whnf constValue
++  if cabolIsHead c ``UPLC.Term.Const.Bool then
++    let b ← cabolArg! c 0
++    if (cabolBoolLit? b).isNone then
++      let branch := fun (v : Bool) => resume (mkApp (Lean.mkConst ``UPLC.Term.Const.Bool) (toExpr v))
++      return .branch b (← branch true) (← branch false)
++  resume c
 +
 +partial def cabolEvalBuiltinAndRun (remaining : Nat) (stack b values : Expr) : TermElabM cabolCekAction := do
 +  let b ← whnf b
@@ -830,7 +830,13 @@ index ddbaa30..ebe6ed2 100644
 +      cabolEvalBuiltinArgsAndRun remaining stack b args
 +
 +partial def cabolEvalBuiltinArgsAndRun (remaining : Nat) (stack b : Expr) (args : Array Expr) : TermElabM cabolCekAction := do
-+  if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.IfThenElse && args.size == 3 then
++  if cabolIsHead b ``UPLC.Term.BuiltinFun.UnValueData ||
++     cabolIsHead b ``UPLC.Term.BuiltinFun.LookupCoin ||
++     cabolIsHead b ``UPLC.Term.BuiltinFun.LengthOfByteString ||
++     cabolIsHead b ``UPLC.Term.BuiltinFun.DropList then
++    let vs := args.foldr cabolMkValueListCons cabolMkValueListNil
++    cabolResumeStep remaining (mkApp3 (Lean.mkConst ``cabolBuiltinStep) stack b vs)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.IfThenElse && args.size == 3 then
 +    match (← cabolConstBoolOfValue? args[2]!) with
 +    | some cond =>
 +        let cond ← if !cond.hasFVar && !cond.hasMVar && !cond.hasLooseBVars then whnf cond else pure cond
@@ -1601,11 +1607,11 @@ index ddbaa30..ebe6ed2 100644
 +def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
 +  cabolOptimizePrepSpecialized stx plutusScript totalFuel
 +
-@@ -40 +1637,2 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -40 +1644,2 @@ def preprocessImp : CommandElab := fun stx => do
 -        let (e, _) ← Optimize.main app|>.run default
 +        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
 +        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
-@@ -144,10 +1742 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -144,10 +1749 @@ def preprocessImp : CommandElab := fun stx => do
 -      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
 -      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
 -      let cekExec := Lean.mkConst ``cekExecuteProgram
