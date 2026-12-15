@@ -1107,8 +1107,10 @@ replace_once(
     "partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do\n"
     "  logInfo s!\"[cabol-prep-cek] specialized fuel={totalFuel}\"\n"
     "  logInfo s!\"[cabol-prep-cek-trace] building initial state fuel={totalFuel}\"\n"
+    "  let start ← IO.monoMsNow\n"
     "  let initial ← cabolMkInitialCekStateSpecialized stx plutusScript\n"
-    "  logInfo s!\"[cabol-prep-cek-trace] initial head={cabolExprHead? initial} depth={initial.approxDepth.toNat}\"\n"
+    "  let built ← IO.monoMsNow\n"
+    "  logInfo s!\"[cabol-prep-cek-trace] init_ms={built - start} initial head={cabolExprHead? initial} depth={initial.approxDepth.toNat}\"\n"
     "  let result ← do\n"
     "    let t ← inferType initial\n"
     "    match t with\n"
@@ -1123,7 +1125,15 @@ replace_once(
     "        let result ← cabolRunCek totalFuel initial\n"
     "        logInfo s!\"[cabol-prep-cek-trace] finished run head={cabolExprHead? result} depth={result.approxDepth.toNat}\"\n"
     "        return result\n"
+    "  logInfo s!\"[cabol-prep-cek-trace] run_ms={(← IO.monoMsNow) - built}\"\n"
     "  return result\n",
+)
+
+# Report only reference continuations that could not be specialized.
+replace_once(
+    "  return .done (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) step (mkNatLit remaining))",
+    '  logInfo s!"[cabol-prep-cek-trace] residual={cabolExprHead? step} remaining={remaining} depth={step.approxDepth.toNat}"\n'
+    "  return .done (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) step (mkNatLit remaining))",
 )
 
 path.write_text(text, encoding="utf-8")
