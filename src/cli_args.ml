@@ -75,6 +75,24 @@ type run_options = {
   copy_dirs : string list;
   verbose : bool;
   pluc_args : string list;
+  datum : string option;
+  redeemer : string option;
+  context : string option;
+  pluc : bool;
+  separator_seen : bool;
+  check_cli : Cabol_common.Check_policy.cli;
+}
+
+type cost_options = {
+  input_file : string;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  verbose : bool;
+  datum : string option;
+  redeemer : string option;
+  context : string option;
+  pluc : bool;
+  check_cli : Cabol_common.Check_policy.cli;
 }
 
 type replay_options = {
@@ -109,6 +127,9 @@ type command =
   | Ast of string * string list    (* filename, copy_dirs *)
   | Cps of string * string list    (* filename, copy_dirs *)
   | Compile of compile_options
+  | Check of string * string list
+  | Cost of cost_options
+  | Version
   | Batch of batch_options
   | Watch of watch_options
   | Run of run_options
@@ -156,6 +177,13 @@ let parse_args ?(raise_errors=false) () =
   let midnight_zkir_version = ref None in
   let midnight_ledger_version = ref None in
   let midnight_ir_major = ref None in
+  let version_flag = ref false in
+  let check_only_flag = ref false in
+  let datum_arg = ref None in
+  let redeemer_arg = ref None in
+  let context_arg = ref None in
+  let pluc_flag = ref false in
+  let separator_seen = ref false in
   let replay_json = ref false in
   let replay_json_explicit = ref false in
   let replay_json_alias_explicit = ref false in
@@ -188,6 +216,18 @@ let parse_args ?(raise_errors=false) () =
   in
   
   let specs = [
+    ("--version", Arg.Set version_flag,
+     " Print cabol version and exit");
+    ("--check", Arg.Set check_only_flag,
+     " Check only: parse, validate, and typecheck without writing artifacts");
+    ("--datum", Arg.String (fun s -> datum_arg := Some s),
+     "DATA|@FILE Plutus Data CBOR hex (or @file) for run/eval/cost");
+    ("--redeemer", Arg.String (fun s -> redeemer_arg := Some s),
+     "DATA|@FILE Plutus Data CBOR hex (or @file) for run/eval/cost");
+    ("--context", Arg.String (fun s -> context_arg := Some s),
+     "DATA|@FILE ScriptContext Data CBOR hex (or @file) for run/eval/cost");
+    ("--pluc", Arg.Set pluc_flag,
+     " Evaluate through the external pluc evaluator (run/eval/cost)");
     ("-o", Arg.String (fun s -> output_file := Some s), 
      "FILE Output to FILE (use '-' for stdout)");
     ("--output", Arg.String (fun s -> output_file := Some s),
@@ -352,7 +392,10 @@ let parse_args ?(raise_errors=false) () =
      \ \ contract    Read, describe, or call a Midnight contract\n\
      \ \ transaction Inspect or resume a recorded Midnight operation\n\
      \ \ replay      Validate Midnight replay artifacts from a file or directory\n\
-     \ \ run         Compile and evaluate with pluc\n\
+     \ \ run         Compile and evaluate (alias: eval)\n\
+     \ \ eval        Compile and evaluate (legacy alias of run)\n\
+     \ \ cost        Compile and print flat_bytes/ast_size/ExBudget\n\
+     \ \ version     Print version\n\
      \ \ batch       Compile multiple files matching a pattern\n\
      \ \ watch       Watch directories and compile on changes\n\
      \ \ preprocess  Show preprocessed source (after COPY expansion)\n\
@@ -364,7 +407,11 @@ let parse_args ?(raise_errors=false) () =
   
   let pluc_args = ref [] in
   let anon_fun arg =
-    if !command = None then
+    if !command = None && !check_only_flag && !input_file = "" then begin
+      input_file := arg;
+      positional_input_explicit := true
+    end
+    else if !command = None then
       set_command arg
     else if !input_file = "" then begin
       input_file := arg;
@@ -377,17 +424,43 @@ let parse_args ?(raise_errors=false) () =
      registered here; everything after it goes to pluc unchanged. *)
   let specs =
     specs
-    @ [ ("--", Arg.Rest (fun arg -> pluc_args := arg :: !pluc_args),
+    @ [ ("--", Arg.Rest (fun arg ->
+           separator_seen := true;
+           pluc_args := arg :: !pluc_args),
          "ARGS Forward the remaining arguments to pluc (run only)") ]
   in
   if raise_errors then Arg.parse_argv Sys.argv specs anon_fun usage_msg
   else Arg.parse specs anon_fun usage_msg;
   
   (* Validate arguments *)
-  let cmd = match !command with
-    | None -> failwith "No command specified"
+  let cmd_raw = match !command with
+    | None ->
+        if !version_flag then "version"
+        else if !check_only_flag then "check"
+        else failwith "No command specified"
     | Some c -> c
   in
+  let cmd =
+    if !check_only_flag && cmd_raw = "compile" then "check" else cmd_raw
+  in
+  if !version_flag && cmd_raw <> "version" && !command <> None then
+    failwith "--version is only valid on its own (or as the version command)";
+  if cmd <> "run" && cmd <> "eval" && cmd <> "cost"
+     && (!datum_arg <> None || !redeemer_arg <> None || !context_arg <> None
+         || !pluc_flag) then
+    failwith "--datum/--redeemer/--context/--pluc are only valid with run, eval, and cost";
+  if !separator_seen && cmd <> "run" && cmd <> "eval" then begin
+    (* [--] before FILE on other commands: the trailing tokens are the
+       positional input, not pluc arguments. *)
+    match List.rev !pluc_args with
+    | [ f ] when !input_file = "" ->
+        input_file := f;
+        positional_input_explicit := true;
+        pluc_args := [];
+        separator_seen := false
+    | _ ->
+        failwith "Arguments after -- are only valid with run/eval (or a single FILE)"
+  end;
 
   if cmd <> "replay" && !replay_input_explicit then
     failwith "--replay-input is only valid with the replay command";
@@ -407,12 +480,13 @@ let parse_args ?(raise_errors=false) () =
        are applied at compile time from the deployment sidecar)";
   if !backend_explicit && cmd <> "compile" && cmd <> "batch" && cmd <> "watch" then
     failwith "--backend is only valid with the compile, batch, and watch commands";
-  if cmd <> "compile" && cmd <> "blueprint"
+  if cmd <> "compile" && cmd <> "blueprint" && cmd <> "run" && cmd <> "eval"
+     && cmd <> "cost" && cmd <> "check"
      && Cabol_common.Check_policy.cli_requested !check_cli then
     failwith
-      "--unchecked/--checked are only valid with the compile and blueprint commands";
-  
-  if !input_file = "" && cmd <> "batch" && cmd <> "watch" then
+      "--unchecked/--checked are only valid with the compile, blueprint, run, eval, cost, and check commands";
+
+  if !input_file = "" && cmd <> "batch" && cmd <> "watch" && cmd <> "version" then
     failwith "No input file specified";
   
   (* Determine output destination *)
@@ -434,6 +508,25 @@ let parse_args ?(raise_errors=false) () =
   
   (* Build command *)
   match cmd with
+  | "version" -> Version
+  | "check" -> Check (!input_file, List.rev !copy_dirs)
+  | "cost" ->
+      Cost
+        {
+          input_file = !input_file;
+          optimization_level =
+            (match !optimization_level, !no_optimize with
+             | Some level, _ -> level
+             | None, true -> Cabol_common.Optimization_level.O0
+             | None, false -> Cabol_common.Optimization_level.default);
+          copy_dirs = List.rev !copy_dirs;
+          verbose = !verbose;
+          datum = !datum_arg;
+          redeemer = !redeemer_arg;
+          context = !context_arg;
+          pluc = !pluc_flag;
+          check_cli = !check_cli;
+        }
   | "parse" -> Parse (!input_file, List.rev !copy_dirs)
   | "ast" -> Ast (!input_file, List.rev !copy_dirs)
   | "cps" -> Cps (!input_file, List.rev !copy_dirs)
@@ -558,7 +651,7 @@ let parse_args ?(raise_errors=false) () =
         midnight_summary_json = !midnight_summary_json;
       } in
       Watch opts
-  | "run" ->
+  | "run" | "eval" ->
       let opts = {
         input_file = !input_file;
         optimization_level =
@@ -569,6 +662,12 @@ let parse_args ?(raise_errors=false) () =
         copy_dirs = List.rev !copy_dirs;
         verbose = !verbose;
         pluc_args = List.rev !pluc_args;
+        datum = !datum_arg;
+        redeemer = !redeemer_arg;
+        context = !context_arg;
+        pluc = !pluc_flag;
+        separator_seen = !separator_seen;
+        check_cli = !check_cli;
       } in
       Run opts
   | _ -> failwith ("Unknown command: " ^ cmd)

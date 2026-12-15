@@ -50,6 +50,36 @@ neither `-O` nor `--no-optimize` is given. `-O LEVEL` (0, 1, 2, 3) and
 `--no-optimize` (same as `-O0`) are unchanged. The four languages take those
 two options on `compile`, as `cabol` does.
 
+### Unified five-language CLI
+
+All five installed binaries — `cabol`, `pascard`, `adabasic`, `cardalog`,
+`karda` — share one subcommand vocabulary. Flags are order-independent:
+they may appear before or after the positional `FILE` on every subcommand.
+
+| Subcommand | Behaviour |
+| --- | --- |
+| `version`, `--version` | Print `<tool> <version> (language_id=<id>)` and exit 0 |
+| `check [--unchecked CLASSES] FILE` | Parse + check only; exit 0 when valid, non-zero with a located diagnostic when not; writes no artifact |
+| `compile [-O3] [--unchecked CLASSES] [--source-map] -o OUT FILE` | Compile to UPLC; `--source-map` also writes `OUT.map` (a V3 source map) |
+| `run`, `eval` (alias) | Compile and evaluate; prints `run:`/`eval: Success(unit)` or `Failure(...)`, exit 0 only on success |
+| `cost` | Compile and print `flat_bytes=…`, `ast_size=…`, `cpu=… mem=…` |
+
+```bash
+pascard run --datum d87980 --redeemer 00 contract.pascard
+pascard run contract.pascard --datum d87980 --redeemer 00   # same thing
+karda   cost contract.karda -O3 --datum d87980
+cabol   compile contract.cabol -O3 --unchecked ledger-context -o out.uplc --source-map
+```
+
+Evaluation inputs are Plutus Data CBOR hex, `@FILE` to read the hex from a
+file, or a path to a file containing hex: `--datum`, `--redeemer`, and
+`--context` (a full ScriptContext; datum/redeemer are otherwise folded into
+a synthetic spending context). With evaluation inputs, `run`/`eval` use the
+in-tree reference evaluator; `--pluc` forces the external `pluc` evaluator.
+Legacy exception: `cabol run FILE` with no inputs (and no `--`) still shells
+out to `pluc` as before. `--datum=HEX` equals `--datum HEX`. Karda also
+accepts `--map-output MAP` as the explicit spelling of the source-map path.
+
 ### CABOL compilation through Cardano IR
 
 All Cardano commands and the language server use the same compiler.

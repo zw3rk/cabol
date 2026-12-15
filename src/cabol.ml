@@ -14,6 +14,26 @@ let require_type_safe ?(on_error=fun () -> exit 1) program =
       Cli_support.print_type_errors issues;
       on_error ()
 
+let version_string =
+  Cabol_common.Cli_common.version_banner ~tool:"cabol" ~version:"0.4.0"
+    ~language_id:"cabol"
+
+let version_command () =
+  print_endline version_string;
+  exit 0
+
+(** Uniform [check]: parse, validate, and typecheck without writing any
+    compiled artifacts (fast diagnostics for editors/CI). *)
+let check_command filename copy_dirs =
+  match Parse.parse_and_validate_file ~copy_dirs filename with
+  | Ok program ->
+      require_type_safe program;
+      Printf.printf "ok: %s\n" filename;
+      exit 0
+  | Error err ->
+      Parse.print_error err;
+      exit 1
+
 let parse_command filename copy_dirs =
   match Parse.parse_and_validate_file ~copy_dirs filename with
   | Ok program ->
@@ -637,31 +657,97 @@ let watch_command (opts : Cli_args.watch_options) =
   let rc = Sys.command cmd in
   exit rc
 
-(** Run command: compile to UPLC, write to a temp file, invoke pluc on it. *)
-let run_command (opts : Cli_args.run_options) =
-  (* Compile the file to UPLC *)
-  match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
+(** Compile [input_file] to backend artifacts (shared by [run]/[eval]
+    and [cost]); exits with located diagnostics on any failure. *)
+let compile_file_artifacts ~input_file ~level ~copy_dirs ~verbose ~check_cli
+    ~command_label =
+  match Parse.parse_file ~copy_dirs input_file with
   | Error err ->
       Parse.print_error err;
       exit 1
   | Ok program ->
-      (* Semantic validation (DEF-F-09: shared located printer, as in
-         compile_command). *)
-      require_cardano_target "cabol run" program;
+      require_cardano_target command_label program;
       (match Cabol_validation.Validator.validate_program program with
        | Cabol_validation.Validator.Valid -> ()
        | Cabol_validation.Validator.Invalid errors ->
-           if Cli_support.print_validation_errors opts.input_file errors then
+           if Cli_support.print_validation_errors input_file errors then
              exit 1);
-
       require_type_safe program;
+      let policy = check_policy_for program check_cli in
+      let config =
+        {
+          (Cabol_backend.Backend_config.default ()) with
+          optimization = level;
+          language_id = "cabol";
+        }
+      in
+      cardano_artifacts ~source_path:input_file ~verbose
+        ~on_error:(fun () -> exit 1) ~config ~policy program
 
-      let policy = check_policy_for program Cabol_common.Check_policy.empty_cli in
-      let config = { (Cabol_backend.Backend_config.default ()) with
-                     optimization = opts.optimization_level; language_id = "cabol" } in
-      let artifacts = cardano_artifacts ~source_path:opts.input_file
-          ~verbose:opts.verbose ~on_error:(fun () -> exit 1) ~config ~policy program in
-      let uplc_text = artifacts.uplc_text in
+let eval_inputs_of ~datum ~redeemer ~context =
+  let parse label = function
+    | None -> None
+    | Some s -> (
+        match Cabol_backend.Cli_eval.parse_data s with
+        | Ok d -> Some d
+        | Error msg ->
+            Printf.eprintf "error: %s: %s\n" label msg;
+            exit 2)
+  in
+  {
+    Cabol_backend.Cli_eval.datum = parse "--datum" datum;
+    redeemer = parse "--redeemer" redeemer;
+    context = parse "--context" context;
+  }
+
+let exit_of_eval_outcome outcome =
+  if Cabol_backend.Eval_reference.is_unit_success outcome then 0
+  else if Cabol_backend.Eval_reference.is_unsupported outcome then 3
+  else 1
+
+(** Run command: compile and evaluate. Legacy routes are preserved:
+    arguments after a literal [--] (the [pluc_args]) and the bare
+    no-inputs form invoke external [pluc] exactly as before. When
+    [--datum]/[--redeemer]/[--context] are supplied the in-tree
+    reference evaluator runs, unless [--pluc] forces external pluc. *)
+let run_command (opts : Cli_args.run_options) =
+  let artifacts =
+    compile_file_artifacts ~input_file:opts.input_file
+      ~level:opts.optimization_level ~copy_dirs:opts.copy_dirs
+      ~verbose:opts.verbose ~check_cli:opts.check_cli
+      ~command_label:"cabol run"
+  in
+  let uplc_text = artifacts.uplc_text in
+  let has_inputs =
+    opts.datum <> None || opts.redeemer <> None || opts.context <> None
+  in
+  if opts.pluc && has_inputs then begin
+    let inputs =
+      eval_inputs_of ~datum:opts.datum ~redeemer:opts.redeemer
+        ~context:opts.context
+    in
+    match Cabol_backend.Cli_eval.pluc_evaluate artifacts inputs with
+    | Error msg ->
+        Printf.eprintf "error: pluc: %s\n" msg;
+        exit 1
+    | Ok result ->
+        output_bytes stdout result.stdout;
+        output_bytes stderr result.stderr;
+        (match result.status with
+         | Cabol_backend.Pluc_process.Exited code -> exit code
+         | Cabol_backend.Pluc_process.Signaled _ -> exit 1)
+  end
+  else if has_inputs then begin
+    let inputs =
+      eval_inputs_of ~datum:opts.datum ~redeemer:opts.redeemer
+        ~context:opts.context
+    in
+    let outcome = Cabol_backend.Cli_eval.evaluate artifacts inputs in
+    List.iter print_endline
+      (Cabol_backend.Cli_eval.run_outcome_lines "run" outcome);
+    exit (exit_of_eval_outcome outcome)
+  end
+  else begin
 
       (* Write to temp file *)
       let tmpfile = Filename.temp_file "cabol_run_" ".uplc" in
@@ -691,6 +777,43 @@ let run_command (opts : Cli_args.run_options) =
         let rc = Sys.command cmd in
         exit rc
       )
+  end
+
+(** Uniform [cost]: compile (honoring optimization and check-class
+    flags) and print Flat bytes, AST size, and ExBudget. ExBudget comes
+    from external [pluc] when evaluation inputs are supplied (or
+    [--pluc] is given); otherwise the size lines plus an honest note. *)
+let cost_command (opts : Cli_args.cost_options) =
+  let artifacts =
+    compile_file_artifacts ~input_file:opts.input_file
+      ~level:opts.optimization_level ~copy_dirs:opts.copy_dirs
+      ~verbose:opts.verbose ~check_cli:opts.check_cli
+      ~command_label:"cabol cost"
+  in
+  let inputs =
+    eval_inputs_of ~datum:opts.datum ~redeemer:opts.redeemer
+      ~context:opts.context
+  in
+  let cpu_mem =
+    if opts.pluc || inputs.Cabol_backend.Cli_eval.context <> None
+       || inputs.datum <> None || inputs.redeemer <> None then
+      match Cabol_backend.Cli_eval.pluc_evaluate artifacts inputs with
+      | Ok result -> (
+          let text =
+            Bytes.to_string result.stdout ^ Bytes.to_string result.stderr
+          in
+          Option.map (fun c ->
+              (c.Cabol_backend.Pluc_process.cpu, c.mem))
+            (Cabol_backend.Pluc_process.cost_line_of_output text))
+      | Error _ -> None
+    else None
+  in
+  List.iter print_endline
+    (match cpu_mem with
+     | Some (cpu, mem) ->
+         Cabol_backend.Cli_eval.cost_lines ~cpu_mem:(cpu, mem) artifacts
+     | None -> Cabol_backend.Cli_eval.cost_lines artifacts);
+  exit 0
 
 let replay_command (opts : Cli_args.replay_options) =
   try
@@ -911,9 +1034,23 @@ let reject_compile_json kind =
   if compile_json_requested () then
       exit (Midnight_product_commands.report_error ~json:true (Midnight_product_bridge.error kind))
 
+(** [cabol check FILE.cabol] is the uniform source check; the Midnight
+    product [check] claims bundle paths. A [.cabol] source file routes
+    to the source checker (existing Midnight bundle checks unchanged). *)
+let source_check_requested () =
+  match Array.to_list Sys.argv with
+  | _ :: "check" :: rest ->
+      List.exists
+        (fun a -> Filename.check_suffix a ".cabol" && Sys.file_exists a)
+        rest
+  | _ -> false
+
 let main () =
   try
-    (match Midnight_product_cli.parse (Array.to_list Sys.argv |> List.tl) with
+    (match
+       (if source_check_requested () then Midnight_product_cli.Unhandled
+        else Midnight_product_cli.parse (Array.to_list Sys.argv |> List.tl))
+     with
      | Midnight_product_cli.Unhandled -> ()
      | Midnight_product_cli.Parsed command -> exit (Midnight_product_commands.run command)
      | Midnight_product_cli.Help help -> print_string help; exit 0
@@ -927,6 +1064,9 @@ let main () =
     | Ast (filename, copy_dirs) -> ast_command filename copy_dirs
     | Cps (filename, copy_dirs) -> cps_command filename copy_dirs
     | Compile opts -> compile_command opts
+    | Check (filename, copy_dirs) -> check_command filename copy_dirs
+    | Cost opts -> cost_command opts
+    | Version -> version_command ()
     | Batch opts -> batch_command opts
     | Watch opts -> watch_command opts
     | Run opts -> run_command opts

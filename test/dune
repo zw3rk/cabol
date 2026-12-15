@@ -357,6 +357,29 @@
      (run %{test}))))))
 
 ; S7: `cabol batch` exit-code honesty — drives the real CLI executable.
+; Wave 3 Part 1: uniform CLI parity across all five language binaries
+; (version/--version, check, compile, run/eval, cost; flags before and
+; after FILE). Deps on all five executables keep them fresh under
+; `dune runtest`.
+(test
+ (name test_uniform_cli)
+ (libraries ounit2 str unix)
+ (modules test_uniform_cli)
+ (deps
+  ../src/cabol.exe
+  ../src/pascard/pascard_main.exe
+  ../src/adabasic/adabasic_main.exe
+  ../src/cardalog/cardalog_main.exe
+  ../src/karda/karda_main.exe)
+ (action
+  (setenv UNIFORM_CLI_CABOL %{dep:../src/cabol.exe}
+   (setenv UNIFORM_CLI_PASCARD %{dep:../src/pascard/pascard_main.exe}
+    (setenv UNIFORM_CLI_ADABASIC %{dep:../src/adabasic/adabasic_main.exe}
+     (setenv UNIFORM_CLI_CARDALOG %{dep:../src/cardalog/cardalog_main.exe}
+      (setenv UNIFORM_CLI_KARDA %{dep:../src/karda/karda_main.exe}
+       (setenv OUNIT_RUNNER sequential
+        (run %{test})))))))))
+
 (test
  (name test_batch_cli)
  (libraries ounit2 str unix)

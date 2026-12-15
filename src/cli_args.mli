@@ -73,6 +73,30 @@ type run_options = {
   copy_dirs : string list;
   verbose : bool;
   pluc_args : string list;  (** Extra arguments passed to pluc *)
+  datum : string option;
+  redeemer : string option;
+  context : string option;
+  (** Uniform [--datum]/[--redeemer]/[--context] values (CBOR hex or
+      [@FILE] / file path; parsed by [Cabol_backend.Cli_eval]). *)
+  pluc : bool;
+  (** [--pluc]: evaluate through the external pluc evaluator instead of
+      the in-tree reference evaluator. *)
+  separator_seen : bool;
+  (** A literal [--] appeared: legacy pluc forwarding route. *)
+  check_cli : Cabol_common.Check_policy.cli;
+}
+
+(** Options for the [cost] subcommand (uniform across all 5 binaries). *)
+type cost_options = {
+  input_file : string;
+  optimization_level : Cabol_common.Optimization_level.t;
+  copy_dirs : string list;
+  verbose : bool;
+  datum : string option;
+  redeemer : string option;
+  context : string option;
+  pluc : bool;
+  check_cli : Cabol_common.Check_policy.cli;
 }
 
 (** Options for the [replay] subcommand. *)
@@ -110,6 +134,9 @@ type command =
   | Ast of string * string list    (* filename, copy_dirs *)
   | Cps of string * string list    (* filename, copy_dirs *)
   | Compile of compile_options
+  | Check of string * string list (* filename, copy_dirs *)
+  | Cost of cost_options
+  | Version
   | Batch of batch_options
   | Watch of watch_options
   | Run of run_options

@@ -35,6 +35,10 @@ let usage () =
       "                   [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]";
       "  adabasic check FILE.abas [--validator NAME]";
       "                   [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]";
+      "  adabasic run FILE.abas [--datum DATA|@FILE] [--redeemer DATA|@FILE]";
+      "                   [--context DATA|@FILE] [--pluc] [-O LEVEL] [flags]";
+      "  adabasic eval FILE.abas [same flags as run]  (alias of run)";
+      "  adabasic cost FILE.abas [flags]  (flat_bytes/ast_size/cpu/mem)";
       "  adabasic version";
       "  --unchecked turns run-time check classes off (ledger-context,";
       "  fault-guards, purpose, payload-shape, purpose-tag,";
@@ -65,12 +69,17 @@ type opts = {
   mutable sidecar : string option;
   mutable source_map : bool;
   mutable files : string list;
+  mutable datum : string option;
+  mutable redeemer : string option;
+  mutable context : string option;
+  mutable pluc : bool;
 }
 
 let parse_opts args =
   let o =
     { out = None; level = None; validator = None; params = []; sidecar = None;
-      source_map = false; files = [] }
+      source_map = false; files = []; datum = None; redeemer = None;
+      context = None; pluc = false }
   in
   let rec go = function
     | [] -> Ok o
@@ -104,6 +113,30 @@ let parse_opts args =
     | "--source-map" :: r ->
         o.source_map <- true;
         go r
+    | "--pluc" :: r ->
+        o.pluc <- true;
+        go r
+    | "--datum" :: v :: r ->
+        o.datum <- Some v;
+        go r
+    | "--redeemer" :: v :: r ->
+        o.redeemer <- Some v;
+        go r
+    | "--context" :: v :: r ->
+        o.context <- Some v;
+        go r
+    | f :: r when String.starts_with ~prefix:"--datum=" f ->
+        o.datum <- Some (String.sub f 8 (String.length f - 8));
+        go r
+    | f :: r when String.starts_with ~prefix:"--redeemer=" f ->
+        o.redeemer <- Some (String.sub f 11 (String.length f - 11));
+        go r
+    | f :: r when String.starts_with ~prefix:"--context=" f ->
+        o.context <- Some (String.sub f 10 (String.length f - 10));
+        go r
+    | "--" :: r ->
+        List.iter (fun f -> o.files <- o.files @ [ f ]) r;
+        Ok o
     | f :: _ when String.length f > 1 && f.[0] = '-' ->
         Error ("unknown option " ^ f)
     | f :: r ->
@@ -282,6 +315,62 @@ let cmd_check args =
           usage ();
           1))
 
+(** Compile [path]/[src] through the single lowering path to backend
+    artifacts (shared by [compile], [run]/[eval], and [cost]). *)
+let compile_to_artifacts check_cli o path src :
+    (Cabol_backend.Backend_artifacts.t * CP.t, int) result =
+  match Adabasic.check ~filename:path src with
+  | Error ds ->
+      print_diags ds;
+      Error 1
+  | Ok g -> (
+      let policy, cabol_checks = resolve_check_policy check_cli g in
+      match Adabasic.select g ?validator:o.validator () with
+      | Error ds ->
+          print_diags ds;
+          Error 1
+      | Ok v -> (
+          match Basic_lower.lower_validator g v with
+          | Error ds ->
+              print_diags ds;
+              Error 1
+          | Ok prog -> (
+              let kvs =
+                match o.sidecar with
+                | None -> Ok o.params
+                | Some p ->
+                    Result.map (fun side -> side @ o.params) (sidecar_values p)
+              in
+              match Result.bind kvs (param_values prog) with
+              | Error m ->
+                  prerr_endline ("error: " ^ m);
+                  Error 1
+              | Ok values -> (
+                  let params = if values = [] then None else Some values in
+                  let cabol_checks =
+                    Adabasic.cabol_checks_for_level o.level cabol_checks
+                  in
+                  match
+                    Cabol_backend.Cardano_ir_lower.compile
+                      ?requested_optimization:o.level ?params ?cabol_checks
+                      (Cabol_backend.Backend_config.default ())
+                      prog
+                  with
+                  | Error ds ->
+                      print_diags ds;
+                      Error 1
+                  | Ok out -> (
+                      List.iter
+                        (fun d -> prerr_endline (D.to_string d))
+                        (List.filter
+                           (fun (d : D.t) -> d.D.severity = D.Warning)
+                           out.Cabol_backend.Compile.diagnostics);
+                      match out.Cabol_backend.Compile.artifacts with
+                      | None ->
+                          print_diags out.Cabol_backend.Compile.diagnostics;
+                          Error 1
+                      | Some a -> Ok (a, policy))))))
+
 let cmd_compile args =
   match
     CP.consume_compile ~tool:"adabasic compile"
@@ -298,86 +387,130 @@ let cmd_compile args =
       match o.files with
       | [ path ] ->
           with_source path (fun src ->
-              match Adabasic.check ~filename:path src with
-              | Error ds ->
-                  print_diags ds;
-                  1
-              | Ok g -> (
-                  let policy, cabol_checks =
-                    resolve_check_policy check_cli g
+              match compile_to_artifacts check_cli o path src with
+              | Error status -> status
+              | Ok (a, policy) ->
+                  let text = a.Cabol_backend.Backend_artifacts.uplc_text in
+                  (match o.out with
+                  | Some p ->
+                      write_file p text;
+                      if o.source_map then
+                        Option.iter
+                          (write_file (p ^ ".map"))
+                          (Option.map
+                             (fun map_json -> CP.annotate_json map_json policy)
+                             a.Cabol_backend.Backend_artifacts.source_map_v3)
+                  | None -> print_string text);
+                  0)
+      | _ ->
+          usage ();
+          1))
+
+let eval_inputs_of o =
+  let parse label = function
+    | None -> None
+    | Some s -> (
+        match Cabol_backend.Cli_eval.parse_data s with
+        | Ok d -> Some d
+        | Error msg ->
+            prerr_endline (Printf.sprintf "%s: %s" label msg);
+            exit 2)
+  in
+  {
+    Cabol_backend.Cli_eval.datum = parse "--datum" o.datum;
+    redeemer = parse "--redeemer" o.redeemer;
+    context = parse "--context" o.context;
+  }
+
+let has_inputs inputs =
+  inputs.Cabol_backend.Cli_eval.datum <> None
+  || inputs.redeemer <> None || inputs.context <> None
+
+let cmd_run ~label args =
+  match
+    CP.consume ~tool:("adabasic " ^ label)
+      ~value_options:
+        [ "--validator"; "--param"; "--params"; "--datum"; "--redeemer";
+          "--context" ]
+      args
+  with
+  | Error status -> status
+  | Ok (check_cli, args) -> (
+  match parse_opts args with
+  | Error m ->
+      prerr_endline m;
+      1
+  | Ok o -> (
+      match o.files with
+      | [ path ] ->
+          with_source path (fun src ->
+              match compile_to_artifacts check_cli o path src with
+              | Error status -> status
+              | Ok (arts, _policy) ->
+                  let inputs = eval_inputs_of o in
+                  if o.pluc && has_inputs inputs then
+                    match Cabol_backend.Cli_eval.pluc_evaluate arts inputs with
+                    | Error msg ->
+                        prerr_endline msg;
+                        1
+                    | Ok result ->
+                        output_bytes stdout result.stdout;
+                        output_bytes stderr result.stderr;
+                        (match result.status with
+                         | Cabol_backend.Pluc_process.Exited 0 -> 0
+                         | Cabol_backend.Pluc_process.Exited _ -> 1
+                         | Cabol_backend.Pluc_process.Signaled _ -> 1)
+                  else
+                    let ev = Cabol_backend.Cli_eval.evaluate arts inputs in
+                    Printf.printf "%s: %s\n" label
+                      (Cabol_backend.Eval_reference.string_of_outcome ev);
+                    if Cabol_backend.Eval_reference.is_unit_success ev then 0
+                    else if Cabol_backend.Eval_reference.is_unsupported ev then 3
+                    else 1)
+      | _ ->
+          usage ();
+          1))
+
+let cmd_cost args =
+  match
+    CP.consume ~tool:"adabasic cost"
+      ~value_options:
+        [ "--validator"; "--param"; "--params"; "--datum"; "--redeemer";
+          "--context" ]
+      args
+  with
+  | Error status -> status
+  | Ok (check_cli, args) -> (
+  match parse_opts args with
+  | Error m ->
+      prerr_endline m;
+      1
+  | Ok o -> (
+      match o.files with
+      | [ path ] ->
+          with_source path (fun src ->
+              match compile_to_artifacts check_cli o path src with
+              | Error status -> status
+              | Ok (arts, _policy) ->
+                  let inputs = eval_inputs_of o in
+                  let cpu_mem =
+                    if o.pluc || has_inputs inputs then
+                      match Cabol_backend.Cli_eval.pluc_evaluate arts inputs with
+                      | Ok result ->
+                          Cabol_backend.Pluc_process.cost_line_of_output
+                            (Bytes.to_string result.stdout
+                             ^ Bytes.to_string result.stderr)
+                          |> Option.map (fun c ->
+                               (c.Cabol_backend.Pluc_process.cpu, c.mem))
+                      | Error _ -> None
+                    else None
                   in
-                  match Adabasic.select g ?validator:o.validator () with
-                  | Error ds ->
-                      print_diags ds;
-                      1
-                  | Ok v -> (
-                      match Basic_lower.lower_validator g v with
-                      | Error ds ->
-                          print_diags ds;
-                          1
-                      | Ok prog -> (
-                          let kvs =
-                            match o.sidecar with
-                            | None -> Ok o.params
-                            | Some p ->
-                                Result.map
-                                  (fun side -> side @ o.params)
-                                  (sidecar_values p)
-                          in
-                          match Result.bind kvs (param_values prog) with
-                          | Error m ->
-                              prerr_endline ("error: " ^ m);
-                              1
-                          | Ok values -> (
-                              let params =
-                                if values = [] then None else Some values
-                              in
-                              let cabol_checks =
-                                Adabasic.cabol_checks_for_level o.level
-                                  cabol_checks
-                              in
-                              match
-                                Cabol_backend.Cardano_ir_lower.compile
-                                  ?requested_optimization:o.level ?params
-                                  ?cabol_checks
-                                  (Cabol_backend.Backend_config.default ())
-                                  prog
-                              with
-                              | Error ds ->
-                                  print_diags ds;
-                                  1
-                              | Ok out -> (
-                                  List.iter
-                                    (fun d ->
-                                      prerr_endline (D.to_string d))
-                                    (List.filter
-                                       (fun (d : D.t) ->
-                                         d.D.severity = D.Warning)
-                                       out.Cabol_backend.Compile.diagnostics);
-                                  match
-                                    out.Cabol_backend.Compile.artifacts
-                                  with
-                                  | None ->
-                                      print_diags
-                                        out.Cabol_backend.Compile.diagnostics;
-                                      1
-                                  | Some a ->
-                                      let text =
-                                        a.Cabol_backend.Backend_artifacts.uplc_text
-                                      in
-                                      (match o.out with
-                                      | Some p ->
-                                          write_file p text;
-                                          if o.source_map then
-                                            Option.iter
-                                              (write_file (p ^ ".map"))
-                                              (Option.map
-                                                 (fun map_json ->
-                                                   CP.annotate_json map_json
-                                                     policy)
-                                                 a.Cabol_backend.Backend_artifacts.source_map_v3)
-                                      | None -> print_string text);
-                                      0))))))
+                  List.iter print_endline
+                    (match cpu_mem with
+                     | Some cpu_mem ->
+                         Cabol_backend.Cli_eval.cost_lines ~cpu_mem arts
+                     | None -> Cabol_backend.Cli_eval.cost_lines arts);
+                  0)
       | _ ->
           usage ();
           1))
@@ -419,6 +552,8 @@ let main () =
       0
   | _ :: "compile" :: rest -> cmd_compile rest
   | _ :: "check" :: rest -> cmd_check rest
+  | _ :: ("run" | "eval" as label) :: rest -> cmd_run ~label rest
+  | _ :: "cost" :: rest -> cmd_cost rest
   | _ :: cmd :: _ ->
       prerr_endline ("adabasic: unknown command " ^ cmd);
       usage ();

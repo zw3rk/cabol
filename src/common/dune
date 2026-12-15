@@ -26,7 +26,8 @@
   cip57
   cip171
   sha256
-  secure_os)
+  secure_os
+  cli_common)
  ; Select the installed C provider first, as required by Digestif's link order.
  (libraries digestif.c unix)
  (foreign_stubs

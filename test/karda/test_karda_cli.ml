@@ -99,8 +99,8 @@ let test_failures_are_clean _ =
   assert_bool "unreadable source" (code <> 0 && includes err "cannot read");
   let code, _, err = run_exe [ "compile"; cu005; "--map-output"; "/tmp/x.map" ] in
   assert_bool "--map-output needs -o" (code <> 0 && includes err "--map-output requires -o");
-  let code, _, err = run_exe [ "eval"; cu005 ] in
-  assert_bool "eval is retired" (code <> 0 && includes err "retired");
+  let code, out, _ = run_exe [ "eval"; "--datum"; "d87980"; always ] in
+  assert_bool "eval is the run alias" (code = 0 && includes out "Success");
   let code, _, err = run_exe [ "frobnicate" ] in
   assert_bool "unknown command" (code <> 0 && includes err "unknown command");
   let code, out, _ = run_exe [ "check"; cu005 ] in

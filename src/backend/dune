@@ -31,7 +31,8 @@
   residual_c01
   residual_list_rec
   source_map_v3_reader
-  flagship_envelope_core)
+  flagship_envelope_core
+  cli_eval)
  ; Seal the operation-parameterized cores in their public facade modules.
  (preprocessor_deps pluc_process_contained_core.ml publication_fs_core.ml
    purpose_gate_names.ml)

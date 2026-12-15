@@ -56,6 +56,10 @@ type opts = {
   lenient : bool;
   labels : bool;
   blueprint : bool;
+  datum : string option;
+  redeemer : string option;
+  context : string option;
+  pluc : bool;
 }
 
 let parse_opts args =
@@ -67,6 +71,24 @@ let parse_opts args =
     | "--lenient-lengths" :: rest -> go { o with lenient = true } rest
     | "--debug-labels" :: rest -> go { o with labels = true } rest
     | "--blueprint" :: rest -> go { o with blueprint = true } rest
+    | "--pluc" :: rest -> go { o with pluc = true } rest
+    | "--datum" :: v :: rest -> go { o with datum = Some v } rest
+    | "--redeemer" :: v :: rest -> go { o with redeemer = Some v } rest
+    | "--context" :: v :: rest -> go { o with context = Some v } rest
+    | f :: rest when String.starts_with ~prefix:"--datum=" f ->
+        go { o with datum = Some (String.sub f 8 (String.length f - 8)) } rest
+    | f :: rest when String.starts_with ~prefix:"--redeemer=" f ->
+        go { o with redeemer = Some (String.sub f 11 (String.length f - 11)) } rest
+    | f :: rest when String.starts_with ~prefix:"--context=" f ->
+        go { o with context = Some (String.sub f 10 (String.length f - 10)) } rest
+    | "--" :: rest ->
+        List.fold_left
+          (fun acc f ->
+            match acc with
+            | Ok o when o.file = None -> Ok { o with file = Some f }
+            | Ok _ -> Error "more than one input file"
+            | Error _ as e -> e)
+          (Ok o) rest
     | ("-o" | "--params") :: [] -> Error "missing argument for the last flag"
     | f :: _ when String.length f > 0 && f.[0] = '-' ->
         Error (Printf.sprintf "unknown flag %S" f)
@@ -74,7 +96,7 @@ let parse_opts args =
         if o.file <> None then Error "more than one input file"
         else go { o with file = Some f } rest
   in
-  go { file = None; out = None; source_map = false; params = None; lenient = false; labels = false; blueprint = false } args
+  go { file = None; out = None; source_map = false; params = None; lenient = false; labels = false; blueprint = false; datum = None; redeemer = None; context = None; pluc = false } args
 
 (** FAM-2 length policy ([--lenient-lengths]); independent of the
     run-time check classes below. *)
@@ -170,6 +192,12 @@ let cmd_check args =
   | Error status -> status
   | Ok (check_cli, args) -> (
   let _policy, _cabol_checks = resolve_check_policy check_cli in
+  match
+    Cabol_backend.Backend_config.parse_optimization_flags ~tool:"cardalog check"
+      ~legacy_values:[ "-o"; "--params"; "--datum"; "--redeemer"; "--context" ] args
+  with
+  | Error status -> status
+  | Ok (_requested_optimization, args) -> (
   match parse_opts args with
   | Error m -> prerr_endline ("cardalog check: " ^ m); 1
   | Ok { file = None; _ } -> prerr_endline "cardalog check: missing FILE"; 1
@@ -203,10 +231,65 @@ let cmd_check args =
                   in
                   Printf.printf "%s: ok (%s, %d predicate(s))\n" path purpose_s
                     (List.length an.Cabol_cardalog.Cardalog_check.preds);
-                  0))))
+                  0)))))
+
+(** Compile [path]/[source] to backend artifacts (shared by [compile],
+    [run]/[eval], and [cost]). *)
+let compile_to_artifacts ?requested_optimization ?(check_cli = CP.empty_cli)
+    o path source :
+    ((Cabol_backend.Backend_artifacts.t * CP.t * string list), int) result =
+  let policy, cabol_checks = resolve_check_policy check_cli in
+  match
+    Cabol_cardalog.Cardalog.ir_of_source ~check_policy:(lengths_policy o)
+      ~filename:path source
+  with
+  | Error ds ->
+      print_diagnostics ds;
+      Error 1
+  | Ok (an, _) -> (
+      let declared = Cabol_cardalog.Cardalog.declared_params an in
+      let params =
+        match o.params with
+        | None -> Ok None
+        | Some sidecar -> (
+            match read_file sidecar with
+            | Error m -> Error [ D.error ~code:"BE-PARAM-SIDECAR" ~message:m () ]
+            | Ok text -> (
+                match
+                  Cabol_backend.Apply_params.parse_and_bind ~declared
+                    ~path:sidecar ~text
+                with
+                | Error ds -> Error ds
+                | Ok bound ->
+                    Ok
+                      (Some
+                         (List.filter_map
+                            (fun
+                               (p : Cabol_backend.Backend_config.script_param) ->
+                              Option.map (fun d -> (p.sp_name, d)) p.sp_data)
+                            bound))))
+      in
+      match params with
+      | Error ds ->
+          print_diagnostics ds;
+          Error 1
+      | Ok params -> (
+          match
+            Cabol_cardalog.Cardalog.compile_source ?requested_optimization
+              ?params ?cabol_checks
+              ~check_policy:(lengths_policy o) ~debug_labels:o.labels
+              ~filename:path source
+          with
+          | Error ds ->
+              print_diagnostics ds;
+              Error 1
+          | Ok out -> (
+              print_diagnostics out.Cabol_backend.Compile.diagnostics;
+              match out.Cabol_backend.Compile.artifacts with
+              | None -> Error 1
+              | Some a -> Ok (a, policy, declared))))
 
 let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli) args =
-  let policy, cabol_checks = resolve_check_policy check_cli in
   match parse_opts args with
   | Error m -> prerr_endline ("cardalog compile: " ^ m); 1
   | Ok { file = None; _ } -> prerr_endline "cardalog compile: missing FILE"; 1
@@ -214,77 +297,122 @@ let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli) args =
       match read_file path with
       | Error m -> prerr_endline (Printf.sprintf "cardalog compile: cannot read %S: %s" path m); 1
       | Ok source -> (
-          match Cabol_cardalog.Cardalog.ir_of_source ~check_policy:(lengths_policy o) ~filename:path source with
-          | Error ds -> print_diagnostics ds; 1
-          | Ok (an, _) -> (
-              let declared = Cabol_cardalog.Cardalog.declared_params an in
-              let params =
-                match o.params with
-                | None -> Ok None
-                | Some sidecar -> (
-                    match read_file sidecar with
-                    | Error m -> Error [ D.error ~code:"BE-PARAM-SIDECAR" ~message:m () ]
-                    | Ok text -> (
-                        match
-                          Cabol_backend.Apply_params.parse_and_bind ~declared ~path:sidecar ~text
-                        with
-                        | Error ds -> Error ds
-                        | Ok bound ->
-                            Ok
-                              (Some
-                                 (List.filter_map
-                                    (fun (p : Cabol_backend.Backend_config.script_param) ->
-                                      Option.map (fun d -> (p.sp_name, d)) p.sp_data)
-                                    bound))))
+          match
+            compile_to_artifacts ?requested_optimization ~check_cli o path source
+          with
+          | Error status -> status
+          | Ok (a, policy, declared) ->
+              if declared <> [] && o.params = None then
+                prerr_endline
+                  (Printf.sprintf
+                     "cardalog compile: warning: BE-PARAM-AUDIT: parameter(s) %s have no sidecar value; the artifact is the curried audit form and is NOT deployable (SUB-PARAM-1)"
+                     (String.concat ", " declared));
+              let uplc = newline_terminated a.Cabol_backend.Backend_artifacts.uplc_text in
+              let result =
+                match o.out with
+                | None -> print_string uplc; Ok ()
+                | Some p -> (
+                    match write_file p uplc with
+                    | Error m -> Error m
+                    | Ok () ->
+                        if o.source_map then
+                          match a.Cabol_backend.Backend_artifacts.source_map_v3 with
+                          | Some sm ->
+                              write_file (p ^ ".map")
+                                (newline_terminated
+                                   (CP.annotate_json sm policy))
+                          | None -> Error "no source map was produced"
+                        else Ok ())
               in
-              match params with
-              | Error ds -> print_diagnostics ds; 1
-              | Ok params -> (
-                  match
-                    Cabol_cardalog.Cardalog.compile_source ?requested_optimization ?params
-                      ?cabol_checks
-                      ~check_policy:(lengths_policy o) ~debug_labels:o.labels ~filename:path source
-                  with
-                  | Error ds -> print_diagnostics ds; 1
-                  | Ok out -> (
-                      print_diagnostics out.Cabol_backend.Compile.diagnostics;
-                      match out.Cabol_backend.Compile.artifacts with
-                      | None -> 1
-                      | Some a ->
-                          if declared <> [] && o.params = None then
-                            prerr_endline
-                              (Printf.sprintf
-                                 "cardalog compile: warning: BE-PARAM-AUDIT: parameter(s) %s have no \
-                                  sidecar value; the artifact is the curried audit form and is NOT \
-                                  deployable (SUB-PARAM-1)"
-                                 (String.concat ", " declared));
-                          let uplc = newline_terminated a.Cabol_backend.Backend_artifacts.uplc_text in
-                          let result =
-                            match o.out with
-                            | None -> print_string uplc; Ok ()
-                            | Some p -> (
-                                match write_file p uplc with
-                                | Error m -> Error m
-                                | Ok () ->
-                                    if o.source_map then
-                                      match a.Cabol_backend.Backend_artifacts.source_map_v3 with
-                                      | Some sm ->
-                                          write_file (p ^ ".map")
-                                            (newline_terminated
-                                               (CP.annotate_json sm policy))
-                                      | None -> Error "no source map was produced"
-                                    else Ok ())
-                          in
-                          match result with
-                          | Ok () ->
-                              if o.blueprint then
-                                print_endline
-                                  (blueprint_json
-                                     ~title:(Filename.basename path) a policy);
-                              0
-                          | Error m ->
-                              prerr_endline ("cardalog compile: cannot write output: " ^ m);
-                              1)))))
+              match result with
+              | Ok () ->
+                  if o.blueprint then
+                    print_endline (blueprint_json ~title:(Filename.basename path) a policy);
+                  0
+              | Error m ->
+                  prerr_endline ("cardalog compile: cannot write output: " ^ m);
+                  1))
+
+let eval_inputs_of o =
+  let parse label = function
+    | None -> None
+    | Some s -> (
+        match Cabol_backend.Cli_eval.parse_data s with
+        | Ok d -> Some d
+        | Error msg ->
+            prerr_endline (Printf.sprintf "%s: %s" label msg);
+            exit 2)
+  in
+  {
+    Cabol_backend.Cli_eval.datum = parse "--datum" o.datum;
+    redeemer = parse "--redeemer" o.redeemer;
+    context = parse "--context" o.context;
+  }
+
+let has_inputs inputs =
+  inputs.Cabol_backend.Cli_eval.datum <> None
+  || inputs.redeemer <> None || inputs.context <> None
+
+let cmd_run ~label ?requested_optimization ~check_cli args =
+  match parse_opts args with
+  | Error m -> prerr_endline ("cardalog " ^ label ^ ": " ^ m); 1
+  | Ok { file = None; _ } -> prerr_endline ("cardalog " ^ label ^ ": missing FILE"); 1
+  | Ok ({ file = Some path; _ } as o) -> (
+      match read_file path with
+      | Error m -> prerr_endline (Printf.sprintf "cardalog %s: cannot read %S: %s" label path m); 1
+      | Ok source -> (
+          match compile_to_artifacts ?requested_optimization ~check_cli o path source with
+          | Error status -> status
+          | Ok (arts, _policy, _declared) ->
+              let inputs = eval_inputs_of o in
+              if o.pluc && has_inputs inputs then
+                match Cabol_backend.Cli_eval.pluc_evaluate arts inputs with
+                | Error msg -> prerr_endline msg; 1
+                | Ok result ->
+                    output_bytes stdout result.stdout;
+                    output_bytes stderr result.stderr;
+                    (match result.status with
+                     | Cabol_backend.Pluc_process.Exited 0 -> 0
+                     | Cabol_backend.Pluc_process.Exited _ -> 1
+                     | Cabol_backend.Pluc_process.Signaled _ -> 1)
+              else
+                let ev = Cabol_backend.Cli_eval.evaluate arts inputs in
+                Printf.printf "%s: %s\n" label
+                  (Cabol_backend.Eval_reference.string_of_outcome ev);
+                if Cabol_backend.Eval_reference.is_unit_success ev then 0
+                else if Cabol_backend.Eval_reference.is_unsupported ev then 3
+                else 1))
+
+let cmd_cost ?requested_optimization ~check_cli args =
+  match parse_opts args with
+  | Error m -> prerr_endline ("cardalog cost: " ^ m); 1
+  | Ok { file = None; _ } -> prerr_endline "cardalog cost: missing FILE"; 1
+  | Ok ({ file = Some path; _ } as o) -> (
+      match read_file path with
+      | Error m -> prerr_endline (Printf.sprintf "cardalog cost: cannot read %S: %s" path m); 1
+      | Ok source -> (
+          match compile_to_artifacts ?requested_optimization ~check_cli o path source with
+          | Error status -> status
+          | Ok (arts, _policy, _declared) ->
+              let inputs = eval_inputs_of o in
+              let cpu_mem =
+                if o.pluc || has_inputs inputs then
+                  match Cabol_backend.Cli_eval.pluc_evaluate arts inputs with
+                  | Ok result ->
+                      Cabol_backend.Pluc_process.cost_line_of_output
+                        (Bytes.to_string result.stdout
+                         ^ Bytes.to_string result.stderr)
+                      |> Option.map (fun c ->
+                           (c.Cabol_backend.Pluc_process.cpu, c.mem))
+                  | Error _ -> None
+                else None
+              in
+              List.iter print_endline
+                (match cpu_mem with
+                 | Some cpu_mem ->
+                     Cabol_backend.Cli_eval.cost_lines ~cpu_mem arts
+                 | None -> Cabol_backend.Cli_eval.cost_lines arts);
+              0))
 
 let midnight_claims ~filename ~source =
   Cabol_cardalog.Midnight_map_check.claims_source ~filename ~source
@@ -338,6 +466,40 @@ let main () =
       | Error status -> status
       | Ok (requested_optimization, rest) ->
           cmd_compile ?requested_optimization ~check_cli rest))
+  | _ :: ("run" | "eval" as label) :: rest -> (
+      match
+        CP.consume ~tool:("cardalog " ^ label)
+          ~value_options:[ "-o"; "--params"; "--datum"; "--redeemer"; "--context" ]
+          rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) -> (
+      match
+        Cabol_backend.Backend_config.parse_optimization_flags
+          ~tool:("cardalog " ^ label)
+          ~legacy_values:[ "-o"; "--params"; "--datum"; "--redeemer"; "--context" ]
+          rest
+      with
+      | Error status -> status
+      | Ok (requested_optimization, rest) ->
+          cmd_run ~label ?requested_optimization ~check_cli rest))
+  | _ :: "cost" :: rest -> (
+      match
+        CP.consume ~tool:"cardalog cost"
+          ~value_options:[ "-o"; "--params"; "--datum"; "--redeemer"; "--context" ]
+          rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) -> (
+      match
+        Cabol_backend.Backend_config.parse_optimization_flags
+          ~tool:"cardalog cost"
+          ~legacy_values:[ "-o"; "--params"; "--datum"; "--redeemer"; "--context" ]
+          rest
+      with
+      | Error status -> status
+      | Ok (requested_optimization, rest) ->
+          cmd_cost ?requested_optimization ~check_cli rest))
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "cardalog: unknown command %S" other);
       usage ();

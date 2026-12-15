@@ -702,9 +702,14 @@ type compile_args = {
   path : string;
   out : string option;
   map_output : string option;
+  source_map : bool;
   params : string option;
   lenient : bool;
   family_diagnostic : bool;
+  datum : string option;
+  redeemer : string option;
+  context : string option;
+  pluc : bool;
 }
 
 let parse_compile_args (args : string list) : (compile_args, string) result =
@@ -713,7 +718,8 @@ let parse_compile_args (args : string list) : (compile_args, string) result =
         match path with
         | Some path -> Ok { acc with path }
         | None -> Error "Usage: karda compile FILE [-o OUT.uplc]")
-    | ("-o" | "--map-output" | "--params") :: [] as l ->
+    | ("-o" | "--map-output" | "--params" | "--datum" | "--redeemer"
+      | "--context") :: [] as l ->
         Error ("karda compile: " ^ List.hd l ^ " requires an argument")
     | "-o" :: v :: rest ->
         if acc.out <> None then Error "karda compile: duplicate -o"
@@ -721,12 +727,28 @@ let parse_compile_args (args : string list) : (compile_args, string) result =
     | "--map-output" :: v :: rest ->
         if acc.map_output <> None then Error "karda compile: duplicate --map-output"
         else loop { acc with map_output = Some v } path rest
+    | "--source-map" :: rest -> loop { acc with source_map = true } path rest
     | "--params" :: v :: rest ->
         if acc.params <> None then Error "karda compile: duplicate --params"
         else loop { acc with params = Some v } path rest
+    | "--datum" :: v :: rest -> loop { acc with datum = Some v } path rest
+    | "--redeemer" :: v :: rest -> loop { acc with redeemer = Some v } path rest
+    | "--context" :: v :: rest -> loop { acc with context = Some v } path rest
+    | "--pluc" :: rest -> loop { acc with pluc = true } path rest
     | "--lenient-lengths" :: rest -> loop { acc with lenient = true } path rest
     | "--family-diagnostic" :: rest ->
         loop { acc with family_diagnostic = true } path rest
+    | f :: rest when String.starts_with ~prefix:"--datum=" f ->
+        loop { acc with datum = Some (String.sub f 8 (String.length f - 8)) } path rest
+    | f :: rest when String.starts_with ~prefix:"--redeemer=" f ->
+        loop { acc with redeemer = Some (String.sub f 11 (String.length f - 11)) } path rest
+    | f :: rest when String.starts_with ~prefix:"--context=" f ->
+        loop { acc with context = Some (String.sub f 10 (String.length f - 10)) } path rest
+    | "--" :: rest -> (
+        match rest, path with
+        | [ f ], None -> loop acc (Some f) []
+        | [], _ -> loop acc path []
+        | _, _ -> Error "karda compile: more than one input file")
     | flag :: _ when String.length flag > 1 && flag.[0] = '-' ->
         Error (Printf.sprintf "karda compile: unknown flag %S" flag)
     | file :: rest ->
@@ -734,20 +756,23 @@ let parse_compile_args (args : string list) : (compile_args, string) result =
         else loop acc (Some file) rest
   in
   loop
-    { path = ""; out = None; map_output = None; params = None;
-      lenient = false; family_diagnostic = false }
+    { path = ""; out = None; map_output = None; source_map = false; params = None;
+      lenient = false; family_diagnostic = false; datum = None;
+      redeemer = None; context = None; pluc = false }
     None args
 
 let report_diagnostics ~family_diagnostic diags =
   if family_diagnostic then emit_machine_diagnostic diags
   else print_diagnostics diags
 
-(** [karda compile FILE]: parse, check, lower, write UPLC (stdout or [-o]). *)
-let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli)
-    (a : compile_args) : int =
+(** Compile [a.path] to backend artifacts (shared by [compile],
+    [run]/[eval], and [cost]). *)
+let compile_to_artifacts ?requested_optimization ~check_cli
+    (a : compile_args) :
+    (Backend_artifacts.t * CP.t, int) result =
   let policy, cabol_checks = resolve_check_policy check_cli in
   match read_file a.path with
-  | Error message -> unreadable_file a.path message
+  | Error message -> Error (unreadable_file a.path message)
   | Ok src -> (
       match
         validate_optional_map_output_paths ~source:a.path ~uplc_output:a.out
@@ -755,116 +780,216 @@ let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli)
       with
       | Error message ->
           prerr_endline message;
-          1
-      | Ok () ->
-      let sidecar =
-        match a.params with
-        | None -> Ok None
-        | Some p -> (
-            match read_file p with
-            | Error message ->
-                prerr_endline
-                  (Printf.sprintf "karda compile: cannot read --params %S: %s" p
-                     message);
-                Error ()
-            | Ok text -> Ok (Some (p, text)))
-      in
-      match sidecar with
-      | Error () -> 1
-      | Ok params_sidecar -> (
-          let requested =
-            match requested_optimization with
-            | Some l -> l
-            | None -> Cabol_common.Optimization_level.O3
-          in
-          let check_policy =
-            if a.lenient then Cardano_ir.Lenient_lengths
-            else Cardano_ir.Strict_lengths
-          in
-          match
-            Karda.compile_source ~requested_optimization:requested
-              ?params_sidecar ?cabol_checks ~check_policy ~path:a.path src
-          with
-          | Error diags ->
-              report_diagnostics ~family_diagnostic:a.family_diagnostic diags;
-              1
-          | Ok out ->
-              if Diagnostic.has_error out.diagnostics then (
-                report_diagnostics ~family_diagnostic:a.family_diagnostic
-                  out.diagnostics;
-                1)
-              else
-                match out.artifacts with
-                | None ->
+          Error 1
+      | Ok () -> (
+          let sidecar =
+            match a.params with
+            | None -> Ok None
+            | Some p -> (
+                match read_file p with
+                | Error message ->
                     prerr_endline
-                      "karda: compile produced no artifacts without Error \
-                       diagnostics (internal)";
-                    print_diagnostics out.diagnostics;
-                    1
-                | Some art -> (
-                    Backend_config.warn_if_not_applied ~tool:"karda compile"
-                      ~requested:requested_optimization out.artifacts;
-                    let stamp () =
-                      Printf.printf "stamp=%s ok\n"
-                        (Backend_artifacts.cli_stamp_of_option art.residual_mode)
-                    in
-                    match (a.map_output, art.source_map_v3) with
-                    | Some _, None ->
+                      (Printf.sprintf "karda compile: cannot read --params %S: %s" p
+                         message);
+                    Error ()
+                | Ok text -> Ok (Some (p, text)))
+          in
+          match sidecar with
+          | Error () -> Error 1
+          | Ok params_sidecar -> (
+              let requested =
+                match requested_optimization with
+                | Some l -> l
+                | None -> Cabol_common.Optimization_level.O3
+              in
+              let check_policy =
+                if a.lenient then Cardano_ir.Lenient_lengths
+                else Cardano_ir.Strict_lengths
+              in
+              match
+                Karda.compile_source ~requested_optimization:requested
+                  ?params_sidecar ?cabol_checks ~check_policy ~path:a.path src
+              with
+              | Error diags ->
+                  report_diagnostics ~family_diagnostic:a.family_diagnostic diags;
+                  Error 1
+              | Ok out ->
+                  if Diagnostic.has_error out.diagnostics then (
+                    report_diagnostics ~family_diagnostic:a.family_diagnostic
+                      out.diagnostics;
+                    Error 1)
+                  else
+                    match out.artifacts with
+                    | None ->
                         prerr_endline
-                          "karda compile: --map-output requested but artifact has no source map";
-                        1
-                    | Some map_path, Some source_map -> (
-                        match a.out with
-                        | None ->
-                            prerr_endline "karda compile: --map-output requires -o";
-                            1
-                        | Some uplc_path -> (
-                            match
-                              write_compile_outputs ~uplc_path ~map_path
-                                ~uplc_text:art.uplc_text
-                                ~source_map:(CP.annotate_json source_map policy)
-                            with
-                            | Error message ->
-                                prerr_endline message;
-                                1
-                            | Ok () ->
-                                stamp ();
-                                print_diagnostics out.diagnostics;
-                                0))
-                    | None, _ ->
-                        write_uplc ~path_opt:a.out art.uplc_text;
-                        stamp ();
+                          "karda: compile produced no artifacts without Error diagnostics (internal)";
                         print_diagnostics out.diagnostics;
-                        0)))
+                        Error 1
+                    | Some art ->
+                        print_diagnostics out.diagnostics;
+                        Ok (art, policy))))
+
+(** [karda compile FILE]: parse, check, lower, write UPLC (stdout or [-o]). *)
+let cmd_compile ?requested_optimization ?(check_cli = CP.empty_cli)
+    (a : compile_args) : int =
+  match compile_to_artifacts ?requested_optimization ~check_cli a with
+  | Error status -> status
+  | Ok (art, policy) -> (
+      Backend_config.warn_if_not_applied ~tool:"karda compile"
+        ~requested:requested_optimization (Some art);
+      let map_output =
+        match (a.map_output, a.source_map, a.out) with
+        | Some m, _, _ -> Some m
+        | None, true, Some o -> Some (o ^ ".map")
+        | None, _, _ -> None
+      in
+      let stamp () =
+        Printf.printf "stamp=%s ok\n"
+          (Backend_artifacts.cli_stamp_of_option art.residual_mode)
+      in
+      if a.source_map && a.map_output = None && a.out = None then (
+        prerr_endline
+          "karda compile: --source-map requires -o OUT.uplc (or --map-output MAP)";
+        1)
+      else
+      match (map_output, art.source_map_v3) with
+      | Some _, None ->
+          prerr_endline
+            "karda compile: --map-output requested but artifact has no source map";
+          1
+      | Some map_path, Some source_map -> (
+          match a.out with
+          | None ->
+              prerr_endline "karda compile: --map-output requires -o";
+              1
+          | Some uplc_path -> (
+              match
+                write_compile_outputs ~uplc_path ~map_path
+                  ~uplc_text:art.uplc_text
+                  ~source_map:(CP.annotate_json source_map policy)
+              with
+              | Error message ->
+                  prerr_endline message;
+                  1
+              | Ok () ->
+                  stamp ();
+                  0))
+      | None, _ ->
+          write_uplc ~path_opt:a.out art.uplc_text;
+          stamp ();
+          0)
+
+let eval_inputs_of (a : compile_args) =
+  let parse label = function
+    | None -> None
+    | Some s -> (
+        match Cabol_backend.Cli_eval.parse_data s with
+        | Ok d -> Some d
+        | Error msg ->
+            prerr_endline (Printf.sprintf "%s: %s" label msg);
+            exit 2)
+  in
+  {
+    Cabol_backend.Cli_eval.datum = parse "--datum" a.datum;
+    redeemer = parse "--redeemer" a.redeemer;
+    context = parse "--context" a.context;
+  }
+
+let has_inputs inputs =
+  inputs.Cabol_backend.Cli_eval.datum <> None
+  || inputs.redeemer <> None || inputs.context <> None
+
+let cmd_run ~label ?requested_optimization ~check_cli args =
+  match parse_compile_args args with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok a -> (
+      match compile_to_artifacts ?requested_optimization ~check_cli a with
+      | Error status -> status
+      | Ok (arts, _policy) ->
+          let inputs = eval_inputs_of a in
+          if a.pluc && has_inputs inputs then
+            match Cabol_backend.Cli_eval.pluc_evaluate arts inputs with
+            | Error msg ->
+                prerr_endline msg;
+                1
+            | Ok result ->
+                output_bytes stdout result.stdout;
+                output_bytes stderr result.stderr;
+                (match result.status with
+                 | Pluc_process.Exited 0 -> 0
+                 | Pluc_process.Exited _ -> 1
+                 | Pluc_process.Signaled _ -> 1)
+          else
+            let ev = Cabol_backend.Cli_eval.evaluate arts inputs in
+            Printf.printf "%s: %s\n" label
+              (Cabol_backend.Eval_reference.string_of_outcome ev);
+            if Cabol_backend.Eval_reference.is_unit_success ev then 0
+            else if Cabol_backend.Eval_reference.is_unsupported ev then 3
+            else 1)
+
+let cmd_cost ?requested_optimization ~check_cli args =
+  match parse_compile_args args with
+  | Error msg ->
+      prerr_endline msg;
+      1
+  | Ok a -> (
+      match compile_to_artifacts ?requested_optimization ~check_cli a with
+      | Error status -> status
+      | Ok (arts, _policy) ->
+          let inputs = eval_inputs_of a in
+          let cpu_mem =
+            if a.pluc || has_inputs inputs then
+              match Cabol_backend.Cli_eval.pluc_evaluate arts inputs with
+              | Ok result ->
+                  Pluc_process.cost_line_of_output
+                    (Bytes.to_string result.stdout
+                     ^ Bytes.to_string result.stderr)
+                  |> Option.map (fun c -> (c.Pluc_process.cpu, c.mem))
+              | Error _ -> None
+            else None
+          in
+          List.iter print_endline
+            (match cpu_mem with
+             | Some cpu_mem ->
+                 Cabol_backend.Cli_eval.cost_lines ~cpu_mem arts
+             | None -> Cabol_backend.Cli_eval.cost_lines arts);
+          0)
 
 (** [karda check FILE]: parse + check; diagnostics only (no UPLC emit).
     Accepts the same [--unchecked]/[--checked] flags as [compile]
-    (reported here; the check itself is policy-independent). *)
+    (reported here; the check itself is policy-independent). Flags may
+    precede or follow FILE. *)
 let cmd_check args : int =
   match CP.consume ~tool:"karda check" ~value_options:[] args with
   | Error status -> status
   | Ok (check_cli, args) ->
       let _policy, _cabol_checks = resolve_check_policy check_cli in
-      let family_diagnostic = List.mem "--family-diagnostic" args in
-      let paths =
-        List.filter (fun a -> not (String.equal a "--family-diagnostic")) args
-      in
-      (match paths with
-      | [ path ] -> (
-          match read_file path with
-          | Error message -> unreadable_file path message
-          | Ok src ->
-              let diags = Karda.check_source ~path src in
-              if Diagnostic.has_error diags then (
-                report_diagnostics ~family_diagnostic diags;
-                1)
-              else (
-                print_diagnostics diags;
-                print_endline "ok";
-                0))
-      | _ ->
-          prerr_endline "Usage: karda check FILE";
-          1)
+      match Cabol_common.Cli_common.partition ~value_options:[ "-O" ] args with
+      | Error msg ->
+          prerr_endline msg;
+          1
+      | Ok p -> (
+          let family_diagnostic =
+            Cabol_common.Cli_common.opt_present "--family-diagnostic" p
+          in
+          match Cabol_common.Cli_common.single_file p with
+          | Error _ ->
+              prerr_endline "Usage: karda check FILE";
+              1
+          | Ok path -> (
+              match read_file path with
+              | Error message -> unreadable_file path message
+              | Ok src ->
+                  let diags = Karda.check_source ~path src in
+                  if Diagnostic.has_error diags then (
+                    report_diagnostics ~family_diagnostic diags;
+                    1)
+                  else (
+                    print_diagnostics diags;
+                    print_endline "ok";
+                    0)))
 
 let run_midnight_cli args =
   Cabol_midnight_frontend.Frontend_cli.run
@@ -932,7 +1057,35 @@ let main () =
                 1
             | Ok args -> cmd_compile ?requested_optimization ~check_cli args)))
   | _ :: "check" :: rest -> cmd_check rest
-  | _ :: (("eval" | "cost" | "plan" | "audit-normalize") as c) :: _ -> retired c
+  | _ :: (("run" | "eval") as label) :: rest -> (
+      match
+        CP.consume ~tool:("karda " ^ label)
+          ~value_options:["-o"; "--map-output"; "--params"; "--datum"; "--redeemer"; "--context"] rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) -> (
+      match
+        Backend_config.parse_optimization_flags ~tool:("karda " ^ label)
+          ~legacy_values:["-o"; "--map-output"; "--params"; "--datum"; "--redeemer"; "--context"] rest
+      with
+      | Error status -> status
+      | Ok (requested_optimization, rest) ->
+          cmd_run ~label ?requested_optimization ~check_cli rest))
+  | _ :: "cost" :: rest -> (
+      match
+        CP.consume ~tool:"karda cost"
+          ~value_options:["-o"; "--map-output"; "--params"; "--datum"; "--redeemer"; "--context"] rest
+      with
+      | Error status -> status
+      | Ok (check_cli, rest) -> (
+      match
+        Backend_config.parse_optimization_flags ~tool:"karda cost"
+          ~legacy_values:["-o"; "--map-output"; "--params"; "--datum"; "--redeemer"; "--context"] rest
+      with
+      | Error status -> status
+      | Ok (requested_optimization, rest) ->
+          cmd_cost ?requested_optimization ~check_cli rest))
+  | _ :: (("plan" | "audit-normalize") as c) :: _ -> retired c
   | _ :: other :: _ ->
       prerr_endline (Printf.sprintf "karda: unknown command %S" other);
       usage ();
