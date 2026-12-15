@@ -1,8 +1,8 @@
 diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
-index ddbaa30..a2222b0 100644
+index ddbaa30..986b6f0 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1661 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1685 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -582,21 +582,34 @@ index ddbaa30..a2222b0 100644
 +    return .next remaining state
 +  return .done (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) step (mkNatLit remaining))
 +
-+-- The Case step is already charged. A cons handler normally starts with
-+-- two lambdas, each taking one Eval and one Return transition. Only skip
-+-- those transitions when their complete input frames are present.
-+def cabolListContinuation (remaining : Nat) (entry : Expr) : TermElabM Expr := do
-+  let mut state ← whnf entry
-+  let mut fuel := remaining
-+  for _ in [:2] do
-+    if fuel < 2 || !cabolIsHead state ``CekMachine.State.Eval then break
-+    let .cons frame _ ← cabolListViewOf (← cabolArg! state 0) | break
-+    if !cabolIsHead frame ``CekMachine.Frame.LeftApplicationToValue ||
-+        !cabolIsHead (← cabolArg! state 2) ``UPLC.Term.Term.Lam then break
-+    let advance := mkApp (Lean.mkConst ``cabolCaseStep)
-+    state ← whnf (advance (advance state))
-+    fuel := fuel - 2
-+  return mkApp2 (Lean.mkConst ``cabolRunStepsDefault) state (mkNatLit fuel)
++-- Case itself was charged by cabolRunReturn. Select only the state here.
++-- The common runSteps call charges both lambda applications on cons and
++-- uses exactly the same starting fuel for nil, malformed and short runs.
++def cabolListHandlerState (stack : CekMachine.Stack) (env : CekValue.Environment)
++    (branches : List UPLC.Term.Term) (xs : UPLC.Term.Const) : CekMachine.State :=
++  let cons := fun (h t : UPLC.Term.Const) =>
++    match branches with
++    | [body] | [body, _] =>
++        .Eval (.LeftApplicationToValue (.VCon h) ::
++               .LeftApplicationToValue (.VCon t) :: stack) env body
++    | _ => .Error
++  match xs with
++  | .ConstDataList (x :: tl) => cons (.Data x) (.ConstDataList tl)
++  | .ConstPairDataList (x :: tl) => cons (.PairData x) (.ConstPairDataList tl)
++  | .ConstList (x :: tl) => cons x (.ConstList tl)
++  | .ConstDataList [] | .ConstPairDataList [] | .ConstList [] =>
++    match branches with
++    | [_, body] => .Eval stack env body
++    | _ => .Error
++  | _ => .Error
++
++-- Keep the PV11 decoder as the sole authority on canonical Values.
++-- Only a successful decode can supply the symbolic value to the continuation.
++def cabolValueCaseState (d : PlutusCore.Data.Data)
++    (k : PlutusCore.Value.Value → CekMachine.State) : CekMachine.State :=
++  match PlutusCore.Value.unValueData d with
++  | .ok value => k value
++  | .error _ => .Error
 +
 +mutual
 +partial def cabolRunCekStep (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do
@@ -858,18 +871,17 @@ index ddbaa30..a2222b0 100644
 +  if let some (ty, wrap, split) := listKind? then
 +    let xs ← cabolArg! c 0
 +    if let .unknown _ ← cabolListViewOf xs then
-+      -- Re-entering a site with both symbolic branches can grow
-+      -- exponentially. Split the spine, but at a repeated site residualize
-+      -- both actual branch entries instead of interpreting another lap.
-+      -- A hash collision can only shorten specialization.
++      -- Keep one copy of the environment, stack and remaining budget at
++      -- recursive visits. A hash collision only shortens specialization.
 +      let key := Name.num `cabol.activeListCase (hash branches).toNat
-+      let repeated := (← getOptions).getBool key false
++      if (← getOptions).getBool key false then
++        let entry := mkApp4 (Lean.mkConst ``cabolListHandlerState) stack env branches c
++        return .done (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) entry (mkNatLit remaining))
 +      return ← withOptions (fun opts => opts.setBool key true) do
 +        let run := fun ys => do
 +          let sigma := cabolMkStateReturn (cabolMkStackCons frame stack) (cabolMkVCon (wrap ys))
 +          let entry := mkApp (Lean.mkConst ``cabolCaseStep) sigma
-+          if repeated then cabolListContinuation remaining entry
-+          else cabolRunCek remaining entry
++          cabolRunCek remaining entry
 +        let onNil ← run (cabolMkListNil ty)
 +        let onCons ← Meta.withLocalDeclD `hd ty fun hd =>
 +          Meta.withLocalDeclD `tl (cabolMkListType ty) fun tl => do
@@ -887,8 +899,20 @@ index ddbaa30..a2222b0 100644
 +      cabolEvalBuiltinArgsAndRun remaining stack b args
 +
 +partial def cabolEvalBuiltinArgsAndRun (remaining : Nat) (stack b : Expr) (args : Array Expr) : TermElabM cabolCekAction := do
-+  if cabolIsHead b ``UPLC.Term.BuiltinFun.UnValueData ||
-+     cabolIsHead b ``UPLC.Term.BuiltinFun.LookupCoin ||
++  if cabolIsHead b ``UPLC.Term.BuiltinFun.UnValueData && args.size == 1 then
++    let some d ← cabolConstDataOfValue? args[0]! | do
++      -- A symbolic outer constructor may still reduce to Data.
++      let vs := args.foldr cabolMkValueListCons cabolMkValueListNil
++      return ← cabolResumeStep remaining (mkApp3 (Lean.mkConst ``cabolBuiltinStep) stack b vs)
++    let resume := fun v => cabolMkStateReturn stack
++      (cabolMkVCon (mkApp (Lean.mkConst ``UPLC.Term.Const.Value) v))
++    let decoded ← whnf (mkApp (Lean.mkConst ``PlutusCore.Value.unValueData) d)
++    if cabolIsHead decoded ``Except.error then return .done cabolMkStateError
++    if cabolIsHead decoded ``Except.ok then return .next remaining (resume decoded.appArg!)
++    let k ← Meta.withLocalDeclD `value (Lean.mkConst ``PlutusCore.Value.Value) fun v => do
++      mkLambdaFVars #[v] (← cabolRunCek remaining (resume v))
++    return .done (mkApp2 (Lean.mkConst ``cabolValueCaseState) d k)
++  if cabolIsHead b ``UPLC.Term.BuiltinFun.LookupCoin ||
 +     cabolIsHead b ``UPLC.Term.BuiltinFun.LengthOfByteString ||
 +     cabolIsHead b ``UPLC.Term.BuiltinFun.DropList then
 +    let vs := args.foldr cabolMkValueListCons cabolMkValueListNil
@@ -1664,11 +1688,11 @@ index ddbaa30..a2222b0 100644
 +def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
 +  cabolOptimizePrepSpecialized stx plutusScript totalFuel
 +
-@@ -40 +1701,2 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -40 +1725,2 @@ def preprocessImp : CommandElab := fun stx => do
 -        let (e, _) ← Optimize.main app|>.run default
 +        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
 +        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
-@@ -144,10 +1806 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -144,10 +1830 @@ def preprocessImp : CommandElab := fun stx => do
 -      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
 -      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
 -      let cekExec := Lean.mkConst ``cekExecuteProgram

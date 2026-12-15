@@ -387,6 +387,8 @@ def recursiveInput (xs : List Data) : List PlutusCore.UPLC.Term.Term := [.Const 
 run_meta do
   let some body := (← getConstInfo ``recursiveSpine.prop).value? | throwError "missing loop body"
   let names := body.getUsedConstants
+  unless names.contains ``PlutusCore.UPLC.PreProcess.cabolListHandlerState do
+    throwError "repeated site did not share its handler"
   unless names.contains ``PlutusCore.UPLC.PreProcess.cabolRunStepsDefault do
     throwError "missing unbounded-tail continuation"
   if names.contains ``PlutusCore.UPLC.PreProcess.cabolCaseStep ||
@@ -400,5 +402,67 @@ theorem recursive_spine_eq (xs : List Data) :
   cases xs with
   | nil => exact ⟨rfl, rfl⟩
   | cons _ tl => cases tl <;> exact ⟨rfl, rfl⟩
+
+-- Check the shared dispatch independently of the loop body. These equations
+-- include invalid branch counts, partial fuel and arbitrary surrounding frames.
+open PlutusCore.UPLC.PreProcess
+
+private def sameEntry (s : Stack) (env : PlutusCore.UPLC.CekValue.Environment)
+    (bs : List PlutusCore.UPLC.Term.Term) (c : Const) : Prop :=
+  cabolListHandlerState s env bs c =
+    step default (.Return (.CaseScrutinee bs env :: s) (.VCon c))
+
+theorem list_entry_eq (s : Stack) (env : PlutusCore.UPLC.CekValue.Environment)
+    (bs : List PlutusCore.UPLC.Term.Term)
+    (ds : List Data) (ps : List (Data × Data)) (cs : List Const) :
+    sameEntry s env bs (.ConstDataList ds) ∧
+    sameEntry s env bs (.ConstPairDataList ps) ∧
+    sameEntry s env bs (.ConstList cs) := by
+  rcases bs with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩ <;>
+    exact ⟨by cases ds <;> rfl, by cases ps <;> rfl, by cases cs <;> rfl⟩
+
+-- Only .ok supplies a binder. In particular no Value validity or bounds
+-- hypothesis is assumed, including for the malformed cases.
+theorem value_case_eq (s : Stack) (d : Data) (fuel : Nat) :
+    cabolValueCaseState d (fun v => runSteps default (.Return s (.VCon (.Value v))) fuel) =
+    runSteps default (evalBuiltin default s .UnValueData [.VCon (.Data d)]) fuel := by
+  simp only [cabolValueCaseState, evalBuiltin,
+    PlutusCore.UPLC.BuiltinFunctions.Evaluate.evaluateBuiltinFunction]
+  cases h : PlutusCore.Value.unValueData d <;> cases fuel <;> rfl
+
+#import_uplc valueLookup PlutusV3 textual "artifacts/prep_cek_symbolic/value-lookup.uplc"
+
+def valueInput (d : Data) : List PlutusCore.UPLC.Term.Term := [.Const (.Data d)]
+#prep_uplc valueLookupApplied valueLookup valueInput 64
+
+run_meta do
+  let some e := (← getConstInfo ``valueLookupApplied.prop).value? | throwError "missing lookup"
+  let names := e.getUsedConstants
+  unless names.contains ``cabolValueCaseState do
+    throwError "symbolic Value decoder was lost"
+  if names.contains ``cabolBuiltinStep || names.contains ``cabolRunStepsDefault then
+    throwError "lookup left an unevaluated machine continuation"
+
+private def lookupAgrees (d : Data) : Prop :=
+  valueLookupApplied.prop d = PrepCekDifferential.directRunSteps valueLookup (valueInput d) 64
+
+set_option maxHeartbeats 4000000 in
+example : lookupAgrees (.Map []) ∧ lookupAgrees (.I 0) ∧
+    lookupAgrees (.Map [(.B "a", .Map [(.B "b", .I 7)])]) ∧
+    lookupAgrees (.Map [(.B "a", .Map [(.B "b", .I 0)])]) ∧
+    lookupAgrees (.Map [(.B "a", .Map [(.B "b", .I 7), (.B "b", .I 8)])]) := by
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+-- Distinct keys detect argument reversal. Neither a duplicate key nor
+-- a zero quantity may reach the successful lookup continuation.
+private noncomputable def lookupResult (tokens : List (Data × Data)) : Option Int :=
+  match valueLookupApplied.prop (.Map [(.B "a", .Map tokens)]) with
+  | .Halt (.VCon (.Integer n)) => some n
+  | _ => none
+
+example : lookupResult [(.B "b", .I 7)] = some 7 := by rfl
+example : lookupResult [(.B "c", .I 7)] = some 0 := by rfl
+example : lookupResult [(.B "b", .I 0)] = none := by rfl
+example : lookupResult [(.B "b", .I 7), (.B "b", .I 8)] = none := by rfl
 
 end CabolBlaster.PrepCekSymbolicData
