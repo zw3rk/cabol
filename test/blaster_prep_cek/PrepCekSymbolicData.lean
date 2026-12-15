@@ -315,4 +315,48 @@ theorem cell_symbolic_boundary_is_exact :
       (symbolicConstrInput (.multipleTwo (.I 1) (.I 2))) 31) := by
   native_decide
 
+-- A symbolic integer selects either a two-branch or a cons-only list
+-- eliminator. Checking both the head and tail catches swapped spine frames.
+#import_uplc programCaseSpine PlutusV3 textual "artifacts/prep_cek_symbolic/case-spine.uplc"
+
+def dataSpine (i : Int) (xs : List Data) : List PlutusCore.UPLC.Term.Term :=
+  [.Const (.Integer i), .Const (.ConstDataList xs)]
+
+def pairSpine (i : Int) (xs : List (Data × Data)) : List PlutusCore.UPLC.Term.Term :=
+  [.Const (.Integer i), .Const (.ConstPairDataList xs)]
+
+def constSpine (i : Int) (xs : List Const) : List PlutusCore.UPLC.Term.Term :=
+  [.Const (.Integer i), .Const (.ConstList xs)]
+
+#prep_uplc appliedDataSpine programCaseSpine dataSpine 64
+#prep_uplc appliedPairSpine programCaseSpine pairSpine 64
+#prep_uplc appliedConstSpine programCaseSpine constSpine 64
+
+-- Check the residual too. A full fallback to runSteps can agree on every
+-- concrete input but make the symbolic problem intractable.
+run_meta do
+  for n in [``appliedDataSpine.prop, ``appliedPairSpine.prop, ``appliedConstSpine.prop] do
+    let some value := (← getConstInfo n).value? | throwError "missing {n}"
+    for k in [``PlutusCore.UPLC.PreProcess.cabolRunStepsDefault,
+              ``PlutusCore.UPLC.PreProcess.cabolCaseStep, ``runSteps,
+              ``Frame.CaseScrutinee] do
+      if value.getUsedConstants.contains k then throwError "{n} retained {k}"
+
+theorem data_spine_eq (xs : List Data) :
+    appliedDataSpine.prop 0 xs = PrepCekDifferential.directRunSteps programCaseSpine (dataSpine 0 xs) 64 ∧
+    appliedDataSpine.prop 1 xs = PrepCekDifferential.directRunSteps programCaseSpine (dataSpine 1 xs) 64 ∧
+    appliedDataSpine.prop (-1) xs = PrepCekDifferential.directRunSteps programCaseSpine (dataSpine (-1) xs) 64 ∧
+    appliedDataSpine.prop 2 xs = PrepCekDifferential.directRunSteps programCaseSpine (dataSpine 2 xs) 64 := by
+  cases xs <;> exact ⟨rfl, rfl, rfl, rfl⟩
+
+theorem pair_spine_eq (xs : List (Data × Data)) :
+    appliedPairSpine.prop 0 xs = PrepCekDifferential.directRunSteps programCaseSpine (pairSpine 0 xs) 64 ∧
+    appliedPairSpine.prop 1 xs = PrepCekDifferential.directRunSteps programCaseSpine (pairSpine 1 xs) 64 := by
+  cases xs <;> exact ⟨rfl, rfl⟩
+
+theorem const_spine_eq (xs : List Const) :
+    appliedConstSpine.prop 0 xs = PrepCekDifferential.directRunSteps programCaseSpine (constSpine 0 xs) 64 ∧
+    appliedConstSpine.prop 1 xs = PrepCekDifferential.directRunSteps programCaseSpine (constSpine 1 xs) 64 := by
+  cases xs <;> exact ⟨rfl, rfl⟩
+
 end CabolBlaster.PrepCekSymbolicData

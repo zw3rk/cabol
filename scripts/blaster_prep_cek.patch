@@ -2,7 +2,7 @@ diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
 index ddbaa30..ebe6ed2 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1604 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1642 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -819,6 +819,44 @@ index ddbaa30..ebe6ed2 100644
 +    if (cabolBoolLit? b).isNone then
 +      let branch := fun (v : Bool) => resume (mkApp (Lean.mkConst ``UPLC.Term.Const.Bool) (toExpr v))
 +      return .branch b (← branch true) (← branch false)
++  -- The reference step can dispatch concrete tags and list spines. A
++  -- symbolic tag has only finitely many successful outcomes. Interpret each
++  -- branch with the *original* environment, stack and already-debited fuel.
++  if cabolIsHead c ``UPLC.Term.Const.Integer then
++    let i ← cabolArg! c 0
++    if (← Lean.Meta.getIntValue? i).isNone then
++      let arr ← cabolBranchesArray branches
++      let mut result := cabolCekAction.done cabolMkStateError
++      for idx in [:arr.size] do
++        let test := mkApp2 (Lean.mkConst ``PlutusCore.Integer.equalsInteger) i (toExpr (Int.ofNat idx))
++        result := .branch test (.next remaining (cabolMkStateEval stack env arr[idx]!)) result
++      return result
++  let listKind? :=
++    if cabolIsHead c ``UPLC.Term.Const.ConstDataList then
++      some (Lean.mkConst ``PlutusCore.Data.Data, cabolMkConstDataList, cabolMkDataListCaseState)
++    else if cabolIsHead c ``UPLC.Term.Const.ConstPairDataList then
++      some (cabolDataPairType, cabolMkConstPairDataList, cabolMkPairDataListCaseState)
++    else if cabolIsHead c ``UPLC.Term.Const.ConstList then
++      some (Lean.mkConst ``UPLC.Term.Const, cabolMkConstList, cabolMkConstListCaseState)
++    else none
++  if let some (ty, wrap, split) := listKind? then
++    let xs ← cabolArg! c 0
++    if let .unknown _ ← cabolListViewOf xs then
++      -- Specialize a symbolic list Case once per site along a path. A
++      -- recursive visit must keep the exact reference continuation. The
++      -- hash is only a work limiter; a collision merely skips specialization.
++      let key := Name.num `cabol.activeListCase (hash branches).toNat
++      if !(← getOptions).getBool key false then
++        return ← withOptions (fun opts => opts.setBool key true) do
++          let run := fun ys => do
++            let sigma := cabolMkStateReturn (cabolMkStackCons frame stack) (cabolMkVCon (wrap ys))
++            cabolRunCek remaining (mkApp (Lean.mkConst ``cabolCaseStep) sigma)
++          let onNil ← run (cabolMkListNil ty)
++          let onCons ← Meta.withLocalDeclD `hd ty fun hd =>
++            Meta.withLocalDeclD `tl (cabolMkListType ty) fun tl => do
++              let body ← run (cabolMkListCons ty hd tl)
++              mkLambdaFVars #[hd, tl] body
++          return .done (split xs onCons onNil)
 +  resume c
 +
 +partial def cabolEvalBuiltinAndRun (remaining : Nat) (stack b values : Expr) : TermElabM cabolCekAction := do
@@ -1607,11 +1645,11 @@ index ddbaa30..ebe6ed2 100644
 +def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
 +  cabolOptimizePrepSpecialized stx plutusScript totalFuel
 +
-@@ -40 +1644,2 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -40 +1682,2 @@ def preprocessImp : CommandElab := fun stx => do
 -        let (e, _) ← Optimize.main app|>.run default
 +        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
 +        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
-@@ -144,10 +1749 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -144,10 +1787 @@ def preprocessImp : CommandElab := fun stx => do
 -      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
 -      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
 -      let cekExec := Lean.mkConst ``cekExecuteProgram
