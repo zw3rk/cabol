@@ -4,7 +4,7 @@
 Runs the 24 campaign rows — 17 direct fixtures via their per-fixture Make
 targets and 7 refinement fixtures via the UniversalLift rebuild path plus
 the product theorem — under one resumable JSON ledger
-(`lode/critical-review/blaster-completion-2026-09-30/ledger.json`,
+(`lode/blaster/ledger.json`,
 interfaces-freeze.md v1.1 §5), with immutable per-attempt evidence
 directories, committed per-row timeout profiles
 (`test/blaster_prep_cek/ctf-matrix.tsv`, §6), and retention of every
@@ -16,7 +16,7 @@ Law this driver implements (WO-F required behavior):
   2. One ledger per campaign; every attempt appends the frozen §5 attempt
      record `{n, startedAt, command, profile, capSeconds, exitCode,
      outcome, logPath, receiptPath}`; writes are atomic (tmp + rename).
-  3. Immutable attempts: `test/blaster_evidence/campaign-2026-09-30/<fid>/
+  3. Immutable attempts: `test/blaster_evidence/campaign-v03/<fid>/
      attempt-<n>/` is created once and never rewritten; the bounded log is
      COPIED into the attempt dir BEFORE the receipt writer is invoked with
      `--log` pointing at that copy (§5 retention ordering), so receipts
@@ -78,9 +78,8 @@ REPO = Path(
     os.environ.get("CABOL_BLASTER_REPO_ROOT", Path(__file__).resolve().parent.parent)
 ).resolve()
 
-DOSSIER_REL = Path("lode/critical-review/blaster-completion-2026-09-30")
-LEDGER_REL = DOSSIER_REL / "ledger.json"
-CAMPAIGN_ROOT_REL = Path("test/blaster_evidence/campaign-2026-09-30")
+LEDGER_REL = Path("lode/blaster/ledger.json")
+CAMPAIGN_ROOT_REL = Path("test/blaster_evidence/campaign-v03")
 TSV_REL = Path("test/blaster_prep_cek/ctf-matrix.tsv")
 POLICY_REL = Path("scripts/blaster_axiom_policy.json")
 POLICY_VERSION = "cabol.blaster.axiom-policy/v2"
@@ -778,7 +777,7 @@ class CampaignDriver:
             "--wall-clock-seconds",
             f"{wall:.3f}",
             "--note",
-            f"campaign-2026-09-30 attempt {attempt_number}",
+            f"campaign-v03 attempt {attempt_number}",
         ]
         if axiom_rel is not None:
             command += [

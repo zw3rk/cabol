@@ -1,0 +1,270 @@
+{
+  "campaign": "campaign-v03",
+  "proofRevision": null,
+  "rows": [
+    {
+      "row": "ctf-01-sell-nft",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "ctf-02-vesting",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "ctf-03-multisig-treasury",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "ctf-04-tipjar",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "ctf-05-purchase-offer",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "ctf-06-tipjar-v2",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "ctf-07-multisig-treasury-v2",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "ctf-08-lending",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "ctf-09-multisig-treasury-v3",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "ctf-10-king-of-cardano",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-00-core-invariant",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-02-mutual-exclusion",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-03-increase-balance",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-06-free-mint",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-11-cheques",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-12-free-pass",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-13-almost-there",
+      "path": "direct",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-01-deposit",
+      "path": "refinement",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-04-lifecycle",
+      "path": "refinement",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-05-misconfiguration",
+      "path": "refinement",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-07-no-mint-no-problem",
+      "path": "refinement",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-08-self-collision",
+      "path": "refinement",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-09-twin-bank",
+      "path": "refinement",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    },
+    {
+      "row": "bank-10-transfer",
+      "path": "refinement",
+      "status": "open",
+      "baseRevision": null,
+      "attempts": [],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": []
+    }
+  ]
+}

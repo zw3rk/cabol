@@ -113,9 +113,8 @@ BANK_NUM = {
 POLICY_VERSION = "cabol.blaster.axiom-policy/v2"
 AXIOM_DIGEST = "a" * 64
 
-DOSSIER_REL = Path("lode/critical-review/blaster-completion-2026-09-30")
-LEDGER_REL = DOSSIER_REL / "ledger.json"
-CAMPAIGN_ROOT_REL = Path("test/blaster_evidence/campaign-2026-09-30")
+LEDGER_REL = Path("lode/blaster/ledger.json")
+CAMPAIGN_ROOT_REL = Path("test/blaster_evidence/campaign-v03")
 
 
 def sha256_file(path: Path) -> str:
@@ -215,7 +214,7 @@ class ScratchRepo:
                 for fid in ALL_ROWS
             ]
         data = {
-            "campaign": "blaster-completion-2026-09-30",
+            "campaign": "campaign-v03",
             "proofRevision": None,
             "gates": {"G4-driver": {"status": "pending"}},
             "tasks": {"F": {"status": "pending"}},
@@ -680,6 +679,20 @@ class CampaignTests(unittest.TestCase):
             f"{ctx}: exit {proc.returncode} (want {code})\n"
             f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}",
         )
+
+    def test_tracked_ledger_and_status_share_campaign(self):
+        # A live ledger advances with each proof run. Check its identity,
+        # shape and transport paths independently of individual outcomes.
+        import blaster_campaign
+        import blaster_status
+        self.assertEqual(LEDGER_REL, blaster_status.CAMPAIGN_LEDGER_RELPATH)
+        self.assertEqual(LEDGER_REL, blaster_campaign.LEDGER_REL)
+        self.assertEqual(CAMPAIGN_ROOT_REL, blaster_campaign.CAMPAIGN_ROOT_REL)
+        ledger = json.loads((REAL_REPO / LEDGER_REL).read_text(encoding="utf-8"))
+        blaster_campaign.validate_ledger_rows(ledger)
+        self.assertEqual([r["row"] for r in ledger["rows"]], ALL_ROWS)
+        self.assertEqual(ledger["proofRevision"],
+                         blaster_status.campaign_proof_revision(REAL_REPO))
 
     # -- 1. row-set validation negatives -----------------------------------
 

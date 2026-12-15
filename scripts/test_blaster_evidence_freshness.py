@@ -388,7 +388,7 @@ class EvidenceFixture:
         # --- campaign ledger pins the sealed revision (freeze §1) --------------
         ledger = (
             self.root
-            / "lode/critical-review/blaster-completion-2026-09-30/ledger.json"
+            / "lode/blaster/ledger.json"
         )
         ledger.parent.mkdir(parents=True, exist_ok=True)
         ledger.write_text(

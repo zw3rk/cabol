@@ -81,6 +81,9 @@ SCRATCH/
 test/family/d123_candidate_install.json
 test/family/d123_live_roots.json
 test/blaster_evidence/campaign-2026-09-30/
+# Keep retained proof workspaces and attempt logs out of the generator
+# source status during stamping. The tracked ledger records their paths.
+test/blaster_evidence/campaign-v03/
 
 # Lane 90 r38: sha-verified corpus-originals cache (fetch_karda_originals.py).
 .karda-originals/

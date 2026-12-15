@@ -286,9 +286,7 @@ class SyntheticRepo:
     # -- basic writers ---------------------------------------------------------
 
     def write_ledger(self, proof_revision: str | None = PROOF_REVISION) -> None:
-        ledger = self.root / "lode" / "critical-review" / (
-            "blaster-completion-2026-09-30"
-        ) / "ledger.json"
+        ledger = self.root / "lode" / "blaster" / "ledger.json"
         ledger.parent.mkdir(parents=True, exist_ok=True)
         ledger.write_text(
             json.dumps(

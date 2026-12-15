@@ -3875,16 +3875,23 @@ make test-blaster-nix      # prove reusing the nix-built Lean dep closure (see b
 
 Every generated Blaster project pins the same three Lean deps (PlutusCore +
 CardanoLedgerApi + Blaster) at the same revs, so their build (~300 modules,
-~30 min cold) depends only on `{revs, lean-toolchain}` — never on the fixture.
+~30 min cold) depends on their revisions, the toolchain and the pinned
+patches. Use `scripts/run_blaster_manifest.sh` to apply the PV11 Value
+backport to git dependencies. The Nix closure includes that backport.
+`make test-blaster-pv11-nix` compares the Lean Flat decoder and CEK against
+pluc on valid and malformed Values.
 
 - **Tier 1 (default, per machine):** `run_blaster_manifest.sh` builds the deps
   once into a persistent rev-keyed workspace and, per fixture, swaps in only
   the generated `CabolBlaster/` + artifacts. Subsequent fixtures/runs reuse the
   dependency oleans (~34 min cold → ~8 s warm per fixture).
-  - `BLASTER_LAKE_REUSE=0` — disable; build per-project (legacy).
+  - `BLASTER_LAKE_REUSE=0` builds per project for retained proof runs.
+    With `BLASTER_NIX_DEPS`, a fresh project copies the pinned dependency
+    trees locally and uses path locks. The proof stamp covers the patched
+    sources. Keep the project and its logs available for validation.
   - `BLASTER_LAKE_WORKSPACE_CACHE=<dir>` — cache root (default: XDG cache).
 - **Tier 2 (nix store, shareable):** build the dep closure in the nix store,
-  rebuilt only when a rev/toolchain changes:
+  rebuilt when the inputs change:
   ```bash
   nix build .#blaster-lean-deps        # the built dependency closure
   nix build .#blaster-lean-toolchain   # the matching lean/lake (v4.24.0)

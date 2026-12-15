@@ -940,12 +940,12 @@ patch_prep_cek() {
     echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK already present:${NC} $prep" >&2
     return 0
   fi
-  if ! ( cd "$pkg" && git apply --unidiff-zero --check "$patch" ); then
+  if ! ( cd "$pkg" && GIT_CEILING_DIRECTORIES="$workspace" git apply --unidiff-zero --check "$patch" ); then
     echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK; patch did not apply cleanly:${NC} $prep" >&2
     echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
     return 1
   fi
-  ( cd "$pkg" && git apply --unidiff-zero "$patch" )
+  ( cd "$pkg" && GIT_CEILING_DIRECTORIES="$workspace" git apply --unidiff-zero "$patch" )
 
   echo -e "${YELLOW}enabled #prep_uplc specialized CEK preparation:${NC} $prep" >&2
 }
@@ -9555,8 +9555,26 @@ ws_unlock() {
   release_ws_lock
 }
 
+# Project-local proofs must retain their own dependency trees. Seed a fresh
+# project from the pinned, offline Nix closure when available. The path
+# manifest, lakefile and every patched source are sealed by the same runner.
+seed_local_dependencies() {
+  local deps="${BLASTER_NIX_DEPS:-}"
+  if truthy "$dry_run" || [ -z "$deps" ] || [ -e .lake/packages ]; then
+    return 0
+  fi
+  [ -d "$deps/vendor/PlutusCore" ] || { echo "Missing Nix PlutusCore" >&2; return 1; }
+  mkdir -p .lake
+  cp -R "$deps/vendor" .lake/packages
+  chmod -R u+w .lake/packages
+  sed 's|vendor/|.lake/packages/|g; s|«DepsProbe»|«CabolBlaster»|g' \
+    "$deps/lakefile.lean" > lakefile.lean
+  sed 's|vendor/|.lake/packages/|g' "$deps/lake-manifest.json" > lake-manifest.json
+}
+
 build_in_project() {
   ( cd "$project_dir"
+    seed_local_dependencies
     patch_lake_tstack "$project_dir"
     run_lake "update" "${LAKE_CMD[@]}" update
     patch_pv11 "$project_dir" || exit 1

@@ -379,10 +379,7 @@ class StatusV3ClassificationTests(unittest.TestCase):
 
     def test_missing_ledger_never_valid(self) -> None:
         receipt = self.repo.fresh_product_receipt()
-        (
-            self.repo.root
-            / "lode/critical-review/blaster-completion-2026-09-30/ledger.json"
-        ).unlink()
+        (self.repo.root / blaster_status.CAMPAIGN_LEDGER_RELPATH).unlink()
         verdict = self.classify_product(receipt)
         self.assertEqual("stale", verdict.result)
 

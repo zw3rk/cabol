@@ -321,8 +321,8 @@ runner_env() {
   # workspace cache ($XDG_CACHE_HOME/cabol-blaster/ws-*) lives outside the
   # retained attempt tree, and each subsequent bank's build wipes + re-seeds
   # it, so receipts sealing workspace paths would invalidate every earlier
-  # row's sealed evidence. BLASTER_NIX_DEPS only seeds that shared workspace's
-  # vendor tree (build_in_shared_workspace), so it is not exported here.
+  # row's sealed evidence. Copy the pinned dependencies into each project.
+  if [ -n "$NIX_DEPS" ]; then arr+=(BLASTER_NIX_DEPS="$NIX_DEPS"); fi
   arr+=(BLASTER_LAKE_REUSE=0)
   if [ "$PREP_CEK_ON" = "1" ]; then
     # CEK fast path: patches PlutusCore source (the runner refuses to patch
