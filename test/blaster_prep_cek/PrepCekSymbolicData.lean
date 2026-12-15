@@ -376,4 +376,29 @@ theorem const_spine_eq (xs : List Const) :
     appliedConstSpine.prop 1 xs = PrepCekDifferential.directRunSteps programCaseSpine (constSpine 1 xs) 64 := by
   cases xs <;> exact ⟨rfl, rfl⟩
 
+-- A self-applied loop enters the same list Case on a symbolic tail.
+-- The second cons must retain the reference loop and exact remaining fuel.
+#import_uplc recursiveCase PlutusV3 textual "artifacts/prep_cek_symbolic/recursive-case.uplc"
+
+def recursiveInput (xs : List Data) : List PlutusCore.UPLC.Term.Term := [.Const (.ConstDataList xs)]
+#prep_uplc recursiveSpine recursiveCase recursiveInput 80
+#prep_uplc recursiveShort recursiveCase recursiveInput 39
+
+run_meta do
+  let some body := (← getConstInfo ``recursiveSpine.prop).value? | throwError "missing loop body"
+  let names := body.getUsedConstants
+  unless names.contains ``PlutusCore.UPLC.PreProcess.cabolRunStepsDefault do
+    throwError "missing unbounded-tail continuation"
+  if names.contains ``PlutusCore.UPLC.PreProcess.cabolCaseStep ||
+      names.contains ``Frame.CaseScrutinee then
+    throwError "recursive Case did not select a handler"
+
+set_option maxHeartbeats 4000000 in
+theorem recursive_spine_eq (xs : List Data) :
+    recursiveSpine.prop xs = PrepCekDifferential.directRunSteps recursiveCase (recursiveInput xs) 80 ∧
+    recursiveShort.prop xs = PrepCekDifferential.directRunSteps recursiveCase (recursiveInput xs) 39 := by
+  cases xs with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons _ tl => cases tl <;> exact ⟨rfl, rfl⟩
+
 end CabolBlaster.PrepCekSymbolicData
