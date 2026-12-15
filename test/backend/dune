@@ -217,6 +217,13 @@
  (modules test_requested_optimization)
  (libraries cabol.backend cabol.common ounit2 threads.posix zarith))
 
+; [--unchecked] must never exceed the checked Flat size (M1/M2 guard).
+(test
+ (name test_unchecked_size)
+ (modules cir_test_support test_unchecked_size)
+ (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
+            ounit2 unix zarith))
+
 ; Forwarding audit (optimization-flag review round 2): inside every NAME_with
 ; implementation, a call to a value that has a _with sibling, or to
 ; Compile.compile_from_cps, must use the sibling and pass the request.

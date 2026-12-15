@@ -481,7 +481,7 @@ let gate_pick_winner first second =
 
 (** Unlocked body of [compile_from_cps]. Caller holds the shared
     [Transform_utils] compiler-state lock. *)
-let compile_once ?requested_optimization (config : Backend_config.t)
+let compile_once ?requested_optimization ?size_rescue_threshold (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
   (* 0–1. Reset process-global name/span counters for this call. *)
   reset_per_call_state ();
@@ -738,6 +738,7 @@ let compile_once ?requested_optimization (config : Backend_config.t)
                       let level_term =
                         Cabol_uplc.Optimize.optimize_at_level
                           ~data_roundtrips:(language_id = Some "cardano-ir")
+                          ?size_rescue_threshold
                           optimization uplc_prog.term
                       in
                       ( level_term,
@@ -875,7 +876,7 @@ let compile_once ?requested_optimization (config : Backend_config.t)
     the compiler process cannot trigger this in-process fallback.
     Runs under the compiler-state lock held by [compile_from_cps], so
     the suppression flag cannot leak to a concurrent compile. *)
-let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
+let compile_from_cps_body ?requested_optimization ?size_rescue_threshold (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
   let run_plain () =
     let t0 = Unix.gettimeofday () in
@@ -884,7 +885,7 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
       ~finally:(fun () ->
         Cps_sweep.sweep_suppressed_by_flag := false)
       (fun () ->
-        let second = compile_once ?requested_optimization config input in
+        let second = compile_once ?requested_optimization ?size_rescue_threshold config input in
         let dt = Unix.gettimeofday () -. t0 in
         (if cont_stats_enabled () then
            Printf.eprintf "cont-stats gate rerun_s=%.3f\n%!" dt);
@@ -897,7 +898,7 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
           raise
             (Failure "CABOL_DEBUG_SWEEP_FAIL=raise (lane-42 R8 test hook)")
         else forced_sweep_refusal (language_id_of input)
-    | _ -> compile_once ?requested_optimization config input
+    | _ -> compile_once ?requested_optimization ?size_rescue_threshold config input
   in
   (* An in-process raise in the swept pipeline means the result is
      whatever the plain pipeline gives (its outcome, or its own
@@ -925,10 +926,10 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
         else if !Cps_sweep.sweep_last_shared <= 0 then first
         else gate_pick_winner first (run_plain ())
 
-let compile_from_cps ?requested_optimization (config : Backend_config.t)
+let compile_from_cps ?requested_optimization ?size_rescue_threshold (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
   (* Serialize concurrent in-process compiles so process-global name
      supplies are not interleaved. Unlock on every exit path (success
      or exception). Full per-call supplies remain a future redesign. *)
   Transform_utils.with_compiler_state_lock
-    (fun () -> compile_from_cps_body ?requested_optimization config input)
+    (fun () -> compile_from_cps_body ?requested_optimization ?size_rescue_threshold config input)

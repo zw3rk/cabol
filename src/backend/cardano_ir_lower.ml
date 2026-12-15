@@ -7624,8 +7624,13 @@ let lower_with_locs ?(unit_result = false) ?debug_labels ?cabol_checks ?cabol_la
   | Error ds -> Error ds
   | Ok () -> (
       try
+        (* An explicit unchecked policy (some class suppressed) keeps the
+           compact guard forms at every level: passing [Some policy] must
+           not drop sharing by falling back to the verbose guard walks
+           that the default [None] build never emits. All-on policies
+           keep the [d2]-keyed choice, so checked output is unchanged. *)
         let compact_guards = Option.fold ~none:true
-          ~some:(fun (p : Checks.t) -> p.d2) cabol_checks in
+          ~some:(fun (p : Checks.t) -> p.d2 || p.suppressed <> []) cabol_checks in
         let guard_unwraps = Option.fold ~none:false
           ~some:(fun (p : Checks.t) -> p.fault_guards && not p.d2) cabol_checks in
         let checked_spending_datum =
@@ -7757,28 +7762,103 @@ let compile ?requested_optimization ?params ?debug_labels ?cabol_checks ?cabol_l
               Cardano_ir_effects.specialize ~mentions:expr_mentions_var prog
             else prog, false
           in
-          (match lower_with_locs ~unit_result ?debug_labels ?cabol_checks ?cabol_layout ?context_free lowered with
-          | Error ds -> Error ds
-          | Ok (cps, renamed) ->
-              let input : BI.t =
-                {
-                  program = cps;
-                  source_files =
-                    [ { path = prog.IR.source_path; content = None } ];
-                  field_strategy = BI.No_fields;
-                  language_id = "cardano-ir";
-                  language_version = "1";
-                  purpose = prog.IR.purpose;
-                  source_map_locs = Some (source_map_locs_of prog renamed);
-                }
-              in
-              let outcome =
-                CC.compile_from_cps ?requested_optimization config input
-              in
-              let outcome =
-                match IR.unconditional_accept_warning prog with
-                | None -> outcome
-                | Some w ->
-                    { outcome with diagnostics = w :: outcome.diagnostics }
-              in
-              Ok outcome))
+          let run policy threshold =
+            (match lower_with_locs ~unit_result ?debug_labels ?cabol_layout
+                     ?context_free ?cabol_checks:policy lowered with
+            | Error ds -> Error ds
+            | Ok (cps, renamed) ->
+                let input : BI.t =
+                  {
+                    program = cps;
+                    source_files =
+                      [ { path = prog.IR.source_path; content = None } ];
+                    field_strategy = BI.No_fields;
+                    language_id = "cardano-ir";
+                    language_version = "1";
+                    purpose = prog.IR.purpose;
+                    source_map_locs = Some (source_map_locs_of prog renamed);
+                  }
+                in
+                let outcome =
+                  CC.compile_from_cps ?requested_optimization
+                    ?size_rescue_threshold:threshold config input
+                in
+                let outcome =
+                  match IR.unconditional_accept_warning prog with
+                  | None -> outcome
+                  | Some w ->
+                      { outcome with diagnostics = w :: outcome.diagnostics }
+                in
+                Ok outcome)
+          in
+          (* The full nine-class [--unchecked] flag is a size
+             optimization, never a correctness requirement: O3 size
+             rescue also qualifies terms from 4 KiB (checked terms can
+             be larger before rescue and cross 16 KiB where unchecked
+             terms do not), and any residual layout-jitter regression
+             falls back to the checked artifact, which is always a
+             valid result for well-formed input. A subset policy is a
+             semantic opt-out instead: the named classes must stay
+             elided even when that costs bytes, so subset compiles
+             take the single-run path with the default threshold.
+             Checked compiles ([None] or all-on) likewise take the
+             single-run path, byte-identical. The best-of fallback
+             itself is scoped to the published size tracks, [-O0] and
+             [-O3]; intermediate levels keep the organic elision. *)
+          let full_unchecked =
+            Option.fold ~none:false
+              ~some:(fun (p : Checks.t) ->
+                List.length (Checks.suppressed_classes p)
+                = List.length Checks.all)
+              cabol_checks
+          in
+          let level =
+            Option.value requested_optimization ~default:config.optimization
+          in
+          let best_of =
+            full_unchecked
+            && (level = Cabol_common.Optimization_level.O0
+                || level = Cabol_common.Optimization_level.O3)
+          in
+          if not full_unchecked then run cabol_checks None
+          else if not best_of then run cabol_checks (Some 4096)
+          else
+            match run cabol_checks (Some 4096) with
+            | Error _ as e -> e
+            | Ok outcome_u -> (
+                let flat_of o =
+                  match o.CC.artifacts with
+                  | None -> None
+                  | Some a ->
+                      Option.map Bytes.length
+                        (Cabol_uplc.Flat_encode.encode_program
+                           a.Backend_artifacts.uplc_program.version
+                           a.Backend_artifacts.uplc_program.term)
+                in
+                (* The checked variant is the caller's default checked
+                   build: CABOL (the only frontend passing a LINKAGE
+                   layout) always lowers with an all-on policy, the
+                   sibling frontends with [None]. *)
+                let checked_policy =
+                  match cabol_layout with
+                  | Some _ ->
+                      Option.map
+                        (fun (p : Checks.t) ->
+                          { Checks.all_on with d2 = p.d2 })
+                        cabol_checks
+                  | None -> None
+                in
+                match run checked_policy None with
+                | Ok outcome_c -> (
+                    match (flat_of outcome_u, flat_of outcome_c) with
+                    | Some su, Some sc when sc < su ->
+                        if
+                          Cabol_common.Debug_env.getenv_opt
+                            "CABOL_DEBUG_UNCHECKED_FALLBACK" = Some "1"
+                        then
+                          Printf.eprintf
+                            "unchecked-fallback checked=%d unchecked=%d\n%!"
+                            sc su;
+                        Ok outcome_c
+                    | _ -> Ok outcome_u)
+                | Error _ -> Ok outcome_u))

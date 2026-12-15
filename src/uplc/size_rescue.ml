@@ -201,13 +201,13 @@ let fresh_for root =
 
 let limit = 16 * 1024
 
-let shrink ~fits term =
+let shrink ~fits ?(threshold = limit) term =
   match size term with
-  | Some n when n >= limit && Structural_validator.find_duplicate_binder_uniques term = [] ->
+  | Some n when n >= threshold && Structural_validator.find_duplicate_binder_uniques term = [] ->
       let root, _ = graph [] term in
       let fresh = fresh_for root in
       let attempt (best,bytes) (fraction,price) =
-        if bytes < limit then best,bytes else
+        if bytes < threshold then best,bytes else
         let t = local ~fresh ~fraction ~price root in
         let m = size t in
         if Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1" then

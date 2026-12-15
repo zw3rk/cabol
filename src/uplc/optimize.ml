@@ -7151,7 +7151,7 @@ let finish_o3 term =
 let optimize_o3_without_factor term = optimize_o3_term ~factor:false term |> finish_o3
 
 (** Apply optimizations based on level *)
-let optimize_at_level ?(data_roundtrips = false) level term =
+let optimize_at_level ?(data_roundtrips = false) ?size_rescue_threshold level term =
   match level with
   | Cabol_common.Optimization_level.O0 ->
       term  (* No optimizations *)
@@ -7181,5 +7181,5 @@ let optimize_at_level ?(data_roundtrips = false) level term =
       optimize_o3_term ~data_roundtrips ~factor:true term
       |> gate "size-rescue" (fun t ->
           Cabol_common.Phase_timings.with_pass ~round:0 "size-rescue"
-            (fun () -> Size_rescue.shrink ~fits:depth_fits t))
+            (fun () -> Size_rescue.shrink ~fits:depth_fits ?threshold:size_rescue_threshold t))
       |> finish_o3

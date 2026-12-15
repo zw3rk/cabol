@@ -226,6 +226,7 @@ val factor_lovelace_per_byte : float
 
 val optimize_at_level :
   ?data_roundtrips:bool ->
+  ?size_rescue_threshold:int ->
   Cabol_common.Optimization_level.t ->
   Uplc_ast.term ->
   Uplc_ast.term

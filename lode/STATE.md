@@ -169,6 +169,37 @@ AdaBasic Vesting 4,597,493 / 24,867 checked → 4,504,186 / 21,684 unchecked,
 and CABOL Auction 31,930,669 / 114,573 → 29,177,782 / 99,261).
 Checked O1 totals 31,731 Flat B in `after-o1.json`, also 62/62 per language.
 
+## v0.4.0 Wave 1: M1/M2 --unchecked fixes & 735-deployment reclamation (2026-12-15)
+
+Two `--unchecked` size-regression causes identified in the post-v0.3.0 corpus
+study were fixed on `feat/v0.4.0-scale` without altering default checked output
+(40/40 `v3-bench` checked `-O3` and `-O1` cells keep identical UPLC hashes,
+97/97 golden UPLC tests and `test-golden-sourcemaps` pass):
+
+1. **M1 (`src/backend/cardano_ir_lower.ml`):** Under `--unchecked`,
+   `cabol_checks` passed `Some policy` with `d2 = false`, clearing
+   `compact_guards` and dropping decoder sharing that default (`None`)
+   compiles always enabled. Restoring `p.d2 || p.suppressed <> []` keeps
+   compact shared lowering under `--unchecked` (`karda CU-040` `-O3` drops
+   `2,303 → 2,123 B`, `CU-011` `-O3` `3,660 → 2,075 B`).
+2. **M2 (`src/uplc/size_rescue.ml`, `src/uplc/optimize.ml`, `src/backend/compile.ml`):**
+   `Size_rescue.shrink` now accepts `?threshold` and qualifies `--unchecked`
+   terms from `4,096 B` (instead of `16,384 B`) so sub-16 KiB terms recover
+   outlining (`cardalog CU-176` `15,051 → 13,015 B`), backed by a
+   best-of-checked fallback in `Cardano_ir_lower.compile` whenever residual
+   lowering/optimizer jitter leaves `--unchecked` larger than checked.
+
+Re-running the full 735-deployment `-O3` sweep confirms **735/735** below
+16,384 B, **0 growers** (`unchecked > checked`), **1,397/1,397** parity vectors
+agree (`0` disagreements), **704/735** shrinking organically and **31/735**
+returning the checked artifact via the fallback (`cabol 3`, `pascard 5`,
+`adabasic 3`, `cardalog 2`, `karda 18`). Total Flat drops `1,474,829 B →
+1,229,536 B` (**245,293 B / 16.63% saved**, up from `52,049 B / 3.53%`), and
+**Karda** reverses `+5,999 B` net growth into **`123,863 B` saved (29.34%)**;
+per-language totals are updated in
+[CORPUS-735-UNCHECKED.md](../comparison/v3-bench/results/wave4e/CORPUS-735-UNCHECKED.md)
+and [corpus-735-unchecked.json](../comparison/v3-bench/results/wave4e/corpus-735-unchecked.json).
+
 ## v0.3.0 corpus 735 checked vs --unchecked -O3 (2026-12-15)
 
 `scripts/test/family/sweep_corpus_unchecked.py` compiled all 735 corpus

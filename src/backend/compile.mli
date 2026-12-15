@@ -41,4 +41,5 @@ val error_be_e010 :
     rule apply exactly as before. There is no ambient request state. *)
 val compile_from_cps :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?size_rescue_threshold:int ->
   Backend_config.t -> Backend_input.t -> compile_outcome
