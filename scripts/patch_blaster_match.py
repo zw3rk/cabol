@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preserve the calling convention of nullary Lean match alternatives."""
+"""Preserve nullary branch arity and Nat patterns in the pinned Blaster matcher."""
 
 from pathlib import Path
 import sys
@@ -49,6 +49,40 @@ if "def matchExprRewriter" in text:
     trans = edit(trans, call, call + " isCasesOn")
     trans = edit(trans, "(translateMatchAux? termTranslator)",
                  "(translateMatchAux? mInfo.isCasesOn termTranslator)")
+    # List.drop leaves zero in its elaborated OfNat form and a successor
+    # pattern on the recursive branch. Nat is an SMT integer, so neither
+    # is a datatype tester. Recognize only the canonical Nat instance.
+    anchor = "def isCstLiteral (p : Expr) : Bool :="
+    comment = "/-- Return `true` is p is a nat, integer or string literal expression. -/"
+    text = edit(text, comment + "\n" + anchor,
+                """-- A matcher can retain the elaborated Nat numeral even after its
+-- discriminator has reduced. Only the standard instance, applied to
+-- the very same literal, is definitionally the raw Nat pattern.
+def cabolNatPattern (p : Expr) : Expr :=
+  match p with
+  | .app (.app (.app (.const ``OfNat.ofNat _) (.const ``Nat []))
+      n@(.lit (.natVal _))) (.app (.const ``instOfNatNat []) m) =>
+      if n == m then n else p
+  | _ => p
+
+""" + comment + "\n" + anchor)
+    text = edit(text, "(isNatValue? p).isSome || (isIntValue? p).isSome",
+                "(isNatValue? (cabolNatPattern p)).isSome || (isIntValue? p).isSome")
+    trans = edit(trans, "  let p' ← removeAndOptNamedPatternExpr pp\n",
+                 "  let p' := cabolNatPattern (← removeAndOptNamedPatternExpr pp)\n")
+    # Bind the predecessor only on the guarded branch and recurse into
+    # the subpattern. This also handles nested successors and captures.
+    before = "  match p with\n  | Expr.fvar fv =>"
+    trans = edit(trans, before, """  match p with
+  | Expr.app (Expr.const ``Nat.succ _) pred =>
+      mkLet (subSmt se (natLitSmt 1)) pred rhs k
+  | Expr.fvar fv =>""")
+    before = "  match p' with\n  | Expr.fvar _ => return andTerms"
+    trans = edit(trans, before, """  match p' with
+  | Expr.app (Expr.const ``Nat.succ _) pred =>
+      mkCond (subSmt se (natLitSmt 1)) pred
+        (andTerms.push (leqSmt (natLitSmt 1) se)) termTranslator
+  | Expr.fvar _ => return andTerms""")
     if trans != smt.read_text():
         smt.write_text(trans)
     fast = path.with_name("OptimizeMatch.lean")

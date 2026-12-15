@@ -7,6 +7,21 @@ open PlutusCore.UPLC.CekMachine
 open PlutusCore.UPLC.PlutusScript
 open PlutusCore.UPLC.Term
 
+-- List.drop can leave OfNat.ofNat patterns in the residual matcher.
+-- A user-defined or mismatched instance must not become a numeral.
+open Lean Blaster.Optimize in
+run_meta do
+  let numeral := fun n inst => mkApp3 (mkConst ``OfNat.ofNat [.zero]) (mkConst ``Nat) n inst
+  for i in [0,1,10] do
+    let raw := mkRawNatLit i
+    let inst := mkApp (mkConst ``instOfNatNat) raw
+    let e := numeral raw inst
+    unless cabolNatPattern e == raw && isCstLiteral e do
+      throwError "standard Nat pattern did not normalize"
+    for other in [numeral raw (mkBVar 0), numeral raw (mkApp (mkConst ``instOfNatNat) (mkRawNatLit (i+1)))] do
+      unless cabolNatPattern other == other && !isCstLiteral other do
+        throwError "nonstandard Nat pattern changed"
+
 -- A nullary builtin alternative may return a function (e.g. UnValueData).
 -- Reducing its Unit thunk must preserve both the argument and outer binders.
 open Lean Blaster.Optimize in
