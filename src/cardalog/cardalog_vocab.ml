@@ -185,6 +185,7 @@ let builtin name arity =
   | "write_bits", 4 -> bi [ B_in; B_in; B_in; B_either IR.TBytes ]
   | "count_set_bits", 2 -> bi [ B_in; B_either IR.TInt ]
   | "find_first_set_bit", 2 -> bi [ B_in; B_either IR.TInt ]
+  | "replicate_byte", 3 -> bi [ B_in; B_in; B_either IR.TBytes ]
   | "ripemd_160", 2 -> bi [ B_in; B_either IR.TBytes ]
   | "exp_mod_integer", 4 -> bi [ B_in; B_in; B_in; B_either IR.TInt ]
   (* Wave 3d-3: generic BuiltinData constructors and destructors. *)

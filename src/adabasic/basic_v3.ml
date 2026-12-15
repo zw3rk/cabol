@@ -124,6 +124,7 @@ let table : (string * spec) list =
     ("write_bits", tern IR.WriteBits ABytes AIntList ABool IR.TBytes);
     ("count_set_bits", un IR.CountSetBits ABytes IR.TInt);
     ("find_first_set_bit", un IR.FindFirstSetBit ABytes IR.TInt);
+    ("replicate_byte", bin IR.ReplicateByte AInt AInt IR.TBytes);
     (* Hash, modular arithmetic. *)
     ("ripemd_160", un IR.Ripemd160 ABytes IR.TBytes);
     ("exp_mod_integer", tern IR.ExpModInteger AInt AInt AInt IR.TInt);

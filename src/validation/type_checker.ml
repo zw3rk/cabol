@@ -686,6 +686,7 @@ let builtin_function_table : (string * builtin_spec) list =
     ("BLAKE2B-256", h_bytes);
     ("BLAKE2B-224", h_bytes);
     ("KECCAK-256", h_bytes);
+    ("RIPEMD-160", h_bytes);
     ("VERIFY-ED25519-SIGNATURE", h3);
     ("VERIFY-ECDSA-SECP256K1-SIGNATURE", h3);
     ("VERIFY-SCHNORR-SECP256K1-SIGNATURE", h3);
@@ -706,6 +707,9 @@ let builtin_function_table : (string * builtin_spec) list =
     ("TEST-BIT-BYTESTRING", b2 KBytes KInt RBool);
     ("WRITE-BIT-BYTESTRING", b3 KBytes KInt KBool RBytes);
     ("REPLICATE-BYTE", b2 KInt KInt RBytes);
+    ("COUNT-SET-BITS", h_len);
+    ("FIND-FIRST-SET-BIT", h_len);
+    ("EXP-MOD-INTEGER", b3 KInt KInt KInt RInt);
     ("BYTESTRING-AND", gb_bitwise3);
     ("BYTESTRING-OR", gb_bitwise3);
     ("BYTESTRING-XOR", gb_bitwise3);
@@ -930,6 +934,10 @@ let canonical_call_names : string list =
       "test-bit-bytestring";
       "write-bit-bytestring";
       "replicate-byte";
+      "ripemd-160";
+      "count-set-bits";
+      "find-first-set-bit";
+      "exp-mod-integer";
       "cons-bytestring";
       "integer-to-bytestring";
       "bytestring-to-integer";

@@ -3021,6 +3021,15 @@ and elab_builtin cx path args sp : kv =
       | [ a ] ->
           KS (IR.EUnop (IR.FindFirstSetBit, bytes_like (sc a) "ffs", sp), IR.TInt)
       | _ -> err "KARD-E1014" sp "ffs takes one byte string")
+  | [ "replicateByte" ] -> (
+      match args with
+      | [ n; b ] ->
+          KS
+            ( IR.EBinop
+                ( IR.ReplicateByte, int_like (sc n) "replicateByte",
+                  int_like (sc b) "replicateByte", sp ),
+              IR.TBytes )
+      | _ -> err "KARD-E1014" sp "replicateByte takes (count; byte)")
   | [ "ripemd160" ] | [ "ripemd_160" ] -> unary "ripemd160" IR.Ripemd160
   | [ "expMod" ] -> (
       match args with

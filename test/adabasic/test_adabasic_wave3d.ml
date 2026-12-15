@@ -41,6 +41,10 @@ VALIDATOR Main SPENDING CONTEXT Ctx
   REQUIRE NOT (READ_BIT(ByteString("0102"), 0))
   REQUIRE WRITE_BITS(ByteString("00"), Idx, TRUE) = ByteString("09")
   REQUIRE WRITE_BITS(ByteString("ff"), Idx, FALSE) = ByteString("f6")
+  REQUIRE REPLICATE_BYTE(28, 0) = ByteString("00000000000000000000000000000000000000000000000000000000")
+  REQUIRE REPLICATE_BYTE(4, 255) = ByteString("ffffffff")
+  REQUIRE REPLICATE_BYTE(3, 171) = ByteString("ababab")
+  REQUIRE REPLICATE_BYTE(0, 7) = ByteString("")
   REQUIRE COUNT_SET_BITS(ByteString("0f0f")) = 8
   REQUIRE FIND_FIRST_SET_BIT(ByteString("0100")) = 8
   REQUIRE FIND_FIRST_SET_BIT(ByteString("0000")) = -1
@@ -575,10 +579,35 @@ END VALIDATOR|}
   check_builtin_fail ~needle:"Invalid compressed G1"
     ~label:"bls uncompress garbage" p (spend ~redeemer:(uB (b "short")) ())
 
+let test_replicate_byte_traps _ =
+  let mk body =
+    wrap (Printf.sprintf {|
+VALIDATOR Main SPENDING CONTEXT Ctx
+  REQUIRE %s
+  ACCEPT
+END VALIDATOR|} body)
+  in
+  List.iter
+    (fun (label, body, needle) ->
+      let p = progs ~filename:(label ^ ".abas") (mk body) in
+      check_builtin_fail ~needle ~label p (spend ~redeemer:(uI 0) ()))
+    [
+      ( "replicate-neg-count",
+        "REPLICATE_BYTE(-1, 0) = ByteString(\"\")",
+        "Count out of range" );
+      ( "replicate-byte-big",
+        "REPLICATE_BYTE(2, 256) = ByteString(\"0000\")",
+        "Byte value must be 0-255" );
+      ( "replicate-byte-neg",
+        "REPLICATE_BYTE(2, -1) = ByteString(\"0000\")",
+        "Byte value must be 0-255" );
+    ]
+
 let suite =
   "adabasic_wave3d"
   >::: [
         "bits" >:: test_bits;
+        "replicate-byte-traps" >:: test_replicate_byte_traps;
         "bits-overflow" >:: test_bits_overflow;
         "hash-modexp" >:: test_hash_modexp;
         "data" >:: test_data;

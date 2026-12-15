@@ -1874,6 +1874,9 @@ and elab_builtin ctx env (name : ident) args at : v =
       Ir (IR.ETernop (IR.WriteBits, bytes_e 0, idx, flag, sp at), IR.TBytes)
   | "countsetbits" -> unop_bytes IR.CountSetBits ~out:IR.TInt
   | "findfirstsetbit" -> unop_bytes IR.FindFirstSetBit ~out:IR.TInt
+  | "replicatebyte" ->
+      arity 2;
+      Ir (binop at IR.ReplicateByte (intv 0) (intv 1), IR.TBytes)
   | "ripemd160" | "ripemd_160" -> unop_bytes IR.Ripemd160 ~out:IR.TBytes
   | "expmodinteger" -> ternary IR.ExpModInteger ~out:IR.TInt intv
   | "constrdata" ->

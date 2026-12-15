@@ -1801,6 +1801,8 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
       bind 1 (IR.EUnop (IR.CountSetBits, out_arg 0, loc)) IR.TInt
   | "find_first_set_bit" ->
       bind 1 (IR.EUnop (IR.FindFirstSetBit, out_arg 0, loc)) IR.TInt
+  | "replicate_byte" ->
+      bind 2 (IR.EBinop (IR.ReplicateByte, out_arg 0, out_arg 1, loc)) IR.TBytes
   | "ripemd_160" -> bind 1 (IR.EUnop (IR.Ripemd160, out_arg 0, loc)) IR.TBytes
   | "exp_mod_integer" ->
       bind 3 (IR.ETernop (IR.ExpModInteger, out_arg 0, out_arg 1, out_arg 2, loc)) IR.TInt

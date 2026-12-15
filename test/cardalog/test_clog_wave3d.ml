@@ -366,6 +366,10 @@ let test_bitwise _ =
     ^ "    read_bit(bytes('08'), 0, false),\n"
     ^ "    write_bits(bytes('00'), Is, true, W), W = bytes('09'),\n"
     ^ "    write_bits(bytes('09'), Is, false, Z), Z = bytes('00'),\n"
+    ^ "    replicate_byte(28, 0, Z28), Z28 = bytes('00000000000000000000000000000000000000000000000000000000'),\n"
+    ^ "    replicate_byte(4, 255, R4), R4 = bytes('ffffffff'),\n"
+    ^ "    replicate_byte(3, 171, R3), R3 = bytes('ababab'),\n"
+    ^ "    replicate_byte(0, 7, R0), R0 = bytes(''),\n"
     ^ "    count_set_bits(bytes('ff'), 8),\n"
     ^ "    find_first_set_bit(bytes('08'), 3),\n"
     ^ "    Neg is 0 - 1,\n"
@@ -384,6 +388,30 @@ let test_bitwise _ =
       ~inputs:[] ~outputs:[] ()
   in
   check_reject ~label:"write bits wrong index" p bad_idx
+
+let test_replicate_byte_traps _ =
+  let ok =
+    spend_ok ~scriptinfo:(scriptinfo_spending spent_ref (uC 0 [])) ~inputs:[]
+      ~outputs:[] ()
+  in
+  List.iter
+    (fun (label, modname, body) ->
+      let src =
+        prelude modname ^ spend_head ^ " :-\n" ^ "    " ^ body ^ ".\n"
+      in
+      let p = progs ~filename:(label ^ ".clog") src in
+      check_reject ~label p ok)
+    [
+      ( "repl-neg-count",
+        "replnegcount",
+        "Neg is 0 - 1, replicate_byte(Neg, 0, Z), Z = bytes('')" );
+      ( "repl-byte-big",
+        "replbytebig",
+        "replicate_byte(2, 256, Z), Z = bytes('0000')" );
+      ( "repl-byte-neg",
+        "replbyteneg",
+        "Neg is 0 - 1, replicate_byte(2, Neg, Z), Z = bytes('0000')" );
+    ]
 
 let test_ripemd_expmod _ =
   let src =
@@ -552,6 +580,7 @@ let suite =
          "value-maps" >:: test_value_maps;
          "int-bytes" >:: test_int_bytes;
          "bitwise" >:: test_bitwise;
+         "replicate-byte-traps" >:: test_replicate_byte_traps;
          "ripemd-expmod" >:: test_ripemd_expmod;
          "builtin-data" >:: test_builtin_data;
          "map-data-roundtrip" >:: test_map_data_roundtrip;

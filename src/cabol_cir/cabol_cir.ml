@@ -5370,7 +5370,9 @@ and function_value (env : env) (fname : string) (args : operand list)
      | "VALUE-OF-NTH-INPUT-ASSET" | "VALUE-OF-NTH-REFERENCE-INPUT-ASSET") as fname ->
       intrinsic_value env fname args loc
   | ( "COMPLEMENT-BYTESTRING" | "SHIFT-BYTESTRING" | "ROTATE-BYTESTRING"
-      | "TEST-BIT-BYTESTRING" | "WRITE-BIT-BYTESTRING" | "CONS-BYTESTRING" ) as fname ->
+      | "TEST-BIT-BYTESTRING" | "WRITE-BIT-BYTESTRING" | "CONS-BYTESTRING"
+      | "RIPEMD-160" | "COUNT-SET-BITS" | "FIND-FIRST-SET-BIT"
+      | "EXP-MOD-INTEGER" ) as fname ->
       intrinsic_value env fname args loc
   | ("COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT-TX-INPUTS-AT-SCRIPT") as fname ->
       intrinsic_value env fname args loc
@@ -6172,6 +6174,12 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
   | "BLAKE2B-224" -> need 1; { oexpr = IR.EUnop (IR.Blake2b_224, as_tbytes sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
   | "KECCAK-256" -> need 1; { oexpr = IR.EUnop (IR.Keccak_256, as_tbytes sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
   | "RIPEMD-160" -> need 1; { oexpr = IR.EUnop (IR.Ripemd160, as_tbytes sp (List.nth vals 0), sp); oty = IR.TBytes; oscale = 0 }
+  | "COUNT-SET-BITS" ->
+      need 1;
+      { oexpr = IR.EUnop (IR.CountSetBits, as_tbytes sp (List.nth vals 0), sp); oty = IR.TInt; oscale = 0 }
+  | "FIND-FIRST-SET-BIT" ->
+      need 1;
+      { oexpr = IR.EUnop (IR.FindFirstSetBit, as_tbytes sp (List.nth vals 0), sp); oty = IR.TInt; oscale = 0 }
   | "VERIFY-ED25519" ->
       need 3;
       { oexpr = IR.ETernop (IR.VerifyEd25519, as_tbytes sp (List.nth vals 0),
@@ -6221,6 +6229,9 @@ and intrinsic_value ?operands (env : env) (name : string) (args : operand list)
   | "REPLICATE-BYTE" ->
       need 2;
       { oexpr = IR.EBinop (IR.ReplicateByte, as_int_value (List.nth vals 0) 0 loc, as_int_value (List.nth vals 1) 0 loc, sp); oty = IR.TBytes; oscale = 0 }
+  | "EXP-MOD-INTEGER" ->
+      need 3;
+      { oexpr = IR.ETernop (IR.ExpModInteger, as_int_value (List.nth vals 0) 0 loc, as_int_value (List.nth vals 1) 0 loc, as_int_value (List.nth vals 2) 0 loc, sp); oty = IR.TInt; oscale = 0 }
   | "INTEGER-TO-BYTESTRING" ->
       need 3;
       (* Static width check: both width and value constant (unsigned

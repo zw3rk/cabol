@@ -420,6 +420,52 @@ let test_popcnt_ffs _ =
     (progs ~path:"popcnt-bad.karda" (spend_src "((PlutusV3.popcnt[0xff]) = 7)"))
     (spend_ctx ())
 
+(** A raw builtin that fails by design on malformed input: the script
+    fails and pluc names the failing condition ([needle]). *)
+let assert_builtin_fail ~needle ~label p ctx =
+  List.iteri
+    (fun i program ->
+      let result =
+        pluc_run_args ~label:(Printf.sprintf "%s [%d]" label i) program [ ctx ]
+      in
+      let out = pluc_blob result in
+      assert_bool
+        (Printf.sprintf "%s: expected builtin failure %S, output %s" label
+           needle (String.escaped out))
+        (result.Pluc.status <> Pluc.Exited 0 && includes out needle))
+    [ p.plain; p.dbg ]
+
+let test_replicate_byte _ =
+  let p =
+    progs ~path:"replicate.karda"
+      (spend_src
+         ("((PlutusV3.replicateByte[28; 0]) = 0x00000000000000000000000000000000000000000000000000000000) & "
+          ^ "((PlutusV3.replicateByte[4; 255]) = 0xffffffff) & "
+          ^ "((PlutusV3.replicateByte[3; 171]) = 0xababab) & "
+          ^ "((PlutusV3.replicateByte[0; 7]) = 0x)"))
+  in
+  check_accept ~label:"replicateByte" p (spend_ctx ());
+  check_reject ~label:"replicateByte/wrong-value"
+    (progs ~path:"replicate-bad.karda"
+       (spend_src "((PlutusV3.replicateByte[4; 255]) = 0xffffff00)"))
+    (spend_ctx ());
+  List.iter
+    (fun (label, body, needle) ->
+      assert_builtin_fail ~needle ~label
+        (progs ~path:(label ^ ".karda") (spend_src body))
+        (spend_ctx ()))
+    [
+      ( "replicate-neg-count",
+        "((PlutusV3.replicateByte[-1; 0]) = 0x)",
+        "Count out of range" );
+      ( "replicate-byte-big",
+        "((PlutusV3.replicateByte[2; 256]) = 0x0000)",
+        "Byte value must be 0-255" );
+      ( "replicate-byte-neg",
+        "((PlutusV3.replicateByte[2; -1]) = 0x0000)",
+        "Byte value must be 0-255" );
+    ]
+
 let test_ripemd_expmod _ =
   let p =
     progs ~path:"ripemd.karda"
@@ -620,6 +666,7 @@ let suite =
          "shift-rotate-bit" >:: test_shift_rotate_bit;
          "write-bits" >:: test_write_bits;
          "popcnt-ffs" >:: test_popcnt_ffs;
+         "replicate-byte" >:: test_replicate_byte;
          "ripemd-expmod" >:: test_ripemd_expmod;
          "data-roundtrip" >:: test_data_roundtrip;
          "data-scalars" >:: test_data_scalars;

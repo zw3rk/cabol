@@ -220,6 +220,7 @@ let rec known_bytes env op =
       | ("SHA-256" | "SHA3-256" | "BLAKE2B-256" | "KECCAK-256"), [ _ ] ->
           Some 32
       | "BLAKE2B-224", [ _ ] -> Some 28
+      | "RIPEMD-160", [ _ ] -> Some 20
       | _ -> None)
   | _ -> None
 

@@ -367,6 +367,11 @@ let bits_src =
   require(ReadBit(Hex('0102'), 0) = false);
   require(WriteBits(Hex('00'), B.Idx, True) = Hex('05'));
   require(WriteBits(Hex('ff'), B.Idx, False) = Hex('fa'));
+  require(ReplicateByte(28, 0) = Hex('00000000000000000000000000000000000000000000000000000000'));
+  require(Length(ReplicateByte(28, 0)) = 28);
+  require(ReplicateByte(4, 255) = Hex('ffffffff'));
+  require(ReplicateByte(3, 171) = Hex('ababab'));
+  require(Length(ReplicateByte(0, 7)) = 0);
   require(CountSetBits(Hex('ff01')) = 9);
   require(FindFirstSetBit(Hex('0100')) = 8);
   require(FindFirstSetBit(Hex('00')) = -1);
@@ -394,6 +399,9 @@ let test_bits_fail_closed _ =
       ("expmod_zero_modulus", "  require(ExpModInteger(2, 3, 0) = 0);");
       ("expmod_no_inverse", "  require(ExpModInteger(2, -1, 4) = 0);");
       ("readbit_range", "  require(ReadBit(Hex('01'), 8));");
+      ("replicate_negative_count", "  require(Length(ReplicateByte(-1, 0)) = 0);");
+      ("replicate_byte_too_big", "  require(ReplicateByte(2, 256) = Hex('0000'));");
+      ("replicate_byte_negative", "  require(ReplicateByte(2, -1) = Hex('0000'));");
     ]
 
 (* ------------------------------------------------------------------ *)

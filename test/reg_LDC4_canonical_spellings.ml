@@ -703,12 +703,13 @@ let test_value_dynamic_canonical_digests _ =
            level))
     [ Opt4.default; Opt4.O1 ]
 
-(* The canonical FUNCTION count is 84 (84 builtin keys; the 39-entry
-   alias map holds only non-canonical spellings). *)
+(* The canonical FUNCTION count is 88 (88 builtin keys; the 39-entry
+   alias map holds only non-canonical spellings). v0.4.0 Wave A2 added
+   RIPEMD-160 / COUNT-SET-BITS / FIND-FIRST-SET-BIT / EXP-MOD-INTEGER. *)
 let test_canonical_function_count _ =
-  assert_equal ~printer:string_of_int 84
+  assert_equal ~printer:string_of_int 88
     (List.length Cabol_validation.Type_checker.supported_function_names);
-  assert_equal ~printer:string_of_int 116
+  assert_equal ~printer:string_of_int 120
     (List.length Cabol_validation.Type_checker.canonical_call_names)
 
 (* Consistency: every checker canonical FUNCTION key resolves Canonical
