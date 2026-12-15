@@ -2079,8 +2079,8 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
           ^ field_list_split 0 "spendingDatumFields"
           ^ type_splits
       in
-      (* Validity-range nested Constr spine when theorem mentions range
-         bounds (ctf-02). Matches cabolFinite{Lower,Upper}Bound*FromData. *)
+      (* Split the range decoders in the projected source facts. Splitting
+         every Data constructor first also expands all impossible shapes. *)
       let validity_range_split =
         let range_source_facts =
           source_fact_names (fun hypothesis ->
@@ -2120,29 +2120,12 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                else [])
             |> String.concat ", "
           in
-          let cases value names =
-            Printf.sprintf
-              "  all_goals\n    try cases %s\n    try contradiction\n%s"
-              value
-              names
-          in
-          Printf.sprintf
-            "%s%s%s%s%s%s%s%s%s%s%s%s%s  all_goals\n    try simp [%s] at %s\n"
-            (cases "txInfoValidRange" "    try rename_i rangeTag rangeFields\n")
-            (cases "rangeFields" "    try rename_i rangeLower rangeFieldRest\n")
-            (cases "rangeFieldRest" "    try rename_i rangeUpper rangeFieldRest1\n")
-            (cases "rangeLower" "    try rename_i rangeLowerTag rangeLowerFields\n")
-            (cases "rangeLowerFields" "    try rename_i rangeLowerExt rangeLowerRest\n")
-            (cases "rangeLowerExt" "    try rename_i rangeLowerExtTag rangeLowerExtFields\n")
-            (cases "rangeLowerExtFields" "    try rename_i rangeLowerStart rangeLowerExtRest\n")
-            (cases "rangeLowerStart" "")
-            (cases "rangeUpper" "    try rename_i rangeUpperTag rangeUpperFields\n")
-            (cases "rangeUpperFields" "    try rename_i rangeUpperExt rangeUpperRest\n")
-            (cases "rangeUpperExt" "    try rename_i rangeUpperExtTag rangeUpperExtFields\n")
-            (cases "rangeUpperExtFields" "    try rename_i rangeUpperEnd rangeUpperExtRest\n")
-            (cases "rangeUpperEnd" "")
-            simp_defs
-            fact_names
+          Printf.sprintf "  all_goals\n    try simp [%s] at %s\n" simp_defs fact_names
+          ^ String.concat ""
+              (List.map
+                 (Printf.sprintf
+                    "  all_goals\n    try split at %s <;> try contradiction\n")
+                 range_source_facts)
       in
       (* Signatory list spine when theorem uses SIGNED BY / TxSignedBy*.
          Bounded contains walks a concrete List PubKeyHash. *)

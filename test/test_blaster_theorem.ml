@@ -16198,8 +16198,8 @@ let test_generated_ctf02_theorem_scopes_range_and_signatory_splits _ =
   in
   assert_contains lean
     "cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2";
-  assert_contains lean "try cases txInfoValidRange";
-  assert_contains lean "try cases rangeUpperEnd";
+  assert_not_contains lean "try cases txInfoValidRange";
+  assert_not_contains lean "try cases rangeUpperEnd";
   assert_not_contains lean "hSource2 hSource3 hValidContext25";
   assert_not_contains lean "hSource1 hValidContext22";
   assert_not_contains lean "at hSource2 hSource3 ⊢";
@@ -16207,8 +16207,11 @@ let test_generated_ctf02_theorem_scopes_range_and_signatory_splits _ =
   assert_contains lean
     "try simp [cabolValidityRangeStartBefore, cabolValidityRangeEndAfter, cabolFiniteLowerBoundStartFromData, cabolFiniteUpperBoundEndFromData] at hSource2 hSource3";
   assert_occurs_before lean
-    "try cases rangeUpperEnd"
-    "try simp [cabolValidityRangeStartBefore, cabolValidityRangeEndAfter, cabolFiniteLowerBoundStartFromData, cabolFiniteUpperBoundEndFromData] at hSource2 hSource3";
+    "cabolFiniteUpperBoundEndFromData] at hSource2 hSource3"
+    "try split at hSource2 <;> try contradiction";
+  assert_occurs_before lean
+    "try split at hSource2 <;> try contradiction"
+    "try split at hSource3 <;> try contradiction";
   assert_contains lean
     "try rcases txInfoSignatories with _ | ⟨sig0, sigRest0⟩";
   assert_contains lean
