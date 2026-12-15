@@ -104,7 +104,7 @@ private def measureTransition (stack : List OptimizeStack) : TranslateEnvT Unit 
     return src[:pos] + tracer + src[pos:].replace(anchor, anchor + "\n  measureTransition stack")
 
 
-def overlay(project, scratch, events):
+def overlay(project, scratch, events, windows=False):
     """Trace the existing profileTask boundaries even if Lean buffers messages."""
     pkg = project / ".lake/packages/Blaster"
     root = pkg / ".lake/build/lib/lean"
@@ -112,14 +112,15 @@ def overlay(project, scratch, events):
     basic = Path("Blaster/Optimize/Basic.lean")
     for obj in root.rglob("*.olean"):
         rel = obj.relative_to(root)
-        if rel not in (module.with_suffix(".olean"), basic.with_suffix(".olean")):
+        if rel != module.with_suffix(".olean") and not (windows and rel == basic.with_suffix(".olean")):
             link = scratch / rel
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(obj)
-    basic_path = scratch / basic
-    basic_path.write_text(profile_optimizer((pkg / basic).read_text(), events))
-    subprocess.run([WRAPPER, "120", "--", "lake", "env", "lean", "-R", scratch,
-                    "-o", basic_path.with_suffix(".olean"), basic_path], cwd=project, check=True)
+    if windows:
+        basic_path = scratch / basic
+        basic_path.write_text(profile_optimizer((pkg / basic).read_text(), events))
+        subprocess.run([WRAPPER, "120", "--", "lake", "env", "lean", "-R", scratch,
+                        "-o", basic_path.with_suffix(".olean"), basic_path], cwd=project, check=True)
     src = (pkg / module).read_text()
     anchor = "def Translate.main "
     if src.count(anchor) != 1 or 'profileTask "Optimization"' not in src:
@@ -174,6 +175,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
     parser.add_argument("scratch", type=Path)
+    parser.add_argument("--windows", action="store_true", help="count repeated optimizer inputs (slower interpreted overlay)")
     parser.add_argument("--module", choices=("Theorems", "PinSpec"), default="Theorems")
     parser.add_argument("--seconds", type=int, default=175)
     args = parser.parse_args()
@@ -185,7 +187,7 @@ def main():
     events = json.dumps(str(log), ensure_ascii=False)
     probe = scratch / "Profile.lean"
     probe.write_text(instrument((project / f"CabolBlaster/{args.module}.lean").read_text(), events))
-    overlay(project, scratch, events)
+    overlay(project, scratch, events, args.windows)
     env = dict(os.environ, CABOL_PROFILE_DIR=str(scratch))
     cmd = [WRAPPER, str(args.seconds), "--", "lake", "env", "bash", "-c",
            'export LEAN_PATH="$CABOL_PROFILE_DIR:$LEAN_PATH"; exec lean "$CABOL_PROFILE_DIR/Profile.lean"']
