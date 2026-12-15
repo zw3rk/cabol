@@ -1,6 +1,6 @@
 # Blaster completion plan
 
-**Updated** 2026-12-15
+**Updated** 2026-12-16
 
 **Applies to:** current integration HEAD and successors
 **Authoritative product state:** **0/24 product-closed**
@@ -14,96 +14,91 @@ This file is the current execution plan. The previous August wave log remains
 available in Git history and in its linked dossiers under
 `lode/critical-review/`. Do not use an old wave statement as current status.
 
-## v0.3.0 verification replay · 2026-12-15
+## v0.3.0 verification replay · 2026-12-16
 
-**0/24 product proofs closed.** The pilot revision is `950f64ec1`. Earlier
-24/24 preparation (17 direct, 7 refinement) is separate from proof closure.
-The pilot gate remains open, so the rest of the proof matrix did not run.
-No canonical product receipt changed. Bank-09 and Bank-10 retain reverse-only
-transport.
+**0/24 product proofs closed.** The pilot gate remains open. No product
+or lift receipt changed. Preparation and generator identity are separate
+from closure. The other rows of the 17+7 matrix did not run. Both reverse-only
+transport cases remain reverse-only.
 
-### Scope and checks
+### Bounded replay
 
-The existing model uses physical LINKAGE arity and inclusive interval bounds.
-An open upper 11 ends at 10, so deadline 10 fails the strict comparison.
-The nullary matcher still applies just the Unit thunk, preserving returned
-lambdas and outer captures. This replay changed only vesting proof steps
-across 24 generated trees. All theorem statements, hypotheses and 72 Flat,
-UPLC and CBOR hex files matched the preceding generation byte for byte.
-The updated tree pin passed 24/24 and the generator suite passed 479/479.
+The proof revision is `d7101e325`. The later example and golden updates
+leave the 24 proof sources unchanged. Direct runs target Prepared,
+Obligations, Theorems and Diagnostics with a 3,600 s outer cap,
+the default stack and a 10 s solver limit per goal. The lift rebuild has
+its own 3,600 s cap. Setup failures and stamped attempts are distinct.
 
-A repeated symbolic list Case now selects a CEK state before a single
-reference run. Dispatch has already consumed one step. Both cons arguments
-remain on the real stack, so partial application and exhausted fuel follow
-the reference machine. Symbolic `unValueData` uses the pinned decoder and
-binds the successful Value once. Only that branch executes the continuation.
-An unknown outer constant still goes through the reference builtin.
+| Pilot | Attempt | Result |
+| --- | ---: | --- |
+| vesting | 8 | Prepared and Obligations built. Six unsolved goals at 62:125. |
+| nft-sale | 10 | Theorems timed out, as in attempt 9. |
+| bank | 7 | Theorems timed out after the projected-fact split change. |
+| bank UniversalLift | 7 | PinnedConversion, Obligations and Prepared built. Timeout with PinSpec running at the last sample. |
 
-| Pilot | Distinct prepared expression nodes | Distinct reference runs |
-| --- | ---: | ---: |
-| vesting | 2,158 → 1,385 | 18 → 9 |
-| nft-sale | 1,079 → 817 | 5 → 4 |
-| bank | 4,914 → 3,069 | 64 → 32 |
+The live inputs matched all five migrated direct stamps and the lift
+deep pin. Direct failures have content-addressed attempt records. The
+lift log has a digest and no completion marker. No run earned closure.
 
-The 51 base CEK differential cases and the symbolic module built. Lean
-checked all three list representations, arbitrary branch counts and stacks,
-the recursive spine at 39 and 80 steps, and the Value split for arbitrary
-Data, stack and remaining fuel. Concrete lookups covered key order, misses,
-zero quantities and duplicates. The three checked dispatch and recursion
-theorems use only `propext`, `Classical.choice` and `Quot.sound`. The axiom
-policy passed all 70 modules.
+### Model and compiler checks
 
-### Phase measurements
+* **nft-sale.** The prior solver trace left the singleton input opaque.
+  A concrete completion preserving the printed fields reproduced the old
+  quantity mismatch in both the reference and prepared CEKs. A separate
+  33-byte policy key exposed a second mismatch. The output predicate now
+  requires positive PV11 Int128 quantities through 2^127 − 1 and at most
+  32 bytes for both policy and token keys, including later entries.
+  QuantityReplay checks the adjacent boundaries and the rejection witnesses.
+* **vesting.** The former bounded membership search allowed 300 sorted
+  signers with a match at position one. The reference CEK needed 17,198
+  steps, beyond the fixed 10,000. The compiler and Lean now constrain the
+  physical cardinality of all 11 TxInfo collections. Fixed OCCURS requires
+  exactly its declared length. DEPENDING ON binds the raw count within the
+  inclusive range. Map counts are outer entry counts. SignerBounds checks
+  rejection at 0, 11 and 300 and success at 1 and 10 for the concrete inputs.
+  The proofs admit 10 and exclude 11 and 300 with only standard axioms.
+* The authorized change intentionally regenerated all 24 Flat, UPLC and
+  single-CBOR artifacts. All 72 differ from the pre-OCCURS generation.
+  The generator identity gate passed 24/24. The selected 15 OUnit suites
+  passed 995/995, including the 479 generator checks. Both optimization
+  levels compiled all 58 migrated sources, including two source-map copies.
+  All 86 map variants and 97 sourced UPLC goldens matched. The UPLC runner
+  skipped 18 entries without matching sources. The CALL budgets passed.
+  The 51 CEK differential cases, symbolic module and 70-module axiom
+  allowlist passed.
 
-Run `python3 scripts/profile_blaster_phases.py PROJECT FRESH_DIRECTORY` after
-building Prepared and Obligations. The scratch overlay records monotonic
-events without producing proof evidence. These single 175 s probes ran on a
-contended host. Timings exclude startup and include tactic setup through
-entry to Blaster optimization. A truncated phase gives only a lower bound.
+### Translation diagnostics
 
-| Pilot | Previous profile | Revised profile |
-| --- | --- | --- |
-| vesting | 167.8 s in tactics, 236 goals, no Blaster | 33.8 s in tactics, 30.5 s optimizing, 4.9 s sweeping, stack overflow 4.9 s into translation |
-| nft-sale | 26.5 s in tactics, about 143 s optimizing, no SMT | 9.7 s in tactics, 64.7 s optimizing across two goals, 1.4 s translating, 1.5 s solving |
-| bank | 168.7 s in tactics, no Blaster | 171.5 s in tactics, 20 goals at redeemer simplification, no Blaster |
+The isolated phase probe traced the old vesting overflow to reporting an
+ill-typed five-argument `Blaster.dite'` at visitor depth 13. A nullary
+recursor had received an extra Unit argument. Distinguishing recursor
+results from matcher thunks let all six pre-OCCURS translations finish
+in 2.15–5.25 s each. After migration, attempt 7 hit six `mkLet` errors
+on elaborated Nat patterns from List.drop. The matcher recognizes only
+canonical Nat numerals and guards successor subtraction with a positive
+scrutinee. Three true and three false scratch solver controls behaved as
+expected. Attempt 8 reached residual goals without either exception.
 
-Splitting the projected interval matches reduced vesting's range goals
-from 236 to 2. nft-sale now has one explicit Value result split and no
-residual builtin step. The scratch solver reported a counterexample. A
-separate Lean check by definitional equality, with no axioms, isolated a
-domain mismatch. For the singleton ADA map with quantity 2^127,
-`validTxOutValue` returns true and `unValueData` returns
-`unValueData: quantity out of bounds`. Both accept 2^127 − 1. This is a
-local predicate check. It does not certify a complete context witness.
+For bank the generator simplifies projected facts before eliminating
+the exact redeemer spine. A probe reached the end of the split with
+four goals. The earlier profile entered broad simplification with 20.
+These are different measurement points and do not imply a speedup.
 
-### Sealed replay at matrix limits
-
-Each target ran serially under a 3,600 s outer cap with the normal 10 s
-solver limit. All three direct runs built Prepared and Obligations.
-The ledger links their three content-addressed `proof-attempt-v1` records.
-The lift log has a separate deep-pin stamp. No run emitted a completion.
-
-| Target | Result |
-| --- | --- |
-| vesting | Lean exited 134 with stack overflow even at 262,144 KiB of thread stack. |
-| nft-sale | Blaster reported `Falsified` at 228:4. The exact output Value from this model also reproduced the quantity mismatch in Lean without axioms. |
-| bank | Theorems hit the outer cap. |
-| bank UniversalLift | The rebuild hit the outer cap after PinnedConversion, Obligations and Prepared built. |
-
-The two timeouts are inconclusive. The long builds did not include the
-profiling overlay, so the last phase measured at 175 s cannot be assumed to
-account for the whole hour.
+Two process samples each from nft-sale attempts 9 and 10 and bank
+attempt 7 showed `Blaster.Optimize.optimizeExprAux` with
+`normOpaqueAndRecFun`. The late PinSpec sample also showed
+`optimizeExprAux`. These snapshots localize work in progress on a
+contended host. They do not establish phase percentages or SMT timeouts.
 
 ### Next verification steps
 
-1. Replay the entire nft-sale solver model against the reference CEK and
-   source predicates. Resolve the quantity domain explicitly before changing
-   any theorem. Keep the canonical PV11 checks intact.
-2. Trace translation depth in vesting to locate the stack overflow. Increasing
-   the thread stack alone did not resolve it.
-3. Measure the bank redeemer splits and simplify projected facts before
-   expanding additional constructors. Recheck both bank targets before
-   extending the matrix.
+1. Separate the six vesting goals by interval branch and signer spine.
+   Measure residual solver work with the phase probe before changing tactics.
+2. Instrument `optimizeExprAux` and `normOpaqueAndRecFun` in the isolated
+   probe. Track repeated subterms in nft-sale, bank and PinSpec separately.
+   Compare identical projects under the same bounds.
+3. Repeat the direct and lift gates before expanding the matrix. Keep the
+   current fuel, solver caps, hypotheses, axiom and vacuity checks.
 
 ## Non-negotiable boundaries
 

@@ -1,6 +1,6 @@
 {
   "campaign": "campaign-v03",
-  "proofRevision": "950f64ec1aa16e47349b15d789e4934349862753",
+  "proofRevision": "d7101e325fd0305bc89f56dc4feab1dcbb4eb1fe",
   "rows": [
     {
       "row": "ctf-01-sell-nft",
@@ -73,6 +73,50 @@
           "outcome": "Falsified",
           "logPath": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-6/bounded.log",
           "receiptPath": null
+        },
+        {
+          "n": 7,
+          "startedAt": "2026-12-15T10:59:59Z",
+          "command": "BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-7/workspace/ctf-01-sell-nft.blaster\" CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 1,
+          "outcome": "error",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-7/bounded.log",
+          "receiptPath": null
+        },
+        {
+          "n": 8,
+          "startedAt": "2026-12-15T12:09:13Z",
+          "command": "BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-8/workspace/ctf-01-sell-nft.blaster\" CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 1,
+          "outcome": "error",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-8/bounded.log",
+          "receiptPath": null
+        },
+        {
+          "n": 9,
+          "startedAt": "2026-12-15T13:33:47Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-9/workspace/ctf-01-sell-nft.blaster\" CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-9/bounded.log",
+          "receiptPath": null
+        },
+        {
+          "n": 10,
+          "startedAt": "2026-12-15T14:36:43Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-10/workspace/ctf-01-sell-nft.blaster\" CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-10/bounded.log",
+          "receiptPath": null
         }
       ],
       "acceptedReceipt": null,
@@ -91,7 +135,11 @@
         "2026-12-15T05:28:54Z 70d93903a attempt 4: Nix ran out of disk space while resolving the pinned toolchain. Setup only, no stamp or theorem result. Retried with an absolute path.",
         "2026-12-15T05:28:54Z 70d93903a attempt 5: Prepared and Obligations built. Theorems timed out at 175 s. Archived failed attempt test/blaster_evidence/attempts/ctf-01-sell-nft/5bd0cdf57c86d6e1b0486cc578dc132ff35fc3f3517d6fc08d3d4115c09271f3.json. No product receipt.",
         "2026-12-15T05:28:54Z The nullary match regression passes. A separate Theorems build timed out after 170 s without the previous loose variable diagnostic. One UnValueData continuation remains symbolic.",
-        "2026-12-15T10:23:37Z 950f64ec1 attempt 6: Prepared and Obligations built. Blaster reported Falsified at 228:4. Lean independently checked that the reported output Value passes validTxOutValue but fails unValueData at quantity 2^127. This does not validate the full model. Archived test/blaster_evidence/attempts/ctf-01-sell-nft/da24c24edb502e1da5bd31cb8a144aeef6dca8cf4a3ae915b698e8216f10f2d1.json. No product receipt."
+        "2026-12-15T10:23:37Z 950f64ec1 attempt 6: Prepared and Obligations built. Blaster reported Falsified at 228:4. Lean independently checked that the reported output Value passes validTxOutValue but fails unValueData at quantity 2^127. This does not validate the full model. Archived test/blaster_evidence/attempts/ctf-01-sell-nft/da24c24edb502e1da5bd31cb8a144aeef6dca8cf4a3ae915b698e8216f10f2d1.json. No product receipt.",
+        "2026-12-15T16:34:12Z 4fede2af9 attempt 7: Unsolved goals at 57:146 after excluding the quantity witness. A separate Lean probe found the 33-byte policy mismatch. Archived test/blaster_evidence/attempts/ctf-01-sell-nft/bcef520de6f2cd7145d167bd5d27d0be93f6a7d981311d7eb7d215e8fb9ee3f6.json. No product receipt.",
+        "2026-12-15T16:34:12Z f2578ff26 attempt 8: Setup failed at Nix tool resolution before Lean. No proof stamp. No product receipt.",
+        "2026-12-15T16:34:21Z e967e2107 attempt 9: Prepared and Obligations built. Timed out at 3,600 s in Theorems. Both stack samples reached Blaster.Optimize.optimizeExprAux and normOpaqueAndRecFun. Archived test/blaster_evidence/attempts/ctf-01-sell-nft/97cdfb0ab3a241ff3ec9d648bf49cf8e543cbd5ee8c0c7368f2ec254fe9176a8.json. No product receipt.",
+        "2026-12-15T16:34:22Z d7101e325 attempt 10: Prepared and Obligations built. Timed out at 3,600 s in Theorems. Both stack samples reached Blaster.Optimize.optimizeExprAux and normOpaqueAndRecFun. Archived test/blaster_evidence/attempts/ctf-01-sell-nft/e862732d71b326c35a184d14841a50755272535f6aff731af7b624d57a54ca0b.json. No product receipt."
       ]
     },
     {
@@ -154,6 +202,39 @@
           "outcome": "error",
           "logPath": "test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-5/bounded.log",
           "receiptPath": null
+        },
+        {
+          "n": 6,
+          "startedAt": "2026-12-15T11:04:24Z",
+          "command": "BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-6/workspace/ctf-02-vesting.blaster\" CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 1,
+          "outcome": "error",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-6/bounded.log",
+          "receiptPath": null
+        },
+        {
+          "n": 7,
+          "startedAt": "2026-12-15T13:27:17Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-7/workspace/ctf-02-vesting.blaster\" CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 1,
+          "outcome": "error",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-7/bounded.log",
+          "receiptPath": null
+        },
+        {
+          "n": 8,
+          "startedAt": "2026-12-15T13:57:18Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-8/workspace/ctf-02-vesting.blaster\" CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 1,
+          "outcome": "error",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-8/bounded.log",
+          "receiptPath": null
         }
       ],
       "acceptedReceipt": null,
@@ -171,7 +252,10 @@
         "2026-12-15T04:49:30Z 832b4fed3 independent Lean diagnostic: CabolBlaster.Theorems timed out after 95 s. No sealed receipt.",
         "2026-12-15T05:28:54Z 70d93903a attempt 3: The relative workspace path failed after the runner changed directories. Setup only, no stamp or theorem result. Retried with an absolute path.",
         "2026-12-15T05:28:54Z 70d93903a attempt 4: Prepared and Obligations built. Theorems timed out at 175 s. Archived failed attempt test/blaster_evidence/attempts/ctf-02-vesting/18e551a78c7d8a6aa402515cc77cdbf3a6718d333783cf9bbdffc59bc60bcc7a.json. No product receipt.",
-        "2026-12-15T10:23:37Z 950f64ec1 attempt 5: Prepared and Obligations built. Theorems failed with a Lean stack overflow (exit 134) even with 262144 KiB. The separate phase probe reached translation. Archived test/blaster_evidence/attempts/ctf-02-vesting/189c5928a4eac0c8d354073b8bdcc9cd489951d96afae3e9d6843269ab83cbb1.json. No product receipt."
+        "2026-12-15T10:23:37Z 950f64ec1 attempt 5: Prepared and Obligations built. Theorems failed with a Lean stack overflow (exit 134) even with 262144 KiB. The separate phase probe reached translation. Archived test/blaster_evidence/attempts/ctf-02-vesting/189c5928a4eac0c8d354073b8bdcc9cd489951d96afae3e9d6843269ab83cbb1.json. No product receipt.",
+        "2026-12-15T16:34:22Z 4fede2af9 attempt 6: Unsolved goals at 61:125, default stack. Separate 300-signer counterexample at 10,000 steps. Historical runner stamp only. Source hash matched 4fede2af9. Nix resolution blocked archival. Log SHA-256 4256fd2ba9db1cdca680f74652940f89132e4627a738419443a4131ae48f8531. No product receipt.",
+        "2026-12-15T16:34:23Z e967e2107 attempt 7: Prepared and Obligations built. Six mkLet pattern errors translating elaborated Nat literals in List.drop. Replayed with the matcher fix in attempt 8. Archived test/blaster_evidence/attempts/ctf-02-vesting/c2b5ab2f47345f9c2ae279898187302da65b4126a6dfa6944a5121537581ae5a.json. No product receipt.",
+        "2026-12-15T16:34:24Z d7101e325 attempt 8: Prepared and Obligations built. Six unsolved signer/interval goals at 62:125. No mkLet error or stack overflow. Archived test/blaster_evidence/attempts/ctf-02-vesting/cf3cbb98e5894ae7ef892303f60da7bbd247c1e111b5542872d4d22809b2f5d8.json. No product receipt."
       ]
     },
     {
@@ -429,6 +513,28 @@
           "outcome": "timeout",
           "logPath": "test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-5/bounded.log",
           "receiptPath": null
+        },
+        {
+          "n": 6,
+          "startedAt": "2026-12-15T11:06:52Z",
+          "command": "BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-6/workspace/bank-01-deposit.blaster\" CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-6/bounded.log",
+          "receiptPath": null
+        },
+        {
+          "n": 7,
+          "startedAt": "2026-12-15T14:33:59Z",
+          "command": "BLASTER_GENERATOR=\"$CABOL\" BLASTER_LAKE_TIMEOUT_SECONDS=3600 scripts/run_lake_timeout.sh 3600 -- scripts/run_blaster_manifest.sh \"$PWD/test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-7/workspace/bank-01-deposit.blaster\" CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-7/bounded.log",
+          "receiptPath": null
         }
       ],
       "acceptedReceipt": null,
@@ -451,7 +557,11 @@
         "2026-12-15T05:28:54Z Two manual UniversalLift invocations lacked BLASTER_DEEP_PIN_BANK and stopped before stamping. Retried with the dedicated rebuild driver.",
         "2026-12-15T05:29:02Z 70d93903a UniversalLift: PinnedConversion built. Dedicated rebuild deferred at 175 s. No lift receipt. test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-4/rebuild/bank-01-deposit-universallift.log (SHA-256 b3505ed8048404f85cc64381e03b9c4bf86a69e9e03a77a0b9096290bd3494d0).",
         "2026-12-15T10:23:37Z 950f64ec1 attempt 5: Prepared and Obligations built. Theorems did not finish within the 3600 s matrix cap. Archived test/blaster_evidence/attempts/bank-01-deposit/64defc8ffde20ac032523ec3443e938790aa8248ff964902d3853522a0ca6796.json. No product receipt.",
-        "2026-12-15T10:23:41Z 950f64ec1 UniversalLift: PinnedConversion built. Dedicated rebuild timed out under the 3600 s matrix cap. No lift receipt. test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-5/rebuild/bank-01-deposit-universallift.log (SHA-256 e08665c9d17667c30ebbd8addd3717acd774ea5a8255a84664d841790d22b3c6)."
+        "2026-12-15T10:23:41Z 950f64ec1 UniversalLift: PinnedConversion built. Dedicated rebuild timed out under the 3600 s matrix cap. No lift receipt. test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-5/rebuild/bank-01-deposit-universallift.log (SHA-256 e08665c9d17667c30ebbd8addd3717acd774ea5a8255a84664d841790d22b3c6).",
+        "2026-12-15T16:34:24Z 4fede2af9 attempt 6: Timed out after 3,600 s. A sample after redeemer simplification reached optimizeExprAux. Historical runner stamp only. Source hash matched 4fede2af9. Nix resolution blocked archival. Log SHA-256 be427371c42695ddac86afa2ac7b98e56ed8dd255c7c682b945bf2b2c69f1490. No product receipt.",
+        "2026-12-15T16:34:25Z d7101e325 attempt 7: Prepared and Obligations built. Timed out at 3,600 s in Theorems. Both stack samples reached Blaster.Optimize.optimizeExprAux and normOpaqueAndRecFun. Archived test/blaster_evidence/attempts/bank-01-deposit/6096589244caef7570119bb2db6e5182e435dd66e0efdedbd353cd0ff8973ddc.json. No product receipt.",
+        "2026-12-15T16:34:25Z UniversalLift attempt 6: Setup stopped at Nix tool resolution before Lean. No proof stamp. No lift receipt. test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-6/rebuild/bank-01-deposit-universallift.log (SHA-256 4fe4aaef49e1bcbec3bfdeb983efe5dce06eff8b961cd08c2ba1caa97fb17454).",
+        "2026-12-15T16:34:26Z UniversalLift attempt 7: d7101e325, verified deepPin stamp. Exit 124 after 3,600 s. PinnedConversion, Obligations and Prepared built. PinSpec was still running at the last sample. No completion marker. No lift receipt. test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-7/rebuild/bank-01-deposit-universallift.log (SHA-256 6b3d03813031dcb4e86992a027f533a2b38df69c647686f754eece70782aff62)."
       ]
     },
     {
