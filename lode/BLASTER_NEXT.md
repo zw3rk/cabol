@@ -14,6 +14,37 @@ This file is the current execution plan. The previous August wave log remains
 available in Git history and in its linked dossiers under
 `lode/critical-review/`. Do not use an old wave statement as current status.
 
+## v0.3.0 repair pilot · 2026-12-15
+
+The campaign ledger at `lode/blaster/ledger.json` pins `b94e21f9f`. The pinned
+named-variable evaluator now includes the PV11 Value backport. All 22 Flat
+Value cases agreed with pluc, including malformed inputs and signed 128-bit
+boundaries. All 51 CEK differential witnesses and 479 theorem-generator
+tests passed. Generator identity and the corpus audit matched all 24 fixtures.
+
+The bounded manifest runner built `Prepared` and `Obligations` for all 17
+direct and 7 refinement projects at checked -O3. The replay used 20 plain,
+3 legacy-list and 1 legacy-list-data-only profiles. All 24 manifests and
+artifact sets matched the generated inputs. Only the three pilots attempted
+`Theorems`.
+
+| Fixture | proof-run-v3 pilot | universallift-rebuild-v2 pilot |
+| --- | --- | --- |
+| ctf-02-vesting | Theorems timeout, 1,000 s | Direct |
+| ctf-01-sell-nft | Theorems timeout, 1,000 s | Direct |
+| bank-01-deposit | Theorems timeout, 1,000 s | UniversalLift timeout, 600 s |
+
+The concurrent pilots used shorter limits than the 3,600 s matrix caps.
+The three `proof-attempt-v1` records document inconclusive runs. No fresh
+product or lift receipt was sealed. Product closure remains **0/24**.
+Bank-09 and Bank-10 retain reverse-only transport.
+
+Next, isolate CTF-02 in a serial run. A sample caught Lean in
+`Blaster.Optimize.normOpaqueAndRecFun` during SMT translation. Inspect the
+remaining `cabolDataCaseState`, `cabolRunStepsDefault` and `cabolCaseStep`
+terms before attributing the timeout to the solver. Then retry the pilots
+at their matrix limits before expanding the theorem replay.
+
 ## Non-negotiable boundaries
 
 1. **Preserve the frozen CABOL surface.** Do not change the CABOL lexer,
@@ -42,7 +73,7 @@ following are true at one exact source revision:
 
 - all fast Blaster checks pass;
 - the generator identity baseline represents reviewed current output;
-- each of the 24 rows has a fresh sealed proof-run-v2 receipt;
+- each of the 24 rows has a fresh sealed proof-run-v3 receipt;
 - each refinement row also has a current input-bound UniversalLift receipt;
 - receipt validation binds the exact CABOL, generated Lean, dependency,
   toolchain, runner, log, completion record, and theorem object inputs;
@@ -85,7 +116,7 @@ B1-B4. Bank-09 free-leaf research is a separate deferred lane.
 
 ## B1 — Repair the evidence trust boundary
 
-### B1.1 Common receipt and provenance v2
+### B1.1 Product receipt v3 and shared provenance
 
 - [ ] Version the common provenance boundary used by both product and
       UniversalLift receipts.
@@ -310,7 +341,7 @@ mechanical repin.
 ### B5.3 Direct rows
 
 - [ ] Run the receipt-writing direct matrix for all 17 direct fixtures.
-- [ ] Require one current proof-run-v2 receipt per row.
+- [ ] Require one current proof-run-v3 receipt per row.
 - [ ] Preserve each failure or timeout as an attempt without overwriting a
       valid canonical receipt.
 

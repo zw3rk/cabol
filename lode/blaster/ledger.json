@@ -1,28 +1,58 @@
 {
   "campaign": "campaign-v03",
-  "proofRevision": null,
+  "proofRevision": "b94e21f9f7e085e7b1384c120b49e053e036761a",
   "rows": [
     {
       "row": "ctf-01-sell-nft",
       "path": "direct",
-      "status": "open",
+      "status": "attempted",
       "baseRevision": null,
-      "attempts": [],
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-12-15T03:28:05Z",
+          "command": "scripts/run_lake_timeout.sh 1600 -- scripts/run_blaster_manifest.sh test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-1/workspace/ctf-01-sell-nft.blaster CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 1600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-01-sell-nft/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
       "acceptedReceipt": null,
       "evidenceDigest": null,
       "axiomLog": null,
-      "notes": []
+      "notes": [
+        "2026-12-15T03:50:16Z ok: archived failed attempt test/blaster_evidence/attempts/ctf-01-sell-nft/93f8d0e63b1726bdacdaeb398cf2911b23a93f64c9d2521344928679e6882639.json result=timeout; canonical receipt unchanged",
+        "2026-12-15T03:50:16Z Pilot with a 1000 s limit per Lake target. Prepared and Obligations built successfully."
+      ]
     },
     {
       "row": "ctf-02-vesting",
       "path": "direct",
-      "status": "open",
+      "status": "attempted",
       "baseRevision": null,
-      "attempts": [],
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-12-15T03:27:52Z",
+          "command": "scripts/run_lake_timeout.sh 1600 -- scripts/run_blaster_manifest.sh test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-1/workspace/ctf-02-vesting.blaster CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 1600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-v03/ctf-02-vesting/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
       "acceptedReceipt": null,
       "evidenceDigest": null,
       "axiomLog": null,
-      "notes": []
+      "notes": [
+        "2026-12-15T03:47:44Z ok: archived failed attempt test/blaster_evidence/attempts/ctf-02-vesting/8aa5212fb7c4bf18c8504344132d0c29cf02ca4cfa1fbf83a82dda95a2a4aa1e.json result=timeout; canonical receipt unchanged",
+        "2026-12-15T03:47:44Z Pilot with a 1000 s limit per Lake target. Prepared and Obligations built successfully."
+      ]
     },
     {
       "row": "ctf-03-multisig-treasury",
@@ -192,13 +222,29 @@
     {
       "row": "bank-01-deposit",
       "path": "refinement",
-      "status": "open",
+      "status": "attempted",
       "baseRevision": null,
-      "attempts": [],
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-12-15T03:28:25Z",
+          "command": "scripts/run_lake_timeout.sh 1600 -- scripts/run_blaster_manifest.sh test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-1/workspace/bank-01-deposit.blaster CabolBlaster.Prepared CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics",
+          "profile": "plain",
+          "capSeconds": 1600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
       "acceptedReceipt": null,
       "evidenceDigest": null,
       "axiomLog": null,
-      "notes": []
+      "notes": [
+        "2026-12-15T03:52:05Z ok: archived failed attempt test/blaster_evidence/attempts/bank-01-deposit/afe34fc1f3705eba988774b0e54fdf283ec2fa2dc1cb84e06ce0823984e359ba.json result=timeout; canonical receipt unchanged",
+        "2026-12-15T03:52:05Z Pilot with a 1000 s limit per Lake target. Prepared and Obligations built successfully.",
+        "2026-12-15T03:52:05Z UniversalLift pilot at test/blaster_evidence/campaign-v03/bank-01-deposit/attempt-1/ul-rebuild.log hit the 600 s Lake limit. No sealed lift."
+      ]
     },
     {
       "row": "bank-04-lifecycle",
