@@ -1477,6 +1477,50 @@ let reference_inputs_occurs_bound program =
 let outputs_occurs_bound program =
   txinfo_occurs_bound program Cabol_common.Plutus_v3.TxInfo.outputs
 
+(* The theorem domain follows the positional ScriptContext, just as
+   Cabol_cir.ty_datum does. Never infer a width from the fields mentioned
+   by a theorem. Physical fields include FILLER but exclude REDEFINES and
+   condition names. A filler-only placeholder supplies no typed payload
+   and a sum of tagged alternatives has no single record width. *)
+let linkage_record_arity program role =
+  let module L = Cabol_common.Linkage_role in
+  let records = program.data.node.linkage_records in
+  let skip =
+    List.filter_map
+      (function SelectReferenceInput (name, _, _) -> Some name | _ -> None)
+      program.environment.node.reference_inputs
+  in
+  let pieces = L.of_records ~skip records in
+  let roots =
+    match pieces.context with
+    | None -> []
+    | Some name ->
+        (match L.find_group name records with
+        | Some (_, _, entries) -> L.groups entries
+        | None -> [])
+  in
+  let name, candidates =
+    match role with
+    | `Datum -> pieces.datum, L.si_child_descs records pieces
+    | `Redeemer -> pieces.redeemer, roots
+  in
+  let payload =
+    Option.bind name (fun n ->
+      List.find_opt (fun (d : data_description) -> L.same d.name n) candidates)
+  in
+  match payload with
+  | Some d when d.occurs = None && not d.occurs_dynamic &&
+                d.declared_type = None && d.map_of = None ->
+      let children = L.groups d.subordinates in
+      let physical = List.filter (fun (f : data_description) -> f.redefines = None) children in
+      let named = List.filter L.named children in
+      if not (List.exists L.named physical)
+         || (List.length named >= 2 &&
+             List.for_all (fun (f : data_description) -> f.tag <> None) named)
+      then None
+      else Some (List.length physical)
+  | _ -> None
+
 let linkage_occurs_bound_by_name linkage_records names =
   let normalized = List.map String.uppercase_ascii names in
   let same name =

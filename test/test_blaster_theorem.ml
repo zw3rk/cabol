@@ -14531,7 +14531,7 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains lean
     "(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->";
   assert_contains lean
-    "(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->";
+    "(match cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2 | _ => False) ->";
   assert_contains lean
     "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->";
   assert_contains lean
@@ -15050,7 +15050,7 @@ let test_generated_accepts_from_predicates_theorem _ =
   assert_contains lean
     "(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->";
   assert_contains lean
-    "(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->";
+    "(match cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2 | _ => False) ->";
   assert_contains lean
     "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->";
   assert_contains lean
@@ -16179,6 +16179,8 @@ let test_generated_ctf01_theorem_splits_source_datum _ =
         "artifacts/ctf_01_sell_nft_shared_payment_defect.single-cbor.hex"
   in
   assert_contains lean
+    "cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2";
+  assert_contains lean
     "cases scriptInfo <;>\n    simp at hValidContext3 hValidContext5 hValidContext8 hValidContext11 hValidContext12 hSource1 ⊢\n  rename_i ownTxOutRef ownDatum";
   assert_contains lean
     "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hValidContext11 hValidContext12 hValidContext16 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n    try contradiction";
@@ -16194,6 +16196,8 @@ let test_generated_ctf02_theorem_scopes_range_and_signatory_splits _ =
       ~artifact_hex:
         "artifacts/ctf_02_vesting_defect.single-cbor.hex"
   in
+  assert_contains lean
+    "cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2";
   assert_contains lean "try cases txInfoValidRange";
   assert_contains lean "try cases rangeUpperEnd";
   assert_not_contains lean "hSource2 hSource3 hValidContext25";
@@ -16492,6 +16496,8 @@ let test_generated_bank01_theorem_projects_indexed_input_slots _ =
       ~artifact_hex:
         "artifacts/bank_01_deposit_owner_takeover_defect.single-cbor.hex"
   in
+  assert_contains lean
+    "ctx.scriptContextRedeemer with | Data.Constr 0 fields => fields.length = 6";
   assert_contains lean
     "INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO VICTIM-OWNER-DATA OF BANK-REDEEMER";
   assert_contains lean

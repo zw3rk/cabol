@@ -240,14 +240,21 @@ let proper_prefixes = function
       in
       go [] [] path
 
-let theorem_constructor_guard_expr source path =
+let theorem_constructor_guard_expr ~program source path =
+  let root role value pattern =
+    let fields, guard =
+      match linkage_record_arity program role with
+      | None -> "_", "True"
+      | Some width -> "fields", Printf.sprintf "fields.length = %d" width
+    in
+    Some (Printf.sprintf "(match %s with | %s => %s | _ => False)"
+            value (Printf.sprintf pattern fields) guard)
+  in
   match source, path with
   | SourceDatum, [] ->
-      Some
-        "(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False)"
+      root `Datum "cabolSpendingDatum ctx" "some (Data.Constr 0 %s)"
   | SourceRedeemer, [] ->
-      Some
-        "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False)"
+      root `Redeemer "ctx.scriptContextRedeemer" "Data.Constr 0 %s"
   | (SourceDatum | SourceRedeemer), _ ->
       Some
         (Printf.sprintf
@@ -262,17 +269,17 @@ let theorem_constructor_guard_expr source path =
     | SourceCurrentVoter), _ ->
       None
 
-let theorem_constructor_guard_exprs field =
+let theorem_constructor_guard_exprs ~program field =
   proper_prefixes field.theorem_field_path
   |> List.filter_map
-       (theorem_constructor_guard_expr field.theorem_field_source)
+       (theorem_constructor_guard_expr ~program field.theorem_field_source)
 
 let theorem_linkage_root_guard_exprs program =
   theorem_fields program
   |> List.filter_map (fun field ->
        match field.theorem_field_source with
        | SourceDatum | SourceRedeemer ->
-           theorem_constructor_guard_expr field.theorem_field_source []
+           theorem_constructor_guard_expr ~program field.theorem_field_source []
        | SourceCurrentCertificate
        | SourceReferenceInput _
        | SourceCurrentProposalAction
@@ -377,7 +384,7 @@ let valid_context_guards ~program theorem =
       @
       (referenced_fields_for_theorem ~program theorem
        |> List.concat_map (fun field ->
-            theorem_constructor_guard_exprs field
+            theorem_constructor_guard_exprs ~program field
             @ [theorem_field_guard_expr field]))
       @ transparent_singleton_txout_value_validity_guards ~program purpose
     in
