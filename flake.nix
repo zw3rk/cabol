@@ -141,6 +141,7 @@
             chmod -R u+w ws/vendor
             # Keep the named CEK API used by our preparation proofs.
             (cd ws/vendor/PlutusCore && patch -p1 < ${./scripts/blaster_pv11.patch})
+            (cd ws/vendor/CardanoLedgerApi && patch -p1 < ${./scripts/blaster_txout_pv11.patch})
             for d in Blaster PlutusCore CardanoLedgerApi; do
               rm -rf "ws/vendor/$d/.lake" "ws/vendor/$d/.git"
             done

@@ -1,0 +1,25 @@
+--- a/CardanoLedgerApi/V1/Contexts.lean
++++ b/CardanoLedgerApi/V1/Contexts.lean
+@@ -771,9 +771,10 @@
+            - ∀ j ∈ [1..kᵢ], n₍ᵢ₎₍ⱼ₎ > 0 (i.e., only positive quantity)
+ -/
++-- PV11 also requires every output quantity to fit a signed 128-bit integer.
+ def validTxOutValue (v : Value) : Bool :=
+   let rec validTokens (tns : List (Data × Data)) (prev_tn : ByteString) : Bool :=
+     match tns with
+     | [] => true
+-    | (Data.B tn, Data.I n) :: xs => prev_tn < tn && n > 0 && validTokens xs tn
++    | (Data.B tn, Data.I n) :: xs => prev_tn < tn && n > 0 && PlutusCore.Value.Internal.validQuantity n && validTokens xs tn
+     | _ => false
+   let rec validCurrencySymbol (v : Value) (prev_cs : ByteString) : Bool :=
+@@ -781,8 +782,8 @@
+     | [] => true
+     | (Data.B cs, Data.Map ((Data.B tn, Data.I n) :: tokens)) :: xs =>
+-         prev_cs < cs && n > 0 && validTokens tokens tn && validCurrencySymbol xs cs
++         prev_cs < cs && n > 0 && PlutusCore.Value.Internal.validQuantity n && validTokens tokens tn && validCurrencySymbol xs cs
+     | _ => false
+   match v with
+   | (Data.B "", Data.Map [(Data.B "", Data.I n)]) :: xs =>
+-       n > 0 && validCurrencySymbol xs ""
++       n > 0 && PlutusCore.Value.Internal.validQuantity n && validCurrencySymbol xs ""
+   | _ => false

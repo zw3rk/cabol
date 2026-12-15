@@ -903,10 +903,16 @@ patch_pv11() {
   if [ -d "$workspace/vendor/PlutusCore" ]; then pkg="$workspace/vendor/PlutusCore"; fi
   # Synthetic runner tests may have no Lean sources.
   if [ ! -f "$pkg/PlutusCore/UPLC/FlatEncoding/Basic.lean" ]; then return 0; fi
+  apply_pv11_patch "$pkg" "$patch" || return 1
+  apply_pv11_patch "$(dirname "$pkg")/CardanoLedgerApi" "$REPO_ROOT/scripts/blaster_txout_pv11.patch"
+}
+
+apply_pv11_patch() {
+  local pkg=$1 patch=$2
   (
-    cd "$pkg"
+    cd "$pkg" || exit 1
     export GIT_CEILING_DIRECTORIES="$(dirname "$PWD")"
-    if git apply --reverse --check "$patch" 2>/dev/null; then return 0; fi
+    if git apply --reverse --check "$patch" 2>/dev/null; then exit 0; fi
     git apply "$patch" || exit 1
     git apply --reverse --check "$patch"
   )
@@ -9623,6 +9629,7 @@ build_in_shared_workspace() {
   local patch_bundle
   patch_bundle=$( {
     cat "$SCRIPT_DIR/blaster_pv11.patch"
+    cat "$SCRIPT_DIR/blaster_txout_pv11.patch"
     cat "$SCRIPT_DIR/blaster_prep_cek.patch"
     cat "$SCRIPT_DIR/patch_blaster_match.py"
     cat "$SCRIPT_DIR/patch_blaster_optimize_product.py" 2>/dev/null
