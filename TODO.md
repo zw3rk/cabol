@@ -137,6 +137,25 @@ fall (total 600,705 → 520,591 lovelace), with no cell worse on CPU or
 memory. See [STATE Round 4](lode/STATE.md)
 for the per-cell Flat/CPU/memory/fee table. Checked stays the default.
 
+The corpus-wide dual-mode sweep (`scripts/test/family/sweep_corpus_unchecked.py`,
+all 735 deployments at `-O3` in both modes) is recorded in
+[CORPUS-735-UNCHECKED.md](comparison/v3-bench/results/wave4e/CORPUS-735-UNCHECKED.md)
+and [corpus-735-unchecked.json](comparison/v3-bench/results/wave4e/corpus-735-unchecked.json).
+All 735 deployments exit 0 and stay below 16,384 Flat bytes in both modes
+(735/735 checked, 735/735 `--unchecked`); total Flat falls 1,474,829 B →
+1,422,780 B (saved 52,049 B, 3.53%), medians 1,325 B → 1,203 B, maxima
+15,051 B (CardaLog CU-176, checked) and 15,184 B (same unit,
+`--unchecked`). Per language: CABOL 12,885 B saved, PasCard 13,599 B,
+AdaBasic 13,618 B, CardaLog 17,946 B — but Karda grew net by 5,999 B
+(−1.42%) and 41 deployments grew in total (none was byte-identical; the
+largest is Karda CU-040, 2,303 → 14,756 B). No flagship unit reaches the
+top 15 reductions (closest: Karda CU-176, rank 16); CardaLog CU-176 grew
+by 133 B. Representative value-level parity over 26 selections (every
+flagship deployment where compiled, plus CU-001/CU-005/CU-012/CU-062
+samples across all five compilers) agrees on 1,397/1,397 business-logic
+vectors (431 accept, 966 reject) between checked and `--unchecked`.
+See [STATE corpus 735](lode/STATE.md#v030-corpus-735-checked-vs---unchecked--o3-2026-12-15).
+
 ### Implemented and measured
 
 - **A and E** pack exactly saturated calls of three or more arguments,
@@ -172,6 +191,11 @@ separates the external refresh from the optimizer change. The
 - **Minting** — PasCard trails Scalus by 86 bytes and 4,474 lovelace.
   Keep full-mint folds distinct from first-match policy lookups when
   profiling large foreign maps.
+- **Karda `--unchecked` growth** — Karda grew net by 5,999 B across the
+  corpus sweep despite a falling median; CU-040 (2,303 → 14,756 B),
+  CU-011 (3,660 → 9,250 B) and CU-053 (4,412 → 6,617 B) drive it. Find
+  why elision changes sharing/layout adversely on those shapes before
+  recommending `--unchecked` for Karda deployments.
 
 Retain the [malformed-input probes](comparison/v3-bench/README.md#validation-outside-the-scored-vectors).
 All five reject the four malformed Vesting tags and field counts accepted

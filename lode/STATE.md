@@ -169,6 +169,70 @@ AdaBasic Vesting 4,597,493 / 24,867 checked → 4,504,186 / 21,684 unchecked,
 and CABOL Auction 31,930,669 / 114,573 → 29,177,782 / 99,261).
 Checked O1 totals 31,731 Flat B in `after-o1.json`, also 62/62 per language.
 
+## v0.3.0 corpus 735 checked vs --unchecked -O3 (2026-12-15)
+
+`scripts/test/family/sweep_corpus_unchecked.py` compiled all 735 corpus
+deployments (155 CABOL + PasCard 144, AdaBasic 130, CardaLog 151, Karda
+155) at `-O3` in both modes (checked default; `--unchecked` with the full
+nine-class list from `run_bench.py`), measuring Flat bytes with the pinned
+`pluc`. Slow units (`CU-132`, `CU-012`, `CU-043`, `CU-059`, `CU-128`,
+`CU-162`, `CU-176`, `CU-229`) were scheduled first across 4 workers
+(1,800 s per-compile timeout). Results:
+[CORPUS-735-UNCHECKED.md](../comparison/v3-bench/results/wave4e/CORPUS-735-UNCHECKED.md),
+[corpus-735-unchecked.json](../comparison/v3-bench/results/wave4e/corpus-735-unchecked.json).
+
+All 735 deployments exit 0 and stay below 16,384 Flat bytes in **both**
+modes (735/735 checked, 735/735 `--unchecked`). Overall Flat falls from
+1,474,829 B to 1,422,780 B (saved 52,049 B, 3.53%); the median deployment
+falls from 1,325 B to 1,203 B (means 2,007 B → 1,936 B). The checked
+maximum is CardaLog CU-176 at 15,051 B; the `--unchecked` maximum is the
+same deployment at 15,184 B (it grew, see below).
+
+| Language | Deployments | Checked total | --unchecked total | Saved | Checked median | --unchecked median | Checked max | --unchecked max |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| CABOL | 155 | 344,447 | 331,562 | 12,885 (3.74%) | 1,711 | 1,670 | 12,192 | 12,123 |
+| PasCard | 144 | 258,906 | 245,307 | 13,599 (5.25%) | 1,176 | 1,136 | 13,505 | 13,369 |
+| AdaBasic | 130 | 165,231 | 151,613 | 13,618 (8.24%) | 1,092 | 986 | 4,757 | 4,479 |
+| CardaLog | 151 | 284,026 | 266,080 | 17,946 (6.32%) | 1,311 | 1,093 | 15,051 | 15,184 |
+| Karda | 155 | 422,219 | 428,218 | −5,999 (−1.42%) | 1,528 | 1,495 | 15,019 | 14,756 |
+| **All** | **735** | **1,474,829** | **1,422,780** | **52,049 (3.53%)** | **1,325** | **1,203** | **15,051** | **15,184** |
+
+The biggest reductions are Karda CU-175 (9,112 → 7,600, saved 1,512),
+PasCard CU-043 (11,498 → 10,405, saved 1,093) and Karda CU-170
+(3,971 → 2,971, saved 1,000). No flagship unit reaches the top 15: the
+closest are Karda CU-176 (rank 16, saved 570) and Karda CU-128 (rank 35,
+saved 369); PasCard CU-059 saves 136 (rank 190), CABOL CU-229 saves 69
+(rank 393), and CardaLog CU-176 grew by 133 (rank 713).
+
+Honest non-shrink disclosure: 41 of 735 deployments grew under
+`--unchecked` and none was byte-identical (0 zero-delta; every growing
+deployment's UPLC differs, so elision changed optimizer sharing/layout
+adversely there). Karda grew net (+5,999 B) despite its median falling,
+driven by CU-040 (2,303 → 14,756, +12,453, independently rechecked),
+CU-011 (3,660 → 9,250) and CU-053 (4,412 → 6,617). The largest CABOL
+growth is CU-044 (7,590 → 8,782). The full 41-row list with per-deployment
+reasons is in the report above. Checked remains the default track.
+
+Representative value-level parity: 1,397/1,397 business-logic vectors
+agree between checked `-O3` and `--unchecked -O3` (431 accept, 966
+reject, 0 disagreements against the recorded verdicts in either mode)
+across 26 selections — every flagship deployment (`CU-059`, `CU-128`,
+`CU-162`, `CU-176`, `CU-229`) in each language where it is compiled
+(FAITHFUL/PARTIAL), plus samples (CU-001, CU-005, CU-012, CU-062) across
+all five compilers. Purpose and envelope-malformed probes are excluded
+by the sweep's documented filter (original==artifact verdicts, CABOL
+`kind=wire` only, no `non_wire` rows); the two sparsest selections are
+CABOL CU-176 (2 vectors; its battery has only 5 rows) and CardaLog
+CU-229 (2 reject vectors; a disclosed reject-all PARTIAL).
+
+The sweep initially exposed one genuine compiler bug: CABOL CU-055
+failed `--unchecked` with `BE-CPS-WF` (free `cir_txinfo_fields`) because
+a layout-only TxInfo field kept the preamble field walk while the
+unchecked TxInfo split was elided. `425e3ec90` binds the fields variable
+whenever that walk runs; CU-055 checked UPLC is unchanged (sha256
+`84ee871f…59eb4` before and after), and the deployment now measures
+278 B checked → 226 B `--unchecked`.
+
 ## v0.3.0 optimizer (2026-12-14)
 
 This section records Round 1. The linked reports now show Round 2.
