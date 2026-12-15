@@ -1999,29 +1999,22 @@ theorem cabolIntegerEquals_eq
   rw [PlutusCore.Integer.lessThanEqualsInteger_rfl] at hle hge
   exact Int.le_antisymm hle hge
 
+-- Integers denote the first and last included milliseconds, as in
+-- Cardano_ir_lower.bind_fence_side. Open intervals move one tick inward.
+-- Infinite, malformed or absent endpoints do not yield a finite time.
 def cabolFiniteLowerBoundStartFromData : Data -> Option Integer
-  | Data.Constr _ fields =>
-      match fields[0]? with
-      | some (Data.Constr _ lowerFields) =>
-          match lowerFields[0]? with
-          | some (Data.Constr _ extendedFields) =>
-              match extendedFields[0]? with
-              | some (Data.I start) => some start
-              | _ => none
-          | _ => none
+  | Data.Constr 0 [Data.Constr 0 [Data.Constr 1 [Data.I start], Data.Constr closed []], _] =>
+      match closed with
+      | 0 => some (addInteger start 1)
+      | 1 => some start
       | _ => none
   | _ => none
 
 def cabolFiniteUpperBoundEndFromData : Data -> Option Integer
-  | Data.Constr _ fields =>
-      match fields[1]? with
-      | some (Data.Constr _ upperFields) =>
-          match upperFields[0]? with
-          | some (Data.Constr _ extendedFields) =>
-              match extendedFields[0]? with
-              | some (Data.I finish) => some finish
-              | _ => none
-          | _ => none
+  | Data.Constr 0 [_, Data.Constr 0 [Data.Constr 1 [Data.I finish], Data.Constr closed []]] =>
+      match closed with
+      | 0 => some (subtractInteger finish 1)
+      | 1 => some finish
       | _ => none
   | _ => none
 
