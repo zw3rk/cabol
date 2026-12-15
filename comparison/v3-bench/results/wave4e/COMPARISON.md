@@ -10,20 +10,20 @@ Each compiler matched all 62 verdicts. This overview uses O3 for the family, wit
 
 | Compiler | Auction | Vesting | Escrow | Minting |
 |---|---:|---:|---:|---:|
-| AdaBasic | 68,635 | 13,030 | **18,064** | 16,957 |
-| AdaBasic (--unchecked) | 71,780 | 14,777 | 19,766 | 18,856 |
+| AdaBasic | 68,635 | 13,030 | 18,064 | 16,957 |
+| AdaBasic (--unchecked) | **59,092** | 11,432 | 15,810 | 13,979 |
 | Aiken | 96,442 | 14,809 | 37,763 | 17,292 |
 | CABOL | 79,929 | 13,894 | 19,049 | 16,330 |
-| CABOL (--unchecked) | 78,108 | 14,319 | 19,474 | 18,147 |
+| CABOL (--unchecked) | 68,947 | 11,405 | 16,648 | 14,534 |
 | CardaLog | 66,546 | 13,030 | 19,869 | 17,777 |
-| CardaLog (--unchecked) | 68,936 | 14,777 | 21,974 | 19,567 |
+| CardaLog (--unchecked) | 59,446 | 11,432 | 17,070 | 14,473 |
 | Karda | 70,898 | 13,030 | 18,103 | 17,624 |
-| Karda (--unchecked) | 72,093 | 14,777 | 19,768 | 19,523 |
+| Karda (--unchecked) | 63,054 | 11,432 | **15,744** | 14,225 |
 | Moist | 109,984 | 10,772 | 30,632 | 19,452 |
 | OpShin | 174,101 | 44,000 | 69,845 | 41,343 |
 | PasCard | 70,194 | 13,030 | 18,080 | 16,636 |
-| PasCard (--unchecked) | 72,746 | 14,061 | 18,979 | 18,470 |
-| Pebble | **59,686** | 12,383 | 19,441 | 18,149 |
+| PasCard (--unchecked) | 60,930 | 11,432 | 15,812 | 13,694 |
+| Pebble | 59,686 | 12,383 | 19,441 | 18,149 |
 | Plinth | 161,314 | 103,432 | 94,166 | 77,079 |
 | Plutarch | 172,200 | 44,100 | 75,909 | 25,981 |
 | Scalus | 93,691 | **9,729** | 64,556 | **12,131** |
@@ -34,16 +34,16 @@ Inputs include after O1 after-o1.json, after O3 after-o3.json, reference externa
 
 | Contract | Rank | Level | Compiler | Matched/total | Flat (B) | CPU | Memory | Fee (lovelace) |
 |---|---|---|---|---|---|---|---|---|
-| auction | 1 | external | pebble | 30/30 | 1,167 | 34,772,434 | 96,484 | 59,686 |
-| auction | 2 | O3 | cardalog | 30/30 | 1,349 | 23,359,507 | 90,842 | 66,546 |
-| auction | 3 | O3 | adabasic | 30/30 | 1,412 | 21,459,944 | 81,376 | 68,635 |
-| auction | 4 | O3-unchecked | cardalog | 30/30 | 1,393 | 25,714,999 | 95,770 | 68,936 |
-| auction | 5 | O3 | pascard | 30/30 | 1,446 | 21,752,529 | 82,107 | 70,194 |
-| auction | 6 | O3 | karda | 30/30 | 1,448 | 23,279,043 | 90,872 | 70,898 |
-| auction | 7 | O3-unchecked | adabasic | 30/30 | 1,474 | 23,724,253 | 85,772 | 71,780 |
-| auction | 8 | O3-unchecked | karda | 30/30 | 1,466 | 25,511,352 | 95,068 | 72,093 |
-| auction | 9 | O3-unchecked | pascard | 30/30 | 1,495 | 23,968,838 | 86,203 | 72,746 |
-| auction | 10 | O3-unchecked | cabol | 30/30 | 1,569 | 31,794,692 | 112,919 | 78,108 |
+| auction | 1 | O3-unchecked | adabasic | 30/30 | 1,208 | 20,259,948 | 73,049 | 59,092 |
+| auction | 2 | O3-unchecked | cardalog | 30/30 | 1,199 | 22,210,502 | 83,611 | 59,446 |
+| auction | 3 | external | pebble | 30/30 | 1,167 | 34,772,434 | 96,484 | 59,686 |
+| auction | 4 | O3-unchecked | pascard | 30/30 | 1,244 | 20,915,808 | 76,640 | 60,930 |
+| auction | 5 | O3-unchecked | karda | 30/30 | 1,280 | 22,242,038 | 84,341 | 63,054 |
+| auction | 6 | O3 | cardalog | 30/30 | 1,349 | 23,359,507 | 90,842 | 66,546 |
+| auction | 7 | O3 | adabasic | 30/30 | 1,412 | 21,459,944 | 81,376 | 68,635 |
+| auction | 8 | O3-unchecked | cabol | 30/30 | 1,383 | 29,177,782 | 99,261 | 68,947 |
+| auction | 9 | O3 | pascard | 30/30 | 1,446 | 21,752,529 | 82,107 | 70,194 |
+| auction | 10 | O3 | karda | 30/30 | 1,448 | 23,279,043 | 90,872 | 70,898 |
 | auction | 11 | O3 | cabol | 30/30 | 1,608 | 31,930,669 | 114,573 | 79,929 |
 | auction | 12 | external | scalus | 30/30 | 1,937 | 33,055,330 | 100,798 | 93,691 |
 | auction | 13 | external | aiken | 30/30 | 1,886 | 56,608,385 | 157,927 | 96,442 |
@@ -58,17 +58,17 @@ Inputs include after O1 after-o1.json, after O3 after-o3.json, reference externa
 | auction | 22 | O1 | cabol | 30/30 | 7,487 | 132,159,032 | 571,758 | 372,211 |
 | vesting | 1 | external | scalus | 9/9 | 181 | 7,232,219 | 18,498 | 9,729 |
 | vesting | 2 | external | moist | 9/9 | 199 | 6,738,343 | 23,474 | 10,772 |
-| vesting | 3 | external | pebble | 9/9 | 228 | 8,770,663 | 26,729 | 12,383 |
-| vesting | 4 | O3 | adabasic | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
-| vesting | 5 | O3 | cardalog | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
-| vesting | 6 | O3 | karda | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
-| vesting | 7 | O3 | pascard | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
-| vesting | 8 | O3 | cabol | 9/9 | 266 | 6,027,446 | 25,856 | 13,894 |
-| vesting | 9 | O3-unchecked | pascard | 9/9 | 267 | 6,479,227 | 27,420 | 14,061 |
-| vesting | 10 | O3-unchecked | cabol | 9/9 | 272 | 6,579,369 | 27,952 | 14,319 |
-| vesting | 11 | O3-unchecked | adabasic | 9/9 | 281 | 6,781,802 | 28,763 | 14,777 |
-| vesting | 12 | O3-unchecked | cardalog | 9/9 | 281 | 6,781,802 | 28,763 | 14,777 |
-| vesting | 13 | O3-unchecked | karda | 9/9 | 281 | 6,781,802 | 28,763 | 14,777 |
+| vesting | 3 | O3-unchecked | cabol | 9/9 | 218 | 5,539,369 | 21,452 | 11,405 |
+| vesting | 4 | O3-unchecked | adabasic | 9/9 | 220 | 4,504,186 | 21,684 | 11,432 |
+| vesting | 5 | O3-unchecked | cardalog | 9/9 | 220 | 4,504,186 | 21,684 | 11,432 |
+| vesting | 6 | O3-unchecked | karda | 9/9 | 220 | 4,504,186 | 21,684 | 11,432 |
+| vesting | 7 | O3-unchecked | pascard | 9/9 | 220 | 4,504,186 | 21,684 | 11,432 |
+| vesting | 8 | external | pebble | 9/9 | 228 | 8,770,663 | 26,729 | 12,383 |
+| vesting | 9 | O3 | adabasic | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
+| vesting | 10 | O3 | cardalog | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
+| vesting | 11 | O3 | karda | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
+| vesting | 12 | O3 | pascard | 9/9 | 252 | 4,597,493 | 24,867 | 13,030 |
+| vesting | 13 | O3 | cabol | 9/9 | 266 | 6,027,446 | 25,856 | 13,894 |
 | vesting | 14 | external | aiken | 9/9 | 276 | 10,097,383 | 28,991 | 14,809 |
 | vesting | 15 | O1 | adabasic | 9/9 | 460 | 12,008,473 | 51,107 | 24,319 |
 | vesting | 16 | O1 | cardalog | 9/9 | 460 | 12,008,473 | 51,107 | 24,319 |
@@ -78,17 +78,17 @@ Inputs include after O1 after-o1.json, after O3 after-o3.json, reference externa
 | vesting | 20 | external | plutarch | 9/9 | 822 | 26,997,786 | 99,157 | 44,100 |
 | vesting | 21 | O1 | cabol | 9/9 | 1,309 | 33,509,139 | 140,440 | 68,379 |
 | vesting | 22 | external | plinth | 9/9 | 2,129 | 23,925,653 | 134,612 | 103,432 |
-| escrow | 1 | O3 | adabasic | 13/13 | 346 | 7,340,275 | 35,465 | 18,064 |
-| escrow | 2 | O3 | pascard | 13/13 | 347 | 7,276,275 | 35,065 | 18,080 |
-| escrow | 3 | O3 | karda | 13/13 | 348 | 7,228,275 | 34,765 | 18,103 |
-| escrow | 4 | O3-unchecked | pascard | 13/13 | 361 | 9,158,009 | 37,618 | 18,979 |
-| escrow | 5 | O3 | cabol | 13/13 | 365 | 8,843,476 | 36,176 | 19,049 |
-| escrow | 6 | external | pebble | 13/13 | 367 | 11,506,858 | 38,117 | 19,441 |
-| escrow | 7 | O3-unchecked | cabol | 13/13 | 371 | 9,395,399 | 38,272 | 19,474 |
-| escrow | 8 | O3-unchecked | adabasic | 13/13 | 376 | 9,524,584 | 39,361 | 19,766 |
-| escrow | 9 | O3-unchecked | karda | 13/13 | 377 | 9,428,584 | 38,761 | 19,768 |
-| escrow | 10 | O3 | cardalog | 13/13 | 385 | 7,693,532 | 36,568 | 19,869 |
-| escrow | 11 | O3-unchecked | cardalog | 13/13 | 423 | 10,001,024 | 41,196 | 21,974 |
+| escrow | 1 | O3-unchecked | karda | 13/13 | 300 | 7,058,430 | 30,703 | 15,744 |
+| escrow | 2 | O3-unchecked | adabasic | 13/13 | 304 | 6,802,430 | 29,103 | 15,810 |
+| escrow | 3 | O3-unchecked | pascard | 13/13 | 305 | 6,706,430 | 28,503 | 15,812 |
+| escrow | 4 | O3-unchecked | cabol | 13/13 | 317 | 8,355,399 | 31,772 | 16,648 |
+| escrow | 5 | O3-unchecked | cardalog | 13/13 | 327 | 7,523,687 | 32,506 | 17,070 |
+| escrow | 6 | O3 | adabasic | 13/13 | 346 | 7,340,275 | 35,465 | 18,064 |
+| escrow | 7 | O3 | pascard | 13/13 | 347 | 7,276,275 | 35,065 | 18,080 |
+| escrow | 8 | O3 | karda | 13/13 | 348 | 7,228,275 | 34,765 | 18,103 |
+| escrow | 9 | O3 | cabol | 13/13 | 365 | 8,843,476 | 36,176 | 19,049 |
+| escrow | 10 | external | pebble | 13/13 | 367 | 11,506,858 | 38,117 | 19,441 |
+| escrow | 11 | O3 | cardalog | 13/13 | 385 | 7,693,532 | 36,568 | 19,869 |
 | escrow | 12 | external | moist | 13/13 | 614 | 13,203,144 | 41,589 | 30,632 |
 | escrow | 13 | external | aiken | 13/13 | 732 | 21,541,071 | 64,781 | 37,763 |
 | escrow | 14 | O1 | pascard | 13/13 | 797 | 16,923,548 | 72,404 | 40,730 |
@@ -101,19 +101,19 @@ Inputs include after O1 after-o1.json, after O3 after-o3.json, reference externa
 | escrow | 21 | O1 | cabol | 13/13 | 1,699 | 38,099,479 | 162,291 | 87,131 |
 | escrow | 22 | external | plinth | 13/13 | 1,893 | 27,153,237 | 149,952 | 94,166 |
 | minting | 1 | external | scalus | 10/10 | 235 | 7,419,451 | 18,715 | 12,131 |
-| minting | 2 | O3 | cabol | 10/10 | 318 | 6,702,835 | 27,563 | 16,330 |
-| minting | 3 | O3 | pascard | 10/10 | 322 | 5,992,087 | 30,703 | 16,636 |
-| minting | 4 | O3 | adabasic | 10/10 | 329 | 6,024,087 | 30,903 | 16,957 |
-| minting | 5 | external | aiken | 10/10 | 334 | 10,086,305 | 27,813 | 17,292 |
-| minting | 6 | O3 | karda | 10/10 | 338 | 6,703,384 | 34,746 | 17,624 |
-| minting | 7 | O3 | cardalog | 10/10 | 341 | 6,751,384 | 35,046 | 17,777 |
-| minting | 8 | O3-unchecked | cabol | 10/10 | 351 | 7,768,232 | 32,555 | 18,147 |
-| minting | 9 | external | pebble | 10/10 | 342 | 11,247,468 | 35,121 | 18,149 |
-| minting | 10 | O3-unchecked | pascard | 10/10 | 355 | 8,176,396 | 34,599 | 18,470 |
-| minting | 11 | O3-unchecked | adabasic | 10/10 | 363 | 8,256,396 | 35,099 | 18,856 |
-| minting | 12 | external | moist | 10/10 | 379 | 8,886,386 | 32,425 | 19,452 |
-| minting | 13 | O3-unchecked | karda | 10/10 | 372 | 8,935,693 | 38,942 | 19,523 |
-| minting | 14 | O3-unchecked | cardalog | 10/10 | 373 | 8,935,693 | 38,942 | 19,567 |
+| minting | 2 | O3-unchecked | pascard | 10/10 | 264 | 5,257,807 | 24,866 | 13,694 |
+| minting | 3 | O3-unchecked | adabasic | 10/10 | 270 | 5,305,807 | 25,166 | 13,979 |
+| minting | 4 | O3-unchecked | karda | 10/10 | 271 | 5,766,671 | 28,098 | 14,225 |
+| minting | 5 | O3-unchecked | cardalog | 10/10 | 276 | 5,830,671 | 28,498 | 14,473 |
+| minting | 6 | O3-unchecked | cabol | 10/10 | 283 | 6,204,005 | 23,759 | 14,534 |
+| minting | 7 | O3 | cabol | 10/10 | 318 | 6,702,835 | 27,563 | 16,330 |
+| minting | 8 | O3 | pascard | 10/10 | 322 | 5,992,087 | 30,703 | 16,636 |
+| minting | 9 | O3 | adabasic | 10/10 | 329 | 6,024,087 | 30,903 | 16,957 |
+| minting | 10 | external | aiken | 10/10 | 334 | 10,086,305 | 27,813 | 17,292 |
+| minting | 11 | O3 | karda | 10/10 | 338 | 6,703,384 | 34,746 | 17,624 |
+| minting | 12 | O3 | cardalog | 10/10 | 341 | 6,751,384 | 35,046 | 17,777 |
+| minting | 13 | external | pebble | 10/10 | 342 | 11,247,468 | 35,121 | 18,149 |
+| minting | 14 | external | moist | 10/10 | 379 | 8,886,386 | 32,425 | 19,452 |
 | minting | 15 | external | plutarch | 10/10 | 492 | 16,299,757 | 50,156 | 25,981 |
 | minting | 16 | O1 | pascard | 10/10 | 586 | 12,612,238 | 62,205 | 30,547 |
 | minting | 17 | O1 | adabasic | 10/10 | 618 | 13,290,045 | 65,381 | 32,187 |

@@ -124,15 +124,17 @@ Vesting places 4–7 tie on every metric and appear alphabetically.
 | Escrow | AdaBasic 18,064 | 4 | 2 | 1 | 6 | 3 |
 | Minting | Scalus 12,131 | 7 | 2 | 4 | 6 | 3 |
 
-Step 3 re-measured both check tracks at `--runs 3` (`after-o3.json`,
-`after-o1.json`, `after-o3-unchecked.json`); every family language matched
-62/62 in both modes and the checked ranks above are unchanged. The
-`--unchecked` track (full nine-class list, family only) does not pay on this
-battery: total family Flat rises 11,976 → 12,501 B and 19 of 20 fees rise,
-the exception being CABOL Auction (79,929 → 78,108 lovelace). Ranks among
-the 17 rows (12 checked + 5 unchecked) fall to Auction 4–10, Vesting 9–13,
-Escrow 4–11 (AdaBasic checked still leads at 18,064) and Minting 8–14.
-See [STATE Step 3](lode/STATE.md)
+Round 4 re-measured both check tracks at `--runs 3` from `782a46773`
+(`after-o3.json`, `after-o1.json`, `after-o3-unchecked.json`); every family
+language matched 62/62 in both modes, the checked UPLC hashes are identical
+to Round 3 (40/40 cells) and the checked ranks above are unchanged. With
+the short-circuiting `unBData` + `equalsByteString` signer loop and the
+envelope/width elisions actually taken when each class is off, the
+`--unchecked` track (full nine-class list, family only) now pays on this
+battery: total family Flat falls 11,976 B (checked) → 10,329 B
+(`--unchecked`, from 12,501 B in Round 3), and all 20 first-accept fees
+fall (total 600,705 → 520,591 lovelace), with no cell worse on CPU or
+memory. See [STATE Round 4](lode/STATE.md)
 for the per-cell Flat/CPU/memory/fee table. Checked stays the default.
 
 ### Implemented and measured
