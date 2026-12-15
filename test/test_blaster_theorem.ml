@@ -16471,18 +16471,18 @@ let test_generated_bank04_theorem_splits_typed_redeemer_helpers _ =
   assert_contains lean
     "try have hSource8IndexedDatumField := hSource8.right";
   assert_contains lean
-    "cases redeemer\n  all_goals";
+    "rfl⟩ := hRecord redeemer hValidContext7";
   assert_contains lean
     "cabolData_attacker_address_of_bank_redeemer";
   assert_contains lean
     "cabolInteger_function_add_integer_forged_account_balance_of_bank_redeemer__function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer__";
   assert_contains lean
-    "try rename_i redeemerField_4 redeemerFieldRest4";
-  assert_contains lean "try cases redeemerField_4 <;>";
+    "redeemerField_3, redeemerField_4, rfl⟩ := hRecord redeemer hValidContext7";
+  assert_contains lean "cases redeemerField_4 <;> simp [cabolRedeemerIntegerPathField, cabolRedeemerBytesPathField, cabolRedeemerPathField, cabolDataPathField] at hValidContext4";
   assert_contains lean
     "all_goals\n    unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)";
   assert_occurs_before lean
-    "cases redeemer\n  all_goals"
+    "rfl⟩ := hRecord redeemer hValidContext7"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    try dsimp"
@@ -16501,6 +16501,16 @@ let test_generated_bank01_theorem_projects_indexed_input_slots _ =
   in
   assert_contains lean
     "ctx.scriptContextRedeemer with | Data.Constr 0 fields => fields.length = 6";
+  assert_occurs_before lean
+    "try have hSource5IndexedDatumField := hSource5.right"
+    "try simp only [cabolDataPathField, cabolData_account_balance_before_of_bank_redeemer";
+  assert_occurs_before lean
+    "try simp only [cabolDataPathField, cabolData_account_balance_before_of_bank_redeemer"
+    "rfl⟩ := hRecord redeemer hValidContext8";
+  assert_occurs_before lean
+    "rfl⟩ := hRecord redeemer hValidContext8"
+    "cases redeemerField_2 <;> simp";
+  assert_not_contains lean "cases redeemer\n  all_goals";
   assert_contains lean
     "INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO VICTIM-OWNER-DATA OF BANK-REDEEMER";
   assert_contains lean

@@ -1027,6 +1027,22 @@ let theorem_minting_script_info_split_lines ~program ~applied_name theorem =
   in
   script_info_split ^ input_split ^ output_split
 
+(* At indexed inputs, projections from different records share redeemer
+   fields. Eliminate the exact LINKAGE spine once, before branching on any
+   transaction data. Keep the shape proof local to the generated theorem. *)
+let exact_redeemer_shape width =
+  let fields = List.init width (Printf.sprintf "redeemerField_%d") in
+  let names = String.concat ", " fields in
+  let pattern =
+    List.fold_right
+      (fun field tail -> Printf.sprintf "_ | ⟨%s, %s⟩" field tail)
+      fields "rest"
+  in
+  Printf.sprintf
+    "  have hRecord : ∀ d : Data, (match d with | Data.Constr 0 fs => fs.length = %d | _ => False) →\n      ∃ %s : Data, d = Data.Constr 0 [%s] := by\n    intro d h\n    split at h <;> try contradiction\n    rename_i fields\n    rcases fields with %s <;> simp at h\n    subst rest\n    exact ⟨%srfl⟩\n"
+    width (String.concat " " fields) names pattern
+    (String.concat "" (List.map (fun _ -> "_, ") fields))
+
 let theorem_structural_split_lines ~program ~applied_name theorem =
   match theorem_purpose program theorem with
   | Minting ->
@@ -2650,6 +2666,17 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             ^ Printf.sprintf "    try simp at %s ⊢\n"
                 (String.concat " " targets)
       in
+      let projected_record =
+        match linkage_record_arity program `Redeemer,
+              theorem_constructor_guard_expr ~program SourceRedeemer [] with
+        | Some width, Some guard
+          when width > 0 && referenced_redeemer_fields <> []
+               && indexed_input_datum_field_source_facts theorem <> [] ->
+            (match valid_fact_names (String.equal guard) with
+             | [ fact ] -> Some (width, fact)
+             | _ -> None)
+        | _ -> None
+      in
       let redeemer_split =
         match referenced_redeemer_fields with
         | [] -> ""
@@ -2875,15 +2902,63 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                          (simp_line_for_top_index index))
                   |> String.concat ""
                 in
-                "  all_goals\n    cases redeemer\n  all_goals\n"
-                ^ tag_simp_line
-                ^ initial_simp_line
-                ^ "    try contradiction\n    try rename_i redeemerTag redeemerFields\n"
-                ^ field_list_split 0 "redeemerFields"
-                ^ top_level_type_splits
-                ^ tag_conflict_lines
+                match projected_record with
+                | Some (width, guard) ->
+                    let names =
+                      List.init width (Printf.sprintf "redeemerField_%d")
+                    in
+                    let projections =
+                      List.filter
+                        (fun fact ->
+                          string_contains ~needle:"Indexed" fact
+                          && not (string_contains ~needle:"IndexedScript" fact))
+                        facts
+                    in
+                    let project =
+                      match projections with
+                      | [] -> ""
+                      | _ ->
+                          Printf.sprintf "    try simp only [%s] at %s\n"
+                            (String.concat ", " simp_defs)
+                            (String.concat " " projections)
+                    in
+                    (* Use only the typed field's own shape guard to discard
+                       impossible constructors. Simplify the joint facts once. *)
+                    let split field =
+                      match field.theorem_field_path, field.theorem_field_kind with
+                      | [ index ], Some (LeanInteger | LeanBytes) ->
+                          let typed = theorem_field_guard_expr field in
+                          (match valid_fact_names (String.equal typed) with
+                           | [ fact ] ->
+                               Printf.sprintf
+                                 "  all_goals\n    cases redeemerField_%d <;> simp [cabolRedeemerIntegerPathField, cabolRedeemerBytesPathField, cabolRedeemerPathField, cabolDataPathField] at %s\n"
+                                 index fact
+                           | _ -> "")
+                      | _ -> ""
+                    in
+                    "  all_goals\n" ^ project
+                    ^ Printf.sprintf
+                        "    obtain ⟨%s, rfl⟩ := hRecord redeemer %s\n    clear hRecord\n"
+                        (String.concat ", " names) guard
+                    ^ (fields |> List.map split |> List.sort_uniq String.compare
+                       |> String.concat "")
+                    ^ "  all_goals\n" ^ tag_simp_line
+                    ^ Printf.sprintf "    try simp [%s] at %s\n"
+                        (String.concat ", " simp_defs) fact_names
+                    ^ tag_conflict_lines
+                | None ->
+                    "  all_goals\n    cases redeemer\n  all_goals\n"
+                    ^ tag_simp_line
+                    ^ initial_simp_line
+                    ^ "    try contradiction\n    try rename_i redeemerTag redeemerFields\n"
+                    ^ field_list_split 0 "redeemerFields"
+                    ^ top_level_type_splits
+                    ^ tag_conflict_lines
       in
-      Printf.sprintf
+      (match projected_record with
+       | Some (width, _) -> exact_redeemer_shape width
+       | None -> "")
+      ^ Printf.sprintf
         "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n%s%s%s"
         script_info_split
         input_split
