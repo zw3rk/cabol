@@ -894,6 +894,24 @@ PY
   echo -e "${YELLOW}enabled #prep_uplc checkpointing:${NC} $prep (chunk=$chunk)" >&2
 }
 
+# The pinned named-variable evaluator predates PV11. The Nix package
+# includes the same backport. Check the entire patch on reused sources.
+patch_pv11() {
+  local workspace=$1 pkg="$1/.lake/packages/PlutusCore"
+  local patch="$REPO_ROOT/scripts/blaster_pv11.patch"
+  if truthy "$dry_run"; then return 0; fi
+  if [ -d "$workspace/vendor/PlutusCore" ]; then pkg="$workspace/vendor/PlutusCore"; fi
+  # Synthetic runner tests may have no Lean sources.
+  if [ ! -f "$pkg/PlutusCore/UPLC/FlatEncoding/Basic.lean" ]; then return 0; fi
+  (
+    cd "$pkg"
+    export GIT_CEILING_DIRECTORIES="$(dirname "$PWD")"
+    if git apply --reverse --check "$patch" 2>/dev/null; then return 0; fi
+    git apply "$patch" || exit 1
+    git apply --reverse --check "$patch"
+  )
+}
+
 patch_prep_cek() {
   local workspace=$1
   local pkg="$workspace/.lake/packages/PlutusCore"
@@ -9541,6 +9559,7 @@ build_in_project() {
   ( cd "$project_dir"
     patch_lake_tstack "$project_dir"
     run_lake "update" "${LAKE_CMD[@]}" update
+    patch_pv11 "$project_dir" || exit 1
     patch_optimize_product "$project_dir"
     patch_residual_bridges "$project_dir"
     patch_prep_trace "$project_dir"
@@ -9572,6 +9591,7 @@ build_in_shared_workspace() {
   local sha
   local patch_bundle
   patch_bundle=$( {
+    cat "$SCRIPT_DIR/blaster_pv11.patch"
     cat "$SCRIPT_DIR/patch_blaster_optimize_product.py" 2>/dev/null
     cat "$SCRIPT_DIR/patch_blaster_residual_bridges.py" 2>/dev/null
     cat "$SCRIPT_DIR/patch_blaster_reduction_core.py" 2>/dev/null
@@ -9638,6 +9658,7 @@ NIXLAKE
       run_lake "update" "${LAKE_CMD[@]}" update || exit $?
       : > .deps-resolved
     fi
+    patch_pv11 "$ws" || exit 1
     patch_optimize_product "$ws"
     patch_residual_bridges "$ws"
     patch_prep_trace "$ws"

@@ -1318,6 +1318,14 @@ test-blaster-prep-cek-qualification-unit: ## Check prepared-CEK gate sealing wit
 	@./scripts/test_blaster_prep_cek_census_unit.sh
 	@./scripts/test_blaster_prep_cek_mutation_unit.sh
 
+.PHONY: test-blaster-pv11-nix
+test-blaster-pv11-nix: ## Compare PV11 Flat Value decoding and execution in Lean and pluc
+	@set -eu; deps=$$(timeout 3600 nix build .#blaster-lean-deps --no-link --print-out-paths); \
+	 tools=$$(timeout 600 nix build .#blaster-proof-tools --no-link --print-out-paths); \
+	 ws=$$(mktemp -d); trap 'rm -rf "$$ws"' EXIT; \
+	 cp -R "$$deps/." "$$ws"; chmod -R u+w "$$ws"; \
+	 PATH="$$tools/bin:$$PATH" python3 scripts/test_blaster_pv11.py "$$ws"
+
 test-blaster-prep-cek-semantics-nix: ## Compare specialized CEK preparation with the pinned upstream CEK
 	@./scripts/run_lake_timeout.sh 6000 -- ./scripts/run_blaster_prep_cek_gate.sh semantics
 

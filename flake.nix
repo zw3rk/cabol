@@ -129,7 +129,7 @@
           pname = "cabol-blaster-lean-deps";
           version = "v4.24.0";
           dontUnpack = true;
-          nativeBuildInputs = [ leanToolchain pkgs.coreutils ];
+          nativeBuildInputs = [ leanToolchain pkgs.coreutils pkgs.patch ];
           # Pure offline build: sources come from the pinned flake inputs.
           buildPhase = ''
             runHook preBuild
@@ -139,6 +139,8 @@
             cp -R ${inputs.plutus-core-blaster}      ws/vendor/PlutusCore
             cp -R ${inputs.cardano-ledger-api-blaster} ws/vendor/CardanoLedgerApi
             chmod -R u+w ws/vendor
+            # Keep the named CEK API used by our preparation proofs.
+            (cd ws/vendor/PlutusCore && patch -p1 < ${./scripts/blaster_pv11.patch})
             for d in Blaster PlutusCore CardanoLedgerApi; do
               rm -rf "ws/vendor/$d/.lake" "ws/vendor/$d/.git"
             done
