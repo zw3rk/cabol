@@ -324,12 +324,15 @@ let param_prog =
   mini ~params:[ ("owner", IR.THash28) ] ~fns:[ h_signed_by ] "param-owner"
     (reqn "owner-signed" (ecall "signedBy" [ evar "owner" ]) eunit)
 
-(** Step 2c: the [--unchecked]-only short-circuiting [equalsData] signatory
-    fast path. Checked mode keeps the strict full-list [unBData] fold, so a
+(** Step 2c: the [--unchecked]-only short-circuiting signatory fast
+    path. Checked mode keeps the strict full-list [unBData] fold, so a
     malformed cell after a hit still traps; with [field-kinds] (or
-    [ledger-context]) off, the first [equalsData] hit returns [true] without
-    touching the tail. Both target shapes are pinned: a datum projection
-    (already a [BData] cell) and a compile-time byte constant. *)
+    [ledger-context]) off, each cell is [unBData]-ed and compared
+    against the raw [ByteString] target with [equalsByteString] (no
+    [BData] wrap, no [equalsData]), and the first hit returns [true]
+    without touching the tail. Both target shapes are pinned: a datum
+    projection (already a [BData] cell) and a compile-time byte
+    constant. *)
 let test_unchecked_signers _ =
   let module CP = Cabol_common.Check_policy in
   let hash = IR.TRecord {name="Signer"; constr_tag=0; arity=IR.Exact_arity;
@@ -373,8 +376,12 @@ let test_unchecked_signers _ =
       all_on (context owner_b [key;uI 99]);
     List.iter (fun (label, policy) ->
       let text = compile_text ~cabol_checks:policy level proj in
-      assert_bool (label ^ ": unchecked uses equalsData")
-        (includes text "equalsData");
+      assert_bool (label ^ ": unchecked uses equalsByteString")
+        (includes text "equalsByteString");
+      assert_bool (label ^ ": unchecked has no equalsData")
+        (not (includes text "equalsData"));
+      assert_bool (label ^ ": unchecked has no bData wrap")
+        (not (includes text "(builtin bData)"));
       assert_pluc_accept ~label:(label ^ ": hit before malformed tail")
         text (context owner_b [key;uI 99]);
       assert_pluc_accept ~label:(label ^ ": hit after miss")
@@ -391,12 +398,124 @@ let test_unchecked_signers _ =
   let const_unchecked =
     compile_text ~cabol_checks:(off CP.Field_kinds) O.O3 const
   in
-  assert_bool "const unchecked uses equalsData"
-    (includes const_unchecked "equalsData");
+  assert_bool "const unchecked uses equalsByteString"
+    (includes const_unchecked "equalsByteString");
+  assert_bool "const unchecked has no equalsData"
+    (not (includes const_unchecked "equalsData"));
+  assert_bool "const unchecked has no bData wrap"
+    (not (includes const_unchecked "(builtin bData)"));
   assert_pluc_accept ~label:"const unchecked: hit before malformed tail"
     const_unchecked (context owner_b [key;uI 99]);
   assert_pluc_reject ~label:"const unchecked: clean miss rejects"
     const_unchecked (context owner_b [other])
+
+(** Round 4: [--unchecked] actually elides envelope and FAM-2 checks.
+    [fault-guards]/[payload-shape] off drops the [THash28] width
+    assertion and the exact-arity tail-nil walk on the user datum
+    record (tag dispatch kept); [ledger-context]/[txinfo-arity] off
+    drops the ScriptContext/TxInfo tag+arity envelope. An explicit
+    all-on policy restores every rejection. *)
+let test_unchecked_elisions _ =
+  let module CP = Cabol_common.Check_policy in
+  let off klass =
+    CP.merge ~cli:{CP.empty_cli with CP.unchecked = [ klass ]} ~source:[]
+  in
+  let r =
+    IR.TRecord
+      {
+        name = "H";
+        constr_tag = 0;
+        arity = IR.Exact_arity;
+        fields = [ ("h", IR.THash28) ];
+      }
+  in
+  let prog =
+    mini ~purpose:SC.Spending "elide-width"
+      (elet "d" r
+         (IR.EDatum (r, fresh_sp ()))
+         (reqn "hash-eq"
+            (ebinop IR.Eq (eproject (evar "d") 0) (eproject (evar "d") 0))
+            eunit))
+  in
+  let ctx datum =
+    ctx_of ~inputs:[] ~outputs:[]
+      ~range:(interval (bound neginf true) (bound posinf true))
+      ~sigs:[] ~redeemer:(uC 1 [])
+      ~scriptinfo:(scriptinfo_spending spent_ref datum) ()
+  in
+  let good = uB (Bytes.make 28 'A') and short = uB (Bytes.make 3 'A') in
+  List.iter
+    (fun level ->
+      let checked = compile_text level prog in
+      assert_bool "checked emits FAM-2 width check"
+        (includes checked "lengthOfByteString");
+      assert_pluc_accept ~label:"checked: 28-byte hash" checked
+        (ctx (uC 0 [ good ]));
+      assert_pluc_reject ~label:"checked: short hash traps" checked
+        (ctx (uC 0 [ short ]));
+      assert_pluc_reject ~label:"checked: extra datum field traps" checked
+        (ctx (uC 0 [ good; uI 99 ]));
+      let fault_off =
+        compile_text ~cabol_checks:(off CP.Fault_guards) level prog
+      in
+      assert_bool "fault-guards off elides width check"
+        (not (includes fault_off "lengthOfByteString"));
+      assert_pluc_accept ~label:"fault off: short hash accepts" fault_off
+        (ctx (uC 0 [ short ]));
+      assert_pluc_accept ~label:"fault off: extra datum field accepts"
+        fault_off (ctx (uC 0 [ good; uI 99 ]));
+      let payload_off =
+        compile_text ~cabol_checks:(off CP.Payload_shape) level prog
+      in
+      assert_pluc_accept ~label:"payload-shape off: short hash accepts"
+        payload_off (ctx (uC 0 [ short ]));
+      let all_on = compile_text ~cabol_checks:CP.all_on level prog in
+      assert_pluc_reject ~label:"all-on: short hash traps" all_on
+        (ctx (uC 0 [ short ]));
+      assert_pluc_reject ~label:"all-on: extra datum field traps" all_on
+        (ctx (uC 0 [ good; uI 99 ])))
+    [ O.O1; O.O3 ];
+  let env_prog = mini ~purpose:SC.Spending "elide-envelope" eunit in
+  let base = ctx (uC 0 [ good ]) in
+  let ctx_tag1 = match base with
+    | U.Constr (_, fs) -> uC 1 fs
+    | _ -> assert false
+  in
+  let txinfo_tag1 = match base with
+    | U.Constr (_, [ U.Constr (_, fs); r; si ]) -> uC 0 [ uC 1 fs; r; si ]
+    | _ -> assert false
+  in
+  let txinfo_extra = match base with
+    | U.Constr (_, [ U.Constr (_, fs); r; si ]) ->
+        uC 0 [ uC 0 (fs @ [ uI 0 ]); r; si ]
+    | _ -> assert false
+  in
+  List.iter
+    (fun level ->
+      let checked = compile_text ~cabol_checks:CP.all_on level env_prog in
+      assert_pluc_accept ~label:"all-on envelope: valid" checked base;
+      assert_pluc_reject ~label:"all-on envelope: ctx tag" checked ctx_tag1;
+      assert_pluc_reject ~label:"all-on envelope: txinfo tag" checked txinfo_tag1;
+      assert_pluc_reject ~label:"all-on envelope: txinfo arity" checked
+        txinfo_extra;
+      let ledger_off =
+        compile_text ~cabol_checks:(off CP.Ledger_context) level env_prog
+      in
+      assert_pluc_accept ~label:"ledger off: ctx tag" ledger_off ctx_tag1;
+      assert_pluc_accept ~label:"ledger off: txinfo tag" ledger_off
+        txinfo_tag1;
+      assert_pluc_accept ~label:"ledger off: txinfo arity" ledger_off
+        txinfo_extra;
+      let arity_off =
+        compile_text ~cabol_checks:(off CP.Txinfo_arity) level env_prog
+      in
+      assert_pluc_accept ~label:"txinfo-arity off: ctx tag" arity_off
+        ctx_tag1;
+      assert_pluc_accept ~label:"txinfo-arity off: txinfo tag" arity_off
+        txinfo_tag1;
+      assert_pluc_accept ~label:"txinfo-arity off: txinfo arity" arity_off
+        txinfo_extra)
+    [ O.O1; O.O3 ]
 
 let test_script_params _ =
   let module BA = Cabol_backend.Backend_artifacts in
@@ -1056,6 +1175,7 @@ let suite =
         "reserved-names" >:: test_reserved_names;
         "script-params" >:: test_script_params;
         "unchecked-signers" >:: test_unchecked_signers;
+        "unchecked-elisions" >:: test_unchecked_elisions;
         "userlist-primitives" >:: test_userlist_primitives;
         "map-fold" >:: test_map_fold;
         "map-lookup" >:: test_map_lookup;

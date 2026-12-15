@@ -132,8 +132,20 @@ type ctx = {
   mutable mint_fold : bool;  (** All mint consumers can use a fold. *)
   unchecked_signers : bool;
       (** [field_kinds] or [ledger_context] checking is off: existential
-          signatory folds may short-circuit on [equalsData] (Step 2c).
-          [false] in the default strictly-checked build. *)
+          signatory folds may short-circuit on [equalsByteString]
+          (Step 2c). [false] in the default strictly-checked build. *)
+  elide_field_kinds : bool;
+      (** An explicit policy turned [field_kinds] off: [chooseData]
+          probes ahead of Data unwraps are elided even in audit
+          ([guard_unwraps]) builds. [false] for [None]/all-on. *)
+  elide_widths : bool;
+      (** [fault_guards] or [payload_shape] is off in an explicit
+          policy: FAM-2 byte-length assertions are elided. *)
+  elide_user_arity : bool;
+      (** [fault_guards] or [payload_shape] is off in an explicit
+          policy: exact-arity tail-nil checks on user datum/redeemer
+          records, variants and options are elided (constructor tag
+          dispatch is kept). *)
   mutable rt_pays : bool;  (** [cir_rt_pays] prelude bound *)
   mutable sink_match_arms : IR.match_arm list option;
       (** Pillar 1C: top-level [EMatchVariant] arms receiving sunk binds. *)
@@ -157,7 +169,7 @@ type ctx = {
           (cycle guard; newest first). *)
 }
 
-let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spending_datum ~unchecked_signers prog =
+let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spending_datum ~unchecked_signers ~elide_field_kinds ~elide_widths ~elide_user_arity prog =
   {
     prog;
     counter = 0;
@@ -177,6 +189,9 @@ let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spend
     mint_groups = false;
     mint_fold = false;
     unchecked_signers;
+    elide_field_kinds;
+    elide_widths;
+    elide_user_arity;
     rt_pays = false;
     sink_match_arms = None;
     sink_dispatch_arms = None;
@@ -1929,6 +1944,8 @@ let bind_prim cx sp op (args : C.term list) x next =
     [debug_labels] the guard stays, keeping discriminating-reject
     trace labels exact. *)
 let guard_kind cx sp (d : C.term) want err_msg next =
+  if cx.elide_field_kinds && not cx.debug_labels then next ()
+  else
     let k = fresh cx "kok" in
     let ok = fresh cx "ok" in
     let branch i = B.bool sp (i = want) in
@@ -1945,7 +1962,8 @@ let expect_kind cx sp d want err_msg next =
     unwrap builtin replaces the 7-argument [chooseData] guard when
     neither debugging nor auditing. The partial unwrap fails closed. *)
 let probe_kind cx sp (d : C.term) op want err_msg next =
-  if not (cx.debug_labels || cx.guard_unwraps) then
+  if cx.elide_field_kinds && not cx.debug_labels then next ()
+  else if not (cx.debug_labels || cx.guard_unwraps) then
     bind_prim cx sp op [ d ] (fresh cx "probe") (fun _ -> next ())
   else expect_kind cx sp d want err_msg next
 
@@ -2118,7 +2136,7 @@ let decode_bytes cx sp (dv : C.term) len_check k =
       bind_prim cx sp C.PUnBData [ dv ] (fresh cx "bs") (fun bs ->
           match len_check with
           | None -> B.cont_app sp k [ B.var sp bs ]
-          | Some _ when not cx.strict_lengths ->
+          | Some _ when not cx.strict_lengths || cx.elide_widths ->
               B.cont_app sp k [ B.var sp bs ]
           | Some (want_eq, n) ->
               bind_prim cx sp C.PLengthOfByteString [ B.var sp bs ]
@@ -2200,7 +2218,7 @@ let decode_as cx sp ty d k =
   match ty with
   | IR.TUnit ->
       split_constr cx sp dv 0 "cir: bad unit" (fun fields ->
-          take_fields cx sp fields 0 true (fun _ ->
+          take_fields cx sp fields 0 (not cx.elide_user_arity) (fun _ ->
               B.cont_app sp k [ B.unit sp ]))
   | IR.TBool ->
       with_constr_parts cx sp dv (fun tagv fields ->
@@ -2211,6 +2229,8 @@ let decode_as cx sp ty d k =
                (Note 1: covers every [decode_as TBool] call site). *)
             join cx sp k (fun jk ->
                 let branch b =
+                  if cx.elide_user_arity then B.cont_app sp jk [ B.bool sp b ]
+                  else
                   bind_prim cx sp C.PNullList [ B.var sp fields ]
                     (fresh cx "isnull") (fun z ->
                       B.if_ sp (B.var sp z)
@@ -2244,6 +2264,8 @@ let decode_as cx sp ty d k =
   | IR.THash32 -> decode_bytes cx sp dv (Some (true, 32)) k
   | IR.TAssetName -> decode_bytes cx sp dv (Some (false, 32)) k
   | IR.TOption { some_tag; none_tag; _ } ->
+      if cx.elide_user_arity then B.cont_app sp k [ dv ]
+      else
       with_constr_parts cx sp dv (fun tagv fields ->
           check_tag_arity cx sp
             [ (some_tag, 1); (none_tag, 0) ]
@@ -2258,14 +2280,17 @@ let decode_as cx sp ty d k =
   | IR.TTuple ts ->
       expect_kind cx sp dv 2 "cir: expected tuple Data" (fun () ->
           bind_prim cx sp C.PUnListData [ dv ] (fresh cx "xs") (fun xs ->
-              check_arity cx sp xs (List.length ts) true
+              check_arity cx sp xs (List.length ts) (not cx.elide_user_arity)
                 "cir: bad tuple arity" (fun () -> B.cont_app sp k [ dv ])))
   | IR.TRecord { constr_tag = ctag; fields = rfields; arity = rarr; _ } ->
       split_constr cx sp dv ctag "cir: bad record tag" (fun fields ->
           check_arity cx sp fields (List.length rfields)
-            (rarr = IR.Exact_arity) "cir: bad record arity" (fun () ->
+            ((rarr = IR.Exact_arity) && not cx.elide_user_arity)
+            "cir: bad record arity" (fun () ->
               B.cont_app sp k [ dv ]))
   | IR.TVariant { arms = varms; _ } ->
+      if cx.elide_user_arity then B.cont_app sp k [ dv ]
+      else
       with_constr_parts cx sp dv (fun tagv fields ->
           check_tag_arity cx sp
             (List.map
@@ -4074,26 +4099,28 @@ let mint_group_step cx sp policy token qty acc guard body =
   in
   lam_wrap [policy; entries; seed] action
 
-(* Step 2c [--unchecked]-only signatory fast path. The first
-   [equalsData hd target] hit returns [true] at once: no [chooseData]
-   guard and no scan of the remaining cells, so a malformed tail cell
-   after a hit is never observed. Checked mode never reaches here (see
-   [cx.unchecked_signers]) and keeps the strict [unBData] fold. The
-   target [Data] cell reuses an already-decoded [BData] cell directly
-   when one is available; otherwise one [BData] wrap is paid up front
-   (compact reuses the dominating cell for decoded projections). *)
+(* Step 2c [--unchecked]-only signatory fast path. The target is a
+   raw [ByteString]: no [BData] wrap, no [equalsData], no [chooseData]
+   guard. Each cell is [unBData]-ed and compared with
+   [equalsByteString]; the first hit returns [true] at once, so a
+   malformed tail cell after a hit is never observed. Checked mode
+   never reaches here (see [cx.unchecked_signers]) and keeps the
+   strict [unBData] fold. An already-decoded [BData] target cell is
+   unwrapped once up front; a native target is used directly. *)
 let signer_fold_unchecked (ltv : ltv_fn) cx env sp target k =
   let xs = "cir_signatories" in
   let var = B.var sp in
   let self = fresh cx "self" and rest = fresh cx "sigs" in
   let hd = fresh cx "signer" and tl = fresh cx "tl" in
-  let loop_with k target_data =
+  let loop_with k target_bs =
     let step =
-      bind_prim cx sp C.PEqualsData [var hd; target_data] (fresh cx "eq")
-        (fun eq ->
-          B.if_ sp (var eq)
-            (B.cont_app sp k [B.bool sp true])
-            (C.TApp (C.TVar self, [var tl])))
+      bind_prim cx sp C.PUnBData [var hd] (fresh cx "hdbs") (fun hdbs ->
+        bind_prim cx sp C.PEqualsByteString [var hdbs; target_bs]
+          (fresh cx "eq")
+          (fun eq ->
+            B.if_ sp (var eq)
+              (B.cont_app sp k [B.bool sp true])
+              (C.TApp (C.TVar self, [var tl]))))
     in
     let walk = B.case_ sp (var rest)
         [lam_wrap [hd;tl] step; B.cont_app sp k [B.bool sp false]] in
@@ -4101,32 +4128,37 @@ let signer_fold_unchecked (ltv : ltv_fn) cx env sp target k =
     B.let_ sp loop (fix_app self [rest] walk)
       (C.TApp (C.TVar loop,[var xs]))
   in
-  let force_with_bdata k =
+  let un_bdata sp' cell k =
+    bind_prim cx sp' C.PUnBData [var cell] (fresh cx "tbs")
+      (fun tbs -> loop_with k (var tbs))
+  in
+  let force_native k =
     ltv cx env target (fun key ->
-      bind_prim cx (IR.span_of_expr target) C.PBData [var key]
-        (fresh cx "pkh") (fun pkh -> loop_with k (var pkh)))
+      match rep_of_expr cx env target with
+      | Rep_data -> un_bdata (IR.span_of_expr target) key k
+      | _ -> loop_with k (var key))
   in
   (* A partial key must stay after the first cell exists and must
      never be demanded for the empty list. *)
   let peek_then_force k =
     join cx sp k (fun jk ->
       B.case_ sp (var xs)
-        [lam_wrap [fresh cx "head"; fresh cx "tail"] (force_with_bdata jk);
+        [lam_wrap [fresh cx "head"; fresh cx "tail"] (force_native jk);
          B.cont_app sp jk [B.bool sp false]])
   in
   match target with
-  | IR.EBytes _ -> force_with_bdata k
+  | IR.EBytes _ -> force_native k
   | IR.EProject (IR.EVar (x,_), i, _) -> (
       match List.assoc_opt x env with
       | Some (_, Rep_data, _, _) -> (
           match split_field env x i with
-          | Some cell -> loop_with k (var cell)
+          | Some cell -> un_bdata (IR.span_of_expr target) cell k
           | None -> peek_then_force k)
       | _ -> peek_then_force k)
   | IR.EVar (x,_) -> (
       match List.assoc_opt x env with
-      | Some (_, Rep_data, cv, _) -> loop_with k (var cv)
-      | _ -> force_with_bdata k)
+      | Some (_, Rep_data, cv, _) -> un_bdata (IR.span_of_expr target) cv k
+      | _ -> force_native k)
   | _ -> peek_then_force k
 
 let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
@@ -4292,7 +4324,8 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
               split_constr cx sp (B.var sp evv) ctag
                 "cir: bad record split" (fun fields_var ->
                   take_fields cx sp fields_var (List.length rfields)
-                    (arity = IR.Exact_arity) (fun fvs ->
+                    ((arity = IR.Exact_arity) && not cx.elide_user_arity)
+                    (fun fvs ->
                       builder
                         (add_elem_fields env' fvs (List.map snd rfields))))
           | _, IR.TTuple ts ->
@@ -4300,7 +4333,8 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
               | Decoded _ ->
                   bind_prim cx sp C.PUnListData [ B.var sp evv ]
                     (fresh cx "xs") (fun xs ->
-                      take_fields cx sp xs (List.length ts) true (fun fvs ->
+                      take_fields cx sp xs (List.length ts)
+                        (not cx.elide_user_arity) (fun fvs ->
                           builder (add_elem_fields env' fvs ts)))
               | _ -> builder env')
           | _ -> builder env'
@@ -6909,7 +6943,8 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose layout body =
   let declared = match layout with None -> [] | Some l -> l.info_fields in
   (* A declared OPTIONAL field checks both Maybe tags and the exact
      arity of each arm, as well as the payload on the Just arm. *)
-  let validates_maybe = List.exists (function
+  let check_declared = policy.field_kinds && policy.ledger_context in
+  let validates_maybe = check_declared && List.exists (function
     | 1, Optional _ -> true | _ -> false) declared in
   let kind k v next =
     let op, index = match k with
@@ -6946,7 +6981,7 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose layout body =
   let maybe_datum v next =
     (* Readers already require Just and decode the user value below. An
        ignorer still requires a well-formed Maybe, including Nothing. *)
-    if nd.n_datum || validates_maybe then next
+    if nd.n_datum || validates_maybe || not exact then next
     else
       unpair v (fun pair tag ->
         bind_prim cx sp C.PSndPair [B.var sp pair] (fresh cx "fields") (fun fs ->
@@ -6967,10 +7002,8 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose layout body =
     match f.nested with
     | Some PP.Maybe_datum -> maybe_datum v next
     | None -> if exact then kind f.kind v next else next
-    | Some _ when not policy.payload_shape -> next
-    | Some PP.Txoutref when not (policy.ledger_context && policy.txoutref_walk) ->
-        split_ledger cx sp false (B.var sp v) PP.txoutref_tag msg (fun fs ->
-          take_fields cx sp fs PP.txoutref_arity false (fun _ -> next))
+    | Some _ when not policy.payload_shape || not policy.scriptinfo_payload -> next
+    | Some PP.Txoutref when not policy.txoutref_walk -> next
     | Some _ when not policy.ledger_context -> next
     | Some PP.Txoutref ->
         split_constr cx sp (B.var sp v) PP.txoutref_tag msg (fun fs ->
@@ -7002,11 +7035,13 @@ let cabol_scriptinfo cx sp (policy : Checks.t) nd purpose layout body =
               policy.txoutref_walk && policy.field_kinds
           | _ -> false
         in
-        let body = List.fold_right (fun ((idx, shape) as entry) inner ->
-            if implied entry then inner
-            else match List.nth_opt vs idx with
-              | Some v -> check_shape cx sp shape v inner
-              | None -> cerr cx sp msg) declared body in
+        let body = if check_declared then
+            List.fold_right (fun ((idx, shape) as entry) inner ->
+              if implied entry then inner
+              else match List.nth_opt vs idx with
+                | Some v -> check_shape cx sp shape v inner
+                | None -> cerr cx sp msg) declared body
+          else body in
         let body = if nd.n_datum then
             match List.nth_opt vs 1 with
             | Some cell -> bind_datum_cell cx sp cell body
@@ -7021,16 +7056,24 @@ let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body
   let strict = match cabol_checks with
     | None -> true
     | Some (p : Checks.t) -> p.ledger_context && p.txinfo_arity in
+  (* Keep the layout plan for compact TxInfo projection/sharing even
+     when its schema checks are elided; [check_declared] gates only
+     the forced schema walks (check_layout / declared ScriptInfo
+     shapes), preserving the all-on bytes exactly. *)
   let layout = match cabol_checks, cabol_layout with
-    | Some (p : Checks.t), Some plan when p.field_kinds && p.ledger_context -> Some plan
+    | Some _, Some plan -> Some plan
     | _ -> None in
+  let check_declared = match cabol_checks with
+    | Some (p : Checks.t) -> p.field_kinds && p.ledger_context
+    | None -> false in
   let check_tx = Option.is_some cabol_checks in
-  let need_tx = any_tx nd_all || check_tx in
+  let need_tx = any_tx nd_all || (check_tx && strict) in
   let need_si = nd.n_scriptinfo || Option.is_some cabol_checks in
   let t = ref body in
   let wrap f = t := f !t in
   if not context_free then begin
-  Option.iter (fun plan -> wrap (check_layout cx sp nd plan)) layout;
+  if check_declared then
+    Option.iter (fun plan -> wrap (check_layout cx sp nd plan)) layout;
   (match cabol_checks, cx.prog.IR.purpose with
   | Some policy, Some purpose -> wrap (cabol_scriptinfo cx sp policy nd purpose layout)
   | Some policy, None ->
@@ -7096,8 +7139,9 @@ let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body
         split_ledger cx sp strict (B.var sp "cir_txinfo") PP.txinfo_tag "cir: bad TxInfo"
           (fun txfields ->
             let bind () = B.let_ sp "cir_txinfo_fields" (B.var sp txfields) inner in
-            if check_tx then check_arity cx sp txfields PP.txinfo_arity strict
-              "cir: bad TxInfo arity" bind
+            if check_tx && strict then
+              check_arity cx sp txfields PP.txinfo_arity strict
+                "cir: bad TxInfo arity" bind
             else bind ()));
   (* ScriptContext triple (always needed: redeemer/scriptinfo/txinfo). *)
   wrap (fun inner ->
@@ -7253,14 +7297,16 @@ let rec lower_expr cx env e k =
                  split_constr cx sp (B.var sp cv) ctag
                    "cir: bad record split" (fun fields_var ->
                      take_fields cx sp fields_var (List.length rfields)
-                       (arity = IR.Exact_arity) (fun fvs ->
+                       ((arity = IR.Exact_arity) && not cx.elide_user_arity)
+                       (fun fvs ->
                          lower_expr cx
                            (add_fields env1 fvs (List.map snd rfields))
                            body k))
              | true, IR.TTuple ts ->
                  bind_prim cx sp C.PUnListData [ B.var sp cv ]
                    (fresh cx "xs") (fun xs ->
-                     take_fields cx sp xs (List.length ts) true (fun fvs ->
+                     take_fields cx sp xs (List.length ts)
+                       (not cx.elide_user_arity) (fun fvs ->
                          lower_expr cx (add_fields env1 fvs ts) body k))
              | _ ->
                  with_native_fields cx sp x ty brep cv projects env1
@@ -7583,8 +7629,16 @@ let lower_with_locs ?(unit_result = false) ?debug_labels ?cabol_checks ?cabol_la
         let unchecked_signers = match cabol_checks with
           | Some (p : Checks.t) -> not p.field_kinds || not p.ledger_context
           | None -> false in
+        let elide_field_kinds = match cabol_checks with
+          | Some (p : Checks.t) -> not p.field_kinds
+          | None -> false in
+        let elide_widths = match cabol_checks with
+          | Some (p : Checks.t) -> not p.fault_guards || not p.payload_shape
+          | None -> false in
+        let elide_user_arity = elide_widths in
         let cx = mk_ctx ?debug_labels ~compact_guards ~guard_unwraps
-            ~checked_spending_datum ~unchecked_signers prog in
+            ~checked_spending_datum ~unchecked_signers
+            ~elide_field_kinds ~elide_widths ~elide_user_arity prog in
         let nd = compute_needs prog in
         let sp0 : D.loc =
           {
