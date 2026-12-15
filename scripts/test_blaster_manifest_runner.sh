@@ -1532,7 +1532,7 @@ assert_contains "$proof_fastpath_opt_app" "cabolHasHead frame cabolFrameLeftAppl
 assert_contains "$proof_fastpath_opt_app" "cabolApplyBuiltinSuccess? eqs remaining rest fn value"
 assert_contains "$proof_fastpath_opt_app" "cabolEvalTermSuccess eqs remaining rest (cabolMkEnvCons env name value) body"
 assert_contains "$proof_fastpath_opt_app" "cabolEvalTermSuccess eqs remaining rest (cabolMkEnvCons env name argValue) body"
-assert_contains "$proof_fastpath_normalize_match" 'then (mkApp alt (mkConst ``Unit.unit)).headBeta'
+assert_contains "$proof_fastpath_normalize_match" 'then if isCasesOn then alt else (mkApp alt (mkConst ``Unit.unit)).headBeta'
 assert_contains "$proof_fastpath_normalize_match" "private def cabolIsOfNatLiteral"
 assert_contains "$proof_fastpath_normalize_match" 'Expr.const ``OfNat.ofNat'
 assert_contains "$proof_fastpath_normalize_match" "isNatType ty || isIntType ty"

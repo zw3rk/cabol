@@ -18,6 +18,12 @@ run_meta do
   let f := betaReduceRhs alt #[]
   unless f == idFn && !f.hasLooseBVars do
     throwError "nullary alternative lost a result lambda: {f}"
+  -- A nullary recursor branch is already the result. Even a function
+  -- taking Unit as its first argument must not be forced here.
+  unless betaReduceRhs alt #[] true == alt &&
+      betaReduceRhs (mkConst ``False) #[] true == mkConst ``False &&
+      betaReduceRhs idFn #[mkNatLit 7] true == mkNatLit 7 do
+    throwError "casesOn changed the arity of a branch"
   let capture := mkLambda `_ .default unit (mkLambda `xs .default nat (mkBVar 2))
   unless betaReduceRhs capture #[] == mkLambda `xs .default nat (mkBVar 1) do
     throwError "nullary alternative captured an outer variable"
