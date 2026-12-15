@@ -1377,6 +1377,31 @@ let test_v3_preamble_spending_context_root _ =
       assert_accept spending fallclosed just)
     levels
 
+(** Regression (corpus CU-055, 735-sweep): its tagged LINKAGE layout
+    declares a typed TxInfo field (signatories) that the body never
+    reads, so the layout keeps the incremental field walk in the
+    preamble. The walk's spine variable [cir_txinfo_fields] must stay
+    bound when [ledger-context] is off ([strict] false drops the
+    arity-driven TxInfo split otherwise); pre-fix this compile failed
+    with [BE-CPS-WF] free variable [cir_txinfo_fields]. *)
+let test_ledger_off_layout_txinfo_fields_bound _ =
+  let spending = List.find (fun c -> c.purpose = A.Spending) cases in
+  let path =
+    "examples/corpus-idiomatic/cardano-2026-08-29/"
+    ^ "CU-055-cardano-options/CU-055-cardano-options.cabol"
+  in
+  let source =
+    let ic = open_in path in
+    let text = really_input_string ic (in_channel_length ic) in
+    close_in ic;
+    text
+  in
+  let _checked, _, _ = compile ~source spending in
+  let _artifact, _, _ =
+    compile ~check_cli:ledger_context_off_cli ~source spending
+  in
+  ()
+
 let suite =
   "S-02A V3 preamble" >::: [
     "Plutus V3 ScriptInfo tags" >:: test_plutus_v3_script_info_tags;
@@ -1405,6 +1430,8 @@ let suite =
     "spending datum REDEFINES alias with different layout refused" >::
       test_v3_preamble_spending_redefines_alias_differs;
     "spending whole-context match handles Nothing itself" >::
-      test_v3_preamble_spending_context_root ]
+      test_v3_preamble_spending_context_root;
+    "ledger-off layout TxInfo walk keeps fields bound" >::
+      test_ledger_off_layout_txinfo_fields_bound ]
 
 let () = run_test_tt_main suite

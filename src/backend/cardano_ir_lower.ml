@@ -7067,7 +7067,20 @@ let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body
     | Some (p : Checks.t) -> p.field_kinds && p.ledger_context
     | None -> false in
   let check_tx = Option.is_some cabol_checks in
-  let need_tx = any_tx nd_all || (check_tx && strict) in
+  (* The incremental raw-field walk below starts from
+     [cir_txinfo_fields]; keep the TxInfo split that binds it whenever
+     that walk will run, even if [strict] is off and no TxInfo field is
+     needed globally (a layout-only field, e.g. CU-055 signatories). *)
+  let tx_field_idxs =
+    match layout with
+    | None -> fields_of_needs nd_all
+    | Some plan ->
+        List.sort_uniq compare
+          (List.map fst plan.tx_fields @ fields_of_needs nd_all)
+  in
+  let need_tx =
+    any_tx nd_all || (check_tx && strict) || tx_field_idxs <> []
+  in
   let need_si = nd.n_scriptinfo || Option.is_some cabol_checks in
   let t = ref body in
   let wrap f = t := f !t in
@@ -7124,10 +7137,7 @@ let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body
   (if nd.n_lo || nd.n_hi then
      wrap (fun inner -> bind_range_sides cx sp nd.n_lo nd.n_hi inner));
   (* Raw tx field Datas: one incremental spine walk (Pillar 1C). *)
-  (let idxs = match layout with
-     | None -> fields_of_needs nd_all
-     | Some plan -> List.sort_uniq compare
-         (List.map fst plan.tx_fields @ fields_of_needs nd_all) in
+  (let idxs = tx_field_idxs in
    let single_list = match idxs with
      | [i] -> List.exists (fun (needed, j, _) -> needed && i = j) lists
      | _ -> false in
