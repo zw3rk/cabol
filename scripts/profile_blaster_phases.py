@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Time a generated Lean proof without changing the project or emitting a receipt.
+
+Run after Prepared and Obligations. All probes live in a new scratch directory.
+The TSV stays readable after a timeout. Its last interval is a lower bound.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+WRAPPER = Path(__file__).resolve().with_name("run_lake_timeout.sh")
+
+
+def mono_ms():
+    # Lean uses std::chrono::steady_clock. On Darwin Python's monotonic()
+    # uses uptime instead and differs by time spent asleep.
+    clock = time.CLOCK_MONOTONIC_RAW if sys.platform == "darwin" else time.CLOCK_MONOTONIC
+    return time.clock_gettime_ns(clock) // 1_000_000
+
+
+def instrument(source, events):
+    """Mark tactic groups once, then every entry into the solver tactic."""
+    out = []
+    phases = 0
+    for line_no, line in enumerate(source.splitlines(), 1):
+        if re.match(r"^  (intro ctx|cases |all_goals$)", line):
+            phase = f"lean:{line_no}"
+        elif re.match(r"^    blaster \(", line):
+            phase = f"blaster:{line_no}"
+            phases += 1
+        else:
+            out.append(line)
+            continue
+        indent = line[:len(line) - len(line.lstrip())]
+        out.append(f'{indent}run_tac do let gs ← Lean.Elab.Tactic.getGoals; let t ← IO.monoMsNow; IO.FS.withFile {events} .append fun h => '
+                   f'h.putStrLn s!"{{t}}\\t{phase}\\t{{gs.length}}"')
+        out.append(line)
+    if not phases:
+        raise ValueError("no generated blaster tactic found")
+    return "\n".join(out) + "\n"
+
+
+def overlay(project, scratch, events):
+    """Trace the existing profileTask boundaries even if Lean buffers messages."""
+    pkg = project / ".lake/packages/Blaster"
+    root = pkg / ".lake/build/lib/lean"
+    module = Path("Blaster/Smt/Translate.lean")
+    for obj in root.rglob("*.olean"):
+        rel = obj.relative_to(root)
+        if rel != module.with_suffix(".olean"):
+            link = scratch / rel
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(obj)
+    src = (pkg / module).read_text()
+    anchor = "def Translate.main "
+    if src.count(anchor) != 1 or 'profileTask "Optimization"' not in src:
+        raise ValueError("unexpected Translate.main implementation")
+    pos = src.index(anchor)
+    tracer = (
+        'private def timePhase (msg : String) (p : TranslateEnvT α) : TranslateEnvT α := do\n'
+        '  let t ← IO.monoMsNow\n'
+        f'  IO.FS.withFile {events} .append fun h => h.putStrLn s!"{{t}}\\tblaster:{{msg}}"\n'
+        '  let out ← profileTask msg p\n'
+        '  let stop ← IO.monoMsNow\n'
+        f'  IO.FS.withFile {events} .append fun h => h.putStrLn s!"{{stop}}\\tend:{{msg}}"\n'
+        '  return out\n\n'
+    )
+    src = src[:pos] + tracer + src[pos:].replace('profileTask "', 'timePhase "')
+    target = scratch / module
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(src)
+    subprocess.run([WRAPPER, "90", "--", "lake", "env", "lean", "-R", scratch,
+                    "-o", target.with_suffix(".olean"), target], cwd=project, check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path)
+    parser.add_argument("scratch", type=Path)
+    parser.add_argument("--seconds", type=int, default=175)
+    args = parser.parse_args()
+    project, scratch = args.project.resolve(), args.scratch.resolve()
+    if args.seconds <= 0 or scratch.is_relative_to(project):
+        parser.error("use a positive timeout and a fresh directory outside the project")
+    scratch.mkdir(parents=True)
+    log = scratch / "events.tsv"
+    events = json.dumps(str(log), ensure_ascii=False)
+    probe = scratch / "Profile.lean"
+    probe.write_text(instrument((project / "CabolBlaster/Theorems.lean").read_text(), events))
+    overlay(project, scratch, events)
+    env = dict(os.environ, CABOL_PROFILE_DIR=str(scratch))
+    cmd = [WRAPPER, str(args.seconds), "--", "lake", "env", "bash", "-c",
+           'export LEAN_PATH="$CABOL_PROFILE_DIR:$LEAN_PATH"; exec lean "$CABOL_PROFILE_DIR/Profile.lean"']
+    start = mono_ms()
+    log.write_text(f"{start}\tstart\n")
+    with (scratch / "lean.log").open("w") as stream:
+        run = subprocess.run(cmd, cwd=project, env=env, stdout=stream, stderr=subprocess.STDOUT)
+    stop = mono_ms()
+    with log.open("a") as stream:
+        stream.write(f"{stop}\texit:{run.returncode}\n")
+    print(f"exit={run.returncode} elapsed_ms={stop - start} events={log}")
+    return run.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
