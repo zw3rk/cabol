@@ -16,76 +16,94 @@ available in Git history and in its linked dossiers under
 
 ## v0.3.0 verification replay · 2026-12-15
 
-**0/24 product proofs closed.** The campaign now requires clean revision
-`70d93903a`. The earlier 24/24 result covers preparation at `d687b6449`
-(17 direct and 7 refinement projects). The three pilots rebuilt `Prepared`
-and `Obligations` on the new revision. The pilots did not close, so the remaining
-proof matrix was not run. No canonical receipt changed. Bank-09 and
-Bank-10 retain reverse-only transport.
+**0/24 product proofs closed.** The pilot revision is `950f64ec1`. Earlier
+24/24 preparation (17 direct, 7 refinement) is separate from proof closure.
+The pilot gate remains open, so the rest of the proof matrix did not run.
+No canonical product receipt changed. Bank-09 and Bank-10 retain reverse-only
+transport.
 
-### Model and reducer checks
+### Scope and checks
 
-Lean previously refuted the old obligations with trailing datum fields in
-vesting and nft-sale and a trailing redeemer field in bank. Named record
-guards now use physical LINKAGE arity. The model also uses inclusive milliseconds.
-At deadline 10, open upper 11 ends at 10 and fails the strict comparison.
-Closed 11 and open 12 pass. This replay changed no hypotheses or compiler
-outputs. All 24 generated trees matched their pins, including 72 byte-identical
-Flat, UPLC and CBOR hex artifacts.
+The existing model uses physical LINKAGE arity and inclusive interval bounds.
+An open upper 11 ends at 10, so deadline 10 fails the strict comparison.
+The nullary matcher still applies just the Unit thunk, preserving returned
+lambdas and outer captures. This replay changed only vesting proof steps
+across 24 generated trees. All theorem statements, hypotheses and 72 Flat,
+UPLC and CBOR hex files matched the preceding generation byte for byte.
+The updated tree pin passed 24/24 and the generator suite passed 479/479.
 
-The first loose expression in nft-sale was the inner PV11 matcher returned
-by the `UnValueData` alternative of `evaluateBuiltinFunction`. On a nullary
-pattern, `betaReduceRhs` stripped every lambda with `getLambdaBody`.
-Reducing `fun (_ : Unit) => fun xs => xs` thus produced `#0`. The fix applies
-only `Unit.unit`. Tests check identity, outer capture and ordinary substitution.
-The old diagnostic at 228:4 did not recur in either the 170 s independent
-build or the stamped replay.
+A repeated symbolic list Case now selects a CEK state before a single
+reference run. Dispatch has already consumed one step. Both cons arguments
+remain on the real stack, so partial application and exhausted fuel follow
+the reference machine. Symbolic `unValueData` uses the pinned decoder and
+binds the successful Value once. Only that branch executes the continuation.
+An unknown outer constant still goes through the reference builtin.
 
-A second full unroll increased vesting's residual Case visits from 54 to 162
-and bank exceeded the 100 s preparation limit. Instead, repeated list sites
-now split the spine and resume the actual nil and cons handlers. Up to two
-lambda applications consume exactly two transitions each when the stack and
-fuel permit. Arbitrary tails retain the reference CEK continuation.
+| Pilot | Distinct prepared expression nodes | Distinct reference runs |
+| --- | ---: | ---: |
+| vesting | 2,158 → 1,385 | 18 → 9 |
+| nft-sale | 1,079 → 817 | 5 → 4 |
+| bank | 4,914 → 3,069 | 64 → 32 |
 
-| Pilot | CEK run ms before → after | Pending Case visits before → after | Final distinct reference runs |
-| --- | ---: | ---: | ---: |
-| vesting | 2,871 → 1,861 | 54 → 0 | 18 |
-| nft-sale | 724 → 274 | 6 → 0 | 5 |
-| bank | 2,598 → 4,444 | 80 → 0 | 64 |
+The 51 base CEK differential cases and the symbolic module built. Lean
+checked all three list representations, arbitrary branch counts and stacks,
+the recursive spine at 39 and 80 steps, and the Value split for arbitrary
+Data, stack and remaining fuel. Concrete lookups covered key order, misses,
+zero quantities and duplicates. The three checked dispatch and recursion
+theorems use only `propext`, `Classical.choice` and `Quot.sound`. The axiom
+policy passed all 70 modules.
 
-These are single, contended `BLASTER_LAKE_PREP_CEK_TRACE=1` observations.
-Initial state construction took 1–5 ms. Bank preparation was slower. Visits
-count unresolved dispatches before sharing. The last column counts distinct
-`cabolRunStepsDefault` expressions in the generated term. Splitting exposes
-both continuations, so fewer pending dispatches need not mean smaller terms.
-Vesting grew from 1,414 to 2,158 expression nodes.
+### Phase measurements
 
-The earlier PV11 comparison agreed with pluc on 22 Value cases. In this
-replay the 51 base CEK cases and symbolic-data module passed with tracing on and
-off. The recursive spine proof compares arbitrary lists at 39 and 80 steps.
-Lean reported only `propext`, `Classical.choice` and `Quot.sound` for all four
-spine proofs. The axiom policy passed all 70 modules.
+Run `python3 scripts/profile_blaster_phases.py PROJECT FRESH_DIRECTORY` after
+building Prepared and Obligations. The scratch overlay records monotonic
+events without producing proof evidence. These single 175 s probes ran on a
+contended host. Timings exclude startup and include tactic setup through
+entry to Blaster optimization. A truncated phase gives only a lower bound.
 
-### Bounded closure
+| Pilot | Previous profile | Revised profile |
+| --- | --- | --- |
+| vesting | 167.8 s in tactics, 236 goals, no Blaster | 33.8 s in tactics, 30.5 s optimizing, 4.9 s sweeping, stack overflow 4.9 s into translation |
+| nft-sale | 26.5 s in tactics, about 143 s optimizing, no SMT | 9.7 s in tactics, 64.7 s optimizing across two goals, 1.4 s translating, 1.5 s solving |
+| bank | 168.7 s in tactics, no Blaster | 171.5 s in tactics, 20 goals at redeemer simplification, no Blaster |
 
-| Target | Result at the 175 s Lake limit |
+Splitting the projected interval matches reduced vesting's range goals
+from 236 to 2. nft-sale now has one explicit Value result split and no
+residual builtin step. The scratch solver reported a counterexample. A
+separate Lean check by definitional equality, with no axioms, isolated a
+domain mismatch. For the singleton ADA map with quantity 2^127,
+`validTxOutValue` returns true and `unValueData` returns
+`unValueData: quantity out of bounds`. Both accept 2^127 − 1. This is a
+local predicate check. It does not certify a complete context witness.
+
+### Sealed replay at matrix limits
+
+Each target ran serially under a 3,600 s outer cap with the normal 10 s
+solver limit. All three direct runs built Prepared and Obligations.
+The ledger links their three content-addressed `proof-attempt-v1` records.
+The lift log has a separate deep-pin stamp. No run emitted a completion.
+
+| Target | Result |
 | --- | --- |
-| vesting | Theorems timed out |
-| nft-sale | Theorems timed out |
-| bank | Theorems timed out |
-| bank UniversalLift | PinnedConversion built, UniversalLift timed out |
+| vesting | Lean exited 134 with stack overflow even at 262,144 KiB of thread stack. |
+| nft-sale | Blaster reported `Falsified` at 228:4. The exact output Value from this model also reproduced the quantity mismatch in Lean without axioms. |
+| bank | Theorems hit the outer cap. |
+| bank UniversalLift | The rebuild hit the outer cap after PinnedConversion, Obligations and Prepared built. |
 
-The ledger separates setup errors from stamped attempts. Three
-`proof-attempt-v1` failure records preserve the product diagnostics.
-The lift rebuild deferred without a completion receipt. All timeouts are
-inconclusive. Samples showed Lean simplification and weak-head reduction in
-vesting, simplification in bank and recursive normalization during Blaster
-translation in nft-sale. One symbolic `unValueData` call remains in nft-sale.
+The two timeouts are inconclusive. The long builds did not include the
+profiling overlay, so the last phase measured at 175 s cannot be assumed to
+account for the whole hour.
 
-Next, time the generated simplification steps separately from translation.
-Check whether the recursive handlers can share a continuation without losing
-the fuel boundary. Retry the pilots at their matrix limits before expanding
-the campaign.
+### Next verification steps
+
+1. Replay the entire nft-sale solver model against the reference CEK and
+   source predicates. Resolve the quantity domain explicitly before changing
+   any theorem. Keep the canonical PV11 checks intact.
+2. Trace translation depth in vesting to locate the stack overflow. Increasing
+   the thread stack alone did not resolve it.
+3. Measure the bank redeemer splits and simplify projected facts before
+   expanding additional constructors. Recheck both bank targets before
+   extending the matrix.
 
 ## Non-negotiable boundaries
 
