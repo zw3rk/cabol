@@ -87,12 +87,20 @@ private def measureTransition (stack : List OptimizeStack) : TranslateEnvT Unit 
         let mut total := 0
         let mut head := Name.anonymous
         let mut depth := 0
+        let mut peak := mkConst `unknown
         for (e,n) in m do
           total := total + n
           if n > top then
+            peak := e
             top := n
             head := e.getAppFn.constName?.getD .anonymous
             depth := e.approxDepth
+        if label == "opaque" && top > 24 then
+          let names := stack.filterMap (fun s => match s with
+            | .InitOptimizeReturn e _ => some ((e.getAppFn.constName?.getD .anonymous).toString)
+            | _ => none)
+          let summary := if depth < 9 then toString peak else head.toString
+          h.putStrLn s!"{t}\tpath:{names.take 32}\t{summary.take 320}"
         h.putStrLn s!"{t}\twindow:{label}\t{total}\t{m.size}\t{top}\t{head}\t{depth}"
 
 '''.replace("EVENTS", events)
