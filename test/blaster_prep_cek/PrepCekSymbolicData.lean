@@ -7,6 +7,23 @@ open PlutusCore.UPLC.CekMachine
 open PlutusCore.UPLC.PlutusScript
 open PlutusCore.UPLC.Term
 
+-- A nullary builtin alternative may return a function (e.g. UnValueData).
+-- Reducing its Unit thunk must preserve both the argument and outer binders.
+open Lean Blaster.Optimize in
+run_meta do
+  let nat := mkConst ``Nat
+  let unit := mkConst ``Unit
+  let idFn := mkLambda `xs .default nat (mkBVar 0)
+  let alt := mkLambda `_ .default unit idFn
+  let f := betaReduceRhs alt #[]
+  unless f == idFn && !f.hasLooseBVars do
+    throwError "nullary alternative lost a result lambda: {f}"
+  let capture := mkLambda `_ .default unit (mkLambda `xs .default nat (mkBVar 2))
+  unless betaReduceRhs capture #[] == mkLambda `xs .default nat (mkBVar 1) do
+    throwError "nullary alternative captured an outer variable"
+  unless betaReduceRhs idFn #[mkNatLit 7] == mkNatLit 7 do
+    throwError "non-nullary alternative failed to substitute its argument"
+
 inductive SymbolicFields where
   | empty
   | singletonA (field : Data)

@@ -1581,6 +1581,9 @@ patch_proof_fastpath() {
     fi
   done
 
+  # Also repair existing proof workspaces before the warm-cache check.
+  "$PYTHON3" "$SCRIPT_DIR/patch_blaster_match.py" "$normalize_match" || return 1
+
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" && \
      grep -qF "def cabolRunUnMapDataResidualSuccess?" "$opt_app" && \
@@ -9620,12 +9623,14 @@ build_in_shared_workspace() {
   local patch_bundle
   patch_bundle=$( {
     cat "$SCRIPT_DIR/blaster_pv11.patch"
+    cat "$SCRIPT_DIR/blaster_prep_cek.patch"
+    cat "$SCRIPT_DIR/patch_blaster_match.py"
     cat "$SCRIPT_DIR/patch_blaster_optimize_product.py" 2>/dev/null
     cat "$SCRIPT_DIR/patch_blaster_residual_bridges.py" 2>/dev/null
     cat "$SCRIPT_DIR/patch_blaster_reduction_core.py" 2>/dev/null
     cat "$SCRIPT_DIR/patch_blaster_residual_eq_lemmas.py" 2>/dev/null
     cat "$SCRIPT_DIR/patch_blaster_cek_step_lemmas.py" 2>/dev/null
-    printf 'manifest-runner-v1\n'
+    printf 'manifest-runner-v2\n'
   } | sha256_16 )
   sha=$( { cat "$project_dir/lakefile.lean";
            cat "$project_dir/lean-toolchain" 2>/dev/null;

@@ -514,6 +514,9 @@ import Lean
 inductive cabolCekAction where
   | done (result : Expr)
 
+def cabolResumeStep (remaining : Nat) (step : Expr) : TermElabM cabolCekAction := do
+  return .done (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) step (mkNatLit remaining))
+
 partial def cabolRunCekStep (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do
   let sigma ← whnf sigma
   return .done sigma
@@ -543,6 +546,9 @@ prep_cek_trace_output=$(BLASTER_LAKE_REUSE=0 \
 assert_contains "$prep_cek_trace_output" "enabled #prep_uplc specialized CEK trace:"
 assert_contains "$prep_cek_trace_output" "Blaster manifest Lake targets complete:"
 prep_cek_trace_patch=$(cat "$prep_cek_trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean")
+assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] init_ms="
+assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] run_ms="
+assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] residual="
 assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] step remaining="
 assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] building initial state"
 assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] entering run binders="
@@ -979,6 +985,11 @@ import Lean
 open Lean Meta
 
 namespace Blaster.Optimize
+
+def betaReduceRhs (alt : Expr) (altArgs : Array Expr) : Expr :=
+  if altArgs.size == 0
+  then getLambdaBody alt
+  else Expr.beta alt altArgs
 
 def isCtorPattern (p : Expr) : TranslateEnvT (Option (Name × Array Expr)) := do
  match p.getAppFn' with
@@ -1521,6 +1532,7 @@ assert_contains "$proof_fastpath_opt_app" "cabolHasHead frame cabolFrameLeftAppl
 assert_contains "$proof_fastpath_opt_app" "cabolApplyBuiltinSuccess? eqs remaining rest fn value"
 assert_contains "$proof_fastpath_opt_app" "cabolEvalTermSuccess eqs remaining rest (cabolMkEnvCons env name value) body"
 assert_contains "$proof_fastpath_opt_app" "cabolEvalTermSuccess eqs remaining rest (cabolMkEnvCons env name argValue) body"
+assert_contains "$proof_fastpath_normalize_match" 'then (mkApp alt (mkConst ``Unit.unit)).headBeta'
 assert_contains "$proof_fastpath_normalize_match" "private def cabolIsOfNatLiteral"
 assert_contains "$proof_fastpath_normalize_match" 'Expr.const ``OfNat.ofNat'
 assert_contains "$proof_fastpath_normalize_match" "isNatType ty || isIntType ty"
