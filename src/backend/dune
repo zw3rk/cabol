@@ -1,7 +1,12 @@
 (library
  (name cabol_backend)
  (public_name cabol.backend)
- (libraries cabol.cps cabol.uplc cabol.common cabol.kernel cabol.family_evidence zarith yojson unix)
+ (libraries cabol.cps cabol.uplc cabol.common cabol.kernel cabol.family_evidence zarith yojson unix bls12-381 hacl-star)
+ (c_library_flags -L%{env:CABOL_SECP256K1_LIB=/usr/local/lib} -lsecp256k1)
+ (foreign_stubs
+  (language c)
+  (names secp256k1_stubs)
+  (flags (:standard -std=c11 -Wall -Wextra -I%{env:CABOL_SECP256K1_INCLUDE=/usr/local/include})))
  (modules
   pluc_process
   publication_fs
@@ -21,6 +26,7 @@
   cardano_ir_lower
   purpose_gate
   eval_reference
+  secp256k1_verify
   eval_cost
   residual_c01
   residual_list_rec

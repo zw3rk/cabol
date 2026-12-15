@@ -25,3 +25,6 @@ let blake2b_256_bytes value =
 
 let blake2b_224_bytes value =
   Bytes.of_string Blake2b_224.(to_raw_string (digest_bytes value))
+
+let ripemd160_bytes value =
+  Bytes.of_string Digestif.RMD160.(to_raw_string (digest_bytes value))

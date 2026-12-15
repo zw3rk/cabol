@@ -7,10 +7,9 @@
    [pluc] and under the in-tree reference evaluator
    ([Eval_reference]), asserting the same accept/reject verdicts.
 
-   [eval_reference] implements countSetBits / findFirstSetBit /
-   expModInteger but refuses ripemd_160 by design (located
-   [Unsupported], no fake crypto), so the RIPEMD-160 cells run under
-   [pluc] only and pin the reference evaluator's refusal. *)
+   [eval_reference] implements all four (Wave 2 Part B wired
+   RIPEMD-160 via digestif's [RMD160]), so every cell runs under both
+   evaluators. *)
 
 open OUnit2
 open Cabol_parser
@@ -302,12 +301,11 @@ let test_exp_mod_integer_traps _ =
         END-IF.|})
 
 (* ------------------------------------------------------------------ *)
-(* RIPEMD-160 (pluc only: eval_reference refuses ripemd_160)           *)
+(* RIPEMD-160 (both evaluators: digestif RMD160 wired in Part B)        *)
 
 let test_ripemd160 _ =
-  let arts =
-    compile_cabol ~label:"v04-ripemd160"
-      (contract ~contract_id:"v04-ripemd160" ~main_body:{|
+  both_accept "v04-ripemd160"
+    (contract ~contract_id:"v04-ripemd160" ~main_body:{|
         MOVE FUNCTION RIPEMD-160("") TO WS-DIGEST.
         IF WS-DIGEST IS NOT EQUAL TO x"9c1185a5c5e9fc54612808977ee8f548b2258d31"
             REJECT BECAUSE "ripemd160 of empty"
@@ -316,15 +314,6 @@ let test_ripemd160 _ =
         IF WS-DIGEST IS NOT EQUAL TO x"8eb208f7e05d987a9b044a8e98c6b087f15a0bfc"
             REJECT BECAUSE "ripemd160 of abc"
         END-IF.|})
-  in
-  assert_pluc_accept ~label:"v04-ripemd160" arts;
-  (* The reference evaluator refuses ripemd_160 by design: pin the
-     located refusal instead of pretending agreement. *)
-  (match eval_reference_verdict arts with
-   | `Unsupported _ -> ()
-   | `Accepted -> assert_failure "ripemd160: eval_reference must refuse"
-   | `Rejected _ ->
-       assert_failure "ripemd160: eval_reference must refuse, not reject")
 
 (* ------------------------------------------------------------------ *)
 (* Checker validation: arity/kind diagnostics stay located             *)

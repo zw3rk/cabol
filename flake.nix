@@ -325,6 +325,19 @@
             # OCaml libraries for UPLC
             ocamlPackages.digestif
             ocamlPackages.zarith
+            # Wave 2 Part B: established crypto libraries for the in-tree
+            # reference evaluator (eval_reference) — BLS12-381 (blst),
+            # Ed25519 (HACL* via hacl-star), and secp256k1 (Bitcoin Core
+            # libsecp256k1 0.6.0 built static-only, for ECDSA + BIP-340
+            # Schnorr through the thin stubs in src/backend). The static
+            # variant keeps the portable-release binaries free of dylib
+            # /nix/store references; its include/lib paths are exported
+            # to dune via CABOL_SECP256K1_INCLUDE/LIB in the shellHook.
+            ocamlPackages.bls12-381
+            ocamlPackages.hacl-star
+            (secp256k1.overrideAttrs (_: {
+              configureFlags = [ "--enable-benchmark=no" "--disable-shared" "--enable-static" ];
+            }))
             
             # LSP and JSON-RPC libraries
             ocamlPackages.linol
@@ -383,6 +396,8 @@
           ]);
 
           shellHook = ''
+            export CABOL_SECP256K1_INCLUDE="${pkgs.secp256k1.overrideAttrs (_: { configureFlags = [ "--enable-benchmark=no" "--disable-shared" "--enable-static" ]; })}/include"
+            export CABOL_SECP256K1_LIB="${pkgs.secp256k1.overrideAttrs (_: { configureFlags = [ "--enable-benchmark=no" "--disable-shared" "--enable-static" ]; })}/lib"
             echo "CABOL Development Environment"
             echo "============================="
             echo "OCaml version: $(ocaml -version)"

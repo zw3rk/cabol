@@ -26,6 +26,8 @@
   dune
   menhir
   digestif
+  bls12-381
+  hacl-star
   zarith
   ppx_deriving
   ppx_sexp_conv

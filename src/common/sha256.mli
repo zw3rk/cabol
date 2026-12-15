@@ -23,3 +23,7 @@ val blake2b_256_bytes : bytes -> bytes
 
 val blake2b_224_bytes : bytes -> bytes
 (** BLAKE2b with a 28-byte digest (UPLC [blake2b_224]), raw bytes. *)
+
+val ripemd160_bytes : bytes -> bytes
+(** RIPEMD-160 digest (UPLC [ripemd_160], PV11), raw 20 bytes, via
+    digestif's [RMD160]. *)

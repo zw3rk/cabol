@@ -31,11 +31,20 @@ let
   #   pkgs.pkgsStatic.gmp (libgmp.a) so `otool -L` shows only Apple's
   #   /usr/lib/libSystem.B.dylib.
   targetPkgs = if isLinux then pkgs.pkgsMusl else pkgs;
-  inherit (targetPkgs) ocamlPackages;
+  # Override zarith across the whole OCaml scope so bls12-381 (via ff) and
+  # cabol-static link one consistent static-GMP zarith instead of colliding.
+  ocamlPackages = targetPkgs.ocamlPackages.overrideScope (self: super: {
+    zarith = super.zarith.override { gmp = pkgs.pkgsStatic.gmp; };
+  });
+  zarithForLink = ocamlPackages.zarith;
 
-  # Link zarith against pre-built static libgmp.a (cached on cache.nixos.org)
-  # on both Linux (musl) and macOS (darwin).
-  zarithForLink = ocamlPackages.zarith.override { gmp = pkgs.pkgsStatic.gmp; };
+  # Bitcoin Core libsecp256k1 0.6.0, static-only (target stdenv): backs
+  # the reference evaluator's ECDSA + BIP-340 Schnorr builtins via the
+  # thin stubs in src/backend. Static-only keeps the portable-release
+  # gate (zero /nix/store references) intact on Darwin and musl.
+  secp256k1Static = targetPkgs.secp256k1.overrideAttrs (_: {
+    configureFlags = [ "--enable-benchmark=no" "--disable-shared" "--enable-static" ];
+  });
 in
 ocamlPackages.buildDunePackage {
   pname = "cabol-static";
@@ -50,6 +59,9 @@ ocamlPackages.buildDunePackage {
   buildInputs = [
     ocamlPackages.digestif
     zarithForLink
+    ocamlPackages.bls12-381
+    ocamlPackages.hacl-star
+    secp256k1Static
     ocamlPackages.yojson
     ocamlPackages.ppx_deriving
     ocamlPackages.ppx_sexp_conv
@@ -63,6 +75,8 @@ ocamlPackages.buildDunePackage {
   buildPhase = ''
     runHook preBuild
     ${lib.optionalString isLinux ''export OCAMLPARAM="_,ccopt=-static"''}
+    export CABOL_SECP256K1_INCLUDE="${secp256k1Static}/include"
+    export CABOL_SECP256K1_LIB="${secp256k1Static}/lib"
     dune build -j "''${NIX_BUILD_CORES:-1}" --profile release \
       src/cabol.exe \
       src/pascard/pascard_main.exe \

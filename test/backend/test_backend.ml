@@ -1181,6 +1181,8 @@ let test_w8_cli_stamp_mapping _ =
 let run_term term = Eval_reference.run (mk_program term)
 let int n = U.Constant (U.Integer (Z.of_int n))
 let zint n = U.Constant (U.Integer n)
+let int_list ns =
+  U.Constant (U.List (U.TyInteger, List.map (fun n -> U.Integer n) ns))
 let bytes b = U.Constant (U.ByteString (Bytes.of_string b))
 let str s = U.Constant (U.String s)
 let bool b = U.Constant (U.Bool b)
@@ -1384,10 +1386,23 @@ let test_eval_bitwise_family _ =
     (app2 U.TestBitByteString (bytes "\x00\x02") (int (-1)));
   expect_failure ~msg:"testBit huge index fails without host overflow"
     (app2 U.TestBitByteString (bytes "\x00\x02") (zint huge));
+  (* Plutus [writeBits] takes a [List Integer] of bit indices. *)
   expect_bytes_hex ~msg:"writeBit clears"
-    (app3 U.WriteBitByteString (bytes "\x00\x02") (int 1) (bool false)) "0000";
+    (app3 U.WriteBitByteString (bytes "\x00\x02") (int_list [ Z.one ])
+       (bool false))
+    "0000";
+  expect_bytes_hex ~msg:"writeBit sets"
+    (app3 U.WriteBitByteString (bytes "\x00\x00") (int_list [ Z.one ])
+       (bool true))
+    "0002";
   expect_failure ~msg:"writeBit huge index fails without host overflow"
-    (app3 U.WriteBitByteString (bytes "\x00\x02") (zint huge) (bool true));
+    (app3 U.WriteBitByteString (bytes "\x00\x02") (int_list [ huge ])
+       (bool true));
+  expect_failure ~msg:"writeBit scalar integer fails"
+    (app3 U.WriteBitByteString (bytes "\x00\x02") (int 1) (bool false));
+  expect_failure ~msg:"writeBit negative index fails"
+    (app3 U.WriteBitByteString (bytes "\x00\x02")
+       (int_list [ Z.neg huge ]) (bool true));
   expect_bytes_hex ~msg:"replicate 3 × 0xaa"
     (app2 U.ReplicateByte (int 3) (int 0xaa)) "aaaaaa";
   expect_failure_reason ~msg:"replicate negative count fails"
@@ -1560,21 +1575,39 @@ let test_eval_data_misc_builtins _ =
          (Printf.sprintf "mkNilPairData; got %s"
             (Eval_reference.string_of_outcome other)))
 
-(** Crypto / BLS / serialiseData: saturated application must be
-     [Unsupported] naming the builtin and the reason — never faked. *)
+(** Wave 2 Part B: crypto/BLS builtins now reduce through established
+     libraries ([test_eval_crypto_parity] pins full [pluc] parity);
+     [serialiseData] remains [Unsupported] naming the reason — never
+     faked. *)
 let test_eval_unsupported_crypto _ =
-  let vk = U.Constant (U.ByteString (Bytes.make 32 '\x01')) in
-  let msg = U.Constant (U.ByteString (Bytes.make 32 '\x02')) in
-  let sig_ = U.Constant (U.ByteString (Bytes.make 64 '\x03')) in
-  expect_unsupported_naming ~msg:"verifyEd25519Signature unsupported"
-    (app3 U.VerifyEd25519Signature vk msg sig_)
-    "verifyEd25519Signature";
-  expect_unsupported_naming ~msg:"verifyEcdsa unsupported"
-    (app3 U.VerifyEcdsaSecp256k1Signature vk msg sig_)
-    "verifyEcdsaSecp256k1Signature";
-  expect_unsupported_naming ~msg:"BLS unsupported"
-    (app2 U.Bls12_381_G1_add (bytes "\x01") (bytes "\x02"))
-    "BLS12-381";
+  let vk32 = U.Constant (U.ByteString (Bytes.make 32 '\x01')) in
+  let msg32 = U.Constant (U.ByteString (Bytes.make 32 '\x02')) in
+  let sig64 = U.Constant (U.ByteString (Bytes.make 64 '\x03')) in
+  (* Ed25519 over well-formed lengths reduces to a Bool (false here:
+     the dummy key/signature do not verify). *)
+  (match run_term (app3 U.VerifyEd25519Signature vk32 msg32 sig64) with
+   | Eval_reference.Success (Eval_reference.VConst (U.Bool false)) -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf
+            "verifyEd25519Signature must reduce to false on dummy inputs; got %s"
+            (Eval_reference.string_of_outcome other)));
+  (* ECDSA with a 32-byte (non-compressed) public key is a located
+     Failure, not Unsupported. *)
+  (match run_term (app3 U.VerifyEcdsaSecp256k1Signature vk32 msg32 sig64) with
+   | Eval_reference.Failure _ -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf
+            "verifyEcdsaSecp256k1Signature must fail on a 32-byte pk; got %s"
+            (Eval_reference.string_of_outcome other)));
+  (* BLS G1_add over ByteString args is a located Failure (non-G1). *)
+  (match run_term (app2 U.Bls12_381_G1_add (bytes "\x01") (bytes "\x02")) with
+   | Eval_reference.Failure _ -> ()
+   | other ->
+       assert_failure
+         (Printf.sprintf "bls12_381_G1_add must fail on byte args; got %s"
+            (Eval_reference.string_of_outcome other)));
   expect_unsupported_naming ~msg:"serialiseData unsupported"
     (U.Apply (U.Builtin U.SerialiseData, U.Constant (U.Data (U.I Z.one))))
     "serialiseData"

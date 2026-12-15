@@ -1,6 +1,14 @@
 # The five locked forward compiler executables and their Midnight product
 # closure. Usable outside a source checkout.
-{ lib, ocamlPackages, makeWrapper, bash, python3, midnightTools, midnightRuntime }:
+{ lib, pkgs, ocamlPackages, makeWrapper, bash, python3, midnightTools, midnightRuntime }:
+let
+  # Bitcoin Core libsecp256k1 0.6.0, static-only: backs the reference
+  # evaluator's ECDSA + BIP-340 Schnorr builtins via the thin stubs in
+  # src/backend (no dynamic /nix/store dylib reference in the binaries).
+  secp256k1Static = pkgs.secp256k1.overrideAttrs (_: {
+    configureFlags = [ "--enable-benchmark=no" "--disable-shared" "--enable-static" ];
+  });
+in
 ocamlPackages.buildDunePackage {
   pname = "cabol";
   version = "0.1.0-midnight-product";
@@ -13,7 +21,8 @@ ocamlPackages.buildDunePackage {
   buildInputs = with ocamlPackages; [
     digestif zarith yojson ppx_deriving ppx_sexp_conv sexplib
     ppx_yojson_conv ppx_yojson_conv_lib
-  ];
+    bls12-381 hacl-star
+  ] ++ [ secp256k1Static ];
   # The five public compilers share the same native Midnight runtime and tools.
   # Keep unrelated project tools outside this installed product closure.
   # Build all five locked forward compiler executables with the release
@@ -26,6 +35,8 @@ ocamlPackages.buildDunePackage {
   # friends); `dune test` builds keep them. See src/common/debug_env.mli.
   buildPhase = ''
     runHook preBuild
+    export CABOL_SECP256K1_INCLUDE="${secp256k1Static}/include"
+    export CABOL_SECP256K1_LIB="${secp256k1Static}/lib"
     dune build -j 1 --profile release \
       src/cabol.exe \
       src/pascard/pascard_main.exe \

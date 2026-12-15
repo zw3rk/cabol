@@ -208,7 +208,8 @@ let measure_of_value builtin : Eval_reference.value -> measure = function
       MSize (depth (List.length xs) + depth inner)
   | Eval_reference.VConst _ -> MNull
   | Eval_reference.VClosure _ | Eval_reference.VDelay _ | Eval_reference.VBuiltin _
-  | Eval_reference.VConstr _ ->
+  | Eval_reference.VConstr _ | Eval_reference.VBlsG1 _ | Eval_reference.VBlsG2 _
+  | Eval_reference.VBlsMl _ ->
       MNull
 
 let outcome_string : Eval_reference.t -> string = function

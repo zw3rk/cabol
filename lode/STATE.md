@@ -169,6 +169,29 @@ AdaBasic Vesting 4,597,493 / 24,867 checked → 4,504,186 / 21,684 unchecked,
 and CABOL Auction 31,930,669 / 114,573 → 29,177,782 / 99,261).
 Checked O1 totals 31,731 Flat B in `after-o1.json`, also 62/62 per language.
 
+## v0.4.0 Wave 2: 200/200 crypto & bitwise parity + eval_reference (2026-12-15)
+
+- **Wave A (`6aabfa28d`):** Completed **200/200** crypto and bitwise frontend
+  surface parity across all five CABOL-family languages (`40` Plutus V3 / PV11
+  builtins each): wired `replicateByte` in PasCard (`ReplicateByte`), AdaBasic
+  (`REPLICATE_BYTE`), CardaLog (`replicate_byte/3`), and Karda
+  (`PlutusV3.replicateByte[count; byte]`), plus CABOL `FUNCTION` forms for
+  `COUNT-SET-BITS`, `FIND-FIRST-SET-BIT`, `EXP-MOD-INTEGER`, and `RIPEMD-160`
+  (with canonical `CALL` names and `RIPEMD-160` source width `20`).
+- **Wave B (`src/backend/eval_reference.ml`, `src/backend/secp256k1_stubs.c`):**
+  Replaced all crypto refusal stubs except `SerialiseData` with established
+  libraries: `Digestif.RMD160` (`ripemd_160`), `ocamlPackages.bls12-381` /
+  `blst` (all `17` BLS12-381 builtins), static Bitcoin Core `libsecp256k1`
+  `0.6.0` (`verifyEcdsaSecp256k1Signature` and BIP-340
+  `verifySchnorrSecp256k1Signature`), and `ocamlPackages.hacl-star` `0.7.2`
+  (`verifyEd25519Signature` via `Hacl.Ed25519`), plus `List Integer` alignment
+  for `writeBits`. [test_eval_crypto_parity.ml](../test/backend/test_eval_crypto_parity.ml)
+  passes **10/10** test groups differentially against pinned `pluc` (positive,
+  negative verify, and malformed-input errors), alongside `test/backend/`,
+  `test/unit/`, `test/pascard/`, `test/adabasic/`, `test/cardalog/`,
+  `test/karda/`, `test_v04_crypto_bitwise.exe`, `97/97` `test-golden-uplc`,
+  and `86/86` `test-golden-sourcemaps`.
+
 ## v0.4.0 Wave 1: M1/M2 --unchecked fixes & 735-deployment reclamation (2026-12-15)
 
 Two `--unchecked` size-regression causes identified in the post-v0.3.0 corpus

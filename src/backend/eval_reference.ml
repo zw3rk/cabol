@@ -13,7 +13,18 @@
       count, and forcing a constant, a lambda, a monomorphic builtin,
       or past the count fails. The apply-time force-count check
       (DEBT-DEFECTS-2) and some error wordings still differ from pluc.
-    - Other builtins → [Unsupported]
+    - Cryptographic builtins via established libraries (Wave 2 Part B;
+      no hand-rolled curve math): RIPEMD-160 and the hashes via
+      [digestif], all 17 BLS12-381 builtins via [bls12-381] (blst),
+      ECDSA-secp256k1 and Schnorr BIP-340 verification via
+      [Secp256k1_verify] (thin stubs over Bitcoin Core
+      [libsecp256k1] 0.6.0), and Ed25519 via HACL*
+      ([Hacl_star.Hacl.Ed25519.verify], formally verified C).
+      Failure semantics (length checks, DST bound, subgroup checks,
+      low-S, …) are pinned differentially against pinned [pluc] in
+      [test_eval_crypto_parity].
+    - [serialiseData] → [Unsupported] (needs a ledger-conformant CBOR
+      serialiser; not faked).
 
     Uncosted; step-bounded; not a full Plutus conformance oracle. See
     [lode/language-family/m1/BE-009-CONF.md]. *)
@@ -44,6 +55,14 @@ and value =
   | VConstr of int * value list
       (** CIP-85 constructor value: tag and strict field values,
           evaluated left-to-right. *)
+  | VBlsG1 of Bls12_381.G1.t
+      (** Opaque BLS12-381 G1 element (Wave 2 Part B). [Uplc_ast] has
+          no BLS constant constructors — points arise only from
+          builtins — so they live as dedicated evaluator values. *)
+  | VBlsG2 of Bls12_381.G2.t
+  | VBlsMl of Bls12_381.Fq12.t
+      (** Miller-loop result ([MlResult], an [Fq12] element before
+          final exponentiation). *)
 
 type t =
   | Success of value
@@ -247,41 +266,12 @@ let builtin_arity = function
 let unsupported_reason (b : Uplc_ast.default_fun) : string option =
   let name = Uplc_ast.string_of_builtin b in
   match b with
-  | Uplc_ast.VerifyEd25519Signature ->
-      Some
-        (name
-       ^ ": ed25519 signature verification needs an ed25519 library; none \
-          is linked in-tree and crypto is not faked")
-  | Uplc_ast.VerifyEcdsaSecp256k1Signature
-  | Uplc_ast.VerifySchnorrSecp256k1Signature ->
-      Some
-        (name
-       ^ ": secp256k1 signature verification needs a secp256k1 library; \
-          none is linked in-tree and crypto is not faked")
-  | Uplc_ast.Bls12_381_G1_add | Uplc_ast.Bls12_381_G1_neg
-  | Uplc_ast.Bls12_381_G1_scalarMul | Uplc_ast.Bls12_381_G1_equal
-  | Uplc_ast.Bls12_381_G1_hashToGroup | Uplc_ast.Bls12_381_G1_compress
-  | Uplc_ast.Bls12_381_G1_uncompress | Uplc_ast.Bls12_381_G2_add
-  | Uplc_ast.Bls12_381_G2_neg | Uplc_ast.Bls12_381_G2_scalarMul
-  | Uplc_ast.Bls12_381_G2_equal | Uplc_ast.Bls12_381_G2_hashToGroup
-  | Uplc_ast.Bls12_381_G2_compress | Uplc_ast.Bls12_381_G2_uncompress
-  | Uplc_ast.Bls12_381_millerLoop | Uplc_ast.Bls12_381_mulMlResult
-  | Uplc_ast.Bls12_381_finalVerify ->
-      Some
-        (name
-       ^ ": BLS12-381 operations need a pairing library (blst or \
-          equivalent); none is linked in-tree")
   | Uplc_ast.SerialiseData ->
       Some
         (name
        ^ ": needs a Plutus-conformant CBOR serialiser (indefinite-length \
           encodings per the ledger spec); not implemented in the reference \
           evaluator")
-  | Uplc_ast.Ripemd_160 ->
-      Some
-        (name
-       ^ ": RIPEMD-160 needs a RIPEMD-160 implementation; none is linked \
-          in-tree and crypto is not faked")
   | _ -> None
 
 let as_integer = function
@@ -309,13 +299,82 @@ type step_err =
   | Step_unsup of string
 
 (* -------------------------------------------------------------------------- *)
+(* Wave 2 Part B: established-library crypto reductions                       *)
+(*                                                                              *)
+(* Failure-vs-value semantics below are pinned differentially against     *)
+(* pinned [pluc] (see [test_eval_crypto_parity]): malformed encodings are   *)
+(* [Step_fail] (the evaluator's [Failure]), cryptographically invalid but  *)
+(* well-formed inputs are [false] where Plutus returns a Bool. Library      *)
+(* exceptions never escape uncaught.                                      *)
+(* -------------------------------------------------------------------------- *)
+
+let as_bls_g1 = function VBlsG1 p -> Some p | _ -> None
+let as_bls_g2 = function VBlsG2 p -> Some p | _ -> None
+let as_bls_ml = function VBlsMl p -> Some p | _ -> None
+
+let bool_value b = Ok (VConst (Uplc_ast.Bool b))
+let bytes_value b = Ok (VConst (Uplc_ast.ByteString b))
+
+let z_of_bytes_be bs =
+  let acc = ref Z.zero in
+  for i = 0 to Bytes.length bs - 1 do
+    acc := Z.add (Z.shift_left !acc 8) (Z.of_int (Char.code (Bytes.get bs i)))
+  done;
+  !acc
+
+(* secp256k1 (CIP-0049 / BIP-340): group order n, kept only for the
+   scalar range pre-checks that pin [pluc]'s failure semantics below.
+   All curve arithmetic is libsecp256k1's, via [Secp256k1_verify]
+   (thin stubs over Bitcoin Core libsecp256k1 0.6.0); no EC math is
+   implemented in-tree. *)
+let secp_n =
+  Z.of_string
+    "115792089237316195423570985008687907852837564279074904382605163141518161494337"
+
+(** BIP-340 verification returning [Ok bool], or [Error] carrying the
+    [pluc] failure message for a malformed public key. Signature-side
+    malformations are [Ok false], matching [pluc]. *)
+let schnorr_verify pk msg signature =
+  let module S = Secp256k1_verify in
+  if Bytes.length pk <> 32 then
+    Error "Schnorr public key must be 32 bytes"
+  else if Bytes.length signature <> 64 then
+    Error "Schnorr signature must be 64 bytes"
+  else
+    match S.schnorr_verify ~pk ~msg ~signature with
+    | S.Valid -> Ok true
+    | S.Invalid | S.Invalid_signature -> Ok false
+    | S.Invalid_pubkey -> Error "Invalid Schnorr public key"
+
+let ecdsa_verify pk msg signature =
+  let module S = Secp256k1_verify in
+  if Bytes.length pk <> 33 then
+    Error "Invalid secp256k1 public key length"
+  else if Bytes.length msg <> 32 then
+    Error "ECDSA message must be 32 bytes"
+  else if Bytes.length signature <> 64 then
+    Error "Invalid ECDSA signature format"
+  else
+    let r = z_of_bytes_be (Bytes.sub signature 0 32) in
+    let s = z_of_bytes_be (Bytes.sub signature 32 32) in
+    if Z.geq r secp_n || Z.geq s secp_n then Error "Invalid ECDSA signature"
+    else if Z.sign r = 0 || Z.sign s = 0 then Ok false
+    else if Z.gt s (Z.div secp_n (Z.of_int 2)) then Ok false
+    else
+      match S.ecdsa_verify ~pk ~msg ~signature with
+      | S.Valid -> Ok true
+      | S.Invalid -> Ok false
+      | S.Invalid_pubkey -> Error "Invalid secp256k1 public key"
+      | S.Invalid_signature -> Error "Invalid ECDSA signature"
+
+(* -------------------------------------------------------------------------- *)
 (* UPLC small-value helpers                                                   *)
 (* -------------------------------------------------------------------------- *)
 
 (** UPLC integer division family. Per Plutus: [divideInteger]/[modInteger]
     are FLOOR division/modulo (sign of the divisor), while
     [quotientInteger]/[remainderInteger] truncate toward zero (sign of
-    the dividend). Zarith's [Z.fdiv]/[Z.fmod] implement the floor pair;
+    the dividend). Zarith's [Z.fdiv]/[Z.erem] implement the floor pair;
     [Z.div]/[Z.rem] the truncating pair. Division by zero is a hard
     failure on chain. *)
 let uplc_div name op x y =
@@ -656,6 +715,40 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
             (VConst
                (Uplc_ast.ByteString (Cabol_common.Sha256.blake2b_224_bytes x)))
       | _ -> Error (Step_fail "blake2b_224: non-bytestring arg"))
+  | Uplc_ast.Ripemd_160, [ a ] -> (
+      match as_bytestring a with
+      | Some x ->
+          Ok
+            (VConst
+               (Uplc_ast.ByteString (Cabol_common.Sha256.ripemd160_bytes x)))
+      | _ -> Error (Step_fail "ripemd_160: non-bytestring arg"))
+  | Uplc_ast.VerifyEd25519Signature, [ pk; m; sig_ ] -> (
+      match (as_bytestring pk, as_bytestring m, as_bytestring sig_) with
+      | Some pk, Some m, Some sig_ ->
+          if Bytes.length pk <> 32 then
+            Error (Step_fail "Ed25519 public key must be 32 bytes")
+          else if Bytes.length sig_ <> 64 then
+            Error (Step_fail "Ed25519 signature must be 64 bytes")
+          else
+            bool_value
+              (Hacl_star.Hacl.Ed25519.verify ~pk ~msg:m ~signature:sig_)
+      | _ -> Error (Step_fail "verifyEd25519Signature: non-bytestring args"))
+  | Uplc_ast.VerifyEcdsaSecp256k1Signature, [ pk; m; sig_ ] -> (
+      match (as_bytestring pk, as_bytestring m, as_bytestring sig_) with
+      | Some pk, Some m, Some sig_ -> (
+          match (try ecdsa_verify pk m sig_ with _ -> Error "Invalid ECDSA signature") with
+          | Ok b -> bool_value b
+          | Error msg -> Error (Step_fail msg))
+      | _ ->
+          Error (Step_fail "verifyEcdsaSecp256k1Signature: non-bytestring args"))
+  | Uplc_ast.VerifySchnorrSecp256k1Signature, [ pk; m; sig_ ] -> (
+      match (as_bytestring pk, as_bytestring m, as_bytestring sig_) with
+      | Some pk, Some m, Some sig_ -> (
+          match schnorr_verify pk m sig_ with
+          | Ok b -> bool_value b
+          | Error msg -> Error (Step_fail msg))
+      | _ ->
+          Error (Step_fail "verifySchnorrSecp256k1Signature: non-bytestring args"))
   | Uplc_ast.EqualsByteString, [ a; c ] -> (
       match (a, c) with
       | VConst (Uplc_ast.ByteString x), VConst (Uplc_ast.ByteString y) ->
@@ -928,17 +1021,38 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
           Error (Step_fail "testBitByteString: negative bit index")
       | _ ->
           Error (Step_fail "testBitByteString: expected bytestring and index"))
-  | Uplc_ast.WriteBitByteString, [ a; c; d ] -> (
-      match (as_bytestring a, as_integer c, as_bool d) with
-      | Some xs, Some i, Some set when Z.sign i >= 0 ->
-          if Z.geq i (Z.of_int (8 * Bytes.length xs)) then
-            Error (Step_fail "writeBitByteString: index beyond bytestring")
-          else bs_set_bit (Bytes.copy xs) (Z.to_int i) set
-      | Some _, Some _, Some _ ->
-          Error (Step_fail "writeBitByteString: negative bit index")
+  | Uplc_ast.WriteBitByteString, [ a; c; d ] ->
+      (* Plutus [writeBits] takes a [List Integer] of indices (the CIR
+         lowering builds that native list elementwise); every index is
+         bounds-checked and an out-of-range index fails the whole
+         builtin, matching [pluc]. Setting one flag at several indices
+         commutes, so fold order is unobservable. *)
+      (
+      match (as_bytestring a, c, as_bool d) with
+      | Some xs, VConst (Uplc_ast.List (Uplc_ast.TyInteger, items)), Some set ->
+          let limit = Z.of_int (8 * Bytes.length xs) in
+          let rec set_all acc = function
+            | [] -> Ok (VConst (Uplc_ast.ByteString acc))
+            | Uplc_ast.Integer i :: rest ->
+                if Z.sign i < 0 || Z.geq i limit then
+                  Error
+                    (Step_fail "writeBitByteString: index beyond bytestring")
+                else (
+                  match bs_set_bit (Bytes.copy acc) (Z.to_int i) set with
+                  | Ok (VConst (Uplc_ast.ByteString acc')) ->
+                      set_all acc' rest
+                  | Ok _ ->
+                      Error (Step_fail "writeBitByteString: internal copy")
+                  | Error e -> Error e)
+            | _ ->
+                Error
+                  (Step_fail "writeBitByteString: index list must hold integers")
+          in
+          set_all (Bytes.copy xs) items
       | _ ->
           Error
-            (Step_fail "writeBitByteString: expected bytestring, index and bool"))
+            (Step_fail
+               "writeBitByteString: expected bytestring, list of indices and bool"))
   | Uplc_ast.ReplicateByte, [ a; c ] -> (
       match (as_integer a, as_integer c) with
       | Some n, Some b ->
@@ -1013,6 +1127,155 @@ let reduce_builtin (b : Uplc_ast.default_fun) (args : value list) :
           else Ok (VConst (Uplc_ast.Integer (Z.powm base exp m)))
       | _ ->
           Error (Step_fail "expModInteger: expected three integers"))
+  (* ---- BLS12-381 (Wave 2 Part B, via [bls12-381]/blst).
+     Argument orders are UPLC's, probed against [pluc]:
+     [scalarMul(scalar, point)], [hashToGroup(msg, dst)] with the DST
+     capped at 255 bytes, [millerLoop(g1, g2)], [finalVerify] comparing
+     after final exponentiation. Scalars wrap modulo the group order
+     ([Fr.of_z] reduces), matching [pluc] on 0, negatives, r and > r.
+     Library exceptions become [Step_fail], never uncaught. ---- *)
+  | Uplc_ast.Bls12_381_G1_add, [ a; c ] -> (
+      match (as_bls_g1 a, as_bls_g1 c) with
+      | Some x, Some y ->
+          (try Ok (VBlsG1 (Bls12_381.G1.add x y))
+           with _ -> Error (Step_fail "bls12_381_G1_add: library failure"))
+      | _ -> Error (Step_fail "bls12_381_G1_add: non-G1 args"))
+  | Uplc_ast.Bls12_381_G1_neg, [ a ] -> (
+      match as_bls_g1 a with
+      | Some x ->
+          (try Ok (VBlsG1 (Bls12_381.G1.negate x))
+           with _ -> Error (Step_fail "bls12_381_G1_neg: library failure"))
+      | _ -> Error (Step_fail "bls12_381_G1_neg: non-G1 arg"))
+  | Uplc_ast.Bls12_381_G1_scalarMul, [ a; c ] -> (
+      match (as_integer a, as_bls_g1 c) with
+      | Some n, Some x ->
+          (try Ok (VBlsG1 (Bls12_381.G1.mul x (Bls12_381.Fr.of_z n)))
+           with _ ->
+             Error (Step_fail "bls12_381_G1_scalarMul: library failure"))
+      | _ ->
+          Error (Step_fail "bls12_381_G1_scalarMul: expected integer and G1"))
+  | Uplc_ast.Bls12_381_G1_equal, [ a; c ] -> (
+      match (as_bls_g1 a, as_bls_g1 c) with
+      | Some x, Some y -> (try bool_value (Bls12_381.G1.eq x y)
+                            with _ ->
+                              Error (Step_fail "bls12_381_G1_equal: library failure"))
+      | _ -> Error (Step_fail "bls12_381_G1_equal: non-G1 args"))
+  | Uplc_ast.Bls12_381_G1_hashToGroup, [ a; c ] -> (
+      match (as_bytestring a, as_bytestring c) with
+      | Some msg, Some dst ->
+          if Bytes.length dst > 255 then
+            Error (Step_fail "bls12_381_G1_hashToGroup: DST too long (max 255 bytes)")
+          else
+            (try Ok (VBlsG1 (Bls12_381.G1.hash_to_curve msg dst))
+             with _ ->
+               Error (Step_fail "bls12_381_G1_hashToGroup: library failure"))
+      | _ ->
+          Error (Step_fail "bls12_381_G1_hashToGroup: non-bytestring args"))
+  | Uplc_ast.Bls12_381_G1_compress, [ a ] -> (
+      match as_bls_g1 a with
+      | Some x ->
+          (try bytes_value (Bls12_381.G1.to_compressed_bytes x)
+           with _ -> Error (Step_fail "bls12_381_G1_compress: library failure"))
+      | _ -> Error (Step_fail "bls12_381_G1_compress: non-G1 arg"))
+  | Uplc_ast.Bls12_381_G1_uncompress, [ a ] -> (
+      match as_bytestring a with
+      | Some x ->
+          if Bytes.length x <> 48 then
+            Error (Step_fail "bls12_381_G1_uncompress: Invalid compressed G1 size")
+          else
+            (try
+               match Bls12_381.G1.of_compressed_bytes_opt x with
+               | Some p -> Ok (VBlsG1 p)
+               | None ->
+                   Error
+                     (Step_fail "bls12_381_G1_uncompress: Failed to uncompress G1 point")
+             with _ ->
+               Error (Step_fail "bls12_381_G1_uncompress: Failed to uncompress G1 point"))
+      | _ -> Error (Step_fail "bls12_381_G1_uncompress: non-bytestring arg"))
+  | Uplc_ast.Bls12_381_G2_add, [ a; c ] -> (
+      match (as_bls_g2 a, as_bls_g2 c) with
+      | Some x, Some y ->
+          (try Ok (VBlsG2 (Bls12_381.G2.add x y))
+           with _ -> Error (Step_fail "bls12_381_G2_add: library failure"))
+      | _ -> Error (Step_fail "bls12_381_G2_add: non-G2 args"))
+  | Uplc_ast.Bls12_381_G2_neg, [ a ] -> (
+      match as_bls_g2 a with
+      | Some x ->
+          (try Ok (VBlsG2 (Bls12_381.G2.negate x))
+           with _ -> Error (Step_fail "bls12_381_G2_neg: library failure"))
+      | _ -> Error (Step_fail "bls12_381_G2_neg: non-G2 arg"))
+  | Uplc_ast.Bls12_381_G2_scalarMul, [ a; c ] -> (
+      match (as_integer a, as_bls_g2 c) with
+      | Some n, Some x ->
+          (try Ok (VBlsG2 (Bls12_381.G2.mul x (Bls12_381.Fr.of_z n)))
+           with _ ->
+             Error (Step_fail "bls12_381_G2_scalarMul: library failure"))
+      | _ ->
+          Error (Step_fail "bls12_381_G2_scalarMul: expected integer and G2"))
+  | Uplc_ast.Bls12_381_G2_equal, [ a; c ] -> (
+      match (as_bls_g2 a, as_bls_g2 c) with
+      | Some x, Some y -> (try bool_value (Bls12_381.G2.eq x y)
+                            with _ ->
+                              Error (Step_fail "bls12_381_G2_equal: library failure"))
+      | _ -> Error (Step_fail "bls12_381_G2_equal: non-G2 args"))
+  | Uplc_ast.Bls12_381_G2_hashToGroup, [ a; c ] -> (
+      match (as_bytestring a, as_bytestring c) with
+      | Some msg, Some dst ->
+          if Bytes.length dst > 255 then
+            Error (Step_fail "bls12_381_G2_hashToGroup: DST too long (max 255 bytes)")
+          else
+            (try Ok (VBlsG2 (Bls12_381.G2.hash_to_curve msg dst))
+             with _ ->
+               Error (Step_fail "bls12_381_G2_hashToGroup: library failure"))
+      | _ ->
+          Error (Step_fail "bls12_381_G2_hashToGroup: non-bytestring args"))
+  | Uplc_ast.Bls12_381_G2_compress, [ a ] -> (
+      match as_bls_g2 a with
+      | Some x ->
+          (try bytes_value (Bls12_381.G2.to_compressed_bytes x)
+           with _ -> Error (Step_fail "bls12_381_G2_compress: library failure"))
+      | _ -> Error (Step_fail "bls12_381_G2_compress: non-G2 arg"))
+  | Uplc_ast.Bls12_381_G2_uncompress, [ a ] -> (
+      match as_bytestring a with
+      | Some x ->
+          if Bytes.length x <> 96 then
+            Error (Step_fail "bls12_381_G2_uncompress: Invalid compressed G2 size")
+          else
+            (try
+               match Bls12_381.G2.of_compressed_bytes_opt x with
+               | Some p -> Ok (VBlsG2 p)
+               | None ->
+                   Error
+                     (Step_fail "bls12_381_G2_uncompress: Failed to uncompress G2 point")
+             with _ ->
+               Error (Step_fail "bls12_381_G2_uncompress: Failed to uncompress G2 point"))
+      | _ -> Error (Step_fail "bls12_381_G2_uncompress: non-bytestring arg"))
+  | Uplc_ast.Bls12_381_millerLoop, [ a; c ] -> (
+      match (as_bls_g1 a, as_bls_g2 c) with
+      | Some x, Some y ->
+          (try Ok (VBlsMl (Bls12_381.Pairing.miller_loop_simple x y))
+           with _ -> Error (Step_fail "bls12_381_millerLoop: library failure"))
+      | _ -> Error (Step_fail "bls12_381_millerLoop: expected G1 and G2"))
+  | Uplc_ast.Bls12_381_mulMlResult, [ a; c ] -> (
+      match (as_bls_ml a, as_bls_ml c) with
+      | Some x, Some y ->
+          (try Ok (VBlsMl (Bls12_381.Fq12.mul x y))
+           with _ -> Error (Step_fail "bls12_381_mulMlResult: library failure"))
+      | _ -> Error (Step_fail "bls12_381_mulMlResult: non-MlResult args"))
+  | Uplc_ast.Bls12_381_finalVerify, [ a; c ] -> (
+      match (as_bls_ml a, as_bls_ml c) with
+      | Some x, Some y -> (
+          try
+            match
+              ( Bls12_381.Pairing.final_exponentiation_opt x,
+                Bls12_381.Pairing.final_exponentiation_opt y )
+            with
+            | Some gx, Some gy -> bool_value (Bls12_381.GT.eq gx gy)
+            | _ ->
+                Error (Step_fail "bls12_381_finalVerify: zero MlResult")
+          with _ ->
+            Error (Step_fail "bls12_381_finalVerify: library failure"))
+      | _ -> Error (Step_fail "bls12_381_finalVerify: non-MlResult args"))
   (* ---- String family. The AST stores UPLC strings as their UTF-8
      bytes (OCaml string), so encode is the identity and decode is
      validation + identity. ---- *)
@@ -1111,10 +1374,10 @@ let rec eval (obs : observer option) (steps : int) (env : env)
             (match obs with
             | None -> ()
             | Some o -> o.on_saturate b acc');
-            (* Arity is total; unsupported builtins (crypto / BLS /
-               serialiseData) are named with their reason at
-               saturation — a saturated application can never be
-               reduced, so refuse it instead of reducing wrongly. *)
+            (* Arity is total; unsupported builtins (serialiseData)
+               are named with their reason at saturation — a saturated
+               application can never be reduced, so refuse it instead
+               of reducing wrongly. *)
             match unsupported_reason b with
             | Some reason -> Error (Step_unsup reason)
             | None -> (
@@ -1148,7 +1411,8 @@ let rec eval (obs : observer option) (steps : int) (env : env)
                         | _ -> Error (Step_fail "ifThenElse: bad arity")))
                 | _ -> reduce_builtin b acc'))
           else Error (Step_fail "builtin: over-applied"))
-      | VConst _ | VValue _ -> Error (Step_fail "applied non-function (constant)")
+      | VConst _ | VValue _ | VBlsG1 _ | VBlsG2 _ | VBlsMl _ ->
+          Error (Step_fail "applied non-function (constant)")
       | VDelay _ -> Error (Step_fail "applied non-function (delay)")
       | VConstr _ -> Error (Step_fail "applied non-function (constr)")
     in
@@ -1193,7 +1457,7 @@ let rec eval (obs : observer option) (steps : int) (env : env)
             with
             | Error e -> Error e
             | Ok xv -> apply_value fv xv)
-        | Ok (VConst _ | VValue _) ->
+        | Ok (VConst _ | VValue _ | VBlsG1 _ | VBlsG2 _ | VBlsMl _) ->
             Error (Step_fail "applied non-function (constant)")
         | Ok (VConstr _) ->
             Error (Step_fail "applied non-function (constr)")
@@ -1229,7 +1493,7 @@ let rec eval (obs : observer option) (steps : int) (env : env)
                 (Step_fail
                    (Printf.sprintf
                       "Too many forces on polymorphic builtin (max %d)" max)))
-        | Ok (VConst _ | VValue _) ->
+        | Ok (VConst _ | VValue _ | VBlsG1 _ | VBlsG2 _ | VBlsMl _) ->
             Error (Step_fail "Cannot force constant value")
         | Ok (VConstr _) ->
             Error (Step_fail "Cannot force constr value")
@@ -1442,6 +1706,9 @@ let pp_value ppf = function
   | VDelay _ -> Format.fprintf ppf "<delay>"
   | VConstr (tag, fields) ->
       Format.fprintf ppf "<constr %d/%d>" tag (List.length fields)
+  | VBlsG1 _ -> Format.fprintf ppf "<bls12_381_G1_element>"
+  | VBlsG2 _ -> Format.fprintf ppf "<bls12_381_G2_element>"
+  | VBlsMl _ -> Format.fprintf ppf "<bls12_381_MlResult>"
 
 let pp_outcome ppf = function
   | Success v -> Format.fprintf ppf "Success(%a)" pp_value v
