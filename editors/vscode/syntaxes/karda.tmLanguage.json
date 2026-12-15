@@ -1,0 +1,106 @@
+{
+  "name": "Karda",
+  "scopeName": "source.karda",
+  "fileTypes": ["karda"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#symbols" },
+    { "include": "#numbers" },
+    { "include": "#builtins" },
+    { "include": "#keywords" },
+    { "include": "#names" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.slash.karda",
+          "match": "^\\s*/\\s.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.karda",
+          "begin": "\"",
+          "end": "\""
+        }
+      ]
+    },
+    "symbols": {
+      "patterns": [
+        {
+          "name": "constant.other.symbol.karda",
+          "match": "`[A-Za-z_][A-Za-z0-9_]*"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.karda",
+          "match": "\\b0x[0-9a-fA-F]+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.karda",
+          "match": "\\b[0-9]+b\\b|\\b[0-9]+\\b"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.karda",
+          "match": "\\bPlutusV3\\.(sha256|sha2_256|sha3_256|keccak256|blake2b256|blake2b224|ripemd160|verifyEd25519|verifyEcdsa|verifySchnorr|expMod|intToBytes|bytesToInt|shift|rotate|popcnt|ffs|replicateByte|slice|len|bit|cons|consByte|complement|mulDiv|valueOf|valueQty|valueLovelace|valueEq|valueGeq|listAt|listRev|mapAt|serialise|serialize|constr|at|sortedConcat|takeConcat)\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.import.karda",
+          "match": "\\bimports\\b"
+        },
+        {
+          "name": "support.module.karda",
+          "match": "\\bPlutusV3\\b"
+        },
+        {
+          "name": "keyword.control.purpose.karda",
+          "match": "\\b(spending|minting|certifying|rewarding|voting|proposing|validator|dispatch)\\b"
+        },
+        {
+          "name": "keyword.control.export.karda",
+          "match": "\\b(export|accept)\\b"
+        }
+      ]
+    },
+    "names": {
+      "patterns": [
+        {
+          "name": "entity.name.function.karda",
+          "match": "^[a-z_][a-z0-9_]*:"
+        },
+        {
+          "name": "variable.other.karda",
+          "match": "\\b[a-z_][a-z0-9_]*(\\.[a-z_][a-z0-9_]*)+\\b|\\b[a-z_][a-z0-9_]*\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.adverb.karda",
+          "match": "[/\\\\']"
+        },
+        {
+          "name": "keyword.operator.karda",
+          "match": "[+\\-*/%@&|<>~!@.,^$#_?]"
+        }
+      ]
+    }
+  }
+}

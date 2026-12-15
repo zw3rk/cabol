@@ -39,7 +39,8 @@ let get_document state uri =
   Hashtbl.find_opt state.documents uri
 
 (* Update document *)
-let update_document state uri ~version ~content ~ast ~diagnostics ~symbols =
+let update_document state uri ~frontend ~version ~content ~ast ~diagnostics
+    ~symbols =
   let doc_info = {
     uri;
     version;
@@ -47,6 +48,7 @@ let update_document state uri ~version ~content ~ast ~diagnostics ~symbols =
     ast;
     diagnostics;
     symbols;
+    frontend;
   } in
   Hashtbl.replace state.documents uri doc_info
 

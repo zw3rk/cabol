@@ -18,4 +18,8 @@ type document_info = {
   ast : Cabol_common.Ast.program option;
   diagnostics : Diagnostic.t list;
   symbols : DocumentSymbol.t list;
+  (** Frontend dispatched at [didOpen] from the [languageId], falling
+      back to the file extension. [ast] is [None] for every non-CABOL
+      frontend — sibling features route through [Frontend_adapter]. *)
+  frontend : Frontend_kind.frontend;
 }

@@ -1,0 +1,103 @@
+{
+  "name": "AdaBasic",
+  "scopeName": "source.adabasic",
+  "fileTypes": ["abas"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#builtins" },
+    { "include": "#keywords" },
+    { "include": "#calls" },
+    { "include": "#types" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.apostrophe.adabasic",
+          "match": "'.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.adabasic",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.adabasic",
+              "match": "\"\""
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.adabasic",
+          "match": "\\b[0-9]+\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.header.adabasic",
+          "match": "(?i)\\b(CONTRACT|TARGET|END|VALIDATOR|IMPORT|PRAGMA|SUPPRESS)\\b"
+        },
+        {
+          "name": "keyword.control.declaration.adabasic",
+          "match": "(?i)\\b(FUNCTION|SUB|TYPE|ENUM|CHOICE|CONST|DIM|PARAMETER|CONTEXT)\\b"
+        },
+        {
+          "name": "keyword.control.flow.adabasic",
+          "match": "(?i)\\b(IF|THEN|ELSEIF|ELSE|SELECT|CASE|FOR|EACH|NEXT|TO|STEP|IN|AT|LET|RETURN|CALL|ADDRESSOF)\\b"
+        },
+        {
+          "name": "keyword.control.validator.adabasic",
+          "match": "(?i)\\b(REQUIRE|ACCEPT|REJECT|SPENDING|MINTING|CERTIFYING|REWARDING|VOTING|PROPOSING)\\b"
+        },
+        {
+          "name": "keyword.control.type.adabasic",
+          "match": "(?i)\\b(LIST|OPTION|MAP|OF|AS|FOLD|CHILD|CHILDREN|CONSTR|OPEN)\\b"
+        },
+        {
+          "name": "keyword.operator.word.adabasic",
+          "match": "(?i)\\b(AND|OR|NOT|MOD|IN)\\b"
+        },
+        {
+          "name": "constant.language.adabasic",
+          "match": "(?i)\\b(TRUE|FALSE|NOTHING|JUST)\\b"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.adabasic",
+          "match": "(?i)\\b(INT_TO_BYTES|BYTES_TO_INT|SHIFT_BYTES|ROTATE_BYTES|READ_BIT|WRITE_BITS|COUNT_SET_BITS|FIND_FIRST_SET_BIT|REPLICATE_BYTE|RIPEMD_160|EXP_MOD_INTEGER|SHA2_256|SHA3_256|KECCAK_256|BLAKE2B_256|BLAKE2B_224|VERIFY_ED25519|VERIFY_ECDSA_SECP256K1|VERIFY_SCHNORR_SECP256K1|CONSTR_DATA|LIST_DATA|MAP_DATA|I_DATA|B_DATA|UN_CONSTR_TAG|UN_CONSTR_FIELDS|UN_I_DATA|UN_B_DATA|UN_LIST_DATA|UN_MAP_DATA|BLS_G1_ADD|BLS_G1_NEG|BLS_G1_SCALAR_MUL|BLS_G1_EQUAL|BLS_G1_HASH_TO_GROUP|BLS_G1_COMPRESS|BLS_G1_UNCOMPRESS|BLS_G2_ADD|BLS_G2_NEG|BLS_G2_SCALAR_MUL|BLS_G2_EQUAL|BLS_G2_HASH_TO_GROUP|BLS_G2_COMPRESS|BLS_G2_UNCOMPRESS|BLS_MILLER_LOOP|BLS_MUL_ML_RESULT|BLS_FINAL_VERIFY)\\b"
+        }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "name": "entity.name.function.adabasic",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.adabasic",
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+        }
+      ]
+    }
+  }
+}

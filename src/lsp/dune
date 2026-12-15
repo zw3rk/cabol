@@ -4,6 +4,7 @@
  (ocamlopt_flags (:standard))
  (ocamlc_flags (:standard))
  (modules
+  frontend_kind
   lsp_types
   lsp_protocol
   lsp_state
@@ -19,7 +20,8 @@
   lsp_semantic_tokens
   lsp_code_actions
   lsp_workspace
-  lsp_settings)
+  lsp_settings
+  frontend_adapter)
  (libraries
   cabol.parser
   cabol.common
@@ -28,6 +30,10 @@
   cabol.backend
   cabol.validation
   cabol.midnight
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda
   linol
   linol-lwt
   jsonrpc

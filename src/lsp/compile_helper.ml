@@ -60,6 +60,7 @@ type error =
   | Target_error of string
   | Cps_error of string
   | Codegen_error of string
+  | Frontend_error of string
 
 let cardano_required_error =
   "cabol.compileToUplc requires COMPILER-TARGET. CARDANO-UPLC-V3; use cabol.compileToMidnight for MIDNIGHT-ZKIR-V1 documents."
@@ -90,6 +91,7 @@ let error_to_machine_json err =
     | Target_error m -> ("target", m, null_machine)
     | Cps_error m -> ("cps", m, null_machine)
     | Codegen_error m -> ("codegen", m, null_machine)
+    | Frontend_error m -> ("frontend", m, null_machine)
   in
   `Assoc ([ "stage", `String kind; "message", `String msg ] @ machine)
 
@@ -816,6 +818,17 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
   |> Cabol_midnight.Midnight_ir.pp_json
 
 let compile_to_uplc ~filename content : (ok, error) result =
+  let frontend = Frontend_adapter.frontend_of_filename filename in
+  if not (Frontend_adapter.is_cabol frontend) then
+    match Frontend_adapter.compile_to_uplc frontend ~filename content with
+    | Ok (uplc, sourcemap) -> Ok { uplc; sourcemap }
+    | Error diags ->
+        Error
+          (Frontend_error
+             (diags
+              |> List.map Cabol_backend.Diagnostic.to_string
+              |> String.concat "\n"))
+  else
   match Cabol_parser.Parse.parse_string ~filename content with
   | Error err -> Error (Parse_error err)
   | Ok program ->

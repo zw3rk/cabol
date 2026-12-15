@@ -45,9 +45,15 @@ let type_name : SemanticTokenTypes.t -> string = function
   | Property -> "property"
   | _ -> "variable"
 
+(** Appended token-type names for the sibling frontends
+    ([Frontend_adapter] indices 5-8). Appending preserves every
+    existing CABOL index; the CABOL provider emits none of these. *)
+let extended_token_type_names = [ "keyword"; "string"; "number"; "comment" ]
+
 let legend : SemanticTokensLegend.t =
   SemanticTokensLegend.create
-    ~tokenTypes:(List.map type_name token_types)
+    ~tokenTypes:
+      (List.map type_name token_types @ extended_token_type_names)
     ~tokenModifiers:[]
 
 let type_index ty =

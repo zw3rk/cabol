@@ -12,10 +12,13 @@ open Lsp.Types
 
 (* ── File enumeration ────────────────────────────────────────────── *)
 
-(** Recursively enumerate every .cabol file under [root]. Skips
-    common build / vendor directories so we don't drown in
-    node_modules / _build / .git. *)
-let find_cabol_files root =
+(** Recursively enumerate every source file of the five LSP
+    languages under [root]. Skips common build / vendor
+    directories so we don't drown in node_modules / _build / .git. *)
+let find_source_files root =
+  let extensions =
+    List.map Frontend_kind.extension Frontend_kind.all
+  in
   let skip_dir = function
     | "_build" | "node_modules" | ".git" -> true
     | d when String.length d > 0 && d.[0] = '.' -> true
@@ -30,14 +33,22 @@ let find_cabol_files root =
           let p = Filename.concat dir e in
           if Sys.is_directory p then begin
             if not (skip_dir e) then walk p
-          end else if Filename.check_suffix e ".cabol" then
-            out := p :: !out
+          end else if
+            List.exists (fun ext -> Filename.check_suffix e ext) extensions
+          then out := p :: !out
         with Sys_error _ -> ()
       ) entries
     with Sys_error _ -> ()
   in
   walk root;
   !out
+
+(** Backwards-compatible name: every [.cabol] file under [root]
+    (the five-language enumeration above includes them). *)
+let find_cabol_files root =
+  List.filter
+    (fun p -> Filename.check_suffix p ".cabol")
+    (find_source_files root)
 
 (* ── Symbol extraction (mtime-cached) ────────────────────────────────
 
@@ -62,8 +73,22 @@ let symbols_cache : (string, cache_entry) Hashtbl.t = Hashtbl.create 64
 
 (** Parse [path], extract symbols. On parse failure returns an
     empty list — a single broken file shouldn't taint the whole
-    workspace search. *)
-let parse_symbols path =
+    workspace search. Dispatch by extension: CABOL keeps its
+    [parse_file] route; sibling frontends extract through
+    [Frontend_adapter]. *)
+let rec parse_symbols path =
+  match Frontend_kind.of_filename path with
+  | Frontend_kind.Cabol -> parse_cabol_symbols path
+  | (Frontend_kind.Pascard | Frontend_kind.Adabasic | Frontend_kind.Cardalog
+    | Frontend_kind.Karda) as f -> (
+      try
+        let content =
+          In_channel.with_open_text path In_channel.input_all
+        in
+        Frontend_adapter.workspace_symbols_of_source f ~filename:path content
+      with _ -> [])
+
+and parse_cabol_symbols path =
   (* C1 interaction: parse_file preprocesses COPY directives and now
      FAILS CLOSED (typed CopyFileNotFound/CircularCopy) when a copybook
      is not resolvable from the file's directory — e.g. test fixtures
@@ -145,7 +170,7 @@ let workspace_symbols ?(limit = 256) ~root query =
   match root with
   | None -> []
   | Some root_dir ->
-    let files = find_cabol_files root_dir in
+    let files = find_source_files root_dir in
     let all =
       List.concat_map symbols_of_file files
       |> List.filter (fun (s : SymbolInformation.t) -> matches query s.name)

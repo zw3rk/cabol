@@ -1,0 +1,2018 @@
+(** Unified 5-language dispatch seam — see the [.mli]. CABOL is
+    delegated to its existing modules; the four sibling frontends
+    are served here through their real parse/check/lower routes. *)
+
+include Frontend_kind
+
+open Lsp.Types
+
+module D = Cabol_backend.Diagnostic
+module IR = Cabol_backend.Cardano_ir
+
+type symbol = {
+  name : string;
+  kind : SymbolKind.t;
+  kind_text : string;
+  detail : string;
+  range : Range.t;
+  selection_range : Range.t;
+  parent : string option;
+}
+
+let frontend_of_filename = of_filename
+let frontend_of_language_id = of_language_id
+
+(* ── Position conversion ─────────────────────────────────────────── *)
+
+(** Column adjustment to LSP 0-based: PasCard/AdaBasic locations are
+    1-based in the column; CardaLog/Karda (and CABOL) are 0-based. *)
+let col_adjust (f : frontend) (c : int) : int =
+  match f with
+  | Pascard | Adabasic -> max 0 (c - 1)
+  | Cabol | Cardalog | Karda -> max 0 c
+
+let pos_of (f : frontend) ~(line : int) ~(col : int) : Position.t =
+  Position.create ~line:(max 0 (line - 1)) ~character:(col_adjust f col)
+
+let range_of_loc (f : frontend) (loc : D.loc) : Range.t =
+  Range.create
+    ~start:(pos_of f ~line:loc.D.line_start ~col:loc.D.col_start)
+    ~end_:(pos_of f ~line:loc.D.line_end ~col:loc.D.col_end)
+
+let range_of_span_f (f : frontend) (line1 : int)
+    (col1 : int) (line2 : int) (col2 : int) : Range.t =
+  Range.create
+    ~start:(pos_of f ~line:line1 ~col:col1)
+    ~end_:(pos_of f ~line:line2 ~col:col2)
+
+(** LSP diagnostic from a backend diagnostic, honouring the
+    frontend's column base. *)
+let diag_of_backend (f : frontend) (d : D.t) : Diagnostic.t =
+  let severity =
+    match d.D.severity with
+    | D.Error -> DiagnosticSeverity.Error
+    | D.Warning -> DiagnosticSeverity.Warning
+    | D.Info -> DiagnosticSeverity.Information
+    | D.Hint -> DiagnosticSeverity.Hint
+  in
+  let range =
+    match d.D.primary with
+    | Some loc -> range_of_loc f loc
+    | None ->
+        Range.create
+          ~start:(Position.create ~line:0 ~character:0)
+          ~end_:(Position.create ~line:0 ~character:0)
+  in
+  Diagnostic.create () ~range ~severity
+    ~source:(language_id f)
+    ~code:(`String d.D.code)
+    ~message:d.D.message
+
+let synth_diag (f : frontend) (message : string) : Diagnostic.t =
+  let range =
+    Range.create
+      ~start:(Position.create ~line:0 ~character:0)
+      ~end_:(Position.create ~line:0 ~character:0)
+  in
+  Diagnostic.create () ~range ~severity:DiagnosticSeverity.Error
+    ~source:(language_id f) ~message
+
+let synth_backend_diag (f : frontend) (message : string) : D.t =
+  D.error ~code:"LSP-FRONTEND" ~message ~origin:D.Backend
+    ~language_id:(language_id f) ()
+
+(* ── Word scanning ───────────────────────────────────────────────── *)
+
+let is_word_char (f : frontend) (c : char) : bool =
+  let base =
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+    || (c >= '0' && c <= '9') || c = '_'
+  in
+  base || (match f with Karda -> c = '.' | _ -> false)
+
+let lines_of content = String.split_on_char '\n' content
+
+let word_at (f : frontend) ~content ~line ~character : string option =
+  if line < 0 || character < 0 then None
+  else
+    let lines = Array.of_list (lines_of content) in
+    if line >= Array.length lines then None
+    else
+      let s = lines.(line) in
+      if character >= String.length s || not (is_word_char f s.[character])
+      then None
+      else begin
+        let start = ref character in
+        let finish = ref character in
+        while !start > 0 && is_word_char f s.[!start - 1] do decr start done;
+        while !finish < String.length s && is_word_char f s.[!finish] do
+          incr finish
+        done;
+        if !start < !finish then
+          Some (String.sub s !start (!finish - !start))
+        else None
+      end
+
+(** Every whole-word occurrence of [name] in [content], as LSP
+    ranges. Equality follows the frontend's case rules. *)
+let occurrences (f : frontend) ~content (name : string) : Range.t list =
+  let eq a b =
+    if case_insensitive f
+    then String.lowercase_ascii a = String.lowercase_ascii b
+    else a = b
+  in
+  let acc = ref [] in
+  List.iteri
+    (fun li line ->
+      let n = String.length line in
+      let i = ref 0 in
+      while !i < n do
+        if is_word_char f line.[!i]
+           && (!i = 0 || not (is_word_char f line.[!i - 1]))
+        then begin
+          let start = !i in
+          while !i < n && is_word_char f line.[!i] do incr i done;
+          let word = String.sub line start (!i - start) in
+          if eq word name then
+            acc :=
+              Range.create
+                ~start:(Position.create ~line:li ~character:start)
+                ~end_:
+                  (Position.create ~line:li ~character:(start + String.length word))
+              :: !acc
+        end else incr i
+      done)
+    (lines_of content);
+  List.rev !acc
+
+(** Range of the first occurrence of [name] at or after the given
+    1-based source line (used to pin a decl's name token when the
+    frontend loc points at the keyword). Falls back to [fallback]. *)
+let name_range_at_or_after (f : frontend) ~content ~(from_line1 : int)
+    (name : string) (fallback : Range.t) : Range.t =
+  match occurrences f ~content name with
+  | [] -> fallback
+  | occs ->
+      let from0 = max 0 (from_line1 - 1) in
+      (match
+         List.find_opt
+           (fun (r : Range.t) -> r.start.line >= from0)
+           occs
+       with
+       | Some r -> r
+       | None -> fallback)
+
+(** Symbol base name: CardaLog predicate symbols are [name/arity]. *)
+let symbol_base_name (s : symbol) : string =
+  match String.split_on_char '/' s.name with
+  | base :: _ -> base
+  | [] -> s.name
+
+(* ── Keyword / builtin tables ────────────────────────────────────── *)
+(* Curated from the frontends' own vocabularies: Pascard lex/check
+   builtin names, Basic_v3.table keys + Basic lex keywords,
+   Cardalog_vocab.builtin names, Karda_check PlutusV3.* names.    *)
+
+let pascard_keywords =
+  [
+    ("program", "Program header");
+    ("unit", "Library-unit header");
+    ("uses", "Import a library unit");
+    ("plutus", "Plutus version clause");
+    ("begin", "Block start");
+    ("end", "Block end");
+    ("function", "Function declaration");
+    ("procedure", "Procedure declaration");
+    ("var", "Variable declarations");
+    ("const", "Constant declarations");
+    ("type", "Type declarations");
+    ("record", "Record type");
+    ("variant", "Variant (sum) type");
+    ("case", "Case statement / variant type");
+    ("of", "Of");
+    ("for", "Bounded for loop");
+    ("in", "In (collection membership)");
+    ("do", "Do (loop body)");
+    ("to", "To (bounded range loop)");
+    ("downto", "Downto (bounded range loop)");
+    ("if", "If statement");
+    ("then", "Then branch");
+    ("else", "Else branch");
+    ("while", "While loop");
+    ("repeat", "Repeat loop");
+    ("until", "Until condition");
+    ("require", "Require the validator to hold");
+    ("accept", "Accept the transaction");
+    ("reject", "Reject the transaction");
+    ("list", "List type");
+    ("option", "Option type");
+    ("map", "Map type");
+    ("fn", "Callback type");
+    ("params", "Script parameters");
+    ("constr", "Explicit constructor tag");
+    ("fold", "Structural fold over Plutus Data");
+    ("child", "Recursive fold child");
+    ("children", "Recursive fold children");
+    ("as", "Cast (as T)");
+    ("div", "Integer division");
+    ("mod", "Modulo");
+    ("and", "Conjunction");
+    ("or", "Disjunction");
+    ("not", "Negation");
+    ("interface", "Unit interface section");
+    ("implementation", "Unit implementation section");
+  ]
+
+let pascard_builtins =
+  [
+    ("SignedBy", "Plutus builtin: key signed the transaction");
+    ("AssetOf", "Plutus builtin: asset quantity in a Value");
+    ("AdaOf", "Plutus builtin: lovelace in a Value");
+    ("ValueLovelaceOf", "Plutus builtin: lovelace amount of a Value");
+    ("ValuePaidToAtLeast", "Plutus builtin: outputs pay at least X to a key");
+    ("ValueQtyOf", "Plutus builtin: quantity of an asset in a Value");
+    ("OwnScriptHash", "Plutus builtin: the script's own currency symbol");
+    ("Sha256Of", "Plutus builtin: SHA-256 of bytes");
+    ("Sha256", "Plutus builtin: SHA-256 (Sha2_256)");
+    ("Sha2_256", "Plutus builtin: SHA-2-256 hash");
+    ("Sha3_256", "Plutus builtin: SHA-3-256 hash");
+    ("Keccak_256", "Plutus builtin: Keccak-256 hash");
+    ("Blake2b_256", "Plutus builtin: Blake2b-256 hash");
+    ("Blake2b_224", "Plutus builtin: Blake2b-224 hash");
+    ("Ripemd_160", "Plutus builtin: RIPEMD-160 hash");
+    ("VerifyEd25519", "Plutus builtin: Ed25519 signature check");
+    ("VerifyEcdsaSecp256k1", "Plutus builtin: ECDSA secp256k1 check");
+    ("VerifySchnorrSecp256k1", "Plutus builtin: Schnorr secp256k1 check");
+    ("ExpModInteger", "Plutus builtin: modular exponentiation");
+    ("ConstrData", "Plutus builtin: build constructor Data");
+    ("ListData", "Plutus builtin: build list Data");
+    ("MapData", "Plutus builtin: build map Data");
+    ("IData", "Plutus builtin: build integer Data");
+    ("BData", "Plutus builtin: build bytes Data");
+    ("UnConstrTag", "Plutus builtin: constructor index of Data");
+    ("UnConstrFields", "Plutus builtin: fields of constructor Data");
+    ("UnIData", "Plutus builtin: integer payload of Data");
+    ("UnBData", "Plutus builtin: bytes payload of Data");
+    ("UnListData", "Plutus builtin: list payload of Data");
+    ("UnMapData", "Plutus builtin: map payload of Data");
+    ("DatumByHash", "Plutus builtin: datum lookup by hash");
+    ("TxDatumByHash", "Plutus builtin: TxInfo datum lookup");
+    ("TxRedeemerOf", "Plutus builtin: redeemer lookup in TxInfo");
+    ("RedeemerOf", "Plutus builtin: redeemer for a purpose");
+    ("MintsExactlyOne", "Plutus builtin: mint exactly one token");
+    ("MapEntries", "Plutus builtin: entries of a map");
+    ("MapKeys", "Plutus builtin: keys of a map");
+    ("MapAt", "Plutus builtin: lookup in a map");
+    ("ListAt", "Plutus builtin: index into a list");
+    ("ListRev", "Plutus builtin: reverse a list");
+    ("Append", "Plutus builtin: append lists/bytes");
+    ("Slice", "Plutus builtin: slice a byte string");
+    ("ByteAt", "Plutus builtin: byte at index");
+    ("ByteLength", "Plutus builtin: byte-string length");
+    ("Length", "Plutus builtin: list length");
+    ("Cons", "Plutus builtin: prepend to a list");
+    ("MulDiv", "Plutus builtin: multiply-divide");
+    ("IntegerToByteString", "Plutus builtin: integer to bytes");
+    ("ByteStringToInteger", "Plutus builtin: bytes to integer");
+    ("ShiftBytes", "Plutus builtin: shift a byte string");
+    ("RotateBytes", "Plutus builtin: rotate a byte string");
+    ("CountSetBits", "Plutus builtin: popcount");
+    ("FindFirstSetBit", "Plutus builtin: first set bit");
+    ("ReadBit", "Plutus builtin: read a bit");
+    ("WriteBits", "Plutus builtin: write bits");
+    ("ReplicateByte", "Plutus builtin: replicate a byte");
+    ("ComplementBytes", "Plutus builtin: bitwise complement");
+    ("BLSG1Add", "Plutus builtin: BLS G1 addition");
+    ("BLSG1Neg", "Plutus builtin: BLS G1 negation");
+    ("BLSG1ScalarMul", "Plutus builtin: BLS G1 scalar multiply");
+    ("BLSG1Equal", "Plutus builtin: BLS G1 equality");
+    ("BLSG1HashToGroup", "Plutus builtin: BLS hash to G1");
+    ("BLSG1Compress", "Plutus builtin: BLS G1 compress");
+    ("BLSG1Uncompress", "Plutus builtin: BLS G1 uncompress");
+    ("BLSG2Add", "Plutus builtin: BLS G2 addition");
+    ("BLSG2Neg", "Plutus builtin: BLS G2 negation");
+    ("BLSG2ScalarMul", "Plutus builtin: BLS G2 scalar multiply");
+    ("BLSG2Equal", "Plutus builtin: BLS G2 equality");
+    ("BLSG2HashToGroup", "Plutus builtin: BLS hash to G2");
+    ("BLSG2Compress", "Plutus builtin: BLS G2 compress");
+    ("BLSG2Uncompress", "Plutus builtin: BLS G2 uncompress");
+    ("BLSMillerLoop", "Plutus builtin: BLS Miller loop");
+    ("BLSMulMlResult", "Plutus builtin: BLS ML multiplication");
+    ("BLSFinalVerify", "Plutus builtin: BLS final verification");
+  ]
+
+let adabasic_keywords =
+  [
+    ("CONTRACT", "Contract header");
+    ("TARGET", "Compilation target");
+    ("END", "End of a block");
+    ("VALIDATOR", "Validator subroutine");
+    ("FUNCTION", "Function declaration");
+    ("SUB", "Subroutine declaration");
+    ("IMPORT", "Import a shared module");
+    ("TYPE", "Record type declaration");
+    ("ENUM", "Enumeration declaration");
+    ("CONST", "Constant declaration");
+    ("DIM", "Local variable declaration");
+    ("AS", "Type ascription");
+    ("LET", "Assignment");
+    ("IF", "If statement");
+    ("THEN", "Then branch");
+    ("ELSEIF", "Else-if branch");
+    ("ELSE", "Else branch");
+    ("SELECT", "Select Case / Match List");
+    ("CASE", "Case arm");
+    ("FOR", "For loop");
+    ("EACH", "For Each loop");
+    ("NEXT", "Next iteration");
+    ("TO", "To (loop bound)");
+    ("STEP", "Step increment");
+    ("IN", "In (membership / collection)");
+    ("AT", "At (For Each index)");
+    ("REQUIRE", "Require the validator to hold");
+    ("INPUTS", "TxInfo inputs collection");
+    ("OUTPUTS", "TxInfo outputs collection");
+    ("SIGNERS", "TxInfo signers collection");
+    ("ACCEPT", "Accept the transaction");
+    ("REJECT", "Reject the transaction");
+    ("RETURN", "Return from a function");
+    ("CALL", "Call a subroutine");
+    ("ADDRESSOF", "Address of a function (callback)");
+    ("LIST", "List type");
+    ("OPTION", "Option type");
+    ("MAP", "Map type");
+    ("OF", "Of (LIST OF / OPTION OF / MAP OF)");
+    ("FOLD", "Fold over Plutus Data");
+    ("CHILD", "Recursive fold child");
+    ("CHILDREN", "Recursive fold children");
+    ("PARAMETER", "Script parameter");
+    ("CONTEXT", "Script context binding");
+    ("SPENDING", "Spending purpose");
+    ("MINTING", "Minting purpose");
+    ("CERTIFYING", "Certifying purpose");
+    ("REWARDING", "Rewarding purpose");
+    ("VOTING", "Voting purpose");
+    ("PROPOSING", "Proposing purpose");
+    ("PRAGMA", "Compiler directive");
+    ("SUPPRESS", "Suppress a check class");
+    ("AND", "Conjunction");
+    ("OR", "Disjunction");
+    ("NOT", "Negation");
+    ("MOD", "Modulo");
+    ("TRUE", "Boolean true");
+    ("FALSE", "Boolean false");
+    ("NOTHING", "Nothing (empty option)");
+    ("JUST", "Just (option value)");
+  ]
+
+let adabasic_builtins =
+  [
+    ("INT_TO_BYTES", "Plutus builtin: integer to bytes (sign, width, value)");
+    ("BYTES_TO_INT", "Plutus builtin: bytes to integer");
+    ("SHIFT_BYTES", "Plutus builtin: shift a byte string");
+    ("ROTATE_BYTES", "Plutus builtin: rotate a byte string");
+    ("READ_BIT", "Plutus builtin: read a bit");
+    ("WRITE_BITS", "Plutus builtin: write bits");
+    ("COUNT_SET_BITS", "Plutus builtin: popcount");
+    ("FIND_FIRST_SET_BIT", "Plutus builtin: first set bit");
+    ("REPLICATE_BYTE", "Plutus builtin: replicate a byte");
+    ("RIPEMD_160", "Plutus builtin: RIPEMD-160 hash");
+    ("EXP_MOD_INTEGER", "Plutus builtin: modular exponentiation");
+    ("SHA2_256", "Plutus builtin: SHA-2-256 hash");
+    ("SHA3_256", "Plutus builtin: SHA-3-256 hash");
+    ("KECCAK_256", "Plutus builtin: Keccak-256 hash");
+    ("BLAKE2B_256", "Plutus builtin: Blake2b-256 hash");
+    ("BLAKE2B_224", "Plutus builtin: Blake2b-224 hash");
+    ("VERIFY_ED25519", "Plutus builtin: Ed25519 signature check");
+    ("VERIFY_ECDSA_SECP256K1", "Plutus builtin: ECDSA secp256k1 check");
+    ("VERIFY_SCHNORR_SECP256K1", "Plutus builtin: Schnorr secp256k1 check");
+    ("CONSTR_DATA", "Plutus builtin: build constructor Data");
+    ("LIST_DATA", "Plutus builtin: build list Data");
+    ("MAP_DATA", "Plutus builtin: build map Data");
+    ("I_DATA", "Plutus builtin: build integer Data");
+    ("B_DATA", "Plutus builtin: build bytes Data");
+    ("UN_CONSTR_TAG", "Plutus builtin: constructor index of Data");
+    ("UN_CONSTR_FIELDS", "Plutus builtin: fields of constructor Data");
+    ("UN_I_DATA", "Plutus builtin: integer payload of Data");
+    ("UN_B_DATA", "Plutus builtin: bytes payload of Data");
+    ("UN_LIST_DATA", "Plutus builtin: list payload of Data");
+    ("UN_MAP_DATA", "Plutus builtin: map payload of Data");
+    ("BLS_G1_ADD", "Plutus builtin: BLS G1 addition");
+    ("BLS_G1_NEG", "Plutus builtin: BLS G1 negation");
+    ("BLS_G1_SCALAR_MUL", "Plutus builtin: BLS G1 scalar multiply");
+    ("BLS_G1_EQUAL", "Plutus builtin: BLS G1 equality");
+    ("BLS_G1_HASH_TO_GROUP", "Plutus builtin: BLS hash to G1");
+    ("BLS_G1_COMPRESS", "Plutus builtin: BLS G1 compress");
+    ("BLS_G1_UNCOMPRESS", "Plutus builtin: BLS G1 uncompress");
+    ("BLS_G2_ADD", "Plutus builtin: BLS G2 addition");
+    ("BLS_G2_NEG", "Plutus builtin: BLS G2 negation");
+    ("BLS_G2_SCALAR_MUL", "Plutus builtin: BLS G2 scalar multiply");
+    ("BLS_G2_EQUAL", "Plutus builtin: BLS G2 equality");
+    ("BLS_G2_HASH_TO_GROUP", "Plutus builtin: BLS hash to G2");
+    ("BLS_G2_COMPRESS", "Plutus builtin: BLS G2 compress");
+    ("BLS_G2_UNCOMPRESS", "Plutus builtin: BLS G2 uncompress");
+    ("BLS_MILLER_LOOP", "Plutus builtin: BLS Miller loop");
+    ("BLS_MUL_ML_RESULT", "Plutus builtin: BLS ML multiplication");
+    ("BLS_FINAL_VERIFY", "Plutus builtin: BLS final verification");
+  ]
+
+let cardalog_keywords =
+  [
+    (":-", "Directive / clause rule operator");
+    ("is", "Arithmetic evaluation (X is Expr)");
+    ("module", "Module declaration directive");
+    ("use_module", "Import a library module directive");
+    ("param", "Script parameter directive (:- param(Name, Type))");
+    ("sum_all", "Aggregate: sum over all solutions");
+    ("count_all", "Aggregate: count over all solutions");
+    ("findall", "Meta-call (refused by the checker)");
+    ("call", "Meta-call (refused by the checker)");
+    ("just", "Option value constructor");
+    ("nothing", "Empty option");
+    ("spending_script", "Spending purpose payload");
+    ("minting_script", "Minting purpose payload");
+    ("certifying_script", "Certifying purpose payload");
+    ("rewarding_script", "Rewarding purpose payload");
+    ("voting_script", "Voting purpose payload");
+    ("proposing_script", "Proposing purpose payload");
+    ("script_context", "Plutus V3 ScriptContext");
+    ("\\+", "Stratified negation as failure");
+    ("true", "Always-true goal");
+    ("fail", "Always-fail goal");
+  ]
+
+let cardalog_builtins =
+  [
+    ("tx_signed_by", "Plutus builtin: key signed TxInfo");
+    ("tx_output", "Plutus builtin: enumerate TxInfo outputs");
+    ("tx_signer", "Plutus builtin: enumerate TxInfo signers");
+    ("tx_input", "Plutus builtin: enumerate TxInfo inputs");
+    ("tx_ref_input", "Plutus builtin: enumerate reference inputs");
+    ("tx_fee", "Plutus builtin: TxInfo fee");
+    ("tx_validity", "Plutus builtin: TxInfo validity interval");
+    ("validity_ends_before", "Plutus builtin: validity ends before bound");
+    ("validity_ends_at_or_before", "Plutus builtin: validity ends at/before bound");
+    ("validity_starts_at_or_after", "Plutus builtin: validity starts at/after bound");
+    ("validity_starts_after", "Plutus builtin: validity starts after bound");
+    ("tx_id", "Plutus builtin: TxInfo id");
+    ("tx_mint", "Plutus builtin: enumerate minted assets");
+    ("tx_cert", "Plutus builtin: enumerate certificates");
+    ("tx_withdrawal", "Plutus builtin: enumerate withdrawals");
+    ("tx_datum", "Plutus builtin: enumerate TxInfo datums");
+    ("tx_datum_by_hash", "Plutus builtin: datum lookup by hash");
+    ("tx_redeemer", "Plutus builtin: enumerate TxInfo redeemers");
+    ("tx_redeemer_lookup", "Plutus builtin: redeemer lookup by purpose");
+    ("tx_vote", "Plutus builtin: enumerate governance votes");
+    ("tx_proposal", "Plutus builtin: enumerate governance actions");
+    ("out_lovelace", "Plutus builtin: lovelace of an output");
+    ("out_asset", "Plutus builtin: asset quantity of an output");
+    ("out_pkh", "Plutus builtin: payment key hash of an output");
+    ("out_script_hash", "Plutus builtin: script hash of an output");
+    ("out_address", "Plutus builtin: address of an output");
+    ("out_inline_datum", "Plutus builtin: inline datum of an output");
+    ("out_datum_hash", "Plutus builtin: datum hash of an output");
+    ("out_has_inline_datum", "Plutus builtin: output carries inline datum");
+    ("out_value_data", "Plutus builtin: raw Value Data of an output");
+    ("value_lovelace", "Plutus builtin: lovelace of a Value");
+    ("value_qty", "Plutus builtin: asset quantity in a Value");
+    ("own_script_hash", "Plutus builtin: the script's own currency symbol");
+    ("own_out_ref", "Plutus builtin: the script's own out-ref");
+    ("in_out_ref", "Plutus builtin: out-ref of an input");
+    ("in_output", "Plutus builtin: output of an input");
+    ("decode_data", "Plutus builtin: destructure opaque Data");
+    ("serialise_data", "Plutus builtin: Data to bytes");
+    ("constr_data", "Plutus builtin: build constructor Data");
+    ("list_data", "Plutus builtin: build list Data");
+    ("map_data", "Plutus builtin: build map Data");
+    ("i_data", "Plutus builtin: build integer Data");
+    ("b_data", "Plutus builtin: build bytes Data");
+    ("un_constr_tag", "Plutus builtin: constructor index of Data");
+    ("un_constr_fields", "Plutus builtin: fields of constructor Data");
+    ("un_i_data", "Plutus builtin: integer payload of Data");
+    ("un_b_data", "Plutus builtin: bytes payload of Data");
+    ("un_list_data", "Plutus builtin: list payload of Data");
+    ("un_map_data", "Plutus builtin: map payload of Data");
+    ("map_lookup", "Plutus builtin: lookup in a Data map");
+    ("map_keys", "Plutus builtin: keys of a Data map");
+    ("map_entries", "Plutus builtin: entries of a Data map");
+    ("map_entry", "Plutus builtin: one map entry");
+    ("list_elem", "Plutus builtin: nth list element");
+    ("member", "Plutus builtin: list membership");
+    ("length", "Plutus builtin: list/Data length");
+    ("reverse", "Plutus builtin: reverse a list");
+    ("append_bytes", "Plutus builtin: append byte strings");
+    ("byte_length", "Plutus builtin: byte-string length");
+    ("index_byte", "Plutus builtin: byte at index");
+    ("slice_bytes", "Plutus builtin: slice a byte string");
+    ("cons_byte", "Plutus builtin: prepend a byte");
+    ("complement_bytes", "Plutus builtin: bitwise complement");
+    ("shift_bytes", "Plutus builtin: shift a byte string");
+    ("rotate_bytes", "Plutus builtin: rotate a byte string");
+    ("bit_and_bytes", "Plutus builtin: bitwise AND of bytes");
+    ("bit_or_bytes", "Plutus builtin: bitwise OR of bytes");
+    ("bit_xor_bytes", "Plutus builtin: bitwise XOR of bytes");
+    ("read_bit", "Plutus builtin: read a bit");
+    ("write_bits", "Plutus builtin: write bits");
+    ("count_set_bits", "Plutus builtin: popcount");
+    ("find_first_set_bit", "Plutus builtin: first set bit");
+    ("replicate_byte", "Plutus builtin: replicate a byte");
+    ("integer_to_bytestring", "Plutus builtin: integer to bytes");
+    ("bytestring_to_integer", "Plutus builtin: bytes to integer");
+    ("sha2_256", "Plutus builtin: SHA-2-256 hash");
+    ("sha3_256", "Plutus builtin: SHA-3-256 hash");
+    ("keccak_256", "Plutus builtin: Keccak-256 hash");
+    ("blake2b_256", "Plutus builtin: Blake2b-256 hash");
+    ("blake2b_224", "Plutus builtin: Blake2b-224 hash");
+    ("ripemd_160", "Plutus builtin: RIPEMD-160 hash");
+    ("verify_ed25519", "Plutus builtin: Ed25519 signature check");
+    ("verify_ecdsa_secp256k1", "Plutus builtin: ECDSA secp256k1 check");
+    ("verify_schnorr_secp256k1", "Plutus builtin: Schnorr secp256k1 check");
+    ("exp_mod_integer", "Plutus builtin: modular exponentiation");
+    ("between", "Plutus builtin: integer between bounds");
+    ("bls_g1_add", "Plutus builtin: BLS G1 addition");
+    ("bls_g1_neg", "Plutus builtin: BLS G1 negation");
+    ("bls_g1_scalar_mul", "Plutus builtin: BLS G1 scalar multiply");
+    ("bls_g1_equal", "Plutus builtin: BLS G1 equality");
+    ("bls_g1_hash_to_group", "Plutus builtin: BLS hash to G1");
+    ("bls_g1_compress", "Plutus builtin: BLS G1 compress");
+    ("bls_g1_uncompress", "Plutus builtin: BLS G1 uncompress");
+    ("bls_g2_add", "Plutus builtin: BLS G2 addition");
+    ("bls_g2_neg", "Plutus builtin: BLS G2 negation");
+    ("bls_g2_scalar_mul", "Plutus builtin: BLS G2 scalar multiply");
+    ("bls_g2_equal", "Plutus builtin: BLS G2 equality");
+    ("bls_g2_hash_to_group", "Plutus builtin: BLS hash to G2");
+    ("bls_g2_compress", "Plutus builtin: BLS G2 compress");
+    ("bls_g2_uncompress", "Plutus builtin: BLS G2 uncompress");
+    ("bls_miller_loop", "Plutus builtin: BLS Miller loop");
+    ("bls_mul_ml_result", "Plutus builtin: BLS ML multiplication");
+    ("bls_final_verify", "Plutus builtin: BLS final verification");
+    ("pkh", "Builtin constructor: payment key hash from bytes");
+    ("policy_id", "Builtin constructor: policy id from bytes");
+    ("asset_class", "Builtin constructor: asset class (policy, name)");
+  ]
+
+let karda_keywords =
+  [
+    ("imports", "Import modules (`PlutusV3)");
+    ("PlutusV3", "Plutus V3 module (purposes, builtins, export)");
+    ("validator", "Validator combinator");
+    ("export", "Export a validator for deployment");
+    ("spending", "Spending purpose");
+    ("minting", "Minting purpose");
+    ("certifying", "Certifying purpose");
+    ("rewarding", "Rewarding purpose");
+    ("voting", "Voting purpose");
+    ("proposing", "Proposing purpose");
+    ("accept", "Always-accept policy (1b)");
+    ("dispatch", "Multi-purpose dispatch");
+    ("foldTree", "Structural fold over Plutus Data");
+    ("matchList", "Match a list (empty/cons)");
+    ("mapFold", "Fold over a map");
+    ("forRange", "Bounded range fold");
+  ]
+
+let karda_builtins =
+  [
+    ("PlutusV3.sha256", "Plutus builtin: SHA-256 (Sha2_256)");
+    ("PlutusV3.sha2_256", "Plutus builtin: SHA-2-256 hash");
+    ("PlutusV3.sha3_256", "Plutus builtin: SHA-3-256 hash");
+    ("PlutusV3.keccak256", "Plutus builtin: Keccak-256 hash");
+    ("PlutusV3.blake2b256", "Plutus builtin: Blake2b-256 hash");
+    ("PlutusV3.blake2b224", "Plutus builtin: Blake2b-224 hash");
+    ("PlutusV3.ripemd160", "Plutus builtin: RIPEMD-160 hash");
+    ("PlutusV3.verifyEd25519", "Plutus builtin: Ed25519 signature check");
+    ("PlutusV3.verifyEcdsa", "Plutus builtin: ECDSA secp256k1 check");
+    ("PlutusV3.verifySchnorr", "Plutus builtin: Schnorr secp256k1 check");
+    ("PlutusV3.expMod", "Plutus builtin: modular exponentiation");
+    ("PlutusV3.intToBytes", "Plutus builtin: integer to bytes");
+    ("PlutusV3.bytesToInt", "Plutus builtin: bytes to integer");
+    ("PlutusV3.shift", "Plutus builtin: shift a byte string");
+    ("PlutusV3.rotate", "Plutus builtin: rotate a byte string");
+    ("PlutusV3.popcnt", "Plutus builtin: popcount (count set bits)");
+    ("PlutusV3.ffs", "Plutus builtin: first set bit");
+    ("PlutusV3.replicateByte", "Plutus builtin: replicate a byte");
+    ("PlutusV3.slice", "Plutus builtin: slice a byte string");
+    ("PlutusV3.len", "Plutus builtin: byte-string length");
+    ("PlutusV3.bit", "Plutus builtin: read a bit");
+    ("PlutusV3.cons", "Plutus builtin: prepend to a list");
+    ("PlutusV3.consByte", "Plutus builtin: prepend a byte");
+    ("PlutusV3.complement", "Plutus builtin: bitwise complement");
+    ("PlutusV3.mulDiv", "Plutus builtin: multiply-divide");
+    ("PlutusV3.valueOf", "Plutus builtin: asset quantity in a Value");
+    ("PlutusV3.valueQty", "Plutus builtin: asset quantity in a Value");
+    ("PlutusV3.valueLovelace", "Plutus builtin: lovelace of a Value");
+    ("PlutusV3.valueEq", "Plutus builtin: Value equality");
+    ("PlutusV3.valueGeq", "Plutus builtin: Value >= comparison");
+    ("PlutusV3.listAt", "Plutus builtin: index into a list");
+    ("PlutusV3.listRev", "Plutus builtin: reverse a list");
+    ("PlutusV3.mapAt", "Plutus builtin: lookup in a map");
+    ("PlutusV3.serialise", "Plutus builtin: Data to bytes");
+    ("PlutusV3.serialize", "Plutus builtin: Data to bytes");
+    ("PlutusV3.constr", "Plutus builtin: build constructor Data");
+    ("PlutusV3.at", "Plutus builtin: application / indexing");
+    ("PlutusV3.sortedConcat", "Plutus builtin: sorted concatenation");
+    ("PlutusV3.takeConcat", "Plutus builtin: concatenated take");
+  ]
+
+let keywords = function
+  | Cabol -> []
+  | Pascard -> pascard_keywords
+  | Adabasic -> adabasic_keywords
+  | Cardalog -> cardalog_keywords
+  | Karda -> karda_keywords
+
+let builtins = function
+  | Cabol -> []
+  | Pascard -> pascard_builtins
+  | Adabasic -> adabasic_builtins
+  | Cardalog -> cardalog_builtins
+  | Karda -> karda_builtins
+
+let lookup_ci table word =
+  let w = String.lowercase_ascii word in
+  List.find_opt
+    (fun (k, _) -> String.lowercase_ascii k = w) table
+
+let lookup_exact_or_ci (f : frontend) table word =
+  match List.find_opt (fun (k, _) -> k = word) table with
+  | Some _ as hit -> hit
+  | None -> if case_insensitive f then lookup_ci table word else None
+
+(* ── Symbol extraction (parse-only, per frontend) ────────────────── *)
+
+module PA = Cabol_pascard.Pascard_ast
+module BA = Cabol_adabasic.Basic_ast
+module CA = Cabol_cardalog.Cardalog_ast
+module KA = Cabol_karda.Karda_ast
+
+let mk_sym ~name ~kind ~kind_text ~detail ~range ~selection_range ?parent ()
+    : symbol =
+  { name; kind; kind_text; detail; range; selection_range; parent }
+
+let pascard_range_of_span (s : PA.span) : Range.t =
+  range_of_span_f Pascard s.PA.start_p.line s.PA.start_p.col
+    s.PA.end_p.line s.PA.end_p.col
+
+let rec pascard_ty_string : PA.ty_expr -> string = function
+  | PA.T_name (ids, _) ->
+      String.concat "." (List.map (fun (i : PA.ident) -> i.PA.text) ids)
+  | PA.T_list (t, _) -> "list of " ^ (pascard_ty_string t)
+  | PA.T_option (t, _) -> "option of " ^ (pascard_ty_string t)
+  | PA.T_map (k, v, _) ->
+      "map of " ^ pascard_ty_string k ^ " to " ^ pascard_ty_string v
+  | PA.T_fn (params, ret, _) ->
+      let ps =
+        String.concat "; "
+          (List.map
+             (fun ((n, t) : PA.ident * PA.ty_expr) ->
+               n.PA.text ^ ": " ^ pascard_ty_string t)
+             params)
+      in
+      let r = match ret with Some t -> ": " ^ pascard_ty_string t | None -> "" in
+      "fn(" ^ ps ^ ")" ^ r
+
+let pascard_decl_symbols ~(parent : string) (decls : PA.decl list) : symbol list =
+  let acc = ref [] in
+  let add s = acc := s :: !acc in
+  let ident_sym ?par ~kind ~kind_text ~detail (id : PA.ident) =
+    let r = pascard_range_of_span id.PA.at in
+    mk_sym ~name:id.PA.text ~kind ~kind_text ~detail ~range:r
+      ~selection_range:r ?parent:par ()
+  in
+  List.iter
+    (function
+      | PA.D_type { t_name; t_def } ->
+          let tname = t_name.PA.text in
+          add
+            (ident_sym ~par:parent ~kind:SymbolKind.Struct
+               ~kind_text:"type"
+               ~detail:("type " ^ tname)
+               t_name);
+          (match t_def with
+          | PA.D_record { fields; _ } ->
+              List.iter
+                (fun (fld : PA.field) ->
+                  add
+                    (ident_sym ~par:tname ~kind:SymbolKind.Property
+                       ~kind_text:"field"
+                       ~detail:
+                         (fld.PA.f_name.PA.text ^ ": "
+                          ^ pascard_ty_string fld.PA.f_ty)
+                       fld.PA.f_name))
+                fields
+          | PA.D_variant arms ->
+              List.iter
+                (fun (arm : PA.arm_decl) ->
+                  add
+                    (ident_sym ~par:tname ~kind:SymbolKind.EnumMember
+                       ~kind_text:"constructor"
+                       ~detail:("constructor " ^ arm.PA.a_name.PA.text)
+                       arm.PA.a_name);
+                  List.iter
+                    (fun (fld : PA.field) ->
+                      add
+                        (ident_sym ~par:arm.PA.a_name.PA.text
+                           ~kind:SymbolKind.Property ~kind_text:"field"
+                           ~detail:
+                             (fld.PA.f_name.PA.text ^ ": "
+                              ^ pascard_ty_string fld.PA.f_ty)
+                           fld.PA.f_name))
+                    arm.PA.a_fields)
+                arms
+          | PA.D_alias ty ->
+              ignore (pascard_ty_string ty))
+      | PA.D_const { c_name; c_ty; _ } ->
+          add
+            (ident_sym ~par:parent ~kind:SymbolKind.Constant
+               ~kind_text:"constant"
+               ~detail:
+                 ("const " ^ c_name.PA.text
+                  ^ (match c_ty with
+                    | Some t -> ": " ^ pascard_ty_string t
+                    | None -> ""))
+               c_name)
+      | PA.D_var { v_name; v_ty } ->
+          add
+            (ident_sym ~par:parent ~kind:SymbolKind.Variable
+               ~kind_text:"variable"
+               ~detail:("var " ^ v_name.PA.text ^ ": " ^ pascard_ty_string v_ty)
+               v_name)
+      | PA.D_routine r ->
+          let rname = r.PA.r_name.PA.text in
+          let kw = match r.PA.r_ret with Some _ -> "function" | None -> "procedure" in
+          let params_str =
+            String.concat "; "
+              (List.map
+                 (fun (p : PA.param_decl) ->
+                   p.PA.p_name.PA.text ^ ": " ^ pascard_ty_string p.PA.p_ty)
+                 r.PA.r_params)
+          in
+          let ret_str =
+            match r.PA.r_ret with
+            | Some t -> ": " ^ pascard_ty_string t
+            | None -> ""
+          in
+          let r_range = pascard_range_of_span r.PA.r_at in
+          let r_sel = pascard_range_of_span r.PA.r_name.PA.at in
+          add
+            (mk_sym ~name:rname ~kind:SymbolKind.Function ~kind_text:kw
+               ~detail:(kw ^ " " ^ rname ^ "(" ^ params_str ^ ")" ^ ret_str)
+               ~range:r_range ~selection_range:r_sel ~parent ());
+          List.iter
+            (fun (p : PA.param_decl) ->
+              add
+                (ident_sym ~par:rname ~kind:SymbolKind.Variable
+                   ~kind_text:"parameter"
+                   ~detail:
+                     ("parameter " ^ p.PA.p_name.PA.text ^ ": "
+                      ^ pascard_ty_string p.PA.p_ty)
+                   p.PA.p_name))
+            r.PA.r_params;
+          List.iter
+            (fun (v : PA.var_decl) ->
+              add
+                (ident_sym ~par:rname ~kind:SymbolKind.Variable
+                   ~kind_text:"variable"
+                   ~detail:
+                     ("var " ^ v.PA.v_name.PA.text ^ ": "
+                      ^ pascard_ty_string v.PA.v_ty)
+                   v.PA.v_name))
+            r.PA.r_vars
+      | PA.D_params params ->
+          List.iter
+            (fun (p : PA.param_decl) ->
+              add
+                (ident_sym ~par:parent ~kind:SymbolKind.Variable
+                   ~kind_text:"script parameter"
+                   ~detail:
+                     ("script parameter " ^ p.PA.p_name.PA.text ^ ": "
+                      ^ pascard_ty_string p.PA.p_ty)
+                   p.PA.p_name))
+            params)
+    decls;
+  List.rev !acc
+
+let pascard_symbols ~filename content : symbol list =
+  match Cabol_pascard.Pascard_parse.parse ~filename content with
+  | Error _ -> []
+  | Ok (PA.Program prog) ->
+      let pname = prog.PA.name.PA.text in
+      let root =
+        mk_sym ~name:pname ~kind:SymbolKind.Module ~kind_text:"program"
+          ~detail:("program " ^ pname)
+          ~range:(pascard_range_of_span prog.PA.at)
+          ~selection_range:(pascard_range_of_span prog.PA.name.PA.at) ()
+      in
+      root :: pascard_decl_symbols ~parent:pname prog.PA.decls
+  | Ok (PA.Unit unit_) ->
+      let uname = unit_.PA.u_name.PA.text in
+      let sel = pascard_range_of_span unit_.PA.u_name.PA.at in
+      let root =
+        mk_sym ~name:uname ~kind:SymbolKind.Module ~kind_text:"unit"
+          ~detail:("unit " ^ uname) ~range:sel ~selection_range:sel ()
+      in
+      root :: pascard_decl_symbols ~parent:uname unit_.PA.u_decls
+
+let rec basic_ty_string : BA.tyref -> string = function
+  | BA.TyName (n, _) -> n
+  | BA.TyList (t, _) -> "LIST OF " ^ basic_ty_string t
+  | BA.TyOption (t, _) -> "OPTION OF " ^ basic_ty_string t
+  | BA.TyMap (k, v, _) -> "MAP OF " ^ basic_ty_string k ^ " TO " ^ basic_ty_string v
+  | BA.TyCallback (ts, r, _) ->
+      "CALLBACK(" ^ String.concat ", " (List.map basic_ty_string ts)
+      ^ ") AS " ^ basic_ty_string r
+
+let basic_symbols ~filename content : symbol list =
+  match Cabol_adabasic.Adabasic.parse ~filename content with
+  | Error _ -> []
+  | Ok contract ->
+      let cname = contract.BA.cname in
+      let crange = range_of_loc Adabasic contract.BA.contract_loc in
+      let cframe =
+        mk_sym ~name:cname ~kind:SymbolKind.Module ~kind_text:"contract"
+          ~detail:("CONTRACT " ^ cname)
+          ~range:crange
+          ~selection_range:
+            (name_range_at_or_after Adabasic ~content
+               ~from_line1:contract.BA.contract_loc.D.line_start cname crange)
+          ()
+      in
+      let acc = ref [ cframe ] in
+      let add s = acc := s :: !acc in
+      let decl_sym ~name ~kind ~kind_text ~detail ?parent loc =
+        let range = range_of_loc Adabasic loc in
+        mk_sym ~name ~kind ~kind_text ~detail ~range
+          ~selection_range:
+            (name_range_at_or_after Adabasic ~content
+               ~from_line1:loc.D.line_start name range)
+          ?parent ()
+      in
+      let rec collect_dims parent stmts =
+        List.iter
+          (fun (st : BA.stmt) ->
+            match st.BA.s with
+            | BA.Dim (n, ty, _init) ->
+                add
+                  (decl_sym ~name:n ~kind:SymbolKind.Variable
+                     ~kind_text:"variable"
+                     ~detail:("DIM " ^ n ^ " AS " ^ basic_ty_string ty)
+                     ~parent st.BA.sloc)
+            | BA.If (branches, else_) ->
+                List.iter (fun (_, body) -> collect_dims parent body) branches;
+                (match else_ with
+                | Some body -> collect_dims parent body
+                | None -> ())
+            | BA.Select (_, arms) ->
+                List.iter (fun (a : BA.case_arm) -> collect_dims parent a.BA.body) arms
+            | BA.For (_, _, _, _, body) | BA.ForEach (_, _, _, body) ->
+                collect_dims parent body
+            | BA.MatchList (_, arms) ->
+                List.iter (fun (a : BA.list_arm) -> collect_dims parent a.BA.la_body) arms
+            | _ -> ())
+          stmts
+      in
+      List.iter
+        (function
+          | BA.Const (name, ty, _e, loc) ->
+              add
+                (decl_sym ~name ~kind:SymbolKind.Constant
+                   ~kind_text:"constant"
+                   ~detail:("CONST " ^ name ^ " AS " ^ basic_ty_string ty)
+                   ~parent:cname loc)
+          | BA.Type (name, tag, open_, fields, loc) ->
+              add
+                (decl_sym ~name ~kind:SymbolKind.Struct ~kind_text:"type"
+                   ~detail:
+                     (Printf.sprintf "TYPE %s CONSTR %d%s" name tag
+                        (if open_ then " OPEN" else ""))
+                   ~parent:cname loc);
+              List.iter
+                (fun (fd : BA.field_decl) ->
+                  add
+                    (decl_sym ~name:fd.BA.fname ~kind:SymbolKind.Property
+                       ~kind_text:"field"
+                       ~detail:(fd.BA.fname ^ " AS " ^ basic_ty_string fd.BA.fty)
+                       ~parent:name fd.BA.floc))
+                fields
+          | BA.Enum (name, members, loc) ->
+              add
+                (decl_sym ~name ~kind:SymbolKind.Enum ~kind_text:"enum"
+                   ~detail:("ENUM " ^ name) ~parent:cname loc);
+              List.iter
+                (fun (mname, _tag, mloc) ->
+                  add
+                    (decl_sym ~name:mname ~kind:SymbolKind.EnumMember
+                       ~kind_text:"enum member"
+                       ~detail:("enum member " ^ mname) ~parent:name mloc))
+                members
+          | BA.Choice (name, arms, loc) ->
+              add
+                (decl_sym ~name ~kind:SymbolKind.Enum ~kind_text:"choice type"
+                   ~detail:("choice type " ^ name) ~parent:cname loc);
+              List.iter
+                (fun (arm : BA.choice_arm) ->
+                  add
+                    (decl_sym ~name:arm.BA.cname ~kind:SymbolKind.EnumMember
+                       ~kind_text:"constructor"
+                       ~detail:
+                         (Printf.sprintf "constructor %s CONSTR %d" arm.BA.cname arm.BA.ctag)
+                       ~parent:name arm.BA.cloc);
+                  List.iter
+                    (fun (fd : BA.field_decl) ->
+                      add
+                        (decl_sym ~name:fd.BA.fname ~kind:SymbolKind.Property
+                           ~kind_text:"field"
+                           ~detail:(fd.BA.fname ^ " AS " ^ basic_ty_string fd.BA.fty)
+                           ~parent:arm.BA.cname fd.BA.floc))
+                    arm.BA.cfields)
+                arms
+          | BA.Function { name; params; ret; body; loc } ->
+              let params_str =
+                String.concat ", "
+                  (List.map
+                     (fun (p : BA.param) -> p.BA.pname ^ " AS " ^ basic_ty_string p.BA.pty)
+                     params)
+              in
+              let ret_str =
+                match ret with Some t -> " AS " ^ basic_ty_string t | None -> ""
+              in
+              add
+                (decl_sym ~name ~kind:SymbolKind.Function ~kind_text:"function"
+                   ~detail:("FUNCTION " ^ name ^ "(" ^ params_str ^ ")" ^ ret_str)
+                   ~parent:cname loc);
+              List.iter
+                (fun (p : BA.param) ->
+                  add
+                    (decl_sym ~name:p.BA.pname ~kind:SymbolKind.Variable
+                       ~kind_text:"parameter"
+                       ~detail:("parameter " ^ p.BA.pname ^ " AS " ^ basic_ty_string p.BA.pty)
+                       ~parent:name p.BA.ploc))
+                params;
+              collect_dims name body
+          | BA.Validator { name; purpose; script_params; body; loc; _ } ->
+              let purpose_s =
+                match purpose with Some p -> " " ^ p | None -> ""
+              in
+              add
+                (decl_sym ~name ~kind:SymbolKind.Function ~kind_text:"validator"
+                   ~detail:("VALIDATOR " ^ name ^ purpose_s)
+                   ~parent:cname loc);
+              List.iter
+                (fun (p : BA.param) ->
+                  add
+                    (decl_sym ~name:p.BA.pname ~kind:SymbolKind.Variable
+                       ~kind_text:"script parameter"
+                       ~detail:
+                         ("script parameter " ^ p.BA.pname ^ " AS "
+                          ^ basic_ty_string p.BA.pty)
+                       ~parent:name p.BA.ploc))
+                script_params;
+              collect_dims name body)
+        contract.BA.decls;
+      List.rev !acc
+
+let cardalog_symbols ~filename content : symbol list =
+  match Cabol_cardalog.Cardalog_parse.parse ~filename content with
+  | Error _ -> []
+  | Ok prog ->
+      let acc = ref [] in
+      let add s = acc := s :: !acc in
+      (* Group clauses by predicate indicator (name/arity). *)
+      let groups :
+          ((string * int), CA.clause list) Hashtbl.t = Hashtbl.create 16 in
+      List.iter
+        (function
+          | CA.Directive
+              { CA.dname = "module";
+                dargs = ({ CA.t = CA.Atom m; _ } :: _);
+                dloc;
+                _ } ->
+              let range = range_of_loc Cardalog dloc in
+              add
+                (mk_sym ~name:m ~kind:SymbolKind.Module ~kind_text:"module"
+                   ~detail:("module " ^ m)
+                   ~range
+                   ~selection_range:
+                     (name_range_at_or_after Cardalog ~content
+                        ~from_line1:dloc.D.line_start m range)
+                   ());
+              (* Module exports listed in the second arg keep their own
+                 occurrence ranges via the references scan. *)
+          | CA.Directive
+              { CA.dname = "param";
+                dargs = ({ CA.t = CA.Atom p; _ } :: _);
+                dloc;
+                _ } ->
+              let range = range_of_loc Cardalog dloc in
+              add
+                (mk_sym ~name:p ~kind:SymbolKind.Variable
+                   ~kind_text:"script parameter"
+                   ~detail:("script parameter " ^ p ^ " (:- param)")
+                   ~range
+                   ~selection_range:
+                     (name_range_at_or_after Cardalog ~content
+                        ~from_line1:dloc.D.line_start p range)
+                   ());
+          | CA.Directive _ -> ()
+          | CA.Clause cl ->
+              (match CA.head_indicator cl.CA.head with
+              | None -> ()
+              | Some ind ->
+                  let prev =
+                    try Hashtbl.find groups ind with Not_found -> []
+                  in
+                  Hashtbl.replace groups ind (cl :: prev)))
+        prog.CA.statements;
+      let ind_list = Hashtbl.fold (fun k v acc -> (k, v) :: acc) groups [] in
+      let ind_list =
+        List.sort
+          (fun ((n1, a1), _) ((n2, a2), _) ->
+            let c = compare n1 n2 in
+            if c <> 0 then c else compare a1 a2)
+          ind_list
+      in
+      List.iter
+        (fun ((pname, arity), clauses_rev) ->
+          let clauses = List.rev clauses_rev in
+          let first = List.hd clauses in
+          let last = List.hd (List.rev clauses) in
+          let range =
+            Range.create
+              ~start:(pos_of Cardalog ~line:first.CA.cloc.D.line_start
+                        ~col:first.CA.cloc.D.col_start)
+              ~end_:(pos_of Cardalog ~line:last.CA.cloc.D.line_end
+                       ~col:last.CA.cloc.D.col_end)
+          in
+          let head_loc = first.CA.head.CA.tloc in
+          let sel =
+            let s = pos_of Cardalog ~line:head_loc.D.line_start ~col:head_loc.D.col_start in
+            Range.create ~start:s
+              ~end_:(Position.create ~line:s.line
+                       ~character:(s.character + String.length pname))
+          in
+          let is_fact =
+            List.for_all (fun (c : CA.clause) -> c.CA.body = []) clauses
+          in
+          let kind_text = if is_fact then "fact" else "predicate" in
+          add
+            (mk_sym ~name:(Printf.sprintf "%s/%d" pname arity)
+               ~kind:SymbolKind.Function ~kind_text
+               ~detail:
+                 (Printf.sprintf "%s %s/%d (%d clause(s))" kind_text pname
+                    arity (List.length clauses))
+               ~range ~selection_range:sel ()))
+        ind_list;
+      List.rev !acc
+
+let karda_symbols ~filename content : symbol list =
+  let parse_or_empty () : KA.module_ option =
+    try Some (Cabol_karda.Karda_parse.parse_module ~path:filename content)
+    with
+    | KA.Refuse _ -> None
+    | _ -> None
+  in
+  match parse_or_empty () with
+  | None -> []
+  | Some m ->
+      let acc = ref [] in
+      let add s = acc := s :: !acc in
+      let doc_range =
+        Range.create
+          ~start:(Position.create ~line:0 ~character:0)
+          ~end_:(Position.create ~line:0 ~character:1)
+      in
+      List.iter
+        (fun imp ->
+          add
+            (mk_sym ~name:imp ~kind:SymbolKind.Module ~kind_text:"import"
+               ~detail:("imports:`" ^ imp)
+               ~range:doc_range
+               ~selection_range:
+                 (name_range_at_or_after Karda ~content ~from_line1:1 imp
+                    doc_range)
+               ()))
+        m.KA.imports;
+      let rec walk_expr ~(parent : string option) (e : KA.expr) : unit =
+        match e with
+        | KA.Lambda (params, body, span) ->
+            let range = range_of_loc Karda span in
+            List.iter
+              (fun p ->
+                add
+                  (mk_sym ~name:p ~kind:SymbolKind.Variable
+                     ~kind_text:"parameter"
+                     ~detail:("parameter " ^ p)
+                     ~range
+                     ~selection_range:
+                       (name_range_at_or_after Karda ~content
+                          ~from_line1:span.D.line_start p range)
+                     ?parent ()))
+              params;
+            List.iter (walk_expr ~parent) body
+        | KA.Assign (name, rhs, span) ->
+            let range = range_of_loc Karda span in
+            let is_lambda =
+              match rhs with KA.Lambda _ -> true | _ -> false
+            in
+            add
+              (mk_sym ~name
+                 ~kind:(if is_lambda then SymbolKind.Function else SymbolKind.Variable)
+                 ~kind_text:(if is_lambda then "function" else "variable")
+                 ~detail:
+                   (name ^ ": "
+                    ^ (if is_lambda then "{[params] ...}" else "value"))
+                 ~range
+                 ~selection_range:
+                   (name_range_at_or_after Karda ~content
+                      ~from_line1:span.D.line_start name range)
+                 ?parent ());
+            walk_expr ~parent:(Some name) rhs
+        | KA.App (f, args, _) ->
+            walk_expr ~parent f;
+            List.iter (walk_expr ~parent) args
+        | KA.Monad (_, x, _) | KA.Each (x, _, _) -> walk_expr ~parent x
+        | KA.Dyad (_, a, b, _) ->
+            walk_expr ~parent a;
+            walk_expr ~parent b
+        | KA.Derived (_, _, x, _) -> walk_expr ~parent x
+        | KA.Cond (xs, _) | KA.Block (xs, _) | KA.List (xs, _) ->
+            List.iter (walk_expr ~parent) xs
+        | KA.Int _ | KA.Bool _ | KA.Bytes _ | KA.Str _ | KA.Sym _ | KA.Name _
+        | KA.Empty _ ->
+            ()
+      in
+      List.iter (walk_expr ~parent:None) m.KA.stmts;
+      List.rev !acc
+
+let extract_symbols (f : frontend) ~filename content : symbol list =
+  try
+    match f with
+    | Cabol -> []
+    | Pascard -> pascard_symbols ~filename content
+    | Adabasic -> basic_symbols ~filename content
+    | Cardalog -> cardalog_symbols ~filename content
+    | Karda -> karda_symbols ~filename content
+  with _ -> []
+
+let document_symbols (f : frontend) ~filename content : DocumentSymbol.t list =
+  let syms = extract_symbols f ~filename content in
+  let rec build depth (s : symbol) : DocumentSymbol.t =
+    let children =
+      if depth >= 4 then []
+      else
+        List.filter_map
+          (fun (c : symbol) ->
+            if c.parent = Some s.name && c.name <> s.name then Some c
+            else None)
+          syms
+        |> List.map (build (depth + 1))
+    in
+    (* A symbol whose range precedes/inverts is clamped to its
+       selection range (outline clients reject inverted ranges). *)
+    let range, sel =
+      if s.range.end_.line < s.range.start.line
+         || (s.range.end_.line = s.range.start.line
+             && s.range.end_.character < s.range.start.character)
+      then (s.selection_range, s.selection_range)
+      else (s.range, s.selection_range)
+    in
+    DocumentSymbol.create () ~name:s.name ~kind:s.kind ~range
+      ~selectionRange:sel ~detail:s.detail ~children
+  in
+  let roots =
+    List.filter (fun (s : symbol) -> s.parent = None) syms
+  in
+  let roots =
+    if roots = [] then
+      List.filter
+        (fun (s : symbol) ->
+          match s.parent with
+          | None -> true
+          | Some p -> not (List.exists (fun (x : symbol) -> x.name = p) syms))
+        syms
+    else roots
+  in
+  List.map (build 0) roots
+
+let workspace_symbols_of_source (f : frontend) ~filename content :
+    SymbolInformation.t list =
+  let uri = DocumentUri.of_path filename in
+  extract_symbols f ~filename content
+  |> List.map (fun (s : symbol) ->
+         SymbolInformation.create () ~name:s.name ~kind:s.kind
+           ~location:(Location.create ~uri ~range:s.selection_range))
+
+let symbol_infos (f : frontend) ~filename content :
+    Lsp_types.symbol_info list =
+  let uri = DocumentUri.of_path filename in
+  extract_symbols f ~filename content
+  |> List.map (fun (s : symbol) ->
+         let base = symbol_base_name s in
+         {
+           Lsp_types.name = base;
+           kind = s.kind;
+           definition_loc = Location.create ~uri ~range:s.selection_range;
+           references =
+             occurrences f ~content base
+             |> List.map (fun range -> Location.create ~uri ~range);
+         })
+
+(* ── Diagnostics / IR / compile routes ───────────────────────────── *)
+
+let adabasic_program ~filename content :
+    (IR.program, D.t list) result =
+  match Cabol_adabasic.Adabasic.check ~filename content with
+  | Error ds -> Error ds
+  | Ok g -> (
+      match Cabol_adabasic.Adabasic.validators g with
+      | [] -> Cabol_adabasic.Adabasic.to_program ~filename content
+      | first :: _ ->
+          Cabol_adabasic.Adabasic.to_program ~validator:first ~filename content)
+
+let to_ir_program (f : frontend) ~filename content :
+    (IR.program, D.t list) result =
+  match f with
+  | Cabol ->
+      Error
+        [ synth_backend_diag f
+            "CABOL IR route is owned by Compile_helper, not Frontend_adapter" ]
+  | Pascard -> (
+      match Cabol_pascard.Pascard.lower_source ~filename content with
+      | Ok prog -> Ok prog
+      | Error d -> Error [ d ])
+  | Adabasic -> adabasic_program ~filename content
+  | Cardalog ->
+      (match Cabol_cardalog.Cardalog.ir_of_source ~filename content with
+      | Error ds -> Error ds
+      | Ok (_, prog) -> Ok prog)
+  | Karda -> Cabol_karda.Karda.program_of_source ~path:filename content
+
+(** Backend diagnostics for a successfully lowered program
+    (validation + the unconditional-accept warning), mirroring the
+    sibling CLI [check] routes. *)
+let post_lower_diags (f : frontend) (prog : IR.program) : D.t list =
+  match IR.validate prog with
+  | Error ds -> ds
+  | Ok () ->
+      let extra =
+        match f with
+        | Pascard | Karda -> Option.to_list (IR.unconditional_accept_warning prog)
+        | _ -> []
+      in
+      extra
+
+let frontend_diagnostics (f : frontend) ~filename content : D.t list =
+  (* Per-frontend check routes (parse + check + lower), matching the
+     CLI [check] commands; for CardaLog the analysis warnings are
+     included exactly as its CLI prints them. *)
+  try
+    match f with
+    | Cabol -> []
+    | Pascard -> Cabol_pascard.Pascard.check_source ~filename content
+    | Adabasic -> (
+        match to_ir_program f ~filename content with
+        | Error ds -> ds
+        | Ok prog -> post_lower_diags f prog)
+    | Cardalog -> (
+        match Cabol_cardalog.Cardalog.ir_of_source ~filename content with
+        | Error ds -> ds
+        | Ok (an, prog) ->
+            post_lower_diags f prog
+            @ an.Cabol_cardalog.Cardalog_check.warnings)
+    | Karda -> Cabol_karda.Karda.check_source ~path:filename content
+  with e ->
+    [ D.error ~code:"LSP-FRONTEND" ~message:(Printexc.to_string e)
+        ~origin:D.Backend ~language_id:(language_id f) () ]
+
+let diagnostics (f : frontend) ~filename content : Diagnostic.t list =
+  try
+    match f with
+    | Cabol ->
+        snd (Diagnostics.analyze_document ~filename content)
+    | _ ->
+        List.map (diag_of_backend f) (frontend_diagnostics f ~filename content)
+  with e -> [ synth_diag f (Printexc.to_string e) ]
+
+let analyze (f : frontend) ~filename content =
+  (diagnostics f ~filename content, extract_symbols f ~filename content)
+
+let compile_config (f : frontend) : Cabol_backend.Backend_config.t =
+  let base = Cabol_backend.Backend_config.default () in
+  { base with
+    Cabol_backend.Backend_config.optimization =
+      Cabol_common.Optimization_level.O1;
+    pretty = true;
+    validate_semantics = false;
+    emit_source_map = true;
+    language_id = language_id f;
+  }
+
+let compile_to_uplc (f : frontend) ~filename content :
+    (string * string, D.t list) result =
+  if is_cabol f then
+    Error [ synth_backend_diag f "use Compile_helper for CABOL" ]
+  else
+    try
+      match to_ir_program f ~filename content with
+      | Error ds -> Error ds
+      | Ok prog -> (
+          match
+            Cabol_backend.Cardano_ir_lower.compile
+              ~requested_optimization:Cabol_common.Optimization_level.O1
+              (compile_config f) prog
+          with
+          | Error ds -> Error ds
+          | Ok outcome -> (
+              match outcome.artifacts with
+              | None -> Error outcome.diagnostics
+              | Some artifacts -> (
+                  match artifacts.source_map_v3 with
+                  | Some sm -> Ok (artifacts.uplc_text, sm)
+                  | None ->
+                      Error
+                        [ D.error ~code:"LSP-FRONTEND"
+                            ~message:
+                              "backend compile succeeded without source map"
+                            ~origin:D.Backend
+                            ~language_id:(language_id f) () ])))
+    with e ->
+      Error
+        [ D.error ~code:"LSP-FRONTEND" ~message:(Printexc.to_string e)
+            ~origin:D.Backend ~language_id:(language_id f) () ]
+
+(* ── Hover / definition / references / completion ────────────────── *)
+
+let name_eq (f : frontend) a b =
+  if case_insensitive f
+  then String.lowercase_ascii a = String.lowercase_ascii b
+  else a = b
+
+let last_segment (word : string) : string =
+  match List.rev (String.split_on_char '.' word) with
+  | last :: _ -> last
+  | [] -> word
+
+let first_segment (word : string) : string =
+  match String.split_on_char '.' word with
+  | first :: _ -> first
+  | [] -> word
+
+let find_symbol (f : frontend) (syms : symbol list) ~(line : int)
+    (word : string) : symbol option =
+  let candidates =
+    List.filter
+      (fun (s : symbol) ->
+        name_eq f s.name word || name_eq f (symbol_base_name s) word
+        || name_eq f s.name (first_segment word))
+      syms
+  in
+  match candidates with
+  | [] -> None
+  | [ one ] -> Some one
+  | many ->
+      (* Prefer the declaration enclosing the position, else the
+         nearest preceding definition, else the first. *)
+      let enclosing =
+        List.find_opt
+          (fun (s : symbol) ->
+            s.range.start.line <= line && line <= s.range.end_.line)
+          many
+      in
+      (match enclosing with
+      | Some _ as hit -> hit
+      | None ->
+          let preceding =
+            List.filter
+              (fun (s : symbol) -> s.selection_range.start.line <= line)
+              many
+          in
+          (match preceding with
+          | [] -> Some (List.hd many)
+          | list ->
+              Some
+                (List.fold_left
+                   (fun best (s : symbol) ->
+                     if
+                       s.selection_range.start.line
+                       > best.selection_range.start.line
+                     then s
+                     else best)
+                   (List.hd list) list)))
+
+let hover_at (f : frontend) ~filename ~content ~line ~character :
+    string option =
+  match word_at f ~content ~line ~character with
+  | None -> None
+  | Some word ->
+      let syms = extract_symbols f ~filename content in
+      (match find_symbol f syms ~line word with
+      | Some s ->
+          Some
+            (Printf.sprintf "**%s** (%s)\n\n%s\n\nDefined at line %d"
+               word s.kind_text s.detail
+               (s.selection_range.start.line + 1))
+      | None ->
+          let builtin =
+            match lookup_exact_or_ci f (builtins f) word with
+            | Some _ as hit -> hit
+            | None -> lookup_exact_or_ci f (builtins f) (last_segment word)
+          in
+          (match builtin with
+          | Some (name, doc) ->
+              Some
+                (Printf.sprintf "**%s** (Plutus V3 builtin)\n\n%s" name doc)
+          | None -> (
+              match lookup_exact_or_ci f (keywords f) word with
+              | Some (name, doc) ->
+                  Some (Printf.sprintf "**%s** (keyword)\n\n%s" name doc)
+              | None -> None)))
+
+let definition_at (f : frontend) ~filename ~content ~line ~character :
+    Location.t option =
+  let uri = DocumentUri.of_path filename in
+  match word_at f ~content ~line ~character with
+  | None -> None
+  | Some word ->
+      let syms = extract_symbols f ~filename content in
+      (match find_symbol f syms ~line word with
+      | Some s ->
+          Some (Location.create ~uri ~range:s.selection_range)
+      | None ->
+          if f = Cardalog then
+            (* Clause-local variable: first occurrence in the clause
+               containing the position. *)
+            match Cabol_cardalog.Cardalog_parse.parse ~filename content with
+            | Error _ -> None
+            | Ok prog ->
+                let line1 = line + 1 in
+                let clause =
+                  List.find_opt
+                    (function
+                      | CA.Clause cl ->
+                          cl.CA.cloc.D.line_start <= line1
+                          && line1 <= cl.CA.cloc.D.line_end
+                      | CA.Directive _ -> false)
+                    prog.CA.statements
+                in
+                (match clause with
+                | Some (CA.Clause cl) ->
+                    let occs = occurrences f ~content word in
+                    let in_clause =
+                      List.filter
+                        (fun (r : Range.t) ->
+                          cl.CA.cloc.D.line_start - 1 <= r.start.line
+                          && r.start.line <= cl.CA.cloc.D.line_end - 1)
+                        occs
+                    in
+                    (match in_clause with
+                    | r :: _ -> Some (Location.create ~uri ~range:r)
+                    | [] -> None)
+                | _ -> None)
+          else None)
+
+let references_at (f : frontend) ~filename ~content ~line ~character :
+    Location.t list =
+  match word_at f ~content ~line ~character with
+  | None -> []
+  | Some word ->
+      let uri = DocumentUri.of_path filename in
+      let name =
+        match find_symbol f (extract_symbols f ~filename content) ~line word with
+        | Some s -> symbol_base_name s
+        | None -> first_segment word
+      in
+      occurrences f ~content name
+      |> List.map (fun range -> Location.create ~uri ~range)
+
+let completion_kind_of (k : SymbolKind.t) : CompletionItemKind.t =
+  match k with
+  | SymbolKind.Function -> CompletionItemKind.Function
+  | SymbolKind.Module -> CompletionItemKind.Module
+  | SymbolKind.Constant -> CompletionItemKind.Value
+  | SymbolKind.EnumMember -> CompletionItemKind.Enum
+  | SymbolKind.Variable -> CompletionItemKind.Variable
+  | _ -> CompletionItemKind.Text
+
+let completions (f : frontend) ~filename content : CompletionItem.t list =
+  let lang = language_id f in
+  let kw_items =
+    List.map
+      (fun (w, doc) ->
+        CompletionItem.create () ~label:w ~kind:CompletionItemKind.Keyword
+          ~detail:(lang ^ " keyword") ~documentation:(`String doc))
+      (keywords f)
+  in
+  let builtin_items =
+    List.map
+      (fun (w, doc) ->
+        CompletionItem.create () ~label:w ~kind:CompletionItemKind.Function
+          ~detail:"Plutus V3 builtin" ~documentation:(`String doc))
+      (builtins f)
+  in
+  let seen : (string, unit) Hashtbl.t = Hashtbl.create 32 in
+  let sym_items =
+    List.filter_map
+      (fun (s : symbol) ->
+        let base = symbol_base_name s in
+        if Hashtbl.mem seen base then None
+        else begin
+          Hashtbl.replace seen base ();
+          Some
+            (CompletionItem.create () ~label:base
+               ~kind:(completion_kind_of s.kind)
+               ~detail:s.kind_text ~documentation:(`String s.detail))
+        end)
+      (extract_symbols f ~filename content)
+  in
+  sym_items @ builtin_items @ kw_items
+
+(* ── Semantic tokens ─────────────────────────────────────────────── *)
+(* Indices into [Lsp_semantic_tokens.legend]: the original five
+   (variable/parameter/function/enumMember/property) plus the
+   appended tail keyword(5)/string(6)/number(7)/comment(8).       *)
+
+let tok_variable = 0
+let tok_parameter = 1
+let tok_function = 2
+let tok_enum_member = 3
+let tok_property = 4
+let tok_keyword = 5
+let tok_string = 6
+let tok_number = 7
+let tok_comment = 8
+
+(** Lexical spans for strings/comments/numbers plus multi-line block
+    comment ranges [(start_line0, end_line0)]. One pass over the
+    whole text so block comments/strings spanning lines work. *)
+let lex_spans (f : frontend) (content : string) :
+    (int * int * int * int) list * (int * int) list =
+  let n = String.length content in
+  let tokens = ref [] in
+  let blocks = ref [] in
+  let emit line col len ty =
+    if len > 0 then tokens := (line, col, len, ty) :: !tokens
+  in
+  let line_starts = ref [ 0 ] in
+  for i = 0 to n - 1 do
+    if content.[i] = '\n' then line_starts := (i + 1) :: !line_starts
+  done;
+  let line_starts = Array.of_list (List.rev !line_starts) in
+  let line_col_of off =
+    let lo = ref 0 in
+    let hi = ref (Array.length line_starts - 1) in
+    while !lo < !hi do
+      let mid = (!lo + !hi + 1) / 2 in
+      if line_starts.(mid) <= off then lo := mid else hi := mid - 1
+    done;
+    (!lo, off - line_starts.(!lo))
+  in
+  (* Emit [ty] tokens for [start_off, end_off), split per line. *)
+  let emit_span start_off end_off ty =
+    let rec go off =
+      if off >= end_off then ()
+      else begin
+        let (line, col) = line_col_of off in
+        let line_end =
+          if line + 1 < Array.length line_starts then line_starts.(line + 1) - 1
+          else n
+        in
+        let seg_end = min end_off line_end in
+        emit line col (seg_end - off) ty;
+        go (seg_end + 1)
+      end
+    in
+    go start_off
+  in
+  let is_line_comment_at i =
+    match f with
+    | Pascard -> i + 1 < n && content.[i] = '/' && content.[i + 1] = '/'
+    | Adabasic -> content.[i] = '\''
+    | Cardalog -> content.[i] = '%'
+    | Karda ->
+        content.[i] = '/'
+        && (let (line, _) = line_col_of i in
+            let s = line_starts.(line) in
+            let only_ws = ref true in
+            for j = s to i - 1 do
+              if content.[j] <> ' ' && content.[j] <> '\t' then only_ws := false
+            done;
+            !only_ws
+            && (i + 1 >= n || content.[i + 1] = '\n' || content.[i + 1] = ' '
+                || content.[i + 1] = '\t'))
+    | Cabol -> false
+  in
+  let block_comment_at i : string option =
+    match f with
+    | Pascard ->
+        if content.[i] = '{' then Some "}"
+        else if i + 1 < n && content.[i] = '(' && content.[i + 1] = '*'
+        then Some "*)"
+        else None
+    | Cardalog ->
+        if i + 1 < n && content.[i] = '/' && content.[i + 1] = '*'
+        then Some "*/"
+        else None
+    | _ -> None
+  in
+  let string_quote_at i : char option =
+    match f with
+    | Pascard -> if content.[i] = '\'' then Some '\'' else None
+    | Adabasic | Karda -> if content.[i] = '"' then Some '"' else None
+    | Cardalog ->
+        if content.[i] = '\'' || content.[i] = '"' then Some content.[i]
+        else None
+    | Cabol -> None
+  in
+  let i = ref 0 in
+  while !i < n do
+    if is_line_comment_at !i then begin
+      let start = !i in
+      while !i < n && content.[!i] <> '\n' do incr i done;
+      emit_span start !i tok_comment
+    end else if Option.is_some (block_comment_at !i) then begin
+      let close = Option.get (block_comment_at !i) in
+      let start = !i in
+      let closelen = String.length close in
+      let j = ref (!i + closelen) in
+      let found = ref false in
+      while !j < n && not !found do
+        if !j + closelen <= n && String.sub content !j closelen = close then begin
+          found := true;
+          j := !j + closelen
+        end else incr j
+      done;
+      let finish = if !found then !j else n in
+      emit_span start finish tok_comment;
+      let (l1, _) = line_col_of start in
+      let (l2, _) = line_col_of (max start (finish - 1)) in
+      if l2 > l1 then blocks := (l1, l2) :: !blocks;
+      i := finish
+    end else if Option.is_some (string_quote_at !i) then begin
+      let q = Option.get (string_quote_at !i) in
+      let start = !i in
+      incr i;
+      let closed = ref false in
+      while !i < n && not !closed do
+        if content.[!i] = q then begin
+          if !i + 1 < n && content.[!i + 1] = q then i := !i + 2 (* doubled quote escape *)
+          else begin
+            incr i;
+            closed := true
+          end
+        end else incr i
+      done;
+      emit_span start !i tok_string
+    end else begin
+      incr i
+    end
+  done;
+  (* Numbers outside the spans above: digit runs (with 0x hex for
+     Karda). Spans already emitted occupy [tokens]; a digit run is a
+     number when it is not inside any emitted span — checked by
+     offset interval reconstruction below. *)
+  let covered =
+    List.map (fun (line, col, len, _ty) ->
+      let off = line_starts.(line) + col in
+      (off, off + len)) !tokens
+  in
+  let is_covered off =
+    List.exists (fun (a, b) -> a <= off && off < b) covered
+  in
+  let j = ref 0 in
+  while !j < n do
+    let c = content.[!j] in
+    if c >= '0' && c <= '9' && not (is_covered !j) then begin
+      let start = !j in
+      let hex =
+        f = Karda && !j + 1 < n && content.[!j] = '0'
+        && (content.[!j + 1] = 'x' || content.[!j + 1] = 'X')
+      in
+      if hex then begin
+        j := !j + 2;
+        while !j < n
+              && ((content.[!j] >= '0' && content.[!j] <= '9')
+                  || (content.[!j] >= 'a' && content.[!j] <= 'f')
+                  || (content.[!j] >= 'A' && content.[!j] <= 'F')) do
+          incr j
+        done
+      end else begin
+        while !j < n && content.[!j] >= '0' && content.[!j] <= '9' do incr j done;
+        if !j + 1 < n && content.[!j] = '.'
+           && content.[!j + 1] >= '0' && content.[!j + 1] <= '9' then begin
+          incr j;
+          while !j < n && content.[!j] >= '0' && content.[!j] <= '9' do incr j done
+        end
+      end;
+      let (line, col) = line_col_of start in
+      emit line col (!j - start) tok_number
+    end else incr j
+  done;
+  (List.rev !tokens, List.rev !blocks)
+
+let semantic_token_index_of_kind (s : symbol) : int =
+  match s.kind_text with
+  | "parameter" | "script parameter" -> tok_parameter
+  | _ -> (
+      match s.kind with
+      | SymbolKind.Function -> tok_function
+      | SymbolKind.EnumMember -> tok_enum_member
+      | SymbolKind.Struct | SymbolKind.Enum | SymbolKind.Property
+      | SymbolKind.Module ->
+          tok_property
+      | SymbolKind.Variable | SymbolKind.Constant -> tok_variable
+      | _ -> tok_variable)
+
+let semantic_tokens (f : frontend) ~filename content : SemanticTokens.t =
+  if is_cabol f then SemanticTokens.create ~data:[||] ()
+  else begin
+    let (lex_toks, _) = lex_spans f content in
+    let covered_lines : ((int * int * int) list) =
+      List.filter_map
+        (fun (line, col, len, ty) ->
+          if ty = tok_string || ty = tok_comment then Some (line, col, col + len)
+          else None)
+        lex_toks
+    in
+    let in_covered line col =
+      List.exists
+        (fun (l, a, b) -> l = line && a <= col && col < b) covered_lines
+    in
+    (* Name -> token index table (frontend case rules). *)
+    let tbl : (string, int) Hashtbl.t = Hashtbl.create 64 in
+    let key_of s = if case_insensitive f then String.lowercase_ascii s else s in
+    List.iter
+      (fun (s : symbol) ->
+        let idx = semantic_token_index_of_kind s in
+        Hashtbl.replace tbl (key_of s.name) idx;
+        Hashtbl.replace tbl (key_of (symbol_base_name s)) idx)
+      (extract_symbols f ~filename content);
+    let kw_set : (string, unit) Hashtbl.t = Hashtbl.create 32 in
+    List.iter (fun (w, _) -> Hashtbl.replace kw_set (key_of w) ()) (keywords f);
+    let bi_set : (string, unit) Hashtbl.t = Hashtbl.create 64 in
+    List.iter (fun (w, _) -> Hashtbl.replace bi_set (key_of w) ()) (builtins f);
+    let word_toks = ref [] in
+    List.iteri
+      (fun li line ->
+        let n = String.length line in
+        let i = ref 0 in
+        while !i < n do
+          if is_word_char f line.[!i]
+             && (!i = 0 || not (is_word_char f line.[!i - 1]))
+          then begin
+            let start = !i in
+            while !i < n && is_word_char f line.[!i] do incr i done;
+            let word = String.sub line start (!i - start) in
+            let first = word.[0] in
+            if not (in_covered li start)
+               && not (first >= '0' && first <= '9')
+            then
+              let idx_opt =
+                match Hashtbl.find_opt tbl (key_of word) with
+                | Some idx -> Some idx
+                | None ->
+                    if Hashtbl.mem bi_set (key_of word)
+                       || Hashtbl.mem bi_set (key_of (last_segment word))
+                    then Some tok_function
+                    else if Hashtbl.mem kw_set (key_of word) then Some tok_keyword
+                    else if
+                      f = Cardalog
+                      && ((first >= 'A' && first <= 'Z') || first = '_')
+                    then Some tok_variable
+                    else (
+                      match Hashtbl.find_opt tbl (key_of (first_segment word)) with
+                      | Some idx -> Some idx
+                      | None -> None)
+              in
+              (match idx_opt with
+              | Some idx -> word_toks := (li, start, String.length word, idx) :: !word_toks
+              | None -> ())
+          end else incr i
+        done)
+      (lines_of content);
+    let all = List.rev lex_toks @ List.rev !word_toks in
+    let sorted =
+      List.sort
+        (fun (l1, c1, _, _) (l2, c2, _, _) ->
+          let cmp = compare l1 l2 in
+          if cmp <> 0 then cmp else compare c1 c2)
+        all
+    in
+    let prev_line = ref 0 in
+    let prev_col = ref 0 in
+    let buf = ref [] in
+    List.iter
+      (fun (line, col, len, ty) ->
+        let dline = line - !prev_line in
+        let dcol = if dline = 0 then col - !prev_col else col in
+        buf := 0 :: ty :: len :: dcol :: dline :: !buf;
+        prev_line := line;
+        prev_col := col)
+      sorted;
+    SemanticTokens.create ~data:(Array.of_list (List.rev !buf)) ()
+  end
+
+(* ── Folding ranges ──────────────────────────────────────────────── *)
+
+let folding_range_lines start_line end_line : FoldingRange.t option =
+  if end_line > start_line then
+    Some (FoldingRange.create ~startLine:start_line ~endLine:end_line ())
+  else None
+
+let pascard_folding ~filename content : FoldingRange.t list =
+  let acc = ref [] in
+  let add_span (s : PA.span) =
+    let r = pascard_range_of_span s in
+    (match folding_range_lines r.start.line r.end_.line with
+    | Some fr -> acc := fr :: !acc
+    | None -> ())
+  in
+  (match Cabol_pascard.Pascard_parse.parse ~filename content with
+  | Error _ -> []
+  | Ok (PA.Program prog) ->
+      add_span prog.PA.at;
+      let rec walk_stmt (st : PA.stmt) : unit =
+        match st with
+        | PA.S_block (body, span) ->
+            add_span span;
+            List.iter walk_stmt body
+        | PA.S_if (_, then_s, else_s, span) ->
+            add_span span;
+            walk_stmt then_s;
+            Option.iter walk_stmt else_s
+        | PA.S_case (_, arms, else_body, span) ->
+            add_span span;
+            List.iter
+              (fun (a : PA.case_arm) ->
+                add_span a.PA.arm_at;
+                List.iter walk_stmt a.PA.body)
+              arms;
+            Option.iter (List.iter walk_stmt) else_body
+        | PA.S_for (_, _, body, span) | PA.S_for_range (_, _, _, body, span) ->
+            add_span span;
+            walk_stmt body
+        | _ -> ()
+      in
+      List.iter
+        (function
+          | PA.D_routine r ->
+              add_span r.PA.r_at;
+              List.iter walk_stmt r.PA.r_body
+          | _ -> ())
+        prog.PA.decls;
+      List.iter walk_stmt prog.PA.body;
+      List.rev !acc
+  | Ok (PA.Unit unit_) ->
+      List.iter
+        (function
+          | PA.D_routine r -> add_span r.PA.r_at
+          | _ -> ())
+        unit_.PA.u_decls;
+      List.rev !acc)
+
+let basic_folding ~filename content : FoldingRange.t list =
+  match Cabol_adabasic.Adabasic.parse ~filename content with
+  | Error _ -> []
+  | Ok contract ->
+      let acc = ref [] in
+      let add_loc (loc : D.loc) =
+        let s = max 0 (loc.D.line_start - 1) in
+        let e = max 0 (loc.D.line_end - 1) in
+        match folding_range_lines s e with
+        | Some fr -> acc := fr :: !acc
+        | None -> ()
+      in
+      (* Declaration locs can be just the header line; extend a
+         routine/validator fold to its last body statement. *)
+      let add_decl_range (loc : D.loc) (body : BA.stmt list) =
+        let e =
+          match List.rev body with
+          | [] -> max 0 (loc.D.line_end - 1)
+          | last :: _ -> max 0 (last.BA.sloc.D.line_end - 1)
+        in
+        let s = max 0 (loc.D.line_start - 1) in
+        match folding_range_lines s e with
+        | Some fr -> acc := fr :: !acc
+        | None -> ()
+      in
+      add_loc contract.BA.contract_loc;
+      let rec walk_stmts stmts =
+        List.iter
+          (fun (st : BA.stmt) ->
+            match st.BA.s with
+            | BA.If (branches, else_) ->
+                add_loc st.BA.sloc;
+                List.iter (fun (_, b) -> walk_stmts b) branches;
+                Option.iter walk_stmts else_
+            | BA.Select (_, arms) ->
+                add_loc st.BA.sloc;
+                List.iter
+                  (fun (a : BA.case_arm) ->
+                    add_loc a.BA.arm_loc;
+                    walk_stmts a.BA.body)
+                  arms
+            | BA.For (_, _, _, _, body) ->
+                add_loc st.BA.sloc;
+                walk_stmts body
+            | BA.ForEach (_, _, _, body) ->
+                add_loc st.BA.sloc;
+                walk_stmts body
+            | BA.MatchList (_, arms) ->
+                add_loc st.BA.sloc;
+                List.iter
+                  (fun (a : BA.list_arm) ->
+                    add_loc a.BA.la_loc;
+                    walk_stmts a.BA.la_body)
+                  arms
+            | _ -> ())
+          stmts
+      in
+      List.iter
+        (function
+          | BA.Function { loc; body; _ } ->
+              add_decl_range loc body;
+              walk_stmts body
+          | BA.Validator { loc; body; _ } ->
+              add_decl_range loc body;
+              walk_stmts body
+          | BA.Type (_, _, _, _, loc) | BA.Enum (_, _, loc)
+          | BA.Choice (_, _, loc) | BA.Const (_, _, _, loc) ->
+              add_loc loc)
+        contract.BA.decls;
+      List.rev !acc
+
+let cardalog_folding ~filename content : FoldingRange.t list =
+  match Cabol_cardalog.Cardalog_parse.parse ~filename content with
+  | Error _ -> []
+  | Ok prog ->
+      List.filter_map
+        (function
+          | CA.Clause cl ->
+              folding_range_lines (max 0 (cl.CA.cloc.D.line_start - 1))
+                (max 0 (cl.CA.cloc.D.line_end - 1))
+          | CA.Directive _ -> None)
+        prog.CA.statements
+
+let karda_folding ~filename content : FoldingRange.t list =
+  try
+    let m = Cabol_karda.Karda_parse.parse_module ~path:filename content in
+    let acc = ref [] in
+    let add_span (span : D.loc) =
+      match
+        folding_range_lines (max 0 (span.D.line_start - 1))
+          (max 0 (span.D.line_end - 1))
+      with
+      | Some fr -> acc := fr :: !acc
+      | None -> ()
+    in
+    let rec walk (e : KA.expr) : unit =
+      match e with
+      | KA.Lambda (_params, body, span) ->
+          add_span span;
+          List.iter walk body
+      | KA.Block (xs, _) ->
+          (match xs with
+          | _ :: _ :: _ -> add_span (KA.span_of e)
+          | _ -> ());
+          List.iter walk xs
+      | KA.Cond (xs, span) ->
+          add_span span;
+          List.iter walk xs
+      | KA.Assign (_, rhs, span) ->
+          add_span span;
+          walk rhs
+      | KA.App (f0, args, _) ->
+          walk f0;
+          List.iter walk args
+      | KA.Monad (_, x, _) | KA.Each (x, _, _) | KA.Derived (_, _, x, _) ->
+          walk x
+      | KA.Dyad (_, a, b, _) ->
+          walk a;
+          walk b
+      | KA.List (xs, _) -> List.iter walk xs
+      | KA.Int _ | KA.Bool _ | KA.Bytes _ | KA.Str _ | KA.Sym _ | KA.Name _
+      | KA.Empty _ ->
+          ()
+    in
+    List.iter walk m.KA.stmts;
+    List.rev !acc
+  with _ -> []
+
+let folding_ranges (f : frontend) ~filename content : FoldingRange.t list =
+  if is_cabol f then []
+  else begin
+    let ast_ranges =
+      try
+        match f with
+        | Cabol -> []
+        | Pascard -> pascard_folding ~filename content
+        | Adabasic -> basic_folding ~filename content
+        | Cardalog -> cardalog_folding ~filename content
+        | Karda -> karda_folding ~filename content
+      with _ -> []
+    in
+    let (_, blocks) = lex_spans f content in
+    let comment_ranges =
+      List.filter_map (fun (a, b) -> folding_range_lines a b) blocks
+    in
+    ast_ranges @ comment_ranges
+  end

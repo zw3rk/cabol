@@ -133,6 +133,15 @@ class cabol_lsp_server =
                   
                   match Lsp_state.get_document state uri with
                   | None -> `List []
+                  | Some doc when not (Frontend_kind.is_cabol doc.frontend) ->
+                      let locs =
+                        Frontend_adapter.references_at doc.frontend
+                          ~filename:(DocumentUri.to_path uri)
+                          ~content:doc.content
+                          ~line:position.Position.line
+                          ~character:position.Position.character
+                      in
+                      `List (List.map Location.yojson_of_t locs)
                   | Some doc ->
                       match self#get_word_at_position doc.content position with
                       | None -> `List []
@@ -173,11 +182,16 @@ class cabol_lsp_server =
                       `List []
                   | Some doc ->
                       (* L22: reuse the analyzed document's AST instead of
-                         re-parsing the content. *)
+                         re-parsing the content. Sibling frontends route
+                         through Frontend_adapter. *)
                       let ranges =
-                        match doc.ast with
-                        | Some ast -> Lsp_folding.get_folding_ranges_ast ast
-                        | None -> Lsp_folding.get_folding_ranges doc.content
+                        if Frontend_kind.is_cabol doc.frontend then
+                          match doc.ast with
+                          | Some ast -> Lsp_folding.get_folding_ranges_ast ast
+                          | None -> Lsp_folding.get_folding_ranges doc.content
+                        else
+                          Frontend_adapter.folding_ranges doc.frontend
+                            ~filename:(DocumentUri.to_path uri) doc.content
                       in
                       Lsp_logger.log (Printf.sprintf "Found %d folding ranges" (List.length ranges));
                       let json_ranges = List.map FoldingRange.yojson_of_t ranges in
@@ -232,7 +246,12 @@ class cabol_lsp_server =
                  | None -> `Null
                  | Some doc ->
                    match doc.ast with
-                   | None -> `Null
+                   | None ->
+                       if Frontend_kind.is_cabol doc.frontend then `Null
+                       else
+                         SemanticTokens.yojson_of_t
+                           (Frontend_adapter.semantic_tokens doc.frontend
+                              ~filename:(DocumentUri.to_path uri) doc.content)
                    | Some prog ->
                      let tokens =
                        Lsp_semantic_tokens.tokens_for_document
@@ -487,6 +506,28 @@ class cabol_lsp_server =
         
         (* Use doc_state content directly *)
         Lsp_logger.log "Using doc_state content for hover";
+        (* Sibling frontends (non-CABOL) route hover through
+           Frontend_adapter; CABOL falls through to the AST path. *)
+        let sibling_hover =
+          match Lsp_state.get_document state uri with
+          | Some doc when not (Frontend_kind.is_cabol doc.frontend) ->
+              (match
+                 Frontend_adapter.hover_at doc.frontend
+                   ~filename:(DocumentUri.to_path uri)
+                   ~content:doc_state.content ~line:pos.Position.line
+                   ~character:pos.Position.character
+               with
+              | Some text ->
+                  let markup =
+                    MarkupContent.create ~kind:MarkupKind.Markdown ~value:text
+                  in
+                  Some (Hover.create ~contents:(`MarkupContent markup) ())
+              | None -> None)
+          | _ -> None
+        in
+        (match sibling_hover with
+        | Some hover -> Linol_lwt.return (Some hover)
+        | None ->
         (* Get word at position *)
         match self#get_word_at_position doc_state.content pos with
           | None -> 
@@ -672,7 +713,7 @@ class cabol_lsp_server =
                   Lsp_logger.log (Printf.sprintf "Hover JSON: %s" (Yojson.Safe.to_string hover_json))
                 with e ->
                   Lsp_logger.log (Printf.sprintf "Error serializing hover: %s" (Printexc.to_string e)));
-              Linol_lwt.return result
+              Linol_lwt.return result)
       with e ->
         Lsp_logger.log (Printf.sprintf "Exception in on_req_hover: %s\nStacktrace: %s" 
           (Printexc.to_string e) (Printexc.get_backtrace ()));
@@ -687,7 +728,22 @@ class cabol_lsp_server =
         | None -> Linol_lwt.return None
         | Some doc ->
             match doc.ast with
-            | None -> Linol_lwt.return None
+            | None ->
+                (* Sibling frontends have no CABOL AST; route through
+                   Frontend_adapter (CABOL documents without an AST
+                   — parse failed — keep returning null). *)
+                (match doc.frontend with
+                | Frontend_kind.Cabol -> Linol_lwt.return None
+                | f -> (
+                    match
+                      Frontend_adapter.definition_at f
+                        ~filename:(DocumentUri.to_path uri)
+                        ~content:doc_state.content ~line:pos.Position.line
+                        ~character:pos.Position.character
+                    with
+                    | Some location ->
+                        Linol_lwt.return (Some (`Location [location]))
+                    | None -> Linol_lwt.return None))
             | Some _ast ->
                 match self#get_word_at_position doc_state.content pos with
                 | None ->
@@ -745,6 +801,18 @@ class cabol_lsp_server =
               ~kind:CompletionItemKind.Keyword
               ~detail:"CABOL keyword"
           ) keywords in
+          let result = CompletionList.create ()
+            ~isIncomplete:false
+            ~items
+          in
+          Linol_lwt.return (Some (`CompletionList result))
+      | Some doc when not (Frontend_kind.is_cabol doc.frontend) ->
+          (* Sibling frontends: keywords + Plutus V3 builtins +
+             declared symbols via Frontend_adapter. *)
+          let items =
+            Frontend_adapter.completions doc.frontend
+              ~filename:(DocumentUri.to_path uri) doc_state.content
+          in
           let result = CompletionList.create ()
             ~isIncomplete:false
             ~items

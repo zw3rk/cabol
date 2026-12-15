@@ -46,6 +46,11 @@ type error =
       for LSP clients; the payload is the Cardano-IR lowering text. *)
   | Cps_error of string
   | Codegen_error of string
+  | Frontend_error of string
+  (** Sibling-frontend (PasCard/AdaBasic/CardaLog/Karda) parse,
+      check or lowering failure, dispatched by filename through
+      [Frontend_adapter]; the payload concatenates the backend
+      diagnostics. Machine stage ["frontend"]. *)
 
 (** The Target_error payload produced when a MIDNIGHT-ZKIR-V1 document is
     compiled through the UPLC path; names the Midnight command to use. *)
@@ -61,7 +66,10 @@ val error_to_machine_json : error -> Yojson.Safe.t
     the textual UPLC plus the Source Map V3 JSON, or an [error] tagging
     which stage failed. Always uses O1; no validator chain (the LSP
     [Diagnostics.analyze_document] already runs the full chain on
-    document changes). *)
+    document changes). Dispatch is by filename extension through
+    [Frontend_adapter]: [.cabol] keeps the CABOL route byte-for-byte;
+    the sibling extensions compile through their frontend's
+    [Cardano_ir] route at the same O1 level with source maps. *)
 val compile_to_uplc :
   filename:string -> string -> (ok, error) result
 

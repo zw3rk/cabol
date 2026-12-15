@@ -1,0 +1,110 @@
+{
+  "name": "CardaLog",
+  "scopeName": "source.cardalog",
+  "fileTypes": ["clog"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#directives" },
+    { "include": "#builtins" },
+    { "include": "#keywords" },
+    { "include": "#variables" },
+    { "include": "#predicates" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.percent.cardalog",
+          "match": "%.*$"
+        },
+        {
+          "name": "comment.block.cardalog",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.cardalog",
+          "begin": "\"",
+          "end": "\""
+        },
+        {
+          "name": "string.quoted.single.cardalog",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "name": "constant.character.escape.cardalog",
+              "match": "''"
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.cardalog",
+          "match": "\\b[0-9]+\\b"
+        }
+      ]
+    },
+    "directives": {
+      "patterns": [
+        {
+          "name": "keyword.control.directive.cardalog",
+          "match": ":-"
+        },
+        {
+          "name": "keyword.control.negative.cardalog",
+          "match": "\\\\\\+"
+        },
+        {
+          "name": "keyword.operator.comparison.cardalog",
+          "match": "(>=|=<|(?<![<>=!:\\-])>(?![>=])|(?<![<>=!:\\-])<(?![>=])|=:=|=\\\\=)"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.builtin-predicate.cardalog",
+          "match": "\\b(module|use_module|param|is|sum_all|count_all|just|nothing|true|fail)\\b"
+        },
+        {
+          "name": "keyword.control.purpose.cardalog",
+          "match": "\\b(script_context|spending_script|minting_script|certifying_script|rewarding_script|voting_script|proposing_script)\\b"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.cardalog",
+          "match": "\\b(tx_signed_by|tx_output|tx_signer|tx_input|tx_ref_input|tx_fee|tx_validity|validity_ends_before|validity_ends_at_or_before|validity_starts_at_or_after|validity_starts_after|tx_id|tx_mint|tx_cert|tx_withdrawal|tx_datum|tx_datum_by_hash|tx_redeemer|tx_redeemer_lookup|tx_vote|tx_proposal|out_lovelace|out_asset|out_pkh|out_script_hash|out_address|out_inline_datum|out_datum_hash|out_has_inline_datum|out_value_data|value_lovelace|value_qty|own_script_hash|own_out_ref|in_out_ref|in_output|decode_data|serialise_data|constr_data|list_data|map_data|i_data|b_data|un_constr_tag|un_constr_fields|un_i_data|un_b_data|un_list_data|un_map_data|map_lookup|map_keys|map_entries|map_entry|list_elem|member|length|reverse|append_bytes|byte_length|index_byte|slice_bytes|cons_byte|complement_bytes|shift_bytes|rotate_bytes|bit_and_bytes|bit_or_bytes|bit_xor_bytes|read_bit|write_bits|count_set_bits|find_first_set_bit|replicate_byte|integer_to_bytestring|bytestring_to_integer|sha2_256|sha3_256|keccak_256|blake2b_256|blake2b_224|ripemd_160|verify_ed25519|verify_ecdsa_secp256k1|verify_schnorr_secp256k1|exp_mod_integer|between|pkh|policy_id|asset_class)\\b"
+        }
+      ]
+    },
+    "variables": {
+      "patterns": [
+        {
+          "name": "variable.other.cardalog",
+          "match": "\\b([A-Z_][A-Za-z0-9_]*)\\b"
+        }
+      ]
+    },
+    "predicates": {
+      "patterns": [
+        {
+          "name": "entity.name.function.cardalog",
+          "match": "\\b[a-z][a-z0-9_]*(?=\\s*(\\(|:-))"
+        }
+      ]
+    }
+  }
+}

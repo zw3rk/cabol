@@ -99,6 +99,17 @@ function decodeMappings(mappings: string): DecodedSegment[] {
   return out;
 }
 
+/** Source languages served by the unified cabol-lsp UPLC side-view.
+ *  The server dispatches by languageId/extension; bidirectional
+ *  .uplc.map sync applies to every entry. */
+const SOURCE_LANGUAGE_IDS = new Set([
+  'cabol',
+  'pascard',
+  'adabasic',
+  'cardalog',
+  'karda',
+]);
+
 /* ── Cached artifacts ─────────────────────────────────────────────────────── */
 
 interface Artifact {
@@ -210,7 +221,7 @@ export function registerUplcView(
      doesn't linger as a "stale" buffer. */
   context.subscriptions.push(
     vscode.workspace.onDidCloseTextDocument((doc) => {
-      if (doc.languageId !== 'cabol') return;
+      if (!SOURCE_LANGUAGE_IDS.has(doc.languageId)) return;
       const sourceKey = doc.uri.toString();
       if (!artifacts.has(sourceKey)) return;
       artifacts.delete(sourceKey);
@@ -248,9 +259,9 @@ export function registerUplcView(
   context.subscriptions.push(
     vscode.commands.registerCommand('cabol.showGeneratedUplc', async () => {
       const editor = vscode.window.activeTextEditor;
-      if (!editor || editor.document.languageId !== 'cabol') {
+      if (!editor || !SOURCE_LANGUAGE_IDS.has(editor.document.languageId)) {
         vscode.window.showInformationMessage(
-          'cabol.showGeneratedUplc: active editor must be a CABOL file',
+          'cabol.showGeneratedUplc: active editor must be a CABOL, PasCard, AdaBasic, CardaLog, or Karda file',
         );
         return;
       }
@@ -303,7 +314,7 @@ export function registerUplcView(
      AND a UPLC view is open for it. */
   context.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument(async (doc) => {
-      if (doc.languageId !== 'cabol') return;
+      if (!SOURCE_LANGUAGE_IDS.has(doc.languageId)) return;
       const sourceKey = doc.uri.toString();
       if (!artifacts.has(sourceKey)) return;
       try {
@@ -344,8 +355,10 @@ export function registerUplcView(
           if (!seg) return;
           const sourceUri = vscode.Uri.parse(sourceKey);
           let sourceLine = '';
+          let sourceLanguage = 'cabol';
           try {
             const sourceDoc = await vscode.workspace.openTextDocument(sourceUri);
+            sourceLanguage = sourceDoc.languageId;
             if (seg.srcLine < sourceDoc.lineCount) {
               sourceLine = sourceDoc.lineAt(seg.srcLine).text;
             }
@@ -358,7 +371,7 @@ export function registerUplcView(
             `**Source:** \`${sourceUri.path.split('/').pop()}:${seg.srcLine + 1}:${seg.srcCol + 1}\`\n\n`,
           );
           if (sourceLine !== '') {
-            md.appendCodeblock(sourceLine, 'cabol');
+            md.appendCodeblock(sourceLine, sourceLanguage);
           }
           return new vscode.Hover(md);
         },
@@ -411,7 +424,7 @@ export function registerUplcView(
       }
 
       // ── source → UPLC (opt-in) ──────────────────────────────────
-      if (doc.uri.scheme !== 'file' || doc.languageId !== 'cabol') return;
+      if (doc.uri.scheme !== 'file' || !SOURCE_LANGUAGE_IDS.has(doc.languageId)) return;
       const enabled = vscode.workspace
         .getConfiguration('cabol')
         .get<boolean>('uplcView.sourceToUplcSync', false);

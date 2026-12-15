@@ -1,0 +1,109 @@
+{
+  "name": "PasCard",
+  "scopeName": "source.pascard",
+  "fileTypes": ["pascard"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#keywords" },
+    { "include": "#builtins" },
+    { "include": "#calls" },
+    { "include": "#types" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.pascard",
+          "begin": "\\{",
+          "end": "\\}"
+        },
+        {
+          "name": "comment.block.pascard",
+          "begin": "\\(\\*",
+          "end": "\\*\\)"
+        },
+        {
+          "name": "comment.line.double-slash.pascard",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.single.pascard",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "name": "constant.character.escape.pascard",
+              "match": "''"
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.pascard",
+          "match": "\\b[0-9]+\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.header.pascard",
+          "match": "\\b(program|unit|uses|plutus|interface|implementation|params)\\b"
+        },
+        {
+          "name": "keyword.control.declaration.pascard",
+          "match": "\\b(function|procedure|var|const|type|record|variant)\\b"
+        },
+        {
+          "name": "keyword.control.flow.pascard",
+          "match": "\\b(begin|end|case|of|for|in|do|to|downto|if|then|else|while|repeat|until)\\b"
+        },
+        {
+          "name": "keyword.control.validator.pascard",
+          "match": "\\b(require|accept|reject|constr|fold|child|children)\\b"
+        },
+        {
+          "name": "keyword.operator.word.pascard",
+          "match": "\\b(div|mod|and|or|not|as)\\b"
+        },
+        {
+          "name": "keyword.control.type.pascard",
+          "match": "\\b(list|option|map|fn)\\b"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.pascard",
+          "match": "\\b(SignedBy|AssetOf|AdaOf|ValueLovelaceOf|ValuePaidToAtLeast|ValueQtyOf|OwnScriptHash|Sha256Of|Sha256|Sha2_256|Sha3_256|Keccak_256|Blake2b_256|Blake2b_224|Ripemd_160|VerifyEd25519|VerifyEcdsaSecp256k1|VerifySchnorrSecp256k1|ExpModInteger|ConstrData|ListData|MapData|IData|BData|UnConstrTag|UnConstrFields|UnIData|UnBData|UnListData|UnMapData|DatumByHash|TxDatumByHash|TxRedeemerOf|RedeemerOf|MintsExactlyOne|MapEntries|MapKeys|MapAt|ListAt|ListRev|Append|Slice|ByteAt|ByteLength|Length|Cons|MulDiv|IntegerToByteString|ByteStringToInteger|ShiftBytes|RotateBytes|CountSetBits|FindFirstSetBit|ReadBit|WriteBits|ReplicateByte|ComplementBytes|SomeKey|SomeScript)\\b"
+        }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "name": "entity.name.function.pascard",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.pascard",
+          "match": "\\b[A-Z][A-Za-z0-9]*\\b"
+        }
+      ]
+    }
+  }
+}

@@ -76,41 +76,64 @@ let apply_content_changes
        | Some c -> apply_one_change c change)
     (Some content) changes
 
-(* Analyze document and update state *)
-let analyze_and_update_state state uri content =
+(* Analyze document and update state. Dispatch is by the frontend
+   captured at [didOpen] (languageId, falling back to extension):
+   CABOL keeps its AST/validator route byte-for-byte; sibling
+   frontends route through [Frontend_adapter] and store no CABOL
+   AST ([ast = None], symbols from the adapter). *)
+let analyze_and_update_state state uri ~frontend content =
   let filename = DocumentUri.to_path uri in
   Lsp_logger.log (Printf.sprintf "Analyzing document: %s" filename);
-  let (ast, diagnostics) = Diagnostics.analyze_document ~filename content in
-  
-  (* Build document symbols *)
-  let symbols = match ast with
-    | Some ast -> 
-        Lsp_logger.log "AST parsed successfully, building symbols";
-        Lsp_utils.build_document_symbols ast
-    | None -> 
-        Lsp_logger.log "No AST available, no symbols extracted";
-        []
-  in
-  
-  (* Update document with all information *)
   let version = match Lsp_state.get_document state uri with
     | Some doc -> doc.version + 1
     | None -> 0
   in
-  Lsp_state.update_document state uri ~version ~content ~ast ~diagnostics ~symbols;
-  
-  (* Update symbol table if we have an AST *)
-  (match ast with
-   | Some ast ->
-       Lsp_logger.log "Collecting symbols for symbol table";
-       let symbol_table = Lsp_utils.collect_symbols ast in
-       Lsp_logger.log (Printf.sprintf "Symbol table has %d entries" (Hashtbl.length symbol_table));
-       Lsp_utils.collect_references ast symbol_table;
-       Lsp_state.update_symbols state uri symbol_table
-   | None -> 
-       Lsp_logger.log "No AST, skipping symbol table update");
-  
-  (ast, diagnostics)
+  match frontend with
+  | Frontend_kind.Cabol ->
+      let (ast, diagnostics) = Diagnostics.analyze_document ~filename content in
+
+      (* Build document symbols *)
+      let symbols = match ast with
+        | Some ast ->
+            Lsp_logger.log "AST parsed successfully, building symbols";
+            Lsp_utils.build_document_symbols ast
+        | None ->
+            Lsp_logger.log "No AST available, no symbols extracted";
+            []
+      in
+
+      Lsp_state.update_document state uri ~frontend ~version ~content ~ast
+        ~diagnostics ~symbols;
+
+      (* Update symbol table if we have an AST *)
+      (match ast with
+       | Some ast ->
+           Lsp_logger.log "Collecting symbols for symbol table";
+           let symbol_table = Lsp_utils.collect_symbols ast in
+           Lsp_logger.log (Printf.sprintf "Symbol table has %d entries" (Hashtbl.length symbol_table));
+           Lsp_utils.collect_references ast symbol_table;
+           Lsp_state.update_symbols state uri symbol_table
+       | None ->
+           Lsp_logger.log "No AST, skipping symbol table update");
+
+      (ast, diagnostics)
+  | (Frontend_kind.Pascard | Frontend_kind.Adabasic | Frontend_kind.Cardalog
+    | Frontend_kind.Karda) as f ->
+      let (diagnostics, _extracted) =
+        Frontend_adapter.analyze f ~filename content
+      in
+      let symbols = Frontend_adapter.document_symbols f ~filename content in
+      Lsp_state.update_document state uri ~frontend ~version ~content
+        ~ast:None ~diagnostics ~symbols;
+      let symbol_table : (string, Lsp_types.symbol_info) Hashtbl.t =
+        Hashtbl.create 32
+      in
+      List.iter
+        (fun (si : Lsp_types.symbol_info) ->
+           Hashtbl.replace symbol_table si.Lsp_types.name si)
+        (Frontend_adapter.symbol_infos f ~filename content);
+      Lsp_state.update_symbols state uri symbol_table;
+      (None, diagnostics)
 
 (* Handle document open *)
 let on_document_open state params =
@@ -118,13 +141,21 @@ let on_document_open state params =
   let uri = params.textDocument.uri in
   let version = params.textDocument.version in
   let content = params.textDocument.text in
-  
+  (* Dispatch by languageId first, then extension (CABOL fallback). *)
+  let frontend =
+    match Frontend_kind.of_language_id params.textDocument.languageId with
+    | Some f -> f
+    | None ->
+        Frontend_kind.of_filename
+          (try DocumentUri.to_path uri with _ -> "")
+  in
+
   (* Create document in state *)
-  let _ = Lsp_state.update_document state uri ~version ~content ~ast:None ~diagnostics:[] ~symbols:[] in
-  
+  let _ = Lsp_state.update_document state uri ~frontend ~version ~content ~ast:None ~diagnostics:[] ~symbols:[] in
+
   (* Analyze and get diagnostics *)
-  let (_, diagnostics) = analyze_and_update_state state uri content in
-  
+  let (_, diagnostics) = analyze_and_update_state state uri ~frontend content in
+
   (* Return diagnostics to publish *)
   Some (uri, diagnostics)
 
@@ -155,8 +186,10 @@ let on_document_change state params =
       (* Update document *)
       (* Will be updated in analyze_and_update_state *)
       
-      (* Analyze and get diagnostics *)
-      let (_, diagnostics) = analyze_and_update_state state uri new_content in
+      (* Analyze and get diagnostics (frontend fixed at didOpen) *)
+      let (_, diagnostics) =
+        analyze_and_update_state state uri ~frontend:doc.frontend new_content
+      in
       
       (* Return diagnostics to publish *)
       Some (uri, diagnostics)

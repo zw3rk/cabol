@@ -1,0 +1,48 @@
+(** Which frontend a document belongs to. Kept dependency-free so
+    [Lsp_types] (document state) and [Frontend_adapter] (the dispatch
+    seam) can both refer to it: adapter -> types -> kind, no cycle. *)
+
+type frontend =
+  | Cabol
+  | Pascard
+  | Adabasic
+  | Cardalog
+  | Karda
+
+let all = [ Cabol; Pascard; Adabasic; Cardalog; Karda ]
+
+(** The LSP [languageId] of each frontend. *)
+let language_id = function
+  | Cabol -> "cabol"
+  | Pascard -> "pascard"
+  | Adabasic -> "adabasic"
+  | Cardalog -> "cardalog"
+  | Karda -> "karda"
+
+(** Recognised file extension (with dot) of each frontend. *)
+let extension = function
+  | Cabol -> ".cabol"
+  | Pascard -> ".pascard"
+  | Adabasic -> ".abas"
+  | Cardalog -> ".clog"
+  | Karda -> ".karda"
+
+let of_language_id (id : string) : frontend option =
+  let id = String.lowercase_ascii (String.trim id) in
+  List.find_opt (fun f -> language_id f = id) all
+
+(** Dispatch by file name/extension. Unknown extensions default to
+    CABOL (the historical single-language behaviour). *)
+let of_filename (filename : string) : frontend =
+  let lower = String.lowercase_ascii filename in
+  let match_ext f = Filename.check_suffix lower (extension f) in
+  match List.find_opt match_ext all with
+  | Some f -> f
+  | None -> Cabol
+
+let is_cabol = function Cabol -> true | _ -> false
+
+(** Identifiers are case-insensitive in PasCard and AdaBasic. *)
+let case_insensitive = function
+  | Pascard | Adabasic -> true
+  | Cabol | Cardalog | Karda -> false

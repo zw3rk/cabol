@@ -53,7 +53,8 @@
   test_settings_toggle
   test_workspace_cache
   test_document_sync
-  test_symbol_locations)
+  test_symbol_locations
+  test_sibling_lsp)
  (modules
   test_diagnostics_parity
   test_compile_helper
@@ -66,7 +67,8 @@
   test_settings_toggle
   test_workspace_cache
   test_document_sync
-  test_symbol_locations)
+  test_symbol_locations
+  test_sibling_lsp)
  (libraries
   cabol.lsp
   cabol.parser

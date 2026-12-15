@@ -27,10 +27,11 @@ val settings : t -> Lsp_settings.t
 (** Get document information *)
 val get_document : t -> DocumentUri.t -> document_info option
 
-(** Update document with new content and analysis results *)
+(** Update document with new content and analysis results. *)
 val update_document :
   t ->
   DocumentUri.t ->
+  frontend:Frontend_kind.frontend ->
   version:int ->
   content:string ->
   ast:Cabol_common.Ast.program option ->

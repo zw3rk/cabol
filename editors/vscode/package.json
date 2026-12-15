@@ -1,7 +1,7 @@
 {
   "name": "cabol-vscode",
   "displayName": "CABOL Language Support",
-  "description": "Language support for CABOL (Cardano Business Oriented Language)",
+  "description": "Language support for CABOL, PasCard, AdaBasic, CardaLog, and Karda (Cardano smart-contract languages)",
   "version": "0.2.0",
   "publisher": "zw3rk pte ltd",
   "engines": {
@@ -12,6 +12,10 @@
   ],
   "keywords": [
     "cabol",
+    "pascard",
+    "adabasic",
+    "cardalog",
+    "karda",
     "cardano",
     "smart contracts",
     "blockchain"
@@ -29,6 +33,51 @@
           ".cabol"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "pascard",
+        "aliases": [
+          "PasCard",
+          "pascard"
+        ],
+        "extensions": [
+          ".pascard"
+        ],
+        "configuration": "./pascard-language-configuration.json"
+      },
+      {
+        "id": "adabasic",
+        "aliases": [
+          "AdaBasic",
+          "adabasic",
+          "AdaBasic (ABAS)"
+        ],
+        "extensions": [
+          ".abas"
+        ],
+        "configuration": "./adabasic-language-configuration.json"
+      },
+      {
+        "id": "cardalog",
+        "aliases": [
+          "CardaLog",
+          "cardalog"
+        ],
+        "extensions": [
+          ".clog"
+        ],
+        "configuration": "./cardalog-language-configuration.json"
+      },
+      {
+        "id": "karda",
+        "aliases": [
+          "Karda",
+          "karda"
+        ],
+        "extensions": [
+          ".karda"
+        ],
+        "configuration": "./karda-language-configuration.json"
       }
     ],
     "grammars": [
@@ -36,6 +85,26 @@
         "language": "cabol",
         "scopeName": "source.cabol",
         "path": "./syntaxes/cabol.tmLanguage.json"
+      },
+      {
+        "language": "pascard",
+        "scopeName": "source.pascard",
+        "path": "./syntaxes/pascard.tmLanguage.json"
+      },
+      {
+        "language": "adabasic",
+        "scopeName": "source.adabasic",
+        "path": "./syntaxes/adabasic.tmLanguage.json"
+      },
+      {
+        "language": "cardalog",
+        "scopeName": "source.cardalog",
+        "path": "./syntaxes/cardalog.tmLanguage.json"
+      },
+      {
+        "language": "karda",
+        "scopeName": "source.karda",
+        "path": "./syntaxes/karda.tmLanguage.json"
       }
     ],
     "commands": [
@@ -63,7 +132,7 @@
       "editor/title": [
         {
           "command": "cabol.showGeneratedUplc",
-          "when": "editorLangId == cabol",
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda",
           "group": "navigation"
         },
         {
@@ -75,7 +144,7 @@
       "commandPalette": [
         {
           "command": "cabol.showGeneratedUplc",
-          "when": "editorLangId == cabol"
+          "when": "editorLangId == cabol || editorLangId == pascard || editorLangId == adabasic || editorLangId == cardalog || editorLangId == karda"
         },
         {
           "command": "cabol.showGeneratedMidnight",
