@@ -71,6 +71,33 @@ def overlay(project, scratch, events):
         '  return out\n\n'
     )
     src = src[:pos] + tracer + src[pos:].replace('profileTask "', 'timePhase "')
+    # Scope depth to the recursive path. Record new maxima only, so an
+    # aborted translation still leaves a bounded trail of expression heads.
+    visit = "    withTranslateEnvCache e fun _ => do"
+    if src.count(visit) != 1:
+        raise ValueError("unexpected translateExpr visitor")
+    depth = "  let depth ← IO.mkRef 0\n  let high ← IO.mkRef 0\n"
+    anchor = "  let rec visit (e : Expr)"
+    if src.count(anchor) != 1:
+        raise ValueError("unexpected visitor declaration")
+    src = src.replace(anchor, depth + anchor, 1)
+    src = src.replace(visit, (
+        '    let parent ← depth.get\n'
+        '    depth.set (parent + 1)\n'
+        '    if parent >= (← high.get) then\n'
+        '      high.set (parent + 1)\n'
+        '      if parent < 64 || parent % 32 == 0 then\n'
+        f'        IO.FS.withFile {events} .append fun h => do\n'
+        '          let t ← IO.monoMsNow\n'
+        '          let head := e.getAppFn.constName?.getD .anonymous\n'
+        '          h.putStrLn s!"{t}\\tdepth:{parent}\\t{head}\\t{e.approxDepth}"\n'
+        '    try\n'
+        '      withTranslateEnvCache e fun _ => do'
+    ))
+    start = src.index('    trace[Translate.expr]')
+    end = src.index('  visit e topLevel', start)
+    body = "".join("    " + line for line in src[start:end].splitlines(True))
+    src = src[:start] + body + "    finally depth.set parent\n" + src[end:]
     target = scratch / module
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(src)
