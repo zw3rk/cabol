@@ -82,7 +82,8 @@ ocamlPackages.buildDunePackage {
       src/pascard/pascard_main.exe \
       src/karda/karda_main.exe \
       src/cardalog/cardalog_main.exe \
-      src/adabasic/adabasic_main.exe
+      src/adabasic/adabasic_main.exe \
+      src/dap/cabol_dap_main.exe
     runHook postBuild
   '';
   doCheck = false; # Controller gates exercise the assembled product.
@@ -94,6 +95,7 @@ ocamlPackages.buildDunePackage {
     install -m755 _build/default/src/karda/karda_main.exe "$out/bin/karda"
     install -m755 _build/default/src/cardalog/cardalog_main.exe "$out/bin/cardalog"
     install -m755 _build/default/src/adabasic/adabasic_main.exe "$out/bin/adabasic"
+    install -m755 _build/default/src/dap/cabol_dap_main.exe "$out/bin/cabol-dap"
     runHook postInstall
   '';
   # Mechanical portability gate: every installed binary must carry zero

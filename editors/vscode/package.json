@@ -107,6 +107,83 @@
         "path": "./syntaxes/karda.tmLanguage.json"
       }
     ],
+    "debuggers": [
+      {
+        "type": "cabol",
+        "label": "CABOL / Cardano Multi-Language",
+        "languages": [
+          "cabol",
+          "pascard",
+          "adabasic",
+          "cardalog",
+          "karda"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Source file (.cabol/.pascard/.abas/.clog/.karda) to compile in memory and debug",
+                "default": "${file}"
+              },
+              "datum": {
+                "type": "string",
+                "description": "Plutus Data CBOR hex for the datum (folded into a synthetic spending ScriptContext)"
+              },
+              "redeemer": {
+                "type": "string",
+                "description": "Plutus Data CBOR hex for the redeemer (folded into a synthetic spending ScriptContext)"
+              },
+              "context": {
+                "type": "string",
+                "description": "Plutus Data CBOR hex for a full ScriptContext (overrides datum/redeemer)"
+              },
+              "optLevel": {
+                "type": "integer",
+                "description": "Optimization level for the debug compile (0-3; 1 preserves the richest source-map entries)",
+                "default": 1
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Stop at the first source-mapped location on launch",
+                "default": true
+              },
+              "unchecked": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Runtime-check classes to turn off for the debug compile (e.g. ledger-context)"
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "cabol",
+            "request": "launch",
+            "name": "Debug CABOL script",
+            "program": "${file}",
+            "stopOnEntry": true,
+            "optLevel": 1
+          }
+        ]
+      }
+    ],
+    "breakpoints": [
+      {
+        "languages": [
+          "cabol",
+          "pascard",
+          "adabasic",
+          "cardalog",
+          "karda"
+        ]
+      }
+    ],
     "commands": [
       {
         "command": "cabol.showOutput",
@@ -163,6 +240,11 @@
           "type": "string",
           "default": "cabol-lsp",
           "description": "Path to the CABOL language server executable"
+        },
+        "cabol.dap.path": {
+          "type": "string",
+          "default": "cabol-dap",
+          "description": "Path to the cabol-dap debug adapter executable"
         },
         "cabol.trace.server": {
           "type": "string",

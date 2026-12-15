@@ -32,6 +32,29 @@ type t =
 
 val empty_env : env
 
+(** Steppable-machine primitives, shared with the DAP CEK engine
+    ([src/dap]). These expose the same environment/saturation operations
+    the recursive [eval] uses internally; they change no evaluation
+    behaviour and existing callers are unaffected. *)
+val extend_env : env -> Uplc_ast.name -> value -> env
+(** Extend an environment with one binding (named or de Bruijn). *)
+
+val lookup_value : env -> Uplc_ast.name -> value option
+(** Look up a name in an environment; [None] when unbound. *)
+
+val named_bindings : env -> (string * value) list
+(** Named bindings, most recent first, duplicates retained. *)
+
+val stack_values : env -> value list
+(** De Bruijn stack values, innermost (index 0) first. *)
+
+val builtin_arity : Uplc_ast.default_fun -> int
+(** Number of arguments a builtin saturates at. *)
+
+val saturate_builtin : Uplc_ast.default_fun -> value list -> t
+(** Reduce a saturated builtin application exactly as [eval] does,
+    including the named [Unsupported] refusal for serialiseData. *)
+
 (** CEK step budget (recursive residual bound, DEF-010). *)
 val max_steps : int
 

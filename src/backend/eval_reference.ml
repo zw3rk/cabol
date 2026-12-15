@@ -1667,6 +1667,24 @@ let run_applied_observed (obs : observer) ?(budget : int = max_steps)
   in
   of_step (eval (Some obs) budget empty_env term)
 
+let extend_env = extend
+
+let lookup_value env name =
+  match lookup env name with Ok v -> Some v | Error _ -> None
+
+let named_bindings env = List.map (fun (s, _, v) -> (s, v)) env.named
+
+let stack_values env = env.stack
+
+let saturate_builtin b args =
+  match unsupported_reason b with
+  | Some reason -> Unsupported reason
+  | None -> (
+      match reduce_builtin b args with
+      | Ok v -> Success v
+      | Error (Step_fail msg) -> Failure msg
+      | Error (Step_unsup msg) -> Unsupported msg)
+
 let evaluate_artifacts (arts : Backend_artifacts.t) : t =
   run arts.uplc_program
 

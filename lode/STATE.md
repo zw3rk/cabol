@@ -10,6 +10,30 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.4.0 Wave 3 Parts 1–3: uniform CLI, unified LSP, shared DAP (2026-12-15)
+
+- **Part 1:** all five binaries share `compile`/`check`/`run`(+`eval`
+  alias)/`cost`/`version` with flags accepted before or after `FILE`
+  (`test/test_uniform_cli.ml`).
+- **Part 2:** `cabol-lsp` dispatches all five frontends through
+  `Frontend_adapter` (CABOL path unchanged; 22 existing `test/lsp/`
+  suites plus sibling parity), and the VS Code extension registers
+  all five languages with grammars, language configs and the UPLC
+  side-view.
+- **Part 3:** shared `cabol-dap` (`src/dap/`, no Lwt/Linol) compiles
+  any of the five languages in memory at `-O1` by default (richer
+  `.uplc.map` entries), exposes `Eval_reference` CEK primitives for a
+  steppable machine (breakpoints resolved via term `Loc`s + Source
+  Map V3, `continue`/`next`/`stepIn`/`stepOut`, `Locals` + `ExBudget`
+  scopes with per-step CPU/Mem deltas at CEK step prices), and speaks
+  standard stdio DAP. VS Code registers the `cabol` debugger +
+  breakpoints for all five languages (`cabol.dap.path`, default
+  `cabol-dap`). `nix/cabol.nix` and `nix/cabol-static.nix` install
+  `cabol-dap` (static gate covers it). `test/dap/test_dap.ml` drives
+  the real executable through full transcripts for all five
+  languages (entry stop, breakpoint hit, stack/scopes/variables/
+  evaluate with positive step deltas, clean termination).
+
 ## v0.3.0 Round 2 ledger scans (2026-12-14)
 
 Policy filters reduced mint costs. The strict `equalsData` signer scan

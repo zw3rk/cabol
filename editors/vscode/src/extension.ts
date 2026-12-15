@@ -12,6 +12,63 @@ import { registerMidnightView } from './midnightView';
 let client: LanguageClient;
 let statusBarItem: vscode.StatusBarItem;
 
+/** Multi-language DAP adapter (`cabol-dap`): one adapter serves all
+ * five CABOL-family languages. The configured `cabol.dap.path` wins;
+ * otherwise a workspace test build is preferred when present. */
+class CabolDebugAdapterDescriptorFactory implements vscode.DebugAdapterDescriptorFactory {
+    constructor(private readonly extensionPath: string) {}
+
+    async createDebugAdapterDescriptor(
+        _session: vscode.DebugSession,
+        _executable: vscode.DebugAdapterExecutable | undefined
+    ): Promise<vscode.DebugAdapterDescriptor> {
+        const configured = vscode.workspace.getConfiguration('cabol').get<string>('dap.path', 'cabol-dap');
+        let dapPath = configured;
+        if (!path.isAbsolute(dapPath)) {
+            const workspacePath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+            const candidates = [
+                this.extensionPath && path.join(this.extensionPath, 'cabol-dap'),
+                workspacePath && path.join(workspacePath, '_build', 'install', 'default', 'bin', 'cabol-dap'),
+                workspacePath && path.join(workspacePath, '_build', 'default', 'src', 'dap', 'cabol_dap_main.exe'),
+            ].filter((p): p is string => !!p);
+            for (const candidate of candidates) {
+                try {
+                    await vscode.workspace.fs.stat(vscode.Uri.file(candidate));
+                    dapPath = candidate;
+                    break;
+                } catch {
+                    // try the next candidate / fall back to PATH
+                }
+            }
+        }
+        return new vscode.DebugAdapterExecutable(dapPath);
+    }
+}
+
+class CabolDebugConfigurationProvider implements vscode.DebugConfigurationProvider {
+    resolveDebugConfiguration(
+        _folder: vscode.WorkspaceFolder | undefined,
+        config: vscode.DebugConfiguration,
+        _token?: vscode.CancellationToken
+    ): vscode.ProviderResult<vscode.DebugConfiguration> {
+        if (config.type === 'cabol') {
+            if (!config.program) {
+                const editor = vscode.window.activeTextEditor;
+                if (editor?.document.uri.scheme === 'file') {
+                    config.program = editor.document.uri.fsPath;
+                }
+            }
+            if (config.stopOnEntry === undefined) {
+                config.stopOnEntry = true;
+            }
+            if (config.optLevel === undefined) {
+                config.optLevel = 1;
+            }
+        }
+        return config;
+    }
+}
+
 export async function activate(context: vscode.ExtensionContext) {
     const outputChannel = vscode.window.createOutputChannel('CABOL Language Server');
     outputChannel.show(true); // Show the output channel immediately
@@ -28,6 +85,18 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('cabol.showOutput', () => {
             outputChannel.show(true);
         })
+    );
+
+    // Shared multi-language debug adapter (cabol-dap).
+    context.subscriptions.push(
+        vscode.debug.registerDebugAdapterDescriptorFactory(
+            'cabol',
+            new CabolDebugAdapterDescriptorFactory(context.extensionPath)
+        ),
+        vscode.debug.registerDebugConfigurationProvider(
+            'cabol',
+            new CabolDebugConfigurationProvider()
+        )
     );
     
     // Get the server path from configuration

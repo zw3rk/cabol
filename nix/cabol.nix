@@ -42,7 +42,8 @@ ocamlPackages.buildDunePackage {
       src/pascard/pascard_main.exe \
       src/karda/karda_main.exe \
       src/cardalog/cardalog_main.exe \
-      src/adabasic/adabasic_main.exe
+      src/adabasic/adabasic_main.exe \
+      src/dap/cabol_dap_main.exe
     runHook postBuild
   '';
   doCheck = false; # Controller gates exercise the assembled installed product.
@@ -54,6 +55,7 @@ ocamlPackages.buildDunePackage {
     install -m755 _build/default/src/karda/karda_main.exe "$out/bin/karda"
     install -m755 _build/default/src/cardalog/cardalog_main.exe "$out/bin/cardalog"
     install -m755 _build/default/src/adabasic/adabasic_main.exe "$out/bin/adabasic"
+    install -m755 _build/default/src/dap/cabol_dap_main.exe "$out/bin/cabol-dap"
     for frontend in cabol adabasic pascard karda cardalog; do
       wrapProgram "$out/bin/$frontend" \
         --prefix PATH : ${lib.makeBinPath [ python3 bash ]} \

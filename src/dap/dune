@@ -1,0 +1,24 @@
+(library
+ (name cabol_dap)
+ (public_name cabol.dap)
+ (modules dap_compile dap_engine dap_server)
+ (libraries
+  cabol.backend
+  cabol.cir
+  cabol.common
+  cabol.kernel
+  cabol.parser
+  cabol.uplc
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda
+  yojson
+  unix
+  zarith))
+
+(executable
+ (public_name cabol-dap)
+ (name cabol_dap_main)
+ (modules cabol_dap_main)
+ (libraries cabol.dap))

@@ -80,6 +80,32 @@ Legacy exception: `cabol run FILE` with no inputs (and no `--`) still shells
 out to `pluc` as before. `--datum=HEX` equals `--datum HEX`. Karda also
 accepts `--map-output MAP` as the explicit spelling of the source-map path.
 
+### Five-language editor support (LSP + debugger)
+
+The VS Code extension (`editors/vscode/`) registers all five languages
+(`.cabol`, `.pascard`, `.abas`, `.clog`, `.karda`) with grammars and
+the unified `cabol-lsp` server (diagnostics, hover, symbols,
+go-to-definition, completion, semantic tokens, folding, live UPLC
+side-view). Set `cabol.server.path` if `cabol-lsp` is not on `PATH`.
+
+`cabol-dap` is the shared Debug Adapter Protocol server: it compiles
+any of the five languages in memory at `-O1` by default (`optLevel`
+0–3 in the launch configuration), then runs a steppable CEK machine
+over the in-tree reference evaluator with source-mapped breakpoints
+(`verified` with the exact resolved line), `continue`/`next`/
+`stepIn`/`stepOut`, lexical `Locals` inspection (readable Plutus
+`Data`/`Int`/`Bytes`/`Bool`/`Constr`/`Value` values), an `ExBudget`
+scope (`cpu`, `mem`, `delta_cpu`, `delta_mem`, `step`, `kind` —
+charged per entered UPLC node at the Plutus CEK step price), and
+`evaluate` for `$cpu`/`$mem`/`$delta_cpu`/`$delta_mem`/`$step` or a
+variable name. Launch fields: `program` (source path), optional
+`datum`/`redeemer`/`context` (Plutus Data CBOR hex, folded into a
+synthetic spending ScriptContext like `run`), `optLevel`,
+`stopOnEntry`, and `unchecked` check-class names. The extension
+registers the `cabol` debugger for all five languages; set
+`cabol.dap.path` (default `cabol-dap`) if it is not on `PATH`.
+End-to-end protocol transcripts live in `test/dap/`.
+
 ### CABOL compilation through Cardano IR
 
 All Cardano commands and the language server use the same compiler.
