@@ -1,36 +1,6 @@
-(* blaster_theorem_occurs — WO-D1 (blaster completion campaign 2026-09-30).
-
-   OCCURS tails ± ASSUME VALID LEDGER CONTEXT (BLASTER_NEXT.md B3.1/B3.4):
-   establish which denotation the generated theorem's bounded collection
-   views carry, and that they mean the same thing as the compiled frozen
-   CABOL source's runtime walkers, for relevant and irrelevant tails, with
-   and without the validity assumption, including the nested
-   policy/token-map tail shape.
-
-   The four pinned interpretations (each stated in the owning test):
-
-   1. WITH `ASSUME VALID LEDGER CONTEXT` and `OCCURS n` on inputs/outputs,
-      the emitted length-at-most guards bound the FULL ledger lists to n
-      elements, so a relevant second element beyond the bound is
-      contradictory and the bounded prefix view denotes the full ledger
-      collection.
-   2. WITHOUT the assumption the same predicate denotes only the bounded
-      prefix view: the tail binder is `_` and no full-ledger guard is
-      emitted. The test pins this so the interpretation is stated, never
-      silently chosen.
-   3. Nested policy/token-map tails: entries beyond the OCCURS policy/token
-      bounds contribute 0 in the generated Lean walk, and the compiled
-      CABOL runtime walker (transform_v3_helpers bounded_value_of_asset
-      lookup) agrees — differentially checked through the compile_to_uplc
-      pipeline + Eval_reference.
-   4. Irrelevant tails (elements beyond the bound the predicate does not
-      mention) change neither interpretation; the bounded runtime count
-      walker ignores them.
-
-   CABOL surface frozen: existing syntax only. No Lean execution here —
-   the model side is pinned structurally against the emitted Lean text,
-   the runtime side behaviorally through the frozen compiler + reference
-   evaluator. *)
+(* Check the same ledger collection domain in the generated Lean model
+   and real UPLC evaluator. Nested Value projection helpers are independent
+   of the entry checks on physical TxInfo fields. *)
 
 open OUnit2
 
@@ -170,8 +140,7 @@ let txout_pubkey value =
         no_output_datum;
         nothing ] ) : U.data)
 
-(* Swap TxInfo.outputs (field P.TxInfo.outputs) of a spending fixture. *)
-let with_outputs outputs (ctx : U.data) =
+let with_field idx items (ctx : U.data) =
   match ctx with
   | U.Constr (tag, [ txinfo; redeemer; script_info ]) ->
       let txinfo' =
@@ -181,7 +150,7 @@ let with_outputs outputs (ctx : U.data) =
                ( txinfo_tag,
                  List.mapi
                    (fun index field ->
-                     if index = P.TxInfo.outputs then U.DataList outputs
+                     if index = idx then items
                      else field)
                    fields ) :
              U.data)
@@ -191,7 +160,7 @@ let with_outputs outputs (ctx : U.data) =
   | _ -> failwith "fixture ScriptContext shape changed"
 
 let spending_ctx outputs =
-  with_outputs outputs
+  with_field P.TxInfo.outputs (U.DataList outputs)
     (Fixture.to_script_context_data (Fixture.c01_accept_fixture ()))
 
 let ada_value lovelace = value_of [ ("", [ ("", lovelace) ]) ]
@@ -402,15 +371,15 @@ END CONTRACT BLASTER-OCCURS1-COUNT-RUNTIME-TEST.
 (* Expected Lean fragments                                            *)
 (* ------------------------------------------------------------------ *)
 
-(* theorem_list_length_at_most_guard for limit 1 bounds the FULL ledger
+(* Exact cardinality one constrains the ledger
    list: two-level match, second element => False. *)
 let input_length_guard =
-  "(match ctx.scriptContextTxInfo.txInfoInputs with | [] => True \
+  "(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False \
    | _ :: inputBoundRest1 => (match inputBoundRest1 with | [] => True \
    | _ :: _ => False))"
 
 let output_length_guard =
-  "(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True \
+  "(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False \
    | _ :: outputBoundRest1 => (match outputBoundRest1 with | [] => True \
    | _ :: _ => False))"
 
@@ -454,28 +423,14 @@ let test_occurs1_with_assumption_full_collection_denotation _ =
 (* Case 2 — WITHOUT the assumption                                    *)
 (* ------------------------------------------------------------------ *)
 
-(* Honesty requirement: the same source without ASSUME VALID LEDGER
-   CONTEXT keeps the identical bounded prefix view but emits NO
-   full-ledger length guard, so the theorem's predicate denotes only the
-   first OCCURS-bound elements. A ledger state with a second script
-   output would satisfy a full-collection reading differently; this test
-   pins that the generated theorem takes the prefix reading in that
-      case — stated here, never silently chosen. *)
-let test_occurs1_without_assumption_prefix_view_denotation _ =
+let test_without_assumption _ =
   let program = parse (occurs1_contract ~assume:false ()) in
-  let lean =
-    Cabol_blaster.Blaster_gen.lean_source
-      ~program
-      ~artifact_hex:"artifacts/blaster_occurs1_noassume.single-cbor.hex"
-  in
-  (* No full-ledger bound guard exists in either list. *)
-  assert_not_contains lean "inputBoundRest1";
-  assert_not_contains lean "outputBoundRest1";
-  (* The predicate is the same bounded prefix view as case 1 — the
-     bounded CABOL view, tail binder ignored. *)
+  let lean = Cabol_blaster.Blaster_gen.lean_source ~program
+    ~artifact_hex:"artifacts/blaster_occurs1_noassume.single-cbor.hex" in
+  assert_contains lean input_length_guard;
+  assert_contains lean output_length_guard;
   assert_contains lean (output_count_prefix_view ^ " ->")
 
-(* ------------------------------------------------------------------ *)
 (* Case 3 — nested policy/token-map tails                             *)
 (* ------------------------------------------------------------------ *)
 
@@ -558,36 +513,95 @@ let test_occurs1_value_map_runtime_differential _ =
 (* Case 4 — irrelevant tails                                          *)
 (* ------------------------------------------------------------------ *)
 
-(* An output beyond the OCCURS bound that the predicate does not mention
-   must not change either interpretation: the bounded prefix view ignores
-   it (`_` tail; case 1 additionally makes its existence contradictory),
-   and a full-collection reading counts it as non-matching. The compiled
-   runtime walker must agree — differentially checked. *)
-let test_occurs1_irrelevant_tail_runtime_differential _ =
+let test_fixed _ =
   let program = parse occurs1_count_runtime_contract in
   let ctx outputs = evaluate_with_ctx program (spending_ctx outputs) in
-  (* Irrelevant pubkey tail beyond the bound: count stays 1. *)
-  expect_accept "irrelevant tail"
-    (ctx [ txout_script (ada_value 3); txout_pubkey (ada_value 4) ]);
-  (* Relevant tail (a second script output beyond the bound): the
-     compiled walker still counts 1 — the bounded CABOL view. Under
-     ASSUME VALID LEDGER CONTEXT this state is contradictory (case 1's
-     full-ledger guard), so both interpretations coincide there; without
-     the assumption this run pins the walker to the prefix reading, the
-     same reading pinned for the model in case 2. *)
-  expect_accept "relevant tail beyond bound still ignored"
-    (ctx
-       [ txout_script (ada_value 3);
-         txout_script (ada_value 5) ]);
-  (* The same script output at position 2 with a NON-script first
-     element: beyond the bound it is invisible to the count (0), the
-     exact twin of the model's `_`-tail walk. *)
-  expect_reject "script output beyond bound invisible"
-    (ctx
-       [ txout_pubkey (ada_value 4);
-         txout_script (ada_value 3) ])
+  let first = txout_script (ada_value 3) in
+  expect_accept "exactly one" (ctx [first]);
+  expect_reject "empty table" (ctx []);
+  expect_reject "unrelated extra entry" (ctx [first; txout_pubkey (ada_value 4)]);
+  expect_reject "relevant extra entry" (ctx [first; first]);
+  expect_reject "second position" (ctx [txout_pubkey (ada_value 4); first])
 
-(* ------------------------------------------------------------------ *)
+let table_contract ?(count="77 WS-N PIC 9(3).") field clause body =
+  Printf.sprintf {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. TABLE-RANGE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+%s
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX-INFO.
+   10 TX-ITEMS FIELD-INDEX %d OCCURS %s.
+05 RED.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+   10 DATUM-ITEM.
+      15 FILLER PIC X(1).
+PROCEDURE DIVISION.
+MAIN.
+   %s.
+END CONTRACT TABLE-RANGE.
+|} count field clause body
+
+let test_collections _ =
+  List.iter (fun (index, map) ->
+    let ctx n =
+      let items = if map then
+        U.Map (List.init n (fun i -> U.I (Z.of_int i), U.I Z.one))
+      else U.DataList (List.init n (fun i -> U.B (Bytes.make 28 (Char.chr (65+i))))) in
+      with_field index items (spending_ctx [])
+    in
+    let check clause body accepted =
+      let program = parse (table_contract index clause body) in
+      List.iter (fun n ->
+        let expect = if List.mem n accepted then expect_accept else expect_reject in
+        expect (Printf.sprintf "field %d, %s, length %d" index clause n)
+          (evaluate_with_ctx program (ctx n))) [0; 1; 2; 3]
+    in
+    check "2 TIMES" "ACCEPT" [2];
+    check "1 TO 2 TIMES DEPENDING ON WS-N" "ACCEPT" [1;2];
+    check "0 TO 2 TIMES DEPENDING ON WS-N"
+      "IF WS-N = 1 AND LENGTH OF TX-ITEMS = 1 ACCEPT ELSE REJECT END-IF" [1])
+    [0,false; 1,false; 2,false; 4,true; 5,false; 6,true; 8,false;
+     9,true; 10,true; 12,true; 13,false]
+
+let test_signer_bound _ =
+  let program = parse (table_contract 8 "0 TO 10 TIMES DEPENDING ON WS-N"
+    "IF WS-N = LENGTH OF TX-ITEMS ACCEPT ELSE REJECT END-IF") in
+  List.iter (fun n ->
+    let keys = U.DataList (List.init n (fun i -> U.B (Bytes.make 28 (Char.chr (65+i))))) in
+    let expect = if n > 10 then expect_reject else expect_accept in
+    expect (string_of_int n) (evaluate_with_ctx program (with_field 8 keys (spending_ctx []))))
+    [0;1;10;11]
+
+let test_refusals _ =
+  let range = "0 TO 10 TIMES DEPENDING ON WS-N" in
+  List.iter (fun bounds ->
+    let code = table_contract 8 bounds "ACCEPT" in
+    match Cabol_parser.Parse.parse_string ~filename:"bounds.cabol" code with
+    | Ok _ -> assert_failure ("accepted " ^ bounds)
+    | Error err -> assert_equal (Some "PARSE-047") err.diagnostic_code)
+    ["-1 TO 10 TIMES DEPENDING ON WS-N"; "10 TO 2 TIMES DEPENDING ON WS-N";
+     "2 TO 2 TIMES DEPENDING ON WS-N"];
+  let refuse code reason =
+    match Cabol_cir.lower_program (parse code) with
+    | Ok _ -> assert_failure ("expected refusal: " ^ reason)
+    | Error (d :: _) ->
+        assert_bool "located diagnostic" (Option.is_some d.primary);
+        assert_contains d.message reason
+    | Error [] -> assert_failure "missing diagnostic"
+  in
+  refuse (table_contract 3 range "ACCEPT") "requires a TxInfo collection";
+  refuse (table_contract ~count:"77 X-N PIC 9(2)." 8 range "ACCEPT") "WORKING-STORAGE";
+  refuse (table_contract ~count:"77 WS-N PIC 9." 8 range "ACCEPT") "wide enough";
+  refuse (table_contract ~count:"77 WS-N PIC X(2)." 8 range "ACCEPT") "integer";
+  refuse (table_contract 8 range "MOVE 2 TO WS-N. ACCEPT") "read-only"
 
 let () =
   run_test_tt_main
@@ -597,17 +611,15 @@ let () =
             the prefix view denote the whole collection"
              >::
              test_occurs1_with_assumption_full_collection_denotation;
-           "case 2: OCCURS 1 without ASSUME — predicate pinned to the \
-            bounded prefix view"
-             >::
-             test_occurs1_without_assumption_prefix_view_denotation;
+           "physical shape without ASSUME" >:: test_without_assumption;
            "case 3: nested policy/token tails — model contributes 0 \
             beyond OCCURS bounds"
              >:: test_occurs1_value_map_model_tails_contribute_zero;
            "case 3: nested policy/token tails — compiled runtime walker \
             agrees (differential)"
              >:: test_occurs1_value_map_runtime_differential;
-           "case 4: irrelevant tails change neither interpretation \
-            (differential)"
-             >:: test_occurs1_irrelevant_tail_runtime_differential;
+           "invalid ranges and count items" >:: test_refusals;
+           "fixed count rejects extra outputs" >:: test_fixed;
+           "all TxInfo list and map fields" >:: test_collections;
+           "signer count at 0, 1, 10 and 11" >:: test_signer_bound;
          ])

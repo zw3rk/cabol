@@ -193,6 +193,10 @@ type data_description = {
       (the parser folds each into a shared [usage]; this keeps the word). *)
   occurs_dynamic : bool;
   (** [OCCURS DYNAMIC]: the item is a Data list of [declared_type]. *)
+  occurs_depending : (int * identifier) option;
+  (** [OCCURS lo TO hi TIMES DEPENDING ON cnt]: [(lo, cnt)]; [hi] is
+      carried by [occurs] as [Some (hi, _)] and [occurs_dynamic] stays
+      false. [None] for fixed and dynamic forms. *)
   subordinates : data_entry node list; (* Subordinate data items for group items *)
 }
 (** Data description entry *)

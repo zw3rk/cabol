@@ -55,6 +55,7 @@ let pic_entry pic name =
           optional_item = false;
           declared_type = None;
           occurs_dynamic = false;
+          occurs_depending = None;
           subordinates = [];
         };
     loc =

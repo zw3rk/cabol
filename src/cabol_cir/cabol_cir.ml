@@ -2217,6 +2217,7 @@ let build_ctx (prog : program) (source_path : string) : ctx =
                                        optional_item = false;
                                        declared_type = None;
                                        occurs_dynamic = false;
+                                       occurs_depending = None;
                                        subordinates = entries })
               | None, None -> None
             in
@@ -4591,13 +4592,9 @@ let fold_ledger_pred (sp : IR.span) (coll : IR.collection)
               IR.fold_index = idxv; IR.fold_pred = Some (pred_fn elem);
               IR.fold_body = body_fn elem acc }, sp)
 
-(* Bounded OCCURS ledger views (legacy [txinfo_occurs_bound] /
-   [linkage_occurs_bound_by_name]): a LINKAGE [OCCURS n] on a TxInfo
-   FIELD-INDEX child, or on a value-map policy/token child, bounds the
-   runtime walkers to the first [n] elements — tails beyond the bound
-   are invisible, exactly as the legacy CPS walkers scanned only the
-   declared prefix. This is general linkage semantics, not a
-   BLASTER-only view. *)
+(* Nested Value views (legacy
+   [linkage_occurs_bound_by_name]) describe projection budgets, distinct
+   from physical TxInfo fields with an entry cardinality check. *)
 let linkage_occurs_bound_by_name (ctx : ctx) (names : string list) :
     int option =
   let expected = List.map upper names in
@@ -4613,12 +4610,9 @@ let linkage_occurs_bound_by_name (ctx : ctx) (names : string list) :
     (linkage_paths ctx)
 
 let txinfo_occurs_bound (ctx : ctx) (idx : int) : int option =
-  List.find_map
-    (fun (_, (d : data_description), _) ->
-      match d.field_index, d.occurs with
-      | Some i, Some (c, _) when i = idx -> Some c
-      | _ -> None)
-    (linkage_paths ctx)
+  Linkage_role.ledger_tables ctx.prog
+  |> List.find_map (fun (t : Linkage_role.ledger_table) ->
+    if t.field = idx then Some t.maximum else None)
 
 let value_map_bounds (ctx : ctx) (pol_names : string list)
     (tok_names : string list) : (int * int) option =
@@ -8807,9 +8801,19 @@ let length_list_count_expr (v : oval) (loc : Ast.loc) : IR.expr =
     IR.EListLen (IR.EUnop (IR.BData, v.oexpr, sp), sp)
   else IR.EListLen (v.oexpr, sp)
 
+let ledger_count (t : Linkage_role.ledger_table) =
+  let sp = sp_of t.at in
+  let raw, _ = txinfo_accessor sp t.field t.at in
+  IR.EListLen ((if t.is_map then IR.EMapKeys (raw, sp) else raw), sp)
+
 let length_of_expr (env : env) (id : string) (loc : Ast.loc) : IR.expr =
   let sp = sp_of loc in
   let op = OpIdentifier id in
+  match List.find_opt (fun (t : Linkage_role.ledger_table) ->
+          same_name t.item.name id && find_ws env.ctx id = None)
+          (Linkage_role.ledger_tables env.ctx.prog) with
+  | Some t -> ledger_count t
+  | None ->
   match lane37_desc_path env.ctx op with
   | Some (path, d) -> (
       if lane37_is_group_desc d && d.occurs = None && not d.occurs_dynamic
@@ -12989,6 +12993,49 @@ let init_expr_of_leaf (ctx : ctx) (leaf : ws_leaf) (sp : IR.span) : IR.expr =
 
 (* Resolve COBOL layout before lowering. REDEFINES aliases occupy no
    wire position, whereas even a typed FILLER consumes one. *)
+(* DEPENDING ON names a count supplied by the ledger decoder. Resolve it
+   once, before lowering statements. A count cannot be shared between
+   independently sized collections or rebound by the procedure. *)
+let ledger_counts ctx =
+  let tables = Linkage_role.ledger_tables ctx.prog in
+  let data = ctx.prog.data.node in
+  let rec check entries =
+    List.iter (fun e -> match e.node with
+      | ConditionName _ -> ()
+      | DataDescription d ->
+          if d.occurs_depending <> None &&
+             not (List.exists (fun (t : Linkage_role.ledger_table) -> t.item == d) tables)
+          then fallback e.loc "OCCURS DEPENDING ON requires a TxInfo collection";
+          check d.subordinates) entries in
+  check data.working_storage;
+  check data.ledger_storage;
+  check data.witness_storage;
+  List.iter (fun (_, _, es) -> check es) data.linkage_records;
+  List.fold_left (fun counts (t : Linkage_role.ledger_table) ->
+    match t.item.occurs_depending with
+    | None -> counts
+    | Some (_, name) ->
+        let refuse why = fallback t.at ("DEPENDING ON " ^ name ^ " " ^ why) in
+        if List.mem_assoc (upper name) counts then refuse "is already bound to a collection";
+        let desc = match corr_find_desc data.working_storage name with
+          | Some d when d.redefines = None && d.occurs = None && not d.occurs_dynamic -> d
+          | _ -> refuse "requires a scalar WORKING-STORAGE integer" in
+        (match List.filter (fun l -> same_name l.wname name) ctx.ws with
+         | [{wty = IR.TInt; wscale = 0; woccurs = None; _}] -> ()
+         | _ -> refuse "requires a unique scalar integer");
+        (match desc.picture with
+         | Some pic -> (match (parse_pic pic).pic_num with
+            | Some (digits, 0) when digits >= String.length (string_of_int t.maximum) -> ()
+            | _ -> refuse "needs an integer picture wide enough for the maximum count")
+         | None -> ());
+        List.iter (fun (p : paragraph node) ->
+          let ss = List.concat p.node.sentences in
+          let writes = corr_dest_leaves ctx.prog ss @
+            List.concat_map (fun n -> stmt_writes ctx.table_indexes ctx.cond_names n.node) ss in
+          if List.exists (same_name name) writes then refuse "is a read-only ledger count")
+          ctx.prog.procedure.node.paragraphs;
+        (upper name, ledger_count t) :: counts) [] tables
+
 let linkage_layout (prog : program) =
   let module L = Cabol_backend.Cardano_ir_lower in
   let records = prog.data.node.linkage_records in
@@ -13024,7 +13071,7 @@ let linkage_layout (prog : program) =
       in
       Option.map (fun item ->
         let item =
-          if d.occurs_dynamic then
+          if d.occurs_dynamic || d.occurs_depending <> None then
             let element = match fst (ty_of_desc d), item with
               | IR.TList ty, L.Scalar _ -> L.Scalar ty
               | _ -> item in
@@ -13052,8 +13099,12 @@ let linkage_layout (prog : program) =
   let entry = match prog.procedure.node.paragraphs with
     | first :: _ -> first.loc
     | [] -> prog.procedure.loc in
+  let bounds = Linkage_role.ledger_tables prog
+    |> List.map (fun (t : Linkage_role.ledger_table) ->
+         t.field, L.Cardinality {minimum=t.minimum; maximum=t.maximum;
+                                 is_map=t.is_map; at=sp_of t.at}) in
   { L.entry = sp_of entry;
-    tx_fields = fields ~tx:true pieces.txinfo;
+    tx_fields = bounds @ fields ~tx:true pieces.txinfo;
     redeemer_shape = Option.bind (named pieces.redeemer children) shape;
     info_fields = (match prog.identification.node.script_purpose with
       | Named _ -> fields ~tx:false pieces.script_info
@@ -13065,6 +13116,7 @@ let lower_unlocked ?(source_path = "") (prog : program) :
     fresh_counter := 0;
     ignore (linkage_layout prog);
     let ctx = build_ctx prog source_path in
+    let counts = ledger_counts ctx in
     let purpose =
       match prog.identification.node.script_purpose with
       | Named Spending -> Some Cabol_kernel.Script_context.Spending
@@ -13428,7 +13480,10 @@ let lower_unlocked ?(source_path = "") (prog : program) :
       let with_inits =
         List.fold_right2
           (fun leaf n acc ->
-            IR.ELet (n, leaf.wty, init_expr_of_leaf ctx leaf sp0, acc, sp0))
+            let init = match List.assoc_opt (upper leaf.wname) counts with
+              | Some count -> count
+              | None -> init_expr_of_leaf ctx leaf sp0 in
+            IR.ELet (n, leaf.wty, init, acc, sp0))
           ctx.ws init_names main_e
       in
       let b =

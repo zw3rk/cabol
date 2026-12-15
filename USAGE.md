@@ -1177,6 +1177,43 @@ ENTRY-POINT USING arguments and GOBACK RETURNING outputs, and writing
 them is legitimate. Register entry: CBL-57 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Table lengths at the TxInfo boundary
+
+A fixed table such as `10 TX-KEYS FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.`
+requires exactly ten entries. The decoder rejects both nine and eleven,
+even if the procedure never reads the table. For variable counts, declare
+the permitted range and an integer to receive the actual count.
+
+```cobol
+       WORKING-STORAGE SECTION.
+       77 WS-KEY-COUNT PIC 9(2).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX-INFO.
+          10 TX-KEYS FIELD-INDEX SIGNATORIES
+             OCCURS 0 TO 10 TIMES DEPENDING ON WS-KEY-COUNT.
+             15 KEY-HASH PIC X(56).
+```
+
+The ledger supplies the count. The count item must be a unique scalar
+WORKING-STORAGE integer wide enough for the maximum. It is read-only in
+the procedure. Both endpoints are inclusive, with a nonnegative minimum
+strictly below the maximum. Within the procedure, `LENGTH OF TX-KEYS`
+and `WS-KEY-COUNT` agree. The declaration above admits zero through ten
+signatories. A matching key in the first slot cannot excuse an eleventh.
+
+These checks apply to direct TxInfo list and map fields selected by
+`FIELD-INDEX` or by position in a tagged TxInfo record. Maps count outer
+entries, including duplicates. This covers inputs, reference inputs,
+outputs, mint, certificates, withdrawals, signatories, redeemers,
+datums, votes and proposals. The Lean generator uses the same bounds
+independently of `ASSUME VALID LEDGER CONTEXT`. Untyped nested Value
+projection limits and `OCCURS DYNAMIC` keep their existing behavior.
+
+Migrate a former maximum of N to `OCCURS 0 TO N TIMES DEPENDING ON …`.
+Previously a procedure could inspect a prefix of an overlong collection.
+Recompile and regenerate verification artifacts after this change.
+
 ## A name in both WORKING-STORAGE and LINKAGE is an error (CBL-61)
 
 On the Cardano target, a data name declared in both `WORKING-STORAGE`

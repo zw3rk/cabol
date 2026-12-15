@@ -218,6 +218,10 @@ let rec count_binding_prefix prefix = function
       count_binding_prefix prefix condition
       + count_binding_prefix prefix then_branch
       + count_binding_prefix prefix else_branch
+  | Cabol_cps.Cps_ast.TApp
+      (TValue (VBuiltin "lambda"), [TVar name; body]) ->
+      (* List Case introduces head and tail as lambda binders. *)
+      (if starts_with ~prefix name then 1 else 0) + count_binding_prefix prefix body
   | Cabol_cps.Cps_ast.TApp (function_term, args) ->
       count_binding_prefix prefix function_term
       + List.fold_left
@@ -611,9 +615,12 @@ END CONTRACT S02A-decode-once-consuming-wrappers.
         ~msg:"OUTPUTS cache must remain a live CPS binding"
         1
         (count_binding_prefix "cir_tx_2" cps.body);
-      assert_bool
-        "OUTPUTS cache must retain its dedicated list binding"
-        (count_binding_prefix "cir_outputs" cps.body > 0);
+      assert_equal ~printer:string_of_int
+        ~msg:"one decoded list binding per consuming wrapper"
+        3 (count_binding_prefix "cir_lst_" cps.body);
+      assert_equal ~printer:string_of_int
+        ~msg:"reference inputs retain their raw TxInfo binding"
+        1 (count_binding_prefix "cir_tx_1" cps.body);
       assert_bool
         "reference-input binding must retain its recursive walker"
         (count_binding_prefix "cir_loop_" cps.body >= 3);

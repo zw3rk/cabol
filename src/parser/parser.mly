@@ -80,6 +80,7 @@ let mk_loc startpos endpos =
       Whatever the `*` line's text is, it refuses; anything that cannot
       continue with `*` (MOVE destinations, completed verbs, periods,
       bare WHEN/IF operands) stays a comment, as does `*>` anywhere.
+    - PARSE-047  Invalid OCCURS bounds
     Diagnostics that already carried an established CABOL-* code keep it:
     CABOL-TARGET-MISSING, CABOL-TARGET-UNSUPPORTED, CABOL-TARGET-UNKNOWN,
     CABOL-DISCLOSURE-DIRECTION.
@@ -219,6 +220,13 @@ let reject_zk_occurs name storage_kind count startpos endpos =
         ledger-storage tables have no backend lowering. Remove the OCCURS \
         clause or expand the table into scalar items."
        name count storage_kind)
+
+let check_occurs_range lo hi startpos endpos =
+  if lo < 0 || hi <= lo then
+    raise_semantic "PARSE-047" startpos endpos
+      (Printf.sprintf
+         "OCCURS %d TO %d TIMES DEPENDING ON requires 0 <= minimum < maximum."
+         lo hi)
 
 (* QR gap-closure 2026-10-03 (route landing, WO-QR-cabol): the locked
    surface spells data-entry levels as bare integers (02/03/04 in the
@@ -1337,7 +1345,7 @@ data_description_entry_non_01:
     { let (pic, usage, storage_kind) = zk in
       let (level, level_src) = lv in
       (match occurs with
-       | Some (_, Some (n, _)) ->
+       | Some (_, Some (n, _), _) ->
            reject_zk_occurs name storage_kind n $startpos(occurs) $endpos(occurs)
        | _ -> ());
       let desc =
@@ -1345,7 +1353,8 @@ data_description_entry_non_01:
           occurs = None; value; redefines = None;
           field_index = None; map_of = None;
           tag = None; optional_item = false;
-          declared_type = None; occurs_dynamic = false; subordinates = [] } in
+          declared_type = None; occurs_dynamic = false;
+          occurs_depending = None; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
   | lv = level_number_non_01
@@ -1362,7 +1371,10 @@ data_description_entry_non_01:
     { let (level, level_src) = lv in
       let occurs_raw = occurs in
       let occurs = (match occurs with
-        | Some (_is_dynamic, occ) -> occ
+        | Some (_is_dynamic, occ, _) -> occ
+        | None -> None) in
+      let occurs_depending = (match occurs_raw with
+        | Some (_is_dynamic, _, dep) -> dep
         | None -> None) in
       let tag, optional_item = match tag_opt with
         | None -> None, false
@@ -1371,12 +1383,12 @@ data_description_entry_non_01:
         | Some (u, d) -> Some u, d
         | None -> None, None in
       let occurs_dynamic = (match occurs_raw with
-        | Some (true, _) -> true
+        | Some (true, _, _) -> true
         | _ -> false) in
       let desc =
         { level; name; picture = pic; usage; occurs; value; redefines;
           field_index; map_of; tag; optional_item; declared_type;
-          occurs_dynamic; subordinates = [] } in
+          occurs_dynamic; occurs_depending; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
 
@@ -1403,7 +1415,7 @@ data_description_entry:
     { let (pic, usage, storage_kind) = zk in
       let (level, level_src) = lv in
       (match occurs with
-       | Some (_, Some (n, _)) ->
+       | Some (_, Some (n, _), _) ->
            reject_zk_occurs name storage_kind n $startpos(occurs) $endpos(occurs)
        | _ -> ());
       let desc =
@@ -1411,7 +1423,8 @@ data_description_entry:
           occurs = None; value; redefines = None;
           field_index = None; map_of = None;
           tag = None; optional_item = false;
-          declared_type = None; occurs_dynamic = false; subordinates = [] } in
+          declared_type = None; occurs_dynamic = false;
+          occurs_depending = None; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
   | lv = level_number
@@ -1428,7 +1441,10 @@ data_description_entry:
     { let (level, level_src) = lv in
       let occurs_raw = occurs in
       let occurs = (match occurs with
-        | Some (_is_dynamic, occ) -> occ
+        | Some (_is_dynamic, occ, _) -> occ
+        | None -> None) in
+      let occurs_depending = (match occurs_raw with
+        | Some (_is_dynamic, _, dep) -> dep
         | None -> None) in
       let tag, optional_item = match tag_opt with
         | None -> None, false
@@ -1437,12 +1453,12 @@ data_description_entry:
         | Some (u, d) -> Some u, d
         | None -> None, None in
       let occurs_dynamic = (match occurs_raw with
-        | Some (true, _) -> true
+        | Some (true, _, _) -> true
         | _ -> false) in
       let desc =
         { level; name; picture = pic; usage; occurs; value; redefines;
           field_index; map_of; tag; optional_item; declared_type;
-          occurs_dynamic; subordinates = [] } in
+          occurs_dynamic; occurs_depending; subordinates = [] } in
       qr_note_source_level level_src desc;
       mk_node (DataDescription desc) $startpos(name) $endpos }
 
@@ -1597,9 +1613,30 @@ usage_type:
       (usage, declared)
     }
 
+(* A continued clause can start in the level-number columns. In this
+   position a level token is unambiguously a numeric bound. *)
+occurs_bound:
+  | n = INTEGER_LITERAL { n }
+  | LEVEL01 { 1 }
+  | LEVEL05 { 5 }
+  | LEVEL10 { 10 }
+  | LEVEL15 { 15 }
+  | LEVEL20 { 20 }
+  | LEVEL25 { 25 }
+  | LEVEL77 { 77 }
+  | LEVEL88 { 88 }
+
 occurs_clause:
-  | OCCURS n = INTEGER_LITERAL TIMES idx = option(indexed_clause)
-    { (false, Some (n, idx)) }
+  | OCCURS n = occurs_bound TIMES idx = option(indexed_clause)
+    { if n < 0 then raise_semantic "PARSE-047" $startpos(n) $endpos(n)
+        "OCCURS count cannot be negative.";
+      (false, Some (n, idx), None) }
+  | OCCURS lo = occurs_bound TO hi = occurs_bound TIMES
+      dep = IDENTIFIER ON cnt = IDENTIFIER idx = option(indexed_clause)
+    { expect_keyword ~startpos:$startpos(dep) ~endpos:$endpos(dep)
+        "DEPENDING" dep;
+      check_occurs_range lo hi $startpos(lo) $endpos(hi);
+      (false, Some (hi, idx), Some (lo, cnt)) }
   (* QR route landing 2026-10-03: the locked dynamic occurrence form
      (LOCK:22, CBL-09) shares this single clause slot with the fixed
      form — two adjacent option slots would both begin with OCCURS and
@@ -1609,7 +1646,7 @@ occurs_clause:
      carried as "no fixed bound" — today's unbounded list walks. *)
   | OCCURS id = IDENTIFIER
     { expect_keyword ~startpos:$startpos(id) ~endpos:$endpos(id) "DYNAMIC" id;
-      (true, None) }
+      (true, None, None) }
 
 (* EP-CABOL M1: the TAG and OPTIONAL clauses are kept on the
    [data_description] with the tag's source span. On the script-info

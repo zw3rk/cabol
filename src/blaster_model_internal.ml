@@ -1442,28 +1442,9 @@ let entry_paragraph_is_unconditional_accept program =
        | _ -> false)
 
 let txinfo_occurs_bound program target =
-  let rec search_entries entries =
-    match entries with
-    | [] -> None
-    | entry :: rest ->
-        (match entry.node with
-         | DataDescription desc ->
-             let here =
-               match desc.field_index, desc.occurs with
-               | Some idx, Some (count, _) when idx = target -> Some count
-               | _ -> search_entries desc.subordinates
-             in
-             (match here with Some _ -> here | None -> search_entries rest)
-         | ConditionName _ -> search_entries rest)
-  in
-  let rec search_records = function
-    | [] -> None
-    | (_, _, entries) :: rest ->
-        (match search_entries entries with
-         | Some _ as found -> found
-         | None -> search_records rest)
-  in
-  search_records program.data.node.linkage_records
+  Cabol_common.Linkage_role.ledger_tables program
+  |> List.find_map (fun (t : Cabol_common.Linkage_role.ledger_table) ->
+    if t.field = target then Some t.maximum else None)
 
 let signatories_occurs_bound program =
   txinfo_occurs_bound program Cabol_common.Plutus_v3.TxInfo.signatories

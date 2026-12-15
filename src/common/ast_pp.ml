@@ -529,13 +529,17 @@ let rec show_data_description dd =
   let occurs_part =
     match dd.occurs with
     | None -> ""
-    | Some (n, dep) ->
-        let dep_part =
-          match dep with
+    | Some (hi, indexed_by) ->
+        let indexed_part =
+          match indexed_by with
           | None -> ""
-          | Some d -> Printf.sprintf " DEPENDING ON %s" d
+          | Some idx -> Printf.sprintf " INDEXED BY %s" idx
         in
-        Printf.sprintf " OCCURS %d TIMES%s" n dep_part
+        (match dd.occurs_depending with
+         | None -> Printf.sprintf " OCCURS %d TIMES%s" hi indexed_part
+         | Some (lo, cnt) ->
+             Printf.sprintf " OCCURS %d TO %d TIMES DEPENDING ON %s%s"
+               lo hi cnt indexed_part)
   in
   let field_index_part =
     match dd.field_index with

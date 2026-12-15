@@ -16314,7 +16314,7 @@ let test_generated_ctf07_theorem_destructures_records_in_all_goals _ =
   assert_contains lean
     "all_goals\n    cases inputRest <;>\n    simp at hValidContext8 hValidContext9 hSource2 hSource3Eq hSource4 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i inputData2 inputRest2\n        all_goals\n          cases inputRest2 <;>\n          simp at hValidContext8 hValidContext9 hSource2 hSource3Eq hSource4 ⊢\n          try contradiction\n      )";
   assert_contains lean
-    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext10 hValidContext11 hValidContext20 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
+    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext10 hValidContext11 hValidContext21 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
   assert_contains lean
     "all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩";
   assert_contains lean
@@ -16403,10 +16403,10 @@ let test_generated_bank00_theorem_projects_indexed_output_slots _ =
   assert_contains lean
     "CURRENT-REDEEMER DATA-FIELD 4 IS GREATER THAN 0";
   assert_contains lean
-    "have hValidContext18 :\n      cabolValidOutputs ctx :=";
+    "have hValidContext19 :\n      cabolValidOutputs ctx :=";
   (* No derived valid-context fact is cleared. *)
   assert_no_clear_of lean "hValidContext11";
-  assert_no_clear_of lean "hValidContext18";
+  assert_no_clear_of lean "hValidContext19";
   assert_contains lean
     "cases txInfoOutputs <;>";
   assert_contains lean
@@ -19467,7 +19467,7 @@ let test_generated_bounded_script_hash_counts _ =
   assert_contains lean
     "cabolHasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved";
   assert_contains lean
-    "(match ctx.scriptContextTxInfo.txInfoInputs with | [] => True | _ :: inputBoundRest2 =>";
+    "(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | _ :: inputBoundRest2 =>";
   assert_contains lean
     "(match inputBoundRest1 with | [] => True | _ :: _ => False)";
   assert_contains lean
@@ -19479,7 +19479,7 @@ let test_generated_bounded_script_hash_counts _ =
   assert_contains lean
     "cabolHasScriptAddress cabolScriptHash_pool_script outputData1";
   assert_contains lean
-    "(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | _ :: outputBoundRest3 =>";
+    "(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | _ :: outputBoundRest3 =>";
   assert_contains lean
     "(match outputBoundRest1 with | [] => True | _ :: _ => False)";
   assert_not_contains lean

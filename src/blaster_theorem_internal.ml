@@ -188,37 +188,33 @@ let transparent_singleton_txout_value_validity_guards ~program purpose =
       input_guards @ output_guards
   | Minting | Certifying | Rewarding | Voting | Proposing -> []
 
-let theorem_list_length_at_most_guard ~tail_prefix list_expr limit =
-  let rec loop remaining expr =
-    if remaining <= 0 then
-      Printf.sprintf "(match %s with | [] => True | _ :: _ => False)"
-        expr
-    else
-      let tail = Printf.sprintf "%s%d" tail_prefix remaining in
-      Printf.sprintf
-        "(match %s with | [] => True | _ :: %s => %s)"
-        expr
-        tail
-        (loop (remaining - 1) tail)
-  in
-  loop limit list_expr
-
+(* Match the compiler's physical table domain even without a request for
+   additional ledger validity assumptions. Keep the small spine visible to
+   structural projection tactics. Large tables use a compact length guard. *)
 let theorem_context_bound_guards program =
-  let guard tail_prefix list_expr = function
-    | Some limit ->
-        Some
-          (theorem_list_length_at_most_guard ~tail_prefix list_expr
-             limit)
-    | None -> None
+  let guard (t : Cabol_common.Linkage_role.ledger_table) =
+    let prefix, field = match t.field with
+      | 0 -> "input", "Inputs" | 1 -> "referenceInput", "ReferenceInputs"
+      | 2 -> "output", "Outputs" | 4 -> "mint", "Mint"
+      | 5 -> "cert", "TxCerts" | 6 -> "withdrawal", "Wdrl"
+      | 8 -> "signer", "Signatories" | 9 -> "redeemer", "Redeemers"
+      | 10 -> "datum", "Data" | 12 -> "voter", "Votes"
+      | 13 -> "proposal", "ProposalProcedures"
+      | _ -> invalid_arg "non-collection TxInfo field" in
+    let xs = "ctx.scriptContextTxInfo.txInfo" ^ field in
+    let rec loop n expr =
+      if n = t.maximum then
+        Printf.sprintf "(match %s with | [] => True | _ :: _ => False)" expr
+      else
+        let tail = Printf.sprintf "%sBoundRest%d" prefix (t.maximum - n) in
+        Printf.sprintf "(match %s with | [] => %s | _ :: %s => %s)"
+          expr (if n >= t.minimum then "True" else "False") tail (loop (n+1) tail)
+    in
+    if t.maximum <= 32 then loop 0 xs
+    else Printf.sprintf "(%d ≤ %s.length ∧ %s.length ≤ %d)"
+      t.minimum xs xs t.maximum
   in
-  [ guard "inputBoundRest" "ctx.scriptContextTxInfo.txInfoInputs"
-      (inputs_occurs_bound program);
-    guard "referenceInputBoundRest"
-      "ctx.scriptContextTxInfo.txInfoReferenceInputs"
-      (reference_inputs_occurs_bound program);
-    guard "outputBoundRest" "ctx.scriptContextTxInfo.txInfoOutputs"
-      (outputs_occurs_bound program) ]
-  |> List.filter_map (fun bound -> bound)
+  List.map guard (Cabol_common.Linkage_role.ledger_tables program)
 
 let theorem_field_guard_expr field =
   let accessor =
@@ -358,6 +354,7 @@ let valid_context_guards ~program theorem =
   in
   if not theorem.assume_valid_context then
     (purpose_guards
+     @ theorem_context_bound_guards program
      @ theorem_partial_op_precondition_guards ~program theorem)
     |> List.sort_uniq String.compare
   else
