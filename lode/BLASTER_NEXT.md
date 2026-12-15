@@ -1,6 +1,6 @@
 # Blaster completion plan
 
-**Plan date:** 2026-09-29
+**Updated** 2026-12-15
 
 **Applies to:** current integration HEAD and successors
 **Authoritative product state:** **0/24 product-closed**
@@ -16,34 +16,59 @@ available in Git history and in its linked dossiers under
 
 ## v0.3.0 repair pilot · 2026-12-15
 
-The campaign ledger at `lode/blaster/ledger.json` pins `b94e21f9f`. The pinned
-named-variable evaluator now includes the PV11 Value backport. All 22 Flat
-Value cases agreed with pluc, including malformed inputs and signed 128-bit
-boundaries. All 51 CEK differential witnesses and 479 theorem-generator
-tests passed. Generator identity and the corpus audit matched all 24 fixtures.
+**0/24 product proofs closed.** The ledger pins `832b4fed3` for future
+closure. All three new failure records identify the actual manifest revision
+`d687b6449`. No product or UniversalLift receipt was replaced. Bank-09 and
+Bank-10 retain reverse-only transport.
 
-The bounded manifest runner built `Prepared` and `Obligations` for all 17
-direct and 7 refinement projects at checked -O3. The replay used 20 plain,
-3 legacy-list and 1 legacy-list-data-only profiles. All 24 manifests and
-artifact sets matched the generated inputs. Only the three pilots attempted
-`Theorems`.
+### What the checks establish
 
-| Fixture | proof-run-v3 pilot | universallift-rebuild-v2 pilot |
+- The PV11 Value backport agreed with pluc on 22 cases. The 51 CEK witnesses
+  passed. At `96b98d6c0` three additional symbolic spine tests compare integer
+  and list Case reduction with the reference CEK on Data, pairs and constants.
+  The initial symbolic integer frames disappeared from the pilots. Recursive
+  list continuations still use the reference evaluator.
+- Lean refuted the old hypotheses with extra datum fields in vesting and
+  nft-sale and an extra redeemer field in bank. At `d687b6449` named record
+  hypotheses require the physical field count that the script decodes.
+  FILLER consumes a slot and REDEFINES shares one. The bounded manifest
+  replay built `Prepared` and `Obligations` for 17 direct and 7 refinement
+  projects at checked -O3 (20 plain, 3 legacy-list, 1 legacy-list-data-only).
+- With the exact datum, vesting still exposed a discrepancy. For deadline
+  10, an exclusive upper 11 ends at 10. The old model tested 10 < 11.
+  At `832b4fed3` the Lean model moves open lower bounds forward one
+  millisecond and open upper bounds back one. Closed bounds stay unchanged.
+  The corrected hypotheses exclude open 11 and the script rejects it.
+  Closed 11 and open 12 both succeed.
+- All 24 generated trees differed from `d687b6449` only in the interval
+  helpers in `Spec.lean`. All 72 Flat, UPLC and CBOR hex files matched the
+  pre-arity versions byte for byte. Generator tests passed 479/479, identity
+  and corpus checks passed 24/24, and the axiom policy passed all 70 modules.
+  The three pilots rebuilt both preparation targets, passed canonical and
+  extra-field controls, and checked open, closed, infinite and malformed
+  endpoints. From a built project, run
+  `"$REPO/scripts/run_lake_timeout.sh" 80 -- lake env lean "$REPO/test/blaster_prep_cek/IntervalBounds.lean"`
+  with `REPO` set to the checkout root.
+
+### Remaining proof diagnostics
+
+| Target | Bounded manifest at `d687b6449` | Direct Lake check at `832b4fed3` |
 | --- | --- | --- |
-| ctf-02-vesting | Theorems timeout, 1,000 s | Direct |
-| ctf-01-sell-nft | Theorems timeout, 1,000 s | Direct |
-| bank-01-deposit | Theorems timeout, 1,000 s | UniversalLift timeout, 600 s |
+| vesting | Timeout at 155 s | Timeout at 95 s |
+| nft-sale | `optimizeExpr: unexpected bound variable #0` at 228:4 | Same error at 228:4 |
+| bank | Timeout at 155 s | Timeout at 95 s |
+| bank UniversalLift | Deferred at 175 s after PinnedConversion | Timeout at 95 s |
 
-The concurrent pilots used shorter limits than the 3,600 s matrix caps.
-The three `proof-attempt-v1` records document inconclusive runs. No fresh
-product or lift receipt was sealed. Product closure remains **0/24**.
-Bank-09 and Bank-10 retain reverse-only transport.
+The nft-sale manifest result is the stamped retry after Nix path-info failed
+before stamping. Separate checks at `d687b6449` reproduced the optimizer
+error and timed out on vesting and bank at 150 s and UniversalLift at 180 s.
+The shorter direct checks are diagnostics only. No timeout establishes a
+solver result or identifies the failing phase.
 
-Next, isolate CTF-02 in a serial run. A sample caught Lean in
-`Blaster.Optimize.normOpaqueAndRecFun` during SMT translation. Inspect the
-remaining `cabolDataCaseState`, `cabolRunStepsDefault` and `cabolCaseStep`
-terms before attributing the timeout to the solver. Then retry the pilots
-at their matrix limits before expanding the theorem replay.
+Next, reduce the nft-sale optimizer error at the generated proof call and
+inspect binder scope across the residual list continuation and `unValueData`.
+Profile the remaining recursive CEK terms before retrying at matrix limits.
+Rebuild all rows at the pinned revision before claiming product coverage.
 
 ## Non-negotiable boundaries
 
