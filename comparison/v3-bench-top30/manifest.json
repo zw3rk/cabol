@@ -1,0 +1,163 @@
+{
+  "suite": "v3-bench-top30 Batch 1 (v0.4.0 Wave 1 Part 2)",
+  "description": "Five diverse permissive-licensed Plutus V3 contracts translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes.",
+  "source_of_ranking": "/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md section 5 (Top-30 blueprint) and study_data.json top30 picks; cached sources in /tmp/cabol-v04-w1/srcs/",
+  "contracts": [
+    {
+      "repo": "HarmonicLabs/pebble",
+      "commit_sha": "4843a173da3c08aa5cbe2d8324f803e95b06cbba",
+      "raw_url": "https://raw.githubusercontent.com/HarmonicLabs/pebble/4843a173da3c08aa5cbe2d8324f803e95b06cbba/examples/uplc-cape/src/two-party-escrow.pebble",
+      "file_path": "examples/uplc-cape/src/two-party-escrow.pebble",
+      "license": "Apache-2.0",
+      "category": "vesting-escrow",
+      "size_tier": "small",
+      "loc": 89,
+      "rank": 3,
+      "slug": "escrow3",
+      "upstream_language": "pebble",
+      "bytes": 5873,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none upstream (constants baked in the Pebble scenario: buyer 0xaa*28, seller 0xbb*28, script 0x31*28, price 75000000, deadline 1800000 ms); translations bake the same constants",
+        "datum": "Constr 0 [Constr state [], I depositTime]; state tag 0=Deposited, 1=Accepted, 2=Refunded",
+        "redeemer": "raw I: 0=Deposit, 1=Accept, 2=Refund",
+        "semantics": "Deposit: buyer signed, finite validity upper bound, outputs to script credential sum to exactly price. Accept: seller signed, state Deposited, outputs to seller sum to exactly price, no output to script. Refund: buyer signed, state Deposited, finite validity lower bound strictly past depositTime+deadline, outputs to buyer sum to exactly price, no output to script.",
+        "narrowing": "none; faithful translation of the cached upstream file (escrow3-pascard draft from the earlier run verified unchanged in behaviour)"
+      },
+      "source_loc_cached": {
+        "bytes": 5873,
+        "lines": 133
+      }
+    },
+    {
+      "repo": "cardano-foundation/cardano-ambassador-tool",
+      "commit_sha": "77297436704b93ba53887a0284203a4b264e64ad",
+      "raw_url": "https://raw.githubusercontent.com/cardano-foundation/cardano-ambassador-tool/77297436704b93ba53887a0284203a4b264e64ad/on-chain/validators/propose_intent/mint.ak",
+      "file_path": "on-chain/validators/propose_intent/mint.ak",
+      "license": "MIT",
+      "category": "tokens-cip113",
+      "size_tier": "small",
+      "loc": 95,
+      "rank": 20,
+      "slug": "propose20",
+      "upstream_language": "aiken",
+      "bytes": 3421,
+      "wire_abi": {
+        "purpose": "MINTING",
+        "script_parameters": "upstream validator parameter oracle_nft policy id is dropped in Batch 1; intent script (0x44*28), proposal policy (0x55*28) and intent token name (\"INTENT1\") are baked parameters instead (upstream reads the token name from the intent input and the proposal policy from the oracle-NFT datum)",
+        "datum": "none (minting policy); auxiliary datums (member/oracle/proposal) are not read by the translated arm",
+        "redeemer": "Constr 0 [] ApproveProposal (translated); Constr 1 [fundRequested,receiver,member,metadata] ProposeProject and Constr 2 [] RejectProposal decode but reject (Batch-1 scope)",
+        "semantics": "ApproveProposal: exactly one input at the intent script address carries the intent token under the own policy; the own policy burns exactly that token (-1, its only entry) and the proposal policy mints exactly it (+1, its only entry).",
+        "narrowing": "ApproveProposal arm only; ProposeProject/RejectProposal arms reject. Baked-parameter encoding as above (propose20-pascard draft from the earlier run kept, with its asset-name literal corrected to the ASCII form the PasCard surface decodes)"
+      },
+      "source_loc_cached": {
+        "bytes": 3421,
+        "lines": 103
+      }
+    },
+    {
+      "repo": "MeshJS/mesh",
+      "commit_sha": "1f362f89f563a9e796a809ab809169b1cc37747e",
+      "raw_url": "https://raw.githubusercontent.com/MeshJS/mesh/1f362f89f563a9e796a809ab809169b1cc37747e/packages/mesh-contract/src/plutus-nft/locked-value/validators/oracle.ak",
+      "file_path": "packages/mesh-contract/src/plutus-nft/locked-value/validators/oracle.ak",
+      "license": "Apache-2.0",
+      "category": "oracle",
+      "size_tier": "small",
+      "loc": 97,
+      "rank": 22,
+      "slug": "oracle22",
+      "upstream_language": "aiken",
+      "bytes": 3380,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "upstream derives the oracle NFT policy from the own input's value; translations bake oracle NFT policy 0x33*28 (empty token name) as a parameter instead (documented in every oracle22 source header)",
+        "datum": "Constr 0 [I count, I lovelacePrice, Address feeAddress]; Address = Constr 0 [Credential, StakeCred]",
+        "redeemer": "Constr 0 [] MintPlutusNFT (translated); Constr 1 [] StopOracle rejects (upstream arm commented out)",
+        "semantics": "MintPlutusNFT: own input carries the NFT; exactly one input at this script carries it; exactly one output at this script carries it holding lovelace > 0 with inline datum count+1 (price/fee unchanged); at least lovelacePrice paid to the fee address. The upstream flatten-length clean-value check is expressed as (quantity >= 1 and lovelace > 0).",
+        "narrowing": "MintPlutusNFT arm only (the only live upstream arm); NFT policy baked (oracle22-pascard draft from the earlier run verified unchanged)"
+      },
+      "source_loc_cached": {
+        "bytes": 3380,
+        "lines": 114
+      }
+    },
+    {
+      "repo": "Dyma-IO/dyma-contracts-cardano",
+      "commit_sha": "ec208494d31c60746dae7f10d8fbe0c884dbedb6",
+      "raw_url": "https://raw.githubusercontent.com/Dyma-IO/dyma-contracts-cardano/ec208494d31c60746dae7f10d8fbe0c884dbedb6/validators/campaign_policy.ak",
+      "file_path": "validators/campaign_policy.ak",
+      "license": "MIT",
+      "category": "staking-farming",
+      "size_tier": "small",
+      "loc": 85,
+      "rank": 19,
+      "slug": "campaign19",
+      "upstream_language": "aiken",
+      "bytes": 3591,
+      "wire_abi": {
+        "purpose": "MINTING",
+        "script_parameters": "upstream validator parameter registry_policy is dropped in Batch 1; state/shard token names for the batch campaign key are baked parameters: state token = 's' ++ key, shard token = 'h' ++ key with key = \"KEY1\" (\"sKEY1\" / \"hKEY1\"); the upstream prefix constants live in dyma/constants, not in the cached source",
+        "datum": "none read by the translated arm (the Create arm's StateDatum/registry checks are out of scope)",
+        "redeemer": "Constr 0 [] Delegate (translated); Constr 1 [] Create decodes but rejects (Batch-1 scope)",
+        "semantics": "Delegate: every mint entry under the own policy is the state token burned (quantity < 0) or the shard token (any quantity), and some input holds at least 1 state token under the own policy. Foreign-policy entries ignored; empty own mint vacuously accepts (upstream list.all semantics), encoded as vector C4.",
+        "narrowing": "Delegate arm only; Create arm (ticket signature verification, registry lookup, escrow holding output, validity-window bounds in external dyma/* modules) rejects. Token names baked per above."
+      },
+      "source_loc_cached": {
+        "bytes": 3591,
+        "lines": 94
+      }
+    },
+    {
+      "repo": "cardano-foundation/cardano-dev-skills",
+      "commit_sha": "93a7eb7d4bac9b14119187605ea42586e6b389c3",
+      "raw_url": "https://raw.githubusercontent.com/cardano-foundation/cardano-dev-skills/93a7eb7d4bac9b14119187605ea42586e6b389c3/docs/sources/cardano-use-case-templates/decentralized-identity/fullstack/DecentralizedIdentityValidator.scala",
+      "file_path": "docs/sources/cardano-use-case-templates/decentralized-identity/fullstack/DecentralizedIdentityValidator.scala",
+      "license": "Apache-2.0",
+      "category": "design-pattern",
+      "size_tier": "medium",
+      "loc": 278,
+      "rank": 12,
+      "slug": "identity12",
+      "upstream_language": "scalus",
+      "bytes": 17196,
+      "wire_abi": {
+        "purpose": "MINTING (translated arm); upstream is a dual mint+spend DataParameterizedValidator",
+        "script_parameters": "upstream SCRIPT-PARAMETERS value is the seed TxOutRef; translations bake it (0xaa*32, index 7) together with the policy (0x69*28, also the identity output script credential) and the identity token name (\"iID001\", the 'i' ++ uniqueId shape)",
+        "datum": "IdentityDatum on the identity output: Constr 0 [ownerPkh bytes28] (any owner; shape/round-trip checked)",
+        "redeemer": "Constr 0 [I seedIndex, I outIndex] CreateIdentity (translated; indices decoded and required non-negative, selection existential as below); Constr 1 [..] and all other upstream actions decode-or-fault but reject (Batch-1 scope)",
+        "semantics": "CreateIdentity (existential form of the indexed upstream checks): some spent input is exactly the seed TxOutRef; the own policy mints exactly one entry, the identity token with quantity 1; exactly one output at the script credential (policy) carries that token with an inline IdentityDatum. Upstream indexes the seed/output explicitly; the existential form binds the same witnesses without index parameters.",
+        "narrowing": "CreateIdentity mint arm only. Dropped arms: AddDelegate and PublishAttribute (derive delegation/attribute token names via blake2b_224 over concatenated bytes and read reference-input datums), Burn (mint-side), and all three spend actions (TransferOwnership/RevokeDelegate/RevokeAttribute). Full-validator translation is deferred to a later batch; the Batch-1 contract is the CreateIdentity arm with the baked-parameter encoding above."
+      },
+      "source_loc_cached": {
+        "bytes": 17196,
+        "lines": 385
+      }
+    }
+  ],
+  "substitutions": [
+    {
+      "from_rank": 17,
+      "to_rank": 22,
+      "reason": "DIA Oracle (#17) logic.ak verifies secp256k1 intent signatures and EIP-712 domain data (hard crypto without a faithful family translation); MeshJS locked-value oracle (#22) is a clean same-category (oracle) substitute whose live arm is committed logic."
+    },
+    {
+      "from_rank": 15,
+      "to_rank": 19,
+      "reason": "cardano-passkey-wallet (#15) implements P-256/WebAuthn passkey verification (EC math with no secp256r1 builtin); substituted with Dyma campaign_policy (#19, staking-farming) per the Batch-1 brief, preferring it over #24 (registry_mint delegates to external linked-list helpers collect_node_ios/validate_directory_* not present in the cached source) and #26 (app_deposit delegates to external cocktail/hydra_dex helpers including a Merkle account-balance increase not present in the cached source). #19's Delegate arm is self-contained given its baked constants."
+    },
+    {
+      "from_rank": 18,
+      "to_rank": null,
+      "reason": "Yano vesting (#18, pow-mining vesting-shaped) and danbaruka scheduled vesting (#23, vesting-escrow) drafts from the earlier run were dropped: escrow3 (#3) already covers vesting-escrow, and Batch 1 requires genuine category diversity across its five slots."
+    },
+    {
+      "from_rank": 14,
+      "to_rank": 12,
+      "reason": "#12 was inspected first per the brief: it is self-contained (Scalus stdlib only, helpers in-file) and its CreateIdentity arm needs no hashing, so #12 is retained (narrowed to that arm, documented per-contract) instead of substituting #14 (treasury lending, not cached) or #26."
+    }
+  ],
+  "notes": [
+    "The three earlier-run PasCard drafts (escrow3-pascard, oracle22-pascard, propose20-pascard) were kept and verified; one literal fix was needed (propose20 intent asset name must use the ASCII literal form 'INTENT1' on the PasCard surface).",
+    "Arm narrowing (propose20, campaign19, identity12) follows the earlier drafts' precedent for oracle22: each Batch-1 contract translates one live upstream arm faithfully and rejects the out-of-scope arms; the narrowing and baked-parameter encodings are recorded per contract above and in every source header."
+  ]
+}

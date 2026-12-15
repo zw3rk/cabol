@@ -1,0 +1,142 @@
+{ MeshJS oracle NFT (Top-30 #22, MeshJS/mesh locked-value oracle.ak).
+  Datum    Constr 0 [count : int, lovelacePrice : int, feeAddress : Address]
+  Redeemer Constr 0 (MintPlutusNFT) | Constr 1 (StopOracle)
+  MintPlutusNFT: exactly one input at this script carries the oracle
+  NFT (policy ORACLE_POLICY_PARAM, empty name); exactly one output at
+  this script carries it, holding lovelace and the NFT, with the
+  datum count incremented by one (price and fee address unchanged);
+  at least lovelacePrice lovelace is paid to the fee address.
+  StopOracle rejects (the upstream arm is commented out).
+  Batch-1 narrowing (documented in manifest.json): the NFT policy is
+  a baked parameter instead of the own-input derivation, and the
+  clean-value check is (qty >= 1 and lovelace > 0) instead of a
+  flatten-length count. }
+program OracleNft;
+uses PlutusV3;
+plutus v3;
+
+const
+  OraclePolicy: TPolicyId =
+    TPolicyId('33333333333333333333333333333333333333333333333333333333');
+
+type
+  TCredential = (
+    PubKey      [constr 0] (Hash : TPubKeyHash),
+    ScriptCred  [constr 1] (Hash : TScriptHash)
+  );
+
+  TStakeCred = (
+    SomeCred [constr 0] (Cred : TCredential),
+    NoCred   [constr 1]
+  );
+
+  TAddress = record [constr 0]
+    Payment : TCredential;
+    Stake   : TStakeCred;
+  end;
+
+  TOracleDatum = record [constr 0]
+    Count : Integer;
+    Price : Integer;
+    Fee   : TAddress;
+  end;
+
+  TOracleAction = (
+    MintPlutusNFT [constr 0],
+    StopOracle    [constr 1]
+  );
+
+function LovelacePaidToKey(const Tx: TTxInfo; const Who: TPubKeyHash): Integer;
+var
+  Out   : TTxOut;
+  Total : Integer;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      Total := Total + Out.Lovelace;
+  LovelacePaidToKey := Total
+end;
+
+function LovelacePaidToScript(const Tx: TTxInfo; const Who: TScriptHash): Integer;
+var
+  Out   : TTxOut;
+  Total : Integer;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.ScriptHash = SomeScript(Who) then
+      Total := Total + Out.Lovelace;
+  LovelacePaidToScript := Total
+end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend    : TSpendingScript;
+  Datum    : TOracleDatum;
+  Action   : TOracleAction;
+  OwnHash  : TScriptHash;
+  Inp      : Data;
+  Out      : TTxOut;
+  OwnFound : Integer;
+  InCount  : Integer;
+  OutCount : Integer;
+  ContOut  : TTxOut;
+  Expected : TOracleDatum;
+  FeePaid  : Integer;
+
+begin
+  Spend   := Ctx.ScriptInfo as TSpendingScript;
+  Datum   := Spend.Datum as TOracleDatum;
+  Action  := Ctx.Redeemer as TOracleAction;
+  OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  case Action of
+    StopOracle:
+      require(false);
+
+    MintPlutusNFT:
+      begin
+        OwnFound := 0;
+        InCount := 0;
+        for Inp in Ctx.TxInfo.Inputs do
+        begin
+          if Inp.OutRef = Spend.TxOutRef then
+          begin
+            OwnFound := 1;
+            require(AssetOf(Inp.Output.Value, OraclePolicy, '') >= 1)
+          end;
+          if (Inp.Output.ScriptHash = SomeScript(OwnHash))
+             and (AssetOf(Inp.Output.Value, OraclePolicy, '') >= 1) then
+            InCount := InCount + 1
+        end;
+        require(OwnFound = 1);
+        require(InCount = 1);
+
+        OutCount := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if (Out.ScriptHash = SomeScript(OwnHash))
+             and (AssetOf(Out.Value, OraclePolicy, '') >= 1) then
+          begin
+            OutCount := OutCount + 1;
+            ContOut := Out
+          end;
+        require(OutCount = 1);
+        require(ContOut.Lovelace > 0);
+        require(AssetOf(ContOut.Value, OraclePolicy, '') >= 1);
+
+        Expected := Datum;
+        Expected.Count := Datum.Count + 1;
+        require((ContOut.InlineDatum as TOracleDatum) = Expected);
+
+        FeePaid := 0;
+        case Datum.Fee.Payment of
+          PubKey(H): FeePaid := LovelacePaidToKey(Ctx.TxInfo, H);
+          ScriptCred(H): FeePaid := LovelacePaidToScript(Ctx.TxInfo, H)
+        end;
+        require(FeePaid >= Datum.Price);
+        accept
+      end
+  end
+end.

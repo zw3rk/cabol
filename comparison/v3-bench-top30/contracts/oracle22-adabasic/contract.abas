@@ -1,0 +1,107 @@
+' MeshJS oracle NFT (Top-30 #22, MeshJS/mesh locked-value oracle.ak).
+' Datum    Constr 0 [count : int, lovelacePrice : int, feeAddress : Address]
+' Redeemer Constr 0 (MintPlutusNFT) | Constr 1 (StopOracle)
+' MintPlutusNFT: exactly one input at this script carries the oracle
+' NFT (policy ORACLE_POLICY_PARAM, empty name); exactly one output at
+' this script carries it, holding lovelace and the NFT, with the
+' datum count incremented by one (price and fee address unchanged);
+' at least lovelacePrice lovelace is paid to the fee address.
+' StopOracle rejects (the upstream arm is commented out).
+CONTRACT OracleNft
+TARGET Cardano.PlutusV3
+
+CONST OraclePolicy AS PolicyId = PolicyId("33333333333333333333333333333333333333333333333333333333")
+CONST EmptyName AS AssetName = AssetName("")
+
+CHOICE Credential
+  CASE PubKey(Hash AS PaymentKeyHash)       CONSTR 0
+  CASE ScriptCred(Hash AS ScriptHash)       CONSTR 1
+END CHOICE
+
+CHOICE StakeCred
+  CASE SomeCred(Cred AS Credential) CONSTR 0
+  CASE NoCred                       CONSTR 1
+END CHOICE
+
+TYPE OracleAddress CONSTR 0
+  Payment AS Credential
+  Stake   AS StakeCred
+END TYPE
+
+TYPE OracleDatum CONSTR 0
+  Count AS Integer
+  Price AS Integer
+  Fee   AS OracleAddress
+END TYPE
+
+CHOICE OracleAction
+  CASE MintPlutusNFT CONSTR 0
+  CASE StopOracle    CONSTR 1
+END CHOICE
+
+FUNCTION LovelacePaidToKey(Outputs AS TxOutList, Who AS PaymentKeyHash) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH Out IN Outputs
+    IF OUTPUT_PAYS_PKH(Out, Who) THEN
+      Total = Total + Out.Lovelace
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+FUNCTION LovelacePaidToScript(Outputs AS TxOutList, Who AS ScriptHash) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH Out IN Outputs
+    IF OUTPUT_AT_SCRIPT(Out, Who) THEN
+      Total = Total + Out.Lovelace
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+VALIDATOR SpendOracle SPENDING CONTEXT Ctx
+  DIM Datum   AS OracleDatum  = Ctx.Datum
+  DIM Action  AS OracleAction = Ctx.Redeemer
+  DIM OwnHash AS ScriptHash   = Ctx.OwnScriptHash
+
+  SELECT CASE Action
+    CASE StopOracle
+      REJECT
+    CASE MintPlutusNFT
+      DIM OwnFound AS Integer = 0
+      DIM InCount  AS Integer = 0
+      FOR EACH Inp IN Ctx.Inputs
+        IF IN_REF(Inp) = Ctx.OwnRef THEN
+          OwnFound = 1
+          REQUIRE IN_ASSET(Inp, OraclePolicy, EmptyName) >= 1
+        END IF
+        IF IN_AT_SCRIPT(Inp, OwnHash) AND (IN_ASSET(Inp, OraclePolicy, EmptyName) >= 1) THEN
+          InCount = InCount + 1
+        END IF
+      NEXT Inp
+      REQUIRE OwnFound = 1
+      REQUIRE InCount = 1
+
+      DIM OutCount AS Integer = 0
+      DIM ContOk   AS Boolean = FALSE
+      DIM Expected AS OracleDatum = OracleDatum(Datum.Count + 1, Datum.Price, Datum.Fee)
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, OwnHash) AND (OUTPUT_ASSET(Out, OraclePolicy, EmptyName) >= 1) THEN
+          OutCount = OutCount + 1
+          ContOk = (Out.Lovelace > 0) AND (OUTPUT_INLINE_DATUM(Out, OracleDatum) = Expected)
+        END IF
+      NEXT Out
+      REQUIRE OutCount = 1 AND ContOk
+
+      DIM FeePaid AS Integer = 0
+      SELECT CASE Datum.Fee.Payment
+        CASE PubKey(H)
+          FeePaid = LovelacePaidToKey(Ctx.Outputs, H)
+        CASE ScriptCred(H)
+          FeePaid = LovelacePaidToScript(Ctx.Outputs, H)
+      END SELECT
+      REQUIRE FeePaid >= Datum.Price
+      ACCEPT
+  END SELECT
+END VALIDATOR
+END CONTRACT

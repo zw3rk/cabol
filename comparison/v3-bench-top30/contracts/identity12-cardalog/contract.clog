@@ -1,0 +1,50 @@
+% Decentralized identity mint (Top-30 #12,
+% cardano-foundation/cardano-dev-skills
+% DecentralizedIdentityValidator.scala), CreateIdentity arm only.
+% Batch-1 scope (documented in manifest.json): the remaining mint
+% actions (AddDelegate / PublishAttribute, which derive token
+% names with blake2b_224) and all spend actions reject; the
+% policy, the one-shot seed TxOutRef (the upstream SCRIPT-
+% PARAMETERS value) and the identity token name are baked
+% parameters; the redeemer indices are decoded but selection is
+% existential (some spent input is the seed; exactly one identity
+% output at the script credential).
+% CreateIdentity: some spent input is exactly the seed TxOutRef;
+% this policy mints exactly one entry, the identity token with
+% quantity 1; exactly one output at the script credential holds
+% that token with an inline IdentityDatum (any owner, round-trip
+% checked through its serialisation).
+:- module(identity12, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data identity_datum/1 = [
+     identity_datum(pkh) -> constr(0)
+   ].
+:- data identity_action/0 = [
+     create_identity(integer, integer) -> constr(0),
+     other_action(integer, integer)    -> constr(1)
+   ].
+
+:- mode(mint(in), semidet).
+mint(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    Policy = policy_id('69696969696969696969696969696969696969696969696969696969'),
+    decode_data(Redeemer, create_identity(SeedIndex, OutIndex)),
+    SeedIndex >= 0,
+    OutIndex >= 0,
+    count_all(I1, (tx_input(Tx, I1, In1),
+                   in_out_ref_txid(In1, tx_id('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')),
+                   in_out_ref_idx(In1, 7)), SeedCount),
+    SeedCount >= 1,
+    count_all(I2, (tx_mint(Tx, I2, P2, _T2, _Q2), P2 = Policy), 1),
+    sum_all(Q3, (tx_mint(Tx, _I3, P3, T3, Q3), P3 = Policy,
+                 T3 = asset_name('694944303031')), IdQty),
+    IdQty =:= 1,
+    count_all(I4, (tx_output(Tx, I4, Out4),
+                   out_script_hash(Out4, script_hash('69696969696969696969696969696969696969696969696969696969')),
+                   out_asset(Out4, Policy, asset_name('694944303031'), Q4),
+                   Q4 >= 1,
+                   out_inline_datum(Out4, Raw4),
+                   decode_data(Raw4, identity_datum(Owner4)),
+                   serialise_data(Raw4, S1),
+                   serialise_data(identity_datum(Owner4), S2),
+                   S1 = S2), 1).

@@ -1,0 +1,95 @@
+{ CIP-113 propose-intent mint (Top-30 #20,
+  cardano-ambassador-tool propose_intent/mint.ak), ApproveProposal arm.
+  Redeemer Constr 0 (ApproveProposal). Batch-1 scope (documented in
+  manifest.json): ProposeProject and RejectProposal arms reject; the
+  intent token name, intent script address and proposal policy are
+  baked parameters (upstream reads the name from the intent input and
+  the proposal policy from the oracle-NFT datum).
+  ApproveProposal: exactly one input at the intent script address
+  carries the intent token under this policy; this policy burns
+  exactly that token (-1, the only entry under the policy) and the
+  proposal policy mints exactly it (+1, its only entry). }
+program ProposeIntent;
+uses PlutusV3;
+plutus v3;
+
+const
+  IntentScript: TScriptHash =
+    TScriptHash('44444444444444444444444444444444444444444444444444444444');
+  ProposalPolicy: TPolicyId =
+    TPolicyId('55555555555555555555555555555555555555555555555555555555');
+  IntentName: TAssetName = TAssetName('INTENT1');
+
+type
+  TAction = (
+    ApproveProposal [constr 0],
+    ProposeProject  [constr 1],
+    RejectProposal  [constr 2]
+  );
+
+  TMint = record
+    Policy   : TPolicyId;
+    Token    : TAssetName;
+    Quantity : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Mnt       : TMintingScript;
+  Action    : TAction;
+  Entry     : TMint;
+  Inp       : Data;
+  InCount   : Integer;
+  OwnCount  : Integer;
+  OwnQty    : Integer;
+  PropCount : Integer;
+  PropQty   : Integer;
+
+begin
+  Mnt    := Ctx.ScriptInfo as TMintingScript;
+  Action := Ctx.Redeemer as TAction;
+
+  case Action of
+    ApproveProposal:
+      begin
+        InCount := 0;
+        for Inp in Ctx.TxInfo.Inputs do
+          if (Inp.Output.ScriptHash = SomeScript(IntentScript))
+             and (AssetOf(Inp.Output.Value, Mnt.Policy, IntentName) >= 1) then
+            InCount := InCount + 1;
+        require(InCount = 1);
+
+        OwnCount := 0;
+        OwnQty := 0;
+        PropCount := 0;
+        PropQty := 0;
+        for Entry in Ctx.TxInfo.Mint do
+        begin
+          if Entry.Policy = Mnt.Policy then
+          begin
+            OwnCount := OwnCount + 1;
+            if Entry.Token = IntentName then
+              OwnQty := Entry.Quantity
+          end;
+          if Entry.Policy = ProposalPolicy then
+          begin
+            PropCount := PropCount + 1;
+            if Entry.Token = IntentName then
+              PropQty := Entry.Quantity
+          end
+        end;
+        require(OwnCount = 1);
+        require(OwnQty = -1);
+        require(PropCount = 1);
+        require(PropQty = 1);
+        accept
+      end;
+
+    ProposeProject:
+      require(false);
+
+    RejectProposal:
+      require(false)
+  end
+end.

@@ -1,0 +1,79 @@
+' Decentralized identity mint (Top-30 #12,
+' cardano-foundation/cardano-dev-skills
+' DecentralizedIdentityValidator.scala), CreateIdentity arm only.
+' Batch-1 scope (documented in manifest.json): the remaining mint
+' actions (AddDelegate / PublishAttribute, which derive token
+' names with blake2b_224) and all spend actions reject; the
+' policy, the one-shot seed TxOutRef (the upstream SCRIPT-
+' PARAMETERS value) and the identity token name are baked
+' parameters; the redeemer indices are decoded but selection is
+' existential (some spent input is the seed; exactly one identity
+' output at the script credential).
+' CreateIdentity: some spent input is exactly the seed TxOutRef;
+' this policy mints exactly one entry, the identity token with
+' quantity 1; exactly one output at the script credential holds
+' that token with an inline IdentityDatum (any owner).
+CONTRACT CreateIdentity
+TARGET Cardano.PlutusV3
+
+CONST IdentityPolicy AS PolicyId = PolicyId("69696969696969696969696969696969696969696969696969696969")
+CONST IdentityScript AS ScriptHash = ScriptHash("69696969696969696969696969696969696969696969696969696969")
+CONST IdentityName AS AssetName = AssetName("694944303031")
+CONST SeedTx AS TxId = TxId("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+
+TYPE IdentityDatum CONSTR 0
+  Owner AS PaymentKeyHash
+END TYPE
+
+TYPE CreateIdentityAction CONSTR 0
+  SeedIndex AS Integer
+  OutIndex  AS Integer
+END TYPE
+
+VALIDATOR MintIdentity MINTING CONTEXT Ctx
+  DIM Policy AS PolicyId            = Ctx.Subject
+  DIM Action AS CreateIdentityAction = Ctx.Redeemer
+
+  REQUIRE Policy = IdentityPolicy
+  REQUIRE Action.SeedIndex >= 0
+  REQUIRE Action.OutIndex >= 0
+
+  DIM SeedFound AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_TXID(Inp) = SeedTx THEN
+      IF IN_INDEX(Inp) = 7 THEN
+        SeedFound = 1
+      END IF
+    END IF
+  NEXT Inp
+  REQUIRE SeedFound = 1
+
+  DIM OwnCount AS Integer = 0
+  DIM Matched  AS Integer = 0
+  FOR EACH M IN Ctx.Mint
+    DIM Entry AS MintEntry = M
+    IF Entry.Policy = Policy THEN
+      OwnCount = OwnCount + 1
+      IF (Entry.Token = IdentityName) AND (Entry.Quantity = 1) THEN
+        Matched = Matched + 1
+      END IF
+    END IF
+  NEXT M
+  REQUIRE OwnCount = 1
+  REQUIRE Matched = 1
+
+  DIM IdCount AS Integer = 0
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(Out, IdentityScript) THEN
+      IF OUTPUT_ASSET(Out, IdentityPolicy, IdentityName) >= 1 THEN
+        DIM D AS IdentityDatum = OUTPUT_INLINE_DATUM(Out, IdentityDatum)
+        IF SERIALISE_DATA(OUTPUT_INLINE_DATUM(Out, IdentityDatum)) = SERIALISE_DATA(IdentityDatum(D.Owner)) THEN
+          IdCount = IdCount + 1
+        END IF
+      END IF
+    END IF
+  NEXT Out
+  REQUIRE IdCount = 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

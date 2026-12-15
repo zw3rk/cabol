@@ -1,0 +1,81 @@
+' Two-party escrow (Top-30 #3, HarmonicLabs/pebble two-party-escrow).
+' Datum    Constr 0 [Constr state [], depositTime : int]
+'          state tag 0 = Deposited, 1 = Accepted, 2 = Refunded
+' Redeemer raw int: 0 = Deposit, 1 = Accept, 2 = Refund.
+' Deposit: buyer signed; validity upper bound finite; outputs to the
+'          escrow script sum to exactly PRICE.
+' Accept : seller signed; state is Deposited; outputs to the seller
+'          key sum to exactly PRICE and no output pays the script.
+' Refund : buyer signed; state is Deposited; validity lower bound
+'          finite and strictly past depositTime + DEADLINE; outputs
+'          to the buyer key sum to exactly PRICE, none to the script.
+CONTRACT TwoPartyEscrow
+TARGET Cardano.PlutusV3
+
+CONST BuyerPkh AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+CONST SellerPkh AS PaymentKeyHash = PaymentKeyHash("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+CONST ScriptConst AS ScriptHash = ScriptHash("31313131313131313131313131313131313131313131313131313131")
+CONST Price AS Integer = 75000000
+CONST DeadlineMs AS Integer = 1800000
+CONST FarFuture AS Integer = 9223372036854775807
+
+CHOICE EscrowState
+  CASE Deposited CONSTR 0
+  CASE Accepted  CONSTR 1
+  CASE Refunded  CONSTR 2
+END CHOICE
+
+TYPE EscrowDatum CONSTR 0
+  State       AS EscrowState
+  DepositTime AS Integer
+END TYPE
+
+FUNCTION PaidToScript(Outputs AS TxOutList) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH Out IN Outputs
+    IF OUTPUT_AT_SCRIPT(Out, ScriptConst) THEN
+      Total = Total + Out.Lovelace
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+FUNCTION PaidClean(Outputs AS TxOutList, Who AS PaymentKeyHash) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH Out IN Outputs
+    IF OUTPUT_AT_SCRIPT(Out, ScriptConst) THEN
+      REQUIRE 1 = 0
+    END IF
+    IF OUTPUT_PAYS_PKH(Out, Who) THEN
+      Total = Total + Out.Lovelace
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+VALIDATOR SpendEscrow SPENDING CONTEXT Ctx
+  DIM Datum    AS EscrowDatum = Ctx.Datum
+  DIM Redeemer AS Integer     = Ctx.Redeemer
+
+  SELECT CASE Redeemer
+    CASE 0
+      REQUIRE BuyerPkh IN Ctx.Signers
+      REQUIRE VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, FarFuture)
+      REQUIRE PaidToScript(Ctx.Outputs) = Price
+      ACCEPT
+    CASE 1
+      REQUIRE SellerPkh IN Ctx.Signers
+      REQUIRE Datum.State = Deposited
+      REQUIRE PaidClean(Ctx.Outputs, SellerPkh) = Price
+      ACCEPT
+    CASE 2
+      REQUIRE BuyerPkh IN Ctx.Signers
+      REQUIRE Datum.State = Deposited
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Datum.DepositTime + DeadlineMs)
+      REQUIRE PaidClean(Ctx.Outputs, BuyerPkh) = Price
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

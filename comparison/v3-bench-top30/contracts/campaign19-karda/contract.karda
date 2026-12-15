@@ -1,0 +1,36 @@
+/ Dyma campaign mint policy (Top-30 #19,
+/ Dyma-IO/dyma-contracts-cardano validators/campaign_policy.ak),
+/ Delegate arm only. Batch-1 scope (documented in manifest.json):
+/ the Create arm (ticket signature, registry, escrow holding) is
+/ out of scope and rejects; the state/shard token names for the
+/ batch campaign key are baked parameters
+/ (state token = 's' ++ key, shard token = 'h' ++ key with
+/ key = "KEY1", so the names are "sKEY1" / "hKEY1").
+/ Delegate: every entry minted under this policy is the state
+/ token burned (quantity < 0) or the shard token (any quantity),
+/ and some input holds at least 1 state token under this policy.
+/ Foreign-policy entries are ignored; no entry under this policy
+/ vacuously accepts (upstream list.all semantics).
+imports:`PlutusV3;
+
+Action: PlutusV3.variant[`Delegate`Create ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()])];
+
+stateName: 0x734b455931;
+shardName: 0x684b455931;
+
+mintLogic: {[tx;r;own]
+  $[r.tag ~ `Delegate;
+    [ ownCount: +/ tx.mint.pol = own;
+      stateQty: +/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = stateName);
+      shardQty: +/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = shardName);
+      pState: $[stateQty = 0; 0; 1];
+      pShard: $[shardQty = 0; 0; 1];
+      held: (+/ (tx.in.asset . (own;stateName))) >= 1;
+      (ownCount = pState + pShard) & (stateQty <= 0) & ((ownCount = 0) | held) ];
+    0b]
+ };
+
+validator: PlutusV3.minting[Action; mintLogic];
+PlutusV3.export[`validator; validator];

@@ -1,0 +1,66 @@
+' Dyma campaign mint policy (Top-30 #19,
+' Dyma-IO/dyma-contracts-cardano validators/campaign_policy.ak),
+' Delegate arm only. Batch-1 scope (documented in manifest.json):
+' the Create arm (ticket signature, registry, escrow holding) is
+' out of scope and rejects; the state/shard token names for the
+' batch campaign key are baked parameters
+' (state token = 's' ++ key, shard token = 'h' ++ key with
+' key = "KEY1", so the names are "sKEY1" / "hKEY1").
+' Delegate: every entry minted under this policy is the state
+' token burned (quantity < 0) or the shard token (any quantity),
+' and some input holds at least 1 state token under this policy.
+' Foreign-policy entries are ignored; no entry under this policy
+' vacuously accepts (upstream list.all semantics).
+CONTRACT CampaignPolicy
+TARGET Cardano.PlutusV3
+
+CONST StateName AS AssetName = AssetName("734b455931")
+CONST ShardName AS AssetName = AssetName("684b455931")
+
+CHOICE CampaignAction
+  CASE Delegate CONSTR 0
+  CASE Create   CONSTR 1
+END CHOICE
+
+VALIDATOR MintCampaign MINTING CONTEXT Ctx
+  DIM Policy AS PolicyId       = Ctx.Subject
+  DIM Action AS CampaignAction = Ctx.Redeemer
+
+  SELECT CASE Action
+    CASE Create
+      REJECT
+    CASE Delegate
+      DIM OwnCount  AS Integer = 0
+      DIM Present   AS Integer = 0
+      DIM StateQty  AS Integer = 0
+      DIM StateHeld AS Integer = 0
+
+      FOR EACH M IN Ctx.Mint
+        DIM Entry AS MintEntry = M
+        IF Entry.Policy = Policy THEN
+          OwnCount = OwnCount + 1
+          IF Entry.Token = StateName THEN
+            StateQty = Entry.Quantity
+            Present = Present + 1
+          END IF
+          IF Entry.Token = ShardName THEN
+            Present = Present + 1
+          END IF
+        END IF
+      NEXT M
+
+      FOR EACH Inp IN Ctx.Inputs
+        IF IN_ASSET(Inp, Policy, StateName) >= 1 THEN
+          StateHeld = 1
+        END IF
+      NEXT Inp
+
+      REQUIRE OwnCount = Present
+      REQUIRE StateQty <= 0
+      IF OwnCount > 0 THEN
+        REQUIRE StateHeld = 1
+      END IF
+      ACCEPT
+  END SELECT
+END VALIDATOR
+END CONTRACT

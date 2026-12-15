@@ -1,0 +1,73 @@
+% MeshJS oracle NFT (Top-30 #22, MeshJS/mesh locked-value oracle.ak).
+% Datum Constr 0 [count : int, lovelacePrice : int, feeAddress : Address]
+% Redeemer Constr 0 (MintPlutusNFT) | Constr 1 (StopOracle)
+% MintPlutusNFT: exactly one input at this script carries the oracle
+% NFT (policy 0x33*28, empty name); exactly one output at this
+% script carries it, holding lovelace and the NFT, with the datum
+% count incremented by one (price and fee address unchanged);
+% at least lovelacePrice lovelace is paid to the fee address.
+% StopOracle rejects (the upstream arm is commented out; no clause).
+:- module(oracle22, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data credential/0 = [
+     pub_key(pkh)        -> constr(0),
+     script_cred(script_hash) -> constr(1)
+   ].
+:- data stake_cred/0 = [
+     some_cred(credential) -> constr(0),
+     no_cred               -> constr(1)
+   ].
+:- data oracle_address/2 = [
+     oracle_address(credential, stake_cred) -> constr(0)
+   ].
+:- data oracle_datum/3 = [
+     oracle_datum(integer, integer, oracle_address) -> constr(0)
+   ].
+:- data oracle_action/0 = [
+     mint_plutus_nft -> constr(0),
+     stop_oracle     -> constr(1)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, OwnHash),
+    own_out_ref(Tx, OwnRef, OwnRefData),
+    oracle_arm(Tx, OwnRefData, OwnHash, Datum, Action).
+
+oracle_arm(Tx, OwnRefData, OwnHash, oracle_datum(Count, Price, Fee), mint_plutus_nft) :-
+    tx_input(Tx, _OwnIdx, OwnIn),
+    in_out_ref(OwnIn, OwnRefData),
+    in_output(OwnIn, OwnOut),
+    out_asset(OwnOut, policy_id('33333333333333333333333333333333333333333333333333333333'), asset_name(''), OwnQty),
+    OwnQty >= 1,
+    count_all(I1, (tx_input(Tx, I1, In1), in_output(In1, Out1),
+                   out_script_hash(Out1, OwnHash),
+                   out_asset(Out1, policy_id('33333333333333333333333333333333333333333333333333333333'), asset_name(''), Q1),
+                   Q1 >= 1), 1),
+    count_all(I2, (tx_output(Tx, I2, Out2),
+                   out_script_hash(Out2, OwnHash),
+                   out_asset(Out2, policy_id('33333333333333333333333333333333333333333333333333333333'), asset_name(''), Q2),
+                   Q2 >= 1), 1),
+    tx_output(Tx, _ContIdx, ContOut),
+    out_script_hash(ContOut, OwnHash),
+    out_asset(ContOut, policy_id('33333333333333333333333333333333333333333333333333333333'), asset_name(''), ContQty),
+    ContQty >= 1,
+    out_lovelace(ContOut, ContAda),
+    ContAda > 0,
+    out_inline_datum(ContOut, NextRaw),
+    decode_data(NextRaw, NextDatum),
+    NextCount is Count + 1,
+    NextDatum = oracle_datum(NextCount, Price, Fee),
+    fee_paid_to(Tx, Fee, FeePaid),
+    FeePaid >= Price.
+
+fee_paid_to(Tx, oracle_address(Cred, _Stake), Total) :-
+    cred_paid(Tx, Cred, Total).
+
+cred_paid(Tx, pub_key(H), Total) :-
+    sum_all(Ada, (tx_output(Tx, _Idx, Out), out_pkh(Out, H), out_lovelace(Out, Ada)), Total).
+cred_paid(Tx, script_cred(H), Total) :-
+    sum_all(Ada, (tx_output(Tx, _Idx, Out), out_script_hash(Out, H), out_lovelace(Out, Ada)), Total).

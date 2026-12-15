@@ -1,0 +1,50 @@
+/ Two-party escrow (Top-30 #3, HarmonicLabs/pebble two-party-escrow).
+/ Datum    Constr 0 [Constr state [], depositTime : int]
+/          state tag 0 = Deposited, 1 = Accepted, 2 = Refunded
+/ Redeemer raw int: 0 = Deposit, 1 = Accept, 2 = Refund.
+/ Deposit: buyer signed; validity upper bound finite; outputs to the
+/          escrow script sum to exactly PRICE.
+/ Accept : seller signed; state is Deposited; outputs to the seller
+/          key sum to exactly PRICE and no output pays the script.
+/ Refund : buyer signed; state is Deposited; validity lower bound
+/          finite and strictly past depositTime + DEADLINE; outputs
+/          to the buyer key sum to exactly PRICE, none to the script.
+imports:`PlutusV3;
+
+EscrowState: PlutusV3.variant[`Deposited`Accepted`Refunded ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()];
+          PlutusV3.constr[2; ()!()])];
+Datum:  PlutusV3.constr[0; `state`time ! (EscrowState;`int)];
+
+buyerPkh: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
+sellerPkh: 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+scriptConst: 0x31313131313131313131313131313131313131313131313131313131;
+price: 75000000;
+deadlineMs: 1800000;
+farFuture: 9223372036854775807;
+
+hasSig:  {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidAda: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+paidScript: {[tx] +/ tx.out.lovelace * tx.out.script = scriptConst};
+scriptOuts: {[tx] # & tx.out.script = scriptConst};
+
+escrowLogic: {[tx;d;r;own]
+  $[r = 0;
+    hasSig[tx;buyerPkh] & (tx.valid.before <= farFuture) & (paidScript[tx] = price);
+    $[r = 1;
+      $[d.state.tag ~ `Deposited;
+        hasSig[tx;sellerPkh] & (paidAda[tx;sellerPkh] = price) & (0 = scriptOuts[tx]);
+        0b];
+      $[r = 2;
+        $[d.state.tag ~ `Deposited;
+          [ dl: d.time + deadlineMs;
+            hasSig[tx;buyerPkh] & (tx.valid.from > dl)
+              & (paidAda[tx;buyerPkh] = price) & (0 = scriptOuts[tx]) ];
+          0b];
+        0b]]]
+ }
+;
+
+validator: PlutusV3.spending[Datum; `int; escrowLogic];
+PlutusV3.export[`validator; validator];

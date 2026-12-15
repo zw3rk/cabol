@@ -1,0 +1,41 @@
+% Dyma campaign mint policy (Top-30 #19,
+% Dyma-IO/dyma-contracts-cardano validators/campaign_policy.ak),
+% Delegate arm only. Batch-1 scope (documented in manifest.json):
+% the Create arm (ticket signature, registry, escrow holding) is
+% out of scope and rejects; the state/shard token names for the
+% batch campaign key are baked parameters
+% (state token = 's' ++ key, shard token = 'h' ++ key with
+% key = "KEY1", so the names are "sKEY1" / "hKEY1").
+% Delegate: every entry minted under this policy is the state
+% token burned (quantity < 0) or the shard token (any quantity),
+% and some input holds at least 1 state token under this policy.
+% Foreign-policy entries are ignored; no entry under this policy
+% vacuously accepts (upstream list.all semantics).
+:- module(campaign19, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data campaign_action/0 = [
+     delegate -> constr(0),
+     create   -> constr(1)
+   ].
+
+:- mode(mint(in), semidet).
+mint(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, delegate),
+    count_all(I1, (tx_mint(Tx, I1, P1, _T1, _Q1), P1 = Policy), OwnCount),
+    sum_all(Q2, (tx_mint(Tx, _I2, P2, T2, Q2), P2 = Policy,
+                 T2 = asset_name('734b455931')), StateQty),
+    sum_all(Q3, (tx_mint(Tx, _I3, P3, T3, Q3), P3 = Policy,
+                 T3 = asset_name('684b455931')), ShardPresent),
+    StateQty =< 0,
+    count_all(I4, (tx_mint(Tx, I4, P4, T4, _Q4), P4 = Policy,
+                   \+ (T4 = asset_name('734b455931')),
+                   \+ (T4 = asset_name('684b455931'))), 0),
+    state_held_or_vacuous(Tx, Policy, OwnCount).
+
+state_held_or_vacuous(_Tx, _Policy, 0).
+state_held_or_vacuous(Tx, Policy, OwnCount) :-
+    OwnCount > 0,
+    sum_all(Q, (tx_input(Tx, _I, In), in_output(In, Out),
+                out_asset(Out, Policy, asset_name('734b455931'), Q)), Held),
+    Held >= 1.

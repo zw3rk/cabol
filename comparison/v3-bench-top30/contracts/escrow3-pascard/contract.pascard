@@ -1,0 +1,104 @@
+{ Two-party escrow (Top-30 #3, HarmonicLabs/pebble two-party-escrow).
+  Datum    Constr 0 [Constr state [], depositTime : int]
+           state tag 0 = Deposited, 1 = Accepted, 2 = Refunded
+  Redeemer raw int: 0 = Deposit, 1 = Accept, 2 = Refund.
+  Deposit: buyer signed; validity upper bound finite; outputs to the
+           escrow script sum to exactly PRICE.
+  Accept : seller signed; state is Deposited; outputs to the seller
+           key sum to exactly PRICE and no output pays the script.
+  Refund : buyer signed; state is Deposited; validity lower bound
+           finite and strictly past depositTime + DEADLINE; outputs
+           to the buyer key sum to exactly PRICE, none to the script.
+  Constants are the scenario's dummy hashes at ledger widths (28 B). }
+program TwoPartyEscrow;
+uses PlutusV3;
+plutus v3;
+
+const
+  BuyerPkh: TPubKeyHash =
+    TPubKeyHash('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  SellerPkh: TPubKeyHash =
+    TPubKeyHash('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  ScriptConst: TScriptHash =
+    TScriptHash('31313131313131313131313131313131313131313131313131313131');
+  Price: Integer = 75000000;
+  DeadlineMs: Integer = 1800000;
+  FarFuture: Integer = 9223372036854775807;
+
+type
+  TEscrowState = (
+    Deposited [constr 0],
+    Accepted  [constr 1],
+    Refunded  [constr 2]
+  );
+
+  TEscrowDatum = record [constr 0]
+    State       : TEscrowState;
+    DepositTime : Integer;
+  end;
+
+function PaidToScript(const Tx: TTxInfo): Integer;
+var
+  Out   : TTxOut;
+  Total : Integer;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.ScriptHash = SomeScript(ScriptConst) then
+      Total := Total + Out.Lovelace;
+  PaidToScript := Total
+end;
+
+function PaidClean(const Tx: TTxInfo; const Who: TPubKeyHash): Integer;
+var
+  Out   : TTxOut;
+  Total : Integer;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+  begin
+    if Out.ScriptHash = SomeScript(ScriptConst) then
+      require(false);
+    if Out.PaymentKey = SomeKey(Who) then
+      Total := Total + Out.Lovelace
+  end;
+  PaidClean := Total
+end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend    : TSpendingScript;
+  Datum    : TEscrowDatum;
+  Redeemer : Integer;
+
+begin
+  Spend    := Ctx.ScriptInfo as TSpendingScript;
+  Datum    := Spend.Datum as TEscrowDatum;
+  Redeemer := Ctx.Redeemer as Integer;
+
+  if Redeemer = 0 then
+  begin
+    require(SignedBy(Ctx.TxInfo, BuyerPkh));
+    require(EndsAtOrBefore(Ctx.TxInfo.Validity, FarFuture));
+    require(PaidToScript(Ctx.TxInfo) = Price);
+    accept
+  end
+  else if Redeemer = 1 then
+  begin
+    require(SignedBy(Ctx.TxInfo, SellerPkh));
+    require(Datum.State = Deposited);
+    require(PaidClean(Ctx.TxInfo, SellerPkh) = Price);
+    accept
+  end
+  else if Redeemer = 2 then
+  begin
+    require(SignedBy(Ctx.TxInfo, BuyerPkh));
+    require(Datum.State = Deposited);
+    require(StartsAfter(Ctx.TxInfo.Validity, Datum.DepositTime + DeadlineMs));
+    require(PaidClean(Ctx.TxInfo, BuyerPkh) = Price);
+    accept
+  end
+  else
+    require(false)
+end.

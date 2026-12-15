@@ -1,0 +1,35 @@
+/ CIP-113 propose-intent mint (Top-30 #20,
+/ cardano-ambassador-tool propose_intent/mint.ak), ApproveProposal arm.
+/ Redeemer Constr 0 (ApproveProposal). Batch-1 scope (documented in
+/ manifest.json): ProposeProject and RejectProposal arms reject; the
+/ intent token name, intent script address and proposal policy are
+/ baked parameters (upstream reads the name from the intent input and
+/ the proposal policy from the oracle-NFT datum).
+/ ApproveProposal: exactly one input at the intent script address
+/ carries the intent token under this policy; this policy burns
+/ exactly that token (-1, the only entry under the policy) and the
+/ proposal policy mints exactly it (+1, its only entry).
+imports:`PlutusV3;
+
+Action: PlutusV3.variant[`ApproveProposal`ProposeProject`RejectProposal ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; `a`b`c`dd ! (`int;`bytes28;`bytes28;`int)];
+          PlutusV3.constr[2; ()!()])];
+
+intentScript: 0x44444444444444444444444444444444444444444444444444444444;
+proposalPolicy: 0x55555555555555555555555555555555555555555555555555555555;
+intentName: 0x494e54454e5431;
+
+mintLogic: {[tx;r;own]
+  $[r.tag ~ `ApproveProposal;
+    [ inCount: +/ (tx.in.script = intentScript) * ((tx.in.asset . (own;intentName)) >= 1);
+      ownCount: +/ tx.mint.pol = own;
+      ownQty: +/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = intentName);
+      propCount: +/ tx.mint.pol = proposalPolicy;
+      propQty: +/ tx.mint.qty * (tx.mint.pol = proposalPolicy) * (tx.mint.tok = intentName);
+      (inCount = 1) & (ownCount = 1) & (ownQty = -1) & (propCount = 1) & (propQty = 1) ];
+    0b]
+ };
+
+validator: PlutusV3.minting[Action; mintLogic];
+PlutusV3.export[`validator; validator];

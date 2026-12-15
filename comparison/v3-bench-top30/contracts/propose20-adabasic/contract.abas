@@ -1,0 +1,69 @@
+' CIP-113 propose-intent mint (Top-30 #20,
+' cardano-ambassador-tool propose_intent/mint.ak), ApproveProposal arm.
+' Redeemer Constr 0 (ApproveProposal). Batch-1 scope (documented in
+' manifest.json): ProposeProject and RejectProposal arms reject; the
+' intent token name, intent script address and proposal policy are
+' baked parameters (upstream reads the name from the intent input and
+' the proposal policy from the oracle-NFT datum).
+' ApproveProposal: exactly one input at the intent script address
+' carries the intent token under this policy; this policy burns
+' exactly that token (-1, the only entry under the policy) and the
+' proposal policy mints exactly it (+1, its only entry).
+CONTRACT ProposeIntent
+TARGET Cardano.PlutusV3
+
+CONST IntentScript AS ScriptHash = ScriptHash("44444444444444444444444444444444444444444444444444444444")
+CONST ProposalPolicy AS PolicyId = PolicyId("55555555555555555555555555555555555555555555555555555555")
+CONST IntentName AS AssetName = AssetName("494e54454e5431")
+
+CHOICE ProposeAction
+  CASE ApproveProposal CONSTR 0
+  CASE ProposeProject  CONSTR 1
+  CASE RejectProposal  CONSTR 2
+END CHOICE
+
+VALIDATOR MintPropose MINTING CONTEXT Ctx
+  DIM Policy AS PolicyId      = Ctx.Subject
+  DIM Action AS ProposeAction = Ctx.Redeemer
+
+  SELECT CASE Action
+    CASE ProposeProject
+      REJECT
+    CASE RejectProposal
+      REJECT
+    CASE ApproveProposal
+      DIM InCount AS Integer = 0
+      FOR EACH Inp IN Ctx.Inputs
+        IF IN_AT_SCRIPT(Inp, IntentScript) AND (IN_ASSET(Inp, Policy, IntentName) >= 1) THEN
+          InCount = InCount + 1
+        END IF
+      NEXT Inp
+      REQUIRE InCount = 1
+
+      DIM OwnCount  AS Integer = 0
+      DIM OwnQty    AS Integer = 0
+      DIM PropCount AS Integer = 0
+      DIM PropQty   AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        DIM Entry AS MintEntry = M
+        IF Entry.Policy = Policy THEN
+          OwnCount = OwnCount + 1
+          IF Entry.Token = IntentName THEN
+            OwnQty = Entry.Quantity
+          END IF
+        END IF
+        IF Entry.Policy = ProposalPolicy THEN
+          PropCount = PropCount + 1
+          IF Entry.Token = IntentName THEN
+            PropQty = Entry.Quantity
+          END IF
+        END IF
+      NEXT M
+      REQUIRE OwnCount = 1
+      REQUIRE OwnQty = -1
+      REQUIRE PropCount = 1
+      REQUIRE PropQty = 1
+      ACCEPT
+  END SELECT
+END VALIDATOR
+END CONTRACT

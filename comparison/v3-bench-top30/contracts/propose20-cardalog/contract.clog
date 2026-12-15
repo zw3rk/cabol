@@ -1,0 +1,37 @@
+% CIP-113 propose-intent mint (Top-30 #20,
+% cardano-ambassador-tool propose_intent/mint.ak), ApproveProposal arm.
+% Redeemer Constr 0 (ApproveProposal). Batch-1 scope (documented in
+% manifest.json): ProposeProject and RejectProposal arms reject; the
+% intent token name, intent script address and proposal policy are
+% baked parameters (upstream reads the name from the intent input and
+% the proposal policy from the oracle-NFT datum).
+% ApproveProposal: exactly one input at the intent script address
+% carries the intent token under this policy; this policy burns
+% exactly that token (-1, the only entry under the policy) and the
+% proposal policy mints exactly it (+1, its only entry).
+:- module(propose20, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data propose_action/0 = [
+     approve_proposal                      -> constr(0),
+     propose_project(integer, pkh, pkh, integer) -> constr(1),
+     reject_proposal                       -> constr(2)
+   ].
+
+:- mode(mint(in), semidet).
+mint(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, approve_proposal),
+    count_all(I1, (tx_input(Tx, I1, In1), in_output(In1, Out1),
+                   out_script_hash(Out1, script_hash('44444444444444444444444444444444444444444444444444444444')),
+                   out_asset(Out1, Policy, asset_name('494e54454e5431'), Q1),
+                   Q1 >= 1), 1),
+    count_all(I2, (tx_mint(Tx, I2, P2, _T2, _Q2), P2 = Policy), 1),
+    sum_all(Q3, (tx_mint(Tx, _I3, P3, T3, Q3), P3 = Policy,
+                 T3 = asset_name('494e54454e5431')), OwnQty),
+    OwnQty =:= -1,
+    count_all(I4, (tx_mint(Tx, I4, P4, _T4, _Q4),
+                   P4 = policy_id('55555555555555555555555555555555555555555555555555555555')), 1),
+    sum_all(Q5, (tx_mint(Tx, _I5, P5, T5, Q5),
+                 P5 = policy_id('55555555555555555555555555555555555555555555555555555555'),
+                 T5 = asset_name('494e54454e5431')), PropQty),
+    PropQty =:= 1.

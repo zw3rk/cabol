@@ -1,0 +1,108 @@
+{ Decentralized identity mint (Top-30 #12,
+  cardano-foundation/cardano-dev-skills
+  DecentralizedIdentityValidator.scala), CreateIdentity arm only.
+  Batch-1 scope (documented in manifest.json): the remaining mint
+  actions (AddDelegate / PublishAttribute, which derive token
+  names with blake2b_224) and all spend actions reject; the
+  policy, the one-shot seed TxOutRef (the upstream SCRIPT-
+  PARAMETERS value) and the identity token name are baked
+  parameters; the redeemer indices are decoded but selection is
+  existential (some spent input is the seed; exactly one identity
+  output at the script credential).
+  CreateIdentity: some spent input is exactly the seed TxOutRef;
+  this policy mints exactly one entry, the identity token with
+  quantity 1; exactly one output at the script credential holds
+  that token with an inline IdentityDatum (any owner). }
+program CreateIdentity;
+uses PlutusV3;
+plutus v3;
+
+const
+  IdentityPolicy: TPolicyId =
+    TPolicyId('69696969696969696969696969696969696969696969696969696969');
+  IdentityScript: TScriptHash =
+    TScriptHash('69696969696969696969696969696969696969696969696969696969');
+  IdentityName: TAssetName = TAssetName('iID001');
+  SeedTxId: Bytes =
+    Hex('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+
+type
+  TSeedRef = record [constr 0]
+    TxId  : Bytes;
+    Index : Integer;
+  end;
+
+  TIdentityDatum = record [constr 0]
+    Owner : TPubKeyHash;
+  end;
+
+  TAction = record [constr 0]
+    SeedIndex : Integer;
+    OutIndex  : Integer;
+  end;
+
+  TMint = record
+    Policy   : TPolicyId;
+    Token    : TAssetName;
+    Quantity : Integer;
+  end;
+
+function IsSeedRef(const Cand: Data): Boolean;
+var
+  R : TSeedRef;
+begin
+  R := Cand as TSeedRef;
+  IsSeedRef := (R.TxId = SeedTxId) and (R.Index = 7)
+end;
+
+params Ctx: TScriptContext;
+
+var
+  Mnt        : TMintingScript;
+  Action     : TAction;
+  Entry      : TMint;
+  Inp        : Data;
+  Out        : TTxOut;
+  SeedFound  : Integer;
+  OwnCount   : Integer;
+  Matched    : Integer;
+  IdCount    : Integer;
+  IdDatum    : TIdentityDatum;
+
+begin
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  require(Mnt.Policy = IdentityPolicy);
+  Action := Ctx.Redeemer as TAction;
+  require(Action.SeedIndex >= 0);
+  require(Action.OutIndex >= 0);
+
+  SeedFound := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if IsSeedRef(Inp.OutRef) then
+      SeedFound := 1;
+  require(SeedFound = 1);
+
+  OwnCount := 0;
+  Matched  := 0;
+  for Entry in Ctx.TxInfo.Mint do
+    if Entry.Policy = Mnt.Policy then
+    begin
+      OwnCount := OwnCount + 1;
+      if (Entry.Token = IdentityName) and (Entry.Quantity = 1) then
+        Matched := Matched + 1
+    end;
+  require(OwnCount = 1);
+  require(Matched = 1);
+
+  IdCount := 0;
+  for Out in Ctx.TxInfo.Outputs do
+    if Out.ScriptHash = SomeScript(IdentityScript) then
+      if AssetOf(Out.Value, IdentityPolicy, IdentityName) >= 1 then
+      begin
+        IdDatum := Out.InlineDatum as TIdentityDatum;
+        if (Out.InlineDatum as TIdentityDatum) = TIdentityDatum(IdDatum.Owner) then
+          IdCount := IdCount + 1
+      end;
+  require(IdCount = 1);
+  accept
+end.

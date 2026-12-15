@@ -1,0 +1,85 @@
+{ Dyma campaign mint policy (Top-30 #19,
+  Dyma-IO/dyma-contracts-cardano validators/campaign_policy.ak),
+  Delegate arm only. Batch-1 scope (documented in manifest.json):
+  the Create arm (ticket signature, registry, escrow holding) is
+  out of scope and rejects; the state/shard token names for the
+  batch campaign key are baked parameters
+  (state token = 's' ++ key, shard token = 'h' ++ key with
+  key = "KEY1", so the names are "sKEY1" / "hKEY1").
+  Delegate: every entry minted under this policy is the state
+  token burned (quantity < 0) or the shard token (any quantity),
+  and some input holds at least 1 state token under this policy.
+  Foreign-policy entries are ignored; no entry under this policy
+  vacuously accepts (upstream list.all semantics). }
+program CampaignPolicy;
+uses PlutusV3;
+plutus v3;
+
+const
+  StateName: TAssetName = TAssetName('sKEY1');
+  ShardName: TAssetName = TAssetName('hKEY1');
+
+type
+  TAction = (
+    Delegate [constr 0],
+    Create   [constr 1]
+  );
+
+  TMint = record
+    Policy   : TPolicyId;
+    Token    : TAssetName;
+    Quantity : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Mnt        : TMintingScript;
+  Action     : TAction;
+  Entry      : TMint;
+  Inp        : Data;
+  OwnCount   : Integer;
+  Present    : Integer;
+  StateQty   : Integer;
+  StateHeld  : Integer;
+
+begin
+  Mnt    := Ctx.ScriptInfo as TMintingScript;
+  Action := Ctx.Redeemer as TAction;
+
+  case Action of
+    Create:
+      require(false);
+
+    Delegate:
+      begin
+        OwnCount  := 0;
+        Present   := 0;
+        StateQty  := 0;
+        StateHeld := 0;
+
+        for Entry in Ctx.TxInfo.Mint do
+          if Entry.Policy = Mnt.Policy then
+          begin
+            OwnCount := OwnCount + 1;
+            if Entry.Token = StateName then
+            begin
+              StateQty := Entry.Quantity;
+              Present := Present + 1
+            end;
+            if Entry.Token = ShardName then
+              Present := Present + 1
+          end;
+
+        for Inp in Ctx.TxInfo.Inputs do
+          if AssetOf(Inp.Output.Value, Mnt.Policy, StateName) >= 1 then
+            StateHeld := 1;
+
+        require(OwnCount = Present);
+        require(StateQty <= 0);
+        if OwnCount > 0 then
+          require(StateHeld = 1);
+        accept
+      end
+  end
+end.

@@ -1,0 +1,211 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-ORACLE22.
+       AUTHOR. "TOP30-BATCH1".
+       DATE-WRITTEN. "2026-12-15".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * MeshJS oracle NFT (Top-30 #22, MeshJS/mesh locked-value
+      * oracle.ak). Datum Constr 0 [count, lovelacePrice, feeAddr].
+      * Redeemer Constr 0 (MintPlutusNFT) | Constr 1 (StopOracle).
+      * MintPlutusNFT: exactly one input at this script carries
+      * the oracle NFT (policy 0x33*28, empty name); exactly one
+      * output at this script carries it, holding lovelace and
+      * the NFT, with count incremented by one; at least
+      * lovelacePrice is paid to the fee address. StopOracle
+      * rejects (the upstream arm is commented out).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-POL      PIC X(28) VALUE
+             x"33333333333333333333333333333333333333333333333333333333".
+          05 WS-EMPTY    PIC X(1) VALUE x"".
+          05 WS-ADA-POL  PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+       01 WS-WORK.
+          05 WS-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT-IN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT-OUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HASH     PIC X(28).
+          05 WS-PAID     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEWCOUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-CRED USAGE DATA.
+          05 WS-OOUT     USAGE DATA.
+          05 WS-ADDR     USAGE DATA.
+          05 WS-CRED     USAGE DATA.
+          05 WS-OREF     USAGE DATA.
+          05 WS-IREF     USAGE DATA.
+          05 WS-INLINE   USAGE DATA.
+          05 WS-NEW-DATUM USAGE DATA.
+          05 WS-FIELDS   USAGE DATA.
+          05 WS-EXPECTED USAGE DATA.
+          05 WS-FEE-CRED USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 ORACLE-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 ORACLE-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 ORACLE-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 OWN-REF USAGE DATA TAG 0.
+             03 ORACLE-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 DATUM-COUNT PIC S9(18) USAGE COMP-5.
+                04 DATUM-PRICE PIC S9(18) USAGE COMP-5.
+                04 FEE-ADDR USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ORACLE.
+           IF ORACLE-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           EVALUATE MATCHING ORACLE-REDEEMER
+              WHEN CONSTR 0 ()
+                 PERFORM MINT-ARM
+              WHEN CONSTR 1 ()
+                 REJECT BECAUSE "STOP ORACLE IS DISABLED"
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED ORACLE ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *>
+       MINT-ARM.
+           PERFORM FIND-OWN-INPUT
+           CALL "count-tx-inputs-at-script-with-asset"
+              USING WS-HASH WS-POL WS-EMPTY RETURNING WS-COUNT-IN
+           IF WS-COUNT-IN IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE ORACLE NFT INPUT"
+           END-IF
+           CALL "own-script-credential" RETURNING WS-OWN-CRED
+           PERFORM FIND-CONTINUATION
+           IF WS-COUNT-OUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE CONTINUATION"
+           END-IF
+           CALL "value-of-nth-output-asset"
+              USING WS-CONT-NTH WS-ADA-POL WS-ADA-NAME RETURNING WS-AMT
+           IF WS-AMT IS NOT GREATER THAN 0
+              REJECT BECAUSE "CONTINUATION MUST HOLD LOVELACE"
+           END-IF
+           CALL "data-constr-field-data"
+              USING ORACLE-OUTPUTS(WS-CONT-IDX) 2 RETURNING WS-INLINE
+           EVALUATE MATCHING WS-INLINE
+              WHEN CONSTR 2 (WS-NEW-DATUM)
+                 CONTINUE
+              WHEN OTHER
+                 REJECT BECAUSE "CONTINUATION MUST HAVE INLINE DATUM"
+           END-EVALUATE
+           COMPUTE WS-NEWCOUNT = DATUM-COUNT + 1
+           MOVE FUNCTION LIST-DATA(
+              WS-NEWCOUNT, DATUM-PRICE, FEE-ADDR OF ORACLE-DATUM)
+              TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-EXPECTED
+           CALL "data-equals"
+              USING WS-NEW-DATUM WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "COUNT MUST INCREMENT BY ONE"
+           END-IF
+           PERFORM FEE-PAID
+           IF WS-PAID IS LESS THAN DATUM-PRICE
+              REJECT BECAUSE "ORACLE FEE UNDERPAID"
+           END-IF.
+      *> Locate the own input; it must carry the oracle NFT, and
+      *> its script hash is captured in WS-HASH for the count call.
+       FIND-OWN-INPUT.
+           MOVE 0 TO WS-QTY
+           COMPUTE WS-LEN = LENGTH OF ORACLE-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ORACLE-INPUTS(WS-IDX) 0 RETURNING WS-IREF
+               CALL "data-equals"
+                   USING WS-IREF OWN-REF RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-input-asset"
+                       USING WS-NTH WS-POL WS-EMPTY RETURNING WS-QTY
+                   CALL "data-constr-field-data"
+                       USING ORACLE-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+                   CALL "data-constr-field-data"
+                       USING WS-OOUT 0 RETURNING WS-ADDR
+                   CALL "data-constr-field-data"
+                       USING WS-ADDR 0 RETURNING WS-CRED
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+               END-IF
+           END-PERFORM
+           IF WS-QTY IS LESS THAN 1
+              REJECT BECAUSE "OWN INPUT MUST CARRY THE NFT"
+           END-IF.
+      *> Count outputs at this script carrying the NFT.
+       FIND-CONTINUATION.
+           MOVE 0 TO WS-COUNT-OUT
+           COMPUTE WS-LEN = LENGTH OF ORACLE-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ORACLE-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-equals"
+                   USING WS-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-output-asset"
+                       USING WS-NTH WS-POL WS-EMPTY RETURNING WS-QTY
+                   IF WS-QTY IS GREATER THAN 0
+                       ADD 1 TO WS-COUNT-OUT
+                       MOVE WS-IDX TO WS-CONT-IDX
+                       MOVE WS-NTH TO WS-CONT-NTH
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *> Sum lovelace paid to the fee address credential.
+       FEE-PAID.
+           MOVE 0 TO WS-PAID
+           CALL "data-constr-field-data"
+              USING FEE-ADDR OF ORACLE-DATUM 0 RETURNING WS-FEE-CRED
+           COMPUTE WS-LEN = LENGTH OF ORACLE-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ORACLE-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-equals"
+                   USING WS-CRED WS-FEE-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-output-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                       RETURNING WS-AMT
+                   ADD WS-AMT TO WS-PAID
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-ORACLE22.

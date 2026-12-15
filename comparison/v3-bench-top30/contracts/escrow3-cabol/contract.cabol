@@ -1,0 +1,177 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-ESCROW3.
+       AUTHOR. "TOP30-BATCH1".
+       DATE-WRITTEN. "2026-12-15".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Two-party escrow (Top-30 #3, HarmonicLabs/pebble
+      * two-party-escrow). Datum Constr 0 [Constr state [],
+      * depositTime : int]; state tag 0 = Deposited.
+      * Redeemer raw int: 0 = Deposit, 1 = Accept, 2 = Refund.
+      * Deposit: buyer signed; validity upper bound finite;
+      *   outputs to the escrow script sum to exactly PRICE.
+      * Accept : seller signed; state Deposited; outputs to the
+      *   seller sum to exactly PRICE; none pays the script.
+      * Refund : buyer signed; state Deposited; validity lower
+      *   bound finite and strictly past depositTime + DEADLINE;
+      *   outputs to the buyer sum to exactly PRICE; none script.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-BUYER    PIC X(28) VALUE
+             x"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".
+          05 WS-SELLER   PIC X(28) VALUE
+             x"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".
+          05 WS-SCRIPT   PIC X(28) VALUE
+             x"31313131313131313131313131313131313131313131313131313131".
+          05 WS-ADA-POL  PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+          05 WS-PRICE    PIC S9(18) USAGE COMP-5 VALUE 75000000.
+          05 WS-DEADLINE-MS PIC S9(18) USAGE COMP-5 VALUE 1800000.
+          05 WS-FAR      PIC S9(19) USAGE COMP-5
+             VALUE 4611686018427387903.
+       01 WS-WORK.
+          05 WS-ACTION   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STATE-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEPOSIT-TIME PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DL       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HASH     PIC X(28).
+          05 WS-STATE-D  USAGE DATA.
+          05 WS-ADDR     USAGE DATA.
+          05 WS-CRED     USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 ESCROW-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 TIME-RANGE USAGE POSIX-TIME-RANGE.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 ESCROW-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 ESCROW-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ESCROW.
+           IF ESCROW-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-as-integer"
+              USING ESCROW-REDEEMER RETURNING WS-ACTION
+           CALL "data-constr-field-data"
+              USING ESCROW-DATUM 0 RETURNING WS-STATE-D
+           CALL "data-constr-tag"
+              USING WS-STATE-D RETURNING WS-STATE-TAG
+           CALL "data-constr-field-int"
+              USING ESCROW-DATUM 1 RETURNING WS-DEPOSIT-TIME
+           EVALUATE WS-ACTION
+              WHEN 0
+                 VALIDATE SIGNATURE OF WS-BUYER
+                 VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                     IS BEFORE WS-FAR
+                 PERFORM PAID-TO-SCRIPT
+                 IF WS-PAID IS NOT EQUAL TO WS-PRICE
+                    REJECT BECAUSE "DEPOSIT MUST PAY EXACT PRICE"
+                 END-IF
+              WHEN 1
+                 VALIDATE SIGNATURE OF WS-SELLER
+                 IF WS-STATE-TAG IS NOT EQUAL TO 0
+                    REJECT BECAUSE "ACCEPT NEEDS DEPOSITED STATE"
+                 END-IF
+                 PERFORM CHECK-NO-SCRIPT-OUTPUT
+                 CALL "value-paid-to-pubkey"
+                      USING WS-SELLER WS-ADA-POL WS-ADA-NAME
+                      RETURNING WS-PAID
+                 IF WS-PAID IS NOT EQUAL TO WS-PRICE
+                    REJECT BECAUSE "SELLER MUST RECEIVE EXACT PRICE"
+                 END-IF
+              WHEN 2
+                 VALIDATE SIGNATURE OF WS-BUYER
+                 IF WS-STATE-TAG IS NOT EQUAL TO 0
+                    REJECT BECAUSE "REFUND NEEDS DEPOSITED STATE"
+                 END-IF
+                 COMPUTE WS-DL =
+                    WS-DEPOSIT-TIME + WS-DEADLINE-MS
+                 VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                     IS AFTER WS-DL
+                 PERFORM CHECK-NO-SCRIPT-OUTPUT
+                 CALL "value-paid-to-pubkey"
+                      USING WS-BUYER WS-ADA-POL WS-ADA-NAME
+                      RETURNING WS-PAID
+                 IF WS-PAID IS NOT EQUAL TO WS-PRICE
+                    REJECT BECAUSE "BUYER MUST RECEIVE EXACT PRICE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "UNKNOWN REDEEMER"
+           END-EVALUATE
+           ACCEPT.
+      *> Total lovelace paid to outputs at the escrow script.
+       PAID-TO-SCRIPT.
+           MOVE 0 TO WS-PAID
+           COMPUTE WS-LEN = LENGTH OF ESCROW-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ESCROW-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag"
+                   USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-SCRIPT)
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-AMT
+                       ADD WS-AMT TO WS-PAID
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *> Reject when any output pays the escrow script.
+       CHECK-NO-SCRIPT-OUTPUT.
+           COMPUTE WS-LEN = LENGTH OF ESCROW-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ESCROW-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag"
+                   USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-SCRIPT)
+                       REJECT BECAUSE "NOTHING MAY REMAIN AT ESCROW"
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-ESCROW3.

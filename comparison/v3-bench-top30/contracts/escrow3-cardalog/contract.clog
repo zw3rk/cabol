@@ -1,0 +1,56 @@
+% Two-party escrow (Top-30 #3, HarmonicLabs/pebble two-party-escrow).
+% Datum Constr 0 [Constr state [], depositTime : int]
+%        state tag 0 = Deposited, 1 = Accepted, 2 = Refunded
+% Redeemer raw int: 0 = Deposit, 1 = Accept, 2 = Refund.
+% Deposit: buyer signed; validity upper bound finite; outputs to the
+%          escrow script sum to exactly 75000000.
+% Accept : seller signed; state is Deposited; outputs to the seller
+%          key sum to exactly 75000000 and no output pays the script.
+% Refund : buyer signed; state is Deposited; validity lower bound
+%          finite and strictly past depositTime + 1800000; outputs
+%          to the buyer key sum to exactly 75000000, none to script.
+:- module(escrow3, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data escrow_state/0 = [
+     deposited -> constr(0),
+     accepted  -> constr(1),
+     refunded  -> constr(2)
+   ].
+:- data escrow_datum/2 = [
+     escrow_datum(escrow_state, integer) -> constr(0)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(_OwnRef, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    decode_data(Redeemer, Action),
+    escrow_arm(Tx, Datum, Action).
+
+escrow_arm(Tx, escrow_datum(_State, _T), 0) :-
+    tx_signed_by(Tx, pkh('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')),
+    validity_ends_at_or_before(Tx, 9223372036854775807),
+    script_paid(Tx, script_hash('31313131313131313131313131313131313131313131313131313131'), Paid),
+    Paid =:= 75000000.
+escrow_arm(Tx, escrow_datum(deposited, _T), 1) :-
+    tx_signed_by(Tx, pkh('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')),
+    no_script_output(Tx),
+    lovelace_paid_to(Tx, pkh('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'), Paid),
+    Paid =:= 75000000.
+escrow_arm(Tx, escrow_datum(deposited, T), 2) :-
+    tx_signed_by(Tx, pkh('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')),
+    Deadline is T + 1800000,
+    validity_starts_after(Tx, Deadline),
+    no_script_output(Tx),
+    lovelace_paid_to(Tx, pkh('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), Paid),
+    Paid =:= 75000000.
+
+lovelace_paid_to(Tx, Who, Total) :-
+    sum_all(Ada, (tx_output(Tx, _Idx, Out), out_pkh(Out, Who), out_lovelace(Out, Ada)), Total).
+
+script_paid(Tx, Who, Total) :-
+    sum_all(Ada, (tx_output(Tx, _Idx, Out), out_script_hash(Out, Who), out_lovelace(Out, Ada)), Total).
+
+no_script_output(Tx) :-
+    count_all(Idx, (tx_output(Tx, Idx, Out),
+                    out_script_hash(Out, script_hash('31313131313131313131313131313131313131313131313131313131'))), 0).

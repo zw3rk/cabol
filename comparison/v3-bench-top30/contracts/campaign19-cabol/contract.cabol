@@ -1,0 +1,111 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-CAMPAIGN19.
+       AUTHOR. "TOP30-BATCH1".
+       DATE-WRITTEN. "2026-12-15".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Dyma campaign mint policy (Top-30 #19, Dyma-IO
+      * dyma-contracts-cardano campaign_policy.ak), Delegate arm
+      * only. Batch-1 scope (documented in manifest.json): the
+      * Create arm is out of scope and rejects; the state/shard
+      * token names for the batch campaign key are baked
+      * parameters ("sKEY1" / "hKEY1"). Delegate: every entry
+      * under this policy is the state token burned (qty < 0) or
+      * the shard token (any qty), and some input holds at least
+      * 1 state token under this policy. Foreign entries are
+      * ignored; no own entry vacuously accepts.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-STATE-NAME PIC X(5) VALUE "sKEY1".
+          05 WS-SHARD-NAME PIC X(5) VALUE "hKEY1".
+       01 WS-WORK.
+          05 WS-OWN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SQ       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HQ       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRESENT  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HELD     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Q        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 C-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 C-REDEEMER USAGE DATA.
+          02 SCRIPT-INFO USAGE DATA TAG MINTING.
+             03 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-CAMPAIGN.
+           EVALUATE MATCHING C-REDEEMER
+              WHEN CONSTR 0 ()
+                 PERFORM DELEGATE-ARM
+              WHEN CONSTR 1 ()
+                 REJECT BECAUSE "CREATE OUT OF SCOPE"
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED REDEEMER"
+           END-EVALUATE.
+           ACCEPT.
+      *>
+       DELEGATE-ARM.
+           CALL "count-mint-assets-under-policy"
+              USING CURRENT-POLICY-ID RETURNING WS-OWN
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-STATE-NAME RETURNING WS-SQ
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-SHARD-NAME RETURNING WS-HQ
+           MOVE 0 TO WS-PRESENT
+           IF WS-SQ IS NOT EQUAL TO 0
+              ADD 1 TO WS-PRESENT
+           END-IF
+           IF WS-HQ IS NOT EQUAL TO 0
+              ADD 1 TO WS-PRESENT
+           END-IF
+           IF WS-OWN IS NOT EQUAL TO WS-PRESENT
+              REJECT BECAUSE "ONLY STATE BURN OR SHARD MINT ALLOWED"
+           END-IF
+           IF WS-SQ IS GREATER THAN 0
+              REJECT BECAUSE "STATE TOKEN MUST BE BURNED"
+           END-IF
+           IF WS-OWN IS GREATER THAN 0
+              MOVE 0 TO WS-HELD
+              COMPUTE WS-LEN = LENGTH OF C-INPUTS
+              PERFORM VARYING WS-IDX FROM 1 BY 1
+                  UNTIL WS-IDX > WS-LEN
+                  COMPUTE WS-NTH = WS-IDX - 1
+                  CALL "value-of-nth-input-asset"
+                     USING WS-NTH CURRENT-POLICY-ID WS-STATE-NAME
+                     RETURNING WS-Q
+                  IF WS-Q IS GREATER THAN 0
+                     MOVE 1 TO WS-HELD
+                  END-IF
+              END-PERFORM
+              IF WS-HELD IS LESS THAN 1
+                 REJECT BECAUSE "STATE TOKEN INPUT REQUIRED"
+              END-IF
+           END-IF.
+      *
+       END CONTRACT TOP30-CAMPAIGN19.

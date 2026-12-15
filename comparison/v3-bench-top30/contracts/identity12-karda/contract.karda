@@ -1,0 +1,46 @@
+/ Decentralized identity mint (Top-30 #12,
+/ cardano-foundation/cardano-dev-skills
+/ DecentralizedIdentityValidator.scala), CreateIdentity arm only.
+/ Batch-1 scope (documented in manifest.json): the remaining mint
+/ actions (AddDelegate / PublishAttribute, which derive token
+/ names with blake2b_224) and all spend actions reject; the
+/ policy, the one-shot seed TxOutRef (the upstream SCRIPT-
+/ PARAMETERS value) and the identity token name are baked
+/ parameters; the redeemer indices are decoded but selection is
+/ existential (some spent input is the seed; exactly one identity
+/ output at the script credential).
+/ CreateIdentity: some spent input is exactly the seed TxOutRef;
+/ this policy mints exactly one entry, the identity token with
+/ quantity 1; exactly one output at the script credential holds
+/ that token with an inline IdentityDatum (any owner, checked as
+/ Constr 0 with a single 28-byte field).
+imports:`PlutusV3;
+
+Action: PlutusV3.variant[`Create`Other ! (
+          PlutusV3.constr[0; `seedIx`outIx ! (`int;`int)];
+          PlutusV3.constr[1; `seedIx`outIx ! (`int;`int)])];
+
+identityPolicy: 0x69696969696969696969696969696969696969696969696969696969;
+identityScript: 0x69696969696969696969696969696969696969696969696969696969;
+identityName: 0x694944303031;
+seedTx: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
+
+mintLogic: {[tx;r;own]
+  $[r.tag ~ `Create;
+    [ seedFound: (+/ (tx.in.txid = seedTx) * (tx.in.ix = 7)) >= 1;
+      ownCount: +/ tx.mint.pol = own;
+      ownQty: +/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = identityName);
+      oidx: & ((tx.out.script = identityScript) & ((tx.out.asset . (identityPolicy;identityName)) >= 1));
+      datumOk: $[1 = #oidx;
+        [ dd: tx.out.datum @ *oidx;
+          fld: PlutusV3.unConstrFields[dd];
+          ownBytes: PlutusV3.unB[fld @ 0];
+          (PlutusV3.unConstrTag[dd] = 0) & (1 = #fld) & (28 = PlutusV3.len[ownBytes]) ];
+        0b];
+      (own = identityPolicy) & (r.seedIx >= 0) & (r.outIx >= 0) & seedFound
+        & (ownCount = 1) & (ownQty = 1) & (1 = #oidx) & datumOk ];
+    0b]
+ };
+
+validator: PlutusV3.minting[Action; mintLogic];
+PlutusV3.export[`validator; validator];

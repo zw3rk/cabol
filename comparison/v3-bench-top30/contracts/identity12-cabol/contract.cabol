@@ -1,0 +1,184 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-IDENTITY12.
+       AUTHOR. "TOP30-BATCH1".
+       DATE-WRITTEN. "2026-12-15".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Decentralized identity mint (Top-30 #12,
+      * cardano-dev-skills DecentralizedIdentityValidator.scala),
+      * CreateIdentity arm only. Batch-1 scope (documented in
+      * manifest.json): the remaining mint actions (which derive
+      * token names with blake2b_224) and all spend actions
+      * reject; the policy, the one-shot seed TxOutRef (the
+      * upstream SCRIPT-PARAMETERS value) and the identity token
+      * name are baked parameters; the redeemer indices are
+      * decoded but selection is existential. CreateIdentity:
+      * some spent input is exactly the seed TxOutRef; this
+      * policy mints exactly one entry, the identity token with
+      * quantity 1; exactly one output at the script credential
+      * holds that token with an inline IdentityDatum (any
+      * owner, round-trip checked).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ID-POL   PIC X(28) VALUE
+             x"69696969696969696969696969696969696969696969696969696969".
+          05 WS-ID-NAME  PIC X(6) VALUE "iID001".
+          05 WS-SEEDTX   PIC X(32) VALUE
+             x"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".
+       01 WS-WORK.
+          05 WS-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX2     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEED-FOUND PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Q        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDCOUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DATUM-OK PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SI       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OI       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TXID     PIC X(32).
+          05 WS-HASH     PIC X(28).
+          05 WS-OWNER    PIC X(28).
+          05 WS-REFD     USAGE DATA.
+          05 WS-ADDR     USAGE DATA.
+          05 WS-CRED     USAGE DATA.
+          05 WS-INNER    USAGE DATA.
+          05 WS-FIELDS   USAGE DATA.
+          05 WS-EXPECTED USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 ID-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 ID-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 ID-REDEEMER USAGE DATA.
+          02 MINTING-INFO USAGE DATA TAG MINTING.
+             03 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-IDENTITY.
+           EVALUATE MATCHING ID-REDEEMER
+              WHEN CONSTR 0 (WS-SI, WS-OI)
+                 PERFORM CREATE-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED REDEEMER"
+           END-EVALUATE.
+           ACCEPT.
+      *>
+       CREATE-ARM.
+           IF WS-SI IS LESS THAN 0
+              REJECT BECAUSE "SEED INDEX MUST BE NON-NEGATIVE"
+           END-IF
+           IF WS-OI IS LESS THAN 0
+              REJECT BECAUSE "OUTPUT INDEX MUST BE NON-NEGATIVE"
+           END-IF
+           PERFORM FIND-SEED
+           IF WS-SEED-FOUND IS NOT EQUAL TO 1
+              REJECT BECAUSE "SEED UTxO MUST BE SPENT"
+           END-IF
+           CALL "count-mint-assets-under-policy"
+              USING WS-ID-POL RETURNING WS-N
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "MUST MINT ONLY THE IDENTITY TOKEN"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING WS-ID-POL WS-ID-NAME RETURNING WS-Q
+           IF WS-Q IS NOT EQUAL TO 1
+              REJECT BECAUSE "IDENTITY TOKEN QUANTITY MUST BE 1"
+           END-IF
+           PERFORM COUNT-ID-OUTPUTS
+           IF WS-IDCOUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE IDENTITY OUTPUT REQUIRED"
+           END-IF.
+      *> Some spent input is exactly the seed TxOutRef.
+       FIND-SEED.
+           MOVE 0 TO WS-SEED-FOUND
+           COMPUTE WS-LEN = LENGTH OF ID-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ID-INPUTS(WS-IDX) 0 RETURNING WS-REFD
+               CALL "data-constr-field-bytes"
+                   USING WS-REFD 0 RETURNING WS-TXID
+               CALL "data-constr-field-int"
+                   USING WS-REFD 1 RETURNING WS-IDX2
+               IF FUNCTION EQUALS-BYTES(WS-TXID, WS-SEEDTX)
+                  IF WS-IDX2 IS EQUAL TO 7
+                     MOVE 1 TO WS-SEED-FOUND
+                  END-IF
+               END-IF
+           END-PERFORM.
+      *> Count outputs at the script credential holding the
+      *> identity token with a round-tripping inline datum.
+       COUNT-ID-OUTPUTS.
+           MOVE 0 TO WS-IDCOUNT
+           COMPUTE WS-LEN = LENGTH OF ID-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ID-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag"
+                   USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-ID-POL)
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ID-POL WS-ID-NAME
+                           RETURNING WS-Q
+                       IF WS-Q IS GREATER THAN 0
+                           PERFORM CHECK-ID-DATUM
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *> Inline datum must be Constr 0 [owner bytes28] exactly.
+       CHECK-ID-DATUM.
+           MOVE 1 TO WS-DATUM-OK
+           CALL "data-constr-field-data"
+              USING ID-OUTPUTS(WS-IDX) 2 RETURNING WS-INNER
+           EVALUATE MATCHING WS-INNER
+              WHEN CONSTR 2 (WS-REFD)
+                 CONTINUE
+              WHEN OTHER
+                 MOVE 0 TO WS-DATUM-OK
+           END-EVALUATE
+           IF WS-DATUM-OK IS EQUAL TO 1
+              CALL "data-constr-field-bytes"
+                 USING WS-REFD 0 RETURNING WS-OWNER
+              MOVE FUNCTION LIST-DATA(WS-OWNER) TO WS-FIELDS
+              MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-EXPECTED
+              CALL "data-equals"
+                 USING WS-REFD WS-EXPECTED RETURNING WS-EQ
+              IF WS-EQ IS EQUAL TO 1
+                 ADD 1 TO WS-IDCOUNT
+              END-IF
+           END-IF.
+      *
+       END CONTRACT TOP30-IDENTITY12.

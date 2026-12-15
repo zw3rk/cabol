@@ -1,0 +1,52 @@
+/ MeshJS oracle NFT (Top-30 #22, MeshJS/mesh locked-value oracle.ak).
+/ Datum    Constr 0 [count : int, lovelacePrice : int, feeAddress : Address]
+/ Redeemer Constr 0 (MintPlutusNFT) | Constr 1 (StopOracle)
+/ MintPlutusNFT: exactly one input at this script carries the oracle
+/ NFT (policy ORACLE_POLICY_PARAM, empty name); exactly one output at
+/ this script carries it, holding lovelace and the NFT, with the
+/ datum count incremented by one (price and fee address unchanged);
+/ at least lovelacePrice lovelace is paid to the fee address.
+/ StopOracle rejects (the upstream arm is commented out).
+imports:`PlutusV3;
+
+Cred: PlutusV3.variant[`PubKey`ScriptCred ! (
+          PlutusV3.constr[0; `hash ! (`pkh)];
+          PlutusV3.constr[1; `hash ! (`bytes28)])];
+Stake: PlutusV3.variant[`SomeCred`NoCred ! (
+          PlutusV3.constr[0; `cred ! ,Cred];
+          PlutusV3.constr[1; ()!()])];
+OracleAddress: PlutusV3.constr[0; `pay`stake ! (Cred;Stake)];
+Datum:  PlutusV3.constr[0; `count`price`fee ! (`int;`int;OracleAddress)];
+Action: PlutusV3.variant[`MintPlutusNFT`StopOracle ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()])];
+
+oraclePolicy: 0x33333333333333333333333333333333333333333333333333333333;
+emptyName: 0x;
+
+paidKey: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+paidScr: {[tx;who] +/ tx.out.lovelace * tx.out.script = who};
+
+oracleLogic: {[tx;d;act;own]
+  $[act.tag ~ `MintPlutusNFT;
+    [ sidx: & (tx.in.ref ~ tx.spent);
+      ownOk: $[1 = #sidx;
+        ((tx.in.asset . (oraclePolicy;emptyName)) @ *sidx) >= 1;
+        0b];
+      inCount: +/ (tx.in.script = own) * ((tx.in.asset . (oraclePolicy;emptyName)) >= 1);
+      outCount: +/ (tx.out.script = own) * ((tx.out.asset . (oraclePolicy;emptyName)) >= 1);
+      oidx: & ((tx.out.script = own) & ((tx.out.asset . (oraclePolicy;emptyName)) >= 1));
+      contOk: $[1 = #oidx;
+        [ ci: *oidx;
+          nextDat: d , (`count ! ,d.count + 1);
+          ((tx.out.lovelace @ ci) > 0) & (nextDat ~ Datum $ tx.out.datum @ ci) ];
+        0b];
+      feePaid: $[d.fee.pay.tag ~ `PubKey;
+        paidKey[tx; d.fee.pay.hash];
+        paidScr[tx; d.fee.pay.hash]];
+      ownOk & (inCount = 1) & (outCount = 1) & contOk & (feePaid >= d.price) ];
+    0b]
+ };
+
+validator: PlutusV3.spending[Datum; Action; oracleLogic];
+PlutusV3.export[`validator; validator];
