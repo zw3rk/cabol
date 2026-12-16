@@ -10,6 +10,7 @@
   blaster_validation_internal
   blaster_spec_internal
   blaster_predicate_internal
+  blaster_indexed_scan_internal
   blaster_output_proof_internal
   blaster_signed_scan_internal
   blaster_theorem_internal
@@ -22,6 +23,7 @@
   blaster_validation_internal
   blaster_spec_internal
   blaster_predicate_internal
+  blaster_indexed_scan_internal
   blaster_output_proof_internal
   blaster_signed_scan_internal
   blaster_theorem_internal

@@ -16505,13 +16505,18 @@ let test_generated_bank01_theorem_projects_indexed_input_slots _ =
   assert_contains lean
     "ctx.scriptContextRedeemer with | Data.Constr 0 fields => fields.length = 6";
   assert_occurs_before lean
+    "credential res1 _ hSource5.1"
+    "cases field2 <;> simp";
+  assert_contains lean
+    "cabolScanDecision\n      apply scanEq hSource11Eq\n      cabolScanDecision\n      apply scanLe hSource12";
+  assert_occurs_before lean
     "try have hSource5IndexedDatumField := hSource5.right"
     "try simp only [cabolDataPathField, cabolData_account_balance_before_of_bank_redeemer";
   assert_occurs_before lean
     "try simp only [cabolDataPathField, cabolData_account_balance_before_of_bank_redeemer"
-    "rfl⟩ := hRecord redeemer hValidContext8";
+    "redeemerField_5, rfl⟩ := hRecord redeemer hValidContext8";
   assert_occurs_before lean
-    "rfl⟩ := hRecord redeemer hValidContext8"
+    "redeemerField_5, rfl⟩ := hRecord redeemer hValidContext8"
     "cases redeemerField_2 <;> simp";
   assert_not_contains lean "cases redeemer\n  all_goals";
   assert_contains lean
@@ -16529,7 +16534,7 @@ let test_generated_bank01_theorem_projects_indexed_input_slots _ =
   assert_contains lean
     "try (rcases inputResolved2 with ⟨inputAddress2, inputValue2, inputDatum2, inputRefScript2⟩)";
   assert_contains lean
-    "try (\n      cases inputDatum2 <;>\n        try simp [cabolOutputInlineDatumFieldEquals]";
+    "try (\n        cases inputDatum2 <;>\n          try simp [cabolOutputInlineDatumFieldEquals]";
   assert_contains lean
     "try rename_i inputInlineDatum2";
   assert_contains lean
