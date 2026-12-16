@@ -703,6 +703,7 @@ type tk =
   | TNum of int
   | TStr of string
   | TSym of string
+  | TBad of string
   | TEof
 
 type tok = { k : tk; a : int; b : int }
@@ -782,16 +783,24 @@ let two_char s i =
         Some (String.init 2 (function 0 -> s.[i] | _ -> s.[i + 1]))
     | _ -> None
 
+(* Tolerant string lexing: an unterminated string yields [ok = false]
+   instead of raising, so a lex error OUTSIDE any theorem declaration
+   stays inert here and the language's own lexer reports it on the
+   untouched source. A raw newline ends the literal (AdaBasic and Karda
+   both reject a string at end of line) so the error cannot swallow a
+   theorem later in the file. Inside a theorem the parser fails on the
+   [TBad] token this produces, keeping the theorem-surface diagnostic. *)
 let lex_string s i quote =
   let n = String.length s in
   let buf = Buffer.create 16 in
   let rec go j =
-    if j >= n then boom "unterminated string in a theorem surface"
+    if j >= n then (Buffer.contents buf, j, false)
+    else if s.[j] = '\n' || s.[j] = '\r' then (Buffer.contents buf, j, false)
     else if s.[j] = quote then
       if j + 1 < n && s.[j + 1] = quote then (
         Buffer.add_char buf quote;
         go (j + 2))
-      else (Buffer.contents buf, j + 1)
+      else (Buffer.contents buf, j + 1, true)
     else (
       Buffer.add_char buf s.[j];
       go (j + 1))
@@ -823,20 +832,22 @@ let lex kind s =
         let j = ref (i + 1) in
         while !j < n && is_digit s.[!j] do incr j done;
         let text = String.sub s i (!j - i) in
-        let n =
-          match int_of_string_opt text with
-          | Some v -> v
-          | None -> boom ("integer out of range in a theorem surface: " ^ text)
-        in
-        push (TNum n) i !j;
+        (match int_of_string_opt text with
+        | Some v -> push (TNum v) i !j
+        | None ->
+            push
+              (TBad ("integer out of range in a theorem surface: " ^ text))
+              i !j);
         go !j)
       else if c = '\'' && kind <> Trivia_basic then (
-        let text, j = lex_string s i '\'' in
-        push (TStr text) i j;
+        let text, j, ok = lex_string s i '\'' in
+        if ok then push (TStr text) i j
+        else push (TBad "unterminated string in a theorem surface") i j;
         go j)
       else if c = '"' then (
-        let text, j = lex_string s i '"' in
-        push (TStr text) i j;
+        let text, j, ok = lex_string s i '"' in
+        if ok then push (TStr text) i j
+        else push (TBad "unterminated string in a theorem surface") i j;
         go j)
       else
         match two_char s i with
@@ -864,7 +875,10 @@ let loc_note st =
   | TEof -> "at end of theorem"
   | _ -> Printf.sprintf "near offset %d" (peek st).a
 
-let fail st msg = boom (msg ^ " (" ^ loc_note st ^ ")")
+let fail st msg =
+  match (peek st).k with
+  | TBad m -> boom m
+  | _ -> boom (msg ^ " (" ^ loc_note st ^ ")")
 
 let is_word tok name =
   match tok.k with
@@ -1340,13 +1354,18 @@ let scan_english ~filename ~basic toks =
   let theorems = ref [] and ranges = ref [] in
   let consts = ref [] and bounds = ref [] in
   while (peek st).k <> TEof do
-    if looks_like_theorem st then (
-      let th, meta, a, b = parse_english_theorem st ~filename ~basic in
-      theorems := th :: !theorems;
-      ranges := (a, b) :: !ranges;
-      consts := meta.m_consts @ !consts;
-      bounds := meta.m_bounds @ !bounds)
-    else bump st
+    (* A lex error that is not inside a theorem is the language's
+       diagnostic. Do not turn it into a theorem-surface error. *)
+    match (peek st).k with
+    | TBad _ -> bump st
+    | _ ->
+        if looks_like_theorem st then (
+          let th, meta, a, b = parse_english_theorem st ~filename ~basic in
+          theorems := th :: !theorems;
+          ranges := (a, b) :: !ranges;
+          consts := meta.m_consts @ !consts;
+          bounds := meta.m_bounds @ !bounds)
+        else bump st
   done;
   (List.rev !theorems, List.rev !ranges, List.rev !consts, List.rev !bounds)
 
@@ -1602,6 +1621,9 @@ let scan_prolog ~filename toks =
   let theorems = ref [] and ranges = ref [] in
   let consts = ref [] and bounds = ref [] in
   while (peek st).k <> TEof do
+    match (peek st).k with
+    | TBad _ -> bump st
+    | _ ->
     if looks_like_clause st then (
       let saved = st.p in
       bump st;
@@ -1816,7 +1838,12 @@ let scan_k ~filename source =
       in_string := true;
       incr i)
     else if !in_string then (
-      if source.[!i] = '\\' && !i + 1 < n then i := !i + 2
+      (* A newline closes an unterminated K string the way the Karda
+         lexer does, so a later [/theorem[]] is still visible. *)
+      if source.[!i] = '\n' || source.[!i] = '\r' then (
+        in_string := false;
+        incr i)
+      else if source.[!i] = '\\' && !i + 1 < n then i := !i + 2
       else if source.[!i] = '"' then (
         in_string := false;
         incr i)

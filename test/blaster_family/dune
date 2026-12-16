@@ -1,0 +1,21 @@
+; Lane A2: five-language Blaster pilot. Drives the real cabol, pascard,
+; adabasic, cardalog, and karda executables.
+(test
+ (name test_blaster_family)
+ (libraries unix)
+ (modules test_blaster_family)
+ (deps
+  ../../src/cabol.exe
+  ../../src/pascard/pascard_main.exe
+  ../../src/adabasic/adabasic_main.exe
+  ../../src/cardalog/cardalog_main.exe
+  ../../src/karda/karda_main.exe
+  (source_tree fixtures))
+ (action
+  (chdir %{workspace_root}
+   (setenv BLASTER_PILOT_CABOL %{dep:../../src/cabol.exe}
+    (setenv BLASTER_PILOT_PASCARD %{dep:../../src/pascard/pascard_main.exe}
+     (setenv BLASTER_PILOT_ADABASIC %{dep:../../src/adabasic/adabasic_main.exe}
+      (setenv BLASTER_PILOT_CARDALOG %{dep:../../src/cardalog/cardalog_main.exe}
+       (setenv BLASTER_PILOT_KARDA %{dep:../../src/karda/karda_main.exe}
+        (run %{test})))))))))

@@ -1,0 +1,34 @@
+{ Vesting defect. The theorem states the early window: the beneficiary
+  signed, the validity start is before the lock, and the validity end
+  is after the lock. The body checks only the signature. PasCard refuses
+  a reversed fence (validity end after the deadline). }
+theorem EarlyWindow for spending
+  assume valid context
+  occurs signatories 0 to 10
+  occurs inputs 0 to 1
+  when signed by beneficiary of datum
+   and validity start before lock_until of datum
+   and validity end after lock_until of datum
+  accepts;
+
+program VestingDefect;
+plutus v3;
+
+type
+  TVestingDatum = record [constr 0]
+    Beneficiary : TPubKeyHash;
+    Deadline : TPosixTime;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TVestingDatum;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TVestingDatum;
+  require(SignedBy(Ctx.TxInfo, Datum.Beneficiary));
+  accept;
+end.

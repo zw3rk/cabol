@@ -173,11 +173,32 @@ let surfaces () =
       "/theorem[Rev; accepts_implies; signed_by owner]\n"
   in
   conclusion_accepts k_rev;
-  match
-    BF.extract_surface ~language:BF.Karda ~filename:"t.karda" "/theorem[Owner\n"
-  with
+  (match
+     BF.extract_surface ~language:BF.Karda ~filename:"t.karda" "/theorem[Owner\n"
+   with
+   | Error _ -> ()
+   | Ok _ -> fail "unterminated /theorem[ was accepted");
+  (* Non-theorem lex errors pass through untouched so the language's own
+     lexer reports its standard diagnostic (regression: Wave 1 stripper
+     masked ABAS-E2101 with a theorem-surface E2103). *)
+  let bad_string = "CONTRACT T\n  REJECT \"unterminated\n" in
+  let bad_s =
+    extract ~language:BF.Adabasic ~filename:"g.abas" bad_string
+  in
+  check (bad_s.stripped = bad_string) "adabasic lex error was rewritten";
+  check (bad_s.theorems = []) "adabasic lex error became a theorem";
+  let bad_pas =
+    extract ~language:BF.Pascard ~filename:"t.pascard"
+      "program T; begin accept := 'unterminated end.\n"
+  in
+  check (bad_pas.theorems = []) "pascard lex error became a theorem";
+  (* The same lex error INSIDE a theorem stays a theorem diagnostic. *)
+  (match
+     BF.extract_surface ~language:BF.Adabasic ~filename:"t.abas"
+       "THEOREM Owner FOR SPENDING WHEN SIGNED BY \"unterminated END THEOREM\n"
+   with
   | Error _ -> ()
-  | Ok _ -> fail "unterminated /theorem[ was accepted"
+  | Ok _ -> fail "unterminated string inside a theorem was accepted")
 
 let identity name compile base with_theorem =
   let a = compile base in

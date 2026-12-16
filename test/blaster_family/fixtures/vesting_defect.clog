@@ -1,0 +1,19 @@
+% Vesting defect. The theorem states the early window. The clause checks
+% only the beneficiary signature: CardaLog has no ends-after fence.
+theorem(EarlyWindow, spending) :-
+    assume_valid_context,
+    occurs(signatories, 0, 10),
+    occurs(inputs, 0, 1),
+    signed_by(datum(beneficiary)),
+    validity_start_before(datum(lock_until)),
+    validity_end_after(datum(lock_until)),
+    accepts.
+
+:- module(vesting_defect, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data vesting/2 = [vesting(pkh, posix_time) -> constr(0)].
+
+spend(script_context(Tx, _Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, vesting(Beneficiary, _Deadline)),
+    tx_signed_by(Tx, Beneficiary).

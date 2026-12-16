@@ -10,6 +10,12 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.5.0 Lane A2: 5-Language Blaster Surface (2026-12-17)
+
+- Added shared Blaster family substrate `src/blaster_family.{ml,mli}` inside `cabol.blaster` and uniform `<lang> blaster [FLAGS] FILE -o OUT_DIR` across `cabol`, `pascard`, `adabasic`, `cardalog`, and `karda` (`25f8a26e2`), keeping existing CABOL Blaster generator modules unchanged and preserving 100% byte-identical UPLC when compiling contracts with stripped authentic-lineage theorem specs.
+- Added the 5-language pilot suite in `test/blaster_family/` (`vesting_accept` and `vesting_defect` across all 5 languages) alongside `test/unit/test_blaster_family.ml` and documented CLI flags and theorem surfaces in `USAGE.md`.
+- Verified `git diff --check`, `nix develop -c dune build -j 2 @install`, `test/blaster_family/`, `test/pascard/`, `test/adabasic/`, `test/cardalog/`, `test/karda/`, `test/unit/` (`75` OK), `test/test_uniform_cli.exe`, `test/test_blaster_theorem.exe` (`479` OK), `test/blaster_theorem_{occurs,keywords,partial}.exe` (`8`, `7`, `16` OK), `.#cabol-static` Nix build, and bounded `300s` Lake builds of `CabolBlaster.Spec` and `CabolBlaster.Obligations` passing across all 5 pilot languages (`Prepared`/`Theorems` hit the `300s` timeout during `#prep_uplc`).
+
 ## v0.5.0 Top-30 Batches 2 and 3 (2026-12-17)
 
 - `comparison/v3-bench-top30` is at **15/30** contracts (Batches 1–3),

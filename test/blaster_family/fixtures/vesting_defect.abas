@@ -1,0 +1,28 @@
+' Vesting defect. The theorem states the early window. The body checks
+' only the beneficiary signature: AdaBasic rejects a reversed fence
+' (validity end after the deadline).
+THEOREM EarlyWindow
+FOR SPENDING
+ASSUME VALID CONTEXT
+OCCURS SIGNATORIES 0 TO 10
+OCCURS INPUTS 0 TO 1
+WHEN SIGNED BY beneficiary OF datum
+ AND VALIDITY START BEFORE lock_until OF datum
+ AND VALIDITY END AFTER lock_until OF datum
+ACCEPTS
+END THEOREM
+
+CONTRACT VestingDefect
+TARGET Cardano.PlutusV3
+
+TYPE VestingDatum CONSTR 0
+  Beneficiary AS PaymentKeyHash
+  Deadline AS PosixTime
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS VestingDatum = Ctx.Datum
+  REQUIRE Datum.Beneficiary IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

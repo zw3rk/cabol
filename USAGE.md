@@ -71,6 +71,10 @@ karda   cost contract.karda -O3 --datum d87980
 cabol   compile contract.cabol -O3 --unchecked ledger-context -o out.uplc --source-map
 ```
 
+`blaster` is the same kind of subcommand on all five binaries. Flags may
+precede or follow `FILE`. The theorem surfaces and the full flag list are
+under [Blaster theorem verification](#blaster-theorem-verification).
+
 Evaluation inputs are Plutus Data CBOR hex, `@FILE` to read the hex from a
 file, or a path to a file containing hex: `--datum`, `--redeemer`, and
 `--context` (a full ScriptContext; datum/redeemer are otherwise folded into
@@ -3956,6 +3960,139 @@ Generate a Lean/Lake proof project alongside the UPLC:
 ```bash
 cabol compile contract.cabol -o contract.uplc --blaster ./blaster-project
 ```
+
+Or emit only the project, on any of the five languages:
+
+```bash
+cabol    blaster contract.cabol    -o ./blaster-project
+pascard  blaster -o ./blaster-project contract.pascard
+adabasic blaster contract.abas     -o ./blaster-project --blaster-prep-fuel 10000
+cardalog blaster contract.clog -O3 -o ./blaster-project
+karda    blaster contract.karda -o ./blaster-project --blaster-solver-timeout 10
+```
+
+`pluc` must be on `PATH` (`nix develop`). The command compiles the
+contract, Flat-encodes that UPLC with `pluc --echo --output-format flat`,
+and writes one Lean 4 project: `lakefile.lean`, `lean-toolchain`,
+`CabolBlaster.lean`, `CabolBlaster/{Spec,Prepared,Obligations,Theorems,Diagnostics,Optimize}.lean`,
+`artifacts/*.{uplc,flat,single-cbor.hex}`, `manifest.json`, and `README.md`.
+`cabol blaster` calls `Blaster_gen.generate_with_prep_fuel`, the same
+generator as `cabol compile --blaster`. `pascard`, `adabasic`, `cardalog`,
+and `karda` call that generator through `src/blaster_family.ml`. A source
+with no theorem is an error. `--stdout` is rejected.
+
+Flags may precede or follow `FILE`:
+
+| Flag | Meaning |
+| --- | --- |
+| `-o`, `--output`, `--output-dir` OUT_DIR | Project directory. Required. `--output=DIR` and `-oDIR` are accepted. |
+| `--blaster-prep-fuel` N | `#prep_uplc` fuel. Default 10000. Positive integer. |
+| `--blaster-solver-timeout` N | `blaster` solver timeout in seconds. Default 10. Positive integer. |
+| `-O0`, `-O1`, `-O2`, `-O3`, `-O N`, `--no-optimize` | Optimization level of the compiled UPLC. `--no-optimize` is `-O0`. |
+| `--unchecked CLASS[,CLASS...]` | Disable those run-time check classes for this compile. |
+| `--checked CLASS`, `--checked all` | Re-enable classes. |
+| `-I DIR`, `--copy-path DIR` | Copybook or include directory. Repeatable. `-IDIR` is accepted. |
+| `-v`, `--verbose` | Verbose compile diagnostics. |
+
+### Authentic-lineage theorem surfaces
+
+Each frontend keeps its own theorem syntax. On PasCard, AdaBasic,
+CardaLog, and Karda the annotation is replaced by spaces of the same
+length, newlines kept, before that language compiles, so the UPLC matches
+the contract with the annotation absent. CABOL's own parser owns
+`THEOREM` blocks; they are not re-lexed by the family stripper, and they
+do not change the compiled UPLC.
+
+**CABOL** (`.cabol`) — COBOL-85 `VERIFICATION DIVISION` / `BLASTER SECTION`:
+
+```cobol
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM VESTING-CLAIM-ACCEPTS.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF TRANSACTION SIGNED BY BENEFICIARY
+              AND VALIDITY-RANGE START IS AFTER DEADLINE
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+```
+
+The full CABOL predicate vocabulary (signature, validity window, mint,
+selected UTxO, datum and redeemer fields, `OF` qualification) is the
+existing `THEOREM` / `END-THEOREM` surface. See
+`docs/Extended-Syntax-Summary.md`.
+
+**PasCard** (`.pascard`) — a Pascal block ended by `;`. `//`, `#`, `{...}`,
+and `(*...*)` are skipped as comments:
+
+```pascal
+theorem VestingClaim for spending
+  assume valid context
+  when signed by beneficiary of datum
+   and validity start after deadline of datum
+  accepts;
+```
+
+**AdaBasic** (`.abas`) — the same English words, case-insensitive, closed
+by `END THEOREM`. A `'` starts a comment; a line-leading `REM` does too:
+
+```basic
+THEOREM VestingClaim
+FOR SPENDING
+ASSUME VALID CONTEXT
+WHEN SIGNED BY beneficiary OF datum
+ AND VALIDITY START AFTER deadline OF datum
+ACCEPTS
+END THEOREM
+```
+
+**CardaLog** (`.clog`) — one Edinburgh clause. `%` and `/*...*/` are
+comments. A goal list that ends in `accepts` means the predicates imply
+accepts. `accepts` first, or the atom `accepts_implies`, is the converse:
+
+```prolog
+theorem(VestingClaim, spending) :-
+    assume_valid_context,
+    signed_by(datum(beneficiary)),
+    validity_start_after(datum(deadline)),
+    accepts.
+```
+
+**Karda** (`.karda`) — a `/theorem[...]` annotation. Items are separated
+by `;`. `implies_accepts` and `accepts_implies` name the direction.
+Datum and redeemer fields use `datum.field` and `redeemer.field`:
+
+```k
+/theorem[VestingClaim; spending; assume_valid_context; signed_by datum.beneficiary; validity_start_after datum.deadline; implies_accepts]
+```
+
+The four family surfaces accept the same obligations, spelled in that
+lineage:
+
+| Clause | PasCard / AdaBasic | CardaLog | Karda |
+| --- | --- | --- | --- |
+| Purpose | `for spending` (also `minting`/`certifying`/`rewarding`/`voting`/`proposing`, or the short verb) | `theorem(Name, spending)` | bare `spending` item |
+| Valid context | `assume valid context` | `assume_valid_context` | `assume_valid_context` |
+| Direction | `when <preds> accepts`, or `when accepts implies <preds>` | `accepts` last, or first / `accepts_implies` | `implies_accepts` / `accepts_implies` |
+| Signature | `signed by <who>` | `signed_by(Who)` | `signed_by datum.field` |
+| Validity | `validity start\|end after\|before <expr>`, or `>=` `>` `<` `<=` | `validity_start_after\|before\|ge`, `validity_end_after\|before\|le` | the same item names |
+| Datum / redeemer field | `datum <field> <op> <rhs>`, `redeemer <field> <op> <rhs>`, or `field <index>` | `datum_field(Field, Op, Value)`, `redeemer_field(...)` | `datum.field <op> <rhs>` |
+| UTxO counts and lovelace | `outputs\|inputs\|reference inputs at script\|address <target> count\|lovelace ...` | `outputs_at_script(Hash, N)`, `inputs_at_address(...)`, `outputs_lovelace_at_script(Hash, Qty)`, and the matching input/address forms | `outputs_at_script[Hash; N]`, `inputs_at_address[...]`, `outputs_lovelace[Hash; Qty]`, `inputs_lovelace[...]` |
+| Mint | `mint current asset <name> quantity = <q>`, `mint current count <cmp> <n>`, `mint policy <id> asset ...`, `mint policy <id> count ...` | `mint_asset(Policy, Name, Qty)`, `mint_current_asset(Name, Qty)`, `mint_current_count(N)`, `mint_policy_count(Policy, N)` | `mint[Policy; Name; Qty]`, `mint_current[Name; Qty]`, `mint_count[N]` |
+| Parameter | `parameter <Name> usage <Kind>` | `parameter(Name, Kind)` | `parameter[Name; Kind]` |
+| Constant | `const <Name> <Kind> <Value>` | `const(Name, Kind, Value)` | `const[Name; Kind; Value]` |
+| Ledger bound | `occurs <TABLE> <min> to <max>` (`reference inputs` is that table) | `occurs(Table, Min, Max)` | `occurs[Table; Min; Max]` |
+
+`>=` on a validity start and `<=` on a validity end are the inclusive
+readings (`validity_start_ge` / `validity_end_le` in CardaLog and Karda).
+A count is `=` or `>=` (`at_least(N)` in CardaLog, `at_least:N` in Karda). Parameter usages are
+`integer`, `bytes`, `pkh`, `tokenname`, `scripthash`, `datumhash`,
+`data`, `address`, and `utxo`. Constant kinds are `scripthash`,
+`keyhash`, `policy`, `asset`, `datumhash`, `data`, `scriptaddress`,
+`keyaddress`, and `utxo`. An `occurs` bound must satisfy
+`0 <= min <= max`. A field the theorem names and the schema does not
+declare is added to the datum or redeemer record (integer when a
+predicate uses it as an integer, otherwise bytes).
 
 Prove generated theorems (needs lake + cvc5 + z3):
 ```bash

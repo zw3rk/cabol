@@ -1,0 +1,25 @@
+' Accepting vesting claim: the beneficiary signed and the validity
+' range starts strictly after the deadline.
+THEOREM VestingClaim
+FOR SPENDING
+ASSUME VALID CONTEXT
+WHEN SIGNED BY beneficiary OF datum
+ AND VALIDITY START AFTER deadline OF datum
+ACCEPTS
+END THEOREM
+
+CONTRACT VestingAccept
+TARGET Cardano.PlutusV3
+
+TYPE VestingDatum CONSTR 0
+  Beneficiary AS PaymentKeyHash
+  Deadline AS PosixTime
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS VestingDatum = Ctx.Datum
+  REQUIRE Datum.Beneficiary IN Ctx.Signers
+  REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Datum.Deadline)
+  ACCEPT
+END VALIDATOR
+END CONTRACT

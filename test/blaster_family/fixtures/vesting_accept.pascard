@@ -1,0 +1,30 @@
+{ Accepting vesting claim: the beneficiary signed and the validity
+  range starts strictly after the deadline. }
+theorem VestingClaim for spending
+  assume valid context
+  when signed by beneficiary of datum
+   and validity start after deadline of datum
+  accepts;
+
+program VestingAccept;
+plutus v3;
+
+type
+  TVestingDatum = record [constr 0]
+    Beneficiary : TPubKeyHash;
+    Deadline : TPosixTime;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TVestingDatum;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TVestingDatum;
+  require(SignedBy(Ctx.TxInfo, Datum.Beneficiary));
+  require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+  accept;
+end.
