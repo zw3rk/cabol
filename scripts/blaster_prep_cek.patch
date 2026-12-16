@@ -2,7 +2,7 @@ diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
 index ddbaa30..986b6f0 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1686 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1692 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -881,6 +881,12 @@ index ddbaa30..986b6f0 100644
 +      return ← withOptions (fun opts => opts.setNat key (visits + 1)) do
 +        let run := fun ys => do
 +          let sigma := cabolMkStateReturn (cabolMkStackCons frame stack) (cabolMkVCon (wrap ys))
++          -- The enclosing list eliminator fixes xs to ys in just this arm.
++          -- Reuse that constructor in captured environments and pending frames.
++          -- Compare whole expressions, never hashes. Both sides are closed
++          -- with respect to de Bruijn binders, including beneath lambdas.
++          let sigma := if xs.hasLooseBVars || xs.hasMVar then sigma else
++            sigma.replace (fun e => if e == xs then some ys else none)
 +          let entry := mkApp (Lean.mkConst ``cabolCaseStep) sigma
 +          cabolRunCek remaining entry
 +        let onNil ← run (cabolMkListNil ty)
@@ -1689,11 +1695,11 @@ index ddbaa30..986b6f0 100644
 +def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
 +  cabolOptimizePrepSpecialized stx plutusScript totalFuel
 +
-@@ -40 +1726,2 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -40 +1732,2 @@ def preprocessImp : CommandElab := fun stx => do
 -        let (e, _) ← Optimize.main app|>.run default
 +        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
 +        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
-@@ -144,10 +1831 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -144,10 +1837 @@ def preprocessImp : CommandElab := fun stx => do
 -      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
 -      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
 -      let cekExec := Lean.mkConst ``cekExecuteProgram

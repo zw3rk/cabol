@@ -397,6 +397,29 @@ theorem const_spine_eq (xs : List Const) :
     appliedConstSpine.prop 1 xs = PrepCekDifferential.directRunSteps programCaseSpine (constSpine 1 xs) 64 := by
   cases xs <;> exact ⟨rfl, rfl⟩
 
+-- The same list is tested twice under distinct handlers. An independent
+-- list with the same type must remain symbolic on the nil path.
+#import_uplc repeatedCase PlutusV3 textual "artifacts/prep_cek_symbolic/repeated-spine.uplc"
+
+def repeatedInput (xs ys : List Data) : List PlutusCore.UPLC.Term.Term :=
+  [.Const (.ConstDataList xs), .Const (.ConstDataList ys)]
+
+#prep_uplc repeatedSpine repeatedCase repeatedInput 64
+#prep_uplc repeatedShort repeatedCase repeatedInput 16
+
+run_meta do
+  let some body := (← getConstInfo ``repeatedSpine.prop).value? | throwError "missing repeated case"
+  let count ← IO.mkRef 0
+  body.forEach fun e => do
+    if e.isAppOfArity ``PlutusCore.UPLC.PreProcess.cabolDataListCaseState 3 then
+      count.modify (· + 1)
+  unless (← count.get) == 2 do throwError "expected exactly one decision per list"
+
+theorem repeated_spine_eq (xs ys : List Data) :
+    repeatedSpine.prop xs ys = PrepCekDifferential.directRunSteps repeatedCase (repeatedInput xs ys) 64 ∧
+    repeatedShort.prop xs ys = PrepCekDifferential.directRunSteps repeatedCase (repeatedInput xs ys) 16 := by
+  cases xs <;> cases ys <;> exact ⟨rfl,rfl⟩
+
 -- A self-applied loop enters the same list Case on a symbolic tail.
 -- The third visit must retain the reference loop and exact remaining fuel.
 #import_uplc recursiveCase PlutusV3 textual "artifacts/prep_cek_symbolic/recursive-case.uplc"
