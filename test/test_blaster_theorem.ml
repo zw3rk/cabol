@@ -16180,10 +16180,13 @@ let test_generated_ctf01_theorem_splits_source_datum _ =
   in
   assert_contains lean
     "cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2";
+  assert_occurs_before lean
+    "coin_ok out.txOutValue hValidContext7"
+    "address_matches seller out hSource1.1";
   assert_contains lean
-    "cases scriptInfo <;>\n    simp at hValidContext3 hValidContext5 hValidContext8 hValidContext11 hValidContext12 hSource1 ⊢\n  rename_i ownTxOutRef ownDatum";
+    "cases scriptInfo <;>\n      simp at hValidContext3 hValidContext5 hValidContext8 hValidContext11 hValidContext12 hSource1 ⊢\n    rename_i ownTxOutRef ownDatum";
   assert_contains lean
-    "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hValidContext11 hValidContext12 hValidContext16 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n    try contradiction";
+    "all_goals\n      cases ownDatum <;>\n        try simp at hSource1 hValidContext11 hValidContext12 hValidContext16 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n      try contradiction";
   assert_contains lean
     "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)"
 

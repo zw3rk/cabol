@@ -3118,6 +3118,53 @@ let signed_scan_attempt ~program theorem =
   Some (Blaster_signed_scan_internal.attempt ~goal ~limit ~signer ~deadline
     ~membership ~upper ~bytes ~integer ~datum ~redeemer ~input ~bound)
 
+(* The field locations select the applicable projection lemmas. No
+   assumptions are added. A different CEK residual falls back to Blaster. *)
+let output_projection_attempt ~program theorem =
+  let ( let* ) = Option.bind in
+  let indexed prefix pred xs =
+    List.mapi (fun i x -> Printf.sprintf "%s%d" prefix (i+1), x) xs
+    |> List.find_map (fun (name,x) -> Option.map (fun v -> name,v) (pred x))
+  in
+  let* predicates = match theorem.conclusion with
+    | BlasterPredicatesImplyAccepts ps -> Some ps
+    | BlasterAcceptsImplies _ -> None
+  in
+  if outputs_occurs_bound program <> Some 1 || theorem_purpose program theorem <> Spending
+     || linkage_record_arity program `Datum <> Some 2 then None else
+  let* source, (addr, amount) = indexed "hSource" (function
+    | BlasterOutputsAtAddressLovelaceAtLeastCount
+        (addr, amount, (BlasterCountExactly (OpInteger 1) | BlasterCountAtLeast (OpInteger 1))) ->
+        Some (addr, amount)
+    | _ -> None) predicates in
+  let guards = valid_context_guards ~program theorem in
+  let fact pred =
+    indexed "hValidContext" (fun g -> if pred g then Some () else None) guards
+    |> Option.map fst
+  in
+  let root role =
+    let* guard = theorem_constructor_guard_expr ~program role [] in
+    fact (String.equal guard)
+  in
+  let field op index =
+    let* f = theorem_field_for_operand program op in
+    if f.theorem_field_source = SourceDatum && f.theorem_field_path = [index]
+    then Some f else None
+  in
+  let* _ = field addr 0 in
+  let* price = field amount 1 in
+  let* integer = fact (String.equal (theorem_field_guard_expr price)) in
+  let* datum = root SourceDatum in
+  let* redeemer = root SourceRedeemer in
+  let output g = String.starts_with ~prefix:"(match ctx.scriptContextTxInfo.txInfoOutputs with" g in
+  let* bound = fact (fun g -> output g && List.mem g (theorem_context_bound_guards program)) in
+  let* valid = fact (fun g -> output g && List.mem g
+    (transparent_singleton_txout_value_validity_guards ~program Spending)) in
+  let goal = diagnostic_theorem_name theorem.theorem_name "goal" in
+  Some (Blaster_output_proof_internal.attempt ~goal ~integer ~datum ~redeemer
+    ~bound ~valid ~source ~address:(placeholder_data_operand_name addr)
+    ~minimum:(placeholder_integer_operand_name amount))
+
 let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   (* WO-D3: declaration names go through the lean_decl_name boundary.
      Keyword collisions are rejected upstream by validate_theorem_names
@@ -3157,7 +3204,12 @@ let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
       theorem_structural_split_lines ~program ~applied_name theorem
   in
   let structural_splits =
-    match signed_scan_attempt ~program theorem with
+    let attempt =
+      match signed_scan_attempt ~program theorem with
+      | Some _ as scan -> scan
+      | None -> output_projection_attempt ~program theorem
+    in
+    match attempt with
     | None -> structural_splits
     | Some proof ->
         let fallback = String.split_on_char '\n' structural_splits

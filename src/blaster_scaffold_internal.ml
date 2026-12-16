@@ -334,6 +334,12 @@ let lean_source_with_prep_fuel ~prep_fuel:_ ~solver_timeout ~program ~artifact_h
          ^ Blaster_signed_scan_internal.helpers ^ theorem_text
     else theorem_text
   in
+  let theorem_text =
+    if List.exists (fun th -> Option.is_some (output_projection_attempt ~program th.node))
+         program.verification.node.blaster_theorems
+    then Blaster_output_proof_internal.helpers ^ theorem_text
+    else theorem_text
+  in
   Printf.sprintf
     {|import Blaster
 import PlutusCore.Data

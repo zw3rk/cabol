@@ -1,0 +1,215 @@
+(* The ledger model is more structured than the input to the CEK.
+   Derive the two conversion properties used by a singleton output
+   projection before simplifying the prepared program. *)
+let helpers = {|
+section
+open PlutusCore.Data (Data)
+open PlutusCore.ByteString (ByteString)
+open PlutusCore.Value.Internal
+section
+open CardanoLedgerApi.V1.Contexts
+-- Name resolution only. Use the six private constants of the pinned PV11
+-- decoder in induction proofs, without reimplementing the codec or adding
+-- any reduction rules. The public statement mentions only the ledger
+-- predicate, unValueData, lookupCoin and lovelaceOf.
+open Lean in
+run_cmd do
+  for n in [`unValueDataInner, `unValueDataOuter, `parseKey, `parseQty, `checkAscending, `parseInner] do
+    let f := mkPrivateNameCore `PlutusCore.UPLC.Term.Basic (`PlutusCore.Value.Internal ++ n)
+    unless (← getEnv).contains f do throwError "missing decoder definition {f}"
+    modifyEnv fun env => addAlias env n f
+
+
+private theorem parse_positive (n : Int) (h : 0 < n) (bound : validQuantity n = true) :
+    parseQty (.I n) = .ok n ∧ (n == 0) = false := by
+  simp [parseQty, bound]
+  omega
+
+private theorem ascending (p t : ByteString) (h : p < t) :
+    checkAscending (some p) t = .ok () := by
+  have x : p.data < t.data := h
+  simp [checkAscending, keyCmp, x]
+
+private theorem okBind {α β : Type} (a : α) (f : α → Except String β) :
+    (Except.ok a >>= f) = f a := rfl
+
+private theorem tokens_ok (xs : List (Data × Data)) (prev : ByteString)
+    (h : validTxOutValue.validTokens xs prev = true) :
+    ∃ ts, unValueDataInner (some prev) xs = .ok ts := by
+  induction xs generalizing prev with
+  | nil => exact ⟨[],rfl⟩
+  | cons a rest ih =>
+    obtain ⟨t, n⟩ := a
+    cases t <;> cases n <;> simp only [validTxOutValue.validTokens, Bool.false_eq_true] at h
+    rename_i token qty
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨⟨⟨lt, key⟩, pos⟩, qtyBound⟩, tail⟩ := h
+    obtain ⟨ts, hts⟩ := ih token tail
+    obtain ⟨parsed, nz⟩ := parse_positive qty pos qtyBound
+    refine ⟨(token,qty)::ts, ?_⟩
+    simp only [unValueDataInner,parseKey,key,parsed,nz,ascending prev token lt,hts,
+      if_true,Bool.false_eq_true,if_false,okBind,pure_bind]
+
+private theorem currencies_ok (xs : List (Data × Data)) (prev : ByteString)
+    (h : validTxOutValue.validCurrencySymbol xs prev = true) :
+    ∃ vs, unValueDataOuter (some prev) xs = .ok vs := by
+  induction xs generalizing prev with
+  | nil => exact ⟨[],rfl⟩
+  | cons a rest ih =>
+    obtain ⟨k, v⟩ := a
+    cases k <;> try simp only [validTxOutValue.validCurrencySymbol,Bool.false_eq_true] at h
+    rename_i cur
+    cases v <;> try simp only [validTxOutValue.validCurrencySymbol,Bool.false_eq_true] at h
+    rename_i tokens
+    cases tokens <;> try simp only [validTxOutValue.validCurrencySymbol,Bool.false_eq_true] at h
+    rename_i first more
+    obtain ⟨t,n⟩ := first
+    cases t <;> cases n <;> simp only [validTxOutValue.validCurrencySymbol,Bool.false_eq_true] at h
+    rename_i token qty
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨⟨⟨⟨⟨lt, curKey⟩, tokenKey⟩, pos⟩, qtyBound⟩, valid⟩, tail⟩ := h
+    obtain ⟨ts, hts⟩ := tokens_ok more token valid
+    obtain ⟨vs, hvs⟩ := ih cur tail
+    obtain ⟨parsed, nz⟩ := parse_positive qty pos qtyBound
+    refine ⟨(cur,(token,qty)::ts)::vs, ?_⟩
+    simp only [unValueDataOuter,parseInner,unValueDataInner,parseKey,curKey,tokenKey,parsed,nz,
+      ascending prev cur lt,hts,hvs,if_true,Bool.false_eq_true,if_false,okBind,pure_bind]
+    rfl
+
+private theorem coin_ok (xs : List (Data × Data)) (h : validTxOutValue xs = true) :
+    ∃ v, unValueData (.Map xs) = .ok v ∧
+      lookupCoin "" "" v = CardanoLedgerApi.V1.Value.lovelaceOf xs := by
+  unfold validTxOutValue at h
+  split at h
+  · rename_i n rest
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨pos,bound⟩,tail⟩ := h
+    obtain ⟨vs,hvs⟩ := currencies_ok rest ⟨""⟩ tail
+    obtain ⟨parsed,nz⟩ := parse_positive n pos bound
+    refine ⟨("",[("",n)])::vs,?_,rfl⟩
+    have key : validKey ⟨""⟩ = true := rfl
+    have ascendingEmpty : checkAscending none ⟨""⟩ = .ok () := rfl
+    simp only [unValueData,unValueDataOuter,parseInner,unValueDataInner,parseKey,key,parsed,nz,
+      ascendingEmpty,hvs,if_true,Bool.false_eq_true,if_false,okBind,pure_bind]
+    rfl
+  · contradiction
+end
+open CardanoLedgerApi.V1.Credential
+open CardanoLedgerApi.V1.Address
+open CardanoLedgerApi.IsData.Class
+open PlutusCore.Data (Data)
+
+private theorem cred_exact (d : Data) (c : Credential) (h : IsData.fromData d = some c) :
+    d = IsData.toData c := by
+  simp only [IsData.fromData] at h
+  split at h <;> cases h <;> rfl
+
+private theorem stake_exact (d : Data) (s : StakingCredential) (h : IsData.fromData d = some s) :
+    d = IsData.toData s := by
+  simp only [IsData.fromData] at h
+  split at h
+  · split at h
+    · contradiction
+    · rename_i c hc
+      cases h
+      rw [cred_exact _ _ hc]
+      rfl
+  · cases h
+    rfl
+  · contradiction
+
+private theorem stake_option_exact (d : Data) (s : Option StakingCredential) (h : IsData.fromData d = some s) :
+    d = IsData.toData s := by
+  simp only [IsData.fromData] at h
+  split at h
+  · cases h
+    rfl
+  · split at h
+    · contradiction
+    · rename_i c hc
+      cases h
+      rw [stake_exact _ _ hc]
+      rfl
+  · contradiction
+
+private theorem addr_exact (d : Data) (a : Address) (h : IsData.fromData d = some a) :
+    d = IsData.toData a := by
+  simp only [IsData.fromData] at h
+  split at h
+  · split at h
+    · rename_i c s hc hs
+      cases h
+      rw [cred_exact _ _ hc, stake_option_exact _ _ hs]
+      rfl
+    · contradiction
+  · contradiction
+
+private theorem address_matches (d : Data) (o : CardanoLedgerApi.V3.TxOut)
+    (h : cabolOutputAddressMatches d o = true) : d = IsData.toData o.txOutAddress := by
+  unfold cabolOutputAddressMatches at h
+  split at h
+  · rename_i a ha
+    rw [eq_of_beq h]
+    exact addr_exact d a ha
+  · contradiction
+open Lean Meta Elab Tactic in
+elab "cabolNextState" : tactic => withMainContext do
+  let g ← getMainGoal
+  let e ← zetaReduce (← g.getType)
+  unless e.consumeMData.isAppOf ``isSuccessful do throwError "expected CEK success"
+  let w ← whnf e.consumeMData.appArg!
+  let state ← if w.isAppOfArity ``Decidable.rec 5 then do
+      let #[p, _, no, yes, _] := w.getAppArgs | throwError "expected decision"
+      let t := yes.bindingBody!.headBeta
+      let f := no.bindingBody!.headBeta
+      unless !t.hasLooseBVars && !f.hasLooseBVars do throwError "dependent decision"
+      mkAppM ``ite #[p, t, f]
+    else pure w
+  replaceMainGoal [← g.replaceTargetDefEq (mkApp (mkConst ``isSuccessful) state)]
+end
+|}
+
+let attempt ~goal ~address ~minimum ~integer ~datum ~redeemer ~bound ~valid ~source =
+  Printf.sprintf
+    {|  try
+    solve
+    | unfold %s
+      cases ctx
+      rename_i txInfo redeemer scriptInfo
+      cases txInfo
+      rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation
+      cases scriptInfo <;> simp [cabolSpendingDatum] at %s
+      rename_i ownTxOutRef ownDatum
+      split at %s <;> try contradiction
+      rename_i fields
+      cases fields <;> simp at %s
+      rename_i seller tail
+      cases tail <;> simp at %s
+      rename_i price tail
+      subst tail
+      cases price <;> simp [cabolDatumIntegerPathField, cabolDatumPathField, cabolSpendingDatum, cabolDataPathField] at %s
+      rename_i amount
+      simp at %s
+      split at %s <;> try contradiction
+      cases txInfoOutputs <;> simp [%s, %s, cabolDatumIntegerPathField, cabolDatumPathField, cabolSpendingDatum, cabolDataPathField] at %s
+      rename_i out os
+      cases os <;> simp at %s
+      simp [cabolBoolHolds] at %s
+      obtain ⟨v, hDecode, hCoin⟩ := coin_ok out.txOutValue %s
+      have hx := address_matches seller out %s.1
+      subst seller
+      have hPrice := %s.2
+      try dsimp
+      cabolNextState
+      rw [if_pos ((PlutusCore.Data.equalsData_true_iff _ _).2 rfl)]
+      cabolNextState
+      change PlutusCore.Value.unValueData (CardanoLedgerApi.IsData.Class.IsData.toData out.txOutValue) = .ok v at hDecode
+      rw [hDecode]
+      cabolNextState
+      change PlutusCore.Value.lookupCoin ⟨""⟩ ⟨""⟩ v = lovelaceOf out.txOutValue at hCoin
+      rw [hCoin, if_pos]
+      · exact True.intro
+      · exact decide_eq_true hPrice
+|}
+    goal datum datum datum datum integer redeemer redeemer address
+    minimum source bound valid valid source source
