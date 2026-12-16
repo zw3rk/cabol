@@ -398,7 +398,7 @@ theorem const_spine_eq (xs : List Const) :
   cases xs <;> exact ⟨rfl, rfl⟩
 
 -- A self-applied loop enters the same list Case on a symbolic tail.
--- The second cons must retain the reference loop and exact remaining fuel.
+-- The third visit must retain the reference loop and exact remaining fuel.
 #import_uplc recursiveCase PlutusV3 textual "artifacts/prep_cek_symbolic/recursive-case.uplc"
 
 def recursiveInput (xs : List Data) : List PlutusCore.UPLC.Term.Term := [.Const (.ConstDataList xs)]
@@ -422,7 +422,10 @@ theorem recursive_spine_eq (xs : List Data) :
     recursiveShort.prop xs = PrepCekDifferential.directRunSteps recursiveCase (recursiveInput xs) 39 := by
   cases xs with
   | nil => exact ⟨rfl, rfl⟩
-  | cons _ tl => cases tl <;> exact ⟨rfl, rfl⟩
+  | cons _ tl =>
+    cases tl with
+    | nil => exact ⟨rfl, rfl⟩
+    | cons _ rest => cases rest <;> exact ⟨rfl, rfl⟩
 
 -- Check the shared dispatch independently of the loop body. These equations
 -- include invalid branch counts, partial fuel and arbitrary surrounding frames.
