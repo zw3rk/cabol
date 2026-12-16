@@ -183,6 +183,14 @@
  (modules reg_lazycase_delay_elision)
  (libraries cabol.backend cabol.uplc cabol.common zarith unix ounit2))
 
+; O3 casefuse: scrutinee beta, case-case fusion, and single-use
+; constr-field inlining — flat-size guarded, refused multi-use /
+; non-total / growth shapes unchanged, error paths preserved.
+(test
+ (name reg_case_scrutinee_fusion)
+ (modules reg_case_scrutinee_fusion)
+ (libraries cabol.backend cabol.uplc cabol.common zarith unix ounit2))
+
 ; O3 choosedata: kind-test rewrite — R1 (k = 0, 2, 4, both argument
 ; orders), R2 (integer and Bool branches), each over all five Data
 ; kinds with identical values and no cost rise; refused shapes (delay

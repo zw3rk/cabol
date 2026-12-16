@@ -10,6 +10,35 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.5.0 Lane A Part 1: Vesting & Minting shootout sweep (2026-12-16)
+
+- General UPLC / `Cardano_ir` optimizations (`expose_lambda` under
+  `TLocated` and flat-size-guarded `case_scrutinee_fusion` in `O3`, plus
+  `--unchecked` singleton-map minting lowering, ledger-arity elision,
+  cached bytes-cell `equalsData` comparisons, and `-O3` projected
+  record split deduplication in `src/backend/cardano_ir_lower.ml`)
+  close the Vesting and Minting fee gaps against Scalus while preserving
+  all checked `-O1` and `-O3` invariants:
+  - **Shootout (`comparison/v3-bench/results/wave4e/COMPARISON.md`):**
+    all 62 verdicts pass at O1, O3 checked, and O3 `--unchecked`
+    (`check_wave4e_guards.py` clean). In `--unchecked -O3`:
+    - **Auction:** #1 CardaLog `56,336` (AdaBasic `57,120`, PasCard
+      `57,500`, Karda `59,845`, CABOL `68,291` vs Pebble `59,686`,
+      Scalus `93,691`).
+    - **Vesting:** #1–#5 across all five languages (`PasCard 9,447`,
+      `AdaBasic/CardaLog/Karda 9,688`, `CABOL 9,705` vs `Scalus 9,729`,
+      `Moist 10,772`).
+    - **Escrow:** #1–#5 across all five languages (`PasCard 14,738` ..
+      `CABOL 16,122` vs `Pebble 19,441`, `Scalus 64,556`).
+    - **Minting:** #1–#4 beat Scalus (`PasCard 11,613`, `AdaBasic 11,745`,
+      `Karda 11,994`, `CABOL 12,053` vs `Scalus 12,131`; `CardaLog 12,887`).
+  - **735-deployment corpus (`CORPUS-735-UNCHECKED.md`):** `735/735`
+    compile in both modes (`1,471,652 B` checked -> `1,192,764 B`
+    `--unchecked`, `278,888 B` / `18.95%` saved, `0` growers, `0`
+    compile errors, `1,397/1,397` / `100.00%` value-level parity), plus
+    `test-golden-uplc`, `test-golden-sourcemaps`, `test-example-sourcemaps`,
+    and `comparison/v3-bench-top30/run_top30.py` (`5/5`) passing.
+
 ## v0.4.0 Wave 3 Parts 1–3: uniform CLI, unified LSP, shared DAP (2026-12-15)
 
 - **Part 1:** all five binaries share `compile`/`check`/`run`(+`eval`

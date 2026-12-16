@@ -29,9 +29,9 @@
                                                         (case [(builtin unConstrData) cir_hd_121_34] (lam pv11_pair_a_64
                                                           (lam pv11_pair_b_65
                                                             [(lam cir_valid_maybe_131_49
-                                                              [(lam cir_bs_38_50
-                                                                (case [(builtin equalsByteString) cir_bs_38_50 (con bytestring #41424344)] (error) (case [(builtin equalsByteString) [(builtin xorByteString) (con bool True) [(builtin xorByteString) (con bool True) literal_75 literal_76] literal_76] literal_75] (error) [(lam cir_bs_91_55
-                                                                  (case [(builtin equalsInteger) [(builtin byteStringToInteger) (con bool True) cir_bs_91_55] literal_74] (error) (con unit ())))
+                                                              [(lam cir_bs_89_50
+                                                                (case [(builtin equalsByteString) cir_bs_89_50 (con bytestring #41424344)] (error) (case [(builtin equalsByteString) [(builtin xorByteString) (con bool True) [(builtin xorByteString) (con bool True) literal_75 literal_76] literal_76] literal_75] (error) [(lam cir_bs_45_55
+                                                                  (case [(builtin equalsInteger) [(builtin byteStringToInteger) (con bool True) cir_bs_45_55] literal_74] (error) (con unit ())))
                                                                   [(builtin integerToByteString) (con bool True) (con integer 4) literal_74]])))
                                                                 [(builtin consByteString) (con integer 65) (con bytestring #424344)]])
                                                               (case pv11_pair_a_64 (case [(force (builtin tailList)) pv11_pair_b_65] (error) (con unit ())) (case pv11_pair_b_65 (error) (con unit ())))]))))

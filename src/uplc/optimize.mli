@@ -92,6 +92,18 @@ val bool_case_delay_elision : Uplc_ast.term -> Uplc_ast.term
     other branch count, and any [Force] not directly over the [Case].
     Source locations move with the case and the unwrapped branches. *)
 
+val case_scrutinee_fusion : Uplc_ast.term -> Uplc_ast.term
+(** O3 case fusion (CABOL_DEBUG_UPLC_DISABLE name ["casefuse"]), three
+    flat-size-guarded rules (fire only on a strict
+    [factor_flat_bits] decrease): scrutinee beta [(lam x (case x bs))] A ->
+    [(case A bs)] for single-use [x]; case-case fusion
+    [(case (case s bs) ts)] -> [(case s bs')] with constant inner
+    branches selecting their outer branch by tag and other branches
+    becoming [(case bi ts)]; and single-use constr-field inlining
+    [(lam x (constr k [..; x; ..]))] A when every preceding field is
+    total. Each rule preserves strict evaluation order at its site.
+    Source locations: the rewritten node keeps the outer location. *)
+
 val choosedata_kind_test : Uplc_ast.term -> Uplc_ast.term
 (** O3-only chooseData kind-test rewrite (choosedata,
     [CABOL_DEBUG_UPLC_DISABLE] name ["choosedata"]): an

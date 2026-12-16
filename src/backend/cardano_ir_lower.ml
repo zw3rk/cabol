@@ -130,6 +130,9 @@ type ctx = {
   mutable rt_lookup : bool;  (** [cir_rt_lookup_map] prelude bound *)
   mutable mint_groups : bool;  (** Preserve token maps for policy filters. *)
   mutable mint_fold : bool;  (** All mint consumers can use a fold. *)
+  mutable mint_lookup_cache : bool;
+      (** Two or more policy-guarded mint folds share one preamble
+          policy->entries lookup ([cir_mint_by_policy]). *)
   unchecked_signers : bool;
       (** [field_kinds] or [ledger_context] checking is off: existential
           signatory folds may short-circuit on [equalsByteString]
@@ -146,6 +149,15 @@ type ctx = {
           policy: exact-arity tail-nil checks on user datum/redeemer
           records, variants and options are elided (constructor tag
           dispatch is kept). *)
+  elide_ledger_arity : bool;
+      (** [ledger_context] or [txinfo_arity] is off in an explicit
+          policy: exact-arity tail-nil checks and tag checks on
+          ledger-supplied shapes (TxInfo validity interval/bounds,
+          ScriptInfo payloads, the mint map spine) are elided in
+          unchecked builds. Ledger shapes are well-formed by
+          construction, so business verdicts are unchanged; surplus
+          malformed fields are tolerated only in unchecked builds.
+          [false] for [None]/all-on policies. *)
   mutable rt_pays : bool;  (** [cir_rt_pays] prelude bound *)
   mutable sink_match_arms : IR.match_arm list option;
       (** Pillar 1C: top-level [EMatchVariant] arms receiving sunk binds. *)
@@ -169,7 +181,7 @@ type ctx = {
           (cycle guard; newest first). *)
 }
 
-let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spending_datum ~unchecked_signers ~elide_field_kinds ~elide_widths ~elide_user_arity prog =
+let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spending_datum ~unchecked_signers ~elide_field_kinds ~elide_widths ~elide_user_arity ~elide_ledger_arity prog =
   {
     prog;
     counter = 0;
@@ -188,10 +200,12 @@ let mk_ctx ?(debug_labels = false) ~compact_guards ~guard_unwraps ~checked_spend
     rt_lookup = false;
     mint_groups = false;
     mint_fold = false;
+    mint_lookup_cache = false;
     unchecked_signers;
     elide_field_kinds;
     elide_widths;
     elide_user_arity;
+    elide_ledger_arity;
     rt_pays = false;
     sink_match_arms = None;
     sink_dispatch_arms = None;
@@ -508,6 +522,180 @@ let split_field env x i =
   match List.assoc_opt x env with
   | Some (_, _, _, splits) -> List.nth_opt splits i
   | None -> None
+
+(** Partial mention count / substitution for single-use let inlining
+    (unchecked builds only, see the [ELet] case in [lower_expr]).
+    Returns [None] on any constructor shape not handled here, in
+    which case the let is lowered unchanged. Binder shadowing stops
+    the descent; [shadowed] tracks names bound between the let and
+    the use site so a substituted bound cannot be captured. *)
+let rec count_mentions_opt x e =
+  let c = count_mentions_opt x in
+  let rec sum = function
+    | [] -> Some 0
+    | e :: rest -> (
+        match (c e, sum rest) with Some a, Some b -> Some (a + b) | _ -> None)
+  in
+  match e with
+  | IR.EVar (y, _) -> Some (if y = x then 1 else 0)
+  | IR.ELet (y, _, a, b, _) -> (
+      match sum [a] with
+      | None -> None
+      | Some n ->
+          if y = x then Some n else Option.map (( + ) n) (c b))
+  | IR.ECall (_, args, _) -> sum args
+  | IR.EUnop (_, a, _) -> c a
+  | IR.EBinop (_, a, b, _) -> sum [a; b]
+  | IR.ETernop (_, a, b, cc, _) -> sum [a; b; cc]
+  | IR.EIf (a, b, cc, _) -> sum [a; b; cc]
+  | IR.EMakeRecord (_, xs, _) -> sum xs
+  | IR.EProject (a, _, _) -> c a
+  | IR.EMakeVariant (_, _, xs, _) -> sum xs
+  | IR.EListCons (a, b, _) -> sum [a; b]
+  | IR.EListRev (a, _) -> c a
+  | IR.EListAt (a, b, _) -> sum [a; b]
+  | IR.EMapAt (a, b, _) -> sum [a; b]
+  | IR.EMapKeys (a, _) -> c a
+  | IR.EMapEntries (a, _) -> c a
+  | IR.EWithdrawOf (a, _) -> c a
+  | IR.EMintQty (a, b, _) -> sum [a; b]
+  | IR.EListLen (a, _) -> c a
+  | IR.EDataKind (a, _) -> c a
+  | IR.EListMem (a, b, _) -> sum [a; b]
+  | IR.EFence (_, a, _) -> c a
+  | IR.ETxDatumLookup (a, _) -> c a
+  | IR.ETxRedeemerLookup (a, _) -> c a
+  | IR.EMapLookup (a, b, _) -> sum [a; b]
+  | IR.EValueQty (a, b, cc, _) -> sum [a; b; cc]
+  | IR.EValueLovelace (a, _) -> c a
+  | IR.ERequire (a, _) -> c a
+  | IR.EHalt (a, _) -> c a
+  | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EOwnTxOutRef _
+  | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _ | IR.EScriptContext _
+  | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _
+  | IR.ETxFee _ | IR.ETxId _ | IR.ETxCerts _ | IR.ETxVotes _
+  | IR.ETxProposals _ | IR.ETxMintData _ | IR.ETxInputs _
+  | IR.ETxRefInputs _ | IR.ETxOutputs _ | IR.ETxWithdrawals _
+  | IR.ETxSignatories _ | IR.ETxRedeemers _ | IR.ETxDatums _
+  | IR.EListNil _ | IR.EValidTime _ | IR.EEndpoint _ | IR.EReject _ -> Some 0
+  | _ -> None
+
+let rec subst_once_opt x bound bound_vars shadowed e =
+  let s = subst_once_opt x bound bound_vars in
+  let rec all = function
+    | [] -> Some []
+    | a :: rest -> (
+        match (s shadowed a, all rest) with
+        | Some a', Some rest' -> Some (a' :: rest')
+        | _ -> None)
+  in
+  match e with
+  | IR.EVar (y, _) ->
+      if y <> x then Some e
+      else if List.exists (fun f -> List.mem f shadowed) bound_vars then None
+      else Some bound
+  | IR.ELet (y, t, a, b, sp) -> (
+      match s shadowed a with
+      | None -> None
+      | Some a' ->
+          if y = x then Some (IR.ELet (y, t, a', b, sp))
+          else
+            Option.map
+              (fun b' -> IR.ELet (y, t, a', b', sp))
+              (s (y :: shadowed) b))
+  | IR.ECall (f, args, sp) ->
+      Option.map (fun args' -> IR.ECall (f, args', sp)) (all args)
+  | IR.EUnop (op, a, sp) ->
+      Option.map (fun a' -> IR.EUnop (op, a', sp)) (s shadowed a)
+  | IR.EBinop (op, a, b, sp) -> (
+      match (s shadowed a, s shadowed b) with
+      | Some a', Some b' -> Some (IR.EBinop (op, a', b', sp))
+      | _ -> None)
+  | IR.ETernop (op, a, b, cc, sp) -> (
+      match all [a; b; cc] with
+      | Some [a'; b'; cc'] -> Some (IR.ETernop (op, a', b', cc', sp))
+      | _ -> None)
+  | IR.EIf (a, b, cc, sp) -> (
+      match all [a; b; cc] with
+      | Some [a'; b'; cc'] -> Some (IR.EIf (a', b', cc', sp))
+      | _ -> None)
+  | IR.EMakeRecord (t, xs, sp) ->
+      Option.map (fun xs' -> IR.EMakeRecord (t, xs', sp)) (all xs)
+  | IR.EProject (a, i, sp) ->
+      Option.map (fun a' -> IR.EProject (a', i, sp)) (s shadowed a)
+  | IR.EMakeVariant (t, tag, xs, sp) ->
+      Option.map (fun xs' -> IR.EMakeVariant (t, tag, xs', sp)) (all xs)
+  | IR.EListCons (a, b, sp) -> (
+      match (s shadowed a, s shadowed b) with
+      | Some a', Some b' -> Some (IR.EListCons (a', b', sp))
+      | _ -> None)
+  | IR.EListRev (a, sp) ->
+      Option.map (fun a' -> IR.EListRev (a', sp)) (s shadowed a)
+  | IR.EListAt (a, b, sp) -> (
+      match (s shadowed a, s shadowed b) with
+      | Some a', Some b' -> Some (IR.EListAt (a', b', sp))
+      | _ -> None)
+  | IR.EMapAt (a, b, sp) -> (
+      match (s shadowed a, s shadowed b) with
+      | Some a', Some b' -> Some (IR.EMapAt (a', b', sp))
+      | _ -> None)
+  | IR.EMapKeys (a, sp) ->
+      Option.map (fun a' -> IR.EMapKeys (a', sp)) (s shadowed a)
+  | IR.EMapEntries (a, sp) ->
+      Option.map (fun a' -> IR.EMapEntries (a', sp)) (s shadowed a)
+  | IR.EWithdrawOf (a, sp) ->
+      Option.map (fun a' -> IR.EWithdrawOf (a', sp)) (s shadowed a)
+  | IR.EMintQty (a, b, sp) -> (
+      match (s shadowed a, s shadowed b) with
+      | Some a', Some b' -> Some (IR.EMintQty (a', b', sp))
+      | _ -> None)
+  | IR.EListLen (a, sp) ->
+      Option.map (fun a' -> IR.EListLen (a', sp)) (s shadowed a)
+  | IR.EDataKind (a, sp) ->
+      Option.map (fun a' -> IR.EDataKind (a', sp)) (s shadowed a)
+  | IR.EListMem (a, b, sp) -> (
+      match (s shadowed a, s shadowed b) with
+      | Some a', Some b' -> Some (IR.EListMem (a', b', sp))
+      | _ -> None)
+  | IR.EFence (f, a, sp) ->
+      Option.map (fun a' -> IR.EFence (f, a', sp)) (s shadowed a)
+  | IR.ETxDatumLookup (a, sp) ->
+      Option.map (fun a' -> IR.ETxDatumLookup (a', sp)) (s shadowed a)
+  | IR.ETxRedeemerLookup (a, sp) ->
+      Option.map (fun a' -> IR.ETxRedeemerLookup (a', sp)) (s shadowed a)
+  | IR.EMapLookup (a, b, sp) -> (
+      match (s shadowed a, s shadowed b) with
+      | Some a', Some b' -> Some (IR.EMapLookup (a', b', sp))
+      | _ -> None)
+  | IR.EValueQty (a, b, cc, sp) -> (
+      match all [a; b; cc] with
+      | Some [a'; b'; cc'] -> Some (IR.EValueQty (a', b', cc', sp))
+      | _ -> None)
+  | IR.EValueLovelace (a, sp) ->
+      Option.map (fun a' -> IR.EValueLovelace (a', sp)) (s shadowed a)
+  | IR.ERequire (a, sp) ->
+      Option.map (fun a' -> IR.ERequire (a', sp)) (s shadowed a)
+  | IR.EHalt (a, sp) ->
+      Option.map (fun a' -> IR.EHalt (a', sp)) (s shadowed a)
+  | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EOwnTxOutRef _
+  | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _ | IR.EScriptContext _
+  | IR.EScriptInfo _ | IR.EScriptSubject _ | IR.EScriptInfoArg _
+  | IR.ETxFee _ | IR.ETxId _ | IR.ETxCerts _ | IR.ETxVotes _
+  | IR.ETxProposals _ | IR.ETxMintData _ | IR.ETxInputs _
+  | IR.ETxRefInputs _ | IR.ETxOutputs _ | IR.ETxWithdrawals _
+  | IR.ETxSignatories _ | IR.ETxRedeemers _ | IR.ETxDatums _
+  | IR.EListNil _ | IR.EValidTime _ | IR.EEndpoint _ | IR.EReject _ ->
+      Some e
+  | _ -> None
+
+(** Free-variable names of a decode bound (the tiny forms inlined by
+    [lower_expr]): the source variable of a projection/decode. *)
+let bound_free_vars = function
+  | IR.EProject (IR.EVar (rv, _), _, _) -> [rv]
+  | IR.EProject (IR.EUnop (IR.DecodeData _, IR.EVar (rv, _), _), _, _) -> [rv]
+  | IR.EUnop (_, IR.EVar (rv, _), _) -> [rv]
+  | IR.EUnop (_, IR.EProject (IR.EVar (rv, _), _, _), _) -> [rv]
+  | _ -> []
 
 (* ------------------------------------------------------------------ *)
 (* Pillar 1D: static representation computation.                      *)
@@ -1629,6 +1817,7 @@ let fold_uses_index s =
     helper body once (shared bodies are emitted once). *)
 let compute_rt_needs prog =
   let scoped = ref false and positional = ref false in
+  let mint_guarded = ref 0 in
   let mint_fold = ref true in
   let asset = ref 0 and lookup = ref 0 and pays = ref 0 in
   let bump r in_loop = r := !r + (if in_loop then 2 else 1) in
@@ -1682,7 +1871,7 @@ let compute_rt_needs prog =
         (match s.IR.fold_coll with
          | IR.TxMintFlattened ->
              (match Cardano_ir_scans.mint_policy ~mentions:expr_mentions_var s with
-              | Some _ -> scoped := true
+              | Some _ -> scoped := true; incr mint_guarded
               | None -> if fold_uses_index s then positional := true)
          | IR.UserList x -> go in_loop x
          | _ -> ());
@@ -1718,7 +1907,8 @@ let compute_rt_needs prog =
   in
   go false prog.IR.body;
   List.iter (fun f -> go false f.IR.fn_body) prog.IR.fns;
-  (!asset >= 2, !lookup >= 2, !pays >= 2, !mint_fold, !scoped && not !positional)
+  (!asset >= 2, !lookup >= 2, !pays >= 2, !mint_fold, !scoped && not !positional,
+   !mint_guarded >= 2)
 
 (* ------------------------------------------------------------------ *)
 (* Pillar 1C: per-arm ledger needs, branch sinking, TxInfo fields.    *)
@@ -1891,6 +2081,23 @@ let compute_sink_plan cx prog nd_all =
               if needs_flag pnd key then set_needs_flag prefix_nd key true)
             sinkable_keys)
         prefix_exprs;
+      (* The fused unchecked mint walk binds [cir_mint_pairs] (and
+         [cir_mint_by_policy] under the lookup cache) only inside
+         [bind_mint_flat]. A helper whose body folds the flattened
+         mint lowers to those names, but a shared helper's lambda is
+         defined outside the arms, so a sunk (per-arm) mintflat bind
+         would leave them free. Anchor mintflat at the global
+         preamble — the common dominator of every helper — whenever
+         the fused walk is active and any helper reads the mint. *)
+      let helper_uses_mintflat =
+        List.exists
+          (fun (p : fn_plan) -> List.mem "cir_mint_flat" p.fp_hidden)
+          cx.fns
+      in
+      let fused_mint_helper =
+        cx.mint_fold && cx.mint_groups && cx.elide_ledger_arity
+        && not cx.debug_labels && helper_uses_mintflat
+      in
       let sunk = blank_needs () in
       List.iter
         (fun key ->
@@ -1902,6 +2109,7 @@ let compute_sink_plan cx prog nd_all =
           let eligible =
             global && (not all_arms) && (not in_prefix)
             && (key <> "datum" || not is_dispatch)
+            && (key <> "mintflat" || not fused_mint_helper)
           in
           if eligible then set_needs_flag sunk key true)
         sinkable_keys;
@@ -2086,6 +2294,22 @@ let len_is cx sp lst n jk =
                (fun tl -> go tl (i + 1))))
   in
   go lst 0
+
+(** Ledger [Constr] fields without a tag check (unchecked builds whose
+    policy elides ledger arity: the ledger supplies these shapes). *)
+let ledger_fields cx sp d next =
+  bind_prim cx sp C.PUnConstrData [ d ] (fresh cx "pair") (fun pair ->
+      bind_prim cx sp C.PSndPair [ B.var sp pair ] (fresh cx "fields") next)
+
+(** Record fields: the constructor tag is always checked, including
+    in unchecked builds. A user record's tag is a business-level
+    discriminator (e.g. a merkleized [Constr 1] input against a
+    [Constr 0] record type), so eliding it would turn a semantic
+    rejection into acceptance; only the exact-arity tail check at the
+    [take_fields] call sites is elided unchecked. Ledger shapes keep
+    their tag-free [ledger_fields] path via [split_ledger]. *)
+let record_fields cx sp dv ctag msg next =
+  split_constr cx sp dv ctag msg next
 
 (** Raw [unConstrData] split without a tag check: [next tagv fields]. *)
 let with_constr_parts cx sp (dv : C.term) next =
@@ -2278,14 +2502,20 @@ let decode_as cx sp ty d k =
       probe_kind cx sp dv C.PUnMapData 1 "cir: expected map Data" (fun () ->
           B.cont_app sp k [ dv ])
   | IR.TTuple ts ->
+      if cx.elide_user_arity then B.cont_app sp k [ dv ]
+      else
       expect_kind cx sp dv 2 "cir: expected tuple Data" (fun () ->
           bind_prim cx sp C.PUnListData [ dv ] (fresh cx "xs") (fun xs ->
-              check_arity cx sp xs (List.length ts) (not cx.elide_user_arity)
+              check_arity cx sp xs (List.length ts) true
                 "cir: bad tuple arity" (fun () -> B.cont_app sp k [ dv ])))
   | IR.TRecord { constr_tag = ctag; fields = rfields; arity = rarr; _ } ->
+      (* Unchecked builds elide only the exact-arity tail check: the
+         constructor tag stays checked (see [record_fields]). *)
       split_constr cx sp dv ctag "cir: bad record tag" (fun fields ->
+          if cx.elide_user_arity then B.cont_app sp k [ dv ]
+          else
           check_arity cx sp fields (List.length rfields)
-            ((rarr = IR.Exact_arity) && not cx.elide_user_arity)
+            (rarr = IR.Exact_arity)
             "cir: bad record arity" (fun () ->
               B.cont_app sp k [ dv ]))
   | IR.TVariant { arms = varms; _ } ->
@@ -3068,6 +3298,70 @@ let lower_cmp cx sp ~bytes op a_term b_term k =
   bind_prim cx sp prim args (fresh cx "c") (fun c ->
       B.cont_app sp k [ B.var sp c ])
 
+(** Cached wire cell of a bytes-like record/tuple field. The cell is
+    still [Data]; decoding it would be [unBData] plus [equalsByteString].
+    Comparing the two cells with [equalsData] is the same result on
+    well-formed byte cells and is smaller. Only used when field-kind
+    probes are already elided: a non-byte cell then compares unequal
+    instead of failing [unBData]. *)
+let rec bytes_data_cell cx env e =
+  match e with
+  | IR.EVar (x, _) -> (
+      match List.assoc_opt x env with
+      | Some (_, Rep_data, cv, _) when IR.is_bytes_like (tyof cx env e) ->
+          Some cv
+      (* A native bytes binder decoded from a known wire cell carries
+         that cell as its sole split (see the [ELet] binder in
+         [lower_expr] and [bind_decoded_fields]). *)
+      | Some (_, _, _, [cell]) when IR.is_bytes_like (tyof cx env e) ->
+          Some cell
+      | _ -> None)
+  | IR.EScriptSubject _ ->
+      (* The preamble binds [cir_subject] to the ScriptInfo payload
+         head field cell. Callers guard by the operand's bytes-like
+         type (the subject's own [tyof] is [TOpaqueData]). *)
+      Some "cir_subject"
+  | IR.EUnop (IR.UnBData, inner, _) -> bytes_data_cell cx env inner
+  | IR.EUnop (IR.DecodeData ty, inner, _)
+    when IR.is_bytes_like ty ->
+      bytes_data_cell cx env inner
+  | IR.EProject
+      ( IR.EUnop
+          ( IR.DecodeData
+              (IR.TRecord { constr_tag = 0; fields = [_; _; _]; _ }),
+            IR.EVar (x, _),
+            _ ),
+        i,
+        _ ) -> (
+      (* A mint element decoded inline: its cells are the element
+         variable's split fields (see [known_record]). *)
+      match split_field env x i with
+      | Some cell when IR.is_bytes_like (tyof cx env e) -> Some cell
+      | _ -> None)
+  | IR.EProject (IR.EVar (x, _), i, _) -> (
+      match split_field env x i with
+      | None -> None
+      | Some cell ->
+          let ft =
+            match List.assoc_opt x env with
+            | Some (IR.TRecord { fields; _ }, _, _, _) -> (
+                match List.nth_opt fields i with
+                | Some (_, t) -> t
+                | None -> IR.TOpaqueData)
+            | Some (IR.TTuple ts, _, _, _) -> (
+                match List.nth_opt ts i with
+                | Some t -> t
+                | None -> IR.TOpaqueData)
+            | _ -> IR.TOpaqueData
+          in
+          (* Opaque-typed fold elements carry no declared field type;
+             the operand's own bytes-like type is the same guard. *)
+          if IR.is_bytes_like ft then Some cell
+          else if ft = IR.TOpaqueData && IR.is_bytes_like (tyof cx env e) then
+            Some cell
+          else None)
+  | _ -> None
+
 let lower_binop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b k =
   match op with
   | IR.And ->
@@ -3083,12 +3377,41 @@ let lower_binop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b k =
                 (B.cont_app sp jk [ B.bool sp true ])
                 (lower cx env b jk)))
   | IR.Eq ->
-      let ta = tyof cx env a in
-      let tb = tyof cx env b in
-      ltv cx env a (fun av ->
-          ltv cx env b (fun bv ->
-              lower_eq cx sp ta (rep_of_expr cx env a) av tb
-                (rep_of_expr cx env b) bv k))
+      let cells =
+        if cx.elide_field_kinds && not cx.debug_labels then
+          (bytes_data_cell cx env a, bytes_data_cell cx env b)
+        else (None, None)
+      in
+      (match cells with
+       | Some ca, Some cb ->
+           bind_prim cx sp C.PEqualsData [ B.var sp ca; B.var sp cb ]
+             (fresh cx "eq") (fun eq -> B.cont_app sp k [ B.var sp eq ])
+       (* One-sided cell: the other operand is evaluated only after
+          the (already-bound) cell side, preserving strict order;
+          its bytes value is wrapped once with [bData]. *)
+       | Some ca, None when IR.is_bytes_like (tyof cx env b) ->
+           ltv cx env b (fun bv ->
+               bind_prim cx sp C.PBData [ B.var sp bv ] (fresh cx "bd")
+                 (fun bd ->
+                   bind_prim cx sp C.PEqualsData
+                     [ B.var sp ca; B.var sp bd ]
+                     (fresh cx "eq")
+                     (fun eq -> B.cont_app sp k [ B.var sp eq ])))
+       | None, Some cb when IR.is_bytes_like (tyof cx env a) ->
+           ltv cx env a (fun av ->
+               bind_prim cx sp C.PBData [ B.var sp av ] (fresh cx "ad")
+                 (fun ad ->
+                   bind_prim cx sp C.PEqualsData
+                     [ B.var sp ad; B.var sp cb ]
+                     (fresh cx "eq")
+                     (fun eq -> B.cont_app sp k [ B.var sp eq ])))
+       | _ ->
+           let ta = tyof cx env a in
+           let tb = tyof cx env b in
+           ltv cx env a (fun av ->
+               ltv cx env b (fun bv ->
+                   lower_eq cx sp ta (rep_of_expr cx env a) av tb
+                     (rep_of_expr cx env b) bv k)))
   | IR.Neq ->
       let ta = tyof cx env a in
       let tb = tyof cx env b in
@@ -3450,10 +3773,23 @@ let rec bind_decoded_fields cx sp fvs tys binders env next =
       let kd = fresh cx "kd" in
       let dv = fresh cx "dv" in
       let cv = user_var cx sp bn in
-      B.letcont sp kd [ dv ]
-        (B.let_ sp cv (B.var sp dv)
-           (bind_decoded_fields cx sp fs ts bs ((bn, (ft, rep_of_decoded_ty ft, cv, [])) :: env) next))
-        (decode_as cx sp ft fv kd)
+      let inner =
+        bind_decoded_fields cx sp fs ts bs
+          ((bn, (ft, rep_of_decoded_ty ft, cv,
+                 if cx.elide_field_kinds && IR.is_bytes_like ft then [fv]
+                 else [])) :: env) next
+      in
+      (* Unchecked builds may drop a bytes decode whose native binder
+         no remaining use reads (every use went through the cached
+         cell): the [unBData] trap on a malformed cell is part of
+         the elided field-kind checking. *)
+      let module Opt = Cabol_cps.Optimize in
+      if cx.elide_field_kinds && IR.is_bytes_like ft
+         && not (Opt.SSet.mem cv (Opt.free_vars_cps inner)) then inner
+      else
+        B.letcont sp kd [ dv ]
+          (B.let_ sp cv (B.var sp dv) inner)
+          (decode_as cx sp ft fv kd)
   | _ -> fail_l sp "CIR-E-LOWER" "arm binder drift after validate"
 
 let lower_make_record (lower : lower_fn) (ltv : ltv_fn) cx env sp ty fields
@@ -3633,7 +3969,29 @@ let lookup_map ?equal cx sp pairs_var key_term found_k absent =
 (* The search key is encoded as BData. A
    malformed entry of another Data kind must still compare unequal,
    allowing the search to continue to a later matching key. *)
+(** Whether [key] is a variable or literal: evaluating it cannot fail
+    or diverge, so re-evaluating it per entry (as the unchecked
+    [equalsData] key test below does) is sound. *)
+let key_is_total = function
+  | C.TVar _ | C.TValue _ -> true
+  | C.TLocated (_, t) -> (match t with C.TVar _ | C.TValue _ -> true | _ -> false)
+  | _ -> false
+
 let lookup_bytes_key cx sp pairs key found absent =
+  (* Unchecked ([field_kinds] off): compare whole cells with
+     [equalsData] against one [bData] wrap of the key. A non-bytes
+     cell compares unequal and the search continues, exactly the
+     checked [chooseData] verdict, without the kind dispatch or the
+     per-entry [unBData]. The key is re-evaluated per entry, so only
+     var/literal keys qualify. *)
+  if cx.elide_field_kinds && not cx.debug_labels && key_is_total key then
+    let equal hk next =
+      bind_prim cx sp C.PBData [ key ] (fresh cx "keyd") (fun keyd ->
+          bind_prim cx sp C.PEqualsData [ B.var sp hk; B.var sp keyd ]
+            (fresh cx "eq") next)
+    in
+    lookup_map ~equal cx sp pairs key found absent
+  else
   let equal hk next =
     let no = B.bool sp false in
     bind_prim cx sp C.PChooseData
@@ -3648,6 +4006,17 @@ let lookup_bytes_key cx sp pairs key found absent =
              (B.cont_app sp k [no])))
   in
   lookup_map ~equal cx sp pairs key found absent
+
+(** Map lookup by an already-[Data] key cell (unchecked builds whose
+    key operand is a cached wire cell): compare entry keys with
+    [equalsData] directly, no [bData] wrap and no [unBData] decode of
+    the key. Same verdicts as [lookup_bytes_key] on byte cells. *)
+let lookup_data_key cx sp pairs cell found absent =
+  let equal hk next =
+    bind_prim cx sp C.PEqualsData [ B.var sp hk; B.var sp cell ]
+      (fresh cx "eq") next
+  in
+  lookup_map ~equal cx sp pairs (B.var sp cell) found absent
 
 let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
   let st = tyof cx env s in
@@ -3702,20 +4071,39 @@ let lower_match (lower : lower_fn) (ltv : ltv_fn) cx env sp s arms k0 =
          | Some ({binders = [(_, bt)]; _} as hit), Some ({binders = []; _} as miss)
            when bt = elem ->
              Some (ltv cx env m (fun mv ->
-               ltv cx env key (fun kv ->
+               let key_cell =
+                 if cx.elide_field_kinds && not cx.debug_labels then
+                   bytes_data_cell cx env key
+                 else None
+               in
+               let with_pairs lookup =
                  expect_kind cx at (B.var at mv) 1 "cir: expected map Data" (fun () ->
                    bind_prim cx at C.PUnMapData [B.var at mv] (fresh cx "pairs")
                      (fun pairs ->
-                       join cx sp k0 (fun jk ->
+                       let with_jk jk =
                          let arm env' (a : IR.match_arm) =
                            sunk_wrap_term cx sp (sink_match_nd cx arms a.arm_body)
                              (arm_term env' a jk)
                          in
-                         lookup_bytes_key cx at pairs (B.var at kv)
+                         lookup pairs
                            (fun raw ->
                              bind_decoded_fields cx sp [raw] ["value", elem]
                                hit.binders env (fun env' -> arm env' hit))
-                           (fun () -> arm env miss)))))))
+                           (fun () -> arm env miss)
+                       in
+                       (* [k0] is already a continuation variable:
+                          the identity join letcont would only add
+                          a lam around the arms. *)
+                       with_jk k0))
+               in
+               (match key_cell with
+                | Some cell ->
+                    with_pairs (fun pairs ->
+                        lookup_data_key cx at pairs cell)
+                | None ->
+                    ltv cx env key (fun kv ->
+                        with_pairs (fun pairs ->
+                            lookup_bytes_key cx at pairs (B.var at kv))))))
          | _ -> None)
     | IR.EListAt (xs, idx, at_sp),
       IR.TOption { some_tag = 0; none_tag = 1; elem = ety; _ }
@@ -4128,14 +4516,28 @@ let signer_fold_unchecked (ltv : ltv_fn) cx env sp target k =
     B.let_ sp loop (fix_app self [rest] walk)
       (C.TApp (C.TVar loop,[var xs]))
   in
-  let un_bdata sp' cell k =
-    bind_prim cx sp' C.PUnBData [var cell] (fresh cx "tbs")
-      (fun tbs -> loop_with k (var tbs))
+  (* Data-represented target: compare whole cells with [equalsData]
+     instead of unwrapping both sides to bytes. Saves the target
+     [unBData] binding and one unwrap per cell in unchecked builds. *)
+  let loop_with_data k target_data =
+    let step =
+      bind_prim cx sp C.PEqualsData [var hd; target_data]
+        (fresh cx "eq")
+        (fun eq ->
+          B.if_ sp (var eq)
+            (B.cont_app sp k [B.bool sp true])
+            (C.TApp (C.TVar self, [var tl])))
+    in
+    let walk = B.case_ sp (var rest)
+        [lam_wrap [hd;tl] step; B.cont_app sp k [B.bool sp false]] in
+    let loop = fresh cx "loop" in
+    B.let_ sp loop (fix_app self [rest] walk)
+      (C.TApp (C.TVar loop,[var xs]))
   in
   let force_native k =
     ltv cx env target (fun key ->
       match rep_of_expr cx env target with
-      | Rep_data -> un_bdata (IR.span_of_expr target) key k
+      | Rep_data -> loop_with_data k (var key)
       | _ -> loop_with k (var key))
   in
   (* A partial key must stay after the first cell exists and must
@@ -4152,12 +4554,12 @@ let signer_fold_unchecked (ltv : ltv_fn) cx env sp target k =
       match List.assoc_opt x env with
       | Some (_, Rep_data, _, _) -> (
           match split_field env x i with
-          | Some cell -> un_bdata (IR.span_of_expr target) cell k
+          | Some cell -> loop_with_data k (var cell)
           | None -> peek_then_force k)
       | _ -> peek_then_force k)
   | IR.EVar (x,_) -> (
       match List.assoc_opt x env with
-      | Some (_, Rep_data, cv, _) -> un_bdata (IR.span_of_expr target) cv k
+      | Some (_, Rep_data, cv, _) -> loop_with_data k (var cv)
       | _ -> force_native k)
   | _ -> peek_then_force k
 
@@ -4252,8 +4654,26 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
               (constr_data cx sp 0 (List.map (B.var sp) cells) kr)
           else step_body
         in
+        (* Unchecked fused walk, skipping the shared [cir_mint_flat]
+           walker and its per-policy step application: a guarded
+           fold looks its policy up directly (shared through
+           [cir_mint_by_policy] when two or more guarded folds read
+           the mint map) and walks only that policy's tokens, an
+           unguarded fold walks the policy list with the token walk
+           inlined. Foreign inner maps are never opened; on
+           well-formed maps (unique policy keys, as the ledger
+           constructs) these are exactly the grouped fold's entries.
+           Right-fold order is preserved (tail accumulator first).
+           The guard expr in the unguarded path is evaluated with
+           the element cells shadowed by the outer binders, as in
+           [mint_group_step]. *)
+        let fused =
+          cx.mint_groups && cx.elide_ledger_arity && not cx.debug_labels
+          && not indexed
+        in
         let step =
-          if cx.mint_groups then
+          if fused then step_body
+          else if cx.mint_groups then
             mint_group_step cx sp policy token qty accv
               (Option.map (fun p -> ltv cx envp p) guard) step_body
           else if not indexed then lam_wrap (cells @ [accv]) step_body else
@@ -4263,6 +4683,150 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
         in
         ltv cx env s.IR.fold_acc_init (fun a0 ->
           coerce_init a0 (fun init ->
+            if fused then begin
+              let var = B.var sp in
+              let app1 f arg = C.TApp (f, [var arg]) in
+              let env_guard =
+                (s.IR.fold_elem, (elem_ty, Rep_data, policy, cells)) :: envp
+              in
+              (* Token walk over one policy's inner map. [ret] receives
+                 the folded accumulator variable. Right-fold: each
+                 step sees the tail accumulator, [seedv] at the nil. *)
+              let inner_walk seedv entries ret =
+                let self_in = fresh cx "self" in
+                let toks = fresh cx "tokens" in
+                let hd = fresh cx "pair" and rtl = fresh cx "rest" in
+                let module Opt = Cabol_cps.Optimize in
+                let free = Opt.free_vars_cps step_body in
+                let next =
+                  B.let_ sp accv (app1 (var self_in) rtl) step_body in
+                let step_tok =
+                  if Opt.SSet.mem token free || Opt.SSet.mem qty free then
+                    B.case_ sp (var hd) [lam_wrap [token; qty] next]
+                  else next
+                in
+                let walk_in =
+                  B.case_ sp (var toks)
+                    [lam_wrap [hd; rtl] step_tok; var seedv] in
+                let v = fresh cx "folded" in
+                B.let_ sp v
+                  (app1 (fix_app self_in [toks] walk_in) entries)
+                  (ret v)
+              in
+              let with_entries val_ body =
+                bind_prim cx sp C.PUnMapData [var val_]
+                  (fresh cx "entries") (fun entries -> body entries)
+              in
+              (* Guarded folds look the policy up directly: on a
+                 well-formed mint map (unique policy keys, as the
+                 ledger constructs) the first and only match carries
+                 exactly the grouped fold's entries, and a miss is
+                 the empty fold. Foreign inner maps are never opened
+                 and the search stops at the hit. *)
+              let guard_target =
+                match guard with
+                | None -> None
+                | Some g ->
+                    let rec strip acc = function
+                      | IR.ELet (x, _, rhs, b, _) -> strip ((x, rhs) :: acc) b
+                      | e -> (acc, e)
+                    in
+                    let binds, core = strip [] g in
+                    let rec rhs_of x =
+                      match List.assoc_opt x binds with
+                      | Some (IR.EVar (y, _)) -> rhs_of y
+                      | Some rhs -> Some rhs
+                      | None -> None
+                    in
+                    let key_side = function
+                      | IR.EProject (_, 0, _) -> true
+                      | IR.EVar (x, _) ->
+                          x = s.IR.fold_elem
+                          || (match rhs_of x with
+                              | Some (IR.EProject (_, 0, _)) -> true
+                              | _ -> false)
+                      | _ -> false
+                    in
+                    (match core with
+                     | IR.EBinop (IR.Eq, a, b, _) when key_side a -> Some b
+                     | IR.EBinop (IR.Eq, a, b, _) when key_side b -> Some a
+                     | _ -> None)
+              in
+              match guard_target with
+              | Some target ->
+                  let absent () = B.cont_app sp k [var init] in
+                  let found val_ =
+                    with_entries val_ (fun entries ->
+                        inner_walk init entries
+                          (fun v -> B.cont_app sp k [var v]))
+                  in
+                  (* The step body may name the policy cell (element
+                     triple reconstruction); bind it to the matched
+                     target cell, equal to the entry key on a hit. *)
+                  let from_cell cell =
+                    if cx.mint_lookup_cache then
+                      let entriesv = fresh cx "entries" in
+                      B.let_ sp policy (var cell)
+                        (B.let_ sp entriesv
+                           (app1 (var "cir_mint_by_policy") cell)
+                           (inner_walk init entriesv
+                              (fun v -> B.cont_app sp k [var v])))
+                    else
+                      B.let_ sp policy (var cell)
+                        (lookup_data_key cx sp "cir_mint_pairs" cell
+                           found absent)
+                  in
+                  (match bytes_data_cell cx env_guard target with
+                   | Some cell -> from_cell cell
+                   | None ->
+                       ltv cx env target (fun tv ->
+                           bind_prim cx sp C.PBData [var tv]
+                             (fresh cx "pold") (fun kd ->
+                               if cx.mint_lookup_cache then
+                                 let entriesv = fresh cx "entries" in
+                                 B.let_ sp policy (var kd)
+                                   (B.let_ sp entriesv
+                                      (app1 (var "cir_mint_by_policy") kd)
+                                      (inner_walk init entriesv
+                                         (fun v ->
+                                            B.cont_app sp k [var v])))
+                               else
+                                 B.let_ sp policy (var kd)
+                                   (lookup_bytes_key cx sp "cir_mint_pairs"
+                                      (var tv) found absent))))
+              | None ->
+                  (* Unguarded (or unextractable guard): fused outer
+                     walk, evaluating the guard per policy as the
+                     grouped step did. *)
+                  let self_out = fresh cx "self" in
+                  let xs = fresh cx "policies" in
+                  let hd = fresh cx "hd" and tl = fresh cx "tl" in
+                  let val_ = fresh cx "value" in
+                  let seedv = fresh cx "seed" in
+                  let hit_t =
+                    B.let_ sp seedv (app1 (var self_out) tl)
+                      (with_entries val_ (fun entries ->
+                           inner_walk seedv entries (fun v -> var v)))
+                  in
+                  let body =
+                    match guard with
+                    | None -> hit_t
+                    | Some g ->
+                        ltv cx env_guard g (fun ok ->
+                            B.if_ sp (var ok) hit_t
+                              (app1 (var self_out) tl))
+                  in
+                  let walk_out =
+                    B.case_ sp (var xs)
+                      [ lam_wrap [hd; tl]
+                          (B.case_ sp (var hd) [lam_wrap [policy; val_] body]);
+                        var init ] in
+                  let loop = fresh cx "outer" in
+                  let v = fresh cx "folded" in
+                  B.let_ sp loop (fix_app self_out [xs] walk_out)
+                    (B.let_ sp v (app1 (var loop) "cir_mint_pairs")
+                       (B.cont_app sp k [var v]))
+            end else begin
             let v = fresh cx "folded" in
             let seed = if indexed then B.constr sp 0 [B.var sp init; B.int sp 0]
               else B.var sp init in
@@ -4270,7 +4834,8 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
               (if not indexed then B.cont_app sp k [B.var sp v] else
                let a = fresh cx "result" in
                B.case_ sp (B.var sp v)
-                 [lam_wrap [a; fresh cx "end_index"] (B.cont_app sp k [B.var sp a])])))
+                 [lam_wrap [a; fresh cx "end_index"] (B.cont_app sp k [B.var sp a])])
+            end))
       end else
       (* Elide the loop index when pred/body never read it. *)
       let use_index = fold_uses_index s in
@@ -4321,7 +4886,7 @@ let lower_fold (lower : lower_fn) (ltv : ltv_fn) cx env sp
                         (add_elem_fields env' fvs
                            [ IR.TOpaqueData; IR.TOpaqueData ])))
           | _, IR.TRecord { constr_tag = ctag; fields = rfields; arity; _ } ->
-              split_constr cx sp (B.var sp evv) ctag
+              record_fields cx sp (B.var sp evv) ctag
                 "cir: bad record split" (fun fields_var ->
                   take_fields cx sp fields_var (List.length rfields)
                     ((arity = IR.Exact_arity) && not cx.elide_user_arity)
@@ -6144,6 +6709,12 @@ let bind_arm_fields cx sp purpose sifields need_ownref need_datum next =
   in
   let bind_datum f1 inner =
     if not need_datum then inner ()
+    else if cx.elide_user_arity then
+      ledger_fields cx sp (B.var sp f1) (fun dmfields ->
+        take_fields cx sp dmfields 1 false (fun taken ->
+            match taken with
+            | [ d ] -> B.let_ sp "cir_datum_raw" (B.var sp d) (inner ())
+            | _ -> fail_l sp "CIR-E-LOWER" "datum field drift"))
     else
       split_constr cx sp (B.var sp f1) 0 "cir: missing datum"
         (fun dmfields ->
@@ -6152,8 +6723,7 @@ let bind_arm_fields cx sp purpose sifields need_ownref need_datum next =
               | [ d ] -> B.let_ sp "cir_datum_raw" (B.var sp d) (inner ())
               | _ -> fail_l sp "CIR-E-LOWER" "datum field drift"))
   in
-  check_arity cx sp sifields arity true "cir: bad purpose payload"
-    (fun () ->
+  let arm_body () =
       match purpose with
       | SC.Spending ->
           nth_field cx sp sifields 0 (fun f0 ->
@@ -6165,7 +6735,10 @@ let bind_arm_fields cx sp purpose sifields need_ownref need_datum next =
                      else bind_datum f1 next)))
       | _ ->
           nth_field cx sp sifields 0 (fun f0 ->
-              B.let_ sp "cir_subject" (B.var sp f0) (next ())))
+              B.let_ sp "cir_subject" (B.var sp f0) (next ()))
+  in
+  if cx.elide_ledger_arity then arm_body ()
+  else check_arity cx sp sifields arity true "cir: bad purpose payload" arm_body
 
 (** [EDispatch]: match the runtime [ScriptInfo] Constr tag against the
     arms (first match wins; validated arms do not repeat). Each matching
@@ -6420,7 +6993,7 @@ let lower_data_kind (lower : lower_fn) (ltv : ltv_fn) cx env sp e k =
 let fence_extended cx sp ~lower finish ext closure =
   with_constr_parts cx sp (B.var sp ext) (fun etag efields ->
       let fin_branch =
-        take_fields cx sp efields 1 true (fun taken ->
+        take_fields cx sp efields 1 (not cx.elide_ledger_arity) (fun taken ->
             match taken with
             | [ tdv ] ->
                 expect_kind cx sp (B.var sp tdv) 3 "cir: bad timestamp" (fun () ->
@@ -6433,6 +7006,9 @@ let fence_extended cx sp ~lower finish ext closure =
                     | `Offset delta ->
                         bind_prim cx sp shift [B.var sp t; B.var sp delta]
                           (fresh cx "adjusted") on_value
+                    | `Offset_term delta_term ->
+                        bind_prim cx sp shift [B.var sp t; delta_term]
+                          (fresh cx "adjusted") on_value
                     | `Closed is_closed ->
                         V3_cps_rt.interval_fence (rt_ops cx sp) ~shift
                           ~value:t ~is_closed ~shifted:(fun () -> fresh cx "t1")
@@ -6440,8 +7016,10 @@ let fence_extended cx sp ~lower finish ext closure =
             | _ -> fail_l sp "CIR-E-LOWER" "finite drift")
       in
       let infinite () =
-        require_empty cx sp efields "cir: infinite bound has fields"
-          (finish false (B.int sp 0))
+        if cx.elide_ledger_arity then finish false (B.int sp 0)
+        else
+          require_empty cx sp efields "cir: infinite bound has fields"
+            (finish false (B.int sp 0))
       in
       if not (cx.guard_unwraps || cx.debug_labels) then
         (* Pillar 1E: [Case] over the extended tag (0/1/2). *)
@@ -6477,14 +7055,28 @@ let fence_extended cx sp ~lower finish ext closure =
     retain the explicit continuation. *)
 let bind_fence_side cx sp ~lower bound fin_var val_var inner =
   let decode finish =
-    split_constr cx sp (B.var sp bound) 0 "cir: bad interval bound"
+    let bound_fields next =
+      if cx.elide_ledger_arity then
+        ledger_fields cx sp (B.var sp bound) next
+      else
+        split_constr cx sp (B.var sp bound) 0 "cir: bad interval bound" next
+    in
+    bound_fields
        (fun bf ->
-         take_fields cx sp bf 2 true (fun taken ->
+         take_fields cx sp bf 2 (not cx.elide_ledger_arity) (fun taken ->
              match taken with
              | [ ext; clo ] ->
                  with_constr_parts cx sp (B.var sp clo) (fun ctag cfields ->
-                     take_fields cx sp cfields 0 true (fun _ ->
+                     let after_clo () =
                          if not (cx.debug_labels || cx.guard_unwraps) then
+                           if cx.elide_ledger_arity then
+                             (* Unchecked: fold the closure offset into
+                                the finite branch instead of a let. *)
+                             fence_extended cx sp ~lower finish ext
+                               (`Offset_term
+                                  (B.case_ sp (B.var sp ctag)
+                                     [B.int sp 1; B.int sp 0]))
+                           else
                            (* Validate the closure even on infinite bounds.
                               Decode the extended value just once, with
                               offset 1 for open and 0 for closed. *)
@@ -6509,7 +7101,11 @@ let bind_fence_side cx sp ~lower bound fin_var val_var inner =
                                            fence_extended cx sp ~lower finish ext
                                              (`Closed (B.var sp is_closed))))
                                       (cerr cx sp "cir: bad closure flag")))
-                               (cerr cx sp "cir: bad closure flag"))))
+                               (cerr cx sp "cir: bad closure flag"))
+                     in
+                     if cx.elide_ledger_arity then after_clo ()
+                     else
+                       take_fields cx sp cfields 0 true (fun _ -> after_clo ()))
              | _ -> fail_l sp "CIR-E-LOWER" "bound drift"))
   in
   if cx.guard_unwraps || cx.debug_labels then
@@ -6628,6 +7224,63 @@ let bind_mint_flat cx sp next =
       bind_prim cx sp C.PMkNilData [B.unit sp] (fresh cx "nil")
         (fun nil -> continue (var nil))
   in
+  (* Unchecked policy-grouped folds are consumed once, as
+     [step -> acc -> acc]. A direct right fold applies that step
+     in place. The continuation encoding forces every inner map
+     while building the closure, which checked mode still needs
+     (a fold guarded by a runtime condition must reject a bad map
+     even when the branch is not taken). Unchecked mode does not:
+     [unMapData] runs when the fold runs, head before tail, and the
+     step still sees the tail's accumulator (right fold). *)
+  if cx.mint_fold && cx.mint_groups && cx.elide_ledger_arity && not cx.debug_labels
+  then
+    pairs "cir_tx_4" "cir: bad mint" (fun policies ->
+        let step = fresh cx "step" in
+        let acc = fresh cx "acc" in
+        let self = fresh cx "self" in
+        let xs = fresh cx "xs" in
+        let a = fresh cx "a" in
+        let hd = fresh cx "hd" in
+        let tl = fresh cx "tl" in
+        let key = fresh cx "key" in
+        let value = fresh cx "value" in
+        let walk =
+          B.case_ sp (var xs)
+            [ lam_wrap [ hd; tl ]
+                (B.case_ sp (var hd)
+                   [ lam_wrap [ key; value ]
+                       (pairs value "cir: bad mint inner" (fun entries ->
+                            app step
+                              [ var key; var entries; app self [ var tl; var a ] ]))
+                   ]);
+              var a ]
+        in
+        let fn =
+          lam_wrap [ step; acc ]
+            (C.TApp (fix_app self [ xs; a ] walk, [ var policies; var acc ]))
+        in
+        (* The fused unchecked fold walk (see [lower_fold]) reads the
+           outer pair list directly, skipping the step-function layer. *)
+        B.let_ sp "cir_mint_flat" fn
+          (B.let_ sp "cir_mint_pairs" (var policies)
+             (if cx.mint_lookup_cache then
+                (* Shared policy -> token-entries lookup for two or
+                   more guarded folds: one search, empty on a miss. *)
+                let cell = fresh cx "polcell" in
+                let cache =
+                  lam_wrap [cell]
+                    (lookup_data_key cx sp policies cell
+                       (fun v ->
+                          bind_prim cx sp C.PUnMapData [var v]
+                            (fresh cx "entries") (fun e -> var e))
+                       (fun () ->
+                          let kk = fresh cx "knil" and rv = fresh cx "nil" in
+                          B.letcont sp kk [rv] (var rv)
+                            (B.prim sp C.PMkNilPairData [B.unit sp] kk)))
+                in
+                B.let_ sp "cir_mint_by_policy" cache (next ())
+              else next ())))
+  else
   pairs "cir_tx_4" "cir: bad mint" (fun policies ->
     let inner = fresh cx "self" in
     let ixs = fresh cx "ixs" in
@@ -6642,8 +7295,14 @@ let bind_mint_flat cx sp next =
                 (* Empty maps have no rows, so even a malformed policy
                    key must remain unread. Force the map itself as before. *)
                 prepend [var policy; var entries] oacc (fun acc ->
-                    let some = lam_wrap [fresh cx "hd"; fresh cx "tl"] acc in
-                    app outer [var tl; B.case_ sp (var entries) [some; var oacc]])
+                    if cx.elide_ledger_arity then
+                      (* Unchecked ledger arity: applying the group step
+                         to an empty token map is a no-op walk in the
+                         consumer, so the nonempty case is dead size. *)
+                      app outer [var tl; acc]
+                    else
+                      let some = lam_wrap [fresh cx "hd"; fresh cx "tl"] acc in
+                      app outer [var tl; B.case_ sp (var entries) [some; var oacc]])
               else
               (* Capture the policy once per inner map. Each inner call
                  returns the accumulated fold for the next policy. *)
@@ -6721,10 +7380,18 @@ let bind_rt_prelude cx sp rest =
 (** Bind [cir_datum_raw] from ScriptInfo field 1 ([Just datum]);
     shared by the global preamble and sunk per-arm binds. *)
 let bind_datum_cell cx sp cell inner =
-  split_constr cx sp (B.var sp cell) 0 "cir: missing datum" (fun dmfields ->
-    take_fields cx sp dmfields 1 true (function
-      | [d] -> B.let_ sp "cir_datum_raw" (B.var sp d) inner
-      | _ -> fail_l sp "CIR-E-LOWER" "datum field drift"))
+  if cx.elide_user_arity then
+    (* Unchecked payload shape: no tag/arity check on the Maybe cell;
+       a Nothing cell has no fields, so the head case traps (reject). *)
+    ledger_fields cx sp (B.var sp cell) (fun dmfields ->
+      take_fields cx sp dmfields 1 false (function
+        | [d] -> B.let_ sp "cir_datum_raw" (B.var sp d) inner
+        | _ -> fail_l sp "CIR-E-LOWER" "datum field drift"))
+  else
+    split_constr cx sp (B.var sp cell) 0 "cir: missing datum" (fun dmfields ->
+      take_fields cx sp dmfields 1 true (function
+        | [d] -> B.let_ sp "cir_datum_raw" (B.var sp d) inner
+        | _ -> fail_l sp "CIR-E-LOWER" "datum field drift"))
 
 let bind_datum_raw cx sp inner =
   nth_of cx sp "cir_si_fields" 1 "cir_datum_maybe" (fun () ->
@@ -6732,9 +7399,15 @@ let bind_datum_raw cx sp inner =
 
 (** Bind the requested normalized fence sides from [cir_tx_7]. *)
 let bind_range_sides cx sp need_lo need_hi inner =
-  split_constr cx sp (B.var sp "cir_tx_7") 0 "cir: bad interval"
+  let interval_fields next =
+    if cx.elide_ledger_arity then
+      ledger_fields cx sp (B.var sp "cir_tx_7") next
+    else
+      split_constr cx sp (B.var sp "cir_tx_7") 0 "cir: bad interval" next
+  in
+  interval_fields
     (fun bounds ->
-      take_fields cx sp bounds 2 true (fun taken ->
+      take_fields cx sp bounds 2 (not cx.elide_ledger_arity) (fun taken ->
           match taken with
           | [ lb; ub ] ->
               let inner =
@@ -7311,11 +7984,118 @@ let rec lower_expr cx env e k =
              B.let_ sp cv (B.var sp raw) term
            else term
        | None ->
-      lower_to_var cx env bound (fun bv ->
+          (* Unchecked single-use decode let: inline a primitive
+             decode-bound binder mentioned exactly once, dropping
+             the let layer (and its lam) around the use. The decode
+             trap moves to the use site, part of the elided
+             field-kind checking in unchecked builds. *)
+          let inlined =
+            if cx.elide_field_kinds && is_prim_ty ty then
+              let decode_form =
+                match bound with
+                | IR.EUnop ((IR.UnBData | IR.DecodeData _), _, _) -> true
+                | IR.EProject (r, i, _) ->
+                    let src =
+                      match r with
+                      | IR.EVar (rv, _) -> Some rv
+                      | IR.EUnop (IR.DecodeData _, IR.EVar (rv, _), _) ->
+                          Some rv
+                      | _ -> None
+                    in
+                    (match src with
+                     | Some rv ->
+                         split_field env rv i <> None
+                         && (match List.assoc_opt rv env with
+                             | Some (_, Rep_data, _, _) -> true
+                             | _ -> false)
+                     | None -> false)
+                | _ -> false
+              in
+              if decode_form && count_mentions_opt x body = Some 1 then
+                subst_once_opt x bound (bound_free_vars bound) [] body
+              else None
+            else None
+          in
+          (match inlined with
+           | Some body' -> lower_expr cx env body' k
+           | None ->
           let cv = user_var cx sp x in
           let brep = rep_of_expr cx env bound in
-          let env1 = (x, (ty, brep, cv, [])) :: env in
-          B.let_ sp cv (B.var sp bv)
+          (* A bytes-like binder decoded from a known wire cell keeps
+             the cell as its sole split, so unchecked [Eq] on the
+             binder compares cells with [equalsData] (see
+             [bytes_data_cell]). *)
+          let alias_splits =
+            if cx.elide_field_kinds && IR.is_bytes_like ty then
+              match bound with
+              | IR.EProject (r, i, _) ->
+                  (* Field of a Rep_data variable, or of a decoded
+                     element whose variable carries the cells. *)
+                  let src =
+                    match r with
+                    | IR.EVar (rv, _) -> Some rv
+                    | IR.EUnop (IR.DecodeData _, IR.EVar (rv, _), _) ->
+                        Some rv
+                    | _ -> None
+                  in
+                  (match src with
+                   | Some rv
+                     when (match List.assoc_opt rv env with
+                           | Some (_, Rep_data, _, _) -> true
+                           | _ -> false) -> (
+                       match split_field env rv i with
+                       | Some cell -> [cell]
+                       | None -> [])
+                   | _ -> [])
+              | IR.EUnop ((IR.UnBData | IR.DecodeData _), a, _) -> (
+                  match bytes_data_cell cx env a with
+                  | Some cell -> [cell]
+                  | None -> [])
+              | _ -> []
+            else []
+          in
+          let env1 = (x, (ty, brep, cv, alias_splits)) :: env in
+          (* Projected [Rep_data] record at this binding: its split
+             below ([record_fields] tag check + [take_fields] arity)
+             subsumes a [decode_as] [TRecord] check on a bound that
+             directly decodes wire Data ([EDatum]/[ERedeemer]/
+             [DecodeData] of the same tag/fields/arity). Lower such a
+             bound raw (the Data operand itself) so the constructor
+             is split once, not twice; the tag and arity verdicts are
+             exactly the split's. *)
+          let projected_record =
+            if cx.compact_guards && not cx.debug_labels
+               && expr_projects_on x body && brep = Rep_data then
+              match ty with
+              | IR.TRecord { constr_tag = ctag; fields = rfields; arity; _ } ->
+                  Some (ctag, rfields, arity)
+              | _ -> None
+            else None
+          in
+          let same_record_shape (btrec : IR.ty) =
+            match (projected_record, btrec) with
+            | Some (ctag, rfields, arity),
+              IR.TRecord { constr_tag = btag; fields = bfields; arity = barr; _ } ->
+                btag = ctag && bfields = rfields && barr = arity
+            | _ -> false
+          in
+          let raw_decode =
+            match (projected_record, bound) with
+            | Some _, IR.EDatum (bty, _) when same_record_shape bty ->
+                Some "cir_datum_raw"
+            | Some _, IR.ERedeemer (bty, _) when same_record_shape bty ->
+                Some "cir_redeemer_raw"
+            | _ -> None
+          in
+          let raw_decode_data_arg =
+            match (projected_record, bound) with
+            | Some _,
+              IR.EUnop (IR.DecodeData bty, arg, _)
+              when same_record_shape bty ->
+                Some arg
+            | _ -> None
+          in
+          let body_term =
             (let projects = expr_projects_on x body in
              (* Pillar 1C split cache: split a projected record/tuple
                 once at its binding; projections reuse [x#i] fields. *)
@@ -7325,9 +8105,17 @@ let rec lower_expr cx env e k =
              in
              match (projects && brep = Rep_data, ty) with
              | true, IR.TRecord { constr_tag = ctag; fields = rfields; arity; _ } ->
-                 split_constr cx sp (B.var sp cv) ctag
+                 record_fields cx sp (B.var sp cv) ctag
                    "cir: bad record split" (fun fields_var ->
-                     take_fields cx sp fields_var (List.length rfields)
+                     (* A skipped [decode_as] was the arity check that
+                        fired first; keep its reject label. *)
+                     let arity_error =
+                       if raw_decode <> None || raw_decode_data_arg <> None then
+                         "cir: bad record arity"
+                       else "cir: exact arity mismatch (non-null tail)"
+                     in
+                     take_fields ~arity_error cx sp fields_var
+                       (List.length rfields)
                        ((arity = IR.Exact_arity) && not cx.elide_user_arity)
                        (fun fvs ->
                          lower_expr cx
@@ -7341,7 +8129,56 @@ let rec lower_expr cx env e k =
                          lower_expr cx (add_fields env1 fvs ts) body k))
              | _ ->
                  with_native_fields cx sp x ty brep cv projects env1
-                   (fun env -> lower_expr cx env body k))))
+                   (fun env -> lower_expr cx env body k)) in
+          (* Unchecked builds may skip evaluating a bytes decode
+             whose native binder no remaining use reads (all uses
+             went through the cached cell): the decode trap on a
+             malformed cell is elided field-kind checking. *)
+          let module Opt = Cabol_cps.Optimize in
+          let dead_decode =
+            cx.elide_field_kinds && IR.is_bytes_like ty
+            && (match bound with
+                | IR.EUnop ((IR.UnBData | IR.DecodeData _), _, _) -> true
+                | IR.EProject (r, i, _) ->
+                    let src =
+                      match r with
+                      | IR.EVar (rv, _) -> Some rv
+                      | IR.EUnop (IR.DecodeData _, IR.EVar (rv, _), _) ->
+                          Some rv
+                      | _ -> None
+                    in
+                    (match src with
+                     | Some rv -> split_field env rv i <> None
+                     | None -> false)
+                | _ -> false)
+            && not (Opt.SSet.mem cv (Opt.free_vars_cps body_term))
+          in
+          if dead_decode then body_term
+          else
+            (match raw_decode with
+             | Some rawv ->
+                 (* Raw wire cell: the projected split below performs
+                    the [decode_as] [TRecord] tag/arity check. *)
+                 B.let_ sp cv (B.var sp rawv) body_term
+             | None -> (
+                 match raw_decode_data_arg with
+                 | Some arg ->
+                     (* [DecodeData] record: lower its operand (a
+                        [Rep_sop] operand first encodes to canonical
+                        Data, as in [decode_as_rep]) and let the
+                        projected split check it. *)
+                     lower_to_var cx env arg (fun av ->
+                         if rep_of_expr cx env arg = Rep_sop then
+                           let kd = fresh cx "kd" in
+                           let dv = fresh cx "dv" in
+                           B.letcont sp kd [ dv ]
+                             (B.let_ sp cv (B.var sp dv) body_term)
+                             (encode_as_rep cx sp (tyof cx env arg)
+                                Rep_sop av kd)
+                         else B.let_ sp cv (B.var sp av) body_term)
+                 | None ->
+                     lower_to_var cx env bound (fun bv ->
+                         B.let_ sp cv (B.var sp bv) body_term)))))
   | IR.ECall (f, args, _) ->
       lower_call lower_expr lower_to_var cx env sp f args k
   | IR.EHalt (value, _) ->
@@ -7672,9 +8509,13 @@ let lower_with_locs ?(unit_result = false) ?debug_labels ?cabol_checks ?cabol_la
           | Some (p : Checks.t) -> not p.fault_guards || not p.payload_shape
           | None -> false in
         let elide_user_arity = elide_widths in
+        let elide_ledger_arity = match cabol_checks with
+          | Some (p : Checks.t) -> not p.ledger_context || not p.txinfo_arity
+          | None -> false in
         let cx = mk_ctx ?debug_labels ~compact_guards ~guard_unwraps
             ~checked_spending_datum ~unchecked_signers
-            ~elide_field_kinds ~elide_widths ~elide_user_arity prog in
+            ~elide_field_kinds ~elide_widths ~elide_user_arity
+            ~elide_ledger_arity prog in
         let nd = compute_needs prog in
         let sp0 : D.loc =
           {
@@ -7694,9 +8535,12 @@ let lower_with_locs ?(unit_result = false) ?debug_labels ?cabol_checks ?cabol_la
         in
         cx.penv <- env0;
         cx.fns <- analyze_fns cx prog env0;
-        let rt_asset, rt_lookup, rt_pays, mint_fold, mint_groups = compute_rt_needs prog in
+        let rt_asset, rt_lookup, rt_pays, mint_fold, mint_groups, mint_cache =
+          compute_rt_needs prog in
         cx.mint_fold <- mint_fold && not cx.debug_labels;
         cx.mint_groups <- cx.mint_fold && mint_groups;
+        cx.mint_lookup_cache <- mint_cache && cx.mint_groups
+          && cx.elide_ledger_arity && not cx.debug_labels;
         cx.rt_asset_qty <- rt_asset;
         cx.rt_lookup <- rt_lookup;
         cx.rt_pays <- rt_pays;

@@ -29,8 +29,8 @@
                                                         [(lam cir_valid_maybe_80_49
                                                           [(lam cir_fn_INC_AGAIN_1_52
                                                             [(lam cir_fn_BUMP_2_55
-                                                              [(lam cir_callres_26_59
-                                                                (case [(builtin equalsInteger) cir_callres_26_59 (con integer 4)] (error) (con unit ())))
+                                                              [(lam cir_callres_27_59
+                                                                (case [(builtin equalsInteger) cir_callres_27_59 (con integer 4)] (error) (con unit ())))
                                                                 [cir_fn_INC_AGAIN_1_52 [cir_fn_BUMP_2_55 [cir_fn_INC_AGAIN_1_52 [cir_fn_BUMP_2_55 (con integer 0)]]]]])
                                                               cse_0_73])
                                                             cse_0_73])

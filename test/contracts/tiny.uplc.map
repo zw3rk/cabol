@@ -3,6 +3,6 @@
   "file": "test/contracts/tiny.uplc",
   "sourceRoot": "",
   "sources": ["test/contracts/tiny.cabol"],
-  "names": ["PROGRAM", "ctx"],
-  "mappings": "AAAOA,eAAA,KAAAC,K,CAAA,O,C"
+  "names": ["PROGRAM", "cir_ctx"],
+  "mappings": "AAAAA,eAAA,KAAAC,S,CAAA,O,C"
 }

@@ -14,11 +14,12 @@ let mint_policy ~mentions s =
   (* Only an unconditional leading comparison may move. In particular, a
      let that decodes a token or quantity before the comparison must stay
      strict on foreign policies too. *)
-  let comparison aliases names = function
+  let comparison aliases names fld0vars = function
     | EBinop (Eq, a, b, _) ->
         let key = function
           | EProject (EVar (x,_), 0, _) -> List.mem_assoc x aliases
           | EProject (r, 0, _) -> entry r
+          | EVar (x, _) -> List.mem x fld0vars
           | _ -> false
         in
         let invariant = function
@@ -44,24 +45,31 @@ let mint_policy ~mentions s =
     | _ -> false
   in
   let native = constructed s.fold_acc_init && constructed s.fold_body in
-  let rec branch aliases fields names wrap = function
+  let rec branch aliases fld0 fields names wrap = function
     | ELet (x,_,EVar (i,_),body,_) when i = index && not (mentions x body) ->
-        branch aliases fields names wrap body
+        branch aliases fld0 fields names wrap body
     | ELet (x,_,(EProject (r,0,_) as p),
             EIf (EBinop (Eq,EVar (key,_),target,at),yes,EVar (a,_),_),_)
       when entry r && key = x && a = acc && not (local x)
            && not (mentions x yes || mentions x target) ->
-        branch aliases fields names wrap
+        branch aliases fld0 fields names wrap
           (EIf (EBinop (Eq,p,target,at),yes,EVar (a,at),at))
     | ELet (x,t,v,body,at) when not (local x || List.mem x names) ->
         let bind e = ELet (x,t,v,e,at) in
         let next = fun e -> wrap (bind e) in
-        if entry v then branch ((x,bind)::aliases) fields (x::names) next body
+        if entry v then branch ((x,bind)::aliases) fld0 fields (x::names) next body
         else (match v with
+          | EProject (r, i, _) when entry r ->
+              (* A field let off the decoded entry. Only the field-0
+                 bind may join the reconstructed guard (it is the
+                 policy comparison itself); a token/quantity let
+                 before the comparison stays strict (see above). *)
+              if i = 0 then branch aliases ((x, bind) :: fld0) fields (x::names) next body
+              else None
           | EProject (EVar (a,_),i,_) when native && a = acc ->
-              branch aliases ((x,i)::fields) (x::names) next body
+              branch aliases fld0 ((x,i)::fields) (x::names) next body
           | _ -> None)
-    | EIf (guard, yes, no, _) when comparison aliases names guard ->
+    | EIf (guard, yes, no, _) when comparison aliases names (List.map fst fld0) guard ->
         let identity = match no with
           | EVar (a,_) -> a = acc
           | EMakeRecord (_,xs,_) when native ->
@@ -71,16 +79,17 @@ let mint_policy ~mentions s =
           | _ -> false
         in
         if not identity then None else
+        let guard = List.fold_left (fun e (_,bind) -> bind e) guard fld0 in
         let guard = List.fold_left (fun e (_,bind) -> bind e) guard aliases in
         eligible guard (wrap yes) None
     | _ -> None
   in
   if s.fold_coll <> TxMintFlattened || acc = elem || acc = index || elem = index
   then None else match s.fold_pred with
-    | Some (EBinop (And, guard, rest, _)) when comparison [] [] guard ->
+    | Some (EBinop (And, guard, rest, _)) when comparison [] [] [] guard ->
         eligible guard s.fold_body (Some rest)
-    | Some guard when comparison [] [] guard -> eligible guard s.fold_body None
-    | None -> branch [] [] [] Fun.id s.fold_body
+    | Some guard when comparison [] [] [] guard -> eligible guard s.fold_body None
+    | None -> branch [] [] [] [] Fun.id s.fold_body
     | _ -> None
 
 (* A count of the entries under one policy already demands the first
@@ -159,3 +168,4 @@ let signer_target ~mentions s =
       else if is_acc b then Option.bind (is_eq a) eq_target
       else None
   | _ -> None
+

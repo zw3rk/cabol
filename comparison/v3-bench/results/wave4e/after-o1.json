@@ -6,15 +6,15 @@
   "pluc_sha256": "83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8",
   "pluc_pinned_store": true,
   "pluc_rev": "d35af1cca52894ca70a53b5a095fe9a1ded8cabd",
-  "aiken": "aiken v1.1.24+unknown",
+  "aiken": "aiken v1.1.17+unknown",
   "host": "Darwin arm64 25.5.0",
   "cpus": 10,
   "loadavg_start": [
-   11.0,
-   14.9,
-   16.2
+   36.6,
+   42.2,
+   44.8
   ],
-  "git_head": "782a4677383c9a55360a34dec7123638d9840048",
+  "git_head": "a688ba82554ff2059cb91ab2be64340f02032bb6",
   "params": {
    "path": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/protocol-parameters.json",
    "sha256": "66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7",
@@ -33,9 +33,9 @@
   ],
   "cabol_family_compile_command": "<exe> compile SRC -O1 -o OUT.uplc",
   "loadavg_end": [
-   10.3,
-   14.7,
-   16.1
+   36.4,
+   42.0,
+   44.6
   ]
  },
  "cells": [
@@ -45,15 +45,15 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.2644415420945734,
-    0.21990783396176994,
-    0.1838258330244571
+    0.37781683299908764,
+    0.22991541600276832,
+    0.3390477089997148
    ],
    "flat_bytes": 7487,
    "witness_bytes": 7493,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/cabol-auction.uplc",
-   "uplc_sha256": "6c9e11e64e3330f4b9584a28d9d4cb751514eff8e2587197654b2aa533d73c19",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cabol-auction.uplc",
+   "uplc_sha256": "1cd34e2edbda66a7777e73fc1a0518ccb36d63647fa323e8f3577854bde8f70f",
    "results": [
     {
      "name": "A1-first-bid",
@@ -363,7 +363,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/cabol-auction.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cabol-auction.uplc"
    ]
   },
   {
@@ -372,15 +372,15 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.035638832952827215,
-    0.04423275007866323,
-    0.03179983305744827
+    0.09183416700034286,
+    0.07442675000129384,
+    0.0932494169974234
    ],
    "flat_bytes": 1309,
    "witness_bytes": 1315,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/cabol-vesting.uplc",
-   "uplc_sha256": "4a55997993f25df8d30c205e233db130427513ce6668e2efbb5b244a29ecc0e1",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cabol-vesting.uplc",
+   "uplc_sha256": "221b6ec3e3bde5cf94d46a7f3d60fd733ab2007718b0d48f48a3a23f4226228a",
    "results": [
     {
      "name": "V1-after-deadline-signed",
@@ -480,7 +480,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/cabol-vesting.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cabol-vesting.uplc"
    ]
   },
   {
@@ -489,15 +489,15 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.046994333853945136,
-    0.04245233302935958,
-    0.042724624974653125
+    0.13656920799985528,
+    0.06519054099771893,
+    0.10236662500028615
    ],
    "flat_bytes": 1699,
    "witness_bytes": 1705,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/cabol-escrow.uplc",
-   "uplc_sha256": "6c55698b67703ee7f989d4e845252a4960e916f4db7a93cd4de529a097221222",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cabol-escrow.uplc",
+   "uplc_sha256": "74cc9816222cf1b189e1652a354111d6179452bdf36da35f5844f0d6ce033eb9",
    "results": [
     {
      "name": "E1-release",
@@ -637,7 +637,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/cabol-escrow.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cabol-escrow.uplc"
    ]
   },
   {
@@ -646,23 +646,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.040140624856576324,
-    0.032014708034694195,
-    0.03756900015287101
+    0.07140950000029989,
+    0.06865404200289049,
+    0.0534445829980541
    ],
-   "flat_bytes": 1099,
-   "witness_bytes": 1105,
+   "flat_bytes": 1094,
+   "witness_bytes": 1100,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/cabol-minting.uplc",
-   "uplc_sha256": "eba234de523272b45ad75c85b9d5d76a188a5ed6c38c790bc5bb4d9fc60856f7",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cabol-minting.uplc",
+   "uplc_sha256": "d18498477916e665664a0fa861c8744bf024eeb4c1c73d0e1ab8c1a133a6dfd7",
    "results": [
     {
      "name": "M1-mint-one",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 22255369,
-     "memory": 100165,
+     "cpu": 22159369,
+     "memory": 99565,
      "diagnostic": "",
      "ok": true
     },
@@ -671,8 +671,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 22255369,
-     "memory": 100165,
+     "cpu": 22159369,
+     "memory": 99565,
      "diagnostic": "",
      "ok": true
     },
@@ -764,7 +764,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/cabol-minting.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cabol-minting.uplc"
    ]
   },
   {
@@ -773,23 +773,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.1289492091163993,
-    0.07351466594263911,
-    0.07534404192119837
+    0.21833416700246744,
+    0.14902970899856882,
+    0.1420918330004497
    ],
-   "flat_bytes": 3217,
-   "witness_bytes": 3223,
+   "flat_bytes": 3164,
+   "witness_bytes": 3170,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/pascard-auction.uplc",
-   "uplc_sha256": "0db1c26e8b4b5c2c0216248fa488de935b9220ead98d3d3616da372c978055c3",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/pascard-auction.uplc",
+   "uplc_sha256": "cd673cbb16c77469914998aa2f002f20aea88b0b8c33196efe25ee132859d57f",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 51299046,
-     "memory": 205036,
+     "cpu": 49508593,
+     "memory": 198548,
      "diagnostic": "",
      "ok": true
     },
@@ -798,8 +798,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 78263577,
-     "memory": 317397,
+     "cpu": 76473124,
+     "memory": 310909,
      "diagnostic": "",
      "ok": true
     },
@@ -808,8 +808,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 50182498,
-     "memory": 210089,
+     "cpu": 48392045,
+     "memory": 203601,
      "diagnostic": "",
      "ok": true
     },
@@ -818,8 +818,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 31750248,
-     "memory": 130863,
+     "cpu": 29959795,
+     "memory": 124375,
      "diagnostic": "",
      "ok": true
     },
@@ -828,8 +828,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 52965993,
-     "memory": 223395,
+     "cpu": 51175540,
+     "memory": 216907,
      "diagnostic": "",
      "ok": true
     },
@@ -1091,7 +1091,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/pascard-auction.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/pascard-auction.uplc"
    ]
   },
   {
@@ -1100,23 +1100,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.024762332905083895,
-    0.025603541173040867,
-    0.027121583931148052
+    0.03732670799945481,
+    0.03651770899887197,
+    0.03773712499969406
    ],
-   "flat_bytes": 460,
-   "witness_bytes": 466,
+   "flat_bytes": 427,
+   "witness_bytes": 433,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/pascard-vesting.uplc",
-   "uplc_sha256": "f8f7b5a4b9370fb94e1bc92deb6ece92ea3208b20e3bdd47742909d20dccb85f",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/pascard-vesting.uplc",
+   "uplc_sha256": "56fe4f21b6e69b02a82cfc4c17174390c2844ad496536862419d5d4a50c4bb77",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 12008473,
-     "memory": 51107,
+     "cpu": 10928672,
+     "memory": 47147,
      "diagnostic": "",
      "ok": true
     },
@@ -1125,8 +1125,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 13600343,
-     "memory": 59285,
+     "cpu": 12520542,
+     "memory": 55325,
      "diagnostic": "",
      "ok": true
     },
@@ -1135,8 +1135,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 12008473,
-     "memory": 51107,
+     "cpu": 10928672,
+     "memory": 47147,
      "diagnostic": "",
      "ok": true
     },
@@ -1208,7 +1208,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/pascard-vesting.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/pascard-vesting.uplc"
    ]
   },
   {
@@ -1217,23 +1217,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.033195249969139695,
-    0.028582667000591755,
-    0.030176499858498573
+    0.04084962499837275,
+    0.061430749999999534,
+    0.04150379099883139
    ],
-   "flat_bytes": 797,
-   "witness_bytes": 803,
+   "flat_bytes": 760,
+   "witness_bytes": 766,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/pascard-escrow.uplc",
-   "uplc_sha256": "1a161d1c8adf1fa1d57f34e4b5e27ad02e20b198e64958022c288012ccbf3000",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/pascard-escrow.uplc",
+   "uplc_sha256": "42cee29d38345131167546377dbb8c408f149e059927e51fc808141c6dd2d4a8",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 16923548,
-     "memory": 72404,
+     "cpu": 15666084,
+     "memory": 67812,
      "diagnostic": "",
      "ok": true
     },
@@ -1242,8 +1242,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 22155338,
-     "memory": 92987,
+     "cpu": 20897874,
+     "memory": 88395,
      "diagnostic": "",
      "ok": true
     },
@@ -1252,8 +1252,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 16923548,
-     "memory": 72404,
+     "cpu": 15666084,
+     "memory": 67812,
      "diagnostic": "",
      "ok": true
     },
@@ -1262,8 +1262,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 16923548,
-     "memory": 72404,
+     "cpu": 15666084,
+     "memory": 67812,
      "diagnostic": "",
      "ok": true
     },
@@ -1365,7 +1365,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/pascard-escrow.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/pascard-escrow.uplc"
    ]
   },
   {
@@ -1374,15 +1374,15 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.04044750006869435,
-    0.03435012488625944,
-    0.024462832836434245
+    0.0351035839994438,
+    0.0399518749982235,
+    0.04368245799923898
    ],
    "flat_bytes": 586,
    "witness_bytes": 592,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/pascard-minting.uplc",
-   "uplc_sha256": "11cb1820230e630acb7eb9aa410b66e873435c0d2d286f625755c069ce373b18",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/pascard-minting.uplc",
+   "uplc_sha256": "9b37dd70d5cca32c39718068fe6014a0a7684276026e646f510b40b87ef79c81",
    "results": [
     {
      "name": "M1-mint-one",
@@ -1492,7 +1492,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/pascard-minting.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/pascard-minting.uplc"
    ]
   },
   {
@@ -1501,23 +1501,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.1316835000179708,
-    0.0700380839407444,
-    0.07652395800687373
+    0.15114766700207838,
+    0.1013742920004006,
+    0.07620337499974994
    ],
-   "flat_bytes": 3070,
-   "witness_bytes": 3076,
+   "flat_bytes": 3018,
+   "witness_bytes": 3024,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/adabasic-auction.uplc",
-   "uplc_sha256": "e605545939ab01a81d93866ddb93e071c79519c85cec01ef7b7e0081da9e3144",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/adabasic-auction.uplc",
+   "uplc_sha256": "725d37e5129ba47a2803bd7d8e9752559fa81f9f9a5e1e4dafe726789ad7cfea",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 46131394,
-     "memory": 184832,
+     "cpu": 44340941,
+     "memory": 178344,
      "diagnostic": "",
      "ok": true
     },
@@ -1526,8 +1526,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 74151925,
-     "memory": 303793,
+     "cpu": 72361472,
+     "memory": 297305,
      "diagnostic": "",
      "ok": true
     },
@@ -1536,8 +1536,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 50854498,
-     "memory": 214289,
+     "cpu": 49064045,
+     "memory": 207801,
      "diagnostic": "",
      "ok": true
     },
@@ -1546,8 +1546,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 31894248,
-     "memory": 131763,
+     "cpu": 30103795,
+     "memory": 125275,
      "diagnostic": "",
      "ok": true
     },
@@ -1556,8 +1556,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 53637993,
-     "memory": 227595,
+     "cpu": 51847540,
+     "memory": 221107,
      "diagnostic": "",
      "ok": true
     },
@@ -1819,7 +1819,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/adabasic-auction.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/adabasic-auction.uplc"
    ]
   },
   {
@@ -1828,23 +1828,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.0201770830899477,
-    0.01951779192313552,
-    0.020676624961197376
+    0.054448208000394516,
+    0.03709054099817877,
+    0.040932708001491847
    ],
-   "flat_bytes": 460,
-   "witness_bytes": 466,
+   "flat_bytes": 427,
+   "witness_bytes": 433,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/adabasic-vesting.uplc",
-   "uplc_sha256": "e009075240cd637d6a15d816eaf183d92793f7940b76c2614164a2f8302c3321",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/adabasic-vesting.uplc",
+   "uplc_sha256": "910c7ed32b131b24efa833d283d8a8e503b0c23ede7cba103b901f41ff57346a",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 12008473,
-     "memory": 51107,
+     "cpu": 10928672,
+     "memory": 47147,
      "diagnostic": "",
      "ok": true
     },
@@ -1853,8 +1853,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 12917719,
-     "memory": 56041,
+     "cpu": 11837918,
+     "memory": 52081,
      "diagnostic": "",
      "ok": true
     },
@@ -1863,8 +1863,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 12008473,
-     "memory": 51107,
+     "cpu": 10928672,
+     "memory": 47147,
      "diagnostic": "",
      "ok": true
     },
@@ -1936,7 +1936,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/adabasic-vesting.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/adabasic-vesting.uplc"
    ]
   },
   {
@@ -1945,23 +1945,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.026980791939422488,
-    0.02852558414451778,
-    0.02669870783574879
+    0.03598929100189707,
+    0.04977258399958373,
+    0.07155849999981001
    ],
-   "flat_bytes": 803,
-   "witness_bytes": 809,
+   "flat_bytes": 765,
+   "witness_bytes": 771,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/adabasic-escrow.uplc",
-   "uplc_sha256": "0cade9a2e1ff6853a27b5ffa9560bcd2cbfe94504947e2af14981a751dc85277",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/adabasic-escrow.uplc",
+   "uplc_sha256": "fc87bc348fafe1586b852a2efccada989f0d889cee29691357de5331e12e9a3d",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 17067548,
-     "memory": 73304,
+     "cpu": 15810084,
+     "memory": 68712,
      "diagnostic": "",
      "ok": true
     },
@@ -1970,8 +1970,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 22443338,
-     "memory": 94787,
+     "cpu": 21185874,
+     "memory": 90195,
      "diagnostic": "",
      "ok": true
     },
@@ -1980,8 +1980,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 17067548,
-     "memory": 73304,
+     "cpu": 15810084,
+     "memory": 68712,
      "diagnostic": "",
      "ok": true
     },
@@ -1990,8 +1990,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 17067548,
-     "memory": 73304,
+     "cpu": 15810084,
+     "memory": 68712,
      "diagnostic": "",
      "ok": true
     },
@@ -2093,7 +2093,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/adabasic-escrow.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/adabasic-escrow.uplc"
    ]
   },
   {
@@ -2102,15 +2102,15 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.185559542151168,
-    0.35180554096587,
-    0.18566904217004776
+    0.055569333002495114,
+    0.04047366699887789,
+    0.03662658299799659
    ],
    "flat_bytes": 618,
    "witness_bytes": 624,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/adabasic-minting.uplc",
-   "uplc_sha256": "1c7621bc18f47eb7b3edf7ece6ee84d13f3d13629761bf6d5fc13957ca1a2b2e",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/adabasic-minting.uplc",
+   "uplc_sha256": "d3fe2587eb2ddfa024f5528a7f88a5165bca0c4bb22e729a157e5a23403c4a6d",
    "results": [
     {
      "name": "M1-mint-one",
@@ -2220,735 +2220,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/adabasic-minting.uplc"
-   ]
-  },
-  {
-   "lang": "cardalog",
-   "workload": "auction",
-   "status": "ok",
-   "note": "",
-   "compile_s": [
-    0.15788475004956126,
-    0.11330975010059774,
-    0.09737129183486104
-   ],
-   "flat_bytes": 2869,
-   "witness_bytes": 2875,
-   "native_witness_bytes": null,
-   "uplc": "real-O1/out/cardalog-auction.uplc",
-   "uplc_sha256": "f8bb777515e626fb097058d854a81b6b207455664b2f961b23df9a3bb9ff2bf6",
-   "results": [
-    {
-     "name": "A1-first-bid",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 51347655,
-     "memory": 202711,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "A2-outbid-split-refund-100+100",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 82043649,
-     "memory": 332948,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "A3-close-winner",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 56327874,
-     "memory": 237266,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "A4-close-no-bids",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 35095476,
-     "memory": 144737,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "A5-close-winner-signed-by-winner",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 58113169,
-     "memory": 247201,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R1-wrong-purpose",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R2-missing-sig",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R3-at-deadline",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R3b-posinf-upper",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R4-not-greater",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R4b-below-minbid",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R5-short-refund",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R5b-no-refund",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R5c-refund-wrong-pkh",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R6-two-continuing",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R6b-no-continuing",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R7-missing-nft",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R7b-underpaid-ada",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R7c-datum-wrong-bidder",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R7c-datum-wrong-amount",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R7c-datum-wrong-deadline",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R7c-datum-wrong-seller",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R7e-other-script",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R8-close-early",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R8b-close-lower-999",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R9-unauthorized-close",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R9b-underpaid-seller",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R9c-nft-not-to-winner",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R9d-nobid-close-unsigned",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R9e-nft-not-returned",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    }
-   ],
-   "compile_command": [
-    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
-    "compile",
-    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/auction.clog",
-    "-O",
-    "1",
-    "-o",
-    "real-O1/out/cardalog-auction.uplc"
-   ]
-  },
-  {
-   "lang": "cardalog",
-   "workload": "vesting",
-   "status": "ok",
-   "note": "",
-   "compile_s": [
-    0.04105050000362098,
-    0.03507337486371398,
-    0.024056790862232447
-   ],
-   "flat_bytes": 460,
-   "witness_bytes": 466,
-   "native_witness_bytes": null,
-   "uplc": "real-O1/out/cardalog-vesting.uplc",
-   "uplc_sha256": "6d64587331aeea389e893365ae178d944cc540ddd1f366091e15c38337a11044",
-   "results": [
-    {
-     "name": "V1-after-deadline-signed",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 12008473,
-     "memory": 51107,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "V2-late-multi-signer",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 12917719,
-     "memory": 56041,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "V3-bounded-range",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 12008473,
-     "memory": 51107,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R1-unsigned",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R2-wrong-signer",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R3-at-deadline",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R4-before-deadline",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R5-neg-inf-lower",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R6-wrong-purpose",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    }
-   ],
-   "compile_command": [
-    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
-    "compile",
-    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/vesting.clog",
-    "-O",
-    "1",
-    "-o",
-    "real-O1/out/cardalog-vesting.uplc"
-   ]
-  },
-  {
-   "lang": "cardalog",
-   "workload": "escrow",
-   "status": "ok",
-   "note": "",
-   "compile_s": [
-    0.04844775004312396,
-    0.03944420791231096,
-    0.03396141598932445
-   ],
-   "flat_bytes": 797,
-   "witness_bytes": 803,
-   "native_witness_bytes": null,
-   "uplc": "real-O1/out/cardalog-escrow.uplc",
-   "uplc_sha256": "e718eb5615d5198d64e95e33a05840ae9e034ce66f4425fac6663151d5010515",
-   "results": [
-    {
-     "name": "E1-release",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 18453231,
-     "memory": 79502,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "E2-release-split-outputs",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 24974704,
-     "memory": 105683,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "E3-release-overpay",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 18453231,
-     "memory": 79502,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "E4-refund",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 18453231,
-     "memory": 79502,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R1-release-unsigned",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R2-release-signed-by-seller",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R3-release-underpaid",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R4-release-wrong-payee",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R5-refund-signed-by-buyer",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R6-refund-underpaid",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R7-refund-wrong-payee",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R8-bad-redeemer-tag",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "evaluator",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R9-wrong-purpose",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    }
-   ],
-   "compile_command": [
-    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
-    "compile",
-    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/escrow.clog",
-    "-O",
-    "1",
-    "-o",
-    "real-O1/out/cardalog-escrow.uplc"
-   ]
-  },
-  {
-   "lang": "cardalog",
-   "workload": "minting",
-   "status": "ok",
-   "note": "",
-   "compile_s": [
-    0.02778174984268844,
-    0.03288083313964307,
-    0.04322975012473762
-   ],
-   "flat_bytes": 650,
-   "witness_bytes": 656,
-   "native_witness_bytes": null,
-   "uplc": "real-O1/out/cardalog-minting.uplc",
-   "uplc_sha256": "b8949a306b06f281b00e1b47f9c726edde0894d996a2abad56707ba66c2cb069",
-   "results": [
-    {
-     "name": "M1-mint-one",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 13751584,
-     "memory": 68449,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "M2-mint-one-with-foreign-policy",
-     "expected": "accept",
-     "verdict": "accept",
-     "reject_kind": null,
-     "cpu": 19280179,
-     "memory": 97882,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R1-unsigned",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R2-wrong-signer",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R3-quantity-two",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R4-burn",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R5-wrong-token-name",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R6-extra-token-same-policy",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R7-nothing-minted-under-policy",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "check",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    },
-    {
-     "name": "R8-wrong-purpose",
-     "expected": "reject",
-     "verdict": "reject",
-     "reject_kind": "evaluator",
-     "cpu": null,
-     "memory": null,
-     "diagnostic": "",
-     "ok": true
-    }
-   ],
-   "compile_command": [
-    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
-    "compile",
-    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/minting.clog",
-    "-O",
-    "1",
-    "-o",
-    "real-O1/out/cardalog-minting.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/adabasic-minting.uplc"
    ]
   },
   {
@@ -2957,23 +2229,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.13071808405220509,
-    0.10667216684669256,
-    0.08119466714560986
+    0.16752983300102642,
+    0.09677620799993747,
+    0.30730579199735075
    ],
-   "flat_bytes": 3355,
-   "witness_bytes": 3361,
+   "flat_bytes": 3298,
+   "witness_bytes": 3304,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/karda-auction.uplc",
-   "uplc_sha256": "66ee19cfcaf5b63682a71cbce63ca8522d69a90510699b810537018d586d9823",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/karda-auction.uplc",
+   "uplc_sha256": "b289a9c1e287d1d5450a84a6a2e4391627ba124be9f99ad97415cfe1f2b45e16",
    "results": [
     {
      "name": "A1-first-bid",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 52762091,
-     "memory": 210460,
+     "cpu": 50971638,
+     "memory": 203972,
      "diagnostic": "",
      "ok": true
     },
@@ -2982,8 +2254,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 79630622,
-     "memory": 322221,
+     "cpu": 77840169,
+     "memory": 315733,
      "diagnostic": "",
      "ok": true
     },
@@ -2992,8 +2264,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 51971772,
-     "memory": 217561,
+     "cpu": 50181319,
+     "memory": 211073,
      "diagnostic": "",
      "ok": true
     },
@@ -3002,8 +2274,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 33859673,
-     "memory": 138551,
+     "cpu": 32069220,
+     "memory": 132063,
      "diagnostic": "",
      "ok": true
     },
@@ -3012,8 +2284,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 53249018,
-     "memory": 224795,
+     "cpu": 51458565,
+     "memory": 218307,
      "diagnostic": "",
      "ok": true
     },
@@ -3275,7 +2547,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/karda-auction.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/karda-auction.uplc"
    ]
   },
   {
@@ -3284,23 +2556,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.02648700005374849,
-    0.029428625013679266,
-    0.027259250171482563
+    0.049003000000084285,
+    0.03790858300271793,
+    0.04302216599899111
    ],
-   "flat_bytes": 468,
-   "witness_bytes": 474,
+   "flat_bytes": 435,
+   "witness_bytes": 441,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/karda-vesting.uplc",
-   "uplc_sha256": "54df5940c66b6e16f7670baca506c1698f22b9ef70fe14e1347cdad9ada1935c",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/karda-vesting.uplc",
+   "uplc_sha256": "7949f322e5c4506989b7c348868686f597b0afffbc143e8c2ac3e3033128590e",
    "results": [
     {
      "name": "V1-after-deadline-signed",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 12104473,
-     "memory": 51707,
+     "cpu": 11024672,
+     "memory": 47747,
      "diagnostic": "",
      "ok": true
     },
@@ -3309,8 +2581,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 13013719,
-     "memory": 56641,
+     "cpu": 11933918,
+     "memory": 52681,
      "diagnostic": "",
      "ok": true
     },
@@ -3319,8 +2591,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 12104473,
-     "memory": 51707,
+     "cpu": 11024672,
+     "memory": 47747,
      "diagnostic": "",
      "ok": true
     },
@@ -3392,7 +2664,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/karda-vesting.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/karda-vesting.uplc"
    ]
   },
   {
@@ -3401,23 +2673,23 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.03596195881254971,
-    0.03601270797662437,
-    0.0374489170499146
+    0.035375874998862855,
+    0.04632804199718521,
+    0.0784719170005701
    ],
-   "flat_bytes": 904,
-   "witness_bytes": 910,
+   "flat_bytes": 868,
+   "witness_bytes": 874,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/karda-escrow.uplc",
-   "uplc_sha256": "56403223d71cbff17a3136ea79119466231e584b2d9eb82c3304132587894b4a",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/karda-escrow.uplc",
+   "uplc_sha256": "3e1f71ce7c092ef76980f4900326aa2bd887bb8de7a69dca14df32782d6428f3",
    "results": [
     {
      "name": "E1-release",
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 16779548,
-     "memory": 71504,
+     "cpu": 15522084,
+     "memory": 66912,
      "diagnostic": "",
      "ok": true
     },
@@ -3426,8 +2698,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 21963338,
-     "memory": 91787,
+     "cpu": 20705874,
+     "memory": 87195,
      "diagnostic": "",
      "ok": true
     },
@@ -3436,8 +2708,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 16779548,
-     "memory": 71504,
+     "cpu": 15522084,
+     "memory": 66912,
      "diagnostic": "",
      "ok": true
     },
@@ -3446,8 +2718,8 @@
      "expected": "accept",
      "verdict": "accept",
      "reject_kind": null,
-     "cpu": 16779548,
-     "memory": 71504,
+     "cpu": 15522084,
+     "memory": 66912,
      "diagnostic": "",
      "ok": true
     },
@@ -3549,7 +2821,7 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/karda-escrow.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/karda-escrow.uplc"
    ]
   },
   {
@@ -3558,15 +2830,15 @@
    "status": "ok",
    "note": "",
    "compile_s": [
-    0.02872929209843278,
-    0.040263333125039935,
-    0.03996050008572638
+    0.0426475410022249,
+    0.04416233300071326,
+    0.0562662080010341
    ],
    "flat_bytes": 623,
    "witness_bytes": 629,
    "native_witness_bytes": null,
-   "uplc": "real-O1/out/karda-minting.uplc",
-   "uplc_sha256": "595a4e9f3853dad905b6f3e35d5d08f0bd09c6bdbb4c1f91514929c858600281",
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/karda-minting.uplc",
+   "uplc_sha256": "344ba1e43b6ea9f59cbf503caf8208663f6c0c17858d05f04cf0392e691bd35b",
    "results": [
     {
      "name": "M1-mint-one",
@@ -3676,7 +2948,735 @@
     "-O",
     "1",
     "-o",
-    "real-O1/out/karda-minting.uplc"
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/karda-minting.uplc"
+   ]
+  },
+  {
+   "lang": "cardalog",
+   "workload": "auction",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    0.15995562500029337,
+    0.17641066599753685,
+    0.11188012499769684
+   ],
+   "flat_bytes": 2816,
+   "witness_bytes": 2822,
+   "native_witness_bytes": null,
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cardalog-auction.uplc",
+   "uplc_sha256": "76509f673b4ba10617727da8caa59652afb6c67700eb4874c128b7b510a5dda1",
+   "results": [
+    {
+     "name": "A1-first-bid",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 49557202,
+     "memory": 196223,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A2-outbid-split-refund-100+100",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 80253196,
+     "memory": 326460,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A3-close-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 54537421,
+     "memory": 230778,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A4-close-no-bids",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 33305023,
+     "memory": 138249,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "A5-close-winner-signed-by-winner",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 56322716,
+     "memory": 240713,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-missing-sig",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3b-posinf-upper",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-not-greater",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4b-below-minbid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-short-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5b-no-refund",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5c-refund-wrong-pkh",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-two-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6b-no-continuing",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-missing-nft",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7b-underpaid-ada",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-bidder",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-amount",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7c-datum-wrong-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7e-other-script",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-close-early",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8b-close-lower-999",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-unauthorized-close",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9b-underpaid-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9c-nft-not-to-winner",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9d-nobid-close-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9e-nft-not-returned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ],
+   "compile_command": [
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
+    "compile",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/auction.clog",
+    "-O",
+    "1",
+    "-o",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cardalog-auction.uplc"
+   ]
+  },
+  {
+   "lang": "cardalog",
+   "workload": "vesting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    0.06795412499923259,
+    0.07781483300277614,
+    0.04214212500301073
+   ],
+   "flat_bytes": 427,
+   "witness_bytes": 433,
+   "native_witness_bytes": null,
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cardalog-vesting.uplc",
+   "uplc_sha256": "32c60342ed9b4d4361b2e40388e55c01ad865bbd994932a91eb48854fea2142b",
+   "results": [
+    {
+     "name": "V1-after-deadline-signed",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 10928672,
+     "memory": 47147,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V2-late-multi-signer",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 11837918,
+     "memory": 52081,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "V3-bounded-range",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 10928672,
+     "memory": 47147,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-at-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-before-deadline",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-neg-inf-lower",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ],
+   "compile_command": [
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
+    "compile",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/vesting.clog",
+    "-O",
+    "1",
+    "-o",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cardalog-vesting.uplc"
+   ]
+  },
+  {
+   "lang": "cardalog",
+   "workload": "escrow",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    0.04584308400080772,
+    0.050340208003035514,
+    0.04442729099901044
+   ],
+   "flat_bytes": 759,
+   "witness_bytes": 765,
+   "native_witness_bytes": null,
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cardalog-escrow.uplc",
+   "uplc_sha256": "924a31deb12fd90838c04d2773af36e7a821450e59b74daa2024abb51cd4c72b",
+   "results": [
+    {
+     "name": "E1-release",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 17195767,
+     "memory": 74910,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E2-release-split-outputs",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 23717240,
+     "memory": 101091,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E3-release-overpay",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 17195767,
+     "memory": 74910,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "E4-refund",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 17195767,
+     "memory": 74910,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-release-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-release-signed-by-seller",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-release-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-release-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-refund-signed-by-buyer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-refund-underpaid",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-refund-wrong-payee",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-bad-redeemer-tag",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R9-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ],
+   "compile_command": [
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
+    "compile",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/escrow.clog",
+    "-O",
+    "1",
+    "-o",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cardalog-escrow.uplc"
+   ]
+  },
+  {
+   "lang": "cardalog",
+   "workload": "minting",
+   "status": "ok",
+   "note": "",
+   "compile_s": [
+    0.049964916997851105,
+    0.03324537500157021,
+    0.03971862500111456
+   ],
+   "flat_bytes": 650,
+   "witness_bytes": 656,
+   "native_witness_bytes": null,
+   "uplc": "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cardalog-minting.uplc",
+   "uplc_sha256": "a75c814590f98277ce3fb2acd4524c6664fb02935cacd42a831f6bcff35be9c6",
+   "results": [
+    {
+     "name": "M1-mint-one",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 13751584,
+     "memory": 68449,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "M2-mint-one-with-foreign-policy",
+     "expected": "accept",
+     "verdict": "accept",
+     "reject_kind": null,
+     "cpu": 19280179,
+     "memory": 97882,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R1-unsigned",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R2-wrong-signer",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R3-quantity-two",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R4-burn",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R5-wrong-token-name",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R6-extra-token-same-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R7-nothing-minted-under-policy",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "check",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    },
+    {
+     "name": "R8-wrong-purpose",
+     "expected": "reject",
+     "verdict": "reject",
+     "reject_kind": "evaluator",
+     "cpu": null,
+     "memory": null,
+     "diagnostic": "",
+     "ok": true
+    }
+   ],
+   "compile_command": [
+    "/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cardalog/cardalog_main.exe",
+    "compile",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/contracts/cardalog/minting.clog",
+    "-O",
+    "1",
+    "-o",
+    "/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/out/cardalog-minting.uplc"
    ]
   }
  ]

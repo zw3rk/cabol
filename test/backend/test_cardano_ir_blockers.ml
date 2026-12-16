@@ -376,10 +376,10 @@ let test_unchecked_signers _ =
       all_on (context owner_b [key;uI 99]);
     List.iter (fun (label, policy) ->
       let text = compile_text ~cabol_checks:policy level proj in
-      assert_bool (label ^ ": unchecked uses equalsByteString")
-        (includes text "equalsByteString");
-      assert_bool (label ^ ": unchecked has no equalsData")
-        (not (includes text "equalsData"));
+      assert_bool (label ^ ": unchecked uses equalsData")
+        (includes text "equalsData");
+      assert_bool (label ^ ": unchecked has no equalsByteString")
+        (not (includes text "equalsByteString"));
       assert_bool (label ^ ": unchecked has no bData wrap")
         (not (includes text "(builtin bData)"));
       assert_pluc_accept ~label:(label ^ ": hit before malformed tail")

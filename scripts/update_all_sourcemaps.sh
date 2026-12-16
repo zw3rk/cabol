@@ -42,9 +42,17 @@ update_sourcemap() {
 
     TOTAL=$((TOTAL + 1))
 
+    # C1 made COPY resolution fail closed. Match test_golden_sourcemaps.sh.
     if _build/default/src/cabol.exe compile "$cabol_file" \
-        -o "$uplc_file" --source-map 2>/dev/null; then
+        -I copybooks -o "$uplc_file" --source-map 2>/dev/null; then
         if [[ -f "${uplc_file}.map" ]]; then
+            # test_example_sourcemaps.sh requires the v3 file member to name
+            # the tracked artifact, not the PROGRAM-ID the compiler emits.
+            local stamped
+            stamped=$(mktemp)
+            sed -E "s|^  \"file\": \".*\",$|  \"file\": \"${uplc_file}\",|" \
+                "${uplc_file}.map" > "$stamped"
+            mv "$stamped" "${uplc_file}.map"
             echo -e "${GREEN}✓${NC} Updated: $uplc_file.map"
             UPDATED=$((UPDATED + 1))
         else
@@ -69,10 +77,11 @@ update_sourcemap_both() {
 
     TOTAL=$((TOTAL + 1))
 
+    # C1 made COPY resolution fail closed. Match test_golden_sourcemaps.sh.
     if _build/default/src/cabol.exe compile "$cabol_file" \
-        -o "$single_uplc" --source-map 2>/dev/null \
+        -I copybooks -o "$single_uplc" --source-map 2>/dev/null \
     && _build/default/src/cabol.exe compile "$cabol_file" \
-        -o "$pretty_uplc" --source-map --pretty 2>/dev/null; then
+        -I copybooks -o "$pretty_uplc" --source-map --pretty 2>/dev/null; then
         if [[ -f "${single_uplc}.map" && -f "${pretty_uplc}.map" ]]; then
             echo -e "${GREEN}✓${NC} Updated (single+pretty): $base_dir/$base_name"
             UPDATED=$((UPDATED + 1))

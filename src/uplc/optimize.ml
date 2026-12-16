@@ -560,7 +560,7 @@ let rec uplc_subst_name_fresh_copies target arg = function
         (tag, List.map (uplc_subst_name_fresh_copies target arg) fields)
   | term -> term
 
-(** Lane 86 r32 (review r30 B4): beta reduction with linear-time gates.
+(* Lane 86 r32 (review r30 B4): beta reduction with linear-time gates.
     Decisions are byte-exact with the naive traversal: the per-redex
     [count_name_uses]/[term_weight] walks are replaced by a use-count
     map built once per pass ([build_use_map], cap 4 covers every gate:
@@ -569,16 +569,37 @@ let rec uplc_subst_name_fresh_copies target arg = function
     fail-fast order so a skipped redex costs O(1). Unchanged subterms
     come back physically equal (like [constant_fold_children]), so
     callers can test change in O(1). *)
+(** A lambda in function position, under any number of [TLocated]
+    provenance wrappers. The wrappers do not change evaluation, and
+    source-located single-use lets are ordinary beta redexes. *)
+let rec expose_lambda = function
+  | TLocated (_, term) -> expose_lambda term
+  | Lambda (name, body) -> Some (name, body)
+  | _ -> None
+
+(** Put [body'] back under the same [TLocated] wrappers as [f]. *)
+let rec relocate_lambda f body' =
+  match f with
+  | TLocated (loc, term) -> TLocated (loc, relocate_lambda term body')
+  | Lambda (name, _) -> Lambda (name, body')
+  | _ -> f
+
 let rec beta_reduce_mapped uses_map dirty = function
   | TLocated (loc, term) as orig ->
       let term' = beta_reduce_mapped uses_map dirty term in
       if term' == term then orig else TLocated (loc, term')
-  | Apply (Lambda (name, body), arg) as orig ->
+  | Apply (f, arg) as orig -> (
+      match expose_lambda f with
+      | None ->
+          let f' = beta_reduce_mapped uses_map dirty f in
+          let arg' = beta_reduce_mapped uses_map dirty arg in
+          if f' == f && arg' == arg then orig else Apply (f', arg')
+      | Some (name, body) ->
       let body' = beta_reduce_mapped uses_map dirty body in
       let arg' = beta_reduce_mapped uses_map dirty arg in
       let rebuilt () =
-        if body' == body && arg' == arg then orig
-        else Apply (Lambda (name, body'), arg')
+        let f' = if body' == body then f else relocate_lambda f body' in
+        if f' == f && arg' == arg then orig else Apply (f', arg')
       in
       let uses =
         if !dirty then count_name_uses name body' else map_uses uses_map name
@@ -633,11 +654,7 @@ let rec beta_reduce_mapped uses_map dirty = function
           else (
             dirty := true;
             uplc_subst_name_fresh_copies name arg' body'))
-        else rebuilt ()
-  | Apply (f, arg) as orig ->
-      let f' = beta_reduce_mapped uses_map dirty f in
-      let arg' = beta_reduce_mapped uses_map dirty arg in
-      if f' == f && arg' == arg then orig else Apply (f', arg')
+        else rebuilt ())
   | Lambda (name, body) as orig ->
       let body' = beta_reduce_mapped uses_map dirty body in
       if body' == body then orig else Lambda (name, body')
@@ -1876,6 +1893,98 @@ let try_bool_case_delay_elision env node =
     children first, then try this node. *)
 let bool_case_delay_elision term =
   map_with_env [] try_bool_case_delay_elision term
+
+(** Case-scrutinee fusion (O3, disable name ["casefuse"]). Three
+    flat-size-guarded rules; a rule fires only when the
+    [factor_flat_bits] estimate strictly decreases, so duplication
+    is never speculative:
+
+    R1 scrutinee beta: [(lam x (case x bs))] A becomes [(case A bs)]
+    when [x] occurs exactly once in the body (the scrutinee).
+    Sound: a case evaluates its scrutinee once, strictly before any
+    branch, exactly as the application evaluated [A] before the body.
+
+    R2 case-case fusion: [(case (case s bs) ts)] becomes
+    [(case s bs')] where a constant inner branch [(con bool b)] or
+    [(constr k [])] selects [ts[tag]] (applied to no fields) and any
+    other inner branch [bi] becomes [(case bi ts)]. Sound: the inner
+    case selects exactly one branch, whose value then selects in the
+    outer case; constant branches fold by their tag.
+
+    R3 constr-field inline: [(lam x (constr k [..; x; ..]))] A becomes
+    the constr with [A] at [x]'s single field, when every preceding
+    field is [is_total]. Sound: constr fields evaluate strictly
+    left-to-right, so [A] still evaluates after exactly the fields
+    that preceded it (all total, hence non-failing) and before the
+    following fields, as in the application. *)
+
+let const_case_index = function
+  | Constant (Bool b) -> Some (if b then 1 else 0)
+  | Constr (tag, []) when tag >= 0 -> Some tag
+  | _ -> None
+
+let try_case_scrutinee_fusion _env node =
+  let outer_loc, bare = strip_outer_loc node in
+  let with_loc t = with_outer_loc outer_loc t in
+  let smaller result =
+    if factor_flat_bits result < factor_flat_bits node then Some result
+    else None
+  in
+  match bare with
+  | Apply (f, a) -> (
+      let _, fbare = strip_outer_loc f in
+      match fbare with
+      | Lambda (x, body) when count_name_uses x body = 1 -> (
+          let _, bbare = strip_outer_loc body in
+          match bbare with
+          | Case (s, branches) -> (
+              match strip_outer_loc s with
+              | _, Var v when v = x ->
+                  smaller (with_loc (Case (a, branches)))
+              | _ -> None)
+          | Constr (tag, fields) -> (
+              let rec find i = function
+                | [] -> None
+                | fld :: rest -> (
+                    match strip_outer_loc fld with
+                    | _, Var v when v = x ->
+                        if
+                          List.for_all is_total
+                            (List.filteri (fun j _ -> j < i) fields)
+                        then Some i
+                        else None
+                    | _ -> find (i + 1) rest)
+              in
+              match find 0 fields with
+              | Some idx ->
+                  smaller
+                    (with_loc
+                       (Constr
+                          ( tag,
+                            List.mapi
+                              (fun i fld -> if i = idx then a else fld)
+                              fields )))
+              | None -> None)
+          | _ -> None)
+      | _ -> None)
+  | Case (s, branches) -> (
+      match strip_outer_loc s with
+      | _, Case (s', inner_branches) ->
+          let fuse b =
+            match const_case_index (view b) with
+            | Some idx -> List.nth_opt branches idx
+            | None -> Some (Case (b, branches))
+          in
+          let fused = List.map fuse inner_branches in
+          if List.for_all Option.is_some fused then
+            smaller
+              (with_loc (Case (s', List.map Option.get fused)))
+          else None
+      | _ -> None)
+  | _ -> None
+
+let case_scrutinee_fusion term =
+  map_with_env [] try_case_scrutinee_fusion term
 
 (** O3-only chooseData kind-test rewrite (choosedata,
     [CABOL_DEBUG_UPLC_DISABLE] name ["choosedata"]).
@@ -6634,10 +6743,14 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
       | Force (Delay t) -> t
       | term -> term
     and beta_firing mapref dirty = function
-      | Apply (Lambda (name, body), arg) as orig ->
+      | Apply (f, arg) as orig -> (
+          match expose_lambda f with
+          | None -> (orig, [], false)
+          | Some (name, body) ->
           (* Identical gates to [beta_reduce_mapped]'s redex arm; the
              children are already processed by the traversal below, so
-             no recursion here. An inline returns its use-site paths;
+             no recursion here. [TLocated] wrappers around the lambda
+             are provenance only. An inline returns its use-site paths;
              the node loop reprocesses just the graft spine. *)
           let uses =
             if ExactNameSet.mem name !dirty then
@@ -6688,7 +6801,7 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
                     (free_name_set arg) !dirty;
                 (subst_fresh_paths name arg) body
                   |> fun (r, paths) -> (r, paths, true)))
-            else (orig, [], false)
+            else (orig, [], false))
       | term -> (term, [], false)
     and fused mapref dirty term =
       (* Hoisted out of the per-node loop: [pass_enabled] reads the
@@ -6850,6 +6963,8 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
     |> note_uplc_pass "o3-pv11case"
     |> timed ~round:0 "lazycase" (gate "lazycase" bool_case_delay_elision)
     |> note_uplc_pass "o3-lazycase"
+    |> timed ~round:0 "casefuse" (gate "casefuse" case_scrutinee_fusion)
+    |> note_uplc_pass "o3-casefuse"
     |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
     |> note_uplc_pass "o3-pv11drop"
     |> timed ~round:0 "pv11pair" (gate "pv11pair" (guarded pair_destructure_to_case))
@@ -6887,6 +7002,10 @@ let optimize_o3_term ~factor ?(data_roundtrips = false) ?depth_guard term =
     |> timed ~round:0 "booleans" (gate "pv11case" (gate "lazycase" (guarded
          (Compact.booleans ~uses:count_name_uses ~spine:apply_spine ~is_if:is_ifthenelse_head
             ~is_bool:(is_known_bool_condition [])))))
+    (* Joins/booleans can expose scrutinee redexes and nested cases
+       in final shape; fuse them before closed folding and CSE. *)
+    |> timed ~round:0 "casefuse2" (gate "casefuse" case_scrutinee_fusion)
+    |> note_uplc_pass "o3-casefuse2"
     (* Fold before sharing. Factoring a repeated closed call first can
        leave an adapter inside a loop even after the call disappears. *)
     |> timed ~round:0 "closed" (gate "closed" (guarded Literals.fold))
