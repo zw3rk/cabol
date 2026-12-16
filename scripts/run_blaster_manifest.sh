@@ -1667,6 +1667,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolBank08TxInInfoCredentialData?" "$opt_app" && \
      grep -qF "def cabolReduceBank08TxInInfoCredentialReturn?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsReturnWhnfApp?" "$opt_app" && \
+     grep -qF "match ← reduceMatcher? dispatch with" "$opt_app" &&
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" && \
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" && \
      grep -qF "def cabolBuiltinFunctionsListNullListName" "$opt_app" && \
@@ -2131,9 +2132,6 @@ private def cabolIfArgQOtherwiseErrorMatch1Name : Name :=
 
 private def cabolEvaluateBuiltinFunctionName : Name :=
   cabolName ["PlutusCore", "UPLC", "BuiltinFunctions", "Evaluate", "evaluateBuiltinFunction"]
-
-private def cabolEvaluateBuiltinFunctionMatch1Name : Name :=
-  Name.append cabolEvaluateBuiltinFunctionName `match_1
 
 private def cabolBuiltinFunctionsListHeadListName : Name :=
   cabolName ["PlutusCore", "UPLC", "BuiltinFunctions", "List", "headList"]
@@ -6044,75 +6042,26 @@ partial def cabolReduceIfBoundOtherwiseErrorApp? (f : Expr) (args : Array Expr) 
   else
     none
 
-private partial def cabolEvaluateBuiltinFunctionBranchIndex? (b : Expr) : Option Nat :=
-  if cabolHasHead b cabolBuiltinFunAddIntegerName then
-    some 2
-  else if cabolHasHead b cabolBuiltinFunSubtractIntegerName then
-    some 3
-  else if cabolHasHead b cabolBuiltinFunEqualsIntegerName then
-    some 9
-  else if cabolHasHead b cabolBuiltinFunLessThanIntegerName then
-    some 10
-  else if cabolHasHead b cabolBuiltinFunLessThanEqualsIntegerName then
-    some 11
-  else if cabolHasHead b cabolBuiltinFunIfThenElseName then
-    some 28
-  else if cabolHasHead b cabolBuiltinFunFstPairName then
-    some 31
-  else if cabolHasHead b cabolBuiltinFunSndPairName then
-    some 32
-  else if cabolHasHead b cabolBuiltinFunMkConsName then
-    some 34
-  else if cabolHasHead b cabolBuiltinFunHeadListName then
-    some 35
-  else if cabolHasHead b cabolBuiltinFunTailListName then
-    some 36
-  else if cabolHasHead b cabolBuiltinFunNullListName then
-    some 37
-  else if cabolHasHead b cabolBuiltinFunConstrDataName then
-    some 39
-  else if cabolHasHead b cabolBuiltinFunMapDataName then
-    some 40
-  else if cabolHasHead b cabolBuiltinFunListDataName then
-    some 41
-  else if cabolHasHead b cabolBuiltinFunIDataName then
-    some 42
-  else if cabolHasHead b cabolBuiltinFunBDataName then
-    some 43
-  else if cabolHasHead b cabolBuiltinFunUnConstrDataName then
-    some 44
-  else if cabolHasHead b cabolBuiltinFunUnMapDataName then
-    some 45
-  else if cabolHasHead b cabolBuiltinFunUnListDataName then
-    some 46
-  else if cabolHasHead b cabolBuiltinFunUnIDataName then
-    some 47
-  else if cabolHasHead b cabolBuiltinFunUnBDataName then
-    some 48
-  else if cabolHasHead b cabolBuiltinFunEqualsDataName then
-    some 49
-  else if cabolHasHead b cabolBuiltinFunMkNilDataName then
-    some 51
-  else
-    none
-
-partial def cabolReduceEvaluateBuiltinFunctionMatchApp? (f : Expr) (args : Array Expr) : Option Expr :=
-  if !cabolHasHead f cabolEvaluateBuiltinFunctionMatch1Name then
-    none
-  else if args.size < 93 then
-    none
-  else
-    match args[1]? with
-    | none => none
-    | some b =>
-        match cabolEvaluateBuiltinFunctionBranchIndex? b with
-        | none => none
-        | some branchIdx =>
-            match args[branchIdx]? with
-            | none => none
-            | some branch =>
-                let selected := headBeta' (mkApp branch cabolUnitUnit)
-                some (mkAppN selected (args.extract 93 args.size))
+-- Retain the kernel matcher's own arity and result arguments. PV11 has
+-- 93 alternatives and nested matches, so neither match_1 nor a fixed
+-- offset identifies this dispatch. Leave symbolic discriminants alone.
+partial def cabolReduceEvaluateBuiltinFunctionMatchApp? (f : Expr) (args : Array Expr) :
+    MetaM (Option Expr) := do
+  let .const name _ := f | return none
+  if name != cabolEvaluateBuiltinFunctionName &&
+     name.getPrefix != cabolEvaluateBuiltinFunctionName then return none
+  let some discr := args[1]? | return none
+  let some tag := discr.constName? | return none
+  unless tag.getPrefix == cabolName ["PlutusCore", "UPLC", "Term", "BuiltinFun"] do
+    return none
+  let app := mkAppN f args
+  let dispatch ← if name == cabolEvaluateBuiltinFunctionName then
+      unfoldDefinition? app
+    else pure (some app)
+  let some dispatch := dispatch | return none
+  match ← reduceMatcher? dispatch with
+  | .reduced branch => return some branch
+  | _ => return none
 
 partial def cabolReduceEvalBuiltinApp? (f : Expr) (args : Array Expr) : Option Expr :=
   if cabolHasHead f cabolEvalBuiltinName && args.size == 4 then
@@ -7432,7 +7381,7 @@ opt_app = replace_once(
   if let some e := cabolReduceIfBoundOtherwiseErrorApp? f args then return e
   if let some e := cabolReduceListBuiltinFunctionApp? f args then return e
   if let some e := cabolReduceOptionCasesOnApp? f args then return e
-  if let some e := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then return e
+  if let some e ← cabolReduceEvaluateBuiltinFunctionMatchApp? f args then return e
   if let some e := cabolReduceEvalBuiltinApp? f args then return e
   if let some e ← cabolReduceStepMatchAppWhnf? f args then return e
   if let some e := cabolReduceStepApp? f args then return e
@@ -7460,7 +7409,7 @@ basic_init_new = """             -- check if f is a lambda term
                optimizeExprAux (.InitOptimizeExpr r :: i_stack)
              else if let some r := cabolReduceOptionCasesOnApp? f ras then
                optimizeExprAux (.InitOptimizeExpr r :: i_stack)
-             else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f ras then
+             else if let some r ← cabolReduceEvaluateBuiltinFunctionMatchApp? f ras then
                optimizeExprAux (.InitOptimizeExpr r :: i_stack)
              else if let some r := cabolReduceEvalBuiltinApp? f ras then
                optimizeExprAux (.InitOptimizeExpr r :: i_stack)
@@ -7500,7 +7449,7 @@ basic_init_fixture_new = """          -- check if f is a lambda term
             optimizeExprAux (.InitOptimizeExpr r :: i_stack)
           else if let some r := cabolReduceOptionCasesOnApp? f ras then
             optimizeExprAux (.InitOptimizeExpr r :: i_stack)
-          else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f ras then
+          else if let some r ← cabolReduceEvaluateBuiltinFunctionMatchApp? f ras then
             optimizeExprAux (.InitOptimizeExpr r :: i_stack)
           else if let some r := cabolReduceEvalBuiltinApp? f ras then
             optimizeExprAux (.InitOptimizeExpr r :: i_stack)
@@ -7549,7 +7498,7 @@ basic = replace_once(
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceOptionCasesOnApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
-         else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
+         else if let some r ← cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceEvalBuiltinApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
@@ -7597,7 +7546,7 @@ explicit_original_new = """         else if let some argInfo := mInfo then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceOptionCasesOnApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
-          else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
+          else if let some r ← cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceEvalBuiltinApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
@@ -7652,7 +7601,7 @@ explicit_traced_new = """         else if let some argInfo := mInfo then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceOptionCasesOnApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
-          else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
+          else if let some r ← cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceEvalBuiltinApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
@@ -7716,7 +7665,7 @@ basic = replace_once(
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceOptionCasesOnApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
-          else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
+          else if let some r ← cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceEvalBuiltinApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
@@ -7768,7 +7717,7 @@ basic_reduce_original_new = """         else if let some r := cabolReduceIfBound
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceOptionCasesOnApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
-         else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
+         else if let some r ← cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceEvalBuiltinApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
@@ -7797,7 +7746,7 @@ basic_reduce_traced_new = """         else if let some r := cabolReduceIfBoundOt
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceOptionCasesOnApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
-         else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
+         else if let some r ← cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceEvalBuiltinApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
