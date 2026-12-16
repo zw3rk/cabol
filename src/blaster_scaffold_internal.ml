@@ -327,6 +327,13 @@ let lean_source_with_prep_fuel ~prep_fuel:_ ~solver_timeout ~program ~artifact_h
       theorem_source ~solver_timeout ~program applied_name theorem.node)
     |> String.concat "\n"
   in
+  let theorem_text =
+    if List.exists (fun th -> Option.is_some (signed_scan_attempt ~program th.node))
+         program.verification.node.blaster_theorems
+    then "set_option maxRecDepth 12000\n"
+         ^ Blaster_signed_scan_internal.helpers ^ theorem_text
+    else theorem_text
+  in
   Printf.sprintf
     {|import Blaster
 import PlutusCore.Data
