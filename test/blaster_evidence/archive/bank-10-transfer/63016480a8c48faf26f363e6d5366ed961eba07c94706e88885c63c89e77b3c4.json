@@ -1,0 +1,12 @@
+{
+  "id": "bank-10-transfer",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
+  "cabolHash": "82771d5f4386540a338357c46ac2944c8f0ea346008054265d9de1e67da776e1",
+  "wallClockSeconds": 150.0,
+  "logDigest": "204f07b3fb92b8eb367c4c02e5907a4469cd0886316b19abc1b699a47c662f9e",
+  "digest": "204f07b3fb92b8eb367c4c02e5907a4469cd0886316b19abc1b699a47c662f9e",
+  "recordedAt": "2026-08-07T00:00:00Z",
+  "note": "OCCURS-2 hybrid residual upgraded to CEK-walk first account output datum field 0 (read-output-datum-field-int) tied to redeemer NEGATIVE-BALANCE + <0. Theorems + PinSpec (both lemmas Valid) + UniversalLift lake exit 0 from committed files (/tmp/bank10-verify). The CABOL primitive reads the FIRST output at a script hash; the transfer theorem pins only that >=1 account output carries the negative datum (existential, not positional), so the deep pin orders the negative account output first (documented residualization, not a fix). procedureRejectCount 5 -> 7. No Falsified theorems. formalMethodsOnly.",
+  "formalMethodsOnly": true
+}

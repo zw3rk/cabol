@@ -1,44 +1,46 @@
 # Blaster completion plan
 
-**Updated** 2026-12-16
+**Updated** 2026-12-17
 
-**Applies to:** current integration HEAD and successors
-**Authoritative product state:** **0/24 product-closed**
+**Authoritative product state** is **7/24 product-closed** on proof revision
+`2c3dab0b8`. The machine registry in
+`lode/BLASTER_STATUS.{json,md}` determines closure. The campaign ledger
+retains the attempt history. Older results predate the current compiler.
 
-`lode/BLASTER_STATUS.{json,md}` is the machine authority for the corpus. All
-retained canonical proof receipts are stale or legacy-unsealed. The seven
-refinement fixtures are pattern-closed, not product-closed. Historical 24/24
-claims remain evidence of earlier runs only.
+## Integrated verification replay
 
-This file is the current execution plan. The previous August wave log remains
-available in Git history and in its linked dossiers under
-`lode/critical-review/`. Do not use an old wave statement as current status.
+The pilot gate passed. Current coverage is 5/17 direct and
+2/7 refinement proofs. Both reverse-only transport cases retain
+their original direction. A successful lift alone cannot close a product.
 
-## v0.3.0 verification replay · 2026-12-16
+### Sealed bounded replay
 
-**0/24 product proofs closed.** The pilot gate remains open. No product
-or lift receipt changed. Preparation and generator identity are separate
-from closure. The other rows of the 17+7 matrix did not run. Both reverse-only
-transport cases remain reverse-only.
+Each direct run targets Prepared, Obligations, Theorems and Diagnostics.
+The matrix uses 10,000 CEK steps, 10 seconds per direct solver goal and
+a 3,600-second outer limit per run. The lift has its own 3,600-second
+limit. The new pin proof uses Lean without a solver call. Each successful
+pilot has a proof-run-v3 receipt, a terminal stamp and a live product
+axiom check listing only `propext`, `Classical.choice` and `Quot.sound`.
 
-### Bounded replay
+| Pilot | Attempt | Wall seconds | Result |
+| --- | ---: | ---: | --- |
+| vesting | 12 | 286.6 | Product-closed |
+| nft-sale | 14 | 24.7 | Product-closed |
+| bank | 9 | 52.4 | Product-closed with lift |
+| bank UniversalLift | 9 | 62.4 | universallift-rebuild-v2 verified |
 
-The proof revision is `d7101e325`. The later example and golden updates
-leave the 24 proof sources unchanged. Direct runs target Prepared,
-Obligations, Theorems and Diagnostics with a 3,600 s outer cap,
-the default stack and a 10 s solver limit per goal. The lift rebuild has
-its own 3,600 s cap. Setup failures and stamped attempts are distinct.
+The earlier host restart left two direct attempts and a lift without
+exit records. The ledger records the partial logs separately. A superseded
+vesting run was stopped when the generator changed. No interrupted run
+counts as a timeout or as proof. A cold dependency rebuild hit its cap.
+The integrated runs used the pinned proof tools and local copies of the
+warmed dependency trees sealed by the runner.
 
-| Pilot | Attempt | Result |
-| --- | ---: | --- |
-| vesting | 8 | Prepared and Obligations built. Six unsolved goals at 62:125. |
-| nft-sale | 10 | Theorems timed out, as in attempt 9. |
-| bank | 7 | Theorems timed out after the projected-fact split change. |
-| bank UniversalLift | 7 | PinnedConversion, Obligations and Prepared built. Timeout with PinSpec running at the last sample. |
-
-The live inputs matched all five migrated direct stamps and the lift
-deep pin. Direct failures have content-addressed attempt records. The
-lift log has a digest and no completion marker. No run earned closure.
+All 24 generated trees match the new identity pins. Comparing against
+the post-OCCURS baseline, only Prepared and Theorems modules changed.
+The 72 compiled Flat, UPLC and single-CBOR files and every generated
+Spec and Obligations module remain byte-identical. The generator suite
+passed 479/479.
 
 ### Model and compiler checks
 
@@ -67,38 +69,98 @@ lift log has a digest and no completion marker. No run earned closure.
   The 51 CEK differential cases, symbolic module and 70-module axiom
   allowlist passed.
 
-### Translation diagnostics
+### Optimizer measurements and proof strategy
 
-The isolated phase probe traced the old vesting overflow to reporting an
-ill-typed five-argument `Blaster.dite'` at visitor depth 13. A nullary
-recursor had received an extra Unit argument. Distinguishing recursor
-results from matcher thunks let all six pre-OCCURS translations finish
-in 2.15–5.25 s each. After migration, attempt 7 hit six `mkLet` errors
-on elaborated Nat patterns from List.drop. The matcher recognizes only
-canonical Nat numerals and guards successor subtraction with a positive
-scrutinee. Three true and three false scratch solver controls behaved as
-expected. Attempt 8 reached residual goals without either exception.
+`scripts/profile_blaster_phases.py --windows` instruments only a scratch
+optimizer. Its 8,192-transition windows count entries, including cache hits.
+The sums of distinct terms below are per window, not global cardinalities.
+Host contention and interpreter overhead make the wall times unsuitable
+for before/after speed ratios.
 
-For bank the generator simplifies projected facts before eliminating
-the exact redeemer spine. A probe reached the end of the split with
-four goals. The earlier profile entered broad simplification with 20.
-These are different measurement points and do not imply a speedup.
+| Probe | Full windows | Opaque/recursive entries | Sum of distinct entries |
+| --- | ---: | ---: | ---: |
+| nft-sale, initial | 128 | 77,773 | 15,123 |
+| bank, direct | 25 | 13,608 | 4,683 |
+| bank, PinSpec | 1,083 | 791,862 | 129,910 |
 
-Two process samples each from nft-sale attempts 9 and 10 and bank
-attempt 7 showed `Blaster.Optimize.optimizeExprAux` with
-`normOpaqueAndRecFun`. The late PinSpec sample also showed
-`optimizeExprAux`. These snapshots localize work in progress on a
-contended host. They do not establish phase percentages or SMT timeouts.
+* **vesting.** The old six goals were two redeemer tails times three
+  signer spines. The first three solver calls spent 10.357, 10.264 and
+  10.094 s after 134,067, 136,311 and 139,388 optimizer transitions.
+  The kernel proof splits the two interval endpoints and every permitted
+  signer spine. It uses the original membership proof for missed comparisons
+  and requires definitional equality for both continuations after a match.
+  Closed endpoints need the integer lemma `finish - 0 = finish`.
+* **nft-sale.** The old dispatch shortcut guessed a matcher with 91
+  alternatives. Lean's matcher selects all 93 PV11 constructors with and
+  without the result argument. The dispatch test passed in the patched
+  workspace, including symbolic and underapplied controls. This alone
+  did not prevent generic evaluator expansion. There were still 258
+  sampled paths containing UTF-8 operations. Exposing the first recursive
+  list tail removed them from the next trace. Both residual goals reached
+  translation (2.484 and 1.893 s) and exhausted the solver allowance
+  (10.063 and 10.064 s). The generated proof now uses induction on
+  arbitrary canonical currency and token lists and projects the address
+  through the Data round trip. It does not bound nested Value maps.
+* **bank.** Propagating a branch's exact list constructor into captured
+  environments reduced observed visits from 6,679 at the probe cutoff
+  to 3,104 on completion. A third full visit hit a 440-second preparation
+  cap. Specializing only its nil arm still left PinSpec at the 510-second
+  cap. Instead the shared tactic normalizes each CEK state before unfolding
+  the next step. Lean checks the resulting definitional equality and both
+  directions of the pin proof. During transport only, the applied program
+  is locally irreducible to prevent the binder-name linter from evaluating
+  the residual again. The linter stays enabled.
+
+The cold standalone CEK gate hit its 900-second base-build limit.
+On warmed dependencies, 51 base checks, the symbolic checks and both
+six-cell legacy profiles passed. The repeated-spine regression compares
+the reference evaluator at 16 and 64 fuel. The manifest runner tests passed.
+
+### Final matrix results
+
+All 24 rows reached Lean on this revision. Each refinement row runs
+UniversalLift first. Five lifts hit their outer cap, so those rows did
+not run a separate product check. The ledger records all attempts,
+including setup errors followed by a successful retry. The status registry
+reports proof eligibility, which is separate from the last attempt outcome.
+
+| Last outcome | Count | Rows |
+| --- | ---: | --- |
+| Closed | 7 | vesting, nft-sale, bank, bank-10 through bank-13 |
+| Prepared timeout | 1 | ctf-07 |
+| Theorems timeout | 9 | ctf-03 through ctf-06, ctf-08, bank-00, bank-02, bank-03, bank-06 |
+| Translation error | 2 | ctf-09, ctf-10 |
+| Lift timeout | 5 | bank-04, bank-05, bank-07, bank-08, bank-09 |
+
+The two direct translation errors report `is not well-formed` on lines
+175 and 272 respectively. The bank-09 lift logged the same diagnostic
+on line 326 before its outer timeout. Neither translation errors nor
+timeouts establish a counterexample. Bank-10 closed with reverse-only
+transport. Bank-09 still requires the same direction.
+
+The final live check matched all 24 latest provenance stamps to their
+inputs. Each of the seven closures passed the live product axiom policy.
+The 67 status tests passed, along with registry drift, anti-fake-close,
+vacuity and the campaign ledger identity check. The retained workspaces
+are local evidence. A checkout without those inputs must revalidate or
+rebuild before claiming the same closures.
+
+The shared host was heavily loaded. Nix tool resolution failed before
+several attempts started, and once after all Lean targets had built.
+Only fresh, fully stamped replays count. The recorded times describe these
+runs and should not be used as a speed comparison.
 
 ### Next verification steps
 
-1. Separate the six vesting goals by interval branch and signer spine.
-   Measure residual solver work with the phase probe before changing tactics.
-2. Instrument `optimizeExprAux` and `normOpaqueAndRecFun` in the isolated
-   probe. Track repeated subterms in nft-sale, bank and PinSpec separately.
-   Compare identical projects under the same bounds.
-3. Repeat the direct and lift gates before expanding the matrix. Keep the
-   current fuel, solver caps, hypotheses, axiom and vacuity checks.
+1. Reduce the ill-formed translation on ctf-09 and ctf-10 to its first
+   rejected expression, then compare with the bank-09 lift trace.
+2. Isolate ctf-07 preparation under its legacy list profile. For the
+   theorem timeouts, start with ctf-05, bank-03 and bank-06. Ten-minute
+   samples found `optimizeExprAux` and `normOpaqueAndRecFun` on each stack.
+   Use phase windows to identify which residuals block translation.
+3. Recheck each open lift under its existing direction. Preserve the
+   matrix profiles, fuel, solver caps, hypotheses, axiom and vacuity gates.
+   Run the product check only after a valid lift.
 
 ## Non-negotiable boundaries
 
@@ -161,7 +223,7 @@ B1-B4. Bank-09 free-leaf research is a separate deferred lane.
 - [ ] Record the campaign source revision and dirty-tree disposition.
 - [ ] Confirm `python3 scripts/blaster_status.py --check-drift` passes.
 - [ ] Confirm `python3 scripts/blaster_status.py --check-vacuity` passes.
-- [ ] Preserve the current 0/24 registry before changing receipt logic.
+- [ ] Preserve the original 0/24 registry before changing receipt logic.
 - [ ] Keep all old canonical receipts as historical inputs or archive them by
       the existing receipt rules; never mutate them into current receipts.
 - [ ] Record failed proof attempts outside canonical valid receipt paths.
@@ -493,8 +555,7 @@ aggregate targets.
 
 ## Lane 93 r5 outcome (2026-11-16, merged main f15e8565b: lanes 95 + 97)
 
-> Lane observation, not product evidence — authoritative product state stays
-> **0/24** (`lode/BLASTER_STATUS.json`; all receipts stale/legacy-unsealed).
+> Historical lane observation. See the current registry for product closure.
 
 Branch `family/blaster-triage-20261114` merged main (lane 95 datum-less
 spends: ignorers accept a Nothing datum; lane 97 paid-to sums count every
@@ -549,8 +610,7 @@ or vice versa.
 
 ## Lane 93 r4 smoke-triage outcome (2026-11-14)
 
-> Lane observation, not product evidence — authoritative product state stays
-> **0/24** (`lode/BLASTER_STATUS.json`; all receipts stale/legacy-unsealed).
+> Historical lane observation. See the current registry for product closure.
 
 Generator `9d9ebff80` (keeps every obligation hypothesis; Fable review
 r2-r3 ACCEPT) plus output-identical cleanup `1234d5454` corrected the
