@@ -87,7 +87,7 @@ private def measureTransition (stack : List OptimizeStack) : TranslateEnvT Unit 
         let mut total := 0
         let mut head := Name.anonymous
         let mut depth := 0
-        let mut peak := mkConst `unknown
+        let mut peak := Lean.mkConst `unknown
         for (e,n) in m do
           total := total + n
           if n > top then
@@ -194,7 +194,12 @@ def main():
     log = scratch / "events.tsv"
     events = json.dumps(str(log), ensure_ascii=False)
     probe = scratch / "Profile.lean"
-    probe.write_text(instrument((project / f"CabolBlaster/{args.module}.lean").read_text(), events))
+    source = (project / f"CabolBlaster/{args.module}.lean").read_text()
+    # Window storage is module-local. Never mix concurrent theorem streams.
+    if args.windows:
+        source = re.sub(r"(?m)^(import [^\n]+\n)(?!import )",
+                        r"\1\nset_option Elab.async false\n", source, count=1)
+    probe.write_text(instrument(source, events))
     overlay(project, scratch, events, args.windows)
     env = dict(os.environ, CABOL_PROFILE_DIR=str(scratch))
     cmd = [WRAPPER, str(args.seconds), "--", "lake", "env", "bash", "-c",
