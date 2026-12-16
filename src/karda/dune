@@ -8,7 +8,7 @@
 (library
  (name cabol_karda)
  (public_name cabol.karda)
- (libraries cabol.backend cabol.common cabol.kernel cabol.uplc cabol.midnight
+ (libraries cabol.backend cabol.blaster cabol.common cabol.kernel cabol.uplc cabol.midnight
    zarith yojson unix)
  (modules karda_ast karda_lex karda_parse karda_check karda_lower karda
    midnight_lex midnight_check midnight_syntax midnight_privacy_syntax
@@ -19,6 +19,6 @@
 (executable
  (public_name karda)
  (name karda_main)
- (libraries cabol.karda cabol.midnight.frontend cabol_karda_public_publish
+ (libraries cabol.karda cabol.blaster cabol.midnight.frontend cabol_karda_public_publish
    cabol.backend cabol.common unix yojson)
  (modules karda_main))

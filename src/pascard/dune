@@ -10,7 +10,7 @@
 (library
  (name cabol_pascard)
  (public_name cabol.pascard)
- (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc cabol.midnight zarith unix yojson)
+ (libraries cabol.backend cabol.blaster cabol.cps cabol.common cabol.kernel cabol.uplc cabol.midnight zarith unix yojson)
  (modules
   pascard
   pascard_ast
@@ -46,5 +46,5 @@
 (executable
  (public_name pascard)
  (name pascard_main)
- (libraries cabol.pascard pascard_cli_support cabol.backend cabol.common cabol.kernel cabol.midnight.frontend unix)
+ (libraries cabol.pascard cabol.blaster pascard_cli_support cabol.backend cabol.common cabol.kernel cabol.midnight.frontend unix)
  (modules pascard_main))

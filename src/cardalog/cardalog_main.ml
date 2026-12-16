@@ -19,6 +19,7 @@ let usage () =
     \  cardalog compile FILE.clog [-o OUT.uplc] [--source-map] [-O LEVEL | --no-optimize]\n\
     \                             [--params SIDECAR.json] [--lenient-lengths] [--debug-labels]\n\
     \                             [--blueprint] [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]\n\
+    \  cardalog blaster [FLAGS] FILE.clog -o OUT_DIR\n\
     \  cardalog version\n\
     \  cardalog midnight check FILE [--target MIDNIGHT-ZKIR-V1] [--json]\n\
     \  cardalog midnight compile FILE -o BUNDLE --profile PATH [--target MIDNIGHT-ZKIR-V1]\n\
@@ -436,8 +437,36 @@ let run_midnight rest =
         check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
     ~check_source:Cabol_cardalog.Midnight_check.check_source rest
 
+let diag_text ds = String.concat "\n" (List.map D.to_string ds)
+
+let uplc_text_of ~what (out : Cabol_backend.Compile.compile_outcome) =
+  if D.has_error out.diagnostics then Error (diag_text out.diagnostics)
+  else
+    match out.artifacts with
+    | Some art -> Ok art.Cabol_backend.Backend_artifacts.uplc_text
+    | None ->
+        Error (what ^ ": compile produced no UPLC\n" ^ diag_text out.diagnostics)
+
+(** Same -O / --unchecked resolution as [cardalog compile]. *)
+let blaster_compile opt cli _dirs filename source =
+  let _policy, cabol_checks = resolve_check_policy cli in
+  match
+    Cabol_cardalog.Cardalog.compile_source ?requested_optimization:opt
+      ?cabol_checks ~filename source
+  with
+  | Error ds -> Error (diag_text ds)
+  | Ok out -> uplc_text_of ~what:"cardalog blaster" out
+
 let main () =
   match Array.to_list Sys.argv with
+  | _ :: "blaster" :: rest -> (
+      match
+        Cabol_blaster.Blaster_family.parse_blaster_argv ~language:Cardalog rest
+      with
+      | Error status -> status
+      | Ok args ->
+          Cabol_blaster.Blaster_family.run_family_blaster ~language:Cardalog
+            args blaster_compile)
   | [] | [ _ ] -> usage (); 1
   | _ :: "midnight" :: ("help" | "-h" | "--help") :: _ | _ :: "midnight" :: [] ->
       print_string

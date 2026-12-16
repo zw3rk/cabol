@@ -5,6 +5,13 @@
  (modules debug_lexer)
  (libraries cabol_parser cabol_common))
 
+; Lane A2 Wave 1: shared blaster argv, theorem surfaces, UPLC identity, emit smoke.
+(test
+ (name test_blaster_family)
+ (modules test_blaster_family)
+ (libraries cabol.blaster cabol.pascard cabol.adabasic cabol.cardalog cabol.karda
+   cabol.backend cabol.common unix))
+
 ; Wave 3e-1 unlock regression: each shipped CALL builtin compiles
 ; (default + -O1) and refuses wrong arity. CABOL_EXE names the compiler
 ; under test (deps pins it); no ounit dependency — nonzero exit fails.

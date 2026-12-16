@@ -237,6 +237,19 @@ and atom st : expr =
   | _ -> err t "expected an expression"
 
 let parse_module ~(path : string) (src : string) : module_ =
+  let src =
+    match
+      Cabol_blaster.Blaster_family.extract_surface ~language:Karda
+        ~filename:path src
+    with
+    | Error msg ->
+        let here : span =
+          { Cabol_backend.Diagnostic.filename = path; line_start = 1;
+            line_end = 1; col_start = 1; col_end = 1 }
+        in
+        refuse "KARD-E1001" here msg
+    | Ok surface -> surface.stripped
+  in
   let toks = Array.of_list (lex ~path src) in
   let st = { toks; pos = 0 } in
   let imports = ref [] in

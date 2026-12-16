@@ -164,6 +164,7 @@ let usage () =
     \  flags may precede or follow FILE; run/eval/cost accept -O LEVEL,\n\
     \  --datum/--redeemer/--context DATA|@FILE, --pluc, --params, and\n\
     \  legacy --tx-signer NAME / --tx-validity-lower N (eval fixture)\n\
+    \  pascard blaster [FLAGS] FILE.pascard -o OUT_DIR\n\
     \  pascard version\n\
     \  pascard help\n\
     \  -O LEVEL is 0, 1, 2 or 3 (default 3). --no-optimize is -O0.\n\
@@ -1148,8 +1149,39 @@ let parse_public_compile_args (args : string list) :
   in
   loop None None None None None None false args
 
+let diag_text ds =
+  String.concat "\n" (List.map Diagnostic.to_string ds)
+
+let uplc_text_of ~what (out : Compile.compile_outcome) =
+  if Diagnostic.has_error out.diagnostics then Error (diag_text out.diagnostics)
+  else
+    match out.artifacts with
+    | Some art -> Ok art.Backend_artifacts.uplc_text
+    | None ->
+        Error (what ^ ": compile produced no UPLC\n" ^ diag_text out.diagnostics)
+
+(** Compile the theorem-stripped source with the same -O / --unchecked
+    policy as [pascard compile]. Include dirs are accepted by the shared
+    flag parser; PasCard has no COPY search path. *)
+let blaster_compile opt cli _dirs filename source =
+  match Pascard.resolve_check_policy ~filename source cli with
+  | Error d -> Error (Diagnostic.to_string d)
+  | Ok (policy, cabol_checks) ->
+      Cabol_common.Check_policy.report policy;
+      uplc_text_of ~what:"pascard blaster"
+        (Pascard.compile_source_with ?requested_optimization:opt ?cabol_checks
+           ~filename source)
+
 let main () =
   match Array.to_list Sys.argv with
+  | _ :: "blaster" :: rest -> (
+      match
+        Cabol_blaster.Blaster_family.parse_blaster_argv ~language:Pascard rest
+      with
+      | Error status -> status
+      | Ok args ->
+          Cabol_blaster.Blaster_family.run_family_blaster ~language:Pascard
+            args blaster_compile)
   | _ :: args when Cabol_midnight_frontend.Frontend_cli.selected
       ~claims_source:(fun ~filename ~source ->
         Midnight_map_check.claims_composition_source ~filename ~source

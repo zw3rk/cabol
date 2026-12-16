@@ -812,9 +812,18 @@ let syntax_diagnostic (at : span) message =
   D.error ~code:"PASC-EP-E002" ~message ~primary:(to_loc at)
     ~origin:D.Parser ~language_id ()
 
-(** Parse a whole source file. *)
+(** Parse a whole source file. Theorem annotations are blanked first,
+    same length, newlines kept, so a file with and without them lowers
+    to the same UPLC. *)
 let parse ~filename (src : string) : (compilation, D.t) result =
-  match L.tokenize ~file:filename src with
+  match
+    Cabol_blaster.Blaster_family.extract_surface ~language:Pascard ~filename
+      src
+  with
+  | Error msg ->
+      Error (syntax_diagnostic (span filename (pos 1 1) (pos 1 1)) msg)
+  | Ok surface ->
+  match L.tokenize ~file:filename surface.stripped with
   | Error e ->
       Error
         (D.error ~code:e.L.code ~message:e.L.message ~primary:(to_loc e.L.at)

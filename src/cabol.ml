@@ -1045,7 +1045,80 @@ let source_check_requested () =
         rest
   | _ -> false
 
+(** [cabol blaster FILE -o DIR] uses the real CABOL parse/typecheck/
+    [compile_from_cps] path and [Blaster_gen.generate_with_prep_fuel],
+    the same generator as [cabol compile --blaster]. Unlike that flag,
+    a source with no theorem is an error. Flags may precede or follow
+    FILE. Intercepted before the Midnight product CLI and [Arg]. *)
+let run_cabol_blaster () =
+  match Array.to_list Sys.argv with
+  | _ :: "blaster" :: rest -> (
+      match
+        Cabol_blaster.Blaster_family.parse_blaster_argv
+          ~language:Cabol_blaster.Blaster_family.Cabol rest
+      with
+      | Error status -> exit status
+      | Ok args ->
+          let level =
+            Option.value args.ba_optimization
+              ~default:Cabol_common.Optimization_level.default
+          in
+          match Parse.parse_file ~copy_dirs:args.ba_copy_dirs args.ba_file with
+          | Error err ->
+              Parse.print_error err;
+              exit 1
+          | Ok program ->
+              require_cardano_target "cabol blaster" program;
+              (match Cabol_validation.Validator.validate_program program with
+              | Cabol_validation.Validator.Valid -> ()
+              | Cabol_validation.Validator.Invalid errors ->
+                  if
+                    Cli_support.print_validation_errors args.ba_file errors
+                  then exit 1);
+              require_type_safe program;
+              if
+                program.Cabol_common.Ast.verification.node.blaster_theorems
+                = []
+              then (
+                Printf.eprintf "cabol blaster: no theorem declared in %s\n"
+                  args.ba_file;
+                exit 1);
+              let policy = check_policy_for program args.ba_unchecked in
+              let config =
+                { (Cabol_backend.Backend_config.default ()) with
+                  optimization = level;
+                  language_id = "cabol" }
+              in
+              let artifacts =
+                cardano_artifacts ~source_path:args.ba_file
+                  ~verbose:args.ba_verbose ~on_error:(fun () -> exit 1)
+                  ~config ~policy program
+              in
+              let flat_bytes =
+                try
+                  pluc_flat_encode
+                    artifacts.Cabol_backend.Backend_artifacts.uplc_text
+                with Failure msg ->
+                  Printf.eprintf "cabol blaster: %s\n" msg;
+                  exit 1
+              in
+              (try
+                 Cabol_blaster.Blaster_gen.generate_with_prep_fuel ~program
+                   ~uplc_text:
+                     artifacts.Cabol_backend.Backend_artifacts.uplc_text
+                   ~flat_bytes ~output_dir:args.ba_output_dir
+                   ~prep_fuel:args.ba_prep_fuel
+                   ~solver_timeout:args.ba_solver_timeout;
+                 Printf.eprintf "Wrote Blaster project %s\n"
+                   args.ba_output_dir;
+                 exit 0
+               with Failure msg ->
+                 Printf.eprintf "cabol blaster: %s\n" msg;
+                 exit 1))
+  | _ -> ()
+
 let main () =
+  run_cabol_blaster ();
   try
     (match
        (if source_check_requested () then Midnight_product_cli.Unhandled

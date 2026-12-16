@@ -367,7 +367,19 @@ let parse_statement st =
           A.Clause { A.head = t; body = []; cloc = loc })
 
 let parse ~filename source =
-  match L.lex ~filename source with
+  match
+    Cabol_blaster.Blaster_family.extract_surface ~language:Cardalog ~filename
+      source
+  with
+  | Error msg ->
+      Error
+        (D.error ~code:"CLOG-E1002" ~message:msg
+           ~primary:
+             { D.filename; line_start = 1; line_end = 1; col_start = 1;
+               col_end = 1 }
+           ~origin:D.Parser ~language_id:"cardalog" ())
+  | Ok surface ->
+  match L.lex ~filename surface.stripped with
   | Error d -> Error d
   | Ok toks -> (
       let st = { toks = Array.of_list toks; pos = 0; filename } in

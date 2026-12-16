@@ -12,7 +12,8 @@
   blaster_predicate_internal
   blaster_theorem_internal
   blaster_scaffold_internal
-  blaster_gen)
+  blaster_gen
+  blaster_family)
  (private_modules
   blaster_model_internal
   blaster_operand_internal

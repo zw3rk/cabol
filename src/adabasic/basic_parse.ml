@@ -843,7 +843,17 @@ let parse_contract st : contract =
     checks = List.rev !checks; decls = ds; contract_loc = t.loc }
 
 let parse ~filename source : (contract, D.t list) result =
-  match L.tokenize ~filename source with
+  match
+    Cabol_blaster.Blaster_family.extract_surface ~language:Adabasic ~filename
+      source
+  with
+  | Error msg ->
+      Error
+        [ L.error ~code:"ABAS-E2103" ~message:msg
+            { D.filename; line_start = 1; line_end = 1; col_start = 1;
+              col_end = 1 } ]
+  | Ok surface ->
+  match L.tokenize ~filename surface.stripped with
   | Error ds -> Error ds
   | Ok toks -> (
       try Ok (parse_contract { toks; pos = 0 }) with Parse_error d -> Error [ d ])

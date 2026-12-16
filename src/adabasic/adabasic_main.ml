@@ -39,6 +39,7 @@ let usage () =
       "                   [--context DATA|@FILE] [--pluc] [-O LEVEL] [flags]";
       "  adabasic eval FILE.abas [same flags as run]  (alias of run)";
       "  adabasic cost FILE.abas [flags]  (flat_bytes/ast_size/cpu/mem)";
+      "  adabasic blaster [FLAGS] FILE.abas -o OUT_DIR";
       "  adabasic version";
       "  --unchecked turns run-time check classes off (ledger-context,";
       "  fault-guards, purpose, payload-shape, purpose-tag,";
@@ -515,8 +516,44 @@ let cmd_cost args =
           usage ();
           1))
 
+let diag_text ds = String.concat "\n" (List.map D.to_string ds)
+
+let uplc_text_of ~what (out : Cabol_backend.Compile.compile_outcome) =
+  if D.has_error out.diagnostics then Error (diag_text out.diagnostics)
+  else
+    match out.artifacts with
+    | Some art -> Ok art.Cabol_backend.Backend_artifacts.uplc_text
+    | None ->
+        Error (what ^ ": compile produced no UPLC\n" ^ diag_text out.diagnostics)
+
+(** Same -O / --unchecked resolution as [adabasic compile]. *)
+let blaster_compile opt cli _dirs filename source =
+  match Adabasic.check ~filename source with
+  | Error ds -> Error (diag_text ds)
+  | Ok g ->
+      let policy, cabol_checks =
+        Adabasic.resolve_check_policy ~cli
+          ~source:(Adabasic.checks_of_genv g)
+      in
+      if CP.cli_requested cli || policy.CP.suppressed <> [] then
+        CP.report policy;
+      match
+        Adabasic.compile ?requested_optimization:opt ?cabol_checks ~filename
+          source
+      with
+      | Error ds -> Error (diag_text ds)
+      | Ok out -> uplc_text_of ~what:"adabasic blaster" out
+
 let main () =
   match Array.to_list Sys.argv with
+  | _ :: "blaster" :: rest -> (
+      match
+        Cabol_blaster.Blaster_family.parse_blaster_argv ~language:Adabasic rest
+      with
+      | Error status -> status
+      | Ok args ->
+          Cabol_blaster.Blaster_family.run_family_blaster ~language:Adabasic
+            args blaster_compile)
   | _ :: args
     when Cabol_midnight_frontend.Frontend_cli.selected
            ~claims_source:(fun ~filename ~source ->
