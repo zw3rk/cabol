@@ -1,0 +1,151 @@
+' Timed vault (Batch 3, scalus VaultValidator.scala). SPENDING.
+' Datum Constr 0 [owner, recovery, status, amount, wait, deadline].
+' Status Constr 0 Idle | Constr 1 Pending.
+' Redeemer Constr 0 Deposit | 1 Initiate | 2 Finalize | 3 Cancel.
+' Exactly one input at this script, and its lovelace equals amount.
+' Deposit keeps status, keys, wait and deadline and increases lovelace.
+' Initiate (idle, owner signs) sets deadline to the closed finite
+' validity upper bound plus wait. Finalize (pending) starts strictly
+' after the deadline, pays the owner at least amount, and sends
+' nothing back here. Cancel (pending, recovery signs) continues Idle
+' with the same owner, recovery, amount and wait, and output lovelace
+' equal to amount. Cancel may change the deadline.
+CONTRACT VaultV3
+TARGET Cardano.PlutusV3
+
+CHOICE Edge
+  CASE NegInf CONSTR 0
+  CASE Finite(Time AS Integer) CONSTR 1
+  CASE PosInf CONSTR 2
+END CHOICE
+
+TYPE Bound CONSTR 0
+  Pos AS Edge
+  Closed AS Boolean
+END TYPE
+
+TYPE Span CONSTR 0
+  Lower AS Bound
+  Upper AS Bound
+END TYPE
+
+CHOICE VaultStatus
+  CASE Idle CONSTR 0
+  CASE Pending CONSTR 1
+END CHOICE
+
+TYPE VaultState CONSTR 0
+  Owner AS PaymentKeyHash
+  Recovery AS PaymentKeyHash
+  Status AS VaultStatus
+  Amount AS Integer
+  Wait AS Integer
+  Deadline AS Integer
+END TYPE
+
+CHOICE VaultAction
+  CASE Deposit CONSTR 0
+  CASE Initiate CONSTR 1
+  CASE Finalize CONSTR 2
+  CASE Cancel CONSTR 3
+END CHOICE
+
+VALIDATOR SpendVault SPENDING CONTEXT Ctx
+  DIM D AS VaultState = Ctx.Datum
+  DIM Act AS VaultAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM NIn AS Integer = 0
+  DIM InAda AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_AT_SCRIPT(Inp, Own) THEN
+      NIn = NIn + 1
+      InAda = IN_LOVELACE(Inp)
+    END IF
+  NEXT Inp
+  REQUIRE NIn = 1
+  REQUIRE InAda = D.Amount
+  SELECT CASE Act
+    CASE Deposit
+      DIM NOut AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          NOut = NOut + 1
+          REQUIRE Out.Lovelace > InAda
+          DIM NextDatum AS VaultState = OUTPUT_INLINE_DATUM(Out, VaultState)
+          REQUIRE NextDatum.Owner = D.Owner
+          REQUIRE NextDatum.Recovery = D.Recovery
+          REQUIRE NextDatum.Status = D.Status
+          REQUIRE NextDatum.Wait = D.Wait
+          REQUIRE NextDatum.Deadline = D.Deadline
+          REQUIRE NextDatum.Amount = Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE NOut = 1
+      ACCEPT
+    CASE Initiate
+      REQUIRE D.Status = Idle
+      REQUIRE D.Owner IN Ctx.Signers
+      DIM Iv AS Span = Ctx.RawValidity
+      DIM Upper AS Integer = 0
+      SELECT CASE Iv.Upper.Pos
+        CASE Finite(T)
+          REQUIRE Iv.Upper.Closed
+          Upper = T
+        CASE ELSE
+          REJECT
+      END SELECT
+      DIM NCont AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          NCont = NCont + 1
+          REQUIRE Out.Lovelace >= InAda
+          DIM NextDatum AS VaultState = OUTPUT_INLINE_DATUM(Out, VaultState)
+          REQUIRE NextDatum.Owner = D.Owner
+          REQUIRE NextDatum.Recovery = D.Recovery
+          REQUIRE NextDatum.Status = Pending
+          REQUIRE NextDatum.Wait = D.Wait
+          REQUIRE NextDatum.Amount = Out.Lovelace
+          REQUIRE NextDatum.Deadline = Upper + D.Wait
+        END IF
+      NEXT Out
+      REQUIRE NCont = 1
+      ACCEPT
+    CASE Finalize
+      REQUIRE D.Status = Pending
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, D.Deadline)
+      DIM Back AS Integer = 0
+      DIM Paid AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          Back = Back + 1
+        END IF
+        IF OUTPUT_PAYS_PKH(Out, D.Owner) THEN
+          Paid = Paid + Out.Lovelace
+        END IF
+      NEXT Out
+      REQUIRE Back = 0
+      REQUIRE Paid >= D.Amount
+      ACCEPT
+    CASE Cancel
+      REQUIRE D.Status = Pending
+      REQUIRE D.Recovery IN Ctx.Signers
+      DIM NCan AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          NCan = NCan + 1
+          REQUIRE Out.Lovelace = D.Amount
+          DIM NextDatum AS VaultState = OUTPUT_INLINE_DATUM(Out, VaultState)
+          REQUIRE NextDatum.Owner = D.Owner
+          REQUIRE NextDatum.Recovery = D.Recovery
+          REQUIRE NextDatum.Status = Idle
+          REQUIRE NextDatum.Wait = D.Wait
+          REQUIRE NextDatum.Amount = D.Amount
+        END IF
+      NEXT Out
+      REQUIRE NCan = 1
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

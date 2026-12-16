@@ -1,0 +1,32 @@
+% USDCx minting policy (Batch 3, scalus UsdcxMintingPolicy.scala).
+% MINTING. Baked pparams policy 0x70*28 and token name P.
+% Redeemer Constr 0 []. The first reference input that holds P
+% must carry inline Constr 0 [logicHash]. A non-inline datum
+% rejects instead of skipping. ScriptCredential(logicHash) must
+% occur as a withdrawals key. The amount is irrelevant.
+:- module(usdcx_mint, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data unit_red/0 = [unit_red -> constr(0)].
+:- data p_datum/1 = [p_datum(bytes) -> constr(0)].
+:- data cred/0 = [
+     key_cred(bytes) -> constr(0),
+     script_cred(bytes) -> constr(1)
+   ].
+
+:- mode(mint(in), semidet).
+mint(script_context(Tx, Redeemer, minting_script(_Policy))) :-
+    decode_data(Redeemer, unit_red),
+    tx_ref_input(Tx, I, In),
+    holds_p(In),
+    count_all(J, (tx_ref_input(Tx, J, Earlier), J < I, holds_p(Earlier)), 0),
+    in_output(In, Out),
+    out_inline_datum(Out, Raw),
+    decode_data(Raw, p_datum(Hash)),
+    tx_withdrawal(Tx, _, WCred, _),
+    decode_data(WCred, script_cred(Hash)).
+
+holds_p(In) :-
+    in_output(In, Out),
+    out_asset(Out, policy_id('70707070707070707070707070707070707070707070707070707070'), asset_name('50'), Q),
+    Q > 0.

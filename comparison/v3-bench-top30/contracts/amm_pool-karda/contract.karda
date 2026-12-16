@@ -1,0 +1,64 @@
+/ Constant-product pool (Batch 3, scalus AmmValidator.scala),
+/ Swap arm only. SPENDING. Baked fee 997/1000, token0
+/ (0xA0*28, T0), token1 (0xA1*28, T1). Datum Constr 0
+/ [r0, r1, lp]. Redeemer Constr 0 [dir, amountIn, minOut]
+/ with dir 1 = token0 in and dir 0 = token1 in.
+/ Deposit, Redeem and Close reject. Floor division.
+/ One continuation keeps lp, binds both reserves, and
+/ holds the pool NFT (name POOL) under this script hash.
+imports:`PlutusV3;
+
+Datum: PlutusV3.constr[0; `r0`r1`lp ! (`int;`int;`int)];
+Action: PlutusV3.variant[`Swap ! (
+          PlutusV3.constr[0; `dir`amt`min ! (`int;`int;`int)])];
+
+t0pol: 0xa0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0;
+t1pol: 0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1;
+t0name: 0x5430;
+t1name: 0x5431;
+pool: 0x504f4f4c;
+
+swapLogic: {[tx;d;r;own]
+  $[r.tag ~ `Swap;
+    $[r.amt > 0;
+      $[r.dir = 1;
+        [ dx: r.amt * 997;
+          den: (d.r0 * 1000) + dx;
+          out: (d.r1 * dx) % den;
+          nr0: d.r0 + r.amt;
+          nr1: d.r1 - out;
+          oidx: & tx.out.script = own;
+          $[1 = #oidx;
+            [ oi: *oidx;
+              nd: Datum $ tx.out.datum @ oi;
+              q0: (tx.out.asset . (t0pol; t0name)) @ oi;
+              q1: (tx.out.asset . (t1pol; t1name)) @ oi;
+              nft: (tx.out.asset . (own; pool)) @ oi;
+              (out >= r.min) & (nd.r0 = nr0) & (nd.r1 = nr1) & (nd.lp = d.lp)
+                & (q0 = nr0) & (q1 = nr1) & (nft = 1)
+                & ((nr0 * nr1) >= (d.r0 * d.r1)) ];
+            0b] ];
+        $[r.dir = 0;
+          [ dx: r.amt * 997;
+            den: (d.r1 * 1000) + dx;
+            out: (d.r0 * dx) % den;
+            nr0: d.r0 - out;
+            nr1: d.r1 + r.amt;
+            oidx: & tx.out.script = own;
+            $[1 = #oidx;
+              [ oi: *oidx;
+                nd: Datum $ tx.out.datum @ oi;
+                q0: (tx.out.asset . (t0pol; t0name)) @ oi;
+                q1: (tx.out.asset . (t1pol; t1name)) @ oi;
+                nft: (tx.out.asset . (own; pool)) @ oi;
+                (out >= r.min) & (nd.r0 = nr0) & (nd.r1 = nr1) & (nd.lp = d.lp)
+                  & (q0 = nr0) & (q1 = nr1) & (nft = 1)
+                  & ((nr0 * nr1) >= (d.r0 * d.r1)) ];
+              0b] ];
+          0b]];
+      0b];
+    0b]
+ };
+
+validator: PlutusV3.spending[Datum; Action; swapLogic];
+PlutusV3.export[`validator; validator];

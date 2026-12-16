@@ -1,0 +1,140 @@
+{ Oracle price bet (Batch 3, scalus PricebetValidator.scala).
+  SPENDING. Baked oracle script 0xB1*28 and beacon name ORACLE.
+  Datum Constr 0 [owner, player, deadline, rateNum, rateDen].
+  Player Constr 0 [pkh] | Constr 1 [].
+  Redeemer Constr 0 [] Join | Constr 1 [refIndex] Win |
+  Constr 2 [] Timeout. Oracle inline datum is Constr 0
+  [num, den, ts]. Join doubles lovelace into one continuation
+  at this script hash. Win checks the indexed oracle reference
+  input. Timeout is the owner after the deadline. }
+program Pricebet;
+uses PlutusV3;
+plutus v3;
+
+const
+  Oracle: TScriptHash =
+    TScriptHash('b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1');
+  Beacon: TAssetName = TAssetName('ORACLE');
+
+type
+  TPlayer = (
+    SomePlayer [constr 0] (Who : TPubKeyHash),
+    NoPlayer   [constr 1]
+  );
+
+  TBet = record [constr 0]
+    Owner    : TPubKeyHash;
+    Player   : TPlayer;
+    Deadline : Integer;
+    Num      : Integer;
+    Den      : Integer;
+  end;
+
+  TAction = (
+    Join    [constr 0],
+    Win     [constr 1] (Idx : Integer),
+    Timeout [constr 2]
+  );
+
+  TOracle = record [constr 0]
+    Num : Integer;
+    Den : Integer;
+    Ts  : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TBet;
+  Act   : TAction;
+  Own   : TScriptHash;
+  Inp   : Data;
+  InAda : Integer;
+  Found : Integer;
+  Out   : TTxOut;
+  NOut  : Integer;
+  Cont  : TTxOut;
+  Next  : TBet;
+  RefIn : Data;
+  Seen  : Integer;
+  Orc   : TOracle;
+  I     : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TBet;
+  Act   := Ctx.Redeemer as TAction;
+  Own   := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+  InAda := 0;
+  Found := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.OutRef = Spend.TxOutRef then
+    begin
+      Found := Found + 1;
+      InAda := Inp.Output.Lovelace
+    end;
+  require(Found = 1);
+
+  case Act of
+    Join:
+      begin
+        require(Datum.Player = NoPlayer);
+        require(Datum.Den > 0);
+        NOut := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(Own) then
+          begin
+            NOut := NOut + 1;
+            Cont := Out
+          end;
+        require(NOut = 1);
+        require(Cont.Lovelace = InAda * 2);
+        Next := Cont.InlineDatum as TBet;
+        require(Next.Owner = Datum.Owner);
+        require(Next.Deadline = Datum.Deadline);
+        require(Next.Num = Datum.Num);
+        require(Next.Den = Datum.Den);
+        case Next.Player of
+          SomePlayer(Who): require(SignedBy(Ctx.TxInfo, Who));
+          NoPlayer: require(false)
+        end;
+        accept
+      end;
+
+    Win(Idx):
+      begin
+        case Datum.Player of
+          SomePlayer(Who): require(SignedBy(Ctx.TxInfo, Who));
+          NoPlayer: require(false)
+        end;
+        require(not StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+        require(Datum.Den > 0);
+        Seen := 0;
+        I := 0;
+        for RefIn in Ctx.TxInfo.ReferenceInputs do
+        begin
+          if I = Idx then
+          begin
+            Seen := Seen + 1;
+            require(RefIn.Output.ScriptHash = SomeScript(Oracle));
+            require(AssetOf(RefIn.Output.Value, Oracle, Beacon) = 1);
+            Orc := RefIn.Output.InlineDatum as TOracle;
+            require(Orc.Den > 0);
+            require(StartsAfter(Ctx.TxInfo.Validity, Orc.Ts));
+            require(Orc.Num * Datum.Den > Datum.Num * Orc.Den)
+          end;
+          I := I + 1
+        end;
+        require(Seen = 1);
+        accept
+      end;
+
+    Timeout:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Owner));
+        require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+        accept
+      end
+  end
+end.

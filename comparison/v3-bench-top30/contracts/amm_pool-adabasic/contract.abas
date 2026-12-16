@@ -1,0 +1,68 @@
+' Constant-product pool (Batch 3, scalus AmmValidator.scala),
+' Swap arm only. SPENDING. Baked fee 997/1000, token0
+' (0xA0*28, T0), token1 (0xA1*28, T1). Datum Constr 0 [r0, r1, lp].
+' Redeemer Constr 0 [dir, amountIn, minOut], dir 1 = token0 in
+' and dir 0 = token1 in. Deposit, Redeem and Close reject.
+' Floor division. One continuation keeps lp, binds both reserves,
+' and holds pool NFT name POOL under this script hash.
+CONTRACT AmmPool
+TARGET Cardano.PlutusV3
+
+CONST T0Pol AS PolicyId = PolicyId("a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0")
+CONST T1Pol AS PolicyId = PolicyId("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1")
+CONST T0Name AS AssetName = AssetName("5430")
+CONST T1Name AS AssetName = AssetName("5431")
+CONST PoolName AS AssetName = AssetName("504f4f4c")
+
+TYPE PoolDatum CONSTR 0
+  R0 AS Integer
+  R1 AS Integer
+  Lp AS Integer
+END TYPE
+
+TYPE Swap CONSTR 0
+  Dir AS Integer
+  Amt AS Integer
+  MinOut AS Integer
+END TYPE
+
+VALIDATOR SpendPool SPENDING CONTEXT Ctx
+  DIM D AS PoolDatum = Ctx.Datum
+  DIM R AS Swap = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  REQUIRE R.Amt > 0
+  DIM Dx AS Integer = R.Amt * 997
+  DIM Den AS Integer = 0
+  DIM Got AS Integer = 0
+  DIM NR0 AS Integer = 0
+  DIM NR1 AS Integer = 0
+  IF R.Dir = 1 THEN
+    Den = (D.R0 * 1000) + Dx
+    Got = FLOORDIV(D.R1 * Dx, Den)
+    NR0 = D.R0 + R.Amt
+    NR1 = D.R1 - Got
+  ELSEIF R.Dir = 0 THEN
+    Den = (D.R1 * 1000) + Dx
+    Got = FLOORDIV(D.R0 * Dx, Den)
+    NR0 = D.R0 - Got
+    NR1 = D.R1 + R.Amt
+  ELSE
+    REJECT
+  END IF
+  REQUIRE Got >= R.MinOut
+  REQUIRE (NR0 * NR1) >= (D.R0 * D.R1)
+  DIM N AS Integer = 0
+  DIM Expected AS PoolDatum = PoolDatum(NR0, NR1, D.Lp)
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+      N = N + 1
+      REQUIRE OUTPUT_INLINE_DATUM(Out, PoolDatum) = Expected
+      REQUIRE OUTPUT_ASSET(Out, T0Pol, T0Name) = NR0
+      REQUIRE OUTPUT_ASSET(Out, T1Pol, T1Name) = NR1
+      REQUIRE OUTPUT_ASSET(Out, Own, PoolName) = 1
+    END IF
+  NEXT Out
+  REQUIRE N = 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

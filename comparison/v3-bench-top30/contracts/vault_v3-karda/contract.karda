@@ -1,0 +1,107 @@
+/ Timed vault (Batch 3, scalus VaultValidator.scala). SPENDING.
+/ Datum Constr 0 [owner, recovery, status, amount, wait, deadline].
+/ Status Constr 0 Idle | Constr 1 Pending.
+/ Redeemer Constr 0 Deposit | 1 Initiate | 2 Finalize | 3 Cancel.
+/ Exactly one input at this script, and that input's lovelace
+/ equals the datum amount. Deposit keeps status, keys, wait and
+/ deadline and increases lovelace. Initiate (idle, owner signs)
+/ reads the closed finite validity upper bound and sets
+/ deadline = upper + wait. Finalize (pending) requires the
+/ validity lower bound strictly after the deadline, pays the
+/ owner at least amount, and sends nothing back here.
+/ Cancel (pending, recovery signs) continues Idle with the same
+/ owner, recovery, amount and wait. Output lovelace equals amount.
+/ The cancel deadline may change. Stake equality and foreign
+/ tokens are not re-checked. Vectors use closed Finite bounds.
+imports:`PlutusV3;
+
+Status: PlutusV3.variant[`Idle`Pending ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()])];
+State: PlutusV3.constr[0; `owner`recovery`status`amount`wait`deadline ! (
+         `pkh;`pkh;Status;`int;`int;`int)];
+Action: PlutusV3.variant[`Deposit`Initiate`Finalize`Cancel ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()];
+          PlutusV3.constr[2; ()!()];
+          PlutusV3.constr[3; ()!()])];
+Flag: PlutusV3.variant[`No`Yes ! (
+        PlutusV3.constr[0; ()!()];
+        PlutusV3.constr[1; ()!()])];
+Ext: PlutusV3.variant[`NegInf`Finite`PosInf ! (
+       PlutusV3.constr[0; ()!()];
+       PlutusV3.constr[1; `t ! ,`int];
+       PlutusV3.constr[2; ()!()])];
+Bound: PlutusV3.constr[0; `ext`closed ! (Ext;Flag)];
+Iv: PlutusV3.constr[0; `lo`hi ! (Bound;Bound)];
+
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidKey: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+
+vaultLogic: {[tx;d;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  nscr: +/ tx.in.script = own;
+  $[1 = #sidx;
+    [ si: *sidx;
+      inAda: tx.in.lovelace @ si;
+      $[ (nscr = 1) & (inAda = d.amount);
+        $[r.tag ~ `Deposit;
+          [ oidx: & tx.out.script = own;
+            $[1 = #oidx;
+              [ oi: *oidx;
+                nd: State $ tx.out.datum @ oi;
+                outAda: tx.out.lovelace @ oi;
+                (nd.owner = d.owner) & (nd.recovery = d.recovery)
+                  & (nd.status ~ d.status) & (nd.wait = d.wait)
+                  & (nd.deadline = d.deadline) & (nd.amount = outAda)
+                  & (outAda > inAda) ];
+              0b] ];
+          $[r.tag ~ `Initiate;
+            [ iv: Iv $ tx.validity;
+              oidx: & tx.out.script = own;
+              $[1 = #oidx;
+                [ oi: *oidx;
+                  nd: State $ tx.out.datum @ oi;
+                  outAda: tx.out.lovelace @ oi;
+                  $[d.status.tag ~ `Idle;
+                    $[iv.hi.ext.tag ~ `Finite;
+                      $[iv.hi.closed.tag ~ `Yes;
+                        $[nd.status.tag ~ `Pending;
+                          hasSig[tx; d.owner]
+                            & (nd.owner = d.owner) & (nd.recovery = d.recovery)
+                            & (nd.wait = d.wait)
+                            & (nd.amount = outAda) & (outAda >= inAda)
+                            & (nd.deadline = (iv.hi.ext.t + d.wait));
+                          0b];
+                        0b];
+                      0b];
+                    0b] ];
+                0b] ];
+            $[r.tag ~ `Finalize;
+              $[d.status.tag ~ `Pending;
+                (tx.valid.from > d.deadline)
+                  & (0 = +/ tx.out.script = own)
+                  & (paidKey[tx; d.owner] >= d.amount);
+                0b];
+              $[r.tag ~ `Cancel;
+                [ oidx: & tx.out.script = own;
+                  $[1 = #oidx;
+                    [ oi: *oidx;
+                      nd: State $ tx.out.datum @ oi;
+                      outAda: tx.out.lovelace @ oi;
+                      $[d.status.tag ~ `Pending;
+                        $[nd.status.tag ~ `Idle;
+                          hasSig[tx; d.recovery]
+                            & (nd.owner = d.owner) & (nd.recovery = d.recovery)
+                            & (nd.wait = d.wait)
+                            & (nd.amount = d.amount) & (outAda = d.amount);
+                          0b];
+                        0b] ];
+                    0b] ];
+                0b]]]];
+        0b] ];
+    0b]
+ };
+
+validator: PlutusV3.spending[State; Action; vaultLogic];
+PlutusV3.export[`validator; validator];

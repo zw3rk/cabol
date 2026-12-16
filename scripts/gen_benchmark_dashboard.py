@@ -546,6 +546,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- SECTION 4: TOP-30 NEXT-GEN -->
+  __TOP30_SECTION__
+
   <!-- SECTION 3: CORPUS OVER TIME -->
   <div class="card">
     <div class="card-head">
@@ -966,6 +969,70 @@ def self_test() -> None:
     )
 
 
+def top30_section() -> str:
+    """Static Batches 1-3 summary. Absent results leave the section out."""
+    path = ROOT / "comparison" / "v3-bench-top30" / "results.json"
+    if not path.is_file():
+        return ""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    cells = doc.get("cells") or []
+    langs = ["cabol", "pascard", "adabasic", "cardalog", "karda"]
+    labels = {
+        "cabol": "CABOL", "pascard": "PasCard", "adabasic": "AdaBasic",
+        "cardalog": "CardaLog", "karda": "Karda",
+    }
+    by = {(c["slug"], c["lang"], c["mode"]): c for c in cells}
+    slugs = []
+    for c in cells:
+        if c["slug"] not in slugs:
+            slugs.append(c["slug"])
+    head = "".join(f"<th class=\"num\">{labels[k]}</th>" for k in langs)
+    rows = []
+    max_flat = 0
+    parity = bool(cells) and len(cells) == len(slugs) * len(langs) * 2
+    for slug in slugs:
+        tds = []
+        for lang in langs:
+            checked = by.get((slug, lang, "checked"))
+            unchecked = by.get((slug, lang, "unchecked"))
+            if checked is None or unchecked is None:
+                parity = False
+                tds.append("<td class=\"num\">—</td>")
+                continue
+            for cell in (checked, unchecked):
+                flat = cell.get("flat_bytes") or 0
+                max_flat = max(max_flat, flat)
+                if cell.get("status") != "ok" or flat >= 16384:
+                    parity = False
+                if any(not row.get("ok") for row in cell.get("business") or []):
+                    parity = False
+            if any(not row.get("ok") for row in checked.get("structural") or []):
+                parity = False
+            biz = checked.get("business") or []
+            passed = sum(1 for row in biz if row.get("ok"))
+            tds.append(
+                f"<td class=\"num\">{checked.get('flat_bytes', 0):,} B"
+                f"<br>{passed}/{len(biz)}</td>"
+            )
+        rows.append(f"<tr><td>{slug}</td>{''.join(tds)}</tr>")
+    mark = "100% business-vector parity" if parity else "parity incomplete"
+    return f"""
+  <div class="card">
+    <div class="card-head">
+      <h2>4. Top-30 Next-Gen Shootout ({len(slugs)}/30)</h2>
+      <span style="font-size:0.82rem;color:var(--muted);">{len(cells)} cells · {mark} · max Flat {max_flat:,} B</span>
+    </div>
+    <p class="sub">Current tree <code>comparison/v3-bench-top30/results.json</code>. Each language cell is checked <code>-O3</code> Flat size and business pass/total. Both modes are under 16,384 B when this section reports parity.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Contract</th>{head}</tr></thead>
+        <tbody>{''.join(rows)}</tbody>
+      </table>
+    </div>
+  </div>
+"""
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--overlay", type=Path, default=None,
@@ -979,7 +1046,10 @@ def main() -> None:
     data = collect_data(args.overlay)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(data, indent=2).replace("</", "<\\/")
-    html = HTML_TEMPLATE.replace("__DASHBOARD_JSON__", payload)
+    html = HTML_TEMPLATE.replace("__TOP30_SECTION__", top30_section())
+    html = html.replace("__DASHBOARD_JSON__", payload)
+    if "__TOP30_SECTION__" in html or "__DASHBOARD_JSON__" in html:
+        raise ValueError("unreplaced dashboard template token")
     args.out.write_text(html, encoding="utf-8")
     print(f"Wrote {args.out} ({len(html):,} bytes, {len(data['snapshots'])} benchmark snapshots, "
           f"{len(data['corpus'])} corpus milestones)")

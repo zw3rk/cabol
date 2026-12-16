@@ -15,6 +15,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import sys
 from pathlib import Path
@@ -374,6 +375,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="card-head"><h2>Contract</h2><span class="sub" style="margin:0">Same TxOut vectors for every compiler.</span></div>
     <div class="contract-bar" id="contract-bar" role="tablist" aria-label="Contract"></div>
   </div>
+__TOP30_SECTION__
 __LEADERBOARD_SECTION__
 __VIEWER_SECTION__
   <p class="hint">Keyboard: <code>←</code>/<code>→</code> cycle languages · <code>1</code>–<code>9</code> jump to a tab · views are linkable, e.g. <code>#auction/pascard</code> or <code>#auction/cardalog+pebble</code>.</p>
@@ -799,17 +801,82 @@ render();
 """
 
 
+def top30_section() -> str:
+    """Static Batches 1-3 summary from the current top-30 results, if present."""
+    path = ROOT / "comparison" / "v3-bench-top30" / "results.json"
+    if not path.is_file():
+        return ""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    cells = doc.get("cells") or []
+    langs = ["cabol", "pascard", "adabasic", "cardalog", "karda"]
+    labels = {
+        "cabol": "CABOL", "pascard": "PasCard", "adabasic": "AdaBasic",
+        "cardalog": "CardaLog", "karda": "Karda",
+    }
+    by = {(c["slug"], c["lang"], c["mode"]): c for c in cells}
+    slugs = []
+    for c in cells:
+        if c["slug"] not in slugs:
+            slugs.append(c["slug"])
+    head = "".join(f"<th class=\"num\">{html.escape(labels[k])}</th>" for k in langs)
+    rows = []
+    max_flat = 0
+    parity = bool(cells) and len(cells) == len(slugs) * len(langs) * 2
+    for slug in slugs:
+        tds = []
+        for lang in langs:
+            checked = by.get((slug, lang, "checked"))
+            unchecked = by.get((slug, lang, "unchecked"))
+            if checked is None or unchecked is None:
+                parity = False
+                tds.append("<td class=\"num\">—</td>")
+                continue
+            for cell in (checked, unchecked):
+                flat = cell.get("flat_bytes") or 0
+                max_flat = max(max_flat, flat)
+                if cell.get("status") != "ok" or flat >= 16384:
+                    parity = False
+                if any(not row.get("ok") for row in cell.get("business") or []):
+                    parity = False
+            if any(not row.get("ok") for row in checked.get("structural") or []):
+                parity = False
+            biz = checked.get("business") or []
+            passed = sum(1 for row in biz if row.get("ok"))
+            tds.append(
+                f"<td class=\"num\">{checked.get('flat_bytes', 0):,} B"
+                f"<br>{passed}/{len(biz)}</td>"
+            )
+        rows.append(
+            f"<tr><td>{html.escape(slug)}</td>{''.join(tds)}</tr>"
+        )
+    n_contracts = len(slugs)
+    n_cells = len(cells)
+    mark = "100% business-vector parity" if parity else "parity incomplete"
+    return f"""
+  <div class="card">
+    <div class="card-head"><h2>Top-30 Next-Gen Shootout ({n_contracts}/30)</h2>
+      <span class="sub" style="margin:0">{n_cells} cells · checked <code>-O3</code> Flat and business verdicts · {mark}</span></div>
+    <p class="sub">Fifteen contracts × five CABOL-family languages × checked and <code>--unchecked</code> <code>-O3</code>. Each language cell is checked Flat size and business pass/total. Detail is in <code>comparison/v3-bench-top30/RESULTS.md</code>. Largest Flat in this table: {max_flat:,} B (envelope 16,384 B).</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Contract</th>{head}</tr></thead>
+      <tbody>{''.join(rows)}</tbody>
+    </table></div>
+  </div>
+"""
+
+
 def build_html(data: dict) -> str:
     payload = json.dumps(data, ensure_ascii=True, separators=(",", ":"))
     payload = payload.replace("</script", "<\\/script")
-    html = HTML_TEMPLATE.replace("__LEADERBOARD_SECTION__", LEADERBOARD_SECTION)
-    html = html.replace("__VIEWER_SECTION__", VIEWER_SECTION)
-    html = html.replace("__DATA_JSON__", payload)
-    html = html.replace("__APP_JS__", APP_JS.strip())
-    for token in ("__LEADERBOARD_SECTION__", "__VIEWER_SECTION__", "__DATA_JSON__", "__APP_JS__"):
-        if token in html:
+    page = HTML_TEMPLATE.replace("__TOP30_SECTION__", top30_section())
+    page = page.replace("__LEADERBOARD_SECTION__", LEADERBOARD_SECTION)
+    page = page.replace("__VIEWER_SECTION__", VIEWER_SECTION)
+    page = page.replace("__DATA_JSON__", payload)
+    page = page.replace("__APP_JS__", APP_JS.strip())
+    for token in ("__TOP30_SECTION__", "__LEADERBOARD_SECTION__", "__VIEWER_SECTION__", "__DATA_JSON__", "__APP_JS__"):
+        if token in page:
             raise ValueError(f"unreplaced template token: {token}")
-    return html
+    return page
 
 
 def main(argv: list[str] | None = None) -> int:

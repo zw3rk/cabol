@@ -1,0 +1,65 @@
+' L2 invalid-signature fraud proof (Batch 3, midgard step-02.ak).
+' SPENDING, narrowed. Datum Constr 0 [badTx, witsHash, prover, step].
+' Continue Constr 0 [vkey, sig, preimage]: lengths 32 and 64,
+' preimage = vkey || sig, blake2b-256 matches, and Ed25519
+' verification is false. Step is 0. Exactly one continuation
+' has step 1 and the same tx id, hash and prover.
+' Cancel Constr 1 []: the prover signs, step is 0, and no
+' output pays this script.
+CONTRACT MidgardSig
+TARGET Cardano.PlutusV3
+
+TYPE FpDatum CONSTR 0
+  Bad AS ByteString
+  Hash AS ByteString
+  Prover AS PaymentKeyHash
+  ProofStep AS Integer
+END TYPE
+
+CHOICE FpAction
+  CASE Continue(Vk AS ByteString, Sig AS ByteString, Preimage AS ByteString) CONSTR 0
+  CASE Cancel CONSTR 1
+END CHOICE
+
+VALIDATOR SpendFp SPENDING CONTEXT Ctx
+  DIM D AS FpDatum = Ctx.Datum
+  DIM Act AS FpAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  SELECT CASE Act
+    CASE Continue(Vk, Sig, Preimage)
+      REQUIRE LENGTH(Vk) = 32
+      REQUIRE LENGTH(Sig) = 64
+      DIM Pre AS ByteString = Vk & Sig
+      REQUIRE Preimage = Pre
+      REQUIRE BLAKE2B_256(Pre) = D.Hash
+      REQUIRE NOT VERIFY_ED25519(Vk, D.Bad, Sig)
+      REQUIRE D.ProofStep = 0
+      DIM N AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          N = N + 1
+          DIM NextDatum AS FpDatum = OUTPUT_INLINE_DATUM(Out, FpDatum)
+          REQUIRE NextDatum.ProofStep = 1
+          REQUIRE NextDatum.Bad = D.Bad
+          REQUIRE NextDatum.Hash = D.Hash
+          REQUIRE NextDatum.Prover = D.Prover
+        END IF
+      NEXT Out
+      REQUIRE N = 1
+      ACCEPT
+    CASE Cancel
+      REQUIRE D.ProofStep = 0
+      REQUIRE D.Prover IN Ctx.Signers
+      DIM Back AS Integer = 0
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+          Back = Back + 1
+        END IF
+      NEXT Out
+      REQUIRE Back = 0
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

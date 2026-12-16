@@ -1,6 +1,6 @@
 {
-  "suite": "v3-bench-top30 Batch 1+2 (v0.4.0 Wave 1 Part 2 + v0.5.0 Top-30 Batch 2)",
-  "description": "Ten permissive Plutus V3 contracts translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes. Batch 2 adds crypto/bitwise contracts (hns_sig, atomic_swap, dia_oracle17, zk_password, ibc_trace25).",
+  "suite": "v3-bench-top30 Batches 1-3 (v0.4.0 Wave 1 Part 2 + v0.5.0 Top-30 Batches 2 and 3)",
+  "description": "Fifteen permissive Plutus V3 contracts (15/30) translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes. Batch 2 adds crypto/bitwise contracts (hns_sig, atomic_swap, dia_oracle17, zk_password, ibc_trace25). Batch 3 adds usdcx_mint, amm_pool, vault_v3, pricebet (scalus3/scalus) and midgard_sig (Anastasia-Labs/midgard).",
   "source_of_ranking": "/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md section 5 (Top-30 blueprint) and study_data.json top30 picks; cached sources in /tmp/cabol-v04-w1/srcs/",
   "contracts": [
     {
@@ -242,6 +242,116 @@
         "semantics": "Guards: voucher 28B, denom 1..256B, bucket 0..15, seen 2B, count 0..31, root 32B. Bucket = high nibble of voucher[0]; bit clear in seen; voucher = blake2b-224(denom); path = first 8 bytes of sha256(voucher), bit depth = low bit; old leaf zero32 recomputes old root (empty-subtree collapse); new leaf sha256(0x00||sha256(voucher)||sha256(denom)) recomputes new root; exactly one continuing output with seen|=bit, new root, count+1.",
         "narrowing": "Depth-4 sparse-tree insert only (upstream depth 64 with collision buckets narrowed to 4 levels, zero empty leaf); directory/archive arms out of scope."
       }
+    },
+    {
+      "repo": "scalus3/scalus",
+      "commit_sha": "fe73cb07da",
+      "raw_url": "https://raw.githubusercontent.com/scalus3/scalus/fe73cb07da/scalus-examples/jvm/src/main/scala/scalus/examples/usdcx/UsdcxMintingPolicy.scala",
+      "file_path": "scalus-examples/jvm/src/main/scala/scalus/examples/usdcx/UsdcxMintingPolicy.scala",
+      "license": "Apache-2.0",
+      "category": "tokens-cip113",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": null,
+      "slug": "usdcx_mint",
+      "upstream_language": "scalus",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "MINTING",
+        "script_parameters": "baked pparams policy 0x70*28 and token name P (0x50); upstream reads these from configuration",
+        "datum": "first reference input holding P: inline Constr 0 [logicHash]. A non-inline datum on that input rejects (it does not skip)",
+        "redeemer": "Constr 0 [] (upstream ignores the redeemer; every translation requires this unit so the five languages decode one shape)",
+        "semantics": "The first reference input whose value holds P must carry that inline datum. ScriptCredential(logicHash) must occur as a withdrawals key. The withdrawn amount is free, including 0. A pubkey credential of the same bytes does not count. The first holder wins.",
+        "narrowing": "Minting policy only, with the baked pparams policy and token name above. Same wire for all five languages."
+      }
+    },
+    {
+      "repo": "scalus3/scalus",
+      "commit_sha": "fe73cb07da",
+      "raw_url": "https://raw.githubusercontent.com/scalus3/scalus/fe73cb07da/scalus-examples/jvm/src/main/scala/scalus/examples/amm/AmmValidator.scala",
+      "file_path": "scalus-examples/jvm/src/main/scala/scalus/examples/amm/AmmValidator.scala",
+      "license": "Apache-2.0",
+      "category": "dex-amm",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": null,
+      "slug": "amm_pool",
+      "upstream_language": "scalus",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "baked fee 997/1000, token0 (0xA0*28, T0), token1 (0xA1*28, T1), pool NFT name POOL under the pool script hash",
+        "datum": "Constr 0 [r0, r1, lp]",
+        "redeemer": "Constr 0 [dir, amountIn, minOut]; dir 1 = token0 in, dir 0 = token1 in (integer, not the upstream boolean). Deposit, Redeem and Close reject",
+        "semantics": "amountIn > 0. out = floor(reserveOut * amountIn * 997 / (reserveIn * 1000 + amountIn * 997)). One continuing output at the script keeps lp, binds both new reserves in the inline datum and in the token quantities, holds pool NFT quantity 1, and the reserve product does not fall. Input reserves are not re-checked. An extra output that does not pay the script is allowed.",
+        "narrowing": "Swap arm only. Deposit, Redeem and Close reject. Floor division. Same wire for all five languages."
+      }
+    },
+    {
+      "repo": "scalus3/scalus",
+      "commit_sha": "fe73cb07da",
+      "raw_url": "https://raw.githubusercontent.com/scalus3/scalus/fe73cb07da/scalus-examples/jvm/src/main/scala/scalus/examples/vault/VaultValidator.scala",
+      "file_path": "scalus-examples/jvm/src/main/scala/scalus/examples/vault/VaultValidator.scala",
+      "license": "Apache-2.0",
+      "category": "vault",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": null,
+      "slug": "vault_v3",
+      "upstream_language": "scalus",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none; owner, recovery, amount, wait and deadline live in the datum",
+        "datum": "Constr 0 [owner, recovery, status, amount, wait, deadline]; status Constr 0 [] Idle | Constr 1 [] Pending",
+        "redeemer": "Constr 0 [] Deposit | Constr 1 [] Initiate | Constr 2 [] Finalize | Constr 3 [] Cancel",
+        "semantics": "Exactly one input at the script, and its lovelace equals amount. Deposit keeps status and the keys/wait/deadline and increases lovelace. Initiate (idle, owner signs) sets pending and deadline = closed finite validity upper bound + wait; output lovelace >= input and equals the new amount. Finalize (pending, validity starts strictly after deadline) pays the owner at least amount and nothing back to the script. Cancel (pending, recovery signs) continues Idle with the same owner, recovery, amount and wait, and output lovelace = amount; the deadline may change. ADA-only and stake-part equality are not re-checked. Vectors use closed Finite bounds.",
+        "narrowing": "Full four-arm spend handler on the wire above. Same wire for all five languages."
+      }
+    },
+    {
+      "repo": "scalus3/scalus",
+      "commit_sha": "fe73cb07da",
+      "raw_url": "https://raw.githubusercontent.com/scalus3/scalus/fe73cb07da/scalus-examples/jvm/src/main/scala/scalus/examples/pricebet/PricebetValidator.scala",
+      "file_path": "scalus-examples/jvm/src/main/scala/scalus/examples/pricebet/PricebetValidator.scala",
+      "license": "Apache-2.0",
+      "category": "oracle-bet",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": null,
+      "slug": "pricebet",
+      "upstream_language": "scalus",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "baked oracle script 0xB1*28 and beacon name ORACLE under that policy",
+        "datum": "Constr 0 [owner, player, deadline, rateNum, rateDen]; player Constr 0 [pkh] | Constr 1 []",
+        "redeemer": "Constr 0 [] Join | Constr 1 [refIndex] Win | Constr 2 [] Timeout. Oracle inline datum is flattened to Constr 0 [num, den, ts]",
+        "semantics": "Join: empty player, one continuation at this script hash (stake part not checked) with 2x lovelace, the new player signs, and owner/deadline/rate are unchanged. Win: the player signs, validity is not entirely after the deadline, the reference input at refIndex is the oracle script with beacon quantity 1, validity is entirely after the oracle timestamp, and the oracle rate beats the bet rate by cross-multiplication. Timeout: the owner signs and validity is entirely after the deadline.",
+        "narrowing": "Join, Win and Timeout on the flattened oracle quote. Same wire for all five languages."
+      }
+    },
+    {
+      "repo": "Anastasia-Labs/midgard",
+      "commit_sha": "41284d897456",
+      "raw_url": "https://raw.githubusercontent.com/Anastasia-Labs/midgard/41284d897456/onchain/aiken/validators/fraud-proofs/invalid-signature/step-02.ak",
+      "file_path": "onchain/aiken/validators/fraud-proofs/invalid-signature/step-02.ak",
+      "license": "Apache-2.0",
+      "category": "l2-fraud-proof",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": null,
+      "slug": "midgard_sig",
+      "upstream_language": "aiken",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none; the fraud-proof state is the datum",
+        "datum": "Constr 0 [badTxId, witsHash, prover, step]",
+        "redeemer": "Continue Constr 0 [vkey, sig, preimage] | Cancel Constr 1 []",
+        "semantics": "Continue: vkey length 32, sig length 64, preimage = vkey || sig, blake2b-256(preimage) equals witsHash, verifyEd25519Signature is false, step is 0, and exactly one continuation has step 1 with the same tx id, hash and prover. Cancel: the prover signs, step is 0, and no output pays this script. Keys and signatures in the battery come from PyNaCl.",
+        "narrowing": "Invalid-signature fraud-proof step 02 only. External finalize/cancel helpers are not in the cached file and are out of scope. Same wire for all five languages."
+      }
     }
   ],
   "substitutions": [
@@ -268,6 +378,7 @@
   ],
   "notes": [
     "The three earlier-run PasCard drafts (escrow3-pascard, oracle22-pascard, propose20-pascard) were kept and verified; one literal fix was needed (propose20 intent asset name must use the ASCII literal form 'INTENT1' on the PasCard surface).",
-    "Arm narrowing (propose20, campaign19, identity12) follows the earlier drafts' precedent for oracle22: each Batch-1 contract translates one live upstream arm faithfully and rejects the out-of-scope arms; the narrowing and baked-parameter encodings are recorded per contract above and in every source header."
+    "Arm narrowing (propose20, campaign19, identity12) follows the earlier drafts' precedent for oracle22: each Batch-1 contract translates one live upstream arm faithfully and rejects the out-of-scope arms; the narrowing and baked-parameter encodings are recorded per contract above and in every source header.",
+    "Batch 3 (15/30) pins scalus3/scalus fe73cb07da (Apache-2.0) for usdcx_mint, amm_pool, vault_v3 and pricebet, and Anastasia-Labs/midgard 41284d897456 (Apache-2.0) for midgard_sig. Swap is the only AMM arm; the midgard cell is invalid-signature step 02 only."
   ]
 }

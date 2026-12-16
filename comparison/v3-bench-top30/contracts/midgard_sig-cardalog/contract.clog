@@ -1,0 +1,40 @@
+% L2 invalid-signature fraud proof (Batch 3, midgard step-02.ak).
+% SPENDING, narrowed. External finalize and cancel helpers are
+% not in the cached file. Datum Constr 0 [badTx, witsHash, prover, step].
+% Continue Constr 0 [vkey, sig, preimage]: lengths 32 and 64,
+% preimage = vkey || sig, blake2b-256 matches witsHash, and
+% verifyEd25519Signature is false. Step is 0. Exactly one
+% continuation has step 1 and the same tx id, hash and prover.
+% Cancel Constr 1 []: the prover signs, step is 0, and no output
+% pays this script.
+:- module(midgard_sig, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data fp_datum/4 = [fp_datum(bytes, bytes, bytes, integer) -> constr(0)].
+:- data fp_action/0 = [
+     continue(bytes, bytes, bytes) -> constr(0),
+     cancel -> constr(1)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    fp_arm(Tx, Own, Datum, Action).
+
+fp_arm(Tx, Own, fp_datum(Bad, Hash, Prover, 0), continue(Vk, Sig, Pre)) :-
+    byte_length(Vk, 32),
+    byte_length(Sig, 64),
+    append_bytes(Vk, Sig, Pre),
+    blake2b_256(Pre, Hash),
+    \+ verify_ed25519(Vk, Bad, Sig),
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_inline_datum(Cont, Next),
+    decode_data(Next, fp_datum(Bad, Hash, Prover, 1)).
+
+fp_arm(Tx, Own, fp_datum(_Bad, _Hash, Prover, 0), cancel) :-
+    tx_signed_by(Tx, Prover),
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 0).

@@ -1,0 +1,40 @@
+% Constant-product pool (Batch 3, scalus AmmValidator.scala),
+% Swap arm only. SPENDING. Baked fee 997/1000, token0
+% (0xA0*28, T0), token1 (0xA1*28, T1). Datum Constr 0 [r0, r1, lp].
+% Redeemer Constr 0 [dir, amountIn, minOut], dir 1 = token0 in,
+% dir 0 = token1 in. Deposit, Redeem and Close reject.
+% Floor division. One continuation keeps lp, binds both reserves,
+% and holds pool NFT name POOL under this script hash.
+:- module(amm_pool, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data amm_datum/3 = [amm_datum(integer, integer, integer) -> constr(0)].
+:- data amm_swap/3 = [amm_swap(integer, integer, integer) -> constr(0)].
+
+:- mode(spend(in), semidet).
+
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, amm_datum(R0, R1, Lp)),
+    decode_data(Redeemer, amm_swap(Dir, Amt, MinOut)),
+    Amt > 0,
+    (Dir =:= 0 ; Dir =:= 1),
+    Dx is Amt * 997,
+    Den is (((Dir * R0) + ((1 - Dir) * R1)) * 1000) + Dx,
+    Res is (Dir * R1) + ((1 - Dir) * R0),
+    Out is (Res * Dx) div Den,
+    NR0 is (R0 + (Dir * Amt)) - ((1 - Dir) * Out),
+    NR1 is (R1 + ((1 - Dir) * Amt)) - (Dir * Out),
+    Out >= MinOut,
+    NR0 * NR1 >= R0 * R1,
+    own_script_hash(Tx, OwnRef, Own),
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_inline_datum(Cont, NextRaw),
+    decode_data(NextRaw, amm_datum(NR0, NR1, Lp)),
+    out_asset(Cont, policy_id('a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0'), asset_name('5430'), Q0),
+    Q0 =:= NR0,
+    out_asset(Cont, policy_id('a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'), asset_name('5431'), Q1),
+    Q1 =:= NR1,
+    out_asset(Cont, Own, asset_name('504f4f4c'), Nft),
+    Nft =:= 1.

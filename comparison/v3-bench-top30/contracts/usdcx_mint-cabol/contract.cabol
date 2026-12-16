@@ -1,0 +1,113 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-USDCX-MINT.
+       AUTHOR. "TOP30-BATCH3".
+       DATE-WRITTEN. "2026-12-17".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * USDCx minting policy (Batch 3, scalus
+      * UsdcxMintingPolicy.scala). Baked pparams policy
+      * 0x70*28 and token name P. Redeemer Constr 0 [].
+      * The first reference input that holds P must carry
+      * inline Constr 0 [logicHash]. A non-inline datum
+      * rejects. ScriptCredential(logicHash) must be a
+      * withdrawals key. The amount is free.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-PPARAMS PIC X(28) VALUE
+             x"70707070707070707070707070707070707070707070707070707070".
+          05 WS-PNAME PIC X(1) VALUE x"50".
+       01 WS-WORK.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOGIC PIC X(28).
+          05 WS-OUT USAGE DATA.
+          05 WS-DATUM USAGE DATA.
+          05 WS-BODY USAGE DATA.
+          05 WS-FIELDS USAGE DATA.
+          05 WS-CRED USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+             03 USDCX-REFS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 USDCX-REDEEMER USAGE DATA.
+          02 MINTING-INFO USAGE DATA TAG MINTING.
+             03 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-USDCX.
+           EVALUATE MATCHING USDCX-REDEEMER
+              WHEN CONSTR 0 ()
+                 PERFORM MINT-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "REDEEMER MUST BE UNIT"
+           END-EVALUATE
+           ACCEPT.
+      *
+       MINT-ARM.
+           PERFORM FIND-FIRST-HOLDER
+           IF WS-FOUND IS NOT EQUAL TO 1
+              REJECT BECAUSE "NO PPARAMS NFT IN REFERENCE INPUTS"
+           END-IF
+           MOVE FUNCTION LIST-DATA(WS-LOGIC) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS) TO WS-CRED
+           CALL "count-tx-withdrawals-at-credential"
+              USING WS-CRED RETURNING WS-N
+           IF WS-N IS LESS THAN 1
+              REJECT BECAUSE "LOGIC SCRIPT IS NOT WITHDRAWN"
+           END-IF.
+      *
+       FIND-FIRST-HOLDER.
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF USDCX-REFS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               IF WS-FOUND IS EQUAL TO 0
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-reference-input-asset"
+                       USING WS-NTH WS-PPARAMS WS-PNAME
+                       RETURNING WS-QTY
+                   IF WS-QTY IS GREATER THAN 0
+                       MOVE 1 TO WS-FOUND
+                       CALL "data-constr-field-data"
+                           USING USDCX-REFS(WS-IDX) 1
+                           RETURNING WS-OUT
+                       CALL "data-constr-field-data"
+                           USING WS-OUT 2 RETURNING WS-DATUM
+                       EVALUATE MATCHING WS-DATUM
+                          WHEN CONSTR 2 (WS-BODY)
+                             CALL "data-constr-field-bytes"
+                                 USING WS-BODY 0 RETURNING WS-LOGIC
+                          WHEN OTHER
+                             REJECT BECAUSE "NFT DATUM MUST BE INLINE"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-USDCX-MINT.

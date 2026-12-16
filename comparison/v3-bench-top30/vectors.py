@@ -1,4 +1,4 @@
-"""Plutus V3 ScriptContext batteries for the Top-30 Batch-1+2 shootout.
+"""Plutus V3 ScriptContext batteries for the Top-30 Batch-1+2+3 shootout.
 
 Five upstream contracts (see manifest.json), one language-neutral battery
 each. Every CABOL-family compiler is measured on the *same* wire contexts
@@ -84,13 +84,73 @@ identity12 (Top-30 #12, cardano-dev-skills DecentralizedIdentity,
            credential (policy) carries that token and an inline
            IdentityDatum (any owner key), holding lovelace > 0 is
            NOT required upstream and not required here.
+
+Batch 3 (permissive, rank null; narrowed arms documented in manifest.json)
+-----------------------------------------------------------------------
+usdcx_mint (MINTING, CIP-113). Baked pparams policy 0x70*28, token "P".
+  Redeemer Constr 0 [] (upstream ignores it; every translation requires
+  the unit so the five languages decode one shape).
+  First reference input whose value holds "P": its inline datum is
+  Constr 0 [logicHash]. A non-inline datum rejects (it does not skip).
+  ScriptCredential(logicHash) must occur as a withdrawals key. Amount
+  is irrelevant, including 0. A pubkey credential of the same bytes
+  does not count.
+
+amm_pool (SPENDING, Swap arm only). Baked t0 = (0xA0*28, "T0"),
+  t1 = (0xA1*28, "T1"), fee 997/1000, pool NFT "POOL" under the
+  pool script hash. Datum Constr 0 [r0, r1, lp]. Redeemer
+  Constr 0 [dir, amountIn, minOut] with dir 1 = t0 in and dir 0 = t1
+  in (int, not the upstream boolean). Deposit/Redeem/Close reject.
+  out = floor(reserveOut * amountIn * 997 / (reserveIn * 1000 + dx)).
+  One continuing output, lp unchanged, output qty equals the new
+  reserves, pool NFT quantity 1, product does not fall. Input
+  reserves are not re-checked.
+
+vault_v3 (SPENDING). Datum Constr 0 [owner, recovery, status
+  Constr 0 Idle | Constr 1 Pending, amount, wait, deadline].
+  Redeemer Constr 0 Deposit | 1 Initiate | 2 Finalize | 3 Cancel.
+  Exactly one input at the script. Deposit keeps status and the
+  keys/wait/deadline and increases lovelace. Initiate (idle, owner
+  signs) sets pending and deadline = closed finite upper + wait,
+  output lovelace >= input and equal to the new amount.
+  Finalize (pending, validity starts strictly after deadline) pays
+  the owner at least amount and nothing back to the script.
+  Cancel (pending, recovery signs) continues Idle with the same
+  owner, recovery, amount and wait, and output lovelace = amount.
+  The deadline may change on cancel. ADA-only and stake-part
+  equality are not re-checked. Vectors use closed Finite bounds.
+
+pricebet (SPENDING, Scalus). Baked oracle script 0xB1*28, beacon
+  "ORACLE" under that policy. Datum Constr 0 [owner, player
+  Constr 0 [pkh] | Constr 1 [], deadline, rateNum, rateDen].
+  Redeemer Constr 0 [] Join | Constr 1 [refIndex] Win | Constr 2 []
+  Timeout. Oracle inline datum is flattened to Constr 0 [num, den, ts].
+  Join: empty player, one continuation at the script hash (stake
+  part not checked) with 2x lovelace, new player signs, owner /
+  deadline / rate unchanged. Win: player signs, not entirely after
+  the deadline, reference input at refIndex is the oracle script
+  with beacon qty 1, validity entirely after the oracle timestamp,
+  and oracle rate beats the bet rate by cross-multiplication.
+  Timeout: owner signs, entirely after the deadline.
+
+midgard_sig (SPENDING, narrowed step-02). Datum Constr 0
+  [badTxId, witsHash, prover, step]. Continue Constr 0 [vkey, sig,
+  preimage]: lengths 32/64, preimage = vkey||sig, blake2b-256
+  matches, verifyEd25519Signature is false, step 0, exactly one
+  continuation with step 1 and the same tx id, hash and prover.
+  Cancel Constr 1 []: prover signs, step 0, no output at the script.
+  External finalize/cancel helpers are not in the cached file.
+  Keys and signatures come from PyNaCl at import.
 """
 
 from __future__ import annotations
 
+import hashlib
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+from nacl.signing import SigningKey
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -207,7 +267,7 @@ def minting(policy: bytes) -> Constr:
 
 
 def ctx(*, inputs, outputs=(), rng, sigs=(), redeemer, info, mint=None,
-        reference_inputs=()) -> Constr:
+        reference_inputs=(), withdrawals=None) -> Constr:
     tx = C.tx_info(
         inputs=inputs,
         reference_inputs=reference_inputs,
@@ -216,6 +276,7 @@ def ctx(*, inputs, outputs=(), rng, sigs=(), redeemer, info, mint=None,
         signatories=list(sigs),
         tx_id=TXID,
         mint=mint,
+        withdrawals=withdrawals,
     )
     return C.script_context(tx, redeemer, info)
 
@@ -794,6 +855,423 @@ def ibc_trace25_structural() -> list[Vector]:
                        info=minting(HNS_POLICY)))]
 
 
+
+def _rep(byte: int, n: int = 28) -> bytes:
+    return bytes([byte]) * n
+
+
+PPARAMS = _rep(0x70)
+P_NAME = b"P"
+LOGIC = _rep(0x73)
+LOGIC_BAD = _rep(0x74)
+LOGIC_OTHER = _rep(0x75)
+USDCX_POLICY = _rep(0x71)
+
+T0_POL, T1_POL = _rep(0xA0), _rep(0xA1)
+T0_NAME, T1_NAME = b"T0", b"T1"
+AMM_SCRIPT = _rep(0xA2)
+POOL_NAME = b"POOL"
+FEE_NUM, FEE_DEN = 997, 1000
+
+V_OWNER, V_RECOVERY = _rep(0x11), _rep(0x22)
+V_SCRIPT = _rep(0xC2)
+V_AMOUNT, V_WAIT, V_DEADLINE = 5_000_000, 10_000, 50_000
+
+ORACLE_SCRIPT = _rep(0xB1)
+BET_SCRIPT = _rep(0xB2)
+BET_OWNER, BET_PLAYER = _rep(0x31), _rep(0x32)
+BEACON = b"ORACLE"
+BET_LOVELACE = 4_000_000
+BET_DEADLINE = 1_000_000
+BET_NUM, BET_DEN = 2, 1
+
+MID_SCRIPT, MID_PROVER = _rep(0xD2), _rep(0x44)
+_SK = SigningKey(bytes(range(32)))
+MID_VK = bytes(_SK.verify_key)
+BAD_TX = bytes([0xAB]) * 32
+_OTHER = bytes([0xCD]) * 32
+GOOD_SIG = _SK.sign(BAD_TX).signature
+BAD_SIG = _SK.sign(_OTHER).signature
+_THIRD = bytes([0xEF]) * 32
+THIRD_SIG = _SK.sign(_THIRD).signature
+assert len(MID_VK) == 32 and len(GOOD_SIG) == 64 and len(BAD_SIG) == 64
+assert GOOD_SIG != BAD_SIG
+
+
+def _blake(buf: bytes) -> bytes:
+    return hashlib.blake2b(buf, digest_size=32).digest()
+
+
+def _script_cred(h: bytes) -> Constr:
+    return Constr(1, (B(h),))
+
+
+def _pubkey_cred(h: bytes) -> Constr:
+    return Constr(0, (B(h),))
+
+
+def _wdrl(*pairs: tuple[Constr, int]) -> Map:
+    ordered = tuple(sorted(pairs, key=lambda kv: (kv[0].tag, kv[0].fields[0].value)))
+    return Map(tuple((cred, I(amt)) for cred, amt in ordered))
+
+
+def _some(pkh: bytes) -> Constr:
+    return Constr(0, (B(pkh),))
+
+
+def _none() -> Constr:
+    return Constr(1, ())
+
+
+def _idle() -> Constr:
+    return Constr(0, ())
+
+
+def _pending() -> Constr:
+    return Constr(1, ())
+
+
+def _amm_quote(r0: int, r1: int, t0_in: bool, amt: int) -> tuple[int, int, int]:
+    dx = amt * FEE_NUM
+    if t0_in:
+        out = (r1 * dx) // (r0 * FEE_DEN + dx)
+        return out, r0 + amt, r1 - out
+    out = (r0 * dx) // (r1 * FEE_DEN + dx)
+    return out, r0 - out, r1 + amt
+
+
+def _ref_at(i: int, out) -> Constr:
+    return txin_ref(out, ref(TXID, 10 + i))
+
+
+def _pparams_out(logic: bytes | None, name: bytes = P_NAME, qty: int = 1):
+    assets = [(PPARAMS, name, qty)] if qty else []
+    inline = Constr(0, (B(logic),)) if logic is not None else None
+    return txout(addr_script(_rep(0x72)), 2_000_000, assets, inline)
+
+
+def usdcx_mint_vectors() -> list[Vector]:
+    def u(refs, wdrl, redeemer=Constr(0, ())):
+        return ctx(inputs=[txin(txout(addr_pkh(RANDOM), 2_000_000))],
+                   rng=range_(fin(0), POS), redeemer=redeemer,
+                   info=minting(USDCX_POLICY), reference_inputs=list(refs),
+                   withdrawals=wdrl)
+
+    good = _wdrl((_script_cred(LOGIC), 1))
+    a1 = u([_ref_at(0, _pparams_out(LOGIC))], good)
+    a2 = u([_ref_at(0, txout(addr_script(_rep(0x72)), 2_000_000)),
+            _ref_at(1, _pparams_out(LOGIC))], good)
+    a3 = u([_ref_at(0, _pparams_out(LOGIC))], _wdrl((_script_cred(LOGIC), 0)))
+    a4 = u([_ref_at(0, _pparams_out(LOGIC))],
+           _wdrl((_script_cred(LOGIC), 1), (_script_cred(LOGIC_OTHER), 5)))
+    r1 = u([_ref_at(0, txout(addr_script(_rep(0x72)), 2_000_000))], good)
+    r2 = u([_ref_at(0, _pparams_out(None))], good)
+    r3 = u([_ref_at(0, _pparams_out(LOGIC_BAD))], good)
+    r4 = u([_ref_at(0, _pparams_out(LOGIC))], _wdrl())
+    r5 = u([_ref_at(0, _pparams_out(LOGIC))], _wdrl((_pubkey_cred(LOGIC), 1)))
+    r6 = u([_ref_at(0, _pparams_out(LOGIC, name=b"Q"))], good)
+    r7 = u([_ref_at(0, _pparams_out(LOGIC_BAD)),
+            _ref_at(1, _pparams_out(LOGIC))], good)
+    r8 = u([_ref_at(0, _pparams_out(LOGIC))], good, Constr(1, ()))
+    V = Vector
+    return [
+        V("A1-logic-withdrawn", True, a1),
+        V("A2-second-ref-holds-nft", True, a2),
+        V("A3-zero-withdrawal", True, a3),
+        V("A4-extra-script-withdrawal", True, a4),
+        V("R1-no-nft", False, r1),
+        V("R2-nft-without-inline", False, r2),
+        V("R3-hash-mismatch", False, r3),
+        V("R4-no-withdrawal", False, r4),
+        V("R5-pubkey-same-bytes", False, r5),
+        V("R6-wrong-token-name", False, r6),
+        V("R7-first-holder-wins", False, r7),
+        V("R8-redeemer-not-unit", False, r8),
+    ]
+
+
+def usdcx_mint_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-spending", False,
+                   ctx(inputs=[txin(txout(addr_pkh(RANDOM), 2_000_000))],
+                       rng=range_(fin(0), POS), redeemer=Constr(0, ()),
+                       info=spending(Constr(0, ())),
+                       reference_inputs=[_ref_at(0, _pparams_out(LOGIC))],
+                       withdrawals=_wdrl((_script_cred(LOGIC), 1))))]
+
+
+def _amm_datum(r0, r1, lp) -> Constr:
+    return Constr(0, (I(r0), I(r1), I(lp)))
+
+
+def _amm_out(nr0, nr1, lp, nft=1, lovelace=2_000_000, q0=None, q1=None):
+    """Datum reserves stay (nr0, nr1, lp). q0/q1 override the token
+    quantities so a short reserve can disagree with a correct datum."""
+    assets = [
+        (T0_POL, T0_NAME, nr0 if q0 is None else q0),
+        (T1_POL, T1_NAME, nr1 if q1 is None else q1),
+    ]
+    if nft:
+        assets.append((AMM_SCRIPT, POOL_NAME, nft))
+    return txout(addr_script(AMM_SCRIPT), lovelace, assets, _amm_datum(nr0, nr1, lp))
+
+
+def amm_pool_vectors() -> list[Vector]:
+    def a(r0, r1, lp, direction, amt, min_out, outputs):
+        own = txin(txout(addr_script(AMM_SCRIPT), 2_000_000))
+        red = Constr(0, (I(direction), I(amt), I(min_out)))
+        return ctx(inputs=[own], outputs=outputs, rng=range_(fin(0), POS),
+                   redeemer=red, info=spending(_amm_datum(r0, r1, lp)))
+
+    o1, n0, n1 = _amm_quote(1000, 1000, True, 100)
+    o2, m0, m1 = _amm_quote(1000, 1000, False, 100)
+    o5, p0, p1 = _amm_quote(5000, 2000, True, 250)
+    assert (o1, n0, n1) == (90, 1100, 910)
+    assert (o2, m0, m1) == (90, 910, 1100)
+    assert n0 * n1 >= 1000 * 1000 and p0 * p1 >= 5000 * 2000
+    V = Vector
+    base_out = [_amm_out(n0, n1, 500)]
+    return [
+        V("A1-swap-t0-in", True, a(1000, 1000, 500, 1, 100, o1, base_out)),
+        V("A2-swap-t1-in", True, a(1000, 1000, 500, 0, 100, o2, [_amm_out(m0, m1, 500)])),
+        V("A3-min-out-slack", True, a(1000, 1000, 500, 1, 100, 0, base_out)),
+        V("A4-extra-output", True, a(1000, 1000, 500, 1, 100, o1,
+                                     base_out + [txout(addr_pkh(RANDOM), 1_000_000)])),
+        V("A5-other-reserves", True, a(5000, 2000, 500, 1, 250, o5, [_amm_out(p0, p1, 500)])),
+        V("R1-slippage", False, a(1000, 1000, 500, 1, 100, o1 + 1, base_out)),
+        V("R2-short-reserve", False, a(1000, 1000, 500, 1, 100, o1,
+                                       [_amm_out(n0, n1, 500, q1=n1 - 1)])),
+        V("R3-missing-nft", False, a(1000, 1000, 500, 1, 100, o1,
+                                     [_amm_out(n0, n1, 500, nft=0)])),
+        V("R4-zero-amount", False, a(1000, 1000, 500, 1, 0, 0, [_amm_out(1000, 1000, 500)])),
+        V("R5-bad-direction", False, a(1000, 1000, 500, 2, 100, 0, base_out)),
+        V("R6-no-continuation", False, a(1000, 1000, 500, 1, 100, o1,
+                                         [txout(addr_pkh(RANDOM), 2_000_000)])),
+        V("R7-two-continuations", False, a(1000, 1000, 500, 1, 100, o1, base_out + base_out)),
+        V("R8-lp-changed", False, a(1000, 1000, 500, 1, 100, o1, [_amm_out(n0, n1, 501)])),
+        V("R9-not-swap", False,
+          ctx(inputs=[txin(txout(addr_script(AMM_SCRIPT), 2_000_000))],
+              outputs=base_out, rng=range_(fin(0), POS),
+              redeemer=Constr(1, ()), info=spending(_amm_datum(1000, 1000, 500)))),
+    ]
+
+
+def amm_pool_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(AMM_SCRIPT), 2_000_000))],
+                       rng=range_(fin(0), POS),
+                       redeemer=Constr(0, (I(1), I(100), I(0))),
+                       info=minting(AMM_SCRIPT)))]
+
+
+def _vault_datum(owner, recovery, status, amount, wait, deadline) -> Constr:
+    return Constr(0, (B(owner), B(recovery), status, I(amount), I(wait), I(deadline)))
+
+
+def _vault_out(status, amount, deadline=V_DEADLINE, owner=V_OWNER, recovery=V_RECOVERY,
+               lovelace=None):
+    ada = amount if lovelace is None else lovelace
+    return txout(addr_script(V_SCRIPT), ada, inline=_vault_datum(
+        owner, recovery, status, amount, V_WAIT, deadline))
+
+
+def vault_v3_vectors() -> list[Vector]:
+    def v(status, redeemer_tag, outputs, rng, sigs, inputs=None, amount=V_AMOUNT,
+          deadline=V_DEADLINE):
+        own = txin(txout(addr_script(V_SCRIPT), amount))
+        ins = inputs if inputs is not None else [own]
+        return ctx(inputs=ins, outputs=outputs, rng=rng, sigs=sigs,
+                   redeemer=Constr(redeemer_tag, ()),
+                   info=spending(_vault_datum(V_OWNER, V_RECOVERY, status, amount, V_WAIT, deadline)))
+
+    idle_in = range_(fin(0), POS)
+    init_rng = range_(fin(0), fin(100_000))
+    fin_ok = range_(fin(V_DEADLINE + 1), POS)
+    fin_eq = range_(fin(V_DEADLINE), POS)
+    V = Vector
+    return [
+        V("A1-deposit-idle", True, v(_idle(), 0, [_vault_out(_idle(), 6_000_000)], idle_in, ())),
+        V("A2-deposit-pending", True, v(_pending(), 0, [_vault_out(_pending(), 6_000_000)], idle_in, ())),
+        V("A3-initiate", True, v(_idle(), 1, [_vault_out(_pending(), V_AMOUNT, 110_000)],
+                                 init_rng, (V_OWNER,))),
+        V("A4-finalize", True, v(_pending(), 2, [txout(addr_pkh(V_OWNER), V_AMOUNT)],
+                                 fin_ok, ())),
+        V("A5-cancel", True, v(_pending(), 3, [_vault_out(_idle(), V_AMOUNT, deadline=60_000)],
+                               idle_in, (V_RECOVERY,))),
+        V("R1-deposit-flat", False, v(_idle(), 0, [_vault_out(_idle(), V_AMOUNT)], idle_in, ())),
+        V("R2-deposit-owner", False, v(_idle(), 0, [_vault_out(_idle(), 6_000_000, owner=_rep(0x19))],
+                                       idle_in, ())),
+        V("R3-initiate-pending", False, v(_pending(), 1, [_vault_out(_pending(), V_AMOUNT, 110_000)],
+                                          init_rng, (V_OWNER,))),
+        V("R4-initiate-unsigned", False, v(_idle(), 1, [_vault_out(_pending(), V_AMOUNT, 110_000)],
+                                           init_rng, ())),
+        V("R5-initiate-deadline", False, v(_idle(), 1, [_vault_out(_pending(), V_AMOUNT, 110_001)],
+                                           init_rng, (V_OWNER,))),
+        V("R6-finalize-not-after", False, v(_pending(), 2, [txout(addr_pkh(V_OWNER), V_AMOUNT)],
+                                            fin_eq, ())),
+        V("R7-finalize-back-to-script", False,
+          v(_pending(), 2, [txout(addr_pkh(V_OWNER), V_AMOUNT), _vault_out(_idle(), 1)],
+            fin_ok, ())),
+        V("R8-cancel-owner", False, v(_pending(), 3, [_vault_out(_idle(), V_AMOUNT)],
+                                      idle_in, (V_OWNER,))),
+        V("R9-two-vault-inputs", False,
+          v(_idle(), 0, [_vault_out(_idle(), 6_000_000)], idle_in, (),
+            inputs=[txin_ref(txout(addr_script(V_SCRIPT), V_AMOUNT), ref(TXID, 0)),
+                    txin_ref(txout(addr_script(V_SCRIPT), V_AMOUNT), ref(TXID, 1))])),
+    ]
+
+
+def vault_v3_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(V_SCRIPT), V_AMOUNT))],
+                       rng=range_(fin(0), POS), redeemer=Constr(0, ()),
+                       info=minting(V_SCRIPT)))]
+
+
+def _bet_datum(player, deadline=BET_DEADLINE, num=BET_NUM, den=BET_DEN, owner=BET_OWNER) -> Constr:
+    return Constr(0, (B(owner), player, I(deadline), I(num), I(den)))
+
+
+def _oracle_out(num, den, ts, beacon=1):
+    assets = [(ORACLE_SCRIPT, BEACON, beacon)] if beacon else []
+    return txout(addr_script(ORACLE_SCRIPT), 2_000_000, assets,
+                 Constr(0, (I(num), I(den), I(ts))))
+
+
+def pricebet_vectors() -> list[Vector]:
+    def p(player, redeemer, outputs=(), rng=None, sigs=(), refs=(), lovelace=BET_LOVELACE,
+          deadline=BET_DEADLINE, num=BET_NUM, den=BET_DEN):
+        own = txin(txout(addr_script(BET_SCRIPT), lovelace))
+        return ctx(inputs=[own], outputs=outputs,
+                   rng=rng if rng is not None else range_(fin(0), POS),
+                   sigs=sigs, redeemer=redeemer,
+                   info=spending(_bet_datum(player, deadline, num, den)),
+                   reference_inputs=list(refs))
+
+    joined = _bet_datum(_some(BET_PLAYER))
+    cont = txout(addr_script(BET_SCRIPT), BET_LOVELACE * 2,
+                 inline=_bet_datum(_some(BET_PLAYER)))
+    ora = _oracle_out(3, 1, 400_000)
+    win = Constr(1, (I(0),))
+    V = Vector
+    return [
+        V("A1-join", True, p(_none(), Constr(0, ()), [cont], sigs=(BET_PLAYER,))),
+        V("A2-win", True, p(_some(BET_PLAYER), win, rng=range_(fin(500_000), POS),
+                            sigs=(BET_PLAYER,), refs=[_ref_at(0, ora)])),
+        V("A3-timeout", True, p(_some(BET_PLAYER), Constr(2, ()),
+                                rng=range_(fin(BET_DEADLINE + 1), POS), sigs=(BET_OWNER,))),
+        V("A4-win-at-deadline", True, p(_some(BET_PLAYER), win,
+                                        rng=range_(fin(BET_DEADLINE), POS),
+                                        sigs=(BET_PLAYER,), refs=[_ref_at(0, ora)])),
+        V("R1-already-joined", False, p(_some(BET_PLAYER), Constr(0, ()), [cont],
+                                        sigs=(BET_PLAYER,))),
+        V("R2-not-double", False, p(_none(), Constr(0, ()),
+                                    [txout(addr_script(BET_SCRIPT), BET_LOVELACE * 2 - 1,
+                                           inline=_bet_datum(_some(BET_PLAYER)))],
+                                    sigs=(BET_PLAYER,))),
+        V("R3-player-unsigned", False, p(_none(), Constr(0, ()), [cont], sigs=())),
+        V("R4-rate-not-greater", False, p(_some(BET_PLAYER), win,
+                                          rng=range_(fin(500_000), POS), sigs=(BET_PLAYER,),
+                                          refs=[_ref_at(0, _oracle_out(2, 1, 400_000))])),
+        V("R5-after-deadline", False, p(_some(BET_PLAYER), win,
+                                        rng=range_(fin(BET_DEADLINE + 1), POS),
+                                        sigs=(BET_PLAYER,), refs=[_ref_at(0, ora)])),
+        V("R6-oracle-not-after", False, p(_some(BET_PLAYER), win,
+                                          rng=range_(fin(400_000), POS), sigs=(BET_PLAYER,),
+                                          refs=[_ref_at(0, ora)])),
+        V("R7-no-beacon", False, p(_some(BET_PLAYER), win, rng=range_(fin(500_000), POS),
+                                   sigs=(BET_PLAYER,),
+                                   refs=[_ref_at(0, _oracle_out(3, 1, 400_000, beacon=0))])),
+        V("R8-no-player", False, p(_none(), win, rng=range_(fin(500_000), POS),
+                                   sigs=(BET_PLAYER,), refs=[_ref_at(0, ora)])),
+        V("R9-timeout-early", False, p(_some(BET_PLAYER), Constr(2, ()),
+                                       rng=range_(fin(BET_DEADLINE), POS), sigs=(BET_OWNER,))),
+        V("R10-timeout-player", False, p(_some(BET_PLAYER), Constr(2, ()),
+                                         rng=range_(fin(BET_DEADLINE + 1), POS),
+                                         sigs=(BET_PLAYER,))),
+    ]
+
+
+def pricebet_structural() -> list[Vector]:
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(BET_SCRIPT), BET_LOVELACE))],
+                       rng=range_(fin(0), POS), redeemer=Constr(2, ()),
+                       sigs=(BET_OWNER,), info=minting(BET_SCRIPT)))]
+
+
+def _mid_datum(tx, wh, step) -> Constr:
+    return Constr(0, (B(tx), B(wh), B(MID_PROVER), I(step)))
+
+
+def _mid_cont(tx, wh, step=1):
+    return txout(addr_script(MID_SCRIPT), 2_000_000, inline=_mid_datum(tx, wh, step))
+
+
+def midgard_sig_vectors() -> list[Vector]:
+    bad_pre = MID_VK + BAD_SIG
+    bad_hash = _blake(bad_pre)
+    good_pre = MID_VK + GOOD_SIG
+    good_hash = _blake(good_pre)
+    third_pre = MID_VK + THIRD_SIG
+    third_hash = _blake(third_pre)
+    wrong_pre = bytes([0x11]) * 96
+    wrong_hash = _blake(wrong_pre)
+
+    def m(datum, redeemer, outputs, sigs=()):
+        own = txin(txout(addr_script(MID_SCRIPT), 2_000_000))
+        return ctx(inputs=[own], outputs=outputs, rng=range_(fin(0), POS),
+                   sigs=sigs, redeemer=redeemer, info=spending(datum))
+
+    def cont(vk, sig, pre):
+        return Constr(0, (B(vk), B(sig), B(pre)))
+
+    V = Vector
+    return [
+        V("A1-forged-signature", True,
+          m(_mid_datum(BAD_TX, bad_hash, 0), cont(MID_VK, BAD_SIG, bad_pre),
+            [_mid_cont(BAD_TX, bad_hash)])),
+        V("A2-cancel", True,
+          m(_mid_datum(BAD_TX, bad_hash, 0), Constr(1, ()),
+            [txout(addr_pkh(MID_PROVER), 2_000_000)], (MID_PROVER,))),
+        V("A3-other-invalid-sig", True,
+          m(_mid_datum(BAD_TX, third_hash, 0), cont(MID_VK, THIRD_SIG, third_pre),
+            [_mid_cont(BAD_TX, third_hash), txout(addr_pkh(MID_PROVER), 1_000_000)])),
+        V("R1-valid-signature", False,
+          m(_mid_datum(BAD_TX, good_hash, 0), cont(MID_VK, GOOD_SIG, good_pre),
+            [_mid_cont(BAD_TX, good_hash)])),
+        V("R2-hash-mismatch", False,
+          m(_mid_datum(BAD_TX, good_hash, 0), cont(MID_VK, BAD_SIG, bad_pre),
+            [_mid_cont(BAD_TX, good_hash)])),
+        V("R3-preimage-mismatch", False,
+          m(_mid_datum(BAD_TX, wrong_hash, 0), cont(MID_VK, BAD_SIG, wrong_pre),
+            [_mid_cont(BAD_TX, wrong_hash)])),
+        V("R4-step-already-advanced", False,
+          m(_mid_datum(BAD_TX, bad_hash, 1), cont(MID_VK, BAD_SIG, bad_pre),
+            [_mid_cont(BAD_TX, bad_hash, 2)])),
+        V("R5-continuation-step", False,
+          m(_mid_datum(BAD_TX, bad_hash, 0), cont(MID_VK, BAD_SIG, bad_pre),
+            [_mid_cont(BAD_TX, bad_hash, 0)])),
+        V("R6-continuation-txid", False,
+          m(_mid_datum(BAD_TX, bad_hash, 0), cont(MID_VK, BAD_SIG, bad_pre),
+            [_mid_cont(_OTHER, bad_hash)])),
+        V("R7-cancel-unsigned", False,
+          m(_mid_datum(BAD_TX, bad_hash, 0), Constr(1, ()), [])),
+        V("R8-cancel-leaves-script", False,
+          m(_mid_datum(BAD_TX, bad_hash, 0), Constr(1, ()),
+            [_mid_cont(BAD_TX, bad_hash, 0)], (MID_PROVER,))),
+        V("R9-no-continuation", False,
+          m(_mid_datum(BAD_TX, bad_hash, 0), cont(MID_VK, BAD_SIG, bad_pre),
+            [txout(addr_pkh(MID_PROVER), 2_000_000)])),
+    ]
+
+
+def midgard_sig_structural() -> list[Vector]:
+    pre = MID_VK + BAD_SIG
+    return [Vector("S1-wrong-purpose-minting", False,
+                   ctx(inputs=[txin(txout(addr_script(MID_SCRIPT), 2_000_000))],
+                       rng=range_(fin(0), POS),
+                       redeemer=Constr(0, (B(MID_VK), B(BAD_SIG), B(pre))),
+                       info=minting(MID_SCRIPT)))]
+
 WORKLOADS = {
     "escrow3": escrow3_vectors,
     "propose20": propose20_vectors,
@@ -805,6 +1283,11 @@ WORKLOADS = {
     "dia_oracle17": dia_oracle17_vectors,
     "zk_password": zk_password_vectors,
     "ibc_trace25": ibc_trace25_vectors,
+    "usdcx_mint": usdcx_mint_vectors,
+    "amm_pool": amm_pool_vectors,
+    "vault_v3": vault_v3_vectors,
+    "pricebet": pricebet_vectors,
+    "midgard_sig": midgard_sig_vectors,
 }
 
 STRUCTURAL = {
@@ -818,6 +1301,11 @@ STRUCTURAL = {
     "dia_oracle17": dia_oracle17_structural,
     "zk_password": zk_password_structural,
     "ibc_trace25": ibc_trace25_structural,
+    "usdcx_mint": usdcx_mint_structural,
+    "amm_pool": amm_pool_structural,
+    "vault_v3": vault_v3_structural,
+    "pricebet": pricebet_structural,
+    "midgard_sig": midgard_sig_structural,
 }
 
 if __name__ == "__main__":

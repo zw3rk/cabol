@@ -1,0 +1,326 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-PRICEBET.
+       AUTHOR. "TOP30-BATCH3".
+       DATE-WRITTEN. "2026-12-17".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Oracle price bet (Batch 3, scalus
+      * PricebetValidator.scala). Baked oracle script
+      * 0xB1*28 and beacon name ORACLE. Datum Constr 0
+      * [owner, player, deadline, rateNum, rateDen].
+      * Player Constr 0 [pkh] | Constr 1 []. Redeemer
+      * Constr 0 [] Join | Constr 1 [refIndex] Win |
+      * Constr 2 [] Timeout. Oracle inline datum is
+      * Constr 0 [num, den, ts]. Join doubles lovelace
+      * into one continuation at this script hash. Win
+      * checks the indexed oracle reference input.
+      * Timeout is the owner after the deadline.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ORACLE PIC X(28) VALUE
+             x"b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1".
+          05 WS-BEACON PIC X(6) VALUE "ORACLE".
+          05 WS-ADA-POL PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+       01 WS-DAT.
+          05 WS-OWNER PIC X(28).
+          05 WS-PLAYER USAGE DATA.
+          05 WS-DL PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NUM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PTAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WHO PIC X(28).
+       01 WS-NEXT.
+          05 WS-N-OWNER PIC X(28).
+          05 WS-N-PLAYER USAGE DATA.
+          05 WS-N-DL PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-NUM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-DEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-WHO PIC X(28).
+       01 WS-ORC.
+          05 WS-O-NUM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-DEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-O-TS PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEFT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RIGHT PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WORK.
+          05 WS-ACT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WANT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEED PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FROM PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-IDX-D USAGE DATA.
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+          05 WS-IREF USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-BODY USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 BET-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 BET-REFS USAGE DATA OCCURS DYNAMIC.
+             03 BET-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 TIME-RANGE USAGE POSIX-TIME-RANGE.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 BET-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 OWN-REF USAGE DATA TAG 0.
+             03 BET-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BET.
+           IF BET-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING BET-DATUM 0 RETURNING WS-OWNER
+           CALL "data-constr-field-data"
+              USING BET-DATUM 1 RETURNING WS-PLAYER
+           CALL "data-constr-tag"
+              USING WS-PLAYER RETURNING WS-PTAG
+           CALL "data-constr-field-int"
+              USING BET-DATUM 2 RETURNING WS-DL
+           CALL "data-constr-field-int"
+              USING BET-DATUM 3 RETURNING WS-NUM
+           CALL "data-constr-field-int"
+              USING BET-DATUM 4 RETURNING WS-DEN
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM FIND-OWN-INPUT
+           IF WS-FOUND IS NOT EQUAL TO 1
+              REJECT BECAUSE "OWN INPUT MISSING"
+           END-IF
+           CALL "data-constr-tag"
+              USING BET-REDEEMER RETURNING WS-ACT
+           EVALUATE WS-ACT
+              WHEN 0
+                 PERFORM JOIN-ARM
+              WHEN 1
+                 PERFORM WIN-ARM
+              WHEN 2
+                 PERFORM TIMEOUT-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNKNOWN BET ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       JOIN-ARM.
+           IF WS-PTAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "JOIN NEEDS AN OPEN SEAT"
+           END-IF
+           IF WS-DEN IS NOT GREATER THAN 0
+              REJECT BECAUSE "RATE DENOMINATOR MUST BE POSITIVE"
+           END-IF
+           PERFORM FIND-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "JOIN NEEDS ONE CONTINUATION"
+           END-IF
+           COMPUTE WS-NEED = WS-INADA * 2
+           IF WS-OUTADA IS NOT EQUAL TO WS-NEED
+              REJECT BECAUSE "JOIN MUST DOUBLE THE POT"
+           END-IF
+           PERFORM READ-NEXT-BET
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-OWNER, WS-OWNER)
+              REJECT BECAUSE "OWNER MUST STAY"
+           END-IF
+           IF WS-N-DL IS NOT EQUAL TO WS-DL
+              REJECT BECAUSE "DEADLINE MUST STAY"
+           END-IF
+           IF WS-N-NUM IS NOT EQUAL TO WS-NUM
+              REJECT BECAUSE "RATE NUMERATOR MUST STAY"
+           END-IF
+           IF WS-N-DEN IS NOT EQUAL TO WS-DEN
+              REJECT BECAUSE "RATE DENOMINATOR MUST STAY"
+           END-IF
+           IF WS-N-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE "JOIN MUST NAME A PLAYER"
+           END-IF
+           VALIDATE SIGNATURE OF WS-N-WHO.
+      *
+       WIN-ARM.
+           IF WS-PTAG IS NOT EQUAL TO 0
+              REJECT BECAUSE "WIN NEEDS A PLAYER"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING WS-PLAYER 0 RETURNING WS-WHO
+           VALIDATE SIGNATURE OF WS-WHO
+           IF WS-DEN IS NOT GREATER THAN 0
+              REJECT BECAUSE "RATE DENOMINATOR MUST BE POSITIVE"
+           END-IF
+           CALL "tx-valid-from" RETURNING WS-FROM
+           IF WS-FROM IS GREATER THAN WS-DL
+              REJECT BECAUSE "WIN IS PAST THE DEADLINE"
+           END-IF
+           CALL "data-constr-field-data"
+              USING BET-REDEEMER 0 RETURNING WS-IDX-D
+           CALL "data-as-integer" USING WS-IDX-D RETURNING WS-WANT
+           PERFORM CHECK-ORACLE
+           IF WS-SEEN IS NOT EQUAL TO 1
+              REJECT BECAUSE "ORACLE REFERENCE MISSING"
+           END-IF.
+      *
+       TIMEOUT-ARM.
+           VALIDATE SIGNATURE OF WS-OWNER
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER WS-DL.
+      *
+       FIND-OWN-INPUT.
+           MOVE 0 TO WS-FOUND
+           MOVE 0 TO WS-INADA
+           COMPUTE WS-LEN = LENGTH OF BET-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING BET-INPUTS(WS-IDX) 0 RETURNING WS-IREF
+               CALL "data-equals"
+                   USING WS-IREF OWN-REF RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-FOUND
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-input-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                       RETURNING WS-INADA
+               END-IF
+           END-PERFORM.
+      *
+       FIND-CONTINUATION.
+           MOVE 0 TO WS-NOUT
+           MOVE 0 TO WS-OUTADA
+           COMPUTE WS-LEN = LENGTH OF BET-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING BET-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NOUT
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-OUTADA
+                       CALL "data-constr-field-data"
+                           USING BET-OUTPUTS(WS-IDX) 2
+                           RETURNING WS-INLINE
+                       EVALUATE MATCHING WS-INLINE
+                          WHEN CONSTR 2 (WS-BODY)
+                             CONTINUE
+                          WHEN OTHER
+                             REJECT BECAUSE "CONTINUATION DATUM REQUIRED"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       READ-NEXT-BET.
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 0 RETURNING WS-N-OWNER
+           CALL "data-constr-field-data"
+              USING WS-BODY 1 RETURNING WS-N-PLAYER
+           CALL "data-constr-tag"
+              USING WS-N-PLAYER RETURNING WS-N-TAG
+           IF WS-N-TAG IS EQUAL TO 0
+              CALL "data-constr-field-bytes"
+                  USING WS-N-PLAYER 0 RETURNING WS-N-WHO
+           END-IF
+           CALL "data-constr-field-int"
+              USING WS-BODY 2 RETURNING WS-N-DL
+           CALL "data-constr-field-int"
+              USING WS-BODY 3 RETURNING WS-N-NUM
+           CALL "data-constr-field-int"
+              USING WS-BODY 4 RETURNING WS-N-DEN.
+      *
+       CHECK-ORACLE.
+           MOVE 0 TO WS-SEEN
+           COMPUTE WS-LEN = LENGTH OF BET-REFS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               COMPUTE WS-NTH = WS-IDX - 1
+               IF WS-NTH IS EQUAL TO WS-WANT
+                   ADD 1 TO WS-SEEN
+                   CALL "data-constr-field-data"
+                       USING BET-REFS(WS-IDX) 1 RETURNING WS-OOUT
+                   CALL "data-constr-field-data"
+                       USING WS-OOUT 0 RETURNING WS-ADDR
+                   CALL "data-constr-field-data"
+                       USING WS-ADDR 0 RETURNING WS-CRED
+                   CALL "data-constr-tag"
+                       USING WS-CRED RETURNING WS-TAG
+                   IF WS-TAG IS NOT EQUAL TO 1
+                      REJECT BECAUSE "ORACLE MUST BE A SCRIPT OUTPUT"
+                   END-IF
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF NOT FUNCTION EQUALS-BYTES(WS-HASH, WS-ORACLE)
+                      REJECT BECAUSE "ORACLE SCRIPT MISMATCH"
+                   END-IF
+                   CALL "value-of-nth-reference-input-asset"
+                       USING WS-NTH WS-ORACLE WS-BEACON
+                       RETURNING WS-QTY
+                   IF WS-QTY IS NOT EQUAL TO 1
+                      REJECT BECAUSE "ORACLE BEACON MUST BE PRESENT"
+                   END-IF
+                   CALL "data-constr-field-data"
+                       USING WS-OOUT 2 RETURNING WS-INLINE
+                   EVALUATE MATCHING WS-INLINE
+                      WHEN CONSTR 2 (WS-BODY)
+                         CONTINUE
+                      WHEN OTHER
+                         REJECT BECAUSE "ORACLE DATUM MUST BE INLINE"
+                   END-EVALUATE
+                   CALL "data-constr-field-int"
+                       USING WS-BODY 0 RETURNING WS-O-NUM
+                   CALL "data-constr-field-int"
+                       USING WS-BODY 1 RETURNING WS-O-DEN
+                   CALL "data-constr-field-int"
+                       USING WS-BODY 2 RETURNING WS-O-TS
+                   IF WS-O-DEN IS NOT GREATER THAN 0
+                      REJECT BECAUSE "ORACLE DENOMINATOR MUST BE POSITIVE"
+                   END-IF
+                   VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                       IS AFTER WS-O-TS
+                   COMPUTE WS-LEFT = WS-O-NUM * WS-DEN
+                   COMPUTE WS-RIGHT = WS-NUM * WS-O-DEN
+                   IF WS-LEFT IS NOT GREATER THAN WS-RIGHT
+                      REJECT BECAUSE "ORACLE RATE IS NOT GREATER"
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-PRICEBET.

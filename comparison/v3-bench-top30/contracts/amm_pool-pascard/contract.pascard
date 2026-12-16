@@ -1,0 +1,96 @@
+{ Constant-product pool (Batch 3, scalus AmmValidator.scala),
+  Swap arm only. SPENDING. Baked fee 997/1000, token0
+  (0xA0*28, T0), token1 (0xA1*28, T1). Datum Constr 0 [r0, r1, lp].
+  Redeemer Constr 0 [dir, amountIn, minOut], dir 1 = token0 in
+  and dir 0 = token1 in. Deposit, Redeem and Close reject.
+  Floor division. One continuation keeps lp, binds both reserves,
+  and holds pool NFT name POOL under this script hash. }
+program AmmPool;
+uses PlutusV3;
+plutus v3;
+
+const
+  T0Pol: TPolicyId =
+    TPolicyId('a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0');
+  T1Pol: TPolicyId =
+    TPolicyId('a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1');
+  T0Name: TAssetName = TAssetName('T0');
+  T1Name: TAssetName = TAssetName('T1');
+  PoolName: TAssetName = TAssetName('POOL');
+
+type
+  TDatum = record [constr 0]
+    R0 : Integer;
+    R1 : Integer;
+    Lp : Integer;
+  end;
+
+  TSwap = record [constr 0]
+    Dir    : Integer;
+    Amt    : Integer;
+    MinOut : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend  : TSpendingScript;
+  Datum  : TDatum;
+  Swap   : TSwap;
+  Own    : TScriptHash;
+  Out    : TTxOut;
+  N      : Integer;
+  Cont   : TTxOut;
+  Next   : TDatum;
+  Dx     : Integer;
+  Den    : Integer;
+  Got    : Integer;
+  NR0    : Integer;
+  NR1    : Integer;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TDatum;
+  Swap  := Ctx.Redeemer as TSwap;
+  Own   := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+  require(Swap.Amt > 0);
+  Dx := Swap.Amt * 997;
+  Den := 0;
+  Got := 0;
+  NR0 := 0;
+  NR1 := 0;
+  if Swap.Dir = 1 then
+  begin
+    Den := Datum.R0 * 1000 + Dx;
+    Got := (Datum.R1 * Dx) div Den;
+    NR0 := Datum.R0 + Swap.Amt;
+    NR1 := Datum.R1 - Got
+  end
+  else if Swap.Dir = 0 then
+  begin
+    Den := Datum.R1 * 1000 + Dx;
+    Got := (Datum.R0 * Dx) div Den;
+    NR0 := Datum.R0 - Got;
+    NR1 := Datum.R1 + Swap.Amt
+  end
+  else
+    require(false);
+  require(Got >= Swap.MinOut);
+  require(NR0 * NR1 >= Datum.R0 * Datum.R1);
+  N := 0;
+  for Out in Ctx.TxInfo.Outputs do
+    if Out.ScriptHash = SomeScript(Own) then
+    begin
+      N := N + 1;
+      Cont := Out
+    end;
+  require(N = 1);
+  Next := Cont.InlineDatum as TDatum;
+  require(Next.R0 = NR0);
+  require(Next.R1 = NR1);
+  require(Next.Lp = Datum.Lp);
+  require(AssetOf(Cont.Value, T0Pol, T0Name) = NR0);
+  require(AssetOf(Cont.Value, T1Pol, T1Name) = NR1);
+  require(AssetOf(Cont.Value, Own, PoolName) = 1);
+  accept
+end.

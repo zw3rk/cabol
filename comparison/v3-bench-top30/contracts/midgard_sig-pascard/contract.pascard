@@ -1,0 +1,80 @@
+{ L2 invalid-signature fraud proof (Batch 3, midgard step-02.ak).
+  SPENDING, narrowed. Datum Constr 0 [badTx, witsHash, prover, step].
+  Continue Constr 0 [vkey, sig, preimage]: lengths 32 and 64,
+  preimage = vkey || sig, blake2b-256 matches, and Ed25519
+  verification is false. Step is 0. Exactly one continuation
+  has step 1 and the same tx id, hash and prover.
+  Cancel Constr 1 []: the prover signs, step is 0, and no
+  output pays this script. }
+program MidgardSig;
+uses PlutusV3;
+plutus v3;
+
+type
+  TDatum = record [constr 0]
+    Bad    : Bytes;
+    Hash   : Bytes;
+    Prover : TPubKeyHash;
+    Step   : Integer;
+  end;
+
+  TAction = (
+    Continue [constr 0] (Vk : Bytes; Sig : Bytes; Pre : Bytes),
+    Cancel   [constr 1]
+  );
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TDatum;
+  Act   : TAction;
+  Own   : TScriptHash;
+  Pre   : Bytes;
+  Out   : TTxOut;
+  N     : Integer;
+  Cont  : TTxOut;
+  Next  : TDatum;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TDatum;
+  Act   := Ctx.Redeemer as TAction;
+  Own   := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  case Act of
+    Continue(Vk, Sig, Preimage):
+      begin
+        require(Length(Vk) = 32);
+        require(Length(Sig) = 64);
+        Pre := Append(Vk, Sig);
+        require(Preimage = Pre);
+        require(Blake2b_256(Pre) = Datum.Hash);
+        require(not VerifyEd25519(Vk, Datum.Bad, Sig));
+        require(Datum.Step = 0);
+        N := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(Own) then
+          begin
+            N := N + 1;
+            Cont := Out
+          end;
+        require(N = 1);
+        Next := Cont.InlineDatum as TDatum;
+        require(Next.Step = 1);
+        require(Next.Bad = Datum.Bad);
+        require(Next.Hash = Datum.Hash);
+        require(Next.Prover = Datum.Prover);
+        accept
+      end;
+
+    Cancel:
+      begin
+        require(Datum.Step = 0);
+        require(SignedBy(Ctx.TxInfo, Datum.Prover));
+        for Out in Ctx.TxInfo.Outputs do
+          require(Out.ScriptHash <> SomeScript(Own));
+        accept
+      end
+  end
+end.

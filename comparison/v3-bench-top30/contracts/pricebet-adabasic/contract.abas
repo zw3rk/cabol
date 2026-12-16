@@ -1,0 +1,113 @@
+' Oracle price bet (Batch 3, scalus PricebetValidator.scala).
+' SPENDING. Baked oracle script 0xB1*28 and beacon name ORACLE.
+' Datum Constr 0 [owner, player, deadline, rateNum, rateDen].
+' Player Constr 0 [pkh] | Constr 1 [].
+' Redeemer Constr 0 [] Join | Constr 1 [refIndex] Win |
+' Constr 2 [] Timeout. Oracle inline datum is Constr 0
+' [num, den, ts]. Join doubles lovelace into one continuation
+' at this script hash. Win checks the indexed oracle reference
+' input. Timeout is the owner after the deadline.
+CONTRACT Pricebet
+TARGET Cardano.PlutusV3
+
+CONST Oracle AS ScriptHash = ScriptHash("b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1")
+CONST Beacon AS AssetName = AssetName("4f5241434c45")
+
+CHOICE Player
+  CASE SomePlayer(Who AS PaymentKeyHash) CONSTR 0
+  CASE NoPlayer CONSTR 1
+END CHOICE
+
+TYPE Bet CONSTR 0
+  Owner AS PaymentKeyHash
+  Player AS Player
+  Deadline AS Integer
+  Num AS Integer
+  Den AS Integer
+END TYPE
+
+CHOICE BetAction
+  CASE ActJoin CONSTR 0
+  CASE Win(Idx AS Integer) CONSTR 1
+  CASE Timeout CONSTR 2
+END CHOICE
+
+TYPE OracleQuote CONSTR 0
+  Num AS Integer
+  Den AS Integer
+  Ts AS Integer
+END TYPE
+
+VALIDATOR SpendBet SPENDING CONTEXT Ctx
+  DIM D AS Bet = Ctx.Datum
+  DIM Act AS BetAction = Ctx.Redeemer
+  DIM Own AS ScriptHash = Ctx.OwnScriptHash
+  DIM Found AS Integer = 0
+  DIM InAda AS Integer = 0
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_REF(Inp) = Ctx.OwnRef THEN
+      Found = Found + 1
+      InAda = IN_LOVELACE(Inp)
+    END IF
+  NEXT Inp
+  REQUIRE Found = 1
+  SELECT CASE Act
+    CASE ActJoin
+      REQUIRE D.Den > 0
+      SELECT CASE D.Player
+        CASE NoPlayer
+          DIM NOut AS Integer = 0
+          FOR EACH Out IN Ctx.Outputs
+            IF OUTPUT_AT_SCRIPT(Out, Own) THEN
+              NOut = NOut + 1
+              REQUIRE Out.Lovelace = (InAda * 2)
+              DIM NextDatum AS Bet = OUTPUT_INLINE_DATUM(Out, Bet)
+              REQUIRE NextDatum.Owner = D.Owner
+              REQUIRE NextDatum.Deadline = D.Deadline
+              REQUIRE NextDatum.Num = D.Num
+              REQUIRE NextDatum.Den = D.Den
+              SELECT CASE NextDatum.Player
+                CASE SomePlayer(Who)
+                  REQUIRE Who IN Ctx.Signers
+                CASE ELSE
+                  REJECT
+              END SELECT
+            END IF
+          NEXT Out
+          REQUIRE NOut = 1
+          ACCEPT
+        CASE ELSE
+          REJECT
+      END SELECT
+    CASE Win(Idx)
+      SELECT CASE D.Player
+        CASE SomePlayer(Who)
+          REQUIRE Who IN Ctx.Signers
+        CASE ELSE
+          REJECT
+      END SELECT
+      REQUIRE NOT VALIDITY_STARTS_AFTER(Ctx.Validity, D.Deadline)
+      REQUIRE D.Den > 0
+      DIM Seen AS Integer = 0
+      FOR EACH Rin AT Ix IN Ctx.RefInputs
+        IF Ix = Idx THEN
+          Seen = Seen + 1
+          REQUIRE IN_AT_SCRIPT(Rin, Oracle)
+          REQUIRE IN_ASSET(Rin, Oracle, Beacon) = 1
+          DIM Od AS OracleQuote = IN_INLINE_DATUM(Rin, OracleQuote)
+          REQUIRE Od.Den > 0
+          REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Od.Ts)
+          REQUIRE (Od.Num * D.Den) > (D.Num * Od.Den)
+        END IF
+      NEXT Rin
+      REQUIRE Seen = 1
+      ACCEPT
+    CASE Timeout
+      REQUIRE D.Owner IN Ctx.Signers
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, D.Deadline)
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

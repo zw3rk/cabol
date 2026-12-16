@@ -1,0 +1,67 @@
+% Oracle price bet (Batch 3, scalus PricebetValidator.scala).
+% SPENDING. Baked oracle script 0xB1*28 and beacon name ORACLE.
+% Datum Constr 0 [owner, player, deadline, rateNum, rateDen].
+% Player Constr 0 [pkh] | Constr 1 [].
+% Redeemer Constr 0 [] Join | Constr 1 [refIndex] Win | Constr 2 [] Timeout.
+% Oracle inline datum is flattened to Constr 0 [num, den, ts].
+% Join: empty player, one continuation at this script hash with
+% twice the lovelace, new player signs, owner/deadline/rate unchanged.
+% Win: player signs, not entirely after the deadline, the indexed
+% reference input is the oracle script with beacon quantity 1,
+% validity is entirely after the oracle timestamp, and the oracle
+% rate is greater via cross-multiplication. Timeout: owner signs
+% and the validity range is entirely after the deadline.
+:- module(pricebet, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data player/0 = [some_player(bytes) -> constr(0), no_player -> constr(1)].
+:- data bet_datum/5 = [
+     bet_datum(bytes, player, integer, integer, integer) -> constr(0)
+   ].
+:- data bet_action/0 = [
+     join -> constr(0),
+     win(integer) -> constr(1),
+     timeout -> constr(2)
+   ].
+:- data oracle_state/3 = [oracle_state(integer, integer, integer) -> constr(0)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    own_out_ref(Tx, OwnRef, OwnRefData),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnRefData),
+    in_output(OwnIn, OwnOut),
+    out_lovelace(OwnOut, InAda),
+    bet_arm(Tx, Own, Datum, Action, InAda).
+
+bet_arm(Tx, Own, bet_datum(Owner, no_player, Deadline, Num, Den), join, InAda) :-
+    Den > 0,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, OutAda),
+    OutAda =:= InAda * 2,
+    out_inline_datum(Cont, Raw),
+    decode_data(Raw, bet_datum(Owner, some_player(Who), Deadline, Num, Den)),
+    tx_signed_by(Tx, Who).
+
+bet_arm(Tx, _Own, bet_datum(_Owner, some_player(Who), Deadline, Num, Den), win(Idx), _InAda) :-
+    Den > 0,
+    tx_signed_by(Tx, Who),
+    \+ validity_starts_after(Tx, Deadline),
+    tx_ref_input(Tx, Idx, RefIn),
+    in_output(RefIn, RefOut),
+    out_script_hash(RefOut, script_hash('b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1')),
+    out_asset(RefOut, policy_id('b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1'), asset_name('4f5241434c45'), 1),
+    out_inline_datum(RefOut, ORaw),
+    decode_data(ORaw, oracle_state(ONum, ODen, Ts)),
+    ODen > 0,
+    validity_starts_after(Tx, Ts),
+    ONum * Den > Num * ODen.
+
+bet_arm(Tx, _Own, bet_datum(Owner, _Player, Deadline, _Num, _Den), timeout, _InAda) :-
+    tx_signed_by(Tx, Owner),
+    validity_starts_after(Tx, Deadline).

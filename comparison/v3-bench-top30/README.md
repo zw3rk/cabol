@@ -1,27 +1,40 @@
-# v3-bench-top30: Top-30 next-gen shootout, Batch 1
+# v3-bench-top30: Top-30 next-gen shootout, Batches 1–3 (15/30)
 
-Five diverse, permissive-licensed Plutus V3 contracts from the Top-30
-blueprint (`/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md` section 5),
-each translated into all five CABOL-family languages and measured
-through pinned `pluc` at `-O3` checked **and** `-O3 --unchecked`.
+Fifteen permissive-licensed Plutus V3 contracts from the Top-30
+blueprint (`/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md` section 5)
+and the Batch 2–3 additions, each translated into all five
+CABOL-family languages and measured through pinned `pluc` at
+`-O3` checked **and** `-O3 --unchecked`. That is 75 translations
+and 150 cells (15 contracts × 5 languages × 2 modes).
 
-| Rank | Slug | Category | Tier | Upstream | Purpose (translated arm) |
-|---:|---|---|---|---|---|
-| 3 | `escrow3` | vesting-escrow | small | pebble | SPENDING (full file) |
-| 20 | `propose20` | tokens-cip113 | small | aiken | MINTING (ApproveProposal) |
-| 22 | `oracle22` | oracle | small | aiken | SPENDING (MintPlutusNFT) |
-| 19 | `campaign19` | staking-farming | small | aiken | MINTING (Delegate) |
-| 12 | `identity12` | design-pattern | medium | scalus | MINTING (CreateIdentity) |
+| Batch | Slug | Category | Upstream | Purpose (translated arm) |
+|---|---|---|---|---|
+| 1 | `escrow3` | vesting-escrow | pebble | SPENDING (full file) |
+| 1 | `propose20` | tokens-cip113 | aiken | MINTING (ApproveProposal) |
+| 1 | `oracle22` | oracle | aiken | SPENDING (MintPlutusNFT) |
+| 1 | `campaign19` | staking-farming | aiken | MINTING (Delegate) |
+| 1 | `identity12` | design-pattern | scalus | MINTING (CreateIdentity) |
+| 2 | `hns_sig` | identity-dns | aiken | MINTING |
+| 2 | `atomic_swap` | atomic-swap | aiken | SPENDING (Spend and Refund) |
+| 2 | `dia_oracle17` | oracle | aiken | SPENDING (Update) |
+| 2 | `zk_password` | zk-password | aiken | SPENDING (Groth16) |
+| 2 | `ibc_trace25` | ibc-registry | aiken | SPENDING (depth-4 insert) |
+| 3 | `usdcx_mint` | tokens-cip113 | scalus | MINTING |
+| 3 | `amm_pool` | dex-amm | scalus | SPENDING (Swap) |
+| 3 | `vault_v3` | vault | scalus | SPENDING (four arms) |
+| 3 | `pricebet` | oracle-bet | scalus | SPENDING (Join, Win, Timeout) |
+| 3 | `midgard_sig` | l2-fraud-proof | aiken | SPENDING (invalid-signature step 02) |
 
 Provenance (pinned commit, raw URL, license, wire ABI, and the
 per-contract narrowing / baked-parameter encoding) is in
-[`manifest.json`](manifest.json). `vectors.py` is the single wire
-ABI and scenario battery: 67 business vectors (12-15 per contract,
-accept and reject) plus one structural wrong-purpose probe per
-contract. Business vectors must give identical verdicts in all
-five languages at both `-O3` checked and `-O3 --unchecked`;
-structural probes assert in checked mode (their unchecked verdicts
-are recorded in `results.json`).
+[`manifest.json`](manifest.json). Batch 3 pins `scalus3/scalus`
+`fe73cb07da` (Apache-2.0) for `usdcx_mint`, `amm_pool`, `vault_v3`
+and `pricebet`, and `Anastasia-Labs/midgard` `41284d897456`
+(Apache-2.0) for `midgard_sig`. `vectors.py` is the single wire
+ABI and scenario battery. Business vectors must give identical
+verdicts in all five languages at both `-O3` checked and
+`-O3 --unchecked`; structural probes assert in checked mode
+(their unchecked verdicts are recorded in `results.json`).
 
 ## Substitutions and scope decisions
 
@@ -59,7 +72,7 @@ are recorded in `results.json`).
 ## Layout
 
 ```
-contracts/<slug>-<lang>/contract.<ext>   25 translations
+contracts/<slug>-<lang>/contract.<ext>   75 translations (15/30)
   cabol (.cabol)  pascard (.pascard)  adabasic (.abas)
   cardalog (.clog)  karda (.karda)
 vectors.py        wire ABIs + scenario batteries
@@ -75,8 +88,9 @@ Edinburgh Prolog Horn clauses, pure K3/K4 vector algebra). The
 Karda sources contain no SQL/`q` English keywords; verify with:
 
 ```bash
-grep -rnE '\b(SELECT|FROM|WHERE|GROUP|ORDER|JOIN|TABLE|ROW|SCHEMA)\b' \
-  comparison/v3-bench-top30/ --include='*.karda'
+! grep -rnE '\b(SELECT|FROM|WHERE|BY|GROUP|ORDER|JOIN|TABLE|ROW|SCHEMA)\b' \
+  comparison/v3-bench-top30/ --include='*.karda' --include='*.abas' \
+  | grep -v 'SELECT CASE\|END SELECT'
 ```
 
 ## Run

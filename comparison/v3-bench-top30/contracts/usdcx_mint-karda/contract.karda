@@ -1,0 +1,34 @@
+/ USDCx minting policy (Batch 3, scalus UsdcxMintingPolicy.scala).
+/ MINTING. Baked pparams policy 0x70*28 and token name P.
+/ Redeemer Constr 0 []. The first reference input that holds P
+/ must carry inline Constr 0 [logicHash]. A non-inline datum
+/ rejects. ScriptCredential(logicHash) must be a withdrawals key.
+/ The withdrawn amount is free. A pubkey credential of the same
+/ bytes does not count.
+imports:`PlutusV3;
+
+Unit: PlutusV3.variant[`Ok ! (PlutusV3.constr[0; ()!()])];
+PDatum: PlutusV3.constr[0; `h ! ,`bytes];
+Cred: PlutusV3.variant[`KeyCred`ScriptCred ! (
+        PlutusV3.constr[0; `h ! ,`bytes];
+        PlutusV3.constr[1; `h ! ,`bytes])];
+
+pparams: 0x70707070707070707070707070707070707070707070707070707070;
+pname: 0x50;
+
+mintLogic: {[tx;r;own]
+  $[r.tag ~ `Ok;
+    [ mask: (tx.ref.asset . (pparams; pname)) > 0;
+      $[0 < #& mask;
+        [ ri: *& mask;
+          $[(tx.ref.dkind @ ri) = 2;
+            [ d: PDatum $ tx.ref.datum @ ri;
+              cred: PlutusV3.constr[1; ,PlutusV3.bData[d.h]];
+              (tx.wdrl.cred ? cred) < #tx.wdrl.cred ];
+            0b] ];
+        0b] ];
+    0b]
+ };
+
+validator: PlutusV3.minting[Unit; mintLogic];
+PlutusV3.export[`validator; validator];

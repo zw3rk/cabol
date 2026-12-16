@@ -10,6 +10,22 @@
 > `lode/GAPS.md` / `lode/DEBT.md` track open items; family readiness lives
 > in `lode/language-family/LANGUAGE-READINESS.md`.
 
+## v0.5.0 Top-30 Batches 2 and 3 (2026-12-17)
+
+- `comparison/v3-bench-top30` is at **15/30** contracts (Batches 1–3),
+  **150/150** cells. Every cell compiles at `-O3` checked and
+  `-O3 --unchecked`, Flat stays under 16,384 B (largest 2,184 B), and
+  business-vector verdicts match across all five languages in both
+  modes (`run_top30.py` PASS, `failures: []`).
+- Batch 3 pins `scalus3/scalus` `fe73cb07da` (Apache-2.0) for
+  `usdcx_mint`, `amm_pool`, `vault_v3`, and `pricebet`, and
+  `Anastasia-Labs/midgard` `41284d897456` (Apache-2.0) for
+  `midgard_sig` (invalid-signature step 02). Swap is the only AMM arm.
+- `docs/language-shootout.html` and `docs/benchmark-dashboard.html`
+  include the Top-30 Next-Gen Shootout (15/30) summary. Embedded
+  script checks are clean, and `gen_benchmark_dashboard.py --self-test`
+  passes.
+
 ## v0.5.0 Lane A Part 1: Vesting & Minting shootout sweep (2026-12-16)
 
 - General UPLC / `Cardano_ir` optimizations (`expose_lambda` under

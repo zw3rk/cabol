@@ -1,0 +1,324 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-VAULT-V3.
+       AUTHOR. "TOP30-BATCH3".
+       DATE-WRITTEN. "2026-12-17".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Timed vault (Batch 3, scalus VaultValidator.scala).
+      * Datum Constr 0 [owner, recovery, status, amount,
+      * wait, deadline]. Status Constr 0 Idle | Constr 1
+      * Pending. Redeemer Constr 0 Deposit | 1 Initiate |
+      * 2 Finalize | 3 Cancel. Exactly one input at this
+      * script, and its lovelace equals amount. Deposit
+      * keeps status, keys, wait and deadline and increases
+      * lovelace. Initiate (idle, owner signs) sets the
+      * deadline to the closed finite validity upper bound
+      * plus wait. Finalize (pending) starts strictly after
+      * the deadline, pays the owner at least amount, and
+      * sends nothing back here. Cancel (pending, recovery
+      * signs) continues Idle with the same owner, recovery,
+      * amount and wait. Cancel may change the deadline.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-ADA-POL PIC X(1) VALUE x"".
+          05 WS-ADA-NAME PIC X(1) VALUE x"".
+          05 WS-FAR PIC S9(19) USAGE COMP-5
+             VALUE 4611686018427387903.
+       01 WS-DAT.
+          05 WS-OWNER PIC X(28).
+          05 WS-REC PIC X(28).
+          05 WS-STAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WAIT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DL PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NEXT.
+          05 WS-N-OWNER PIC X(28).
+          05 WS-N-REC PIC X(28).
+          05 WS-N-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-WAIT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N-DL PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STATUS USAGE DATA.
+       01 WS-WORK.
+          05 WS-ACT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NOUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUTADA PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-UPPER PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEXT-DL PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-OOUT USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-BODY USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 VAULT-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 VAULT-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 TIME-RANGE USAGE POSIX-TIME-RANGE.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 VAULT-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 VAULT-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-VAULT.
+           IF VAULT-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-tag"
+              USING VAULT-REDEEMER RETURNING WS-ACT
+           CALL "data-constr-field-bytes"
+              USING VAULT-DATUM 0 RETURNING WS-OWNER
+           CALL "data-constr-field-bytes"
+              USING VAULT-DATUM 1 RETURNING WS-REC
+           CALL "data-constr-field-data"
+              USING VAULT-DATUM 2 RETURNING WS-STATUS
+           CALL "data-constr-tag"
+              USING WS-STATUS RETURNING WS-STAG
+           CALL "data-constr-field-int"
+              USING VAULT-DATUM 3 RETURNING WS-AMT
+           CALL "data-constr-field-int"
+              USING VAULT-DATUM 4 RETURNING WS-WAIT
+           CALL "data-constr-field-int"
+              USING VAULT-DATUM 5 RETURNING WS-DL
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM COUNT-SCRIPT-INPUTS
+           IF WS-NIN IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE VAULT INPUT"
+           END-IF
+           IF WS-INADA IS NOT EQUAL TO WS-AMT
+              REJECT BECAUSE "INPUT LOVELACE MUST EQUAL AMOUNT"
+           END-IF
+           EVALUATE WS-ACT
+              WHEN 0
+                 PERFORM DEPOSIT-ARM
+              WHEN 1
+                 PERFORM INITIATE-ARM
+              WHEN 2
+                 PERFORM FINALIZE-ARM
+              WHEN 3
+                 PERFORM CANCEL-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNKNOWN VAULT ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       DEPOSIT-ARM.
+           PERFORM FIND-ONE-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "DEPOSIT NEEDS ONE CONTINUATION"
+           END-IF
+           IF WS-OUTADA IS NOT GREATER THAN WS-INADA
+              REJECT BECAUSE "DEPOSIT MUST INCREASE LOVELACE"
+           END-IF
+           PERFORM READ-NEXT
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-OWNER, WS-OWNER)
+              REJECT BECAUSE "OWNER MUST STAY"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-REC, WS-REC)
+              REJECT BECAUSE "RECOVERY MUST STAY"
+           END-IF
+           IF WS-N-TAG IS NOT EQUAL TO WS-STAG
+              REJECT BECAUSE "STATUS MUST STAY"
+           END-IF
+           IF WS-N-WAIT IS NOT EQUAL TO WS-WAIT
+              REJECT BECAUSE "WAIT MUST STAY"
+           END-IF
+           IF WS-N-DL IS NOT EQUAL TO WS-DL
+              REJECT BECAUSE "DEADLINE MUST STAY"
+           END-IF
+           IF WS-N-AMT IS NOT EQUAL TO WS-OUTADA
+              REJECT BECAUSE "AMOUNT MUST MATCH OUTPUT LOVELACE"
+           END-IF.
+      *
+       INITIATE-ARM.
+           IF WS-STAG IS NOT EQUAL TO 0
+              REJECT BECAUSE "INITIATE NEEDS IDLE"
+           END-IF
+           VALIDATE SIGNATURE OF WS-OWNER
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE WS-FAR
+           CALL "tx-valid-to" RETURNING WS-UPPER
+           PERFORM FIND-ONE-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "INITIATE NEEDS ONE CONTINUATION"
+           END-IF
+           IF WS-OUTADA IS LESS THAN WS-INADA
+              REJECT BECAUSE "INITIATE MUST NOT SHRINK LOVELACE"
+           END-IF
+           PERFORM READ-NEXT
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-OWNER, WS-OWNER)
+              REJECT BECAUSE "OWNER MUST STAY"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-REC, WS-REC)
+              REJECT BECAUSE "RECOVERY MUST STAY"
+           END-IF
+           IF WS-N-TAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "STATUS MUST BECOME PENDING"
+           END-IF
+           IF WS-N-WAIT IS NOT EQUAL TO WS-WAIT
+              REJECT BECAUSE "WAIT MUST STAY"
+           END-IF
+           IF WS-N-AMT IS NOT EQUAL TO WS-OUTADA
+              REJECT BECAUSE "AMOUNT MUST MATCH OUTPUT LOVELACE"
+           END-IF
+           COMPUTE WS-NEXT-DL = WS-UPPER + WS-WAIT
+           IF WS-N-DL IS NOT EQUAL TO WS-NEXT-DL
+              REJECT BECAUSE "DEADLINE MUST BE UPPER PLUS WAIT"
+           END-IF.
+      *
+       FINALIZE-ARM.
+           IF WS-STAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "FINALIZE NEEDS PENDING"
+           END-IF
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER WS-DL
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN RETURNING WS-NOUT
+           IF WS-NOUT IS NOT EQUAL TO 0
+              REJECT BECAUSE "NOTHING MAY REMAIN AT THE VAULT"
+           END-IF
+           CALL "value-paid-to-pubkey"
+              USING WS-OWNER WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-AMT
+              REJECT BECAUSE "OWNER MUST RECEIVE THE AMOUNT"
+           END-IF.
+      *
+       CANCEL-ARM.
+           IF WS-STAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "CANCEL NEEDS PENDING"
+           END-IF
+           VALIDATE SIGNATURE OF WS-REC
+           PERFORM FIND-ONE-CONTINUATION
+           IF WS-NOUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "CANCEL NEEDS ONE CONTINUATION"
+           END-IF
+           IF WS-OUTADA IS NOT EQUAL TO WS-AMT
+              REJECT BECAUSE "CANCEL OUTPUT MUST HOLD THE AMOUNT"
+           END-IF
+           PERFORM READ-NEXT
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-OWNER, WS-OWNER)
+              REJECT BECAUSE "OWNER MUST STAY"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-REC, WS-REC)
+              REJECT BECAUSE "RECOVERY MUST STAY"
+           END-IF
+           IF WS-N-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE "CANCEL RETURNS TO IDLE"
+           END-IF
+           IF WS-N-WAIT IS NOT EQUAL TO WS-WAIT
+              REJECT BECAUSE "WAIT MUST STAY"
+           END-IF
+           IF WS-N-AMT IS NOT EQUAL TO WS-AMT
+              REJECT BECAUSE "AMOUNT MUST STAY"
+           END-IF.
+      *
+       COUNT-SCRIPT-INPUTS.
+           MOVE 0 TO WS-NIN
+           MOVE 0 TO WS-INADA
+           COMPUTE WS-LEN = LENGTH OF VAULT-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING VAULT-INPUTS(WS-IDX) 1 RETURNING WS-OOUT
+               CALL "data-constr-field-data"
+                   USING WS-OOUT 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NIN
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-input-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-QTY
+                       ADD WS-QTY TO WS-INADA
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       FIND-ONE-CONTINUATION.
+           MOVE 0 TO WS-NOUT
+           MOVE 0 TO WS-OUTADA
+           COMPUTE WS-LEN = LENGTH OF VAULT-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING VAULT-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-NOUT
+                       COMPUTE WS-NTH = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-OUTADA
+                       CALL "data-constr-field-data"
+                           USING VAULT-OUTPUTS(WS-IDX) 2
+                           RETURNING WS-INLINE
+                       EVALUATE MATCHING WS-INLINE
+                          WHEN CONSTR 2 (WS-BODY)
+                             CONTINUE
+                          WHEN OTHER
+                             REJECT BECAUSE "CONTINUATION DATUM REQUIRED"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       READ-NEXT.
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 0 RETURNING WS-N-OWNER
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 1 RETURNING WS-N-REC
+           CALL "data-constr-field-data"
+              USING WS-BODY 2 RETURNING WS-STATUS
+           CALL "data-constr-tag"
+              USING WS-STATUS RETURNING WS-N-TAG
+           CALL "data-constr-field-int"
+              USING WS-BODY 3 RETURNING WS-N-AMT
+           CALL "data-constr-field-int"
+              USING WS-BODY 4 RETURNING WS-N-WAIT
+           CALL "data-constr-field-int"
+              USING WS-BODY 5 RETURNING WS-N-DL.
+      *
+       END CONTRACT TOP30-VAULT-V3.

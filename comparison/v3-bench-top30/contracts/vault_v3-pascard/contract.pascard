@@ -1,0 +1,183 @@
+{ Timed vault (Batch 3, scalus VaultValidator.scala). SPENDING.
+  Datum Constr 0 [owner, recovery, status, amount, wait, deadline].
+  Status Constr 0 Idle | Constr 1 Pending.
+  Redeemer Constr 0 Deposit | 1 Initiate | 2 Finalize | 3 Cancel.
+  Exactly one input at this script, and its lovelace equals amount.
+  Deposit keeps status, keys, wait and deadline and increases lovelace.
+  Initiate (idle, owner signs) sets deadline to the closed finite
+  validity upper bound plus wait. Finalize (pending) starts strictly
+  after the deadline, pays the owner at least amount, and sends
+  nothing back here. Cancel (pending, recovery signs) continues Idle
+  with the same owner, recovery, amount and wait, and output lovelace
+  equal to amount. Cancel may change the deadline. }
+program VaultV3;
+uses PlutusV3;
+plutus v3;
+
+type
+  TStatus = (
+    Idle    [constr 0],
+    Pending [constr 1]
+  );
+
+  TState = record [constr 0]
+    Owner    : TPubKeyHash;
+    Recovery : TPubKeyHash;
+    Status   : TStatus;
+    Amount   : Integer;
+    Wait     : Integer;
+    Deadline : Integer;
+  end;
+
+  TAction = (
+    Deposit  [constr 0],
+    Initiate [constr 1],
+    Finalize [constr 2],
+    Cancel   [constr 3]
+  );
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T : Integer),
+    PosInf [constr 2]
+  );
+
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend  : TSpendingScript;
+  Datum  : TState;
+  Action : TAction;
+  Own    : TScriptHash;
+  Inp    : Data;
+  Out    : TTxOut;
+  NIn    : Integer;
+  InAda  : Integer;
+  NOut   : Integer;
+  Cont   : TTxOut;
+  Next   : TState;
+  Paid   : Integer;
+  Iv     : TInterval;
+  Upper  : Integer;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TState;
+  Action := Ctx.Redeemer as TAction;
+  Own    := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  NIn := 0;
+  InAda := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.Output.ScriptHash = SomeScript(Own) then
+    begin
+      NIn := NIn + 1;
+      InAda := Inp.Output.Lovelace
+    end;
+  require(NIn = 1);
+  require(InAda = Datum.Amount);
+
+  case Action of
+    Deposit:
+      begin
+        NOut := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(Own) then
+          begin
+            NOut := NOut + 1;
+            Cont := Out
+          end;
+        require(NOut = 1);
+        require(Cont.Lovelace > InAda);
+        Next := Cont.InlineDatum as TState;
+        require(Next.Owner = Datum.Owner);
+        require(Next.Recovery = Datum.Recovery);
+        require(Next.Status = Datum.Status);
+        require(Next.Wait = Datum.Wait);
+        require(Next.Deadline = Datum.Deadline);
+        require(Next.Amount = Cont.Lovelace);
+        accept
+      end;
+
+    Initiate:
+      begin
+        require(Datum.Status = Idle);
+        require(SignedBy(Ctx.TxInfo, Datum.Owner));
+        Iv := Ctx.TxInfo.Validity as TInterval;
+        Upper := 0;
+        case Iv.Hi.Ext of
+          Finite(T):
+            begin
+              require(Iv.Hi.Closed);
+              Upper := T
+            end
+          else
+            require(false)
+        end;
+        NOut := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(Own) then
+          begin
+            NOut := NOut + 1;
+            Cont := Out
+          end;
+        require(NOut = 1);
+        require(Cont.Lovelace >= InAda);
+        Next := Cont.InlineDatum as TState;
+        require(Next.Owner = Datum.Owner);
+        require(Next.Recovery = Datum.Recovery);
+        require(Next.Status = Pending);
+        require(Next.Wait = Datum.Wait);
+        require(Next.Amount = Cont.Lovelace);
+        require(Next.Deadline = Upper + Datum.Wait);
+        accept
+      end;
+
+    Finalize:
+      begin
+        require(Datum.Status = Pending);
+        require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+        begin
+          require(Out.ScriptHash <> SomeScript(Own));
+          if Out.PaymentKey = SomeKey(Datum.Owner) then
+            Paid := Paid + Out.Lovelace
+        end;
+        require(Paid >= Datum.Amount);
+        accept
+      end;
+
+    Cancel:
+      begin
+        require(Datum.Status = Pending);
+        require(SignedBy(Ctx.TxInfo, Datum.Recovery));
+        NOut := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(Own) then
+          begin
+            NOut := NOut + 1;
+            Cont := Out
+          end;
+        require(NOut = 1);
+        require(Cont.Lovelace = Datum.Amount);
+        Next := Cont.InlineDatum as TState;
+        require(Next.Owner = Datum.Owner);
+        require(Next.Recovery = Datum.Recovery);
+        require(Next.Status = Idle);
+        require(Next.Wait = Datum.Wait);
+        require(Next.Amount = Datum.Amount);
+        accept
+      end
+  end
+end.

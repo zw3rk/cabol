@@ -168,6 +168,23 @@
     </div>
   </div>
 
+  <!-- SECTION 4: TOP-30 NEXT-GEN -->
+  
+  <div class="card">
+    <div class="card-head">
+      <h2>4. Top-30 Next-Gen Shootout (15/30)</h2>
+      <span style="font-size:0.82rem;color:var(--muted);">150 cells · 100% business-vector parity · max Flat 2,184 B</span>
+    </div>
+    <p class="sub">Current tree <code>comparison/v3-bench-top30/results.json</code>. Each language cell is checked <code>-O3</code> Flat size and business pass/total. Both modes are under 16,384 B when this section reports parity.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Contract</th><th class="num">CABOL</th><th class="num">PasCard</th><th class="num">AdaBasic</th><th class="num">CardaLog</th><th class="num">Karda</th></tr></thead>
+        <tbody><tr><td>escrow3</td><td class="num">1,303 B<br>15/15</td><td class="num">843 B<br>15/15</td><td class="num">861 B<br>15/15</td><td class="num">1,005 B<br>15/15</td><td class="num">971 B<br>15/15</td></tr><tr><td>propose20</td><td class="num">657 B<br>13/13</td><td class="num">573 B<br>13/13</td><td class="num">571 B<br>13/13</td><td class="num">703 B<br>13/13</td><td class="num">739 B<br>13/13</td></tr><tr><td>oracle22</td><td class="num">1,527 B<br>13/13</td><td class="num">970 B<br>13/13</td><td class="num">967 B<br>13/13</td><td class="num">1,105 B<br>13/13</td><td class="num">1,159 B<br>13/13</td></tr><tr><td>campaign19</td><td class="num">567 B<br>12/12</td><td class="num">401 B<br>12/12</td><td class="num">403 B<br>12/12</td><td class="num">598 B<br>12/12</td><td class="num">494 B<br>12/12</td></tr><tr><td>identity12</td><td class="num">1,422 B<br>14/14</td><td class="num">850 B<br>14/14</td><td class="num">670 B<br>14/14</td><td class="num">744 B<br>14/14</td><td class="num">1,013 B<br>14/14</td></tr><tr><td>hns_sig</td><td class="num">721 B<br>12/12</td><td class="num">557 B<br>12/12</td><td class="num">553 B<br>12/12</td><td class="num">719 B<br>12/12</td><td class="num">672 B<br>12/12</td></tr><tr><td>atomic_swap</td><td class="num">450 B<br>11/11</td><td class="num">423 B<br>11/11</td><td class="num">421 B<br>11/11</td><td class="num">438 B<br>11/11</td><td class="num">417 B<br>11/11</td></tr><tr><td>dia_oracle17</td><td class="num">1,650 B<br>14/14</td><td class="num">1,176 B<br>14/14</td><td class="num">1,138 B<br>14/14</td><td class="num">1,166 B<br>14/14</td><td class="num">1,272 B<br>14/14</td></tr><tr><td>zk_password</td><td class="num">604 B<br>12/12</td><td class="num">175 B<br>12/12</td><td class="num">175 B<br>12/12</td><td class="num">200 B<br>12/12</td><td class="num">175 B<br>12/12</td></tr><tr><td>ibc_trace25</td><td class="num">1,305 B<br>12/12</td><td class="num">912 B<br>12/12</td><td class="num">875 B<br>12/12</td><td class="num">997 B<br>12/12</td><td class="num">1,740 B<br>12/12</td></tr><tr><td>usdcx_mint</td><td class="num">608 B<br>12/12</td><td class="num">531 B<br>12/12</td><td class="num">407 B<br>12/12</td><td class="num">477 B<br>12/12</td><td class="num">689 B<br>12/12</td></tr><tr><td>amm_pool</td><td class="num">1,037 B<br>14/14</td><td class="num">750 B<br>14/14</td><td class="num">712 B<br>14/14</td><td class="num">753 B<br>14/14</td><td class="num">1,055 B<br>14/14</td></tr><tr><td>vault_v3</td><td class="num">2,184 B<br>14/14</td><td class="num">1,792 B<br>14/14</td><td class="num">1,707 B<br>14/14</td><td class="num">1,898 B<br>14/14</td><td class="num">1,918 B<br>14/14</td></tr><tr><td>pricebet</td><td class="num">2,088 B<br>14/14</td><td class="num">1,585 B<br>14/14</td><td class="num">1,328 B<br>14/14</td><td class="num">1,445 B<br>14/14</td><td class="num">1,774 B<br>14/14</td></tr><tr><td>midgard_sig</td><td class="num">1,061 B<br>12/12</td><td class="num">728 B<br>12/12</td><td class="num">712 B<br>12/12</td><td class="num">729 B<br>12/12</td><td class="num">782 B<br>12/12</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+
   <!-- SECTION 3: CORPUS OVER TIME -->
   <div class="card">
     <div class="card-head">
@@ -190,7 +207,7 @@
 
 <script>
 const DATA = {
-  "generated_at": "2026-12-15 00:09 UTC",
+  "generated_at": "2026-12-16 16:17 UTC",
   "snapshots": [
     {
       "label": "Wave 3b \u00b7 Pre-SOP Baseline",
@@ -15611,13 +15628,13 @@ const DATA = {
       "check_mode": "checked",
       "current": true,
       "short": "Step 3 checked",
-      "rev_ref": "782a46773",
-      "rev": "782a4677383c9a55360a34dec7123638d9840048",
+      "rev_ref": "ad3dc8c8e",
+      "rev": "ad3dc8c8e0b739f70d2e9cf25d3c8fe2385bd509",
       "refreshed": true,
       "external": "comparison/v3-bench/results/wave4e/external.json",
       "external_sha256": "41842dfc378f1724c84f0807ea1a3fdbc8f4bdb72b647e2b6455512d975acb11",
       "source": "comparison/v3-bench/results/wave4e/after-o3.json",
-      "source_sha256": "e864bb19bfde8101d0fb64e11d236ae9ae049f362a7e51c76ea8b2d236c96df0",
+      "source_sha256": "8adb958076c89060f0c7a564b1b1266ce9f14703492cb0b6e8646e8bbed49a46",
       "overlay": null,
       "workloads": {
         "auction": {
@@ -15761,20 +15778,6 @@ const DATA = {
             "avg_mem": 98860,
             "fee_lovelace": 68635
           },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 1349,
-            "witness_bytes": 1355,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 23359507,
-            "first_mem": 90842,
-            "avg_cpu": 24784619,
-            "avg_mem": 109347,
-            "fee_lovelace": 66546
-          },
           "karda": {
             "status": "ok",
             "note": "",
@@ -15788,6 +15791,20 @@ const DATA = {
             "avg_cpu": 23593375,
             "avg_mem": 104709,
             "fee_lovelace": 70898
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 1346,
+            "witness_bytes": 1352,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 23311507,
+            "first_mem": 90542,
+            "avg_cpu": 24746219,
+            "avg_mem": 109107,
+            "fee_lovelace": 66393
           }
         },
         "vesting": {
@@ -15931,7 +15948,7 @@ const DATA = {
             "avg_mem": 25678,
             "fee_lovelace": 13030
           },
-          "cardalog": {
+          "karda": {
             "status": "ok",
             "note": "",
             "matched": 9,
@@ -15945,7 +15962,7 @@ const DATA = {
             "avg_mem": 25678,
             "fee_lovelace": 13030
           },
-          "karda": {
+          "cardalog": {
             "status": "ok",
             "note": "",
             "matched": 9,
@@ -16101,20 +16118,6 @@ const DATA = {
             "avg_mem": 38037,
             "fee_lovelace": 18064
           },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 385,
-            "witness_bytes": 391,
-            "first_scenario": "E1-release",
-            "first_cpu": 7693532,
-            "first_mem": 36568,
-            "avg_cpu": 8399842,
-            "avg_mem": 39316,
-            "fee_lovelace": 19869
-          },
           "karda": {
             "status": "ok",
             "note": "",
@@ -16128,6 +16131,20 @@ const DATA = {
             "avg_cpu": 7853283,
             "avg_mem": 37162,
             "fee_lovelace": 18103
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 385,
+            "witness_bytes": 391,
+            "first_scenario": "E1-release",
+            "first_cpu": 7693532,
+            "first_mem": 36568,
+            "avg_cpu": 8399842,
+            "avg_mem": 39316,
+            "fee_lovelace": 19869
           }
         },
         "minting": {
@@ -16234,56 +16251,42 @@ const DATA = {
             "note": "",
             "matched": 10,
             "total": 10,
-            "flat_bytes": 318,
-            "witness_bytes": 324,
+            "flat_bytes": 313,
+            "witness_bytes": 319,
             "first_scenario": "M1-mint-one",
-            "first_cpu": 6702835,
-            "first_mem": 27563,
-            "avg_cpu": 6702835,
-            "avg_mem": 27563,
-            "fee_lovelace": 16330
+            "first_cpu": 6606835,
+            "first_mem": 26963,
+            "avg_cpu": 6606835,
+            "avg_mem": 26963,
+            "fee_lovelace": 16068
           },
           "pascard": {
             "status": "ok",
             "note": "",
             "matched": 10,
             "total": 10,
-            "flat_bytes": 322,
-            "witness_bytes": 328,
+            "flat_bytes": 319,
+            "witness_bytes": 325,
             "first_scenario": "M1-mint-one",
-            "first_cpu": 5992087,
-            "first_mem": 30703,
-            "avg_cpu": 6867572,
-            "avg_mem": 35428,
-            "fee_lovelace": 16636
+            "first_cpu": 5944087,
+            "first_mem": 30403,
+            "avg_cpu": 6819572,
+            "avg_mem": 35128,
+            "fee_lovelace": 16483
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 10,
             "total": 10,
-            "flat_bytes": 329,
-            "witness_bytes": 335,
+            "flat_bytes": 325,
+            "witness_bytes": 331,
             "first_scenario": "M1-mint-one",
-            "first_cpu": 6024087,
-            "first_mem": 30903,
-            "avg_cpu": 6748284,
-            "avg_mem": 34957,
-            "fee_lovelace": 16957
-          },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 341,
-            "witness_bytes": 347,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 6751384,
-            "first_mem": 35046,
-            "avg_cpu": 8231534,
-            "avg_mem": 43160,
-            "fee_lovelace": 17777
+            "first_cpu": 5976087,
+            "first_mem": 30603,
+            "avg_cpu": 6700284,
+            "avg_mem": 34657,
+            "fee_lovelace": 16761
           },
           "karda": {
             "status": "ok",
@@ -16298,6 +16301,20 @@ const DATA = {
             "avg_cpu": 7761396,
             "avg_mem": 40522,
             "fee_lovelace": 17624
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 341,
+            "witness_bytes": 347,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 6751384,
+            "first_mem": 35046,
+            "avg_cpu": 8231534,
+            "avg_mem": 43160,
+            "fee_lovelace": 17777
           }
         }
       }
@@ -16308,13 +16325,13 @@ const DATA = {
       "check_mode": "checked",
       "current": true,
       "short": "Step 3 checked",
-      "rev_ref": "782a46773",
-      "rev": "782a4677383c9a55360a34dec7123638d9840048",
+      "rev_ref": "ad3dc8c8e",
+      "rev": "ad3dc8c8e0b739f70d2e9cf25d3c8fe2385bd509",
       "refreshed": true,
       "external": "comparison/v3-bench/results/wave4e/external.json",
       "external_sha256": "41842dfc378f1724c84f0807ea1a3fdbc8f4bdb72b647e2b6455512d975acb11",
       "source": "comparison/v3-bench/results/wave4e/after-o1.json",
-      "source_sha256": "58506c82a3bd72694cad634dc092d9e8e5e34665bb669e3e09a0922c6961e7e6",
+      "source_sha256": "2e8b0bbf157bf09d7d7578312144b7817225420e1615f3fc9daed9e104ba6c3e",
       "overlay": null,
       "workloads": {
         "auction": {
@@ -16435,56 +16452,56 @@ const DATA = {
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 3217,
-            "witness_bytes": 3223,
+            "flat_bytes": 3164,
+            "witness_bytes": 3170,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 51299046,
-            "first_mem": 205036,
-            "avg_cpu": 52892272,
-            "avg_mem": 217356,
-            "fee_lovelace": 157341
+            "first_cpu": 49508593,
+            "first_mem": 198548,
+            "avg_cpu": 51101819,
+            "avg_mem": 210868,
+            "fee_lovelace": 154506
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 3070,
-            "witness_bytes": 3076,
+            "flat_bytes": 3018,
+            "witness_bytes": 3024,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 46131394,
-            "first_mem": 184832,
-            "avg_cpu": 51334012,
-            "avg_mem": 212454,
-            "fee_lovelace": 149335
-          },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 2869,
-            "witness_bytes": 2875,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 51347655,
-            "first_mem": 202711,
-            "avg_cpu": 56585565,
-            "avg_mem": 232973,
-            "fee_lovelace": 141899
+            "first_cpu": 44340941,
+            "first_mem": 178344,
+            "avg_cpu": 49543559,
+            "avg_mem": 205966,
+            "fee_lovelace": 146543
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 3355,
-            "witness_bytes": 3361,
+            "flat_bytes": 3298,
+            "witness_bytes": 3304,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 52762091,
-            "first_mem": 210460,
-            "avg_cpu": 54294635,
-            "avg_mem": 222718,
-            "fee_lovelace": 163832
+            "first_cpu": 50971638,
+            "first_mem": 203972,
+            "avg_cpu": 52504182,
+            "avg_mem": 216230,
+            "fee_lovelace": 160820
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 2816,
+            "witness_bytes": 2822,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 49557202,
+            "first_mem": 196223,
+            "avg_cpu": 54795112,
+            "avg_mem": 226485,
+            "fee_lovelace": 139063
           }
         },
         "vesting": {
@@ -16605,56 +16622,56 @@ const DATA = {
             "note": "",
             "matched": 9,
             "total": 9,
-            "flat_bytes": 460,
-            "witness_bytes": 466,
+            "flat_bytes": 427,
+            "witness_bytes": 433,
             "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 12008473,
-            "first_mem": 51107,
-            "avg_cpu": 12539096,
-            "avg_mem": 53833,
-            "fee_lovelace": 24319
+            "first_cpu": 10928672,
+            "first_mem": 47147,
+            "avg_cpu": 11459295,
+            "avg_mem": 49873,
+            "fee_lovelace": 22560
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 9,
             "total": 9,
-            "flat_bytes": 460,
-            "witness_bytes": 466,
+            "flat_bytes": 427,
+            "witness_bytes": 433,
             "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 12008473,
-            "first_mem": 51107,
-            "avg_cpu": 12311555,
-            "avg_mem": 52752,
-            "fee_lovelace": 24319
-          },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 9,
-            "total": 9,
-            "flat_bytes": 460,
-            "witness_bytes": 466,
-            "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 12008473,
-            "first_mem": 51107,
-            "avg_cpu": 12311555,
-            "avg_mem": 52752,
-            "fee_lovelace": 24319
+            "first_cpu": 10928672,
+            "first_mem": 47147,
+            "avg_cpu": 11231754,
+            "avg_mem": 48792,
+            "fee_lovelace": 22560
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 9,
             "total": 9,
-            "flat_bytes": 468,
-            "witness_bytes": 474,
+            "flat_bytes": 435,
+            "witness_bytes": 441,
             "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 12104473,
-            "first_mem": 51707,
-            "avg_cpu": 12407555,
-            "avg_mem": 53352,
-            "fee_lovelace": 24712
+            "first_cpu": 11024672,
+            "first_mem": 47747,
+            "avg_cpu": 11327754,
+            "avg_mem": 49392,
+            "fee_lovelace": 22954
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 427,
+            "witness_bytes": 433,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 10928672,
+            "first_mem": 47147,
+            "avg_cpu": 11231754,
+            "avg_mem": 48792,
+            "fee_lovelace": 22560
           }
         },
         "escrow": {
@@ -16775,56 +16792,56 @@ const DATA = {
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 797,
-            "witness_bytes": 803,
+            "flat_bytes": 760,
+            "witness_bytes": 766,
             "first_scenario": "E1-release",
-            "first_cpu": 16923548,
-            "first_mem": 72404,
-            "avg_cpu": 18231496,
-            "avg_mem": 77550,
-            "fee_lovelace": 40730
+            "first_cpu": 15666084,
+            "first_mem": 67812,
+            "avg_cpu": 16974032,
+            "avg_mem": 72958,
+            "fee_lovelace": 38746
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 803,
-            "witness_bytes": 809,
+            "flat_bytes": 765,
+            "witness_bytes": 771,
             "first_scenario": "E1-release",
-            "first_cpu": 17067548,
-            "first_mem": 73304,
-            "avg_cpu": 18411496,
-            "avg_mem": 78675,
-            "fee_lovelace": 41056
-          },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 797,
-            "witness_bytes": 803,
-            "first_scenario": "E1-release",
-            "first_cpu": 18453231,
-            "first_mem": 79502,
-            "avg_cpu": 20083599,
-            "avg_mem": 86047,
-            "fee_lovelace": 41250
+            "first_cpu": 15810084,
+            "first_mem": 68712,
+            "avg_cpu": 17154032,
+            "avg_mem": 74083,
+            "fee_lovelace": 39029
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 904,
-            "witness_bytes": 910,
+            "flat_bytes": 868,
+            "witness_bytes": 874,
             "first_scenario": "E1-release",
-            "first_cpu": 16779548,
-            "first_mem": 71504,
-            "avg_cpu": 18075496,
-            "avg_mem": 76575,
-            "fee_lovelace": 45376
+            "first_cpu": 15522084,
+            "first_mem": 66912,
+            "avg_cpu": 16818032,
+            "avg_mem": 71983,
+            "fee_lovelace": 43436
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 759,
+            "witness_bytes": 765,
+            "first_scenario": "E1-release",
+            "first_cpu": 17195767,
+            "first_mem": 74910,
+            "avg_cpu": 18826135,
+            "avg_mem": 81455,
+            "fee_lovelace": 39222
           }
         },
         "minting": {
@@ -16931,14 +16948,14 @@ const DATA = {
             "note": "",
             "matched": 10,
             "total": 10,
-            "flat_bytes": 1099,
-            "witness_bytes": 1105,
+            "flat_bytes": 1094,
+            "witness_bytes": 1100,
             "first_scenario": "M1-mint-one",
-            "first_cpu": 22255369,
-            "first_mem": 100165,
-            "avg_cpu": 22255369,
-            "avg_mem": 100165,
-            "fee_lovelace": 56004
+            "first_cpu": 22159369,
+            "first_mem": 99565,
+            "avg_cpu": 22159369,
+            "avg_mem": 99565,
+            "fee_lovelace": 55743
           },
           "pascard": {
             "status": "ok",
@@ -16968,20 +16985,6 @@ const DATA = {
             "avg_mem": 72436,
             "fee_lovelace": 32187
           },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 650,
-            "witness_bytes": 656,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 13751584,
-            "first_mem": 68449,
-            "avg_cpu": 16515882,
-            "avg_mem": 83166,
-            "fee_lovelace": 33805
-          },
           "karda": {
             "status": "ok",
             "note": "",
@@ -16995,6 +16998,20 @@ const DATA = {
             "avg_cpu": 15639719,
             "avg_mem": 78228,
             "fee_lovelace": 32575
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 650,
+            "witness_bytes": 656,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 13751584,
+            "first_mem": 68449,
+            "avg_cpu": 16515882,
+            "avg_mem": 83166,
+            "fee_lovelace": 33805
           }
         }
       }
@@ -17005,13 +17022,13 @@ const DATA = {
       "check_mode": "unchecked",
       "current": true,
       "short": "Step 3 --unchecked",
-      "rev_ref": "782a46773",
-      "rev": "782a4677383c9a55360a34dec7123638d9840048",
+      "rev_ref": "ad3dc8c8e",
+      "rev": "ad3dc8c8e0b739f70d2e9cf25d3c8fe2385bd509",
       "refreshed": true,
       "external": "comparison/v3-bench/results/wave4e/external.json",
       "external_sha256": "41842dfc378f1724c84f0807ea1a3fdbc8f4bdb72b647e2b6455512d975acb11",
       "source": "comparison/v3-bench/results/wave4e/after-o3-unchecked.json",
-      "source_sha256": "b3d198a89917c4e53e5405bc5919f2ac3b488dda9ebb2ec7dc705fb9eb2a636a",
+      "source_sha256": "e9f2b847790da14a0f4a17bd60ddfcebde874693b08c8aa523478bc1b9b89056",
       "overlay": null,
       "workloads": {
         "auction": {
@@ -17118,70 +17135,70 @@ const DATA = {
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 1383,
-            "witness_bytes": 1389,
+            "flat_bytes": 1373,
+            "witness_bytes": 1379,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 29177782,
-            "first_mem": 99261,
-            "avg_cpu": 24956409,
-            "avg_mem": 98343,
-            "fee_lovelace": 68947
+            "first_cpu": 29193803,
+            "first_mem": 95489,
+            "avg_cpu": 25412413,
+            "avg_mem": 94618,
+            "fee_lovelace": 68291
           },
           "pascard": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 1244,
-            "witness_bytes": 1250,
+            "flat_bytes": 1174,
+            "witness_bytes": 1180,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 20915808,
-            "first_mem": 76640,
-            "avg_cpu": 21025630,
-            "avg_mem": 88874,
-            "fee_lovelace": 60930
+            "first_cpu": 20547274,
+            "first_mem": 71036,
+            "avg_cpu": 21582417,
+            "avg_mem": 84843,
+            "fee_lovelace": 57500
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 1208,
-            "witness_bytes": 1214,
+            "flat_bytes": 1167,
+            "witness_bytes": 1173,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 20259948,
-            "first_mem": 73049,
-            "avg_cpu": 21076886,
-            "avg_mem": 89398,
-            "fee_lovelace": 59092
-          },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 30,
-            "total": 30,
-            "flat_bytes": 1199,
-            "witness_bytes": 1205,
-            "first_scenario": "A1-first-bid",
-            "first_cpu": 22210502,
-            "first_mem": 83611,
-            "avg_cpu": 23468624,
-            "avg_mem": 101180,
-            "fee_lovelace": 59446
+            "first_cpu": 20264669,
+            "first_mem": 70145,
+            "avg_cpu": 21190666,
+            "avg_mem": 86766,
+            "fee_lovelace": 57120
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 30,
             "total": 30,
-            "flat_bytes": 1280,
-            "witness_bytes": 1286,
+            "flat_bytes": 1219,
+            "witness_bytes": 1225,
             "first_scenario": "A1-first-bid",
-            "first_cpu": 22242038,
-            "first_mem": 84341,
-            "avg_cpu": 22435150,
-            "avg_mem": 97140,
-            "fee_lovelace": 63054
+            "first_cpu": 21583496,
+            "first_mem": 76069,
+            "avg_cpu": 22121591,
+            "avg_mem": 90854,
+            "fee_lovelace": 59845
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 30,
+            "total": 30,
+            "flat_bytes": 1139,
+            "witness_bytes": 1145,
+            "first_scenario": "A1-first-bid",
+            "first_cpu": 21679960,
+            "first_mem": 76139,
+            "avg_cpu": 23271525,
+            "avg_mem": 95426,
+            "fee_lovelace": 56336
           }
         },
         "vesting": {
@@ -17288,70 +17305,70 @@ const DATA = {
             "note": "",
             "matched": 9,
             "total": 9,
-            "flat_bytes": 218,
-            "witness_bytes": 222,
+            "flat_bytes": 183,
+            "witness_bytes": 187,
             "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 5539369,
-            "first_mem": 21452,
-            "avg_cpu": 5996829,
-            "avg_mem": 21986,
-            "fee_lovelace": 11405
+            "first_cpu": 5560090,
+            "first_mem": 18648,
+            "avg_cpu": 6017550,
+            "avg_mem": 19182,
+            "fee_lovelace": 9705
           },
           "pascard": {
             "status": "ok",
             "note": "",
             "matched": 9,
             "total": 9,
-            "flat_bytes": 220,
-            "witness_bytes": 224,
+            "flat_bytes": 178,
+            "witness_bytes": 182,
             "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 4504186,
-            "first_mem": 21684,
-            "avg_cpu": 4616585,
-            "avg_mem": 22295,
-            "fee_lovelace": 11432
+            "first_cpu": 5459948,
+            "first_mem": 18116,
+            "avg_cpu": 5917408,
+            "avg_mem": 18650,
+            "fee_lovelace": 9447
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 9,
             "total": 9,
-            "flat_bytes": 220,
-            "witness_bytes": 224,
+            "flat_bytes": 184,
+            "witness_bytes": 188,
             "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 4504186,
-            "first_mem": 21684,
-            "avg_cpu": 4616585,
-            "avg_mem": 22295,
-            "fee_lovelace": 11432
-          },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 9,
-            "total": 9,
-            "flat_bytes": 220,
-            "witness_bytes": 224,
-            "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 4504186,
-            "first_mem": 21684,
-            "avg_cpu": 4616585,
-            "avg_mem": 22295,
-            "fee_lovelace": 11432
+            "first_cpu": 4524907,
+            "first_mem": 18880,
+            "avg_cpu": 4637306,
+            "avg_mem": 19491,
+            "fee_lovelace": 9688
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 9,
             "total": 9,
-            "flat_bytes": 220,
-            "witness_bytes": 224,
+            "flat_bytes": 184,
+            "witness_bytes": 188,
             "first_scenario": "V1-after-deadline-signed",
-            "first_cpu": 4504186,
-            "first_mem": 21684,
-            "avg_cpu": 4616585,
-            "avg_mem": 22295,
-            "fee_lovelace": 11432
+            "first_cpu": 4524907,
+            "first_mem": 18880,
+            "avg_cpu": 4637306,
+            "avg_mem": 19491,
+            "fee_lovelace": 9688
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 9,
+            "total": 9,
+            "flat_bytes": 184,
+            "witness_bytes": 188,
+            "first_scenario": "V1-after-deadline-signed",
+            "first_cpu": 4524907,
+            "first_mem": 18880,
+            "avg_cpu": 4637306,
+            "avg_mem": 19491,
+            "fee_lovelace": 9688
           }
         },
         "escrow": {
@@ -17458,70 +17475,70 @@ const DATA = {
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 317,
-            "witness_bytes": 323,
+            "flat_bytes": 307,
+            "witness_bytes": 313,
             "first_scenario": "E1-release",
-            "first_cpu": 8355399,
-            "first_mem": 31772,
-            "avg_cpu": 9021490,
-            "avg_mem": 34344,
-            "fee_lovelace": 16648
+            "first_cpu": 8206241,
+            "first_mem": 30472,
+            "avg_cpu": 8872332,
+            "avg_mem": 33044,
+            "fee_lovelace": 16122
           },
           "pascard": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 305,
-            "witness_bytes": 311,
+            "flat_bytes": 282,
+            "witness_bytes": 288,
             "first_scenario": "E1-release",
-            "first_cpu": 6706430,
-            "first_mem": 28503,
-            "avg_cpu": 7335438,
-            "avg_mem": 30925,
-            "fee_lovelace": 15812
+            "first_cpu": 7492313,
+            "first_mem": 26439,
+            "avg_cpu": 8121321,
+            "avg_mem": 28861,
+            "fee_lovelace": 14738
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 304,
-            "witness_bytes": 310,
+            "flat_bytes": 293,
+            "witness_bytes": 299,
             "first_scenario": "E1-release",
-            "first_cpu": 6802430,
-            "first_mem": 29103,
-            "avg_cpu": 7455438,
-            "avg_mem": 31675,
-            "fee_lovelace": 15810
-          },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 13,
-            "total": 13,
-            "flat_bytes": 327,
-            "witness_bytes": 333,
-            "first_scenario": "E1-release",
-            "first_cpu": 7523687,
-            "first_mem": 32506,
-            "avg_cpu": 8229997,
-            "avg_mem": 35254,
-            "fee_lovelace": 17070
+            "first_cpu": 6653272,
+            "first_mem": 27803,
+            "avg_cpu": 7306280,
+            "avg_mem": 30375,
+            "fee_lovelace": 15240
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 13,
             "total": 13,
-            "flat_bytes": 300,
-            "witness_bytes": 306,
+            "flat_bytes": 289,
+            "witness_bytes": 295,
             "first_scenario": "E1-release",
-            "first_cpu": 7058430,
-            "first_mem": 30703,
-            "avg_cpu": 7687438,
-            "avg_mem": 33125,
-            "fee_lovelace": 15744
+            "first_cpu": 6909272,
+            "first_mem": 29403,
+            "avg_cpu": 7538280,
+            "avg_mem": 31825,
+            "fee_lovelace": 15175
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 13,
+            "total": 13,
+            "flat_bytes": 301,
+            "witness_bytes": 307,
+            "first_scenario": "E1-release",
+            "first_cpu": 7230529,
+            "first_mem": 30306,
+            "avg_cpu": 7936839,
+            "avg_mem": 33054,
+            "fee_lovelace": 15778
           }
         },
         "minting": {
@@ -17628,70 +17645,70 @@ const DATA = {
             "note": "",
             "matched": 10,
             "total": 10,
-            "flat_bytes": 283,
-            "witness_bytes": 289,
+            "flat_bytes": 232,
+            "witness_bytes": 236,
             "first_scenario": "M1-mint-one",
-            "first_cpu": 6204005,
-            "first_mem": 23759,
-            "avg_cpu": 6204005,
-            "avg_mem": 23759,
-            "fee_lovelace": 14534
+            "first_cpu": 7412684,
+            "first_mem": 19667,
+            "avg_cpu": 7412684,
+            "avg_mem": 19667,
+            "fee_lovelace": 12053
           },
           "pascard": {
             "status": "ok",
             "note": "",
             "matched": 10,
             "total": 10,
-            "flat_bytes": 264,
-            "witness_bytes": 270,
+            "flat_bytes": 224,
+            "witness_bytes": 228,
             "first_scenario": "M1-mint-one",
-            "first_cpu": 5257807,
-            "first_mem": 24866,
-            "avg_cpu": 5712788,
-            "avg_mem": 27464,
-            "fee_lovelace": 13694
+            "first_cpu": 6426419,
+            "first_mem": 19370,
+            "avg_cpu": 6426419,
+            "avg_mem": 19370,
+            "fee_lovelace": 11613
           },
           "adabasic": {
             "status": "ok",
             "note": "",
             "matched": 10,
             "total": 10,
-            "flat_bytes": 270,
-            "witness_bytes": 276,
+            "flat_bytes": 227,
+            "witness_bytes": 231,
             "first_scenario": "M1-mint-one",
-            "first_cpu": 5305807,
-            "first_mem": 25166,
-            "avg_cpu": 5734717,
-            "avg_mem": 27648,
-            "fee_lovelace": 13979
-          },
-          "cardalog": {
-            "status": "ok",
-            "note": "",
-            "matched": 10,
-            "total": 10,
-            "flat_bytes": 276,
-            "witness_bytes": 282,
-            "first_scenario": "M1-mint-one",
-            "first_cpu": 5830671,
-            "first_mem": 28498,
-            "avg_cpu": 6800622,
-            "avg_mem": 34129,
-            "fee_lovelace": 14473
+            "first_cpu": 6426419,
+            "first_mem": 19370,
+            "avg_cpu": 6426419,
+            "avg_mem": 19370,
+            "fee_lovelace": 11745
           },
           "karda": {
             "status": "ok",
             "note": "",
             "matched": 10,
             "total": 10,
-            "flat_bytes": 271,
-            "witness_bytes": 277,
+            "flat_bytes": 225,
+            "witness_bytes": 229,
             "first_scenario": "M1-mint-one",
-            "first_cpu": 5766671,
-            "first_mem": 28098,
-            "avg_cpu": 6404180,
-            "avg_mem": 31747,
-            "fee_lovelace": 14225
+            "first_cpu": 8107089,
+            "first_mem": 23102,
+            "avg_cpu": 8107089,
+            "avg_mem": 23102,
+            "fee_lovelace": 11994
+          },
+          "cardalog": {
+            "status": "ok",
+            "note": "",
+            "matched": 10,
+            "total": 10,
+            "flat_bytes": 245,
+            "witness_bytes": 249,
+            "first_scenario": "M1-mint-one",
+            "first_cpu": 8139089,
+            "first_mem": 23302,
+            "avg_cpu": 9133590,
+            "avg_mem": 25968,
+            "fee_lovelace": 12887
           }
         }
       }

@@ -1,11 +1,11 @@
-# Top-30 Batch 1 shootout results (v0.4.0 Wave 1 Part 2)
+# Top-30 Batches 1-3 shootout results (v0.5.0, 15/30)
 
-Five permissive Plutus V3 contracts x five CABOL-family languages, compiled at `-O3` (checked) and `-O3 --unchecked`, evaluated through pinned `pluc` on the shared wire vectors in `vectors.py`.
+Fifteen permissive Plutus V3 contracts x five CABOL-family languages, compiled at `-O3` (checked) and `-O3 --unchecked`, evaluated through pinned `pluc` on the shared wire vectors in `vectors.py`.
 
 - Result: **PASS**
 - Evaluator: `pluc version 0.2.0` — `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc`
   - sha256 `83dfbc92344eb01df30a7c4c4446cb464626dde345d74b358d030986d5654ef8`, pinned store True, rev `d35af1cca52894ca70a53b5a095fe9a1ded8cabd`
-- Git HEAD: `77643d8f993ca62271b9cd8ece08a78756dac778`
+- Git HEAD: `ad3dc8c8e0b739f70d2e9cf25d3c8fe2385bd509`
 - Protocol parameters: `/Users/angerman/Projects/zw3rk/cabol/comparison/v3-bench/protocol-parameters.json` (sha256 `66eb079185333cf62ef1efe26c29efce6f32ef6ef17ae44402f67c42fee1b6a7`)
 - Compile (checked): `<exe> compile SRC -O3 -o OUT.uplc`
 - Compile (unchecked): `<exe> compile SRC --unchecked=ledger-context,fault-guards,purpose,payload-shape,purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds -O3 -o OUT.uplc`
@@ -65,6 +65,31 @@ Five permissive Plutus V3 contracts x five CABOL-family languages, compiled at `
 | ibc_trace25 | AdaBasic | 875 | 838 | +37 | 47377.017562 | 45725.2975127 |
 | ibc_trace25 | CardaLog | 997 | 934 | +63 | 62954.2970753 | 58247.0161506 |
 | ibc_trace25 | Karda | 1,740 | 1,726 | +14 | 87239.7839339 | 87034.9168642 |
+| usdcx_mint | CABOL | 608 | 576 | +32 | 30910.7836844 | 29302.6090549 |
+| usdcx_mint | PasCard | 531 | 442 | +89 | 27198.6013179 | 23021.682538 |
+| usdcx_mint | AdaBasic | 407 | 358 | +49 | 20984.0998612 | 18732.6239489 |
+| usdcx_mint | CardaLog | 477 | 411 | +66 | 24777.497805 | 21541.9569518 |
+| usdcx_mint | Karda | 689 | 660 | +29 | 35600.7812606 | 34199.8237983 |
+| amm_pool | CABOL | 1,037 | 967 | +70 | 53857.9146183 | 50329.482245 |
+| amm_pool | PasCard | 750 | 710 | +40 | 38373.7607769 | 36420.6931504 |
+| amm_pool | AdaBasic | 712 | 661 | +51 | 36577.2419086 | 34084.7854821 |
+| amm_pool | CardaLog | 753 | 706 | +47 | 39318.5907827 | 36983.7020209 |
+| amm_pool | Karda | 1,055 | 995 | +60 | 52102.6128342 | 49144.9204077 |
+| vault_v3 | CABOL | 2,184 | 2,081 | +103 | 107160.6487297 | 101986.2194555 |
+| vault_v3 | PasCard | 1,792 | 1,363 | +429 | 85320.5997118 | 65891.3111602 |
+| vault_v3 | AdaBasic | 1,707 | 1,315 | +392 | 81380.1702591 | 63578.8817075 |
+| vault_v3 | CardaLog | 1,898 | 1,682 | +216 | 91993.0210086 | 81970.1900764 |
+| vault_v3 | Karda | 1,918 | 1,918 | +0 | 92271.9601911 | 92271.9601911 |
+| pricebet | CABOL | 2,088 | 1,996 | +92 | 101649.5591505 | 97133.9830531 |
+| pricebet | PasCard | 1,585 | 1,315 | +270 | 76096.8519689 | 63575.4608458 |
+| pricebet | AdaBasic | 1,328 | 1,106 | +222 | 64311.8671237 | 53996.1019954 |
+| pricebet | CardaLog | 1,445 | 1,294 | +151 | 71479.8971388 | 64339.8458473 |
+| pricebet | Karda | 1,774 | 1,548 | +226 | 84932.5884402 | 74297.5100272 |
+| midgard_sig | CABOL | 1,061 | 990 | +71 | 56941.8700515 | 53369.4376782 |
+| midgard_sig | PasCard | 728 | 608 | +120 | 40797.5895148 | 35332.1566624 |
+| midgard_sig | AdaBasic | 712 | 598 | +114 | 39872.3892621 | 34670.9564097 |
+| midgard_sig | CardaLog | 729 | 642 | +87 | 40766.7682542 | 36662.7804195 |
+| midgard_sig | Karda | 782 | 661 | +121 | 43333.5990262 | 37824.1661738 |
 
 ## First-accept CPU / memory (checked, then unchecked)
 
@@ -120,6 +145,31 @@ Five permissive Plutus V3 contracts x five CABOL-family languages, compiled at `
 | ibc_trace25 | AdaBasic | 31,443,220 | 109,982 | 33,581,487 | 106,899 |
 | ibc_trace25 | CardaLog | 75,209,793 | 232,230 | 72,644,586 | 201,895 |
 | ibc_trace25 | Karda | 49,939,859 | 118,113 | 57,613,202 | 115,650 |
+| usdcx_mint | CABOL | 13,550,764 | 50,568 | 13,232,869 | 47,496 |
+| usdcx_mint | PasCard | 10,851,899 | 48,322 | 11,637,780 | 42,818 |
+| usdcx_mint | AdaBasic | 8,421,772 | 38,213 | 9,556,009 | 35,141 |
+| usdcx_mint | CardaLog | 12,303,050 | 45,727 | 11,903,758 | 40,480 |
+| usdcx_mint | Karda | 17,504,686 | 65,142 | 17,647,423 | 62,798 |
+| amm_pool | CABOL | 30,772,623 | 99,605 | 29,792,450 | 93,058 |
+| amm_pool | PasCard | 19,576,689 | 64,095 | 19,526,224 | 60,812 |
+| amm_pool | AdaBasic | 20,466,566 | 60,825 | 20,288,101 | 56,742 |
+| amm_pool | CardaLog | 24,071,187 | 72,566 | 23,800,329 | 68,279 |
+| amm_pool | Karda | 20,255,902 | 68,599 | 19,917,437 | 63,516 |
+| vault_v3 | CABOL | 35,277,257 | 143,105 | 34,304,955 | 133,186 |
+| vault_v3 | PasCard | 19,770,358 | 82,897 | 20,488,962 | 72,410 |
+| vault_v3 | AdaBasic | 19,282,471 | 80,033 | 20,001,075 | 69,546 |
+| vault_v3 | CardaLog | 27,306,566 | 108,288 | 26,771,284 | 99,965 |
+| vault_v3 | Karda | 24,490,391 | 101,390 | 24,490,391 | 101,390 |
+| pricebet | CABOL | 33,288,905 | 123,283 | 32,606,611 | 116,032 |
+| pricebet | PasCard | 19,979,209 | 80,630 | 19,575,898 | 70,018 |
+| pricebet | AdaBasic | 17,948,397 | 74,901 | 17,777,674 | 65,621 |
+| pricebet | CardaLog | 25,110,228 | 100,961 | 25,531,113 | 91,838 |
+| pricebet | Karda | 20,848,762 | 88,551 | 20,694,232 | 76,767 |
+| midgard_sig | CABOL | 74,217,715 | 80,464 | 73,237,542 | 73,917 |
+| midgard_sig | PasCard | 66,921,788 | 63,718 | 71,389,944 | 54,921 |
+| midgard_sig | AdaBasic | 66,385,901 | 60,554 | 70,854,057 | 51,757 |
+| midgard_sig | CardaLog | 68,356,102 | 60,629 | 68,973,795 | 55,074 |
+| midgard_sig | Karda | 67,300,422 | 66,018 | 71,768,578 | 57,221 |
 
 ## Verdict parity (business vectors, both modes; structural, checked)
 
@@ -177,6 +227,31 @@ Each cell shows business pass/total (checked = unchecked required) and structura
 | ibc_trace25 | AdaBasic | 12/12 | 12/12 | 1/1 |
 | ibc_trace25 | CardaLog | 12/12 | 12/12 | 1/1 |
 | ibc_trace25 | Karda | 12/12 | 12/12 | 1/1 |
+| usdcx_mint | CABOL | 12/12 | 12/12 | 1/1 |
+| usdcx_mint | PasCard | 12/12 | 12/12 | 1/1 |
+| usdcx_mint | AdaBasic | 12/12 | 12/12 | 1/1 |
+| usdcx_mint | CardaLog | 12/12 | 12/12 | 1/1 |
+| usdcx_mint | Karda | 12/12 | 12/12 | 1/1 |
+| amm_pool | CABOL | 14/14 | 14/14 | 1/1 |
+| amm_pool | PasCard | 14/14 | 14/14 | 1/1 |
+| amm_pool | AdaBasic | 14/14 | 14/14 | 1/1 |
+| amm_pool | CardaLog | 14/14 | 14/14 | 1/1 |
+| amm_pool | Karda | 14/14 | 14/14 | 1/1 |
+| vault_v3 | CABOL | 14/14 | 14/14 | 1/1 |
+| vault_v3 | PasCard | 14/14 | 14/14 | 1/1 |
+| vault_v3 | AdaBasic | 14/14 | 14/14 | 1/1 |
+| vault_v3 | CardaLog | 14/14 | 14/14 | 1/1 |
+| vault_v3 | Karda | 14/14 | 14/14 | 1/1 |
+| pricebet | CABOL | 14/14 | 14/14 | 1/1 |
+| pricebet | PasCard | 14/14 | 14/14 | 1/1 |
+| pricebet | AdaBasic | 14/14 | 14/14 | 1/1 |
+| pricebet | CardaLog | 14/14 | 14/14 | 1/1 |
+| pricebet | Karda | 14/14 | 14/14 | 1/1 |
+| midgard_sig | CABOL | 12/12 | 12/12 | 1/1 |
+| midgard_sig | PasCard | 12/12 | 12/12 | 1/1 |
+| midgard_sig | AdaBasic | 12/12 | 12/12 | 1/1 |
+| midgard_sig | CardaLog | 12/12 | 12/12 | 1/1 |
+| midgard_sig | Karda | 12/12 | 12/12 | 1/1 |
 
 ## Notes
 

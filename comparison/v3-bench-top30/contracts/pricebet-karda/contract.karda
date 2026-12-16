@@ -1,0 +1,73 @@
+/ Oracle price bet (Batch 3, scalus PricebetValidator.scala).
+/ SPENDING. Baked oracle script 0xB1*28 and beacon name ORACLE.
+/ Datum Constr 0 [owner, player, deadline, rateNum, rateDen].
+/ Player Constr 0 [pkh] | Constr 1 [].
+/ Redeemer Constr 0 [] Join | Constr 1 [refIndex] Win | Constr 2 [] Timeout.
+/ Oracle inline datum is flattened to Constr 0 [num, den, ts].
+/ Join needs an empty player, one continuation at this script
+/ hash with twice the lovelace, and a signing new player.
+/ Owner, deadline and rate stay put. Win needs the player
+/ signature, a lower bound that is not strictly after the
+/ deadline, the indexed reference input at the oracle script
+/ with beacon quantity 1, a lower bound strictly after the
+/ oracle timestamp, and a greater oracle rate (cross product).
+/ Timeout needs the owner signature and a lower bound strictly
+/ after the deadline. The stake part of the continuation is
+/ not checked.
+imports:`PlutusV3;
+
+Player: PlutusV3.variant[`Some`None ! (
+          PlutusV3.constr[0; `pkh ! ,`pkh];
+          PlutusV3.constr[1; ()!()])];
+Bet: PlutusV3.constr[0; `owner`player`deadline`num`den ! (
+       `pkh;Player;`int;`int;`int)];
+Action: PlutusV3.variant[`Join`Win`Timeout ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; `idx ! ,`int];
+          PlutusV3.constr[2; ()!()])];
+Oracle: PlutusV3.constr[0; `num`den`ts ! (`int;`int;`int)];
+
+oracle: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1;
+beacon: 0x4f5241434c45;
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+
+betLogic: {[tx;d;r;own]
+  sidx: & (tx.in.ref ~ tx.spent);
+  $[1 = #sidx;
+    [ si: *sidx;
+      inAda: tx.in.lovelace @ si;
+      $[r.tag ~ `Join;
+        [ oidx: & tx.out.script = own;
+          $[1 = #oidx;
+            [ oi: *oidx;
+              nd: Bet $ tx.out.datum @ oi;
+              outAda: tx.out.lovelace @ oi;
+              $[d.player.tag ~ `None;
+                $[nd.player.tag ~ `Some;
+                  hasSig[tx; nd.player.pkh]
+                    & (outAda = (2 * inAda))
+                    & (nd.owner = d.owner) & (nd.deadline = d.deadline)
+                    & (nd.num = d.num) & (nd.den = d.den) & (nd.den > 0);
+                  0b];
+                0b] ];
+            0b] ];
+        $[r.tag ~ `Win;
+          $[d.player.tag ~ `Some;
+            [ od: Oracle $ tx.ref.datum @ r.idx;
+              ((tx.ref.script @ r.idx) = oracle)
+                & (((tx.ref.asset . (oracle; beacon)) @ r.idx) = 1)
+                & ((tx.ref.dkind @ r.idx) = 2)
+                & hasSig[tx; d.player.pkh]
+                & (~ (tx.valid.from > d.deadline))
+                & (tx.valid.from > od.ts)
+                & (od.den > 0) & (d.den > 0)
+                & ((od.num * d.den) > (d.num * od.den)) ];
+            0b];
+          $[r.tag ~ `Timeout;
+            hasSig[tx; d.owner] & (tx.valid.from > d.deadline);
+            0b]]] ];
+    0b]
+ };
+
+validator: PlutusV3.spending[Bet; Action; betLogic];
+PlutusV3.export[`validator; validator];

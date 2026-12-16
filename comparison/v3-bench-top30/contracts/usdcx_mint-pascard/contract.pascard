@@ -1,0 +1,74 @@
+{ USDCx minting policy (Batch 3, scalus UsdcxMintingPolicy.scala).
+  MINTING. Baked pparams policy 0x70*28 and token name P.
+  Redeemer Constr 0 []. The first reference input that holds P
+  must carry inline Constr 0 [logicHash]. A non-inline datum
+  rejects. ScriptCredential(logicHash) must be a withdrawals
+  key. The amount is free. A pubkey credential of the same
+  bytes does not count. }
+program UsdcxMint;
+uses PlutusV3;
+plutus v3;
+
+const
+  PParams: TPolicyId =
+    TPolicyId('70707070707070707070707070707070707070707070707070707070');
+  PName: TAssetName = TAssetName('P');
+
+type
+  TAction = (
+    Ok [constr 0]
+  );
+
+  TDatum = record [constr 0]
+    Logic : Bytes;
+  end;
+
+  TCred = (
+    KeyCred    [constr 0] (K : Bytes),
+    ScriptCred [constr 1] (S : Bytes)
+  );
+
+params Ctx: TScriptContext;
+
+var
+  Mnt   : TMintingScript;
+  Act   : TAction;
+  RefIn : Data;
+  Found : Integer;
+  Logic : Bytes;
+  Hit   : Integer;
+  W     : Entry;
+  Cr    : TCred;
+
+begin
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  Act := Ctx.Redeemer as TAction;
+  case Act of
+    Ok:
+      begin
+        Found := 0;
+        Logic := '';
+        for RefIn in Ctx.TxInfo.ReferenceInputs do
+          if Found = 0 then
+            if AssetOf(RefIn.Output.Value, PParams, PName) > 0 then
+            begin
+              Found := 1;
+              Logic := (RefIn.Output.InlineDatum as TDatum).Logic
+            end;
+        require(Found = 1);
+        Hit := 0;
+        for W in Ctx.TxInfo.Withdrawals do
+        begin
+          Cr := W.Key as TCred;
+          case Cr of
+            ScriptCred(S):
+              if S = Logic then Hit := 1;
+            KeyCred(K):
+              Hit := Hit
+          end
+        end;
+        require(Hit = 1);
+        accept
+      end
+  end
+end.

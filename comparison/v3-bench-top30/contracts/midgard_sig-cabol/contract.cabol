@@ -1,0 +1,203 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-MIDGARD-SIG.
+       AUTHOR. "TOP30-BATCH3".
+       DATE-WRITTEN. "2026-12-17".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * L2 invalid-signature fraud proof (Batch 3, midgard
+      * step-02.ak), narrowed. Datum Constr 0 [badTx,
+      * witsHash, prover, step]. Continue Constr 0
+      * [vkey, sig, preimage]: lengths 32 and 64, preimage
+      * equals vkey concatenated with sig, blake2b-256
+      * matches, and Ed25519 verification is false. Step
+      * is 0. Exactly one continuation has step 1 and the
+      * same tx id, hash and prover. Cancel Constr 1 []:
+      * the prover signs, step is 0, and no output pays
+      * this script.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-DAT.
+          05 WS-BAD PIC X(32).
+          05 WS-HASH PIC X(32).
+          05 WS-PROVER PIC X(28).
+          05 WS-STEP PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-RED.
+          05 WS-VK-D USAGE DATA.
+          05 WS-SIG-D USAGE DATA.
+          05 WS-PRE-D USAGE DATA.
+          05 WS-VK PIC X(128).
+          05 WS-SIG PIC X(128).
+          05 WS-PRE PIC X(128).
+          05 WS-CAT PIC X(128).
+          05 WS-DIG PIC X(32).
+          05 WS-VLEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SLEN PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NEXT.
+          05 WS-N-BAD PIC X(32).
+          05 WS-N-HASH PIC X(32).
+          05 WS-N-PROVER PIC X(28).
+          05 WS-N-STEP PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WORK.
+          05 WS-ACT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-CRED-H PIC X(28).
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-BODY USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 MID-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 MID-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 MID-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-MIDGARD.
+           IF MID-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING MID-DATUM 0 RETURNING WS-BAD
+           CALL "data-constr-field-bytes"
+              USING MID-DATUM 1 RETURNING WS-HASH
+           CALL "data-constr-field-bytes"
+              USING MID-DATUM 2 RETURNING WS-PROVER
+           CALL "data-constr-field-int"
+              USING MID-DATUM 3 RETURNING WS-STEP
+           CALL "own-script-hash" RETURNING WS-OWN
+           CALL "data-constr-tag"
+              USING MID-REDEEMER RETURNING WS-ACT
+           EVALUATE WS-ACT
+              WHEN 0
+                 PERFORM CONTINUE-ARM
+              WHEN 1
+                 PERFORM CANCEL-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNKNOWN FRAUD-PROOF ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CONTINUE-ARM.
+           CALL "data-constr-field-data"
+              USING MID-REDEEMER 0 RETURNING WS-VK-D
+           CALL "data-constr-field-data"
+              USING MID-REDEEMER 1 RETURNING WS-SIG-D
+           CALL "data-constr-field-data"
+              USING MID-REDEEMER 2 RETURNING WS-PRE-D
+           CALL "data-as-bytestring" USING WS-VK-D RETURNING WS-VK
+           CALL "data-as-bytestring" USING WS-SIG-D RETURNING WS-SIG
+           CALL "data-as-bytestring" USING WS-PRE-D RETURNING WS-PRE
+           COMPUTE WS-VLEN = FUNCTION LENGTH-BYTESTRING(WS-VK)
+           COMPUTE WS-SLEN = FUNCTION LENGTH-BYTESTRING(WS-SIG)
+           IF WS-VLEN IS NOT EQUAL TO 32
+              REJECT BECAUSE "VERIFYING KEY MUST BE 32 BYTES"
+           END-IF
+           IF WS-SLEN IS NOT EQUAL TO 64
+              REJECT BECAUSE "SIGNATURE MUST BE 64 BYTES"
+           END-IF
+           MOVE FUNCTION APPEND-BYTESTRING(WS-VK, WS-SIG) TO WS-CAT
+           IF NOT FUNCTION EQUALS-BYTES(WS-PRE, WS-CAT)
+              REJECT BECAUSE "PREIMAGE IS NOT KEY PLUS SIGNATURE"
+           END-IF
+           MOVE FUNCTION BLAKE2B-256(WS-CAT) TO WS-DIG
+           IF NOT FUNCTION EQUALS-BYTES(WS-DIG, WS-HASH)
+              REJECT BECAUSE "WITNESS HASH MISMATCH"
+           END-IF
+           IF NOT (FUNCTION VERIFY-ED25519-SIGNATURE(
+                 WS-VK, WS-BAD, WS-SIG) IS EQUAL TO FALSE)
+              REJECT BECAUSE "A VALID SIGNATURE IS NOT FRAUD"
+           END-IF
+           IF WS-STEP IS NOT EQUAL TO 0
+              REJECT BECAUSE "CONTINUE STARTS AT STEP 0"
+           END-IF
+           PERFORM COUNT-SCRIPT-OUTPUTS
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "CONTINUE NEEDS ONE CONTINUATION"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 0 RETURNING WS-N-BAD
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 1 RETURNING WS-N-HASH
+           CALL "data-constr-field-bytes"
+              USING WS-BODY 2 RETURNING WS-N-PROVER
+           CALL "data-constr-field-int"
+              USING WS-BODY 3 RETURNING WS-N-STEP
+           IF WS-N-STEP IS NOT EQUAL TO 1
+              REJECT BECAUSE "CONTINUATION STEP MUST BE 1"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-BAD, WS-BAD)
+              REJECT BECAUSE "BAD TX ID MUST STAY"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-HASH, WS-HASH)
+              REJECT BECAUSE "WITNESS HASH MUST STAY"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-N-PROVER, WS-PROVER)
+              REJECT BECAUSE "PROVER MUST STAY"
+           END-IF.
+      *
+       CANCEL-ARM.
+           IF WS-STEP IS NOT EQUAL TO 0
+              REJECT BECAUSE "CANCEL STARTS AT STEP 0"
+           END-IF
+           VALIDATE SIGNATURE OF WS-PROVER
+           PERFORM COUNT-SCRIPT-OUTPUTS
+           IF WS-N IS NOT EQUAL TO 0
+              REJECT BECAUSE "CANCEL LEAVES THE SCRIPT"
+           END-IF.
+      *
+       COUNT-SCRIPT-OUTPUTS.
+           MOVE 0 TO WS-N
+           COMPUTE WS-LEN = LENGTH OF MID-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING MID-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-CRED-H
+                   IF FUNCTION EQUALS-BYTES(WS-CRED-H, WS-OWN)
+                       ADD 1 TO WS-N
+                       CALL "data-constr-field-data"
+                           USING MID-OUTPUTS(WS-IDX) 2
+                           RETURNING WS-INLINE
+                       EVALUATE MATCHING WS-INLINE
+                          WHEN CONSTR 2 (WS-BODY)
+                             CONTINUE
+                          WHEN OTHER
+                             REJECT BECAUSE "CONTINUATION DATUM REQUIRED"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-MIDGARD-SIG.

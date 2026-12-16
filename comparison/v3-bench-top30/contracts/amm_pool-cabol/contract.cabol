@@ -1,0 +1,201 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-AMM-POOL.
+       AUTHOR. "TOP30-BATCH3".
+       DATE-WRITTEN. "2026-12-17".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Constant-product pool (Batch 3, scalus
+      * AmmValidator.scala), Swap arm only. Baked fee
+      * 997/1000, token0 (0xA0*28, T0), token1 (0xA1*28, T1).
+      * Datum Constr 0 [r0, r1, lp]. Redeemer Constr 0
+      * [dir, amountIn, minOut]. Dir 1 takes token0 in.
+      * Dir 0 takes token1 in. Other tags reject.
+      * Floor division. One continuation keeps lp, binds
+      * both reserves, and holds pool NFT name POOL under
+      * this script hash.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-T0-POL PIC X(28) VALUE
+             x"a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0".
+          05 WS-T1-POL PIC X(28) VALUE
+             x"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1".
+          05 WS-T0 PIC X(2) VALUE "T0".
+          05 WS-T1 PIC X(2) VALUE "T1".
+          05 WS-POOL PIC X(4) VALUE "POOL".
+       01 WS-DAT.
+          05 WS-R0 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R1 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LP PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-RED.
+          05 WS-DIR-D USAGE DATA.
+          05 WS-AMT-D USAGE DATA.
+          05 WS-MIN-D USAGE DATA.
+          05 WS-DIR PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MIN PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CALC.
+          05 WS-DX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GOT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NR0 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NR1 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-P PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OLD-P PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-WORK.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN PIC X(28).
+          05 WS-HASH PIC X(28).
+          05 WS-CONT-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-NTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-BODY USAGE DATA.
+          05 WS-FIELDS USAGE DATA.
+          05 WS-EXPECTED USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 AMM-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 AMM-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 AMM-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-AMM.
+           IF AMM-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-field-int"
+              USING AMM-DATUM 0 RETURNING WS-R0
+           CALL "data-constr-field-int"
+              USING AMM-DATUM 1 RETURNING WS-R1
+           CALL "data-constr-field-int"
+              USING AMM-DATUM 2 RETURNING WS-LP
+           EVALUATE MATCHING AMM-REDEEMER
+              WHEN CONSTR 0 (WS-DIR-D, WS-AMT-D, WS-MIN-D)
+                 PERFORM SWAP-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "ONLY THE SWAP ARM IS LIVE"
+           END-EVALUATE
+           ACCEPT.
+      *
+       SWAP-ARM.
+           CALL "data-as-integer" USING WS-DIR-D RETURNING WS-DIR
+           CALL "data-as-integer" USING WS-AMT-D RETURNING WS-AMT
+           CALL "data-as-integer" USING WS-MIN-D RETURNING WS-MIN
+           IF WS-AMT IS NOT GREATER THAN 0
+              REJECT BECAUSE "AMOUNT IN MUST BE POSITIVE"
+           END-IF
+           COMPUTE WS-DX = WS-AMT * 997
+           IF WS-DIR IS EQUAL TO 1
+              COMPUTE WS-DEN = (WS-R0 * 1000) + WS-DX
+              COMPUTE WS-GOT = (WS-R1 * WS-DX) / WS-DEN
+              COMPUTE WS-NR0 = WS-R0 + WS-AMT
+              COMPUTE WS-NR1 = WS-R1 - WS-GOT
+           ELSE
+              IF WS-DIR IS EQUAL TO 0
+                 COMPUTE WS-DEN = (WS-R1 * 1000) + WS-DX
+                 COMPUTE WS-GOT = (WS-R0 * WS-DX) / WS-DEN
+                 COMPUTE WS-NR0 = WS-R0 - WS-GOT
+                 COMPUTE WS-NR1 = WS-R1 + WS-AMT
+              ELSE
+                 REJECT BECAUSE "DIRECTION MUST BE 0 OR 1"
+              END-IF
+           END-IF
+           IF WS-GOT IS LESS THAN WS-MIN
+              REJECT BECAUSE "OUTPUT IS BELOW THE MINIMUM"
+           END-IF
+           COMPUTE WS-NEW-P = WS-NR0 * WS-NR1
+           COMPUTE WS-OLD-P = WS-R0 * WS-R1
+           IF WS-NEW-P IS LESS THAN WS-OLD-P
+              REJECT BECAUSE "CONSTANT PRODUCT BROKEN"
+           END-IF
+           CALL "own-script-hash" RETURNING WS-OWN
+           PERFORM FIND-CONTINUATION
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE CONTINUATION"
+           END-IF
+           MOVE FUNCTION LIST-DATA(WS-NR0, WS-NR1, WS-LP)
+              TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-EXPECTED
+           CALL "data-equals"
+              USING WS-BODY WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "CONTINUATION RESERVES MISMATCH"
+           END-IF
+           CALL "value-of-nth-output-asset"
+              USING WS-CONT-NTH WS-T0-POL WS-T0 RETURNING WS-QTY
+           IF WS-QTY IS NOT EQUAL TO WS-NR0
+              REJECT BECAUSE "TOKEN0 QUANTITY MISMATCH"
+           END-IF
+           CALL "value-of-nth-output-asset"
+              USING WS-CONT-NTH WS-T1-POL WS-T1 RETURNING WS-QTY
+           IF WS-QTY IS NOT EQUAL TO WS-NR1
+              REJECT BECAUSE "TOKEN1 QUANTITY MISMATCH"
+           END-IF
+           CALL "value-of-nth-output-asset"
+              USING WS-CONT-NTH WS-OWN WS-POOL RETURNING WS-QTY
+           IF WS-QTY IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL NFT MUST BE RETAINED"
+           END-IF.
+      *
+       FIND-CONTINUATION.
+           MOVE 0 TO WS-N
+           COMPUTE WS-LEN = LENGTH OF AMM-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING AMM-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                       USING WS-CRED 0 RETURNING WS-HASH
+                   IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWN)
+                       ADD 1 TO WS-N
+                       MOVE WS-IDX TO WS-CONT-IDX
+                       COMPUTE WS-CONT-NTH = WS-IDX - 1
+                       CALL "data-constr-field-data"
+                           USING AMM-OUTPUTS(WS-IDX) 2
+                           RETURNING WS-INLINE
+                       EVALUATE MATCHING WS-INLINE
+                          WHEN CONSTR 2 (WS-BODY)
+                             CONTINUE
+                          WHEN OTHER
+                             REJECT BECAUSE "CONTINUATION DATUM REQUIRED"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-AMM-POOL.

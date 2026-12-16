@@ -1,0 +1,86 @@
+% Timed vault (Batch 3, scalus VaultValidator.scala). SPENDING.
+% Datum Constr 0 [owner, recovery, status, amount, wait, deadline].
+% Status Constr 0 Idle | Constr 1 Pending.
+% Redeemer Constr 0 Deposit | 1 Initiate | 2 Finalize | 3 Cancel.
+% Exactly one input at this script, and its lovelace equals amount.
+% Deposit keeps status, keys, wait and deadline and increases lovelace.
+% Initiate (idle, owner signs) sets deadline to the closed finite
+% validity upper bound plus wait. Finalize (pending) starts strictly
+% after the deadline, pays the owner at least amount, and sends
+% nothing back to this script. Cancel (pending, recovery signs)
+% continues Idle with the same owner, recovery, amount and wait,
+% and output lovelace equal to amount. Cancel may change the deadline.
+% Stake equality and foreign tokens are not re-checked.
+:- module(vault_v3, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data vault_status/0 = [idle -> constr(0), pending -> constr(1)].
+:- data vault_state/6 = [
+     vault_state(bytes, bytes, vault_status, integer, integer, integer) -> constr(0)
+   ].
+:- data vault_action/0 = [
+     deposit -> constr(0),
+     initiate -> constr(1),
+     finalize -> constr(2),
+     cancel -> constr(3)
+   ].
+:- data time_ext/0 = [
+     neg_inf -> constr(0),
+     finite(integer) -> constr(1),
+     pos_inf -> constr(2)
+   ].
+:- data time_closure/0 = [open_b -> constr(0), closed_b -> constr(1)].
+:- data time_bound/2 = [time_bound(time_ext, time_closure) -> constr(0)].
+:- data time_interval/2 = [time_interval(time_bound, time_bound) -> constr(0)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(Raw)))) :-
+    decode_data(Raw, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, Own),
+    own_out_ref(Tx, OwnRef, OwnRefData),
+    count_all(I, (tx_input(Tx, I, In), in_output(In, InOut), out_script_hash(InOut, Own)), 1),
+    tx_input(Tx, _, OwnIn),
+    in_out_ref(OwnIn, OwnRefData),
+    in_output(OwnIn, OwnOut),
+    out_lovelace(OwnOut, InAda),
+    Datum = vault_state(_Owner, _Rec, _St, Amount, _Wait, _Dl),
+    InAda =:= Amount,
+    vault_arm(Tx, Own, Datum, Action, InAda).
+
+vault_arm(Tx, Own, vault_state(Owner, Rec, Status, _Amt, Wait, Dl), deposit, InAda) :-
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, OutAda),
+    OutAda > InAda,
+    out_inline_datum(Cont, Raw),
+    decode_data(Raw, vault_state(Owner, Rec, Status, OutAda, Wait, Dl)).
+
+vault_arm(Tx, Own, vault_state(Owner, Rec, idle, _Amt, Wait, _Dl), initiate, InAda) :-
+    tx_signed_by(Tx, Owner),
+    tx_validity(Tx, Iv),
+    decode_data(Iv, time_interval(_, time_bound(finite(Upper), closed_b))),
+    Next is Upper + Wait,
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, OutAda),
+    OutAda >= InAda,
+    out_inline_datum(Cont, Raw),
+    decode_data(Raw, vault_state(Owner, Rec, pending, OutAda, Wait, Next)).
+
+vault_arm(Tx, Own, vault_state(Owner, _Rec, pending, Amount, _Wait, Dl), finalize, _InAda) :-
+    validity_starts_after(Tx, Dl),
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 0),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Owner), out_lovelace(Out, Ada)), Paid),
+    Paid >= Amount.
+
+vault_arm(Tx, Own, vault_state(Owner, Rec, pending, Amount, Wait, _Dl), cancel, _InAda) :-
+    tx_signed_by(Tx, Rec),
+    count_all(I, (tx_output(Tx, I, O), out_script_hash(O, Own)), 1),
+    tx_output(Tx, _, Cont),
+    out_script_hash(Cont, Own),
+    out_lovelace(Cont, Amount),
+    out_inline_datum(Cont, Raw),
+    decode_data(Raw, vault_state(Owner, Rec, idle, Amount, Wait, _Next)).

@@ -1,0 +1,59 @@
+' USDCx minting policy (Batch 3, scalus UsdcxMintingPolicy.scala).
+' MINTING. Baked pparams policy 0x70*28 and token name P.
+' Redeemer Constr 0 []. The first reference input that holds P
+' must carry inline Constr 0 [logicHash]. A non-inline datum
+' rejects. ScriptCredential(logicHash) must be a withdrawals
+' key. The amount is free. A pubkey credential of the same
+' bytes does not count.
+CONTRACT UsdcxMint
+TARGET Cardano.PlutusV3
+
+CONST PParams AS PolicyId = PolicyId("70707070707070707070707070707070707070707070707070707070")
+CONST PName AS AssetName = AssetName("50")
+
+CHOICE MintOk
+  CASE Unit CONSTR 0
+END CHOICE
+
+TYPE PDatum CONSTR 0
+  Logic AS ByteString
+END TYPE
+
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+VALIDATOR MintUsdcx MINTING CONTEXT Ctx
+  DIM Act AS MintOk = Ctx.Redeemer
+  SELECT CASE Act
+    CASE Unit
+      DIM Found AS Boolean = FALSE
+      DIM Logic AS ByteString = ByteString("")
+      FOR EACH Rin IN Ctx.RefInputs
+        IF (NOT Found) AND (IN_ASSET(Rin, PParams, PName) > 0) THEN
+          Found = TRUE
+          DIM Pd AS PDatum = IN_INLINE_DATUM(Rin, PDatum)
+          Logic = Pd.Logic
+        END IF
+      NEXT Rin
+      REQUIRE Found
+      DIM Hit AS Boolean = FALSE
+      FOR EACH W IN Ctx.Withdrawals
+        DIM Cr AS Cred = W.Credential
+        SELECT CASE Cr
+          CASE ScriptCred(H)
+            IF H = Logic THEN
+              Hit = TRUE
+            END IF
+          CASE ELSE
+            Hit = Hit
+        END SELECT
+      NEXT W
+      REQUIRE Hit
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT
