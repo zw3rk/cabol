@@ -2,18 +2,21 @@ sources	24
 builtin	addInteger
 builtin	bData
 builtin	blake2b_224
+builtin	chooseData
 builtin	constrData
+builtin	dropList
 builtin	equalsByteString
 builtin	equalsData
 builtin	equalsInteger
 builtin	fstPair
 builtin	headList
+builtin	iData
 builtin	ifThenElse
+builtin	lengthOfByteString
 builtin	lessThanEqualsInteger
 builtin	lessThanInteger
+builtin	lookupCoin
 builtin	mkCons
-builtin	mkNilData
-builtin	nullList
 builtin	serialiseData
 builtin	sndPair
 builtin	subtractInteger
@@ -23,6 +26,7 @@ builtin	unConstrData
 builtin	unIData
 builtin	unListData
 builtin	unMapData
+builtin	unValueData
 builtin	verifyEd25519Signature
 term	Apply
 term	Var
@@ -32,3 +36,5 @@ term	Delay
 term	Force
 term	Builtin
 term	Error
+term	Constr
+term	Case

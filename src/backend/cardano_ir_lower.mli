@@ -12,6 +12,7 @@ type data_shape =
   | Record of int * data_shape option list
   | Optional of data_shape
   | Items of int option * data_shape
+  | Cardinality of { minimum : int; maximum : int; is_map : bool; at : Cardano_ir.span }
   | Time_range
 
 type cabol_layout = {

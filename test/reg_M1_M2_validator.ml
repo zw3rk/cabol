@@ -42,6 +42,7 @@ let test_m1_picless_elementary_is_alphanumeric _ =
       optional_item = false;
       declared_type = None;
       occurs_dynamic = false;
+      occurs_depending = None;
       subordinates = [];
     }
   in

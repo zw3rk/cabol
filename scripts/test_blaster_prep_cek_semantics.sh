@@ -48,16 +48,16 @@ done
 [ -r "$FIXTURE_ROOT/PrepCekSymbolicData.lean" ] || fail "missing symbolic-data differential module"
 [ -r "$FIXTURE_ROOT/LegacyDifferential.lean" ] || fail "missing legacy Lean differential module"
 [ -r "$PROFILE_TRANSFORMER" ] || fail "missing production legacy profile transformer"
-[ "$(find "$FIXTURE_ROOT/fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 34 ] ||
-  fail "base semantic gate requires exactly 34 UPLC fixtures"
-[ "$(find "$FIXTURE_ROOT/symbolic_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 5 ] ||
-  fail "symbolic-data semantic gate requires exactly five UPLC fixtures"
+[ "$(find "$FIXTURE_ROOT/fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 51 ] ||
+  fail "base semantic gate requires exactly 51 UPLC fixtures"
+[ "$(find "$FIXTURE_ROOT/symbolic_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 8 ] ||
+  fail "symbolic-data semantic gate requires exactly eight UPLC fixtures"
 [ "$(find "$FIXTURE_ROOT/legacy_fixtures" -maxdepth 1 -name '*.uplc' | wc -l | tr -d ' ')" -eq 6 ] ||
   fail "legacy semantic gate requires exactly six symbolic UPLC fixtures"
-[ "$(grep -Ec '^theorem cell_.*_exec_eq_oracle' "$FIXTURE_ROOT/PrepCekDifferential.lean")" -eq 34 ] ||
-  fail "base semantic gate requires exactly 34 named exec theorems"
-[ "$(grep -Ec '^theorem cell_.*_prop_eq_oracle' "$FIXTURE_ROOT/PrepCekDifferential.lean")" -eq 34 ] ||
-  fail "base semantic gate requires exactly 34 named prop theorems"
+[ "$(grep -Ec '^theorem cell_.*_exec_eq_oracle' "$FIXTURE_ROOT/PrepCekDifferential.lean")" -eq 51 ] ||
+  fail "base semantic gate requires exactly 51 named exec theorems"
+[ "$(grep -Ec '^theorem cell_.*_prop_eq_oracle' "$FIXTURE_ROOT/PrepCekDifferential.lean")" -eq 51 ] ||
+  fail "base semantic gate requires exactly 51 named prop theorems"
 [ "$(grep -Ec '^theorem cell_symbolic_.*_exec_eq_oracle' "$FIXTURE_ROOT/PrepCekSymbolicData.lean")" -eq 7 ] ||
   fail "symbolic-data semantic gate requires exactly seven named exec theorems"
 [ "$(grep -Ec '^theorem cell_symbolic_.*_prop_eq_oracle' "$FIXTURE_ROOT/PrepCekSymbolicData.lean")" -eq 7 ] ||
@@ -138,6 +138,9 @@ cp "$BLASTER_NIX_DEPS/lake-manifest.json" "$project/lake-manifest.json"
   cp "$BLASTER_NIX_DEPS/lean-toolchain" "$project/lean-toolchain"
 cp "$FIXTURE_ROOT/lakefile.lean" "$project/lakefile.lean"
 
+python3 "$SCRIPT_DIR/patch_blaster_match.py" \
+  "$project/vendor/Blaster/Blaster/Optimize/Rewriting/NormalizeMatch.lean"
+
 plutus_core="$project/vendor/PlutusCore"
 prep="$plutus_core/PlutusCore/UPLC/PreProcess.lean"
 [ -r "$prep" ] || fail "pinned upstream PreProcess.lean is missing: $prep"
@@ -193,4 +196,4 @@ for profile in full data-only; do
   )
 done
 
-printf '✓ 34 base, 7 symbolic-data, and 12 legacy-profile prepared-CEK cells match the independent upstream CEK oracle\n'
+printf '✓ 51 base, 7 symbolic-data, and 12 legacy-profile prepared-CEK cells match the independent upstream CEK oracle\n'

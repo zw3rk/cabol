@@ -14531,7 +14531,7 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains lean
     "(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->";
   assert_contains lean
-    "(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->";
+    "(match cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2 | _ => False) ->";
   assert_contains lean
     "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->";
   assert_contains lean
@@ -15050,7 +15050,7 @@ let test_generated_accepts_from_predicates_theorem _ =
   assert_contains lean
     "(match ctx.scriptContextScriptInfo with | .SpendingScript _ _ => True | _ => False) ->";
   assert_contains lean
-    "(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False) ->";
+    "(match cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2 | _ => False) ->";
   assert_contains lean
     "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False) ->";
   assert_contains lean
@@ -16179,6 +16179,8 @@ let test_generated_ctf01_theorem_splits_source_datum _ =
         "artifacts/ctf_01_sell_nft_shared_payment_defect.single-cbor.hex"
   in
   assert_contains lean
+    "cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2";
+  assert_contains lean
     "cases scriptInfo <;>\n    simp at hValidContext3 hValidContext5 hValidContext8 hValidContext11 hValidContext12 hSource1 ⊢\n  rename_i ownTxOutRef ownDatum";
   assert_contains lean
     "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hValidContext11 hValidContext12 hValidContext16 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n    try contradiction";
@@ -16194,8 +16196,10 @@ let test_generated_ctf02_theorem_scopes_range_and_signatory_splits _ =
       ~artifact_hex:
         "artifacts/ctf_02_vesting_defect.single-cbor.hex"
   in
-  assert_contains lean "try cases txInfoValidRange";
-  assert_contains lean "try cases rangeUpperEnd";
+  assert_contains lean
+    "cabolSpendingDatum ctx with | some (Data.Constr 0 fields) => fields.length = 2";
+  assert_not_contains lean "try cases txInfoValidRange";
+  assert_not_contains lean "try cases rangeUpperEnd";
   assert_not_contains lean "hSource2 hSource3 hValidContext25";
   assert_not_contains lean "hSource1 hValidContext22";
   assert_not_contains lean "at hSource2 hSource3 ⊢";
@@ -16203,8 +16207,11 @@ let test_generated_ctf02_theorem_scopes_range_and_signatory_splits _ =
   assert_contains lean
     "try simp [cabolValidityRangeStartBefore, cabolValidityRangeEndAfter, cabolFiniteLowerBoundStartFromData, cabolFiniteUpperBoundEndFromData] at hSource2 hSource3";
   assert_occurs_before lean
-    "try cases rangeUpperEnd"
-    "try simp [cabolValidityRangeStartBefore, cabolValidityRangeEndAfter, cabolFiniteLowerBoundStartFromData, cabolFiniteUpperBoundEndFromData] at hSource2 hSource3";
+    "cabolFiniteUpperBoundEndFromData] at hSource2 hSource3"
+    "try split at hSource2 <;> try contradiction";
+  assert_occurs_before lean
+    "try split at hSource2 <;> try contradiction"
+    "try split at hSource3 <;> try contradiction";
   assert_contains lean
     "try rcases txInfoSignatories with _ | ⟨sig0, sigRest0⟩";
   assert_contains lean
@@ -16307,7 +16314,7 @@ let test_generated_ctf07_theorem_destructures_records_in_all_goals _ =
   assert_contains lean
     "all_goals\n    cases inputRest <;>\n    simp at hValidContext8 hValidContext9 hSource2 hSource3Eq hSource4 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i inputData2 inputRest2\n        all_goals\n          cases inputRest2 <;>\n          simp at hValidContext8 hValidContext9 hSource2 hSource3Eq hSource4 ⊢\n          try contradiction\n      )";
   assert_contains lean
-    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext10 hValidContext11 hValidContext20 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
+    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext10 hValidContext11 hValidContext21 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
   assert_contains lean
     "all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩";
   assert_contains lean
@@ -16396,10 +16403,10 @@ let test_generated_bank00_theorem_projects_indexed_output_slots _ =
   assert_contains lean
     "CURRENT-REDEEMER DATA-FIELD 4 IS GREATER THAN 0";
   assert_contains lean
-    "have hValidContext18 :\n      cabolValidOutputs ctx :=";
+    "have hValidContext19 :\n      cabolValidOutputs ctx :=";
   (* No derived valid-context fact is cleared. *)
   assert_no_clear_of lean "hValidContext11";
-  assert_no_clear_of lean "hValidContext18";
+  assert_no_clear_of lean "hValidContext19";
   assert_contains lean
     "cases txInfoOutputs <;>";
   assert_contains lean
@@ -16464,18 +16471,18 @@ let test_generated_bank04_theorem_splits_typed_redeemer_helpers _ =
   assert_contains lean
     "try have hSource8IndexedDatumField := hSource8.right";
   assert_contains lean
-    "cases redeemer\n  all_goals";
+    "rfl⟩ := hRecord redeemer hValidContext7";
   assert_contains lean
     "cabolData_attacker_address_of_bank_redeemer";
   assert_contains lean
     "cabolInteger_function_add_integer_forged_account_balance_of_bank_redeemer__function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer__";
   assert_contains lean
-    "try rename_i redeemerField_4 redeemerFieldRest4";
-  assert_contains lean "try cases redeemerField_4 <;>";
+    "redeemerField_3, redeemerField_4, rfl⟩ := hRecord redeemer hValidContext7";
+  assert_contains lean "cases redeemerField_4 <;> simp [cabolRedeemerIntegerPathField, cabolRedeemerBytesPathField, cabolRedeemerPathField, cabolDataPathField] at hValidContext4";
   assert_contains lean
     "all_goals\n    unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)";
   assert_occurs_before lean
-    "cases redeemer\n  all_goals"
+    "rfl⟩ := hRecord redeemer hValidContext7"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    try dsimp"
@@ -16492,6 +16499,18 @@ let test_generated_bank01_theorem_projects_indexed_input_slots _ =
       ~artifact_hex:
         "artifacts/bank_01_deposit_owner_takeover_defect.single-cbor.hex"
   in
+  assert_contains lean
+    "ctx.scriptContextRedeemer with | Data.Constr 0 fields => fields.length = 6";
+  assert_occurs_before lean
+    "try have hSource5IndexedDatumField := hSource5.right"
+    "try simp only [cabolDataPathField, cabolData_account_balance_before_of_bank_redeemer";
+  assert_occurs_before lean
+    "try simp only [cabolDataPathField, cabolData_account_balance_before_of_bank_redeemer"
+    "rfl⟩ := hRecord redeemer hValidContext8";
+  assert_occurs_before lean
+    "rfl⟩ := hRecord redeemer hValidContext8"
+    "cases redeemerField_2 <;> simp";
+  assert_not_contains lean "cases redeemer\n  all_goals";
   assert_contains lean
     "INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO VICTIM-OWNER-DATA OF BANK-REDEEMER";
   assert_contains lean
@@ -19117,6 +19136,54 @@ let test_generated_manifest_records_recursive_preparation_profile _ =
     "recursive profile should report builtin occurrences"
     (json_int_member "uplcBuiltinCount" proof_preparation > 0)
 
+let test_profile_detects_structural_recursion _ =
+  let profile text =
+    Cabol_blaster.Blaster_gen.proof_preparation_profile_of_uplc_text text
+  in
+  (* Alpha-renamed Z: every binder renamed, builtins present. *)
+  let renamed =
+    profile
+      {|(program 1.1.0
+[[(lam a [g (lam b [a a b])]) (lam a [g (lam b [a a b])])]
+ [(builtin nullList) [(builtin headList) [(builtin tailList) ys]]]])|}
+  in
+  assert_bool "alpha-renamed Z is recursive" renamed.recursive_uplc;
+  assert_bool "alpha-renamed Z list walker" renamed.recursive_list_walker;
+  (* Old Z/Y form without eta expansion: [a a]. *)
+  let old_z =
+    profile
+      {|(program 1.1.0 [(lam a [g [a a]]) (builtin nullList)])|}
+  in
+  assert_bool "old Z [a a] is recursive" old_z.recursive_uplc;
+  assert_bool "old Z without all walker builtins" (not old_z.recursive_list_walker);
+  (* Recursion packed into a Case scrutinee/constr arg and branches. *)
+  let packed =
+    profile
+      {|(program 1.1.0
+(case (constr 0 [(lam q [r (lam s [q q s])]) (builtin headList)])
+  (lam w [(builtin nullList) w])
+  (lam w [(builtin tailList) w])))|}
+  in
+  assert_bool "recursion packed in case/constr is recursive" packed.recursive_uplc;
+  assert_bool "packed case list walker" packed.recursive_list_walker;
+  let call = profile {|(lam go (case (constr 0 go (con integer 5) x) go))|} in
+  assert_bool "packed self argument" call.recursive_uplc;
+  (* String literals and comments are not terms. *)
+  let literal =
+    profile
+      {|-- [(lam x [f (lam v [x x v])])]
+(program 1.1.0 (con string "[(lam x [f (lam v [x x v])])] builtin nullList"))|}
+  in
+  assert_bool "literal/comment recursion rejected" (not literal.recursive_uplc);
+  assert_bool "literal/comment walker rejected"
+    (not literal.recursive_list_walker);
+  (* Distinct variables / ordinary application are not self-application. *)
+  let plain =
+    profile {|(program 1.1.0 (lam x (lam v [x y v])))|}
+  in
+  assert_bool "distinct-variable application rejected"
+    (not plain.recursive_uplc)
+
 let test_generated_readme_records_runbook _ =
   let program = parse (base_contract true_theorem) in
   let readme =
@@ -19400,7 +19467,7 @@ let test_generated_bounded_script_hash_counts _ =
   assert_contains lean
     "cabolHasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved";
   assert_contains lean
-    "(match ctx.scriptContextTxInfo.txInfoInputs with | [] => True | _ :: inputBoundRest2 =>";
+    "(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | _ :: inputBoundRest2 =>";
   assert_contains lean
     "(match inputBoundRest1 with | [] => True | _ :: _ => False)";
   assert_contains lean
@@ -19412,7 +19479,7 @@ let test_generated_bounded_script_hash_counts _ =
   assert_contains lean
     "cabolHasScriptAddress cabolScriptHash_pool_script outputData1";
   assert_contains lean
-    "(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | _ :: outputBoundRest3 =>";
+    "(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | _ :: outputBoundRest3 =>";
   assert_contains lean
     "(match outputBoundRest1 with | [] => True | _ :: _ => False)";
   assert_not_contains lean
@@ -24238,6 +24305,8 @@ let suite =
       test_generated_manifest_records_custom_prep_fuel_and_solver_timeout;
     "generated_manifest_records_recursive_preparation_profile" >::
       test_generated_manifest_records_recursive_preparation_profile;
+    "profile_detects_structural_recursion" >::
+      test_profile_detects_structural_recursion;
     "generated_readme_records_runbook" >::
       test_generated_readme_records_runbook;
     "generated_readme_warns_for_recursive_list_walker" >::

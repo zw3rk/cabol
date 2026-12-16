@@ -274,47 +274,14 @@ let ordinary_artifacts () =
      Cabol_blaster.Blaster_gen.readme_source
        ~program ~uplc_file ~flat_file ~cbor_file:artifact_hex) ]
 
-(* Golden MD5 digests of the pre-D3 (base 5ea0ee6da) output for
-   [ordinary_artifacts]. Captured at the base revision before the D3
-   change; these pins make the ordinary-name byte-identity contract
-   explicit and enforce it from now on. *)
+(* Ordinary Lean names are unchanged. The source and obligation pins
+   include the physical signer cardinality; Spec includes the shared
+   inclusive interval helpers. Keep the other four pins unchanged. *)
 let pinned_ordinary_digests =
-  [ ("lean_source", "3d3e28bb7246042904d4faa79e748261");
-    (* lean_source pin updated at gate r90 for two reviewed generator
-       changes: lane 81 (6b5a50337) replaced the datum-spine
-       `try cases X <;> ... try rename_i` with constructor-exact
-       `cases X with | Constr .. | Map .. | List .. | I .. | B ..` and
-       `| nil | cons` arms; lane 93 (ace6c8179) made the theorem tail
-       tolerate dsimp (`try dsimp`, a split `all_goals`, three comment
-       lines). The 9c1331932 generator over the same fixture still
-       reproduces all seven old pins; the lean_source diff is exactly
-       those two changes and the other six artifacts are unchanged.
-       Earlier: lean_source pin updated after Wave-H pass-3 (commit 5da5f524c8):
-       the Theorems header's reviewed perf fix raised set_option
-       maxHeartbeats 40000000 -> 80000000 (D2b Option-totalling made
-       the generated matches heavier; bank-11/12/13 hit the 40M whnf
-       cap). Compiler-only emission check confirmed the old pinned
-       emission and the current one differ in exactly that one line.
-       All other pins unchanged. *)
+  [ ("lean_source", "d5940b89b807ed535d602e83b1034161");
     ("manifest", "f30c5f08e8deb460c84a240f06194d42");
-    ("spec", "c7e16826d6fe8452998eadf3fa4e79d7");
-    (* spec pin updated after WO-D2b and again after WO-D-INT: the Spec
-       prelude's audited partial ops are Option-totalled (no silent
-       defaults; WO-D2b, commit 516aab5aa, pin repaired by 877bac80a), and
-       WO-D-INT's Muse-G3 P2-1 fix makes cabolDataListTail's empty-list arm
-       fail like the CEK `tailList []` failure (`Data.List (_ :: tail)`),
-       so any Spec embedding the prelude changes bytes; reviewed reasons =
-       D2b's census-scoped, supervisor-ACCEPTed semantic fix and P2-1's
-       CEK-matching tail failure fix. All other pins unchanged. *)
-    ("obligations", "03e0a1b979a91575336af0574986c6a1");
-    (* prepared pin updated after Wave-H pass-3 (commit 5da5f524c8):
-       the Prepared header's reviewed perf fix raised set_option
-       maxHeartbeats 40000000 -> 80000000 (D2b Option-totalling made
-       the generated matches heavier; bank-11/12/13 hit the 40M whnf
-       cap). Compiler-only emission check confirmed the old pinned
-       emission and the current one differ in exactly that one line
-       (reverting it reproduces the old pin ecd8130c8330e772c3751f645fdaf80c
-       exactly). All other pins unchanged. *)
+    ("spec", "b96a2831bc0a79ddbb6c3f033a4db57e");
+    ("obligations", "c458b11888b85bcd483e1923c36b3559");
     ("prepared", "27b996c2372a289d5df2157f057a9723");
     ("diagnostics", "b42a447338132bfeac5fbab15758bbd5");
     ("readme", "7ceba0592c5e8a4499cab262fec00cdd") ]

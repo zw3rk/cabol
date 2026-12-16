@@ -186,8 +186,8 @@ let test_r1_warns_default _ =
       assert_bool "exact located sentence"
         (ends_with (List.hd warns)
            (":12:8: warning: [CBL-W87] " ^ warning_sentence));
-      assert_bool "artifact is the constant R1 form"
-        (contains_sub bytes "(lam ctx_0 (con unit ()))"))
+      assert_equal ~msg:"artifact is the constant R1 form"
+        "(program 1.1.0 (lam cir_ctx_0\n  (con unit ())))" (String.trim bytes))
 
 let test_r1_warns_all_levels _ =
   let src = write_temp_source r1_source in
@@ -202,7 +202,12 @@ let test_r1_warns_all_levels _ =
           assert_equal ~msg:("exit 0: " ^ label) 0 code;
           assert_equal ~msg:("one warning: " ^ label) 1
             (List.length (warning_lines err));
-          assert_equal ~msg:("artifact unchanged: " ^ label) base_bytes bytes)
+          (* The unoptimized IR retains the strict unit binding. *)
+          if args = ["-O"; "0"] then
+            assert_equal ~msg:"unoptimized unit binding"
+              "(program 1.1.0 (lam cir_ctx_0\n  [(lam cir_u_2_1\n    (con unit ()))\n    (con unit ())]))"
+              (String.trim bytes)
+          else assert_equal ~msg:("artifact unchanged: " ^ label) base_bytes bytes)
         [ [ "-O"; "0" ]; [ "-O"; "1" ]; [ "-O"; "2" ]; [ "-O"; "3" ]; [ "-O1" ] ])
 
 let test_reject_stays_silent _ =

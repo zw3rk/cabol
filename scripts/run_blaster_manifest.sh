@@ -894,6 +894,30 @@ PY
   echo -e "${YELLOW}enabled #prep_uplc checkpointing:${NC} $prep (chunk=$chunk)" >&2
 }
 
+# The pinned named-variable evaluator predates PV11. The Nix package
+# includes the same backport. Check the entire patch on reused sources.
+patch_pv11() {
+  local workspace=$1 pkg="$1/.lake/packages/PlutusCore"
+  local patch="$REPO_ROOT/scripts/blaster_pv11.patch"
+  if truthy "$dry_run"; then return 0; fi
+  if [ -d "$workspace/vendor/PlutusCore" ]; then pkg="$workspace/vendor/PlutusCore"; fi
+  # Synthetic runner tests may have no Lean sources.
+  if [ ! -f "$pkg/PlutusCore/UPLC/FlatEncoding/Basic.lean" ]; then return 0; fi
+  apply_pv11_patch "$pkg" "$patch" || return 1
+  apply_pv11_patch "$(dirname "$pkg")/CardanoLedgerApi" "$REPO_ROOT/scripts/blaster_txout_pv11.patch"
+}
+
+apply_pv11_patch() {
+  local pkg=$1 patch=$2
+  (
+    cd "$pkg" || exit 1
+    export GIT_CEILING_DIRECTORIES="$(dirname "$PWD")"
+    if git apply --reverse --check "$patch" 2>/dev/null; then exit 0; fi
+    git apply "$patch" || exit 1
+    git apply --reverse --check "$patch"
+  )
+}
+
 patch_prep_cek() {
   local workspace=$1
   local pkg="$workspace/.lake/packages/PlutusCore"
@@ -922,12 +946,12 @@ patch_prep_cek() {
     echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK already present:${NC} $prep" >&2
     return 0
   fi
-  if ! ( cd "$pkg" && git apply --unidiff-zero --check "$patch" ); then
+  if ! ( cd "$pkg" && GIT_CEILING_DIRECTORIES="$workspace" git apply --unidiff-zero --check "$patch" ); then
     echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK; patch did not apply cleanly:${NC} $prep" >&2
     echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
     return 1
   fi
-  ( cd "$pkg" && git apply --unidiff-zero "$patch" )
+  ( cd "$pkg" && GIT_CEILING_DIRECTORIES="$workspace" git apply --unidiff-zero "$patch" )
 
   echo -e "${YELLOW}enabled #prep_uplc specialized CEK preparation:${NC} $prep" >&2
 }
@@ -1089,8 +1113,10 @@ replace_once(
     "partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do\n"
     "  logInfo s!\"[cabol-prep-cek] specialized fuel={totalFuel}\"\n"
     "  logInfo s!\"[cabol-prep-cek-trace] building initial state fuel={totalFuel}\"\n"
+    "  let start ← IO.monoMsNow\n"
     "  let initial ← cabolMkInitialCekStateSpecialized stx plutusScript\n"
-    "  logInfo s!\"[cabol-prep-cek-trace] initial head={cabolExprHead? initial} depth={initial.approxDepth.toNat}\"\n"
+    "  let built ← IO.monoMsNow\n"
+    "  logInfo s!\"[cabol-prep-cek-trace] init_ms={built - start} initial head={cabolExprHead? initial} depth={initial.approxDepth.toNat}\"\n"
     "  let result ← do\n"
     "    let t ← inferType initial\n"
     "    match t with\n"
@@ -1105,7 +1131,15 @@ replace_once(
     "        let result ← cabolRunCek totalFuel initial\n"
     "        logInfo s!\"[cabol-prep-cek-trace] finished run head={cabolExprHead? result} depth={result.approxDepth.toNat}\"\n"
     "        return result\n"
+    "  logInfo s!\"[cabol-prep-cek-trace] run_ms={(← IO.monoMsNow) - built}\"\n"
     "  return result\n",
+)
+
+# Report only reference continuations that could not be specialized.
+replace_once(
+    "  return .done (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) step (mkNatLit remaining))",
+    '  logInfo s!"[cabol-prep-cek-trace] residual={cabolExprHead? step} remaining={remaining} depth={step.approxDepth.toNat}"\n'
+    "  return .done (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) step (mkNatLit remaining))",
 )
 
 path.write_text(text, encoding="utf-8")
@@ -1552,6 +1586,9 @@ patch_proof_fastpath() {
       return 1
     fi
   done
+
+  # Also repair existing proof workspaces before the warm-cache check.
+  "$PYTHON3" "$SCRIPT_DIR/patch_blaster_match.py" "$normalize_match" || return 1
 
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" && \
@@ -9537,10 +9574,29 @@ ws_unlock() {
   release_ws_lock
 }
 
+# Project-local proofs must retain their own dependency trees. Seed a fresh
+# project from the pinned, offline Nix closure when available. The path
+# manifest, lakefile and every patched source are sealed by the same runner.
+seed_local_dependencies() {
+  local deps="${BLASTER_NIX_DEPS:-}"
+  if truthy "$dry_run" || [ -z "$deps" ] || [ -e .lake/packages ]; then
+    return 0
+  fi
+  [ -d "$deps/vendor/PlutusCore" ] || { echo "Missing Nix PlutusCore" >&2; return 1; }
+  mkdir -p .lake
+  cp -R "$deps/vendor" .lake/packages
+  chmod -R u+w .lake/packages
+  sed 's|vendor/|.lake/packages/|g; s|«DepsProbe»|«CabolBlaster»|g' \
+    "$deps/lakefile.lean" > lakefile.lean
+  sed 's|vendor/|.lake/packages/|g' "$deps/lake-manifest.json" > lake-manifest.json
+}
+
 build_in_project() {
   ( cd "$project_dir"
+    seed_local_dependencies
     patch_lake_tstack "$project_dir"
     run_lake "update" "${LAKE_CMD[@]}" update
+    patch_pv11 "$project_dir" || exit 1
     patch_optimize_product "$project_dir"
     patch_residual_bridges "$project_dir"
     patch_prep_trace "$project_dir"
@@ -9572,12 +9628,16 @@ build_in_shared_workspace() {
   local sha
   local patch_bundle
   patch_bundle=$( {
+    cat "$SCRIPT_DIR/blaster_pv11.patch"
+    cat "$SCRIPT_DIR/blaster_txout_pv11.patch"
+    cat "$SCRIPT_DIR/blaster_prep_cek.patch"
+    cat "$SCRIPT_DIR/patch_blaster_match.py"
     cat "$SCRIPT_DIR/patch_blaster_optimize_product.py" 2>/dev/null
     cat "$SCRIPT_DIR/patch_blaster_residual_bridges.py" 2>/dev/null
     cat "$SCRIPT_DIR/patch_blaster_reduction_core.py" 2>/dev/null
     cat "$SCRIPT_DIR/patch_blaster_residual_eq_lemmas.py" 2>/dev/null
     cat "$SCRIPT_DIR/patch_blaster_cek_step_lemmas.py" 2>/dev/null
-    printf 'manifest-runner-v1\n'
+    printf 'manifest-runner-v2\n'
   } | sha256_16 )
   sha=$( { cat "$project_dir/lakefile.lean";
            cat "$project_dir/lean-toolchain" 2>/dev/null;
@@ -9638,6 +9698,7 @@ NIXLAKE
       run_lake "update" "${LAKE_CMD[@]}" update || exit $?
       : > .deps-resolved
     fi
+    patch_pv11 "$ws" || exit 1
     patch_optimize_product "$ws"
     patch_residual_bridges "$ws"
     patch_prep_trace "$ws"

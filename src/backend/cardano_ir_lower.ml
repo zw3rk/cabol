@@ -6838,6 +6838,7 @@ type data_shape =
   | Record of int * data_shape option list
   | Optional of data_shape
   | Items of int option * data_shape
+  | Cardinality of { minimum : int; maximum : int; is_map : bool; at : Cardano_ir.span }
   | Time_range
 
 type cabol_layout = {
@@ -6852,6 +6853,21 @@ type cabol_layout = {
 let rec check_shape cx sp shape value next =
   let msg = "cir: invalid LINKAGE field" in
   match shape with
+  | Cardinality {minimum; maximum; is_map; at = sp} ->
+      (* Check the spine only. DropList stops at the end and never decodes
+         a head. In particular an overlong input cannot force an unbounded
+         traversal before failing, even when the procedure reads the count. *)
+      let unwrap = if is_map then C.PUnMapData else C.PUnListData in
+      bind_prim cx sp unwrap [B.var sp value] (fresh cx "table") (fun xs ->
+        let drop n use =
+          if n = 0 then use xs else
+          bind_prim cx sp C.PDropList [B.int sp n; B.var sp xs]
+            (fresh cx "suffix") use in
+        let upper () = drop maximum (fun rest -> require_empty cx sp rest msg next) in
+        if minimum = 0 then upper ()
+        else drop (minimum - 1) (fun rest ->
+          bind_prim cx sp C.PNullList [B.var sp rest] (fresh cx "short")
+            (fun short -> B.if_ sp (B.var sp short) (cerr cx sp msg) (upper ()))))
   | Scalar ty ->
       let k = fresh cx "checked" in
       B.letcont sp k [fresh cx "decoded"] next (decode_as cx sp ty value k)
@@ -7085,8 +7101,13 @@ let with_preamble ?cabol_checks ?cabol_layout ~context_free cx sp nd nd_all body
   let t = ref body in
   let wrap f = t := f !t in
   if not context_free then begin
-  if check_declared then
-    Option.iter (fun plan -> wrap (check_layout cx sp nd plan)) layout;
+  (* OCCURS is a language constraint, including in lenient mode. *)
+  Option.iter (fun plan ->
+    if check_declared then wrap (check_layout cx sp nd plan)
+    else List.iter (function
+      | index, (Cardinality _ as shape) ->
+          wrap (check_shape cx sp shape (tx_field_var index))
+      | _ -> ()) (List.rev plan.tx_fields)) layout;
   (match cabol_checks, cx.prog.IR.purpose with
   | Some policy, Some purpose -> wrap (cabol_scriptinfo cx sp policy nd purpose layout)
   | Some policy, None ->

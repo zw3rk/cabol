@@ -48,12 +48,13 @@ REFERENCE-SCRIPT-CONTROL.
         SCRIPT-HASH "abababababababababababababababababababababababababababab".
 DATA DIVISION.
 WORKING-STORAGE SECTION.
+77 WS-SIZE PIC 9.
 77 WS-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
 77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
 LINKAGE SECTION.
 01 SCRIPT-CONTEXT.
 05 SPEND-TRANSACTION.
-   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 0 TO 2 TIMES DEPENDING ON WS-SIZE.
    10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
    10 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
 05 SPEND-REDEEMER.
@@ -223,11 +224,12 @@ CONFIGURATION SECTION.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
+77 WS-SIZE PIC 9.
 77 EXPECTED-SIGNER PIC X(56).
 LINKAGE SECTION.
 01 SCRIPT-CONTEXT.
 05 SPEND-TRANSACTION.
-   10 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 2 TIMES.
+   10 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 0 TO 2 TIMES DEPENDING ON WS-SIZE.
       15 SCR-SIGNATORY-PKH PIC X(56).
 05 SPEND-REDEEMER.
    10 FILLER PIC X(1).
@@ -255,6 +257,7 @@ def cases():
     yield "signature", SIGNATURE, [
         ("first", signed_by([POL]), True),
         ("last", signed_by([OPOL, POL]), True),
+        ("match-before-overflow", signed_by([POL, OPOL, b"r" * 28]), False),
         ("past-limit", signed_by([OPOL, b"r" * 28, POL]), False),
         ("missing", signed_by([]), False),
     ], "last"
@@ -262,7 +265,7 @@ def cases():
         ("first-output", spending(outputs=[script_output()]), True),
         ("second-output-max", spending(outputs=[other_output(), script_output()]), True),
         ("third-output", spending(outputs=[other_output(), other_output(), script_output()]), False),
-        ("ignore-third-output", spending(outputs=[script_output(), other_output(), script_output()]), True),
+        ("reject-third-output", spending(outputs=[script_output(), other_output(), script_output()]), False),
         ("third-policy", spending(outputs=[tx_out(script_addr(), ada_plus(
             [(OPOL, [(TOK, 9)]), (POL, [(TOK, 1)])]))]), False),
         ("second-token", spending(outputs=[tx_out(script_addr(), ada_plus(

@@ -188,37 +188,33 @@ let transparent_singleton_txout_value_validity_guards ~program purpose =
       input_guards @ output_guards
   | Minting | Certifying | Rewarding | Voting | Proposing -> []
 
-let theorem_list_length_at_most_guard ~tail_prefix list_expr limit =
-  let rec loop remaining expr =
-    if remaining <= 0 then
-      Printf.sprintf "(match %s with | [] => True | _ :: _ => False)"
-        expr
-    else
-      let tail = Printf.sprintf "%s%d" tail_prefix remaining in
-      Printf.sprintf
-        "(match %s with | [] => True | _ :: %s => %s)"
-        expr
-        tail
-        (loop (remaining - 1) tail)
-  in
-  loop limit list_expr
-
+(* Match the compiler's physical table domain even without a request for
+   additional ledger validity assumptions. Keep the small spine visible to
+   structural projection tactics. Large tables use a compact length guard. *)
 let theorem_context_bound_guards program =
-  let guard tail_prefix list_expr = function
-    | Some limit ->
-        Some
-          (theorem_list_length_at_most_guard ~tail_prefix list_expr
-             limit)
-    | None -> None
+  let guard (t : Cabol_common.Linkage_role.ledger_table) =
+    let prefix, field = match t.field with
+      | 0 -> "input", "Inputs" | 1 -> "referenceInput", "ReferenceInputs"
+      | 2 -> "output", "Outputs" | 4 -> "mint", "Mint"
+      | 5 -> "cert", "TxCerts" | 6 -> "withdrawal", "Wdrl"
+      | 8 -> "signer", "Signatories" | 9 -> "redeemer", "Redeemers"
+      | 10 -> "datum", "Data" | 12 -> "voter", "Votes"
+      | 13 -> "proposal", "ProposalProcedures"
+      | _ -> invalid_arg "non-collection TxInfo field" in
+    let xs = "ctx.scriptContextTxInfo.txInfo" ^ field in
+    let rec loop n expr =
+      if n = t.maximum then
+        Printf.sprintf "(match %s with | [] => True | _ :: _ => False)" expr
+      else
+        let tail = Printf.sprintf "%sBoundRest%d" prefix (t.maximum - n) in
+        Printf.sprintf "(match %s with | [] => %s | _ :: %s => %s)"
+          expr (if n >= t.minimum then "True" else "False") tail (loop (n+1) tail)
+    in
+    if t.maximum <= 32 then loop 0 xs
+    else Printf.sprintf "(%d ≤ %s.length ∧ %s.length ≤ %d)"
+      t.minimum xs xs t.maximum
   in
-  [ guard "inputBoundRest" "ctx.scriptContextTxInfo.txInfoInputs"
-      (inputs_occurs_bound program);
-    guard "referenceInputBoundRest"
-      "ctx.scriptContextTxInfo.txInfoReferenceInputs"
-      (reference_inputs_occurs_bound program);
-    guard "outputBoundRest" "ctx.scriptContextTxInfo.txInfoOutputs"
-      (outputs_occurs_bound program) ]
-  |> List.filter_map (fun bound -> bound)
+  List.map guard (Cabol_common.Linkage_role.ledger_tables program)
 
 let theorem_field_guard_expr field =
   let accessor =
@@ -240,14 +236,21 @@ let proper_prefixes = function
       in
       go [] [] path
 
-let theorem_constructor_guard_expr source path =
+let theorem_constructor_guard_expr ~program source path =
+  let root role value pattern =
+    let fields, guard =
+      match linkage_record_arity program role with
+      | None -> "_", "True"
+      | Some width -> "fields", Printf.sprintf "fields.length = %d" width
+    in
+    Some (Printf.sprintf "(match %s with | %s => %s | _ => False)"
+            value (Printf.sprintf pattern fields) guard)
+  in
   match source, path with
   | SourceDatum, [] ->
-      Some
-        "(match cabolSpendingDatum ctx with | some (Data.Constr 0 _) => True | _ => False)"
+      root `Datum "cabolSpendingDatum ctx" "some (Data.Constr 0 %s)"
   | SourceRedeemer, [] ->
-      Some
-        "(match ctx.scriptContextRedeemer with | Data.Constr 0 _ => True | _ => False)"
+      root `Redeemer "ctx.scriptContextRedeemer" "Data.Constr 0 %s"
   | (SourceDatum | SourceRedeemer), _ ->
       Some
         (Printf.sprintf
@@ -262,17 +265,17 @@ let theorem_constructor_guard_expr source path =
     | SourceCurrentVoter), _ ->
       None
 
-let theorem_constructor_guard_exprs field =
+let theorem_constructor_guard_exprs ~program field =
   proper_prefixes field.theorem_field_path
   |> List.filter_map
-       (theorem_constructor_guard_expr field.theorem_field_source)
+       (theorem_constructor_guard_expr ~program field.theorem_field_source)
 
 let theorem_linkage_root_guard_exprs program =
   theorem_fields program
   |> List.filter_map (fun field ->
        match field.theorem_field_source with
        | SourceDatum | SourceRedeemer ->
-           theorem_constructor_guard_expr field.theorem_field_source []
+           theorem_constructor_guard_expr ~program field.theorem_field_source []
        | SourceCurrentCertificate
        | SourceReferenceInput _
        | SourceCurrentProposalAction
@@ -351,6 +354,7 @@ let valid_context_guards ~program theorem =
   in
   if not theorem.assume_valid_context then
     (purpose_guards
+     @ theorem_context_bound_guards program
      @ theorem_partial_op_precondition_guards ~program theorem)
     |> List.sort_uniq String.compare
   else
@@ -377,7 +381,7 @@ let valid_context_guards ~program theorem =
       @
       (referenced_fields_for_theorem ~program theorem
        |> List.concat_map (fun field ->
-            theorem_constructor_guard_exprs field
+            theorem_constructor_guard_exprs ~program field
             @ [theorem_field_guard_expr field]))
       @ transparent_singleton_txout_value_validity_guards ~program purpose
     in
@@ -1019,6 +1023,22 @@ let theorem_minting_script_info_split_lines ~program ~applied_name theorem =
             fact_names
   in
   script_info_split ^ input_split ^ output_split
+
+(* At indexed inputs, projections from different records share redeemer
+   fields. Eliminate the exact LINKAGE spine once, before branching on any
+   transaction data. Keep the shape proof local to the generated theorem. *)
+let exact_redeemer_shape width =
+  let fields = List.init width (Printf.sprintf "redeemerField_%d") in
+  let names = String.concat ", " fields in
+  let pattern =
+    List.fold_right
+      (fun field tail -> Printf.sprintf "_ | ⟨%s, %s⟩" field tail)
+      fields "rest"
+  in
+  Printf.sprintf
+    "  have hRecord : ∀ d : Data, (match d with | Data.Constr 0 fs => fs.length = %d | _ => False) →\n      ∃ %s : Data, d = Data.Constr 0 [%s] := by\n    intro d h\n    split at h <;> try contradiction\n    rename_i fields\n    rcases fields with %s <;> simp at h\n    subst rest\n    exact ⟨%srfl⟩\n"
+    width (String.concat " " fields) names pattern
+    (String.concat "" (List.map (fun _ -> "_, ") fields))
 
 let theorem_structural_split_lines ~program ~applied_name theorem =
   match theorem_purpose program theorem with
@@ -2072,8 +2092,8 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
           ^ field_list_split 0 "spendingDatumFields"
           ^ type_splits
       in
-      (* Validity-range nested Constr spine when theorem mentions range
-         bounds (ctf-02). Matches cabolFinite{Lower,Upper}Bound*FromData. *)
+      (* Split the range decoders in the projected source facts. Splitting
+         every Data constructor first also expands all impossible shapes. *)
       let validity_range_split =
         let range_source_facts =
           source_fact_names (fun hypothesis ->
@@ -2113,29 +2133,12 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                else [])
             |> String.concat ", "
           in
-          let cases value names =
-            Printf.sprintf
-              "  all_goals\n    try cases %s\n    try contradiction\n%s"
-              value
-              names
-          in
-          Printf.sprintf
-            "%s%s%s%s%s%s%s%s%s%s%s%s%s  all_goals\n    try simp [%s] at %s\n"
-            (cases "txInfoValidRange" "    try rename_i rangeTag rangeFields\n")
-            (cases "rangeFields" "    try rename_i rangeLower rangeFieldRest\n")
-            (cases "rangeFieldRest" "    try rename_i rangeUpper rangeFieldRest1\n")
-            (cases "rangeLower" "    try rename_i rangeLowerTag rangeLowerFields\n")
-            (cases "rangeLowerFields" "    try rename_i rangeLowerExt rangeLowerRest\n")
-            (cases "rangeLowerExt" "    try rename_i rangeLowerExtTag rangeLowerExtFields\n")
-            (cases "rangeLowerExtFields" "    try rename_i rangeLowerStart rangeLowerExtRest\n")
-            (cases "rangeLowerStart" "")
-            (cases "rangeUpper" "    try rename_i rangeUpperTag rangeUpperFields\n")
-            (cases "rangeUpperFields" "    try rename_i rangeUpperExt rangeUpperRest\n")
-            (cases "rangeUpperExt" "    try rename_i rangeUpperExtTag rangeUpperExtFields\n")
-            (cases "rangeUpperExtFields" "    try rename_i rangeUpperEnd rangeUpperExtRest\n")
-            (cases "rangeUpperEnd" "")
-            simp_defs
-            fact_names
+          Printf.sprintf "  all_goals\n    try simp [%s] at %s\n" simp_defs fact_names
+          ^ String.concat ""
+              (List.map
+                 (Printf.sprintf
+                    "  all_goals\n    try split at %s <;> try contradiction\n")
+                 range_source_facts)
       in
       (* Signatory list spine when theorem uses SIGNED BY / TxSignedBy*.
          Bounded contains walks a concrete List PubKeyHash. *)
@@ -2660,6 +2663,17 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             ^ Printf.sprintf "    try simp at %s ⊢\n"
                 (String.concat " " targets)
       in
+      let projected_record =
+        match linkage_record_arity program `Redeemer,
+              theorem_constructor_guard_expr ~program SourceRedeemer [] with
+        | Some width, Some guard
+          when width > 0 && referenced_redeemer_fields <> []
+               && indexed_input_datum_field_source_facts theorem <> [] ->
+            (match valid_fact_names (String.equal guard) with
+             | [ fact ] -> Some (width, fact)
+             | _ -> None)
+        | _ -> None
+      in
       let redeemer_split =
         match referenced_redeemer_fields with
         | [] -> ""
@@ -2885,15 +2899,63 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                          (simp_line_for_top_index index))
                   |> String.concat ""
                 in
-                "  all_goals\n    cases redeemer\n  all_goals\n"
-                ^ tag_simp_line
-                ^ initial_simp_line
-                ^ "    try contradiction\n    try rename_i redeemerTag redeemerFields\n"
-                ^ field_list_split 0 "redeemerFields"
-                ^ top_level_type_splits
-                ^ tag_conflict_lines
+                match projected_record with
+                | Some (width, guard) ->
+                    let names =
+                      List.init width (Printf.sprintf "redeemerField_%d")
+                    in
+                    let projections =
+                      List.filter
+                        (fun fact ->
+                          string_contains ~needle:"Indexed" fact
+                          && not (string_contains ~needle:"IndexedScript" fact))
+                        facts
+                    in
+                    let project =
+                      match projections with
+                      | [] -> ""
+                      | _ ->
+                          Printf.sprintf "    try simp only [%s] at %s\n"
+                            (String.concat ", " simp_defs)
+                            (String.concat " " projections)
+                    in
+                    (* Use only the typed field's own shape guard to discard
+                       impossible constructors. Simplify the joint facts once. *)
+                    let split field =
+                      match field.theorem_field_path, field.theorem_field_kind with
+                      | [ index ], Some (LeanInteger | LeanBytes) ->
+                          let typed = theorem_field_guard_expr field in
+                          (match valid_fact_names (String.equal typed) with
+                           | [ fact ] ->
+                               Printf.sprintf
+                                 "  all_goals\n    cases redeemerField_%d <;> simp [cabolRedeemerIntegerPathField, cabolRedeemerBytesPathField, cabolRedeemerPathField, cabolDataPathField] at %s\n"
+                                 index fact
+                           | _ -> "")
+                      | _ -> ""
+                    in
+                    "  all_goals\n" ^ project
+                    ^ Printf.sprintf
+                        "    obtain ⟨%s, rfl⟩ := hRecord redeemer %s\n    clear hRecord\n"
+                        (String.concat ", " names) guard
+                    ^ (fields |> List.map split |> List.sort_uniq String.compare
+                       |> String.concat "")
+                    ^ "  all_goals\n" ^ tag_simp_line
+                    ^ Printf.sprintf "    try simp [%s] at %s\n"
+                        (String.concat ", " simp_defs) fact_names
+                    ^ tag_conflict_lines
+                | None ->
+                    "  all_goals\n    cases redeemer\n  all_goals\n"
+                    ^ tag_simp_line
+                    ^ initial_simp_line
+                    ^ "    try contradiction\n    try rename_i redeemerTag redeemerFields\n"
+                    ^ field_list_split 0 "redeemerFields"
+                    ^ top_level_type_splits
+                    ^ tag_conflict_lines
       in
-      Printf.sprintf
+      (match projected_record with
+       | Some (width, _) -> exact_redeemer_shape width
+       | None -> "")
+      ^ Printf.sprintf
         "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n%s%s%s"
         script_info_split
         input_split

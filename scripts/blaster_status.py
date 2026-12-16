@@ -209,9 +209,7 @@ DEEP_PIN_BANK = {
 
 AXIOM_POLICY_VERSION = "cabol.blaster.axiom-policy/v2"
 UNIVERSAL_LIFT_TARGET = "CabolBlaster.UniversalLift"
-CAMPAIGN_LEDGER_RELPATH = Path(
-    "lode/critical-review/blaster-completion-2026-09-30/ledger.json"
-)
+CAMPAIGN_LEDGER_RELPATH = Path("lode/blaster/ledger.json")
 
 # Per-bank required deep-pin module set (freeze §3; missing required module
 # fails closed). The stamp's deepPin.closureDigest covers exactly this set.

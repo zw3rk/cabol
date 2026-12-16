@@ -1,0 +1,347 @@
+--- a/PlutusCore/Cbor/Basic.lean
++++ b/PlutusCore/Cbor/Basic.lean
+@@ -557,5 +557,5 @@
+   | .some (s', 1, n) => .some (⟨s'⟩, -(Int.ofNat n) - 1)
+   | .some (s', 6, 2) => (λ (s'', b) => (s'',              stoi b      )) <$> decodeBytestring ⟨s'⟩
+-  | .some (s', 6, 3) => (λ (s'', b) => (s'', -(Int.ofNat (stoi b) - 1))) <$> decodeBytestring ⟨s'⟩
++  | .some (s', 6, 3) => (λ (s'', b) => (s'', -(Int.ofNat (stoi b)) - 1)) <$> decodeBytestring ⟨s'⟩
+   | _                => .none
+
+--- a/PlutusCore/UPLC/BuiltinFunctions/Evaluate.lean
++++ b/PlutusCore/UPLC/BuiltinFunctions/Evaluate.lean
+@@ -144,4 +144,14 @@
+   | .ExpModInteger                   => expModInteger
+   -- Batch 7
++  | .LookupCoin => fun
++    | [.VCon (.Value v), .VCon (.ByteString tok), .VCon (.ByteString cur)] =>
++        some (.VCon (.Integer (PlutusCore.Value.lookupCoin cur tok v)))
++    | _ => none
++  | .UnValueData => fun
++    | [.VCon (.Data d)] =>
++        match PlutusCore.Value.unValueData d with
++        | .ok v => some (.VCon (.Value v))
++        | .error _ => none
++    | _ => none
+   | .DropList                        => dropList
+
+--- a/PlutusCore/UPLC/Builtins.lean
++++ b/PlutusCore/UPLC/Builtins.lean
+@@ -132,4 +132,6 @@
+   | ExpModInteger                   => ArgV ⊙ ArgV ⊙ One ArgV
+   -- Batch 7
++  | LookupCoin => ArgV ⊙ ArgV ⊙ One ArgV
++  | UnValueData => One ArgV
+   | DropList                        => ArgQ ⊙ ArgV ⊙ One ArgV
+
+--- a/PlutusCore/UPLC/CostModels.lean
++++ b/PlutusCore/UPLC/CostModels.lean
+@@ -123,4 +123,5 @@
+   | Const.Pair (c1, c2) => constSize c1 + constSize c2
+   | Const.PairData (d1, d2) => dataSize d1 + dataSize d2
++  | Const.Value v => PlutusCore.Value.totalSize v
+   | Const.Data d => dataSize d
+   | Const.Bls12_381_G1_element _ => 48
+@@ -153,4 +154,44 @@
+   | [] => 1 -- 1?
+   | sizes => sizes.foldl min (sizes.head!)
++
++-- Count of constructor nodes in a `Data` tree. Matches Haskell's
++-- `DataNodeCount` wrapper used to cost `unValueData`.
++mutual
++  def dataNodeCount (d : Data) : Nat :=
++    match d with
++    | Data.Constr _ ds => 1 + dataNodeCountList ds
++    | Data.Map kvs     => 1 + dataNodeCountMap kvs
++    | Data.List ds     => 1 + dataNodeCountList ds
++    | Data.I _         => 1
++    | Data.B _         => 1
++
++  def dataNodeCountList : List Data → Nat
++    | [] => 0
++    | d :: ds => dataNodeCount d + dataNodeCountList ds
++
++  def dataNodeCountMap : List (Data × Data) → Nat
++    | [] => 0
++    | (k, v) :: kvs => dataNodeCount k + dataNodeCount v + dataNodeCountMap kvs
++end
++
++/-- Look up `args[i]`, return `dataNodeCount` for `Const.Data`; 0 otherwise. -/
++def dataNodeCountArg (args : List CekValue) (i : Nat) : Nat :=
++  match args[i]? with
++  | some (.VCon (.Data d)) => dataNodeCount d
++  | _                      => 0
++
++/-- `ValueMaxDepth` size from Haskell: `floor(log2 outerSize) + 1` plus
++    `floor(log2 maxInnerSize) + 1`, with each clamped to 0 when the
++    corresponding size is 0. Used to cost `lookupCoin` and `insertCoin`. -/
++def valueMaxDepth (args : List CekValue) (i : Nat) : Nat :=
++  match args[i]? with
++  | some (.VCon (.Value v)) =>
++      let outerSize := v.length
++      let innerSize := PlutusCore.Value.maxInnerSize v
++      let logOuter := if outerSize == 0 then 0 else Nat.log2 outerSize + 1
++      let logInner := if innerSize == 0 then 0 else Nat.log2 innerSize + 1
++      logOuter + logInner
++  | _ => 0
++
+
+ def addedArgSize (args : List CekValue) : Nat :=
+@@ -389,4 +430,13 @@
+     let cost0 := 607153 + 231697 * ee * mm + 53144 * ee * mm^2
+     ⟨⟨if aa > mm then cost0 + cost0 / 2 else cost0⟩, ⟨mm⟩⟩
++  | BuiltinFun.LookupCoin =>
++    -- Source: lookupCoin cur tok v; CEK args = [v, tok, cur].
++    -- Cost uses `ValueMaxDepth(v)` = logOuter + logInner.
++    ⟨⟨219951 + 9444 * valueMaxDepth args 0⟩, ⟨1⟩⟩
++  | BuiltinFun.UnValueData =>
++    -- Source: unValueData d; CEK args = [d].
++    -- Cost uses `DataNodeCount(d)` (number of constructor nodes).
++    let x := dataNodeCountArg args 0
++    ⟨⟨1000 + 95933 * x + x * x⟩, ⟨1 + 11 * x⟩⟩
+   | BuiltinFun.DropList =>
+     -- Source: dropList n xs; after force, CEK args = [xs, n].
+@@ -649,4 +699,13 @@
+     let cost0 := 607153 + 231697 * ee * mm + 53144 * ee * mm^2
+     ⟨⟨if aa > mm then cost0 + cost0 / 2 else cost0⟩, ⟨mm⟩⟩
++  | BuiltinFun.LookupCoin =>
++    -- Source: lookupCoin cur tok v; CEK args = [v, tok, cur].
++    -- Cost uses `ValueMaxDepth(v)` = logOuter + logInner.
++    ⟨⟨219951 + 9444 * valueMaxDepth args 0⟩, ⟨1⟩⟩
++  | BuiltinFun.UnValueData =>
++    -- Source: unValueData d; CEK args = [d].
++    -- Cost uses `DataNodeCount(d)` (number of constructor nodes).
++    let x := dataNodeCountArg args 0
++    ⟨⟨1000 + 95933 * x + x * x⟩, ⟨1 + 11 * x⟩⟩
+   | BuiltinFun.DropList =>
+     -- Source: dropList n xs; after force, CEK args = [xs, n].
+@@ -902,4 +961,13 @@
+     let cost0 := 607153 + 231697 * ee * mm + 53144 * ee * mm^2
+     ⟨⟨if aa > mm then cost0 + cost0 / 2 else cost0⟩, ⟨mm⟩⟩
++  | BuiltinFun.LookupCoin =>
++    -- Source: lookupCoin cur tok v; CEK args = [v, tok, cur].
++    -- Cost uses `ValueMaxDepth(v)` = logOuter + logInner.
++    ⟨⟨219951 + 9444 * valueMaxDepth args 0⟩, ⟨1⟩⟩
++  | BuiltinFun.UnValueData =>
++    -- Source: unValueData d; CEK args = [d].
++    -- Cost uses `DataNodeCount(d)` (number of constructor nodes).
++    let x := dataNodeCountArg args 0
++    ⟨⟨1000 + 95933 * x + x * x⟩, ⟨1 + 11 * x⟩⟩
+   | BuiltinFun.DropList =>
+     -- Source: dropList n xs; after force, CEK args = [xs, n].
+@@ -1119,4 +1187,13 @@
+     let cost0 := 607153 + 231697 * ee * mm + 53144 * ee * mm^2
+     ⟨⟨if aa > mm then cost0 + cost0 / 2 else cost0⟩, ⟨mm⟩⟩
++  | BuiltinFun.LookupCoin =>
++    -- Source: lookupCoin cur tok v; CEK args = [v, tok, cur].
++    -- Cost uses `ValueMaxDepth(v)` = logOuter + logInner.
++    ⟨⟨219951 + 9444 * valueMaxDepth args 0⟩, ⟨1⟩⟩
++  | BuiltinFun.UnValueData =>
++    -- Source: unValueData d; CEK args = [d].
++    -- Cost uses `DataNodeCount(d)` (number of constructor nodes).
++    let x := dataNodeCountArg args 0
++    ⟨⟨1000 + 95933 * x + x * x⟩, ⟨1 + 11 * x⟩⟩
+   | BuiltinFun.DropList =>
+     let x := match (args[1]? : Option CekValue) with
+@@ -1337,4 +1414,13 @@
+     let cost0 := 607153 + 231697 * ee * mm + 53144 * ee * mm^2
+     ⟨⟨if aa > mm then cost0 + cost0 / 2 else cost0⟩, ⟨mm⟩⟩
++  | BuiltinFun.LookupCoin =>
++    -- Source: lookupCoin cur tok v; CEK args = [v, tok, cur].
++    -- Cost uses `ValueMaxDepth(v)` = logOuter + logInner.
++    ⟨⟨219951 + 9444 * valueMaxDepth args 0⟩, ⟨1⟩⟩
++  | BuiltinFun.UnValueData =>
++    -- Source: unValueData d; CEK args = [d].
++    -- Cost uses `DataNodeCount(d)` (number of constructor nodes).
++    let x := dataNodeCountArg args 0
++    ⟨⟨1000 + 95933 * x + x * x⟩, ⟨1 + 11 * x⟩⟩
+   | BuiltinFun.DropList =>
+     let x := match (args[1]? : Option CekValue) with
+--- a/PlutusCore/UPLC/FlatEncoding/Basic.lean
++++ b/PlutusCore/UPLC/FlatEncoding/Basic.lean
+@@ -268,9 +268,9 @@
+     (93, .Bls12_381_G2_multiScalarMul),
+     -- (94, .InsertCoin),
+-    -- (95, .LookupCoin),
++    (95, .LookupCoin),
+     -- (96, .UnionValue),
+     -- (97, .ValueContains),
+     -- (98, .ValueData),
+-    -- (99, .UnValueData),
++    (99, .UnValueData),
+   ]
+
+--- a/PlutusCore/UPLC/Term/Basic.lean
++++ b/PlutusCore/UPLC/Term/Basic.lean
+@@ -3,4 +3,135 @@
+ import PlutusCore.Crypto.BLS12_381.Pairing
+ import PlutusCore.Data
++
++-- PV11 subset backported from PlutusCoreBlaster 79fce4ac2c74d376c2576edab19a9ba2e7dd5c1b.
++namespace PlutusCore.Value
++
++open PlutusCore.ByteString (ByteString)
++open PlutusCore.Data (Data)
++open PlutusCore.Integer (Integer)
++abbrev Tokens := List (ByteString × Integer)
++abbrev Value := List (ByteString × Tokens)
++
++namespace Internal
++def maxKeyLen : Nat := 32
++
++/-- Inclusive lower bound of a signed 128-bit integer: `-2^127`. -/
++def int128Min : Integer := -170141183460469231731687303715884105728
++
++/-- Inclusive upper bound of a signed 128-bit integer: `2^127 - 1`. -/
++def int128Max : Integer :=  170141183460469231731687303715884105727
++
++-- Bounds are checked before a Value can reach lookupCoin.
++@[inline] def validKey (bs : ByteString) : Bool := bs.data.length ≤ maxKeyLen
++@[inline] def validQuantity (i : Integer) : Bool := int128Min ≤ i && i ≤ int128Max
++
++/-- Total order on keys, lexicographic on the underlying bytes. Matches
++    `Ord ByteString` (`compare x.data y.data`) but is expressed with `String.<`
++    and `==` so the Blaster optimizer can reduce it. -/
++@[inline] def keyCmp (a b : ByteString) : Ordering :=
++  if a.data < b.data then .lt else if a.data == b.data then .eq else .gt
++
++-- ---------------------------------------------------------------------------
++-- Sorted association-list primitives (shared by the outer and inner maps)
++-- ---------------------------------------------------------------------------
++
++namespace AList
++
++variable {α : Type}
++
++/-- Lookup in a key-sorted association list. -/
++def get? (k : ByteString) : List (ByteString × α) → Option α
++  | []            => none
++  | (k', v) :: xs =>
++    match keyCmp k k' with
++    | .lt => none          -- keys are sorted, so `k` cannot appear later
++    | .eq => some v
++    | .gt => get? k xs
++
++/-- Lookup with a default. -/
++def getD (k : ByteString) (l : List (ByteString × α)) (d : α) : α :=
++  match get? k l with
++  | some v => v
++  | none   => d
++end AList
++def totalSize : Value → Nat
++  | []             => 0
++  | (_, ts) :: rest => ts.length + totalSize rest
++
++/-- Size of the largest inner map (0 if empty). -/
++def maxInnerSize : Value → Nat
++  | []             => 0
++  | (_, ts) :: rest => max ts.length (maxInnerSize rest)
++
++/-- `lookupCoin currency token value` — total; returns 0 when absent. -/
++def lookupCoin (cur tok : ByteString) (v : Value) : Integer :=
++  match AList.get? cur v with
++  | none       => 0
++  | some inner => AList.getD tok inner 0
++
++-- Parse one `B <bytestring>` key, enforcing the length invariant. Factored out
++-- of the recursive walkers below so their bodies stay in the flat
++-- `let x ← helper; …` shape that Blaster's unfold-theorem generation supports
++-- (inlining these as `let x ← match … pure/throw` blocks the tactic).
++private def parseKey (d : Data) : Except String ByteString :=
++  match d with
++  | .B b => if validKey b then .ok b else .error "unValueData: invalid key"
++  | _    => .error "unValueData: non-B key"
++
++-- Parse one `I <integer>` quantity, enforcing the range invariant.
++private def parseQty (d : Data) : Except String Integer :=
++  match d with
++  | .I i => if validQuantity i then .ok i else .error "unValueData: quantity out of bounds"
++  | _    => .error "unValueData: non-I quantity"
++
++-- Enforce strict-ascending key order against the previous key (if any).
++private def checkAscending (prev : Option ByteString) (k : ByteString) : Except String Unit :=
++  match prev with
++  | some p => match keyCmp p k with
++              | .lt => .ok ()
++              | _   => .error "Value: keys not strictly ascending"
++  | none   => .ok ()
++
++-- Walk an outer entry of the nested `Map`-of-`Map` form into an inner map,
++-- enforcing strict-ascending tokens, non-zero quantities, and the key/range
++-- invariants (mirrors Haskell `buildValueWith`'s inner loop). The output list
++-- is built in the (verified strictly-ascending) input order.
++private def unValueDataInner : Option ByteString → List (Data × Data) → Except String Tokens
++  | _   , []             => .ok []
++  | prev, (tD, qD) :: rest => do
++      let tok ← parseKey tD
++      let q ← parseQty qD
++      if q == 0 then
++        throw "unValueData: zero quantity"
++      let _ ← checkAscending prev tok
++      let rest' ← unValueDataInner (some tok) rest
++      .ok ((tok, q) :: rest')
++
++private def parseInner (d : Data) : Except String Tokens :=
++  match d with
++  | .Map ts => unValueDataInner none ts
++  | _       => .error "unValueData: inner tokens not a Map"
++
++private def unValueDataOuter : Option ByteString → List (Data × Data) → Except String Value
++  | _   , []             => .ok []
++  | prev, (cD, tsD) :: rest => do
++      let cur ← parseKey cD
++      let inner ← parseInner tsD
++      if inner.isEmpty then
++        throw "unValueData: empty inner map"
++      let _ ← checkAscending prev cur
++      let rest' ← unValueDataOuter (some cur) rest
++      .ok ((cur, inner) :: rest')
++
++/-- Decode `Data` into a `Value`, enforcing the same invariants that
++    `valueData` produces. -/
++def unValueData (d : Data) : Except String Value :=
++  match d with
++  | .Map outer => unValueDataOuter none outer
++  | _          => throw "unValueData: non-Map constructor"
++
++end Internal
++export Internal (totalSize maxInnerSize lookupCoin unValueData)
++end PlutusCore.Value
+
+ namespace PlutusCore.UPLC.Term
+@@ -46,4 +177,5 @@
+   | Pair                  : Const × Const → Const
+   | PairData              : Data × Data → Const        -- NOTE: Added to properly implement builtins evaluation and to avoid using List.map
++  | Value                 : PlutusCore.Value.Value → Const
+   | Data                  : Data → Const
+   | Bls12_381_G1_element  : BLS12_381_G1_Element → Const
+@@ -168,4 +300,6 @@
+   | ExpModInteger
+ -- Batch 7
++  | LookupCoin
++  | UnValueData
+   | DropList
+ deriving Repr, BEq
+--- a/PlutusCore/UPLC/Term/ToExpr.lean
++++ b/PlutusCore/UPLC/Term/ToExpr.lean
+@@ -48,4 +48,5 @@
+   | .Pair                 p => .app (.const ``Const.Pair                 []) (pairToExpr (α := Const) (β := Const) (.const ``Const []) (.const ``Const []) constToExpr constToExpr p)
+   | .PairData             p => .app (.const ``Const.PairData             []) (toExpr p)
++  | .Value                v => .app (.const ``Const.Value []) (toExpr v)
+   | .Data                 d => .app (.const ``Const.Data                 []) (toExpr d)
+   | .Bls12_381_G1_element p => .app (.const ``Const.Bls12_381_G1_element []) (toExpr p)
+@@ -150,4 +151,6 @@
+     | .Ripemd_160                      => .const ``BuiltinFun.Ripemd_160 []
+     | .ExpModInteger                   => .const ``BuiltinFun.ExpModInteger []
++    | .LookupCoin => .const ``BuiltinFun.LookupCoin []
++    | .UnValueData => .const ``BuiltinFun.UnValueData []
+     | .DropList                        => .const ``BuiltinFun.DropList []
+
+--- a/PlutusCore/UPLC/TextEncoding/Basic.lean
++++ b/PlutusCore/UPLC/TextEncoding/Basic.lean
+@@ -399,4 +399,6 @@
+   | "ripemd_160"                      => some .Ripemd_160
+   | "expModInteger"                   => some .ExpModInteger
++  | "lookupCoin" => some .LookupCoin
++  | "unValueData" => some .UnValueData
+   | "dropList"                        => some .DropList
+   | _                                 => none

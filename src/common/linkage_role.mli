@@ -49,3 +49,16 @@ val explode_field_roots :
   (identifier * loc * data_entry node list) list ->
   pieces ->
   (identifier * loc * data_entry node list) list
+
+type ledger_table = {
+  field : int;
+  item : data_description;
+  at : loc;
+  minimum : int;
+  maximum : int;
+  is_map : bool;
+}
+
+(* Only direct TxInfo children bind ledger collections. A FIELD-INDEX on
+   a payload or on a nested record belongs to a different coordinate system. *)
+val ledger_tables : program -> ledger_table list

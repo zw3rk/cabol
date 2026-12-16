@@ -7,6 +7,44 @@ open PlutusCore.UPLC.CekMachine
 open PlutusCore.UPLC.PlutusScript
 open PlutusCore.UPLC.Term
 
+-- List.drop can leave OfNat.ofNat patterns in the residual matcher.
+-- A user-defined or mismatched instance must not become a numeral.
+open Lean Blaster.Optimize in
+run_meta do
+  let numeral := fun n inst => mkApp3 (mkConst ``OfNat.ofNat [.zero]) (mkConst ``Nat) n inst
+  for i in [0,1,10] do
+    let raw := mkRawNatLit i
+    let inst := mkApp (mkConst ``instOfNatNat) raw
+    let e := numeral raw inst
+    unless cabolNatPattern e == raw && isCstLiteral e do
+      throwError "standard Nat pattern did not normalize"
+    for other in [numeral raw (mkBVar 0), numeral raw (mkApp (mkConst ``instOfNatNat) (mkRawNatLit (i+1)))] do
+      unless cabolNatPattern other == other && !isCstLiteral other do
+        throwError "nonstandard Nat pattern changed"
+
+-- A nullary builtin alternative may return a function (e.g. UnValueData).
+-- Reducing its Unit thunk must preserve both the argument and outer binders.
+open Lean Blaster.Optimize in
+run_meta do
+  let nat := mkConst ``Nat
+  let unit := mkConst ``Unit
+  let idFn := mkLambda `xs .default nat (mkBVar 0)
+  let alt := mkLambda `_ .default unit idFn
+  let f := betaReduceRhs alt #[]
+  unless f == idFn && !f.hasLooseBVars do
+    throwError "nullary alternative lost a result lambda: {f}"
+  -- A nullary recursor branch is already the result. Even a function
+  -- taking Unit as its first argument must not be forced here.
+  unless betaReduceRhs alt #[] true == alt &&
+      betaReduceRhs (mkConst ``False) #[] true == mkConst ``False &&
+      betaReduceRhs idFn #[mkNatLit 7] true == mkNatLit 7 do
+    throwError "casesOn changed the arity of a branch"
+  let capture := mkLambda `_ .default unit (mkLambda `xs .default nat (mkBVar 2))
+  unless betaReduceRhs capture #[] == mkLambda `xs .default nat (mkBVar 1) do
+    throwError "nullary alternative captured an outer variable"
+  unless betaReduceRhs idFn #[mkNatLit 7] == mkNatLit 7 do
+    throwError "non-nullary alternative failed to substitute its argument"
+
 inductive SymbolicFields where
   | empty
   | singletonA (field : Data)
@@ -314,5 +352,138 @@ theorem cell_symbolic_boundary_is_exact :
     reprStr (PrepCekDifferential.directRunSteps programSymbolicUnConstrTail
       (symbolicConstrInput (.multipleTwo (.I 1) (.I 2))) 31) := by
   native_decide
+
+-- A symbolic integer selects either a two-branch or a cons-only list
+-- eliminator. Checking both the head and tail catches swapped spine frames.
+#import_uplc programCaseSpine PlutusV3 textual "artifacts/prep_cek_symbolic/case-spine.uplc"
+
+def dataSpine (i : Int) (xs : List Data) : List PlutusCore.UPLC.Term.Term :=
+  [.Const (.Integer i), .Const (.ConstDataList xs)]
+
+def pairSpine (i : Int) (xs : List (Data × Data)) : List PlutusCore.UPLC.Term.Term :=
+  [.Const (.Integer i), .Const (.ConstPairDataList xs)]
+
+def constSpine (i : Int) (xs : List Const) : List PlutusCore.UPLC.Term.Term :=
+  [.Const (.Integer i), .Const (.ConstList xs)]
+
+#prep_uplc appliedDataSpine programCaseSpine dataSpine 64
+#prep_uplc appliedPairSpine programCaseSpine pairSpine 64
+#prep_uplc appliedConstSpine programCaseSpine constSpine 64
+
+-- Check the residual too. A full fallback to runSteps can agree on every
+-- concrete input but make the symbolic problem intractable.
+run_meta do
+  for n in [``appliedDataSpine.prop, ``appliedPairSpine.prop, ``appliedConstSpine.prop] do
+    let some value := (← getConstInfo n).value? | throwError "missing {n}"
+    for k in [``PlutusCore.UPLC.PreProcess.cabolRunStepsDefault,
+              ``PlutusCore.UPLC.PreProcess.cabolCaseStep, ``runSteps,
+              ``Frame.CaseScrutinee] do
+      if value.getUsedConstants.contains k then throwError "{n} retained {k}"
+
+theorem data_spine_eq (xs : List Data) :
+    appliedDataSpine.prop 0 xs = PrepCekDifferential.directRunSteps programCaseSpine (dataSpine 0 xs) 64 ∧
+    appliedDataSpine.prop 1 xs = PrepCekDifferential.directRunSteps programCaseSpine (dataSpine 1 xs) 64 ∧
+    appliedDataSpine.prop (-1) xs = PrepCekDifferential.directRunSteps programCaseSpine (dataSpine (-1) xs) 64 ∧
+    appliedDataSpine.prop 2 xs = PrepCekDifferential.directRunSteps programCaseSpine (dataSpine 2 xs) 64 := by
+  cases xs <;> exact ⟨rfl, rfl, rfl, rfl⟩
+
+theorem pair_spine_eq (xs : List (Data × Data)) :
+    appliedPairSpine.prop 0 xs = PrepCekDifferential.directRunSteps programCaseSpine (pairSpine 0 xs) 64 ∧
+    appliedPairSpine.prop 1 xs = PrepCekDifferential.directRunSteps programCaseSpine (pairSpine 1 xs) 64 := by
+  cases xs <;> exact ⟨rfl, rfl⟩
+
+theorem const_spine_eq (xs : List Const) :
+    appliedConstSpine.prop 0 xs = PrepCekDifferential.directRunSteps programCaseSpine (constSpine 0 xs) 64 ∧
+    appliedConstSpine.prop 1 xs = PrepCekDifferential.directRunSteps programCaseSpine (constSpine 1 xs) 64 := by
+  cases xs <;> exact ⟨rfl, rfl⟩
+
+-- A self-applied loop enters the same list Case on a symbolic tail.
+-- The second cons must retain the reference loop and exact remaining fuel.
+#import_uplc recursiveCase PlutusV3 textual "artifacts/prep_cek_symbolic/recursive-case.uplc"
+
+def recursiveInput (xs : List Data) : List PlutusCore.UPLC.Term.Term := [.Const (.ConstDataList xs)]
+#prep_uplc recursiveSpine recursiveCase recursiveInput 80
+#prep_uplc recursiveShort recursiveCase recursiveInput 39
+
+run_meta do
+  let some body := (← getConstInfo ``recursiveSpine.prop).value? | throwError "missing loop body"
+  let names := body.getUsedConstants
+  unless names.contains ``PlutusCore.UPLC.PreProcess.cabolListHandlerState do
+    throwError "repeated site did not share its handler"
+  unless names.contains ``PlutusCore.UPLC.PreProcess.cabolRunStepsDefault do
+    throwError "missing unbounded-tail continuation"
+  if names.contains ``PlutusCore.UPLC.PreProcess.cabolCaseStep ||
+      names.contains ``Frame.CaseScrutinee then
+    throwError "recursive Case did not select a handler"
+
+set_option maxHeartbeats 4000000 in
+theorem recursive_spine_eq (xs : List Data) :
+    recursiveSpine.prop xs = PrepCekDifferential.directRunSteps recursiveCase (recursiveInput xs) 80 ∧
+    recursiveShort.prop xs = PrepCekDifferential.directRunSteps recursiveCase (recursiveInput xs) 39 := by
+  cases xs with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons _ tl => cases tl <;> exact ⟨rfl, rfl⟩
+
+-- Check the shared dispatch independently of the loop body. These equations
+-- include invalid branch counts, partial fuel and arbitrary surrounding frames.
+open PlutusCore.UPLC.PreProcess
+
+private def sameEntry (s : Stack) (env : PlutusCore.UPLC.CekValue.Environment)
+    (bs : List PlutusCore.UPLC.Term.Term) (c : Const) : Prop :=
+  cabolListHandlerState s env bs c =
+    step default (.Return (.CaseScrutinee bs env :: s) (.VCon c))
+
+theorem list_entry_eq (s : Stack) (env : PlutusCore.UPLC.CekValue.Environment)
+    (bs : List PlutusCore.UPLC.Term.Term)
+    (ds : List Data) (ps : List (Data × Data)) (cs : List Const) :
+    sameEntry s env bs (.ConstDataList ds) ∧
+    sameEntry s env bs (.ConstPairDataList ps) ∧
+    sameEntry s env bs (.ConstList cs) := by
+  rcases bs with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩ <;>
+    exact ⟨by cases ds <;> rfl, by cases ps <;> rfl, by cases cs <;> rfl⟩
+
+-- Only .ok supplies a binder. In particular no Value validity or bounds
+-- hypothesis is assumed, including for the malformed cases.
+theorem value_case_eq (s : Stack) (d : Data) (fuel : Nat) :
+    cabolValueCaseState d (fun v => runSteps default (.Return s (.VCon (.Value v))) fuel) =
+    runSteps default (evalBuiltin default s .UnValueData [.VCon (.Data d)]) fuel := by
+  simp only [cabolValueCaseState, evalBuiltin,
+    PlutusCore.UPLC.BuiltinFunctions.Evaluate.evaluateBuiltinFunction]
+  cases h : PlutusCore.Value.unValueData d <;> cases fuel <;> rfl
+
+#import_uplc valueLookup PlutusV3 textual "artifacts/prep_cek_symbolic/value-lookup.uplc"
+
+def valueInput (d : Data) : List PlutusCore.UPLC.Term.Term := [.Const (.Data d)]
+#prep_uplc valueLookupApplied valueLookup valueInput 64
+
+run_meta do
+  let some e := (← getConstInfo ``valueLookupApplied.prop).value? | throwError "missing lookup"
+  let names := e.getUsedConstants
+  unless names.contains ``cabolValueCaseState do
+    throwError "symbolic Value decoder was lost"
+  if names.contains ``cabolBuiltinStep || names.contains ``cabolRunStepsDefault then
+    throwError "lookup left an unevaluated machine continuation"
+
+private def lookupAgrees (d : Data) : Prop :=
+  valueLookupApplied.prop d = PrepCekDifferential.directRunSteps valueLookup (valueInput d) 64
+
+set_option maxHeartbeats 4000000 in
+example : lookupAgrees (.Map []) ∧ lookupAgrees (.I 0) ∧
+    lookupAgrees (.Map [(.B "a", .Map [(.B "b", .I 7)])]) ∧
+    lookupAgrees (.Map [(.B "a", .Map [(.B "b", .I 0)])]) ∧
+    lookupAgrees (.Map [(.B "a", .Map [(.B "b", .I 7), (.B "b", .I 8)])]) := by
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+-- Distinct keys detect argument reversal. Neither a duplicate key nor
+-- a zero quantity may reach the successful lookup continuation.
+private noncomputable def lookupResult (tokens : List (Data × Data)) : Option Int :=
+  match valueLookupApplied.prop (.Map [(.B "a", .Map tokens)]) with
+  | .Halt (.VCon (.Integer n)) => some n
+  | _ => none
+
+example : lookupResult [(.B "b", .I 7)] = some 7 := by rfl
+example : lookupResult [(.B "c", .I 7)] = some 0 := by rfl
+example : lookupResult [(.B "b", .I 0)] = none := by rfl
+example : lookupResult [(.B "b", .I 7), (.B "b", .I 8)] = none := by rfl
 
 end CabolBlaster.PrepCekSymbolicData

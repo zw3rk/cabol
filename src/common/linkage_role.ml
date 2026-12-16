@@ -190,3 +190,45 @@ let explode_field_roots records pieces =
   |> add pieces.script_info
   |> List.rev
   |> fun extra -> extra @ records
+
+type ledger_table = {
+  field : int;
+  item : data_description;
+  at : loc;
+  minimum : int;
+  maximum : int;
+  is_map : bool;
+}
+
+(* Only direct TxInfo children bind ledger collections. A FIELD-INDEX on
+   a payload or on a nested record belongs to a different coordinate system. *)
+let ledger_tables (program : program) =
+  let records = program.data.node.linkage_records in
+  let skip = List.filter_map (function SelectReferenceInput (name, _, _) ->
+      Some name | _ -> None) program.environment.node.reference_inputs in
+  let roles = of_records ~skip records in
+  let tx = Option.bind roles.context (fun name ->
+    Option.bind (find_group name records) (fun (_, _, es) ->
+      List.find_opt (fun (d : data_description) -> Some d.name = roles.txinfo)
+        (groups es))) in
+  match tx with
+  | None -> []
+  | Some t ->
+      List.filter_map (fun e -> match e.node with
+        | DataDescription d when d.redefines = None -> Some (d, e.loc)
+        | _ -> None) t.subordinates
+      |> List.mapi (fun i ((item : data_description), at) ->
+        let index = match item.field_index with
+          | None when t.tag <> None -> Some i
+          | explicit -> explicit in
+        match index, item.occurs with
+        | Some field, Some (maximum, _) ->
+            let minimum = match item.occurs_depending with
+              | None -> maximum | Some (n, _) -> n in
+            let table is_map = Some {field; item; at; minimum; maximum; is_map} in
+            (match field with
+             | 0 | 1 | 2 | 5 | 8 | 13 -> table false
+             | 4 | 6 | 9 | 10 | 12 -> table true
+             | _ -> None)
+        | _ -> None)
+      |> List.filter_map Fun.id

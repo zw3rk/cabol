@@ -34,6 +34,22 @@
   languages (entry stop, breakpoint hit, stack/scopes/variables/
   evaluate with positive step deltas, clean termination).
 
+## v0.4.0 integration: Blaster OCCURS/PV11 repair merged (2026-12-16)
+
+- `feat/v04-blaster-v03-repair` (`09e1a4165`) merged into
+  `feat/v0.4.0-scale` with no conflicts: fixed and variable
+  `OCCURS DEPENDING ON` now enforce physical cardinality across all
+  11 `TxInfo` collections (58 migrated sources, refreshed UPLC
+  goldens and source maps), PV11 `Int128`/32-byte value checks are
+  enforced at the `TxInfo` boundary and in the Blaster Lean/CEK
+  preparation, and `lode/blaster/ledger.json` plus
+  `lode/BLASTER_STATUS.{json,md}` / `lode/BLASTER_NEXT.md` record the
+  bounded verification state. Wave 1–3 work (decoder sharing and
+  `--unchecked` size rescue, 200/200 frontend crypto/bitwise parity
+  with established libraries, uniform five-language CLI, unified
+  `cabol-lsp`/`cabol-dap` and the VS Code extension) is preserved
+  unchanged alongside it.
+
 ## v0.3.0 Round 2 ledger scans (2026-12-14)
 
 Policy filters reduced mint costs. The strict `equalsData` signer scan

@@ -39,7 +39,10 @@ assert_contains '+    return .done (cabolMkDataCaseState dWhnf onConstr err1 err
 assert_contains '+        let cond ← if !cond.hasFVar && !cond.hasMVar && !cond.hasLooseBVars then whnf cond else pure cond'
 
 # Linear CEK transitions use actions. The remaining calls are scoped symbolic
-# Data branch bodies, which each enter the iterative evaluator.
+# branch bodies (ten Data arms, one list entry and one PV11 success arm).
+assert_contains '+          cabolRunCek remaining entry'
+assert_contains '+      mkLambdaFVars #[v] (← cabolRunCek remaining (resume v))'
+assert_contains '+        return .done (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) entry (mkNatLit remaining))'
 assert_contains '+partial def cabolRunCek (remaining : Nat) (state : Expr) : TermElabM Expr := do'
 transition_calls=$(python3 - "$PATCH" <<'PY'
 import pathlib
@@ -53,7 +56,7 @@ added = "\n".join(
 print(len(re.findall(r"\bcabolRunCek\s+remaining\b", added)))
 PY
 )
-[[ "$transition_calls" == 10 ]] || fail "unexpected scoped CEK call count: $transition_calls"
+[[ "$transition_calls" == 12 ]] || fail "unexpected scoped CEK call count: $transition_calls"
 assert_contains '+              return some (← mkLetFVars usedContinuations matched)'
 assert_contains '+                            (mkApp2 continueSingleton tag field)'
 assert_contains '+                                (mkApp3 continueDoubleton tag field second)'
