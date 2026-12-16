@@ -1,0 +1,38 @@
+' Password lock (Top-30 Batch 2,
+' elRaulito/ZK-from-zero-on-Cardano password.ak). SPENDING.
+' Datum Constr 0 [credential hash, alpha, beta, gamma, delta, ic0, ic1].
+' Redeemer Constr 0 [pi_a, pi_b, pi_c]. Groth16:
+' vk_x = ic0 + hash*ic1 and
+' e(A,B) = e(alpha,beta) * e(vk_x,gamma) * e(C,delta).
+CONTRACT ZkPassword
+TARGET Cardano.PlutusV3
+
+TYPE ZkDatum CONSTR 0
+  Hash  AS Integer
+  Alpha AS ByteString
+  Beta  AS ByteString
+  Gamma AS ByteString
+  Delta AS ByteString
+  Ic0   AS ByteString
+  Ic1   AS ByteString
+END TYPE
+
+TYPE ZkProof CONSTR 0
+  A AS ByteString
+  B AS ByteString
+  C AS ByteString
+END TYPE
+
+VALIDATOR SpendZk SPENDING CONTEXT Ctx
+  DIM Datum AS ZkDatum = Ctx.Datum
+  DIM Red AS ZkProof = Ctx.Redeemer
+
+  DIM Ic0p AS G1Element = BLS_G1_UNCOMPRESS(Datum.Ic0)
+  DIM Ic1p AS G1Element = BLS_G1_UNCOMPRESS(Datum.Ic1)
+  DIM VkX AS G1Element = BLS_G1_ADD(Ic0p, BLS_G1_SCALAR_MUL(Datum.Hash, Ic1p))
+  DIM Lhs AS MlResult = BLS_MILLER_LOOP(BLS_G1_UNCOMPRESS(Red.A), BLS_G2_UNCOMPRESS(Red.B))
+  DIM Rhs AS MlResult = BLS_MUL_ML_RESULT(BLS_MUL_ML_RESULT(BLS_MILLER_LOOP(BLS_G1_UNCOMPRESS(Datum.Alpha), BLS_G2_UNCOMPRESS(Datum.Beta)), BLS_MILLER_LOOP(VkX, BLS_G2_UNCOMPRESS(Datum.Gamma))), BLS_MILLER_LOOP(BLS_G1_UNCOMPRESS(Red.C), BLS_G2_UNCOMPRESS(Datum.Delta)))
+  REQUIRE BLS_FINAL_VERIFY(Lhs, Rhs)
+  ACCEPT
+END VALIDATOR
+END CONTRACT

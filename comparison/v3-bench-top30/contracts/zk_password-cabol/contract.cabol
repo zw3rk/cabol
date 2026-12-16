@@ -1,0 +1,129 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-ZK-PASSWORD.
+       AUTHOR. "TOP30-BATCH2".
+       DATE-WRITTEN. "2026-12-16".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Password lock (Top-30 Batch 2,
+      * elRaulito/ZK-from-zero-on-Cardano password.ak).
+      * Datum Constr 0 [credential hash, alpha, beta, gamma,
+      * delta, ic0, ic1]. Redeemer Constr 0 [pi_a, pi_b, pi_c].
+      * Groth16: vk_x = ic0 + hash*ic1 and
+      * e(A,B) = e(alpha,beta) * e(vk_x,gamma) * e(C,delta).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-POINTS.
+          05 WS-ALPHA PIC X(96).
+          05 WS-BETA  PIC X(96).
+          05 WS-GAMMA PIC X(96).
+          05 WS-DELTA PIC X(96).
+          05 WS-IC0   PIC X(96).
+          05 WS-IC1   PIC X(96).
+          05 WS-PI-A  PIC X(96).
+          05 WS-PI-B  PIC X(96).
+          05 WS-PI-C  PIC X(96).
+       01 WS-HASH USAGE INTEGER VALUE 0.
+       01 WS-CURVE.
+          05 WS-VKX    PIC X(1).
+          05 WS-TERM   PIC X(1).
+          05 WS-ML-LHS PIC X(1).
+          05 WS-ML-1   PIC X(1).
+          05 WS-ML-2   PIC X(1).
+          05 WS-ML-3   PIC X(1).
+          05 WS-ML-12  PIC X(1).
+          05 WS-ML-RHS PIC X(1).
+       01 WS-BIND.
+          05 WS-A-D USAGE DATA.
+          05 WS-B-D USAGE DATA.
+          05 WS-C-D USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 ZK-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 ZK-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ZK.
+           IF ZK-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           EVALUATE MATCHING ZK-REDEEMER
+              WHEN CONSTR 0 (WS-A-D, WS-B-D, WS-C-D)
+                 PERFORM CHECK-GROTH16
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED REDEEMER"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-GROTH16.
+           CALL "data-constr-field-int"
+              USING ZK-DATUM 0 RETURNING WS-HASH
+           CALL "data-constr-field-bytes"
+              USING ZK-DATUM 1 RETURNING WS-ALPHA
+           CALL "data-constr-field-bytes"
+              USING ZK-DATUM 2 RETURNING WS-BETA
+           CALL "data-constr-field-bytes"
+              USING ZK-DATUM 3 RETURNING WS-GAMMA
+           CALL "data-constr-field-bytes"
+              USING ZK-DATUM 4 RETURNING WS-DELTA
+           CALL "data-constr-field-bytes"
+              USING ZK-DATUM 5 RETURNING WS-IC0
+           CALL "data-constr-field-bytes"
+              USING ZK-DATUM 6 RETURNING WS-IC1
+           CALL "data-as-bytestring" USING WS-A-D RETURNING WS-PI-A
+           CALL "data-as-bytestring" USING WS-B-D RETURNING WS-PI-B
+           CALL "data-as-bytestring" USING WS-C-D RETURNING WS-PI-C
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS(WS-IC0) TO WS-VKX
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS(WS-IC1) TO WS-TERM
+           MOVE FUNCTION BLS12-381-G1-SCALARMUL(WS-HASH, WS-TERM)
+              TO WS-TERM
+           MOVE FUNCTION BLS12-381-G1-ADD(WS-VKX, WS-TERM) TO WS-VKX
+           MOVE FUNCTION BLS12-381-MILLERLOOP(
+                 FUNCTION BLS12-381-G1-UNCOMPRESS(WS-PI-A),
+                 FUNCTION BLS12-381-G2-UNCOMPRESS(WS-PI-B))
+              TO WS-ML-LHS
+           MOVE FUNCTION BLS12-381-MILLERLOOP(
+                 FUNCTION BLS12-381-G1-UNCOMPRESS(WS-ALPHA),
+                 FUNCTION BLS12-381-G2-UNCOMPRESS(WS-BETA))
+              TO WS-ML-1
+           MOVE FUNCTION BLS12-381-MILLERLOOP(
+                 WS-VKX,
+                 FUNCTION BLS12-381-G2-UNCOMPRESS(WS-GAMMA))
+              TO WS-ML-2
+           MOVE FUNCTION BLS12-381-MILLERLOOP(
+                 FUNCTION BLS12-381-G1-UNCOMPRESS(WS-PI-C),
+                 FUNCTION BLS12-381-G2-UNCOMPRESS(WS-DELTA))
+              TO WS-ML-3
+           MOVE FUNCTION BLS12-381-MULMLRESULT(WS-ML-1, WS-ML-2)
+              TO WS-ML-12
+           MOVE FUNCTION BLS12-381-MULMLRESULT(WS-ML-12, WS-ML-3)
+              TO WS-ML-RHS
+           IF NOT FUNCTION BLS12-381-FINALVERIFY(WS-ML-LHS, WS-ML-RHS)
+              REJECT BECAUSE "GROTH16 VERIFICATION FAILED"
+           END-IF.
+      *
+       END CONTRACT TOP30-ZK-PASSWORD.

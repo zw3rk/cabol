@@ -1,6 +1,6 @@
 {
-  "suite": "v3-bench-top30 Batch 1 (v0.4.0 Wave 1 Part 2)",
-  "description": "Five diverse permissive-licensed Plutus V3 contracts translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes.",
+  "suite": "v3-bench-top30 Batch 1+2 (v0.4.0 Wave 1 Part 2 + v0.5.0 Top-30 Batch 2)",
+  "description": "Ten permissive Plutus V3 contracts translated into all five CABOL-family languages (cabol, pascard, adabasic, cardalog, karda), measured through pinned pluc at -O3 checked and -O3 --unchecked with 100% verdict parity required in both modes. Batch 2 adds crypto/bitwise contracts (hns_sig, atomic_swap, dia_oracle17, zk_password, ibc_trace25).",
   "source_of_ranking": "/tmp/cabol-corpus-study/IN_DEPTH_STUDY.md section 5 (Top-30 blueprint) and study_data.json top30 picks; cached sources in /tmp/cabol-v04-w1/srcs/",
   "contracts": [
     {
@@ -131,6 +131,116 @@
       "source_loc_cached": {
         "bytes": 17196,
         "lines": 385
+      }
+    },
+    {
+      "repo": "blinklabs-io/dns-contracts",
+      "commit_sha": "01d971dcd8",
+      "raw_url": "https://raw.githubusercontent.com/blinklabs-io/dns-contracts/01d971dcd8/verify_hns_sig.ak",
+      "file_path": "verify_hns_sig.ak",
+      "license": "MIT",
+      "category": "identity-dns",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 27,
+      "slug": "hns_sig",
+      "upstream_language": "aiken",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "MINTING",
+        "script_parameters": "baked: 32-byte msg d07a9dc3..., authorized compressed secp256k1 key 034f355b..., owner pkh a1*28, token name HNS (484e53); own policy 0x21*28 in vectors",
+        "datum": "none (minting policy)",
+        "redeemer": "Constr 0 [vkey bytes33, sig bytes64]",
+        "semantics": "vkey equals baked authorized key; ECDSA-secp256k1 verifies over baked msg; exactly one mint entry under own policy with qty 1 for HNS; exactly one output pays 1 HNS to owner key and total HNS paid is 1.",
+        "narrowing": "Faithful narrowing: upstream verifies only the ECDSA signature; translations add the baked authorized-key equality and single-unit mint/owner-payment checks documented here (same for all five languages)."
+      }
+    },
+    {
+      "repo": "input-output-hk/cyclic-atomic-swap",
+      "commit_sha": "fbaefe1d13",
+      "raw_url": "https://raw.githubusercontent.com/input-output-hk/cyclic-atomic-swap/fbaefe1d13/swap.ak",
+      "file_path": "swap.ak",
+      "license": "Apache-2.0",
+      "category": "atomic-swap",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 28,
+      "slug": "atomic_swap",
+      "upstream_language": "aiken",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none; datum carries x-only pubkey and refund deadline",
+        "datum": "Constr 0 [pk bytes32, refund int ms]",
+        "redeemer": "Constr 0 [sig] Spend | Constr 1 [sig] Refund",
+        "semantics": "Spend: BIP-340 Schnorr over spent out-ref tx id. Refund: finite validity lower bound >= deadline and Schnorr over blake2b-256(0x01||txid). Exactly one spent input must be the own ref.",
+        "narrowing": "Full upstream spend handler (both arms)."
+      }
+    },
+    {
+      "repo": "diadata-org/dia-cardano-oracle",
+      "commit_sha": "e3344f6938",
+      "raw_url": "https://raw.githubusercontent.com/diadata-org/dia-cardano-oracle/e3344f6938/oracle_logic.ak",
+      "file_path": "oracle_logic.ak",
+      "license": "MIT",
+      "category": "oracle",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 17,
+      "slug": "dia_oracle17",
+      "upstream_language": "aiken",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "baked: authorized compressed secp256k1 key 023c72ad...; EIP-712 domain separator d4b453f5..., typehash 24e574fa..., int64-style field hashes kType/kVer/kSource and chain word 1 (see Karda header)",
+        "datum": "Constr 0 [pair bytes, price int, ts int, nonce int, intent bytes32, signer bytes20, locked int]",
+        "redeemer": "Constr 0 [price, ts, nonce, expiry, signer bytes20, sig bytes64, pub bytes33]",
+        "semantics": "Field shape guards; pub equals baked key; ts and nonce strictly advance; validity upper <= expiry*1000 (finite); ECDSA over EIP-712 intent hash 0x1901||domainSep||structHash; exactly one continuing output at own script with same locked lovelace and new datum (pair unchanged, intent/signer from redeemer/hash).",
+        "narrowing": "Update arm only, with baked EIP-712 constants; coordinator/receiver-policy arms of the upstream validator family are out of scope."
+      }
+    },
+    {
+      "repo": "elRaulito/ZK-from-zero-on-Cardano",
+      "commit_sha": "e9f5a598a4",
+      "raw_url": "https://raw.githubusercontent.com/elRaulito/ZK-from-zero-on-Cardano/e9f5a598a4/password.ak",
+      "file_path": "password.ak",
+      "license": "Apache-2.0",
+      "category": "zk-password",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 29,
+      "slug": "zk_password",
+      "upstream_language": "aiken",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none; verification key elements in datum (upstream vk in datum)",
+        "datum": "Constr 0 [hash int, alpha G1, beta G2, gamma G2, delta G2, ic0 G1, ic1 G1] (compressed bytes)",
+        "redeemer": "Constr 0 [pi_a G1, pi_b G2, pi_c G1] (compressed bytes)",
+        "semantics": "Groth16: vk_x = ic0 + hash*ic1; e(A,B) = e(alpha,beta)*e(vk_x,gamma)*e(C,delta) via BLS12-381 builtins.",
+        "narrowing": "Single-public-input Groth16 form; upstream Poseidon credential is represented by the integer hash field directly."
+      }
+    },
+    {
+      "repo": "cardano-foundation/cardano-ibc-incubator",
+      "commit_sha": "795064eb61d5",
+      "raw_url": "https://raw.githubusercontent.com/cardano-foundation/cardano-ibc-incubator/795064eb61d5/trace_registry.ak",
+      "file_path": "trace_registry.ak + ibc_commitment.ak",
+      "license": "Apache-2.0",
+      "category": "ibc-registry",
+      "size_tier": "small",
+      "loc": 0,
+      "rank": 25,
+      "slug": "ibc_trace25",
+      "upstream_language": "aiken",
+      "bytes": 0,
+      "wire_abi": {
+        "purpose": "SPENDING",
+        "script_parameters": "none; depth narrowed 64->4 (documented)",
+        "datum": "Constr 0 [bucket int, seen bytes2 bitmap, root bytes32, count int]",
+        "redeemer": "Constr 0 [voucher bytes28, denom bytes, s0..s3 bytes32 siblings]",
+        "semantics": "Guards: voucher 28B, denom 1..256B, bucket 0..15, seen 2B, count 0..31, root 32B. Bucket = high nibble of voucher[0]; bit clear in seen; voucher = blake2b-224(denom); path = first 8 bytes of sha256(voucher), bit depth = low bit; old leaf zero32 recomputes old root (empty-subtree collapse); new leaf sha256(0x00||sha256(voucher)||sha256(denom)) recomputes new root; exactly one continuing output with seen|=bit, new root, count+1.",
+        "narrowing": "Depth-4 sparse-tree insert only (upstream depth 64 with collision buckets narrowed to 4 levels, zero empty leaf); directory/archive arms out of scope."
       }
     }
   ],

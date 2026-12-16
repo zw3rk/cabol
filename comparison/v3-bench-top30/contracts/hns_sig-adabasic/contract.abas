@@ -1,0 +1,58 @@
+' Handshake name mint (Top-30 Batch 2,
+' blinklabs-io/dns-contracts verify_hns_sig.ak). MINTING.
+' Redeemer Constr 0 [vkey, signature]. Baked message, authorized
+' compressed secp256k1 key, owner payment key and token name HNS.
+' The key must be the authorized key and the ECDSA check must
+' accept the baked message. This policy mints exactly one HNS,
+' and exactly one output pays that single unit to the owner.
+CONTRACT HnsSig
+TARGET Cardano.PlutusV3
+
+CONST Msg AS ByteString = ByteString("d07a9dc384e2ee137706359166336cf5e442bcfc2a4f70055e31cd4137afdeac")
+CONST AuthKey AS ByteString = ByteString("034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa")
+CONST Owner AS PaymentKeyHash = PaymentKeyHash("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1")
+CONST HnsName AS AssetName = AssetName("484e53")
+
+TYPE HnsRedeemer CONSTR 0
+  Vkey AS ByteString
+  Sig  AS ByteString
+END TYPE
+
+VALIDATOR MintHns MINTING CONTEXT Ctx
+  DIM Policy AS PolicyId = Ctx.Subject
+  DIM Red AS HnsRedeemer = Ctx.Redeemer
+
+  REQUIRE Red.Vkey = AuthKey
+  REQUIRE VERIFY_ECDSA_SECP256K1(Red.Vkey, Msg, Red.Sig)
+
+  DIM OwnCount AS Integer = 0
+  DIM OwnQty AS Integer = 0
+  FOR EACH M IN Ctx.Mint
+    DIM Entry AS MintEntry = M
+    IF Entry.Policy = Policy THEN
+      OwnCount = OwnCount + 1
+      IF Entry.Token = HnsName THEN
+        OwnQty = OwnQty + Entry.Quantity
+      END IF
+    END IF
+  NEXT M
+  REQUIRE OwnCount = 1
+  REQUIRE OwnQty = 1
+
+  DIM OwnerN AS Integer = 0
+  DIM OwnerQty AS Integer = 0
+  DIM AllQty AS Integer = 0
+  FOR EACH Out IN Ctx.Outputs
+    DIM Qty AS Integer = OUTPUT_ASSET(Out, Policy, HnsName)
+    AllQty = AllQty + Qty
+    IF OUTPUT_PAYS_PKH(Out, Owner) THEN
+      OwnerN = OwnerN + 1
+      OwnerQty = OwnerQty + Qty
+    END IF
+  NEXT Out
+  REQUIRE OwnerN = 1
+  REQUIRE OwnerQty = 1
+  REQUIRE AllQty = 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

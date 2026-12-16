@@ -1,0 +1,38 @@
+% Password lock (Top-30 Batch 2,
+% elRaulito/ZK-from-zero-on-Cardano password.ak). SPENDING.
+% Datum Constr 0 [credential hash, alpha, beta, gamma, delta, ic0, ic1].
+% Redeemer Constr 0 [pi_a, pi_b, pi_c]. Groth16:
+% vk_x = ic0 + hash*ic1 and
+% e(A,B) = e(alpha,beta) * e(vk_x,gamma) * e(C,delta).
+:- module(zk_password, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data zk_datum/7 = [
+     zk_datum(integer, bytes, bytes, bytes, bytes, bytes, bytes) -> constr(0)
+   ].
+:- data zk_proof/3 = [
+     zk_proof(bytes, bytes, bytes) -> constr(0)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(_Tx, Redeemer, spending_script(_OwnRef, just(RawDatum)))) :-
+    decode_data(RawDatum, zk_datum(Hash, Alpha, Beta, Gamma, Delta, Ic0, Ic1)),
+    decode_data(Redeemer, zk_proof(PiA, PiB, PiC)),
+    bls_g1_uncompress(Ic0, Ic0P),
+    bls_g1_uncompress(Ic1, Ic1P),
+    bls_g1_scalar_mul(Hash, Ic1P, Scaled),
+    bls_g1_add(Ic0P, Scaled, VkX),
+    bls_g1_uncompress(PiA, A),
+    bls_g2_uncompress(PiB, B),
+    bls_miller_loop(A, B, Lhs),
+    bls_g1_uncompress(Alpha, AlphaP),
+    bls_g2_uncompress(Beta, BetaP),
+    bls_miller_loop(AlphaP, BetaP, EAlpha),
+    bls_g2_uncompress(Gamma, GammaP),
+    bls_miller_loop(VkX, GammaP, EGamma),
+    bls_g1_uncompress(PiC, C),
+    bls_g2_uncompress(Delta, DeltaP),
+    bls_miller_loop(C, DeltaP, EDelta),
+    bls_mul_ml_result(EAlpha, EGamma, Mid),
+    bls_mul_ml_result(Mid, EDelta, Rhs),
+    bls_final_verify(Lhs, Rhs).

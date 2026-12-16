@@ -1,0 +1,56 @@
+{ Cyclic atomic swap (Top-30 Batch 2,
+  input-output-hk/cyclic-atomic-swap swap.ak). SPENDING.
+  Datum Constr 0 [x-only pubkey, refund posix ms].
+  Redeemer Constr 0 [sig] Spend | Constr 1 [sig] Refund.
+  Spend verifies BIP-340 Schnorr over the spent out-ref tx id.
+  Refund requires finite lower bound at or after the deadline and
+  Schnorr over blake2b-256(0x01 || tx id). }
+program AtomicSwap;
+uses PlutusV3;
+plutus v3;
+
+type
+  TDatum = record [constr 0]
+    Pk     : Bytes;
+    Refund : Integer;
+  end;
+
+  TAction = (
+    Spend  [constr 0] (Sig : Bytes),
+    Refund [constr 1] (Sig : Bytes)
+  );
+
+params Ctx: TScriptContext;
+
+var
+  Spend   : TSpendingScript;
+  Datum   : TDatum;
+  Action  : TAction;
+  Inp     : Data;
+  OwnN    : Integer;
+  Tid     : Bytes;
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TDatum;
+  Action := Ctx.Redeemer as TAction;
+  Tid    := UnBData(ListAt(UnConstrFields(Spend.TxOutRef), 0));
+
+  OwnN := 0;
+  for Inp in Ctx.TxInfo.Inputs do
+    if Inp.OutRef = Spend.TxOutRef then
+      OwnN := OwnN + 1;
+  require(OwnN = 1);
+
+  case Action of
+    Spend(Sig):
+      require(VerifySchnorrSecp256k1(Datum.Pk, Tid, Sig));
+    Refund(Sig):
+      begin
+        require(StartsAtOrAfter(Ctx.TxInfo.Validity, Datum.Refund));
+        require(VerifySchnorrSecp256k1(Datum.Pk, Blake2b_256(Cons(1, Tid)), Sig))
+      end
+    else
+      require(false)
+  end;
+  accept
+end.

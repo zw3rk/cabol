@@ -1,0 +1,47 @@
+' Cyclic atomic swap (Top-30 Batch 2,
+' input-output-hk/cyclic-atomic-swap swap.ak). SPENDING.
+' Datum Constr 0 [x-only pubkey, refund posix ms].
+' Redeemer Constr 0 [sig] Spend | Constr 1 [sig] Refund.
+' Spend verifies secp256k1 Schnorr over the spent out-ref tx id.
+' Refund requires a finite lower bound at or after the deadline
+' and Schnorr over blake2b-256(0x01 || tx id).
+CONTRACT AtomicSwap
+TARGET Cardano.PlutusV3
+
+TYPE SwapDatum CONSTR 0
+  Pk     AS ByteString
+  Refund AS Integer
+END TYPE
+
+CHOICE SwapAction
+  CASE Spend(Sig AS ByteString)  CONSTR 0
+  CASE Refund(Sig AS ByteString) CONSTR 1
+END CHOICE
+
+VALIDATOR SpendSwap SPENDING CONTEXT Ctx
+  DIM Datum AS SwapDatum = Ctx.Datum
+  DIM Action AS SwapAction = Ctx.Redeemer
+
+  DIM OwnN AS Integer = 0
+  DIM Tid AS TxId = TxId("0000000000000000000000000000000000000000000000000000000000000000")
+  FOR EACH Inp IN Ctx.Inputs
+    IF IN_REF(Inp) = Ctx.OwnRef THEN
+      OwnN = OwnN + 1
+      Tid = IN_TXID(Inp)
+    END IF
+  NEXT Inp
+  REQUIRE OwnN = 1
+
+  SELECT CASE Action
+    CASE Spend(Sig)
+      REQUIRE VERIFY_SCHNORR_SECP256K1(Datum.Pk, Tid, Sig)
+      ACCEPT
+    CASE Refund(Sig)
+      REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Datum.Refund)
+      REQUIRE VERIFY_SCHNORR_SECP256K1(Datum.Pk, BLAKE2B_256(CONS_BYTE(1, Tid)), Sig)
+      ACCEPT
+    CASE ELSE
+      REJECT
+  END SELECT
+END VALIDATOR
+END CONTRACT

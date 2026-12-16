@@ -1,0 +1,282 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-IBC-TRACE25.
+       AUTHOR. "TOP30-BATCH2".
+       DATE-WRITTEN. "2026-12-16".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * IBC trace insert (Top-30 Batch 2,
+      * cardano-foundation/cardano-ibc-incubator
+      * trace_registry.ak and ibc_commitment.ak).
+      * Datum Constr 0 [bucket, seen bitmap, root, entry count].
+      * Redeemer Constr 0 [voucher, denom, four sibling hashes].
+      * Depth is narrowed from 64 to 4. The path is the first 8
+      * bytes of sha256(voucher); bit 0 is the low bit of the
+      * last of those bytes. The old leaf is 32 zero bytes. The
+      * new leaf is sha256(0x00 || sha256(voucher) ||
+      * sha256(denom)). The voucher must be blake2b-224(denom).
+      * The bucket is the high nibble of the voucher's first
+      * byte. The bit must be clear and the shard must hold
+      * fewer than 32 entries.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-EMPTY PIC X(32) VALUE
+             x"0000000000000000000000000000000000000000000000000000000000000000".
+       01 WS-DAT.
+          05 WS-BUCKET PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEEN   PIC X(8).
+          05 WS-ROOT   PIC X(64).
+          05 WS-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-RED.
+          05 WS-VOUCHER PIC X(64).
+          05 WS-DENOM   PIC X(512).
+          05 WS-S0 PIC X(64).
+          05 WS-S1 PIC X(64).
+          05 WS-S2 PIC X(64).
+          05 WS-S3 PIC X(64).
+       01 WS-WALK.
+          05 WS-KH PIC X(32).
+          05 WS-VH PIC X(32).
+          05 WS-LEAF PIC X(32).
+          05 WS-PATH PIC X(8).
+          05 WS-CUR PIC X(32).
+          05 WS-L PIC X(64).
+          05 WS-R PIC X(64).
+          05 WS-H PIC X(32).
+          05 WS-OLD PIC X(32).
+          05 WS-NEW PIC X(32).
+          05 WS-NEW-SEEN PIC X(8).
+          05 WS-NIB PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEXT-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEPTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIB PIC X(64).
+       01 WS-WORK.
+          05 WS-LEN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-N PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-CRED USAGE DATA.
+          05 WS-ADDR USAGE DATA.
+          05 WS-CRED USAGE DATA.
+          05 WS-INLINE USAGE DATA.
+          05 WS-NEXT USAGE DATA.
+          05 WS-FIELDS USAGE DATA.
+          05 WS-EXPECTED USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 IBC-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 IBC-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 IBC-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-IBC.
+           IF IBC-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           EVALUATE MATCHING IBC-REDEEMER
+              WHEN CONSTR 0 (WS-VOUCHER, WS-DENOM,
+                    WS-S0, WS-S1, WS-S2, WS-S3)
+                 PERFORM INSERT-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED REDEEMER"
+           END-EVALUATE
+           ACCEPT.
+      *
+       INSERT-ARM.
+           PERFORM LOAD-DATUM
+           PERFORM GUARD-SHAPE
+           MOVE FUNCTION BYTESTRING-TO-INTEGER(TRUE,
+              FUNCTION SHIFT-BYTESTRING(
+                 FUNCTION SLICE-BYTES(0, 1, WS-VOUCHER), -4))
+              TO WS-NIB
+           IF WS-NIB IS NOT EQUAL TO WS-BUCKET
+              REJECT BECAUSE "BUCKET IS NOT THE VOUCHER NIBBLE"
+           END-IF
+           IF FUNCTION TEST-BIT-BYTESTRING(WS-SEEN, WS-BUCKET)
+              REJECT BECAUSE "BUCKET BIT IS ALREADY SET"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(
+                 FUNCTION BLAKE2B-224(WS-DENOM), WS-VOUCHER)
+              REJECT BECAUSE "VOUCHER IS NOT BLAKE2B-224 OF DENOM"
+           END-IF
+           MOVE FUNCTION SHA-256(WS-VOUCHER) TO WS-KH
+           MOVE FUNCTION SHA-256(WS-DENOM) TO WS-VH
+           MOVE FUNCTION SHA-256(
+              FUNCTION CONS-BYTES(0,
+                 FUNCTION APPEND-BYTESTRING(WS-KH, WS-VH)))
+              TO WS-LEAF
+           MOVE FUNCTION SLICE-BYTES(0, 8, WS-KH) TO WS-PATH
+           MOVE WS-EMPTY TO WS-CUR
+           MOVE WS-S0 TO WS-SIB
+           MOVE 0 TO WS-DEPTH
+           PERFORM ONE-STEP
+           MOVE WS-S1 TO WS-SIB
+           MOVE 1 TO WS-DEPTH
+           PERFORM ONE-STEP
+           MOVE WS-S2 TO WS-SIB
+           MOVE 2 TO WS-DEPTH
+           PERFORM ONE-STEP
+           MOVE WS-S3 TO WS-SIB
+           MOVE 3 TO WS-DEPTH
+           PERFORM ONE-STEP
+           MOVE WS-CUR TO WS-OLD
+           IF NOT FUNCTION EQUALS-BYTES(WS-OLD, WS-ROOT)
+              REJECT BECAUSE "OLD ROOT DOES NOT MATCH"
+           END-IF
+           MOVE WS-LEAF TO WS-CUR
+           MOVE WS-S0 TO WS-SIB
+           MOVE 0 TO WS-DEPTH
+           PERFORM ONE-STEP
+           MOVE WS-S1 TO WS-SIB
+           MOVE 1 TO WS-DEPTH
+           PERFORM ONE-STEP
+           MOVE WS-S2 TO WS-SIB
+           MOVE 2 TO WS-DEPTH
+           PERFORM ONE-STEP
+           MOVE WS-S3 TO WS-SIB
+           MOVE 3 TO WS-DEPTH
+           PERFORM ONE-STEP
+           MOVE WS-CUR TO WS-NEW
+           MOVE FUNCTION WRITE-BIT-BYTESTRING(
+              WS-SEEN, WS-BUCKET, TRUE) TO WS-NEW-SEEN
+           COMPUTE WS-NEXT-COUNT = WS-COUNT + 1
+           CALL "own-script-credential" RETURNING WS-OWN-CRED
+           PERFORM FIND-CONTINUATION
+           IF WS-OUT-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE CONTINUING OUTPUT"
+           END-IF
+           PERFORM CHECK-NEXT-DATUM.
+      *
+       LOAD-DATUM.
+           CALL "data-constr-field-int"
+              USING IBC-DATUM 0 RETURNING WS-BUCKET
+           CALL "data-constr-field-bytes"
+              USING IBC-DATUM 1 RETURNING WS-SEEN
+           CALL "data-constr-field-bytes"
+              USING IBC-DATUM 2 RETURNING WS-ROOT
+           CALL "data-constr-field-int"
+              USING IBC-DATUM 3 RETURNING WS-COUNT.
+      *
+       GUARD-SHAPE.
+           COMPUTE WS-LEN = FUNCTION LENGTH-BYTESTRING(WS-VOUCHER)
+           IF WS-LEN IS NOT EQUAL TO 28
+              REJECT BECAUSE "VOUCHER MUST BE 28 BYTES"
+           END-IF
+           COMPUTE WS-LEN = FUNCTION LENGTH-BYTESTRING(WS-DENOM)
+           IF WS-LEN IS LESS THAN 1
+              REJECT BECAUSE "DENOM MUST BE NON-EMPTY"
+           END-IF
+           IF WS-LEN IS GREATER THAN 256
+              REJECT BECAUSE "DENOM MUST BE AT MOST 256 BYTES"
+           END-IF
+           IF WS-BUCKET IS LESS THAN 0
+              REJECT BECAUSE "BUCKET MUST BE NON-NEGATIVE"
+           END-IF
+           IF WS-BUCKET IS NOT LESS THAN 16
+              REJECT BECAUSE "BUCKET MUST BE BELOW 16"
+           END-IF
+           COMPUTE WS-LEN = FUNCTION LENGTH-BYTESTRING(WS-SEEN)
+           IF WS-LEN IS NOT EQUAL TO 2
+              REJECT BECAUSE "SEEN BITMAP MUST BE 2 BYTES"
+           END-IF
+           IF WS-COUNT IS LESS THAN 0
+              REJECT BECAUSE "COUNT MUST BE NON-NEGATIVE"
+           END-IF
+           IF WS-COUNT IS NOT LESS THAN 32
+              REJECT BECAUSE "SHARD IS FULL"
+           END-IF
+           COMPUTE WS-LEN = FUNCTION LENGTH-BYTESTRING(WS-ROOT)
+           IF WS-LEN IS NOT EQUAL TO 32
+              REJECT BECAUSE "ROOT MUST BE 32 BYTES"
+           END-IF.
+      *
+       ONE-STEP.
+           IF FUNCTION TEST-BIT-BYTESTRING(WS-PATH, WS-DEPTH)
+              MOVE WS-SIB TO WS-L
+              MOVE WS-CUR TO WS-R
+           ELSE
+              MOVE WS-CUR TO WS-L
+              MOVE WS-SIB TO WS-R
+           END-IF
+           PERFORM INNER-HASH
+           MOVE WS-H TO WS-CUR.
+      *
+       INNER-HASH.
+           IF FUNCTION EQUALS-BYTES(WS-L, WS-EMPTY)
+              IF FUNCTION EQUALS-BYTES(WS-R, WS-EMPTY)
+                 MOVE WS-EMPTY TO WS-H
+              ELSE
+                 PERFORM HASH-PAIR
+              END-IF
+           ELSE
+              PERFORM HASH-PAIR
+           END-IF.
+      *
+       HASH-PAIR.
+           MOVE FUNCTION SHA-256(
+              FUNCTION CONS-BYTES(1,
+                 FUNCTION APPEND-BYTESTRING(WS-L, WS-R)))
+              TO WS-H.
+      *
+       FIND-CONTINUATION.
+           MOVE 0 TO WS-OUT-N
+           COMPUTE WS-LEN = LENGTH OF IBC-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                  USING IBC-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                  USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-equals"
+                  USING WS-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                  ADD 1 TO WS-OUT-N
+                  MOVE WS-IDX TO WS-CONT-IDX
+               END-IF
+           END-PERFORM.
+      *
+       CHECK-NEXT-DATUM.
+           CALL "data-constr-field-data"
+              USING IBC-OUTPUTS(WS-CONT-IDX) 2 RETURNING WS-INLINE
+           EVALUATE MATCHING WS-INLINE
+              WHEN CONSTR 2 (WS-NEXT)
+                 CONTINUE
+              WHEN OTHER
+                 REJECT BECAUSE "CONTINUATION MUST HAVE INLINE DATUM"
+           END-EVALUATE
+           MOVE FUNCTION LIST-DATA(
+              WS-BUCKET, WS-NEW-SEEN, WS-NEW, WS-NEXT-COUNT)
+              TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-EXPECTED
+           CALL "data-equals"
+              USING WS-NEXT WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "CONTINUING DATUM DOES NOT MATCH"
+           END-IF.
+      *
+       END CONTRACT TOP30-IBC-TRACE25.

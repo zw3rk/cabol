@@ -1,0 +1,26 @@
+/ Password lock (elRaulito/ZK-from-zero-on-Cardano password.ak).
+/ SPENDING. Datum Constr 0 [credential hash, alpha, beta, gamma,
+/ delta, ic0, ic1]. Redeemer Constr 0 [pi_a, pi_b, pi_c].
+/ Groth16: vk_x = ic0 + hash*ic1 and
+/ e(A,B) = e(alpha,beta) * e(vk_x,gamma) * e(C,delta).
+imports:`PlutusV3;
+
+Datum: PlutusV3.constr[0; `hash`alpha`beta`gamma`delta`ic0`ic1 ! (`int;`bytes;`bytes;`bytes;`bytes;`bytes;`bytes)];
+Redeemer: PlutusV3.constr[0; `a`b`c ! (`bytes;`bytes;`bytes)];
+
+zkLogic: {[tx;d;r;own]
+  [ a: PlutusV3.blsG1Uncompress[r.a];
+    b: PlutusV3.blsG2Uncompress[r.b];
+    c: PlutusV3.blsG1Uncompress[r.c];
+    vkx: PlutusV3.blsG1Add[PlutusV3.blsG1Uncompress[d.ic0]; PlutusV3.blsG1Mul[d.hash; PlutusV3.blsG1Uncompress[d.ic1]]];
+    lhs: PlutusV3.blsMillerLoop[a; b];
+    rhs: PlutusV3.blsMulMl[
+      PlutusV3.blsMulMl[
+        PlutusV3.blsMillerLoop[PlutusV3.blsG1Uncompress[d.alpha]; PlutusV3.blsG2Uncompress[d.beta]];
+        PlutusV3.blsMillerLoop[vkx; PlutusV3.blsG2Uncompress[d.gamma]]];
+      PlutusV3.blsMillerLoop[c; PlutusV3.blsG2Uncompress[d.delta]]];
+    PlutusV3.blsFinalVerify[lhs; rhs] ]
+};
+
+validator: PlutusV3.spending[Datum; Redeemer; zkLogic];
+PlutusV3.export[`validator; validator];

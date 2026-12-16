@@ -1,0 +1,28 @@
+/ Cyclic atomic swap (input-output-hk/cyclic-atomic-swap swap.ak).
+/ SPENDING. Datum Constr 0 [x-only pubkey, refund posix ms].
+/ Redeemer Constr 0 [sig] Spend | Constr 1 [sig] Refund.
+/ Spend verifies secp256k1 Schnorr over the spent out-ref tx id.
+/ Refund requires a finite lower bound at or after the deadline
+/ and Schnorr over blake2b-256(0x01 || tx id).
+imports:`PlutusV3;
+
+Datum: PlutusV3.constr[0; `pk`refund ! (`bytes;`int)];
+Action: PlutusV3.variant[`Spend`Refund ! (
+          PlutusV3.constr[0; `sig ! (`bytes)];
+          PlutusV3.constr[1; `sig ! (`bytes)])];
+
+swapLogic: {[tx;d;r;own]
+  [ sidx: & (tx.in.ref ~ tx.spent);
+    $[1 = #sidx;
+      [ tid: tx.in.txid @ *sidx;
+        $[r.tag ~ `Spend;
+          PlutusV3.verifySchnorr[d.pk; tid; r.sig];
+          $[r.tag ~ `Refund;
+            [ msg: PlutusV3.blake2b256[PlutusV3.cons[1; tid]];
+              (tx.valid.from >= d.refund) & PlutusV3.verifySchnorr[d.pk; msg; r.sig] ];
+            0b]] ];
+      0b] ]
+};
+
+validator: PlutusV3.spending[Datum; Action; swapLogic];
+PlutusV3.export[`validator; validator];

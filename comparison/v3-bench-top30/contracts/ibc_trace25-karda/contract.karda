@@ -1,0 +1,56 @@
+/ IBC trace insert (cardano-foundation/cardano-ibc-incubator
+/ trace_registry.ak and ibc_commitment.ak). SPENDING.
+/ Datum Constr 0 [bucket, seen bitmap, root, entry count].
+/ Redeemer Constr 0 [voucher, denom, four sibling hashes].
+/ Depth is narrowed from 64 to 4. The path is the first 8 bytes
+/ of sha256(voucher); bit 0 is the low bit of the last of those
+/ bytes. The old leaf is the 32-byte zero empty slot. The new
+/ leaf is sha256(0x00 || sha256(voucher) || sha256(denom)).
+/ The voucher must be blake2b-224(denom). The bucket is the high
+/ nibble of the voucher's first byte. The bit must be clear and
+/ the shard must hold fewer than 32 entries.
+imports:`PlutusV3;
+
+Datum: PlutusV3.constr[0; `bucket`seen`root`count ! (`int;`bytes;`bytes;`int)];
+Redeemer: PlutusV3.constr[0; `voucher`denom`s0`s1`s2`s3 ! (`bytes;`bytes;`bytes;`bytes;`bytes;`bytes)];
+
+empty: PlutusV3.intToBytes[1b; 32; 0];
+inner: {[l;r]
+  $[ (l ~ empty) & (r ~ empty); empty; PlutusV3.sha256[PlutusV3.cons[1; l , r]] ]
+};
+step: {[cur;sib;path;depth]
+  $[PlutusV3.bit[path; depth]; inner[sib; cur]; inner[cur; sib]]
+};
+
+traceLogic: {[tx;d;r;own]
+  $[ ((#r.voucher) = 28) & ((#r.denom) >= 1) & ((#r.denom) <= 256)
+     & (d.bucket >= 0) & (d.bucket < 16) & ((#d.seen) = 2)
+     & (d.count >= 0) & (d.count < 32) & ((#d.root) = 32);
+    [ nib: PlutusV3.bytesToInt[1b; PlutusV3.shift[PlutusV3.slice[0; 1; r.voucher]; -4]];
+      fresh: ~ PlutusV3.bit[d.seen; d.bucket];
+      named: PlutusV3.blake2b224[r.denom] ~ r.voucher;
+      kh: PlutusV3.sha256[r.voucher];
+      vh: PlutusV3.sha256[r.denom];
+      leaf: PlutusV3.sha256[PlutusV3.cons[0; kh , vh]];
+      path: PlutusV3.slice[0; 8; kh];
+      o0: step[empty; r.s0; path; 0];
+      o1: step[o0; r.s1; path; 1];
+      o2: step[o1; r.s2; path; 2];
+      old: step[o2; r.s3; path; 3];
+      n0: step[leaf; r.s0; path; 0];
+      n1: step[n0; r.s1; path; 1];
+      n2: step[n1; r.s2; path; 2];
+      new: step[n2; r.s3; path; 3];
+      seen: PlutusV3.setBits[d.seen; ,d.bucket; 1b];
+      oidx: & tx.out.script = own;
+      cont: $[1 = #oidx;
+        [ ci: *oidx;
+          next: d , (`seen`root`count ! (seen; new; d.count + 1));
+          next ~ Datum $ tx.out.datum @ ci ];
+        0b];
+      (nib = d.bucket) & fresh & named & (old ~ d.root) & cont ];
+    0b]
+};
+
+validator: PlutusV3.spending[Datum; Redeemer; traceLogic];
+PlutusV3.export[`validator; validator];

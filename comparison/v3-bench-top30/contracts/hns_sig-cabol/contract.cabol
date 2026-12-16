@@ -1,0 +1,141 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-HNS-SIG.
+       AUTHOR. "TOP30-BATCH2".
+       DATE-WRITTEN. "2026-12-16".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Handshake name mint (Top-30 Batch 2,
+      * blinklabs-io/dns-contracts verify_hns_sig.ak).
+      * Redeemer Constr 0 [vkey, signature]. Baked message,
+      * authorized compressed secp256k1 key, owner payment key
+      * and token name HNS. The key must be the authorized key
+      * and the ECDSA check must accept the baked message. This
+      * policy mints exactly one HNS, and exactly one output
+      * pays that single unit to the owner key.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-MSG PIC X(32) VALUE
+             x"d07a9dc384e2ee137706359166336cf5e442bcfc2a4f70055e31cd4137afdeac".
+          05 WS-AUTH PIC X(33) VALUE
+             x"034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa".
+          05 WS-OWNER PIC X(28) VALUE
+             x"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1".
+          05 WS-HNS PIC X(3) VALUE "HNS".
+       01 WS-WORK.
+          05 WS-VKEY-D USAGE DATA.
+          05 WS-SIG-D  USAGE DATA.
+          05 WS-VKEY   PIC X(128).
+          05 WS-SIG    PIC X(128).
+          05 WS-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-N      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Q      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-N  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-Q  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ALL-Q  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HASH   PIC X(28).
+          05 WS-ADDR   USAGE DATA.
+          05 WS-CRED   USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 HNS-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 HNS-REDEEMER USAGE DATA.
+          02 MINTING-INFO USAGE DATA TAG MINTING.
+             03 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-HNS.
+           EVALUATE MATCHING HNS-REDEEMER
+              WHEN CONSTR 0 (WS-VKEY-D, WS-SIG-D)
+                 PERFORM MINT-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED REDEEMER"
+           END-EVALUATE
+           ACCEPT.
+      *
+       MINT-ARM.
+           CALL "data-as-bytestring" USING WS-VKEY-D RETURNING WS-VKEY
+           CALL "data-as-bytestring" USING WS-SIG-D RETURNING WS-SIG
+           IF NOT FUNCTION EQUALS-BYTES(WS-VKEY, WS-AUTH)
+              REJECT BECAUSE "KEY IS NOT THE AUTHORIZED KEY"
+           END-IF
+           IF NOT FUNCTION VERIFY-ECDSA-SECP256K1-SIGNATURE(
+                 WS-VKEY, WS-MSG, WS-SIG)
+              REJECT BECAUSE "ECDSA SIGNATURE REJECTED"
+           END-IF
+           CALL "count-mint-assets-under-policy"
+              USING CURRENT-POLICY-ID RETURNING WS-N
+           IF WS-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "MUST MINT EXACTLY ONE ENTRY"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-HNS RETURNING WS-Q
+           IF WS-Q IS NOT EQUAL TO 1
+              REJECT BECAUSE "HNS QUANTITY MUST BE 1"
+           END-IF
+           PERFORM COUNT-PAYMENTS
+           IF WS-OWN-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE OUTPUT PAYS THE OWNER"
+           END-IF
+           IF WS-OWN-Q IS NOT EQUAL TO 1
+              REJECT BECAUSE "OWNER MUST RECEIVE ONE HNS"
+           END-IF
+           IF WS-ALL-Q IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE HNS MAY BE PAID"
+           END-IF.
+      *
+       COUNT-PAYMENTS.
+           MOVE 0 TO WS-OWN-N
+           MOVE 0 TO WS-OWN-Q
+           MOVE 0 TO WS-ALL-Q
+           COMPUTE WS-LEN = LENGTH OF HNS-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               COMPUTE WS-NTH = WS-IDX - 1
+               CALL "value-of-nth-output-asset"
+                  USING WS-NTH CURRENT-POLICY-ID WS-HNS
+                  RETURNING WS-QTY
+               ADD WS-QTY TO WS-ALL-Q
+               CALL "data-constr-field-data"
+                  USING HNS-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                  USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-constr-tag" USING WS-CRED RETURNING WS-TAG
+               IF WS-TAG IS EQUAL TO 0
+                  CALL "data-constr-field-bytes"
+                     USING WS-CRED 0 RETURNING WS-HASH
+                  IF FUNCTION EQUALS-BYTES(WS-HASH, WS-OWNER)
+                     ADD 1 TO WS-OWN-N
+                     ADD WS-QTY TO WS-OWN-Q
+                  END-IF
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-HNS-SIG.

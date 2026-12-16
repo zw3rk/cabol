@@ -1,0 +1,36 @@
+% Cyclic atomic swap (Top-30 Batch 2,
+% input-output-hk/cyclic-atomic-swap swap.ak). SPENDING.
+% Datum Constr 0 [x-only pubkey, refund posix ms].
+% Redeemer Constr 0 [sig] Spend | Constr 1 [sig] Refund.
+% Spend verifies secp256k1 Schnorr over the spent out-ref tx id.
+% Refund requires a finite lower bound at or after the deadline
+% and Schnorr over blake2b-256(0x01 || tx id).
+:- module(atomic_swap, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data swap_datum/2 = [
+     swap_datum(bytes, integer) -> constr(0)
+   ].
+:- data swap_action/0 = [
+     spend_sig(bytes)  -> constr(0),
+     refund_sig(bytes) -> constr(1)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    decode_data(Redeemer, Action),
+    own_out_ref(Tx, OwnRef, OwnRefData),
+    count_all(I, (tx_input(Tx, I, In), in_out_ref(In, OwnRefData)), 1),
+    tx_input(Tx, _J, OwnIn),
+    in_out_ref(OwnIn, OwnRefData),
+    in_out_ref_txid(OwnIn, Tid),
+    swap_arm(Tx, Datum, Tid, Action).
+
+swap_arm(_Tx, swap_datum(Pk, _Refund), Tid, spend_sig(Sig)) :-
+    verify_schnorr_secp256k1(Pk, Tid, Sig).
+swap_arm(Tx, swap_datum(Pk, Refund), Tid, refund_sig(Sig)) :-
+    validity_starts_at_or_after(Tx, Refund),
+    cons_byte(1, Tid, Prefixed),
+    blake2b_256(Prefixed, Msg),
+    verify_schnorr_secp256k1(Pk, Msg, Sig).

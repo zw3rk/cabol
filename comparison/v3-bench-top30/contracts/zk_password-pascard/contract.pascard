@@ -1,0 +1,53 @@
+{ Password lock (Top-30 Batch 2,
+  elRaulito/ZK-from-zero-on-Cardano password.ak). SPENDING.
+  Datum Constr 0 [credential hash, alpha, beta, gamma, delta, ic0, ic1].
+  Redeemer Constr 0 [pi_a, pi_b, pi_c]. Groth16:
+  vk_x = ic0 + hash*ic1 and
+  e(A,B) = e(alpha,beta) * e(vk_x,gamma) * e(C,delta). }
+program ZkPassword;
+uses PlutusV3;
+plutus v3;
+
+type
+  TDatum = record [constr 0]
+    Hash  : Integer;
+    Alpha : Bytes;
+    Beta  : Bytes;
+    Gamma : Bytes;
+    Delta : Bytes;
+    Ic0   : Bytes;
+    Ic1   : Bytes;
+  end;
+
+  TRedeemer = record [constr 0]
+    A : Bytes;
+    B : Bytes;
+    C : Bytes;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TDatum;
+  Red   : TRedeemer;
+  VkX   : BlsG1;
+  Lhs   : BlsMlResult;
+  Rhs   : BlsMlResult;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TDatum;
+  Red   := Ctx.Redeemer as TRedeemer;
+
+  VkX := BlsG1Add(BlsG1Uncompress(Datum.Ic0),
+                 BlsG1ScalarMul(Datum.Hash, BlsG1Uncompress(Datum.Ic1)));
+  Lhs := BlsMillerLoop(BlsG1Uncompress(Red.A), BlsG2Uncompress(Red.B));
+  Rhs := BlsMulMlResult(
+           BlsMulMlResult(
+             BlsMillerLoop(BlsG1Uncompress(Datum.Alpha), BlsG2Uncompress(Datum.Beta)),
+             BlsMillerLoop(VkX, BlsG2Uncompress(Datum.Gamma))),
+           BlsMillerLoop(BlsG1Uncompress(Red.C), BlsG2Uncompress(Datum.Delta)));
+  require(BlsFinalVerify(Lhs, Rhs));
+  accept
+end.

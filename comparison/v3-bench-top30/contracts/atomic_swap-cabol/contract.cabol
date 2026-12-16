@@ -1,0 +1,114 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-ATOMIC-SWAP.
+       AUTHOR. "TOP30-BATCH2".
+       DATE-WRITTEN. "2026-12-16".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Cyclic atomic swap (Top-30 Batch 2,
+      * input-output-hk/cyclic-atomic-swap swap.ak).
+      * Datum Constr 0 [x-only pubkey, refund posix ms].
+      * Redeemer Constr 0 [sig] Spend | Constr 1 [sig] Refund.
+      * Spend verifies secp256k1 Schnorr over the spent out-ref
+      * tx id. Refund requires a finite lower bound at or after
+      * the deadline and Schnorr over blake2b-256(0x01 || tx id).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-WORK.
+          05 WS-SIG-D   USAGE DATA.
+          05 WS-PK      PIC X(64).
+          05 WS-SIG     PIC X(128).
+          05 WS-MSG     PIC X(64).
+          05 WS-REFUND  USAGE INTEGER VALUE 0.
+          05 WS-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-N   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IREF    USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 SWAP-INPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 TIME-RANGE USAGE POSIX-TIME-RANGE.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 SWAP-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 OWN-REF USAGE DATA TAG 0.
+                04 OWN-TXID PIC X(32) USAGE BYTE-STRING.
+                04 OWN-INDEX USAGE INTEGER.
+             03 SWAP-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-SWAP.
+           IF SWAP-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING SWAP-DATUM 0 RETURNING WS-PK
+           CALL "data-constr-field-int"
+              USING SWAP-DATUM 1 RETURNING WS-REFUND
+           PERFORM COUNT-OWN-INPUT
+           IF WS-OWN-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE INPUT SPENDS THIS OUTPUT"
+           END-IF
+           EVALUATE MATCHING SWAP-REDEEMER
+              WHEN CONSTR 0 (WS-SIG-D)
+                 PERFORM SPEND-ARM
+              WHEN CONSTR 1 (WS-SIG-D)
+                 PERFORM REFUND-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED SWAP ACTION"
+           END-EVALUATE
+           ACCEPT.
+      *
+       SPEND-ARM.
+           CALL "data-as-bytestring" USING WS-SIG-D RETURNING WS-SIG
+           IF NOT FUNCTION VERIFY-SCHNORR-SECP256K1-SIGNATURE(
+                 WS-PK, OWN-TXID, WS-SIG)
+              REJECT BECAUSE "SPEND SIGNATURE REJECTED"
+           END-IF.
+      *
+       REFUND-ARM.
+           CALL "data-as-bytestring" USING WS-SIG-D RETURNING WS-SIG
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+              IS AT OR AFTER WS-REFUND
+           MOVE FUNCTION BLAKE2B-256(
+              FUNCTION CONS-BYTES(1, OWN-TXID)) TO WS-MSG
+           IF NOT FUNCTION VERIFY-SCHNORR-SECP256K1-SIGNATURE(
+                 WS-PK, WS-MSG, WS-SIG)
+              REJECT BECAUSE "REFUND SIGNATURE REJECTED"
+           END-IF.
+      *
+       COUNT-OWN-INPUT.
+           MOVE 0 TO WS-OWN-N
+           COMPUTE WS-LEN = LENGTH OF SWAP-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                  USING SWAP-INPUTS(WS-IDX) 0 RETURNING WS-IREF
+               CALL "data-equals"
+                  USING WS-IREF OWN-REF RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                  ADD 1 TO WS-OWN-N
+               END-IF
+           END-PERFORM.
+      *
+       END CONTRACT TOP30-ATOMIC-SWAP.

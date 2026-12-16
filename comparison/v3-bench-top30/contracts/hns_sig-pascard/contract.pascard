@@ -1,0 +1,80 @@
+{ Handshake name mint (Top-30 Batch 2, blinklabs-io/dns-contracts
+  verify_hns_sig.ak). MINTING. Redeemer Constr 0 [vkey, signature].
+  Baked: 32-byte message, authorized compressed secp256k1 key, owner
+  payment key, token name HNS. The key must be the authorized key and
+  the ECDSA check must accept the baked message; this policy mints
+  exactly one HNS and exactly one output pays that unit to the owner. }
+program HnsSig;
+uses PlutusV3;
+plutus v3;
+
+const
+  Msg: Bytes =
+    Hex('d07a9dc384e2ee137706359166336cf5e442bcfc2a4f70055e31cd4137afdeac');
+  AuthKey: Bytes =
+    Hex('034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa');
+  Owner: TPubKeyHash =
+    TPubKeyHash('a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1');
+
+type
+  TRedeemer = record [constr 0]
+    Vkey : Bytes;
+    Sig  : Bytes;
+  end;
+
+  TMint = record
+    Policy   : TPolicyId;
+    Token    : TAssetName;
+    Quantity : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Mnt      : TMintingScript;
+  Red      : TRedeemer;
+  Entry    : TMint;
+  Out      : TTxOut;
+  Qty      : Integer;
+  OwnCount : Integer;
+  OwnQty   : Integer;
+  OwnerN   : Integer;
+  OwnerQty : Integer;
+  AllQty   : Integer;
+
+begin
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  Red := Ctx.Redeemer as TRedeemer;
+  require(Red.Vkey = AuthKey);
+  require(VerifyEcdsaSecp256k1(Red.Vkey, Msg, Red.Sig));
+
+  OwnCount := 0;
+  OwnQty := 0;
+  for Entry in Ctx.TxInfo.Mint do
+    if Entry.Policy = Mnt.Policy then
+    begin
+      OwnCount := OwnCount + 1;
+      if Entry.Token = TAssetName('HNS') then
+        OwnQty := OwnQty + Entry.Quantity
+    end;
+  require(OwnCount = 1);
+  require(OwnQty = 1);
+
+  OwnerN := 0;
+  OwnerQty := 0;
+  AllQty := 0;
+  for Out in Ctx.TxInfo.Outputs do
+  begin
+    Qty := AssetOf(Out.Value, Mnt.Policy, 'HNS');
+    AllQty := AllQty + Qty;
+    if Out.PaymentKey = SomeKey(Owner) then
+    begin
+      OwnerN := OwnerN + 1;
+      OwnerQty := OwnerQty + Qty
+    end
+  end;
+  require(OwnerN = 1);
+  require(OwnerQty = 1);
+  require(AllQty = 1);
+  accept
+end.

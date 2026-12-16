@@ -1,0 +1,130 @@
+{ IBC trace insert (Top-30 #25,
+  cardano-foundation/cardano-ibc-incubator trace_registry.ak and
+  ibc_commitment.ak). SPENDING. Datum Constr 0 [bucket, seen bitmap,
+  root, entry count]. Redeemer Constr 0 [voucher, denom, four sibling
+  hashes]. Depth narrowed from 64 to 4. The path is the first 8 bytes
+  of sha256(voucher); bit 0 is the low bit of the last of those bytes.
+  The old leaf is the 32-byte zero empty slot. The new leaf is
+  sha256(0x00 || sha256(voucher) || sha256(denom)). The voucher must
+  be blake2b-224(denom). The bucket is the high nibble of the voucher's
+  first byte. The bit must be clear and the shard must hold fewer
+  than 32 entries. }
+program IbcTrace;
+uses PlutusV3;
+plutus v3;
+
+const
+  Empty32: Bytes =
+    Hex('0000000000000000000000000000000000000000000000000000000000000000');
+
+type
+  TDatum = record [constr 0]
+    Bucket : Integer;
+    Seen   : Bytes;
+    Root   : Bytes;
+    Count  : Integer;
+  end;
+
+  TRedeemer = record [constr 0]
+    Voucher : Bytes;
+    Denom   : Bytes;
+    S0      : Bytes;
+    S1      : Bytes;
+    S2      : Bytes;
+    S3      : Bytes;
+  end;
+
+function Inner(const L: Bytes; const R: Bytes): Bytes;
+begin
+  if (L = Empty32) and (R = Empty32) then
+    Inner := Empty32
+  else
+    Inner := Sha256(Cons(1, Append(L, R)))
+end;
+
+function Step(const Cur: Bytes; const Sib: Bytes; const Path: Bytes; const Depth: Integer): Bytes;
+begin
+  if ReadBit(Path, Depth) then
+    Step := Inner(Sib, Cur)
+  else
+    Step := Inner(Cur, Sib)
+end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend    : TSpendingScript;
+  Datum    : TDatum;
+  Red      : TRedeemer;
+  OwnHash  : TScriptHash;
+  Out      : TTxOut;
+  OutCount : Integer;
+  ContOut  : TTxOut;
+  Kh       : Bytes;
+  Vh       : Bytes;
+  Leaf     : Bytes;
+  Path     : Bytes;
+  O0       : Bytes;
+  O1       : Bytes;
+  O2       : Bytes;
+  OldRoot  : Bytes;
+  N0       : Bytes;
+  N1       : Bytes;
+  N2       : Bytes;
+  NewRoot  : Bytes;
+  Nib      : Integer;
+  Expected : TDatum;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TDatum;
+  Red   := Ctx.Redeemer as TRedeemer;
+  OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+
+  require(Length(Red.Voucher) = 28);
+  require(Length(Red.Denom) >= 1);
+  require(Length(Red.Denom) <= 256);
+  require(Datum.Bucket >= 0);
+  require(Datum.Bucket < 16);
+  require(Length(Datum.Seen) = 2);
+  require(Datum.Count >= 0);
+  require(Datum.Count < 32);
+  require(Length(Datum.Root) = 32);
+
+  Nib := ByteStringToInteger(true, ShiftBytes(Slice(0, 1, Red.Voucher), -4));
+  require(Nib = Datum.Bucket);
+  require(not ReadBit(Datum.Seen, Datum.Bucket));
+  require(Blake2b_224(Red.Denom) = Red.Voucher);
+
+  Kh := Sha256(Red.Voucher);
+  Vh := Sha256(Red.Denom);
+  Leaf := Sha256(Cons(0, Append(Kh, Vh)));
+  Path := Slice(0, 8, Kh);
+
+  O0 := Step(Empty32, Red.S0, Path, 0);
+  O1 := Step(O0, Red.S1, Path, 1);
+  O2 := Step(O1, Red.S2, Path, 2);
+  OldRoot := Step(O2, Red.S3, Path, 3);
+  require(OldRoot = Datum.Root);
+
+  N0 := Step(Leaf, Red.S0, Path, 0);
+  N1 := Step(N0, Red.S1, Path, 1);
+  N2 := Step(N1, Red.S2, Path, 2);
+  NewRoot := Step(N2, Red.S3, Path, 3);
+
+  OutCount := 0;
+  for Out in Ctx.TxInfo.Outputs do
+    if Out.ScriptHash = SomeScript(OwnHash) then
+    begin
+      OutCount := OutCount + 1;
+      ContOut := Out
+    end;
+  require(OutCount = 1);
+
+  Expected := Datum;
+  Expected.Seen := WriteBits(Datum.Seen, Cons(Datum.Bucket, Nil), true);
+  Expected.Root := NewRoot;
+  Expected.Count := Datum.Count + 1;
+  require((ContOut.InlineDatum as TDatum) = Expected);
+  accept
+end.

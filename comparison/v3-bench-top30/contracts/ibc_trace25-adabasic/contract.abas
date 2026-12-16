@@ -1,0 +1,99 @@
+' IBC trace insert (Top-30 Batch 2,
+' cardano-foundation/cardano-ibc-incubator trace_registry.ak
+' and ibc_commitment.ak). SPENDING.
+' Datum Constr 0 [bucket, seen bitmap, root, entry count].
+' Redeemer Constr 0 [voucher, denom, four sibling hashes].
+' Depth narrowed from 64 to 4. The path is the first 8 bytes of
+' sha256(voucher); bit 0 is the low bit of the last of those
+' bytes. The old leaf is 32 zero bytes. The new leaf is
+' sha256(0x00 || sha256(voucher) || sha256(denom)). The voucher
+' must be blake2b-224(denom). The bucket is the high nibble of
+' the voucher's first byte. The bit must be clear and the shard
+' must hold fewer than 32 entries.
+CONTRACT IbcTrace
+TARGET Cardano.PlutusV3
+
+CONST Empty32 AS ByteString = ByteString("0000000000000000000000000000000000000000000000000000000000000000")
+
+TYPE TraceDatum CONSTR 0
+  Bucket AS Integer
+  Seen   AS ByteString
+  Root   AS ByteString
+  Count  AS Integer
+END TYPE
+
+TYPE TraceRedeemer CONSTR 0
+  Voucher AS ByteString
+  Denom   AS ByteString
+  S0 AS ByteString
+  S1 AS ByteString
+  S2 AS ByteString
+  S3 AS ByteString
+END TYPE
+
+FUNCTION Inner(L AS ByteString, R AS ByteString) AS ByteString
+  IF (L = Empty32) AND (R = Empty32) THEN
+    RETURN Empty32
+  ELSE
+    RETURN SHA2_256(CONS_BYTE(1, L & R))
+  END IF
+END FUNCTION
+
+FUNCTION MerkleStep(Cur AS ByteString, Sib AS ByteString, Path AS ByteString, Depth AS Integer) AS ByteString
+  IF READ_BIT(Path, Depth) THEN
+    RETURN Inner(Sib, Cur)
+  ELSE
+    RETURN Inner(Cur, Sib)
+  END IF
+END FUNCTION
+
+VALIDATOR SpendTrace SPENDING CONTEXT Ctx
+  DIM Datum AS TraceDatum = Ctx.Datum
+  DIM Red AS TraceRedeemer = Ctx.Redeemer
+  DIM OwnHash AS ScriptHash = Ctx.OwnScriptHash
+
+  REQUIRE BYTE_LEN(Red.Voucher) = 28
+  REQUIRE BYTE_LEN(Red.Denom) >= 1
+  REQUIRE BYTE_LEN(Red.Denom) <= 256
+  REQUIRE Datum.Bucket >= 0
+  REQUIRE Datum.Bucket < 16
+  REQUIRE BYTE_LEN(Datum.Seen) = 2
+  REQUIRE Datum.Count >= 0
+  REQUIRE Datum.Count < 32
+  REQUIRE BYTE_LEN(Datum.Root) = 32
+
+  DIM Nib AS Integer = BYTES_TO_INT(TRUE, SHIFT_BYTES(SLICE_BYTES(Red.Voucher, 0, 1), -4))
+  REQUIRE Nib = Datum.Bucket
+  REQUIRE NOT READ_BIT(Datum.Seen, Datum.Bucket)
+  REQUIRE BLAKE2B_224(Red.Denom) = Red.Voucher
+
+  DIM Kh AS ByteString = SHA2_256(Red.Voucher)
+  DIM Vh AS ByteString = SHA2_256(Red.Denom)
+  DIM Leaf AS ByteString = SHA2_256(CONS_BYTE(0, Kh & Vh))
+  DIM Path AS ByteString = SLICE_BYTES(Kh, 0, 8)
+
+  DIM O0 AS ByteString = MerkleStep(Empty32, Red.S0, Path, 0)
+  DIM O1 AS ByteString = MerkleStep(O0, Red.S1, Path, 1)
+  DIM O2 AS ByteString = MerkleStep(O1, Red.S2, Path, 2)
+  DIM OldRoot AS ByteString = MerkleStep(O2, Red.S3, Path, 3)
+  REQUIRE OldRoot = Datum.Root
+
+  DIM N0 AS ByteString = MerkleStep(Leaf, Red.S0, Path, 0)
+  DIM N1 AS ByteString = MerkleStep(N0, Red.S1, Path, 1)
+  DIM N2 AS ByteString = MerkleStep(N1, Red.S2, Path, 2)
+  DIM NewRoot AS ByteString = MerkleStep(N2, Red.S3, Path, 3)
+  DIM NewSeen AS ByteString = WRITE_BITS(Datum.Seen, LIST_CONS(Datum.Bucket, LIST_NIL(Integer)), TRUE)
+  DIM Expected AS TraceDatum = TraceDatum(Datum.Bucket, NewSeen, NewRoot, Datum.Count + 1)
+
+  DIM OutCount AS Integer = 0
+  DIM ContOk AS Boolean = FALSE
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(Out, OwnHash) THEN
+      OutCount = OutCount + 1
+      ContOk = (OUTPUT_INLINE_DATUM(Out, TraceDatum) = Expected)
+    END IF
+  NEXT Out
+  REQUIRE OutCount = 1 AND ContOk
+  ACCEPT
+END VALIDATOR
+END CONTRACT

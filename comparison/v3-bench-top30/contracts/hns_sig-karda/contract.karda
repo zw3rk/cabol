@@ -1,0 +1,29 @@
+/ Handshake name mint (blinklabs-io/dns-contracts verify_hns_sig.ak).
+/ MINTING. Baked 32-byte message, authorized compressed secp256k1
+/ key, owner payment key and token name HNS. Redeemer Constr 0
+/ [vkey, signature]. The key must be the authorized key and the
+/ ECDSA check must accept the baked message. This policy mints
+/ exactly one HNS, and exactly one output pays that single unit
+/ to the owner key.
+imports:`PlutusV3;
+
+Redeemer: PlutusV3.constr[0; `vkey`sig ! (`bytes;`bytes)];
+
+msg: 0xd07a9dc384e2ee137706359166336cf5e442bcfc2a4f70055e31cd4137afdeac;
+auth: 0x034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa;
+owner: 0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1;
+token: 0x484e53;
+
+mintLogic: {[tx;r;own]
+  [ same: r.vkey ~ auth;
+    sigOk: PlutusV3.verifyEcdsa[r.vkey; msg; r.sig];
+    ownCount: +/ tx.mint.pol = own;
+    ownQty: +/ tx.mint.qty * (tx.mint.pol = own) * (tx.mint.tok = token);
+    ownerN: +/ tx.out.pkh = owner;
+    ownerQty: +/ (tx.out.asset . (own;token)) * (tx.out.pkh = owner);
+    allQty: +/ tx.out.asset . (own;token);
+    same & sigOk & (ownCount = 1) & (ownQty = 1) & (ownerN = 1) & (ownerQty = 1) & (allQty = 1) ]
+};
+
+validator: PlutusV3.minting[Redeemer; mintLogic];
+PlutusV3.export[`validator; validator];

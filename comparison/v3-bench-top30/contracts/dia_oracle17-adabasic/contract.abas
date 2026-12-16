@@ -1,0 +1,87 @@
+' DIA Cardano oracle pair update (Top-30 Batch 2,
+' diadata-org/dia-cardano-oracle oracle_logic.ak). SPENDING.
+' Datum Constr 0 [pair, price, timestamp, nonce, intent hash,
+' signer, locked lovelace]. Redeemer Constr 0 [price, timestamp,
+' nonce, expiry, signer, signature, pubkey]. Intent is keccak-256
+' of 0x1901 || domain separator || struct hash. The pubkey must
+' be the baked authorized key. Timestamp and nonce must advance.
+' The validity upper bound must be finite and at or before
+' expiry*1000. The continuing output at this script locks the
+' same lovelace and stores the new pair state.
+CONTRACT DiaOracle
+TARGET Cardano.PlutusV3
+
+CONST AuthKey AS ByteString = ByteString("023c72addb4fdf09af94f0c94d7fe92a386a7e70cf8a1d85916386bb2535c7b1b1")
+CONST DomainSep AS ByteString = ByteString("d4b453f5abc40fc79b89cf7858900a5f5052ee0f9134e63ec8d638781c027e7f")
+CONST TypeHash AS ByteString = ByteString("24e574fa7512cc24e9109b981256e33759d91bc2ee9b74a2bf633e013c0620b5")
+CONST KType AS ByteString = ByteString("edaddf9105829d16ee5f7120b14313f9aba97d8a96a20a3b53d8466826522761")
+CONST KVer AS ByteString = ByteString("c89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6")
+CONST KSource AS ByteString = ByteString("451738b7d18443ca1a0b988a0cbd391e842dc2c99b1bd4ddecfc087de905e216")
+CONST ChainWord AS ByteString = ByteString("0000000000000000000000000000000000000000000000000000000000000001")
+CONST Prefix AS ByteString = ByteString("1901")
+
+TYPE DiaDatum CONSTR 0
+  Pair   AS ByteString
+  Price  AS Integer
+  Ts     AS Integer
+  Nonce  AS Integer
+  Intent AS ByteString
+  Signer AS ByteString
+  Locked AS Integer
+END TYPE
+
+TYPE DiaRedeemer CONSTR 0
+  Price  AS Integer
+  Ts     AS Integer
+  Nonce  AS Integer
+  Expiry AS Integer
+  Signer AS ByteString
+  Sig    AS ByteString
+  Pub    AS ByteString
+END TYPE
+
+FUNCTION U256(N AS Integer) AS ByteString
+  RETURN INT_TO_BYTES(TRUE, 32, N)
+END FUNCTION
+
+VALIDATOR SpendDia SPENDING CONTEXT Ctx
+  DIM Datum AS DiaDatum = Ctx.Datum
+  DIM Red AS DiaRedeemer = Ctx.Redeemer
+  DIM OwnHash AS ScriptHash = Ctx.OwnScriptHash
+
+  REQUIRE BYTE_LEN(Datum.Pair) > 0
+  REQUIRE Datum.Price >= 0
+  REQUIRE Datum.Ts >= 0
+  REQUIRE Datum.Nonce >= 0
+  REQUIRE BYTE_LEN(Datum.Intent) = 32
+  REQUIRE BYTE_LEN(Datum.Signer) = 20
+  REQUIRE Datum.Locked > 0
+  REQUIRE Red.Price >= 0
+  REQUIRE Red.Ts >= 0
+  REQUIRE Red.Nonce >= 0
+  REQUIRE Red.Expiry >= 0
+  REQUIRE BYTE_LEN(Red.Signer) = 20
+  REQUIRE BYTE_LEN(Red.Sig) = 64
+  REQUIRE BYTE_LEN(Red.Pub) = 33
+  REQUIRE Red.Pub = AuthKey
+  REQUIRE Red.Ts > Datum.Ts
+  REQUIRE Red.Nonce > Datum.Nonce
+  REQUIRE VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, Red.Expiry * 1000)
+
+  DIM StructHash AS ByteString = KECCAK_256(TypeHash & KType & KVer & ChainWord & U256(Red.Nonce) & U256(Red.Expiry) & KECCAK_256(Datum.Pair) & U256(Red.Price) & U256(Red.Ts) & KSource)
+  DIM IntentHash AS ByteString = KECCAK_256(Prefix & DomainSep & StructHash)
+  REQUIRE VERIFY_ECDSA_SECP256K1(Red.Pub, IntentHash, Red.Sig)
+
+  DIM Expected AS DiaDatum = DiaDatum(Datum.Pair, Red.Price, Red.Ts, Red.Nonce, IntentHash, Red.Signer, Datum.Locked)
+  DIM OutCount AS Integer = 0
+  DIM ContOk AS Boolean = FALSE
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(Out, OwnHash) THEN
+      OutCount = OutCount + 1
+      ContOk = (Out.Lovelace = Datum.Locked) AND (OUTPUT_INLINE_DATUM(Out, DiaDatum) = Expected)
+    END IF
+  NEXT Out
+  REQUIRE OutCount = 1 AND ContOk
+  ACCEPT
+END VALIDATOR
+END CONTRACT

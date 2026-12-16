@@ -1,0 +1,293 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOP30-DIA-ORACLE17.
+       AUTHOR. "TOP30-BATCH2".
+       DATE-WRITTEN. "2026-12-16".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * DIA Cardano oracle pair update (Top-30 Batch 2,
+      * diadata-org/dia-cardano-oracle oracle_logic.ak).
+      * Datum Constr 0 [pair, price, timestamp, nonce, intent
+      * hash, signer, locked lovelace]. Redeemer Constr 0
+      * [price, timestamp, nonce, expiry, signer, signature,
+      * pubkey]. Intent is keccak-256 of 0x1901 || domain
+      * separator || struct hash. The pubkey must be the baked
+      * authorized key. Timestamp and nonce must advance. The
+      * validity upper bound must be finite and at or before
+      * expiry*1000. The continuing output at this script locks
+      * the same lovelace and stores the new pair state.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-AUTH PIC X(33) VALUE
+             x"023c72addb4fdf09af94f0c94d7fe92a386a7e70cf8a1d85916386bb2535c7b1b1".
+          05 WS-DOMAIN PIC X(32) VALUE
+             x"d4b453f5abc40fc79b89cf7858900a5f5052ee0f9134e63ec8d638781c027e7f".
+          05 WS-TYPEHASH PIC X(32) VALUE
+             x"24e574fa7512cc24e9109b981256e33759d91bc2ee9b74a2bf633e013c0620b5".
+          05 WS-KTYPE PIC X(32) VALUE
+             x"edaddf9105829d16ee5f7120b14313f9aba97d8a96a20a3b53d8466826522761".
+          05 WS-KVER PIC X(32) VALUE
+             x"c89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6".
+          05 WS-KSOURCE PIC X(32) VALUE
+             x"451738b7d18443ca1a0b988a0cbd391e842dc2c99b1bd4ddecfc087de905e216".
+          05 WS-CHAIN PIC X(32) VALUE
+             x"0000000000000000000000000000000000000000000000000000000000000001".
+          05 WS-PREFIX PIC X(2) VALUE x"1901".
+       01 WS-DAT.
+          05 WS-PAIR   PIC X(64).
+          05 WS-PRICE  USAGE INTEGER VALUE 0.
+          05 WS-TS     USAGE INTEGER VALUE 0.
+          05 WS-NONCE  USAGE INTEGER VALUE 0.
+          05 WS-INTENT PIC X(64).
+          05 WS-SIGNER PIC X(32).
+          05 WS-LOCKED USAGE INTEGER VALUE 0.
+       01 WS-RED.
+          05 WS-RPRICE  USAGE INTEGER VALUE 0.
+          05 WS-RTS     USAGE INTEGER VALUE 0.
+          05 WS-RNONCE  USAGE INTEGER VALUE 0.
+          05 WS-EXPIRY  USAGE INTEGER VALUE 0.
+          05 WS-RSIGNER PIC X(32).
+          05 WS-SIG     PIC X(128).
+          05 WS-PUB     PIC X(64).
+          05 WS-LIMIT   USAGE INTEGER VALUE 0.
+       01 WS-HASHES.
+          05 WS-U-NONCE PIC X(32).
+          05 WS-U-EXP   PIC X(32).
+          05 WS-U-PRICE PIC X(32).
+          05 WS-U-TS    PIC X(32).
+          05 WS-PAIR-H  PIC X(32).
+          05 WS-STRUCT  PIC X(320).
+          05 WS-ST-H    PIC X(32).
+          05 WS-PRE     PIC X(96).
+          05 WS-INTENT-H PIC X(32).
+       01 WS-WORK.
+          05 WS-LEN     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT     USAGE INTEGER VALUE 0.
+          05 WS-OUT-N   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-CRED USAGE DATA.
+          05 WS-ADDR    USAGE DATA.
+          05 WS-CRED    USAGE DATA.
+          05 WS-INLINE  USAGE DATA.
+          05 WS-NEXT    USAGE DATA.
+          05 WS-FIELDS  USAGE DATA.
+          05 WS-EXPECTED USAGE DATA.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 DIA-OUTPUTS USAGE DATA OCCURS DYNAMIC.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 TIME-RANGE USAGE POSIX-TIME-RANGE.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 DIA-REDEEMER USAGE DATA.
+          02 SPENDING-INFO USAGE DATA TAG SPENDING.
+             03 FILLER USAGE DATA TAG 0.
+             03 DIA-DATUM USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-DIA.
+           IF DIA-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           EVALUATE MATCHING DIA-REDEEMER
+              WHEN CONSTR 0 (WS-RPRICE, WS-RTS, WS-RNONCE, WS-EXPIRY,
+                    WS-RSIGNER, WS-SIG, WS-PUB)
+                 PERFORM UPDATE-ARM
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED REDEEMER"
+           END-EVALUATE
+           ACCEPT.
+      *
+       UPDATE-ARM.
+           PERFORM LOAD-DATUM
+           PERFORM GUARD-SHAPE
+           COMPUTE WS-LIMIT = WS-EXPIRY * 1000
+           VALIDATE TIME-RANGE IS AT OR BEFORE WS-LIMIT
+           PERFORM HASH-INTENT
+           IF NOT FUNCTION VERIFY-ECDSA-SECP256K1-SIGNATURE(
+                 WS-PUB, WS-INTENT-H, WS-SIG)
+              REJECT BECAUSE "ORACLE SIGNATURE REJECTED"
+           END-IF
+           CALL "own-script-credential" RETURNING WS-OWN-CRED
+           PERFORM FIND-CONTINUATION
+           IF WS-OUT-N IS NOT EQUAL TO 1
+              REJECT BECAUSE "EXACTLY ONE CONTINUING OUTPUT"
+           END-IF
+           COMPUTE WS-NTH = WS-CONT-IDX - 1
+           CALL "value-of-nth-output-asset"
+              USING WS-NTH x"" x"" RETURNING WS-AMT
+           IF WS-AMT IS NOT EQUAL TO WS-LOCKED
+              REJECT BECAUSE "LOCKED LOVELACE MUST CARRY THROUGH"
+           END-IF
+           PERFORM CHECK-NEXT-DATUM.
+      *
+       LOAD-DATUM.
+           CALL "data-constr-field-bytes"
+              USING DIA-DATUM 0 RETURNING WS-PAIR
+           CALL "data-constr-field-int"
+              USING DIA-DATUM 1 RETURNING WS-PRICE
+           CALL "data-constr-field-int"
+              USING DIA-DATUM 2 RETURNING WS-TS
+           CALL "data-constr-field-int"
+              USING DIA-DATUM 3 RETURNING WS-NONCE
+           CALL "data-constr-field-bytes"
+              USING DIA-DATUM 4 RETURNING WS-INTENT
+           CALL "data-constr-field-bytes"
+              USING DIA-DATUM 5 RETURNING WS-SIGNER
+           CALL "data-constr-field-int"
+              USING DIA-DATUM 6 RETURNING WS-LOCKED.
+      *
+       GUARD-SHAPE.
+           COMPUTE WS-LEN = FUNCTION LENGTH-BYTESTRING(WS-PAIR)
+           IF WS-LEN IS NOT GREATER THAN 0
+              REJECT BECAUSE "PAIR MUST BE NON-EMPTY"
+           END-IF
+           IF WS-PRICE IS LESS THAN 0
+              REJECT BECAUSE "DATUM PRICE MUST BE NON-NEGATIVE"
+           END-IF
+           IF WS-TS IS LESS THAN 0
+              REJECT BECAUSE "DATUM TIMESTAMP MUST BE NON-NEGATIVE"
+           END-IF
+           IF WS-NONCE IS LESS THAN 0
+              REJECT BECAUSE "DATUM NONCE MUST BE NON-NEGATIVE"
+           END-IF
+           COMPUTE WS-LEN = FUNCTION LENGTH-BYTESTRING(WS-INTENT)
+           IF WS-LEN IS NOT EQUAL TO 32
+              REJECT BECAUSE "INTENT HASH MUST BE 32 BYTES"
+           END-IF
+           COMPUTE WS-LEN = FUNCTION LENGTH-BYTESTRING(WS-SIGNER)
+           IF WS-LEN IS NOT EQUAL TO 20
+              REJECT BECAUSE "DATUM SIGNER MUST BE 20 BYTES"
+           END-IF
+           IF WS-LOCKED IS NOT GREATER THAN 0
+              REJECT BECAUSE "LOCKED LOVELACE MUST BE POSITIVE"
+           END-IF
+           IF WS-RPRICE IS LESS THAN 0
+              REJECT BECAUSE "PRICE MUST BE NON-NEGATIVE"
+           END-IF
+           IF WS-RTS IS LESS THAN 0
+              REJECT BECAUSE "TIMESTAMP MUST BE NON-NEGATIVE"
+           END-IF
+           IF WS-RNONCE IS LESS THAN 0
+              REJECT BECAUSE "NONCE MUST BE NON-NEGATIVE"
+           END-IF
+           IF WS-EXPIRY IS LESS THAN 0
+              REJECT BECAUSE "EXPIRY MUST BE NON-NEGATIVE"
+           END-IF
+           COMPUTE WS-LEN = FUNCTION LENGTH-BYTESTRING(WS-RSIGNER)
+           IF WS-LEN IS NOT EQUAL TO 20
+              REJECT BECAUSE "SIGNER MUST BE 20 BYTES"
+           END-IF
+           COMPUTE WS-LEN = FUNCTION LENGTH-BYTESTRING(WS-SIG)
+           IF WS-LEN IS NOT EQUAL TO 64
+              REJECT BECAUSE "SIGNATURE MUST BE 64 BYTES"
+           END-IF
+           COMPUTE WS-LEN = FUNCTION LENGTH-BYTESTRING(WS-PUB)
+           IF WS-LEN IS NOT EQUAL TO 33
+              REJECT BECAUSE "PUBKEY MUST BE 33 BYTES"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-PUB, WS-AUTH)
+              REJECT BECAUSE "PUBKEY IS NOT AUTHORIZED"
+           END-IF
+           IF WS-RTS IS NOT GREATER THAN WS-TS
+              REJECT BECAUSE "TIMESTAMP MUST ADVANCE"
+           END-IF
+           IF WS-RNONCE IS NOT GREATER THAN WS-NONCE
+              REJECT BECAUSE "NONCE MUST ADVANCE"
+           END-IF.
+      *
+       HASH-INTENT.
+           MOVE FUNCTION INTEGER-TO-BYTESTRING(TRUE, 32, WS-RNONCE)
+              TO WS-U-NONCE
+           MOVE FUNCTION INTEGER-TO-BYTESTRING(TRUE, 32, WS-EXPIRY)
+              TO WS-U-EXP
+           MOVE FUNCTION INTEGER-TO-BYTESTRING(TRUE, 32, WS-RPRICE)
+              TO WS-U-PRICE
+           MOVE FUNCTION INTEGER-TO-BYTESTRING(TRUE, 32, WS-RTS)
+              TO WS-U-TS
+           MOVE FUNCTION KECCAK-256(WS-PAIR) TO WS-PAIR-H
+           MOVE FUNCTION APPEND-BYTESTRING(WS-TYPEHASH, WS-KTYPE)
+              TO WS-STRUCT
+           MOVE FUNCTION APPEND-BYTESTRING(WS-STRUCT, WS-KVER)
+              TO WS-STRUCT
+           MOVE FUNCTION APPEND-BYTESTRING(WS-STRUCT, WS-CHAIN)
+              TO WS-STRUCT
+           MOVE FUNCTION APPEND-BYTESTRING(WS-STRUCT, WS-U-NONCE)
+              TO WS-STRUCT
+           MOVE FUNCTION APPEND-BYTESTRING(WS-STRUCT, WS-U-EXP)
+              TO WS-STRUCT
+           MOVE FUNCTION APPEND-BYTESTRING(WS-STRUCT, WS-PAIR-H)
+              TO WS-STRUCT
+           MOVE FUNCTION APPEND-BYTESTRING(WS-STRUCT, WS-U-PRICE)
+              TO WS-STRUCT
+           MOVE FUNCTION APPEND-BYTESTRING(WS-STRUCT, WS-U-TS)
+              TO WS-STRUCT
+           MOVE FUNCTION APPEND-BYTESTRING(WS-STRUCT, WS-KSOURCE)
+              TO WS-STRUCT
+           MOVE FUNCTION KECCAK-256(WS-STRUCT) TO WS-ST-H
+           MOVE FUNCTION APPEND-BYTESTRING(WS-PREFIX, WS-DOMAIN)
+              TO WS-PRE
+           MOVE FUNCTION APPEND-BYTESTRING(WS-PRE, WS-ST-H)
+              TO WS-PRE
+           MOVE FUNCTION KECCAK-256(WS-PRE) TO WS-INTENT-H.
+      *
+       FIND-CONTINUATION.
+           MOVE 0 TO WS-OUT-N
+           COMPUTE WS-LEN = LENGTH OF DIA-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                  USING DIA-OUTPUTS(WS-IDX) 0 RETURNING WS-ADDR
+               CALL "data-constr-field-data"
+                  USING WS-ADDR 0 RETURNING WS-CRED
+               CALL "data-equals"
+                  USING WS-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                  ADD 1 TO WS-OUT-N
+                  MOVE WS-IDX TO WS-CONT-IDX
+               END-IF
+           END-PERFORM.
+      *
+       CHECK-NEXT-DATUM.
+           CALL "data-constr-field-data"
+              USING DIA-OUTPUTS(WS-CONT-IDX) 2 RETURNING WS-INLINE
+           EVALUATE MATCHING WS-INLINE
+              WHEN CONSTR 2 (WS-NEXT)
+                 CONTINUE
+              WHEN OTHER
+                 REJECT BECAUSE "CONTINUATION MUST HAVE INLINE DATUM"
+           END-EVALUATE
+           MOVE FUNCTION LIST-DATA(
+              WS-PAIR, WS-RPRICE, WS-RTS, WS-RNONCE,
+              WS-INTENT-H, WS-RSIGNER, WS-LOCKED)
+              TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-EXPECTED
+           CALL "data-equals"
+              USING WS-NEXT WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "CONTINUING DATUM DOES NOT MATCH"
+           END-IF.
+      *
+       END CONTRACT TOP30-DIA-ORACLE17.

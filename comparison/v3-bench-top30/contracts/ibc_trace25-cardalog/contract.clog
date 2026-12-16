@@ -1,0 +1,109 @@
+% IBC trace insert (Top-30 Batch 2,
+% cardano-foundation/cardano-ibc-incubator trace_registry.ak and
+% ibc_commitment.ak). SPENDING. Depth narrowed from 64 to 4.
+% The path is the first 8 bytes of sha256(voucher); bit 0 is the
+% low bit of the last of those bytes. The old leaf is 32 zero
+% bytes. The new leaf is sha256(0x00 || sha256(voucher) ||
+% sha256(denom)). The voucher must be blake2b-224(denom). The
+% bucket is the high nibble of the voucher's first byte.
+%
+% A function clause is det, so it cannot test `L = Empty` or branch
+% on a boolean. Both tests are reified as flag/0 (no = constr 0,
+% yes = constr 1) and the arms are exclusive constructor clauses.
+:- module(ibc_trace25, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data trace_datum/4 = [
+     trace_datum(integer, bytes, bytes, integer) -> constr(0)
+   ].
+:- data trace_redeemer/6 = [
+     trace_redeemer(bytes, bytes, bytes, bytes, bytes, bytes) -> constr(0)
+   ].
+:- data flag/0 = [
+     no  -> constr(0),
+     yes -> constr(1)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
+    decode_data(RawDatum, trace_datum(Bucket, Seen, Root, Count)),
+    decode_data(Redeemer, trace_redeemer(Voucher, Denom, S0, S1, S2, S3)),
+    byte_length(Voucher, 28),
+    byte_length(Denom, DenomLen), DenomLen >= 1, DenomLen =< 256,
+    Bucket >= 0, Bucket < 16,
+    byte_length(Seen, 2),
+    Count >= 0, Count < 32,
+    byte_length(Root, 32),
+    slice_bytes(Voucher, 0, 1, First),
+    shift_bytes(First, -4, NibB),
+    bytestring_to_integer(true, NibB, Nib),
+    Nib =:= Bucket,
+    read_bit(Seen, Bucket, false),
+    blake2b_224(Denom, Voucher),
+    sha2_256(Voucher, Kh),
+    sha2_256(Denom, Vh),
+    append_bytes(Kh, Vh, LeafBody),
+    cons_byte(0, LeafBody, LeafPre),
+    sha2_256(LeafPre, Leaf),
+    slice_bytes(Kh, 0, 8, Path),
+    % replicate_byte is (count, byte), the same order as replicateByte.
+    replicate_byte(32, 0, Empty),
+    step(Empty, S0, Path, 0, O0),
+    step(O0, S1, Path, 1, O1),
+    step(O1, S2, Path, 2, O2),
+    step(O2, S3, Path, 3, Old),
+    Old = Root,
+    step(Leaf, S0, Path, 0, N0),
+    step(N0, S1, Path, 1, N1),
+    step(N1, S2, Path, 2, N2),
+    step(N2, S3, Path, 3, New),
+    write_bits(Seen, [Bucket], true, NewSeen),
+    NextCount is Count + 1,
+    own_script_hash(Tx, OwnRef, OwnHash),
+    count_all(I, (tx_output(Tx, I, Out), out_script_hash(Out, OwnHash)), 1),
+    tx_output(Tx, _J, Cont),
+    out_script_hash(Cont, OwnHash),
+    out_inline_datum(Cont, NextRaw),
+    decode_data(NextRaw, trace_datum(Bucket, NewSeen, New, NextCount)).
+
+% Tag 0 iff both children are the 32-byte zero leaf (xor, then or,
+% then a zero population count). Tag 1 otherwise.
+live_flag(L, R, Empty, Flag) :-
+    bit_xor_bytes(L, Empty, Lx),
+    bit_xor_bytes(R, Empty, Rx),
+    bit_or_bytes(Lx, Rx, Diff),
+    count_set_bits(Diff, N),
+    Tag is 1 - (1 // (N + 1)),
+    flag_of(Tag, Flag).
+
+% read_bit's boolean is constr(0)/constr(1) once written into the
+% low bit of a zero byte and read back as an integer.
+bit_flag(Bit, Flag) :-
+    replicate_byte(1, 0, Z),
+    write_bits(Z, [0], Bit, Marked),
+    bytestring_to_integer(true, Marked, Tag),
+    flag_of(Tag, Flag).
+
+flag_of(Tag, Flag) :-
+    constr_data(Tag, [], Raw),
+    decode_data(Raw, Flag).
+
+inner(L, R, Out) :-
+    replicate_byte(32, 0, Empty),
+    live_flag(L, R, Empty, Flag),
+    inner_on(Flag, L, R, Out).
+
+inner_on(no, _L, _R, Empty) :-
+    replicate_byte(32, 0, Empty).
+inner_on(yes, L, R, Out) :-
+    append_bytes(L, R, LR),
+    cons_byte(1, LR, Body),
+    sha2_256(Body, Out).
+
+step(Cur, Sib, Path, Depth, Out) :-
+    read_bit(Path, Depth, Bit),
+    bit_flag(Bit, Flag),
+    step_on(Flag, Cur, Sib, Out).
+
+step_on(no, Cur, Sib, Out) :- inner(Cur, Sib, Out).
+step_on(yes, Cur, Sib, Out) :- inner(Sib, Cur, Out).

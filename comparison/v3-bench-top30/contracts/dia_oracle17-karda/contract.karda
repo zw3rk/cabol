@@ -1,0 +1,50 @@
+/ DIA Cardano oracle pair update (diadata-org/dia-cardano-oracle
+/ oracle_logic.ak). SPENDING. Datum Constr 0 [pair, price,
+/ timestamp, nonce, intent hash, signer, locked lovelace].
+/ Redeemer Constr 0 [price, timestamp, nonce, expiry, signer,
+/ signature, pubkey]. Intent hash is keccak-256 of
+/ 0x1901 || domain separator || struct hash, with the EIP-712
+/ type hashes and domain separator baked (see manifest.json).
+/ The pubkey must be the baked authorized key. Timestamp and
+/ nonce must advance. The validity upper bound must be finite
+/ and at or before expiry*1000. The continuing output at this
+/ script locks the same lovelace and stores the new pair state.
+imports:`PlutusV3;
+
+Datum: PlutusV3.constr[0; `pair`price`ts`nonce`intent`signer`locked ! (`bytes;`int;`int;`int;`bytes;`bytes;`int)];
+Redeemer: PlutusV3.constr[0; `price`ts`nonce`expiry`signer`sig`pub ! (`int;`int;`int;`int;`bytes;`bytes;`bytes)];
+
+auth: 0x023c72addb4fdf09af94f0c94d7fe92a386a7e70cf8a1d85916386bb2535c7b1b1;
+domainSep: 0xd4b453f5abc40fc79b89cf7858900a5f5052ee0f9134e63ec8d638781c027e7f;
+typehash: 0x24e574fa7512cc24e9109b981256e33759d91bc2ee9b74a2bf633e013c0620b5;
+kType: 0xedaddf9105829d16ee5f7120b14313f9aba97d8a96a20a3b53d8466826522761;
+kVer: 0xc89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6;
+kSource: 0x451738b7d18443ca1a0b988a0cbd391e842dc2c99b1bd4ddecfc087de905e216;
+chainWord: 0x0000000000000000000000000000000000000000000000000000000000000001;
+
+u256: {[n] PlutusV3.intToBytes[1b; 32; n]};
+intentHash: {[pair;price;ts;nonce;expiry]
+  PlutusV3.keccak256[0x1901 , domainSep , PlutusV3.keccak256[typehash , kType , kVer , chainWord , u256[nonce] , u256[expiry] , PlutusV3.keccak256[pair] , u256[price] , u256[ts] , kSource]]
+};
+
+oracleLogic: {[tx;d;r;own]
+  $[ ((#d.pair) > 0) & (d.price >= 0) & (d.ts >= 0) & (d.nonce >= 0)
+     & ((#d.intent) = 32) & ((#d.signer) = 20) & (d.locked > 0)
+     & (r.price >= 0) & (r.ts >= 0) & (r.nonce >= 0) & (r.expiry >= 0)
+     & ((#r.signer) = 20) & ((#r.sig) = 64) & ((#r.pub) = 33)
+     & (r.pub ~ auth) & (r.ts > d.ts) & (r.nonce > d.nonce)
+     & (tx.valid.before <= r.expiry * 1000);
+    [ h: intentHash[d.pair; r.price; r.ts; r.nonce; r.expiry];
+      sigOk: PlutusV3.verifyEcdsa[r.pub; h; r.sig];
+      oidx: & tx.out.script = own;
+      cont: $[1 = #oidx;
+        [ ci: *oidx;
+          next: d , (`price`ts`nonce`intent`signer ! (r.price; r.ts; r.nonce; h; r.signer));
+          ((tx.out.lovelace @ ci) = d.locked) & (next ~ Datum $ tx.out.datum @ ci) ];
+        0b];
+      sigOk & cont ];
+    0b]
+};
+
+validator: PlutusV3.spending[Datum; Redeemer; oracleLogic];
+PlutusV3.export[`validator; validator];

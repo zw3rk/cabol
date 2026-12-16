@@ -1,0 +1,31 @@
+% Handshake name mint (Top-30 Batch 2,
+% blinklabs-io/dns-contracts verify_hns_sig.ak). MINTING.
+% Redeemer Constr 0 [vkey, signature]. Baked message, authorized
+% compressed secp256k1 key, owner payment key and token name HNS.
+% The key must be the authorized key and the ECDSA check must
+% accept the baked message. This policy mints exactly one HNS,
+% and exactly one output pays that single unit to the owner.
+:- module(hns_sig, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data hns_redeemer/2 = [
+     hns_redeemer(bytes, bytes) -> constr(0)
+   ].
+
+:- mode(mint(in), semidet).
+mint(script_context(Tx, Redeemer, minting_script(Policy))) :-
+    decode_data(Redeemer, hns_redeemer(Vkey, Sig)),
+    Vkey = bytes('034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa'),
+    verify_ecdsa_secp256k1(Vkey,
+        bytes('d07a9dc384e2ee137706359166336cf5e442bcfc2a4f70055e31cd4137afdeac'),
+        Sig),
+    count_all(I1, (tx_mint(Tx, I1, P1, _T1, _Q1), P1 = Policy), 1),
+    sum_all(Q2, (tx_mint(Tx, _I2, P2, T2, Q2), P2 = Policy,
+                 T2 = asset_name('484e53')), 1),
+    count_all(I3, (tx_output(Tx, I3, Out3),
+                   out_pkh(Out3, pkh('a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'))), 1),
+    sum_all(Q4, (tx_output(Tx, _I4, Out4),
+                 out_pkh(Out4, pkh('a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1')),
+                 out_asset(Out4, Policy, asset_name('484e53'), Q4)), 1),
+    sum_all(Q5, (tx_output(Tx, _I5, Out5),
+                 out_asset(Out5, Policy, asset_name('484e53'), Q5)), 1).
